@@ -39,6 +39,7 @@ it('lists, adds to and removes the songs waiting, as the Worker takes them', asy
       songSelect: {},
     })
     await songImports.add({ part: 'chart', content: 'mine' })
+    expect((await songImports.markOwn('one')).id).to.equal('two')
     await songImports.remove('one/two')
     expect(calls).to.deep.equal([
       { url: 'GET /api/song-imports', type: null, text: '' },
@@ -53,6 +54,7 @@ it('lists, adds to and removes the songs waiting, as the Worker takes them', asy
         text: '%PDF-',
       },
       { url: 'POST /api/song-imports/files', type: 'text/plain', text: 'mine' },
+      { url: 'PATCH /api/song-imports/one', type: 'application/json', text: '' },
       { url: 'DELETE /api/song-imports/one%2Ftwo', type: null, text: '' },
     ])
   } finally {

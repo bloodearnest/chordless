@@ -6,6 +6,7 @@
  *   GET    /api/song-imports                 those waiting, newest first
  *   POST   /api/song-imports/files?…         a file that has come: a ChordPro, or a lead sheet's PDF. It joins the song that waits for it, or starts one
  *   GET    /api/song-imports/<id>            one of them, with its ChordPro, and its lead sheet read from the PDF
+ *   PATCH  /api/song-imports/<id>            { own }: whether it is somebody's own arrangement, and so not SongSelect's
  *   DELETE /api/song-imports/<id>            saved, or not wanted
  *
  * Saving the lead sheet's PDF with its song is `PUT .../songs/<uuid>/pdf?import=<id>` (library-pdf.ts).
@@ -50,6 +51,8 @@ interface Body {
   ccli: string | null
   /** SongSelect's, going by where it came from or by CCLI's wording in it */
   songSelect: boolean
+  /** The person said that it is an arrangement of their own, whatever is in its chart (absent for not) */
+  own?: boolean
   /** The key picked on SongSelect's page, to start from in a setlist */
   pickedKey: string | null
   /** The files the bookmarklet found SongSelect does not have for the song */
@@ -89,7 +92,7 @@ const bodyOf = (row: Row) => JSON.parse(row.body) as Body
 
 /** A song as the answers have it: what is kept, without the hashes of its files */
 function shown(row: Row) {
-  const { chart, sheet, ...rest } = bodyOf(row)
+  const { chart, sheet, own = false, songSelect, ...rest } = bodyOf(row)
   const file = (each: WaitingFile | null) => each && { key: each.key, name: each.name }
   return {
     id: row.import_id,
@@ -97,6 +100,8 @@ function shown(row: Row) {
     createdAt: row.created_at,
     expiresAt: row.expires_at,
     ...rest,
+    // (what one of their own is, to the page: a chart with CCLI's wording in it that is not SongSelect's)
+    songSelect: songSelect && !own,
     chart: file(chart),
     sheet: file(sheet),
   }
@@ -144,7 +149,7 @@ function belongsTo(body: Body, { part, file, title, ccli, songSelect }: Arrival)
   if (!same || !plainTitle(title)) return false
   const has = body[part]
   if (!has || has.sha256 === file.sha256) return true
-  return Boolean(ccli && body.ccli) && songSelect && body.songSelect
+  return Boolean(ccli && body.ccli) && songSelect && body.songSelect && !body.own
 }
 
 /** The song with a file put in it */
@@ -156,6 +161,7 @@ function withFile(body: Body | null, arrival: Arrival, said: Said): Body {
     title: body && part === 'sheet' ? body.title : title,
     ccli: ccli ?? body?.ccli ?? null,
     songSelect: songSelect || (body?.songSelect ?? false),
+    ...(body?.own && { own: true }),
     pickedKey: said.pickedKey ?? body?.pickedKey ?? null,
     chart: body?.chart ?? null,
     sheet: body?.sheet ?? null,
@@ -389,6 +395,25 @@ export async function pdfOfImport(
   const pdf = await fileOf(bucket, accountId, await rowOf(db, accountId, importId), 'sheet')
   if (!pdf) throw new Refusal(404, 'That song has no lead sheet')
   return pdf
+}
+
+/** Say whether a song is somebody's own arrangement */
+export async function markOwn(
+  db: D1Db,
+  accountId: string,
+  importId: string,
+  own: boolean
+): Promise<Response> {
+  const row = await rowOf(db, accountId, importId)
+  const changed = {
+    ...row,
+    body: JSON.stringify({ ...bodyOf(row), own }),
+    version: row.version + 1,
+    expires_at: new Date(Date.now() + WAITS_FOR_MS).toISOString(),
+  }
+  if (!(await keep(db, accountId, changed, false)))
+    throw new Refusal(409, 'That song is being changed somewhere else: try again')
+  return jsonResponse({ import: shown(changed) })
 }
 
 async function deleteFiles(bucket: SongBucket, accountId: string, importId: string) {

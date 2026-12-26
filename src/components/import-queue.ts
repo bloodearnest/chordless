@@ -526,6 +526,20 @@ export class ImportQueue extends LitElement {
     }
   }
 
+  /** It is somebody's own arrangement, though it has CCLI's wording in it: it is not SongSelect's, and needs no lead sheet */
+  async #own(song: WaitingSong): Promise<void> {
+    try {
+      this.#put(await this.api.markOwn(song.id))
+    } catch (error) {
+      console.error('[Import] Could not mark a song as our own:', error)
+      toast(t('toast-queue-own-failed', { title: song.title }), {
+        kind: 'error',
+        details: errorMessage(error),
+        action: { label: t('action-try-again'), run: () => void this.#own(song) },
+      })
+    }
+  }
+
   // ---- saving all that need no looking at ----
 
   async #saveAll(ids: string[]): Promise<void> {
@@ -724,6 +738,11 @@ export class ImportQueue extends LitElement {
       ${
         song.songSelect
           ? html`<a href=${songSelectLink(song)} target="_blank" rel="noopener">${t('import-find')}</a>`
+          : nothing
+      }
+      ${
+        need === 'sheet'
+          ? html`<button class="btn own" @click=${() => this.#own(song)}>${t('queue-own')}</button>`
           : nothing
       }
     `

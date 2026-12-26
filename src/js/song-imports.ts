@@ -69,6 +69,12 @@ export const songImports = {
     })
     return answer.import
   },
+  /** It is somebody's own arrangement, whatever its chart says of CCLI */
+  async markOwn(id: string): Promise<WaitingSong> {
+    const path = pathOf(id)
+    return (await call<{ import: WaitingSong }>({ method: 'PATCH', path, body: { own: true } }))
+      .import
+  },
   /** Saved, or not wanted */
   async remove(id: string): Promise<void> {
     await call({ method: 'DELETE', path: pathOf(id) })

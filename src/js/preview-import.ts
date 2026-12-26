@@ -2,6 +2,7 @@
  * What a song waiting to be imported will be in the library, worked out before anything is saved (docs/IMPORT_WIZARD.md, "The steps"): its
  * versions as `derived-rows.ts` makes them, how they differ, and the order each is sung in. Nothing is written here.
  */
+import { hasCcliBumph } from './ccli-licence.ts'
 import type { ParsedChart } from './data-types.ts'
 import type { ChordlessDB } from './db.ts'
 import { deriveFromLeadSheet } from './derived-chart.ts'
@@ -54,7 +55,9 @@ export async function previewImport(
     {
       chordproText: chordpro,
       metadata: { title: song.title, ccliNumber: song.ccli, pickedKey: song.pickedKey },
-      source: song.songSelect ? SONGSELECT : 'file',
+      // (a chart with CCLI's wording in it that is not SongSelect's is somebody's own arrangement: they said so. As a file it would be
+      // taken for SongSelect's again, `originOfChart`)
+      source: song.songSelect ? SONGSELECT : hasCcliBumph(chordpro) ? 'manual' : 'file',
       ...(score && { score }),
     },
     db

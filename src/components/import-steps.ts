@@ -35,6 +35,8 @@ import { buttonStyles, fieldStyles } from './shared-styles.ts'
 import type { StructureEditorSaveEvent } from './structure-editor.ts'
 import './chart-diff.ts'
 import './key-selector.ts'
+import type { NewSetlistDialog, NewSetlistEvent } from './new-setlist-dialog.ts'
+import './new-setlist-dialog.ts'
 import './score-view.ts'
 import './song-display.ts'
 import './status-message.ts'
@@ -51,6 +53,9 @@ type Known = 'both' | 'update' | 'skip'
 type Tab = 'sheet' | 'music' | 'chart'
 
 const LIST = '/import-queue'
+
+/** In place of a setlist's id: one that is made for the song */
+const NEW = 'new'
 
 /**
  * The steps of importing a song that waits (docs/IMPORT_WIZARD.md, "The steps"): what to do if the library has it, whether it looks right,
@@ -96,7 +101,7 @@ export class ImportSteps extends LitElement {
   /** The order the person set or confirmed: the parts of the default version's form */
   declare _structure: string[] | null
   declare _editing: boolean
-  /** The setlist it is added to, or '' for the library alone */
+  /** The setlist it is added to, 'new' for one that is made for it, or '' for the library alone */
   declare _setlistId: string
   declare _key: string | null
   declare _saving: boolean
@@ -443,24 +448,33 @@ export class ImportSteps extends LitElement {
 
   // ---- saving ----
 
-  async #save(): Promise<void> {
+  /** Save was pressed: a new setlist is asked about first */
+  #pressSave(): void {
+    if (this._setlistId !== NEW) void this.#save()
+    else void this.renderRoot.querySelector<NewSetlistDialog>('new-setlist-dialog')?.open()
+  }
+
+  async #save(made?: Setlist): Promise<void> {
     const preview = this._preview as ImportPreview
     const db = this.#db as ChordlessDB
     this._saving = true
     try {
       const user = await getSignedInUser()
       const { song, pdfOf } = await saveWaiting(db, preview, this.#choices(), user?.name)
-      if (this._setlistId) await addToSetlist(db, this._setlistId, song, this.#setlistKey)
+      const setlistId = made?.id ?? this._setlistId
+      // (tried again after a failure, it may be there already)
+      if (made && !(await db.getSetlist(made.id))) await db.addSetlist(made)
+      if (setlistId) await addToSetlist(db, setlistId, song, this.#setlistKey)
       // (it is on this device now. The page waits for the server too, or closing it would leave the PDF behind and the song on the list; if
       // that fails it says so, and goes on)
       await this.#send(pdfOf.uuid)
-      goTo(this._setlistId ? `/setlist/${this._setlistId}` : `/songs/${song.uuid}`)
+      goTo(setlistId ? `/setlist/${setlistId}` : `/songs/${song.uuid}`)
     } catch (error) {
       console.error('[Import] Could not save a waiting song:', error)
       toast(t('toast-import-save-failed', { title: preview.read.title }), {
         kind: 'error',
         details: errorMessage(error),
-        action: { label: t('action-try-again'), run: () => void this.#save() },
+        action: { label: t('action-try-again'), run: () => void this.#save(made) },
       })
     } finally {
       this._saving = false
@@ -573,7 +587,7 @@ export class ImportSteps extends LitElement {
       structure: () =>
         html`<button class="btn primary next" @click=${this.#confirmStructure}>${t('check-right')}</button>`,
       save: () =>
-        html`<button class="btn primary next" ?disabled=${this._saving} @click=${this.#save}>
+        html`<button class="btn primary next" ?disabled=${this._saving} @click=${this.#pressSave}>
           ${this._saving ? t('check-saving') : this._setlistId ? t('check-save-add') : t('check-save')}
         </button>`,
     }[step]
@@ -654,6 +668,7 @@ export class ImportSteps extends LitElement {
     const tabs: Tab[] = sheet ? ['sheet', 'music', 'chart'] : ['chart']
     return html`
       <h2>${t('check-song', { title: read.title })}</h2>
+      ${this.#renderNoKey()}
       ${
         differ
           ? html`<p class="note">${t('check-differ', { sections: new Intl.ListFormat('en').format(differing) })}</p>
@@ -686,6 +701,25 @@ export class ImportSteps extends LitElement {
         }
       </div>
     `
+  }
+
+  /** A chart that does not say its key cannot be moved to another, and one written in numbers has no chords to show: it is asked for here */
+  #renderNoKey() {
+    if (keyOfChart((this._preview as ImportPreview).read.chordproText)) return nothing
+    return html`<p class="note">
+      <label class="for" for="no-key">${t('check-no-key')}</label>
+      <select id="no-key" class="field" @change=${(event: Event) => this.#setKey((event.target as HTMLSelectElement).value)}>
+        <option value="">${t('check-no-key-choose')}</option>
+        ${[...getAvailableKeys('C'), ...getAvailableKeys('Am')].map(key => html`<option value=${key}>${key}</option>`)}
+      </select>
+    </p>`
+  }
+
+  async #setKey(key: string): Promise<void> {
+    if (!key) return
+    const whole = this.#whole as WaitingImport & { chordpro: string }
+    this.#whole = { ...whole, chordpro: `{key: ${key}}\n${whole.chordpro}` }
+    await this.#preview(this._spaceId)
   }
 
   /** The two say different things: which is the default */
@@ -787,24 +821,24 @@ export class ImportSteps extends LitElement {
       const date = formatSetlistDate(setlist.date, 'short')
       return setlist.name ? `${date} - ${setlist.name}` : date
     }
-    const pick = (inSetlist: boolean, name: string, more: unknown = nothing) =>
+    // (the next one to come, or the latest there is)
+    const next = this._setlists.findLast(({ date }) => date >= today) ?? this._setlists[0]
+    const where =
+      this._setlistId && this._setlistId !== NEW ? 'setlist' : this._setlistId || 'library'
+    const pick = (value: string, setlistId: string, name: string, more: unknown = nothing) =>
       html`<label class="pick">
         <input
           type="radio"
           name="where"
-          value=${inSetlist ? 'setlist' : 'library'}
-          .checked=${Boolean(this._setlistId) === inSetlist}
-          @change=${() => {
-            // (the next one to come, or the latest there is)
-            const next = this._setlists.findLast(({ date }) => date >= today) ?? this._setlists[0]
-            this._setlistId = inSetlist ? (next as Setlist).id : ''
-          }}
+          value=${value}
+          .checked=${where === value}
+          @change=${() => (this._setlistId = setlistId)}
         />
         <span><strong>${name}</strong>${more}</span>
       </label>`
     return html`
       <h2>${this.#isSame ? t('check-same', { title }) : t('check-save-heading', { title })}</h2>
-      <p class="quiet">${this.#isSame ? t('check-same-help') : own ? t('check-save-key', { key: own }) : ''}</p>
+      <p class="quiet">${this.#isSame ? t('check-same-help') : own ? (this.#whole?.import.songSelect ? t('check-save-key-songselect', { key: own }) : t('check-save-key', { key: own })) : ''}</p>
       ${renderImportTarget({
         spaces: this._spaces,
         value: this._spaceId,
@@ -813,13 +847,14 @@ export class ImportSteps extends LitElement {
       })}
       <fieldset>
         <legend>${t('check-where')}</legend>
-        ${pick(false, t('check-where-library'))}
+        ${pick('library', '', t('check-where-library'))}
         ${
-          this._setlists.length
+          next
             ? pick(
-                true,
+                'setlist',
+                next.id,
                 t('check-where-setlist'),
-                this._setlistId
+                where === 'setlist'
                   ? html`<select
                         class="field setlist"
                         aria-label=${t('import-add-to-setlist')}
@@ -831,6 +866,7 @@ export class ImportSteps extends LitElement {
               )
             : nothing
         }
+        ${pick(NEW, NEW, t('check-where-new'))}
       </fieldset>
       ${
         this._setlistId && own
@@ -846,6 +882,12 @@ export class ImportSteps extends LitElement {
             ></key-selector></div>`
           : nothing
       }
+      <new-setlist-dialog
+        .db=${this.#db}
+        .allowOtherLeader=${!this._spaces.find(({ id }) => id === this._spaceId)?.team?.churchId}
+        submit-label=${t('check-create')}
+        @new-setlist-dialog:create=${(event: NewSetlistEvent) => this.#save(event.setlist)}
+      ></new-setlist-dialog>
     `
   }
 }

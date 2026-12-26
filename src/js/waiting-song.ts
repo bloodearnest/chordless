@@ -21,6 +21,7 @@ export interface WaitingSong {
   expiresAt: string
   title: string
   ccli: string | null
+  /** SongSelect's, by where it came from or by CCLI's wording in it, and not somebody's own arrangement that they said was theirs */
   songSelect: boolean
   /** The key picked on SongSelect's page, to start from in a setlist */
   pickedKey: string | null
