@@ -3,7 +3,7 @@
  * from an email's PDFs (they are other people's copies, often old ones from before SongSelect).
  * With the song's CCLI number it is the song's own page, which the bookmarklet imports from
  * (songselect-bookmarklet.ts reads the number from /songs/<number>). Without one, SongSelect's
- * search for the title, to find the song and then use the bookmarklet there.
+ * search for the title, to find the song and then use the bookmarklet there. With no title either, its front page.
  *
  * Open it in a new window (target="_blank" rel="noopener"), so the import page stays where it is.
  */
@@ -21,5 +21,6 @@ export function songSelectLink(song: { ccli: string | null; title: string }): st
     .replace(/\([^)]*\)/g, ' ')
     .replace(/\s+/g, ' ')
     .trim()
+  if (!song.title.trim()) return `${ORIGIN}/`
   return `${ORIGIN}/search/results?search=${encodeURIComponent(title || song.title)}`
 }

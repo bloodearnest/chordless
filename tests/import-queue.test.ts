@@ -161,6 +161,9 @@ describe('import-queue', () => {
     const { $, all, text } = await queue()
     expect(await text()).to.contain('Add songs')
     expect($('.other .files input')).to.not.equal(null)
+    expect($('.from-songselect open-songselect').shadowRoot?.querySelector('a')?.href).to.equal(
+      'https://songselect.ccli.com/'
+    )
     expect(all('.more')).to.have.length(0)
   })
 

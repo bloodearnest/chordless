@@ -34,6 +34,9 @@ Every way in puts what came into one list, "Songs waiting to import": the bookma
 - **The page asks first which it is** (the owner, 2026-12-26): **From SongSelect** (the bookmarklet, or both files) or **Other ChordPro** (files, or pasted text). Files chosen
   under the first are said to be SongSelect's, whatever is in them. Under the second the Worker still goes by the file, so one with CCLI's wording in it goes on needing its lead
   sheet: the choice is no way round that. What the bookmarklet sends, and what is shared to the app, needs no choice.
+- **"Open SongSelect"** (`<open-songselect>`), under the first, is for a song there is nothing of yet: every other link to SongSelect is for one song. It is in the add-song modal
+  of a setlist too, where it looks for what was typed in the search. It opens in a new window; in the installed app on Android, one over the app that closes back to it. What is
+  downloaded there cannot be read from the app: it is chosen here, or shared to Chordless.
 - **A song from the bookmarklet goes straight to its steps**, as the person has just picked it. It stops at the list only where that has something to say: the song lacks a file,
   it could not be read, or the bookmark is an old one.
 - **"Why both?"** (`<why-both>`) opens the reason in place, there and beside a SongSelect song that lacks one of its files.

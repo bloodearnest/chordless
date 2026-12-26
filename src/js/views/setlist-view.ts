@@ -4,6 +4,7 @@ import '../../components/app-header.ts'
 import '../../components/app-modal.ts'
 import '../../components/capo-selector.ts'
 import '../../components/key-selector.ts'
+import '../../components/open-songselect.ts'
 import '../../components/pitch-selector.ts'
 import '../../components/musical-metadata-display.ts'
 import '../../components/setlist-info-dialog.ts'
@@ -120,6 +121,7 @@ export function setlistTemplate({
             autocomplete="off"
           />
         </div>
+        <open-songselect id="add-song-songselect"></open-songselect>
         <div id="add-song-results" class="song-library-list">
           <p style="text-align: center; color: #95a5a6">${t('songs-search-start')}</p>
         </div>

@@ -89,6 +89,7 @@ for (const { width, height } of MOBILE_VIEWPORTS) {
     // The two ways in, one open at a time, and why SongSelect's needs both files
     await page.getByText('From SongSelect', { exact: true }).click()
     await expect(page.getByText('Choose both files')).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Open SongSelect' })).toBeVisible()
     await page.locator('.from-songselect').getByText('Why both?').click()
     await expect(page.locator('.from-songselect why-both p')).toBeVisible()
     await fits()

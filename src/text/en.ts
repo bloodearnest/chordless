@@ -1252,6 +1252,10 @@ import-unmatched = Not in your library: <strong>{ $title }</strong>
 # The button that takes a song of the library in its place. { $title } is the song.
 import-use = Use { $title }
 import-find = Find it on SongSelect ↗
+# A link to SongSelect itself, on the import page and where a song is added to a setlist: for a song Chordless does not have.
+songselect-open = Open SongSelect ↗
+# The same link once something is typed in the search there. { $title } is what was typed.
+songselect-find-typed = Find “{ $title }” on SongSelect ↗
 # A PDF chart somebody sent is of a song the library has. { $title } is the song.
 chart-match-found = { $title } is in your library.
 
