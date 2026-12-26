@@ -189,6 +189,74 @@ describe('the setlist page: sections, key, tempo and capo', () => {
     })
   })
 
+  describe('the whole song shown one way', () => {
+    /** The first song, with an intro and an instrumental that are only chords around a verse */
+    const openWithInstrumentals = async () => {
+      const song = must(await rig.db.getSong(rig.songs[0].uuid))
+      const chart = must(await rig.db.getChordPro(song.chordproFileId as string))
+      await rig.db.saveChordPro({
+        ...chart,
+        content:
+          '{title: Alpha}\n{key: G}\n\n{comment: Intro}\n[G] [C]\n\n{comment: Verse 1}\n[G]Amazing [C]grace\n\n{comment: Instrumental}\n[|] [G] [|] [C] [|]',
+        contentHash: 'with-instrumentals',
+      })
+      try {
+        await rig.open()
+      } finally {
+        await rig.db.saveChordPro(chart)
+      }
+    }
+    const shown = async (index: number) => {
+      const part = section(0, index)
+      await part.updateComplete
+      const content = must(part.shadowRoot?.querySelector<HTMLElement>('.section-content'))
+      return getComputedStyle(content).display !== 'none'
+    }
+
+    it('collapses a part with only chords for the lyrics, and opens it to its chords for the others', async () => {
+      await openWithInstrumentals()
+      const { sections } = rig.page
+      for (const display of ['both', 'chords'] as const) {
+        sections.setSongDisplay(0, 'lyrics')
+        for (const index of [0, 2]) {
+          expect(section(0, index).isCollapsed).to.equal(true)
+          expect(section(0, index).hideMode).to.equal('collapse')
+          expect(await shown(index)).to.equal(false)
+        }
+        expect(section(0, 1).hideMode).to.equal('chords')
+        expect(await shown(1)).to.equal(true)
+        expect(sections.songDisplay(0)).to.equal('lyrics')
+
+        sections.setSongDisplay(0, display)
+        for (const index of [0, 2]) {
+          expect(section(0, index).isCollapsed).to.equal(false)
+          expect(section(0, index).hideMode).to.equal('lyrics')
+          expect(await shown(index)).to.equal(true)
+        }
+        expect(sections.songDisplay(0)).to.equal(display)
+      }
+    })
+
+    it('opens a part with only chords that the lyrics-only preference collapsed', async () => {
+      localStorage.setItem('section_defaults', JSON.stringify({ all: 'lyrics' }))
+      await openWithInstrumentals()
+      expect(section(0, 0).hideMode).to.equal('collapse')
+      rig.page.sections.setSongDisplay(0, 'both')
+      expect(section(0, 0).hideMode).to.equal('lyrics')
+      expect(await shown(0)).to.equal(true)
+    })
+
+    it('leaves a part with only chords that is hidden as it is', async () => {
+      await openWithInstrumentals()
+      await rig.page.sections.setHideMode(0, 2, 'show-none')
+      for (const display of ['lyrics', 'both'] as const) {
+        rig.page.sections.setSongDisplay(0, display)
+        expect(section(0, 2).isHidden).to.equal(true)
+        expect(section(0, 2).isCollapsed).to.equal(false)
+      }
+    })
+  })
+
   describe('a section’s controls', () => {
     const act = (song: number, index: number, action: string) =>
       $('.song-container')?.dispatchEvent(new SectionActionEvent(song, index, action))
