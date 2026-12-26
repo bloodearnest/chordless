@@ -237,20 +237,20 @@ async function readSheet(bytes: ArrayBuffer, said: Said): Promise<Arrival> {
     throw new Refusal(400, 'That is not a PDF')
   // (copies: the readers may take the bytes they are given)
   const lead = await readLeadSheet(bytes.slice(0))
-  if (!lead) throw new Refusal(422, 'That PDF has no lead sheet in it that can be read')
+  const first = lead?.score.measures[0]
+  if (!lead || !first) throw new Refusal(422, 'That PDF has no lead sheet in it that can be read')
   // (its title and key are read as music is: the first words of its text are the first ones sung, and it does not write its key.
   // Of 137 of SongSelect's, both were right in all, and the CCLI number in the text was too)
-  const { title, measures } = lead.score
   const { ccli, songSelect } = await textOfPdf(bytes, said.name ?? '')
   return {
     part: 'sheet',
     bytes,
     file: {
-      key: majorKeyOf(measures[0]?.fifths ?? 0),
+      key: majorKeyOf(first.fifths),
       name: said.name,
       sha256: await hashOf(bytes),
     },
-    title: titleOf(title, said),
+    title: titleOf(lead.score.title, said),
     ccli: ccli ?? said.ccli,
     songSelect: said.songSelect || songSelect,
   }
