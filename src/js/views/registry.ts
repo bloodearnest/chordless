@@ -129,6 +129,11 @@ export const views: Record<string, ViewEntry> = {
     () => import('./speed-test-view.ts'),
     () => t('title-speed-test')
   ),
+  'downloads-test': view(
+    'downloads-test-view',
+    () => import('./downloads-test-view.ts'),
+    () => t('title-downloads-test')
+  ),
   join: view(
     'join-view',
     () => import('./join-view.ts'),

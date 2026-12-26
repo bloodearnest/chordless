@@ -1887,6 +1887,7 @@ title-about = About - Chordless
 title-device = This device - Chordless
 title-contact = Contact - Chordless
 title-speed-test = Speed test - Chordless
+title-downloads-test = Downloads test - Chordless
 title-join = Join a team - Chordless
 title-media = Media player - Chordless
 
@@ -2486,6 +2487,25 @@ contact-details-heading = What goes with it
 contact-details-text = So we do not have to ask. It is added under your message, and says nothing about your songs.
 contact-write = Write the email
 contact-copy = Copy the details
+
+## Downloads test
+
+# A page to try by hand, on a phone, whether Chordless can see what was just downloaded. The heading of the page, and of the link to it on the Speed test page.
+downloads-test-page = Downloads test
+downloads-test-link-text = Can Chordless see the songs you have just downloaded? Try it on this device.
+downloads-test-link = Open the Downloads test
+downloads-test-intro = This tries whether Chordless can see what you download from SongSelect. It only looks: nothing is imported, and nothing it reads leaves this device.
+downloads-test-folder-heading = 1. Give it the folder
+# { $folder } is the name of the folder.
+downloads-test-folder = It has been given “{ $folder }”.
+downloads-test-choose = Choose the Downloads folder
+downloads-test-get-heading = 2. Download a song
+downloads-test-get-text = Download a ChordPro and a lead sheet, then close SongSelect to come back here.
+downloads-test-open = Open SongSelect ↗
+downloads-test-results-heading = 3. What it found
+downloads-test-look = Look now
+downloads-test-copy = Copy the results
+downloads-test-clear = Start again
 
 ## Speed test
 

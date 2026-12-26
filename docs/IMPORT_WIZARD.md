@@ -113,6 +113,20 @@ The three lines missed have no words (an intro's or an instrumental's chords). U
 
 **Decided**: such a PDF counts as the song's ChordPro, whichever way it came. The PDF is kept, and the chart says it was read from one, so that it can be read again. SongSelect's own ChordPro takes its place, with nothing asked, if it comes later.
 
+## Seeing what was downloaded: a trial
+
+A page cannot see what another site downloads. The owner asked (2026-12-26) whether Chordless could be given the Downloads folder instead, and look in it. The page
+`/downloads-test` (linked from the speed test's) tries that by hand on a real phone. It imports nothing and sends nothing: its report is on the page, to copy. It is to answer:
+
+- whether Chrome on Android gives an app the Downloads folder at all, or refuses that one;
+- whether files downloaded on SongSelect are there on coming back, with their names and times;
+- whether the permission lasts when the app is closed, or is asked for each time (which would be little better than choosing the files);
+- whether a look is quick enough with a full folder.
+
+**If it works**, the app looks only while importing, never all the time: when the person comes back from a SongSelect link, at PDFs and ChordPro files that came since, for an
+hour at most. It says which it found, and adds them to the queue at a press. The folder has private files in it, so what is a song is told on the device, and nothing is sent before
+that press. **If it does not**, the idea is dropped. Either way this page and its route are removed. Browsers with no folder picker (iPhone and iPad) go on choosing files.
+
 ## Where it is kept
 
 **The Cloudflare D1 database** has a row for each song that waits, `account_song_imports` (`migrations/0039_account_song_imports.sql`):

@@ -24,6 +24,7 @@ export const MOBILE_PAGES: Record<string, string | { exempt: string }> = {
   device: '/device',
   contact: '/contact',
   'speed-test': '/speed-test',
+  'downloads-test': '/downloads-test',
   join: '/join',
   media: '/media',
   'sign-in': '/sign-in',

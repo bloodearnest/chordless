@@ -65,6 +65,7 @@ describe('matchRoute', () => {
     ['/import-setlist/01JXYZ', { name: 'import-setlist', importId: '01JXYZ' }],
     ['/media', { name: 'media' }],
     ['/speed-test', { name: 'speed-test' }],
+    ['/downloads-test', { name: 'downloads-test' }],
 
     // The library list, searched
     ['/songs?q=grace', { name: 'songs', search: 'grace' }],
@@ -197,6 +198,7 @@ describe('buildUrl', () => {
     ],
     [{ name: 'media' }, '/media'],
     [{ name: 'speed-test' }, '/speed-test'],
+    [{ name: 'downloads-test' }, '/downloads-test'],
     [{ name: 'setlist', setlistId: 'abc', songIndex: -1 }, '/setlist/abc'],
     [{ name: 'setlist', setlistId: 'abc', songIndex: 4 }, '/setlist/abc/song/4'],
     [{ name: 'setlist', setlistId: 'a b', songIndex: -1 }, '/setlist/a%20b'], // ids are encoded

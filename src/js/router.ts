@@ -14,7 +14,7 @@
  *   { name: 'songs', noLeadSheet: true }    /songs?no-lead-sheet: the list, of the songs with no lead sheet (with ?q= too)
  *   { name: 'song-clash', songUuid?: string } /songs/<song uuid>?clash (a song changed in two places: which version to use),
  *                                             /songs?clash (the songs waiting for that choice)
- *   { name: 'preferences' | 'account' | 'import-song' | 'import-setlist' | 'about' | 'device' | 'contact' | 'speed-test' | 'media' }
+ *   { name: 'preferences' | 'account' | 'import-song' | 'import-setlist' | 'about' | 'device' | 'contact' | 'speed-test' | 'downloads-test' | 'media' }
  *                                             /about is what Chordless is, /device how it is on this device;
  *                                             /account is Account and Teams (/storage still opens it);
  *                                             /join is a team space's invite link
@@ -55,6 +55,7 @@ export type PageName =
   | 'device'
   | 'contact'
   | 'speed-test'
+  | 'downloads-test'
   | 'media'
 
 export type Route =
@@ -95,6 +96,7 @@ const PAGES: Readonly<Record<string, PageName | 'songs' | 'join' | 'sign-in'>> =
   '/device': 'device',
   '/contact': 'contact',
   '/speed-test': 'speed-test',
+  '/downloads-test': 'downloads-test',
   '/join': 'join',
   '/media': 'media',
   '/sign-in': 'sign-in',

@@ -350,6 +350,11 @@ export class AppSpeedTest extends LitElement {
       <div class="speed-test-content">
         ${this._finished ? this._renderReport(this._finished) : nothing}
         ${this._renderIntro()} ${this._renderSetlists()}
+        <div class="panel">
+          <h3>${t('downloads-test-page')}</h3>
+          <p>${t('downloads-test-link-text')}</p>
+          <a class="btn" href="/downloads-test">${t('downloads-test-link')}</a>
+        </div>
       </div>
     `
   }
