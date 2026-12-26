@@ -104,11 +104,14 @@ describe('the Downloads test', () => {
   })
 
   it('knows a file by its time where its name was there before', async () => {
-    const kept = { names: ['bank statement.pdf'], since: null }
+    // (a picture that was there is not looked at, whatever its time)
+    await put('cat.jpg', 'x')
+    const kept = { names: ['bank statement.pdf', 'cat.jpg'], since: null }
     const downloads = folder as unknown as Folder
     expect((await lookFor(downloads, kept)).fresh).to.deep.equal([])
-    const [again] = (await lookFor(downloads, { ...kept, since: Date.now() - 60_000 })).fresh
-    expect(again).to.include({ byName: false, byTime: true })
+    const { fresh } = await lookFor(downloads, { ...kept, since: Date.now() - 60_000 })
+    expect(fresh).to.have.length(1)
+    expect(fresh[0]).to.include({ name: 'bank statement.pdf', byName: false, byTime: true })
   })
 
   it('keeps the folder and the report for when it is opened again, until it is started again', async () => {
@@ -159,6 +162,18 @@ describe('the Downloads test', () => {
     })
     $('look').click()
     await says('pressed Look now: FAILED, Error: gone')
+  })
+
+  it('says how it is opened, and looks once where coming back is said twice', async () => {
+    replace(window, 'matchMedia', () => ({ matches: true }))
+    replace(window, 'showDirectoryPicker', undefined)
+    await keep({ folder: folder as unknown as Folder, names: [], seen: [], since: null })
+    await open()
+    expect(report()).to.contain('opened in the installed app, folder picker: no')
+    await says('1 new')
+    await Promise.all([page.look('first'), page.look('second')])
+    expect(report()).to.contain('first: permission')
+    expect(report()).not.to.contain('second')
   })
 
   it('opens SongSelect with no folder given, or with one that cannot be read back', async () => {
