@@ -372,6 +372,10 @@ export class ImportQueue extends LitElement {
     if (!this._online) return
     // (it is read once the files being sent are in it)
     if (this._adding || this._saving) return
+    await this.#read()
+  }
+
+  async #read(): Promise<void> {
     try {
       this._signedIn = await this.signedIn()
       if (!this._signedIn) return
@@ -379,7 +383,7 @@ export class ImportQueue extends LitElement {
       const before = this.#changes
       const songs = await this.api.list()
       // (a song was added or removed since it was asked for: the answer may not know that)
-      if (before !== this.#changes) return void this.load()
+      if (before !== this.#changes) return void (await this.#read())
       this._songs = songs
       this._failed = ''
     } catch (error) {
@@ -624,10 +628,11 @@ export class ImportQueue extends LitElement {
         action: { label: t('action-try-again'), run: () => void this.#saveAll(ids) },
       })
     } finally {
-      this._saving = null
       this.#changes++
-      // (those that reached the server are off the list, and those that did not are still on it)
-      await this.load()
+      // (those that reached the server are off the list, and those that did not are still on it. It is read before this is said to be done,
+      // or those that are saved would be offered again until it was)
+      await this.#read()
+      this._saving = null
     }
   }
 
