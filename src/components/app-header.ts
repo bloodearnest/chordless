@@ -155,6 +155,8 @@ export class AppHeader extends LitElement {
       /* The space between things follows the device's text size (--font-base-auto), not the browser's rem
          and not the user's text setting, which would crowd the header */
       --gap: calc(var(--font-base-auto) * 0.4);
+      /* The page's bar (slot="bar") has its ends in line with the header's, as wide as it is here */
+      --bar-padding: 0 1.5rem 0.5rem;
     }
 
     header {
@@ -308,6 +310,8 @@ export class AppHeader extends LitElement {
         /* How far in from the header's padding the menu icon's drawing starts: the button's
            padding (0.5rem) and the space the icon leaves round its lines (6px) */
         --edge: calc(0.5rem + 6px);
+        /* (its left end is the key's box, just above it: see slot[name='controls']) */
+        --bar-padding: 0 var(--gap) calc(var(--gap) / 2) calc(var(--gap) + var(--edge) - 2px - 0.45rem);
       }
 
       /* Floating over the page, and slid up out of the way by a transform following the scrolling
