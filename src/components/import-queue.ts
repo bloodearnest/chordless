@@ -105,6 +105,7 @@ export class ImportQueue extends LitElement {
     _spaces: { state: true },
     _spaceId: { state: true },
     _oldBookmark: { state: true },
+    _fromBookmarklet: { state: true },
     _charts: { state: true },
     _emails: { state: true },
   }
@@ -131,6 +132,8 @@ export class ImportQueue extends LitElement {
   declare _spaceId: string
   /** The song that came last is from a bookmark that has to be set up again */
   declare _oldBookmark: boolean
+  /** A song is coming from the bookmarklet: the person has said which song, and is not asked how to add one */
+  declare _fromBookmarklet: boolean
   /** The PDF charts that came, which are not kept: each with the song it may be */
   declare _charts: MatchedChart[]
   /** How many setlists from email wait to be made */
@@ -388,6 +391,7 @@ export class ImportQueue extends LitElement {
     this._spaces = []
     this._spaceId = looked.spaceId
     this._oldBookmark = false
+    this._fromBookmarklet = false
     this._charts = []
     this._emails = waitingImports.waiting.length
   }
@@ -502,8 +506,22 @@ export class ImportQueue extends LitElement {
     })
   }
 
-  /** A song from the bookmarklet: its chart, then its lead sheet, put in the same song */
+  /** A song from the bookmarklet: its chart, then its lead sheet, put in the same song. One with all it needs goes straight to its steps */
   async addFromSongSelect(song: SongSelectSong): Promise<void> {
+    this._fromBookmarklet = true
+    try {
+      const id = await this.#takeFromSongSelect(song)
+      const taken = this._songs?.find(song => song.id === id)
+      // (one that needs something, or that this page has something to say of, is seen here first. The person may have gone on already)
+      const hasNews = this._oldBookmark || this._refused.length > 0
+      if (taken && !needOf(taken) && !hasNews && this.isConnected) goTo(`/import-song/${id}`)
+    } finally {
+      this._fromBookmarklet = false
+    }
+  }
+
+  /** Put it on the list: the id it waits under, or undefined if it was not taken */
+  async #takeFromSongSelect(song: SongSelectSong): Promise<string | undefined> {
     const { title, ccliNumber, pickedKey, lacks } = song.metadata ?? {}
     // (a bookmark keeps the code it was made with: one that does not say which key was picked asked for the chart in it)
     this._oldBookmark = pickedKey === undefined
@@ -511,12 +529,14 @@ export class ImportQueue extends LitElement {
       song.chordproText || (song.songDetails && songDetailsToChordpro(song.songDetails)) || ''
     const songSelect = { title, ccli: ccliNumber, pickedKey, ...(lacks && { lacks }) }
     const name = title || t('queue-from-songselect')
+    let id: string | undefined
     await this.#adding(song.leadSheet ? 2 : 1, async add => {
-      const taken = await add(name, () => ({ part: 'chart', content: chart, songSelect }))
+      id = (await add(name, () => ({ part: 'chart', content: chart, songSelect })))?.id
       const { leadSheet } = song
       if (leadSheet)
-        await add(name, () => ({ part: 'sheet', content: leadSheet, into: taken?.id, songSelect }))
+        await add(name, () => ({ part: 'sheet', content: leadSheet, into: id, songSelect }))
     })
+    return id
   }
 
   async addText(content: string, name: string): Promise<void> {
@@ -929,7 +949,7 @@ export class ImportQueue extends LitElement {
 
   /** The ways to add songs: in view where none wait, and else folded under those that do */
   #renderWays() {
-    if (!this._songs) return nothing
+    if (!this._songs || this._fromBookmarklet) return nothing
     const files = (label: string, fromSongSelect: boolean) => html`<label class="btn primary files">
       ${label}
       <input type="file" multiple @change=${(event: Event) => this.#chosen(event, { fromSongSelect })} />
