@@ -139,12 +139,14 @@ describe('import-queue', () => {
       'https://songselect.ccli.com/songs/7115744'
     )
     expect(all('.ready .add')).to.have.length(0)
+    // (why both are needed is said of those that lack one)
+    expect(all('li:has(why-both)').map(li => li.dataset.id)).to.deep.equal(['1', '2'])
   })
 
   it('with none waiting, shows the ways to add songs', async () => {
     const { $, all, text } = await queue()
     expect(await text()).to.contain('Add songs')
-    expect($('.files input')).to.not.equal(null)
+    expect($('.other .files input')).to.not.equal(null)
     expect(all('.more')).to.have.length(0)
   })
 
@@ -168,7 +170,7 @@ describe('import-queue', () => {
 
   it('sends the charts before the lead sheets, and says what is not a song', async () => {
     const { $, api, choose, idle, text, element } = await queue()
-    choose($('.files input'), [
+    choose($('.other .files input'), [
       pdf('b.pdf'),
       cho('b.cho'),
       new File(['x'], 'photo.png', { type: 'image/png' }),
@@ -185,7 +187,7 @@ describe('import-queue', () => {
     expect(said).to.contain('Need something first')
 
     // (only files that are no songs: nothing is sent, and it does not go on saying that it is)
-    choose($('.files input'), [new File(['x'], 'other.png', { type: 'image/png' })])
+    choose($('.other .files input'), [new File(['x'], 'other.png', { type: 'image/png' })])
     expect(element._adding).to.equal(null)
     expect(await text()).to.not.contain('photo.png')
   })
@@ -205,6 +207,26 @@ describe('import-queue', () => {
     await idle()
     expect(await text()).to.contain('gone.cho: It could not be sent to Chordless. Try again.')
     expect(api.added.map(({ name }) => name)).to.deep.equal(['fine.cho'])
+  })
+
+  it('asks first whether they are from SongSelect, whose songs need both files, and says why', async () => {
+    const { $, all, api, choose, idle } = await queue()
+    const [songSelect, other] = all('.way') as [HTMLDetailsElement, HTMLDetailsElement]
+    expect([songSelect.open, other.open]).to.deep.equal([false, false])
+    must(songSelect.querySelector('summary')).click()
+    expect(Boolean(songSelect.querySelector('why-both'))).to.equal(true)
+    expect(Boolean(other.querySelector('why-both'))).to.equal(false)
+    must(other.querySelector('summary')).click()
+    await waitUntil(() => !songSelect.open, 'Both are open')
+    // (it is said to be SongSelect's though nothing in the file does. Of any other the Worker goes by the file)
+    choose($('.from-songselect .files input'), [cho('theirs.cho')])
+    await idle()
+    choose($('.other .files input'), [cho('ours.cho')])
+    await idle()
+    expect(api.added.map(({ name, songSelect }) => [name, songSelect])).to.deep.equal([
+      ['theirs.cho', {}],
+      ['ours.cho', undefined],
+    ])
   })
 
   it('adds pasted text, and nothing for none', async () => {
@@ -280,7 +302,7 @@ describe('import-queue', () => {
     )
     expect(await text()).to.not.contain('Not added')
     // One that was to be a song's lead sheet is refused, with why; and so is one that cannot be read
-    await element.addFiles([pdf('chords.pdf')], '1')
+    await element.addFiles([pdf('chords.pdf')], { into: '1' })
     expect(await text()).to.contain('chords.pdf: That PDF has no lead sheet in it that can be read')
     // (a library that is on this device alone has no one to read it: it goes by its file's name)
     element.stage = async () => {

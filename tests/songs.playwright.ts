@@ -482,7 +482,8 @@ test.describe('Song import', () => {
     await withWaitingSongs(page)
     await page.goto('/import-song')
     const list = page.locator('import-queue')
-    await list.locator('.files input').setInputFiles([
+    await list.getByText('Other ChordPro').click()
+    await list.locator('.other .files input').setInputFiles([
       chordproFile('First.cho', '{title: First Song}\n\n[C]One'),
       // No title in the chart: named after the file
       chordproFile('Second Song.chordpro', '[D]Two'),
@@ -507,13 +508,13 @@ test.describe('Song import', () => {
     await seedSong(page, { setlistId: 'paste-test-setlist' })
     await withWaitingSongs(page)
     await page.goto('/import-song')
+    await page.getByText('Other ChordPro').click()
     await page.getByLabel('Paste ChordPro').fill('{title: Pasted Song}\n{key: E}\n\n[E]Pasted')
     await page.getByRole('button', { name: 'Add', exact: true }).click()
     await page.getByRole('link', { name: 'Pasted Song' }).click()
 
     await expect(page.getByRole('heading', { name: 'Does Pasted Song look right?' })).toBeVisible()
-    await page.getByRole('button', { name: 'Skip the checks' }).click()
-    await page.getByRole('button', { name: 'Save', exact: true }).click()
+    await page.getByRole('button', { name: 'Save without checking' }).click()
     await expect(page.getByText('Pasted Song is in your library.')).toBeVisible()
     await page.locator('saved-songs select').selectOption('paste-test-setlist')
     await page.getByRole('button', { name: 'Add to Setlist' }).click()
@@ -528,7 +529,8 @@ test.describe('SongSelect bookmarklet help on the import page', () => {
   const open = async (page: Page) => {
     await withWaitingSongs(page)
     await page.goto('/import-song')
-    await page.getByText('Import from SongSelect (CCLI) with a bookmarklet').click()
+    await page.getByText('From SongSelect', { exact: true }).click()
+    await page.getByText('import in one click, with a bookmarklet').click()
   }
 
   test('hides the phone and tablet tip on a computer', async ({ page }) => {

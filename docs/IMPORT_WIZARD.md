@@ -31,6 +31,10 @@ ChordPro on SongSelect; whether they have a lead sheet is not known, as the expo
 
 Every way in puts what came into one list, "Songs waiting to import": the bookmarklet, files, pasted text, and what is shared to the app.
 
+- **The page asks first which it is** (the owner, 2026-12-26): **From SongSelect** (the bookmarklet, or both files) or **Other ChordPro** (files, or pasted text). Files chosen
+  under the first are said to be SongSelect's, whatever is in them. Under the second the Worker still goes by the file, so one with CCLI's wording in it goes on needing its lead
+  sheet: the choice is no way round that. What the bookmarklet sends, and what is shared to the app, needs no choice.
+- **"Why both?"** (`<why-both>`) opens the reason in place, there and beside a SongSelect song that lacks one of its files.
 - **It is the person's own**, whichever device they are on: sent from a computer, checked on a tablet. Nobody else sees it.
 - **The parts of a song find each other**: a lead sheet joins the waiting ChordPro with its CCLI number, or else its title, and the
   other way round, whether they come together or days apart.
@@ -51,7 +55,7 @@ So an import of 140 songs is one press for those that are ready, and the steps o
 
 ## The steps, for one song
 
-Only those that apply are shown. A new song from the bookmarklet has three: check, structure, save.
+Only those that apply are shown. A new song from the bookmarklet has two: how it looks, and its order.
 
 1. **What came.** This is on the list and not a step: the files, each with its key, and what the song still needs. A chart that names no key, or is written in numbers, is given one in step 3.
    The last step says the key a SongSelect song is saved in, and to get both files again if that is not its original one, since two that match can both be in a key somebody picked.
@@ -63,9 +67,10 @@ Only those that apply are shown. A new song from the bookmarklet has three: chec
    One from a ChordPro alone is a guess, and says so. It is open to be put right, with nothing to press first: "Looks right" keeps it as the checked one, which is what
    lists it beside the song in a setlist (RECONCILE.md, "Not a guess").
    The guess is close (2026-12-26, the 137 songs, the sections with words, repeats in a row counted once): 57 need nothing put right, 32 one thing, 22 two, and 83% of the steps are right. In 64 it is too short, so mostly a section is to be added.
-5. **Save.** To the library, and only that: which one, where the person has more than one, and the key it is in.
+5. **Save.** To the library, and only that. It is a step of its own only where the person has more than one library to choose from, or has this very song already. Otherwise the step before it says the
+   key, and its button is "Save".
 
-**"Skip checks"** goes from any step to Save, with what is suggested. It does not skip what a SongSelect song needs.
+**"Skip the checks"** goes from any step to Save, with what is suggested; where Save is no step, it is "Save without checking", and does. It does not skip what a SongSelect song needs.
 
 ### Then, a setlist
 

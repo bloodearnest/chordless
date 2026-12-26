@@ -89,9 +89,8 @@ for (const { width, height } of MOBILE_VIEWPORTS) {
     await steps.getByRole('button', { name: 'Change the order' }).click()
     await expect(steps.getByRole('button', { name: 'Save' })).toBeVisible()
     await steps.getByRole('button', { name: 'Cancel' }).click()
-    await next.click()
     await expect(steps.getByText('It is saved in C, as its original key.')).toBeVisible()
-    await fits('saving it')
+    await expect(next).toHaveText('Save')
     await next.click()
 
     // Whether to add it to a setlist, once it is saved

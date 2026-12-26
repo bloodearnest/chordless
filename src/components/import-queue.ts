@@ -32,6 +32,7 @@ import { buttonStyles, fieldStyles, spinnerStyles } from './shared-styles.ts'
 import './chart-match.ts'
 import './songselect-help.ts'
 import './status-message.ts'
+import './why-both.ts'
 
 const SONGSELECT_ORIGIN = 'https://songselect.ccli.com'
 
@@ -299,24 +300,47 @@ export class ImportQueue extends LitElement {
         font-size: var(--font-ui-small);
       }
 
-      .ways {
-        display: grid;
-        gap: 1rem;
+      .way {
+        margin-top: 0.75rem;
+        padding: 0 1rem;
+        border: 1px solid var(--border-color);
+        border-radius: 6px;
+      }
+
+      .way[open] {
+        padding-bottom: 1rem;
+        border-color: var(--color-info);
+      }
+
+      .way > summary {
+        padding: 0.8rem 0;
+      }
+
+      .way > summary .quiet {
+        display: block;
+        font-weight: normal;
+      }
+
+      .way > div + div {
         margin-top: 1rem;
       }
 
-      .ways textarea {
+      .way textarea {
         min-height: 6rem;
         margin: 0.25rem 0 0.5rem;
         font-family: monospace;
         resize: vertical;
       }
 
+      .way .bookmarklet {
+        margin: 0 0 0.75rem;
+      }
+
       .email {
         margin-top: 1.5rem;
       }
 
-      details {
+      .more {
         margin-top: 1.5rem;
         padding-top: 0.75rem;
         border-top: 1px solid var(--tint-border);
@@ -501,8 +525,14 @@ export class ImportQueue extends LitElement {
     })
   }
 
-  /** Files the person chose, or that were shared to the app. `into` is the waiting song they are for */
-  async addFiles(files: File[], into?: string): Promise<void> {
+  /**
+   * Files the person chose, or that were shared to the app: `into` the waiting song they are for, or said to be `fromSongSelect`. For any
+   * other the Worker goes by what is in them
+   */
+  async addFiles(
+    files: File[],
+    { into, fromSongSelect = false }: { into?: string; fromSongSelect?: boolean } = {}
+  ): Promise<void> {
     const songs = files.filter(file => !NOT_A_SONG.test(file.type) && !/\.json$/i.test(file.name))
     const others = files.filter(file => !songs.includes(file))
     if (!songs.length) this._refused = []
@@ -518,6 +548,7 @@ export class ImportQueue extends LitElement {
                 content: pdfs ? await file.arrayBuffer() : await file.text(),
                 name: file.name,
                 into,
+                ...(fromSongSelect && { songSelect: {} }),
               }))
             }
           )
@@ -607,11 +638,11 @@ export class ImportQueue extends LitElement {
     this._songs = at < 0 ? [song, ...songs] : songs.with(at, song)
   }
 
-  #chosen(event: Event, into?: string): void {
+  #chosen(event: Event, how?: { into?: string; fromSongSelect?: boolean }): void {
     const input = event.target as HTMLInputElement
     const files = [...(input.files as FileList)]
     input.value = '' // so choosing the same files again still adds them
-    if (files.length) void this.addFiles(files, into)
+    if (files.length) void this.addFiles(files, how)
   }
 
   #pasted(): void {
@@ -844,6 +875,7 @@ export class ImportQueue extends LitElement {
             </div>`
           : nothing
       }
+      ${song.songSelect && (need === 'chart' || need === 'sheet') ? html`<why-both></why-both>` : nothing}
     </li>`
   }
 
@@ -869,7 +901,7 @@ export class ImportQueue extends LitElement {
           type="file"
           accept=${need === 'sheet' ? 'application/pdf,.pdf' : nothing}
           aria-label=${t('queue-file-for', { action: label, title: song.title })}
-          @change=${(event: Event) => this.#chosen(event, song.id)}
+          @change=${(event: Event) => this.#chosen(event, { into: song.id })}
         />
       </label>
       ${
@@ -898,29 +930,38 @@ export class ImportQueue extends LitElement {
   /** The ways to add songs: in view where none wait, and else folded under those that do */
   #renderWays() {
     if (!this._songs) return nothing
+    const files = (label: string, fromSongSelect: boolean) => html`<label class="btn primary files">
+      ${label}
+      <input type="file" multiple @change=${(event: Event) => this.#chosen(event, { fromSongSelect })} />
+    </label>`
+    // (one name: opening one closes the other)
     const ways = html`
-      <div class="ways">
+      <details class="way from-songselect" name="way">
+        <summary><strong>${t('queue-way-songselect')}</strong><span class="quiet">${t('queue-way-songselect-text')}</span></summary>
+        <details class="bookmarklet">
+          <summary>${t('import-songselect')}</summary>
+          <songselect-help></songselect-help>
+        </details>
+        <p class="quiet">${t('queue-files-songselect')}</p>
+        <why-both></why-both>
+        ${files(t('queue-files-both'), true)}
+      </details>
+      <details class="way other" name="way">
+        <summary><strong>${t('queue-way-other')}</strong><span class="quiet">${t('queue-way-other-text')}</span></summary>
         <div>
           <p class="quiet">${t('queue-files-text')}</p>
-          <label class="btn primary files">
-            ${t('queue-files')}
-            <input type="file" multiple @change=${(event: Event) => this.#chosen(event)} />
-          </label>
+          ${files(t('queue-files'), false)}
         </div>
         <div>
           <label for="paste">${t('import-paste')}</label>
           <textarea id="paste" class="field" ${ref(this.#paste)}></textarea>
           <button class="btn paste" @click=${this.#pasted}>${t('queue-paste-add')}</button>
         </div>
-      </div>
+      </details>
       <p class="email">
         <a href="/import-setlist">${t('import-email')}</a>
         <span class="quiet">${this._emails ? t('import-email-waiting', { count: this._emails }) : t('import-email-text')}</span>
       </p>
-      <details class="songselect">
-        <summary>${t('import-songselect')}</summary>
-        <songselect-help></songselect-help>
-      </details>
     `
     if (!this._songs.length) return html`<h2>${t('queue-add-heading')}</h2>${ways}`
     return html`<details class="more"><summary>${t('queue-add-more')}</summary>${ways}</details>`

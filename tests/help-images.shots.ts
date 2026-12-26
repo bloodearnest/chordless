@@ -162,7 +162,8 @@ test('the pictures of the setlist pages and the library', async ({ page }, testI
   // ---- Importing songs
   await withWaitingSongs(page)
   await page.goto('/import-song')
-  await shot(page.locator('import-queue .ways > div').first(), 'import-files', { pad: 4 })
-  await shot(page.locator('import-queue .ways > div').nth(1), 'import-paste', { pad: 4 })
+  await page.locator('import-queue .other > summary').click()
+  await shot(page.locator('import-queue .other > div').first(), 'import-files', { pad: 4 })
+  await shot(page.locator('import-queue .other > div').nth(1), 'import-paste', { pad: 4 })
   await shot(page.locator('import-queue .email'), 'import-email', { pad: 4 })
 })
