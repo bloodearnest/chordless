@@ -882,6 +882,11 @@ body.edit-mode structure-viewer {
   color: var(--text-secondary, #95a5a6);
 }
 
+#add-song-songselect {
+  max-width: 800px;
+  margin: 0 auto 1rem;
+}
+
 .song-library-list {
   display: flex;
   flex-direction: column;

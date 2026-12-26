@@ -1,4 +1,5 @@
 import { type AppModal, ModalCloseEvent } from '../../components/app-modal.ts'
+import type { OpenSongSelect } from '../../components/open-songselect.ts'
 import { SongSelectEvent } from '../../components/song-list.ts'
 import type { SongVersionDialog } from '../../components/song-version-dialog.ts'
 import type { SongWithContent } from '../data-types.ts'
@@ -15,8 +16,9 @@ import { showStatusMessage } from '../utils/status-message.ts'
  * The "Add song" modal of a setlist: the library's songs, searchable, to choose one. Songs
  * from the device's other databases (received in shared setlists, other spaces) are
  * listed too; choosing one adds it to the library first. A song that lists several versions asks which.
+ * What is typed can be looked for on SongSelect too, for a song the library does not have.
  * Works with the elements the setlist view has for it, found in `root`:
- * #add-song-modal (an <app-modal>), #add-song-search-input, #add-song-results and #add-song-version-dialog
+ * #add-song-modal (an <app-modal>), #add-song-search-input, #add-song-songselect (an <open-songselect>), #add-song-results and #add-song-version-dialog
  * (a <song-version-dialog>).
  */
 export class AddSongModal {
@@ -67,6 +69,16 @@ export class AddSongModal {
     const results = this.#results
     if (!modal || !input || !results) return
 
+    // What listens to the search does so for as long as the modal is open
+    const listening = new AbortController()
+    modal.addEventListener(ModalCloseEvent.type, () => listening.abort(), { once: true })
+    input.value = ''
+    this.#searchSongSelect('')
+    // (with no library to search, SongSelect still can be)
+    input.addEventListener('input', () => this.#searchSongSelect(input.value), {
+      signal: listening.signal,
+    })
+
     try {
       showStatusMessage(results, { message: t('status-songs-loading'), state: 'loading' })
 
@@ -85,7 +97,6 @@ export class AddSongModal {
         return
       }
 
-      input.value = ''
       this.#renderResults(findSongs(songs))
       warmSearch(songs)
       modal.show()
@@ -93,8 +104,6 @@ export class AddSongModal {
       // Focus search input and wire events when modal opens successfully
       setTimeout(() => input.focus(), 100)
 
-      // Filtering lasts as long as the modal is open
-      const listening = new AbortController()
       input.addEventListener(
         'input',
         event => {
@@ -103,7 +112,6 @@ export class AddSongModal {
         },
         { signal: listening.signal }
       )
-      modal.addEventListener(ModalCloseEvent.type, () => listening.abort(), { once: true })
     } catch (error) {
       console.error('[Add Song Modal] Error loading songs:', error)
       reportError(error, { 'chordless.error.where': 'add-song.load' })
@@ -117,6 +125,11 @@ export class AddSongModal {
 
   close(): void {
     this.#modal?.close()
+  }
+
+  #searchSongSelect(search: string): void {
+    const link = this.#root.querySelector<OpenSongSelect>('#add-song-songselect')
+    if (link) link.search = search
   }
 
   async #pick(song: SongWithContent): Promise<void> {

@@ -30,6 +30,7 @@ import type { MatchedChart } from './chart-match.ts'
 import { renderImportTarget } from './import-target.ts'
 import { buttonStyles, fieldStyles, spinnerStyles } from './shared-styles.ts'
 import './chart-match.ts'
+import './open-songselect.ts'
 import './songselect-help.ts'
 import './status-message.ts'
 import './why-both.ts'
@@ -337,6 +338,10 @@ export class ImportQueue extends LitElement {
 
       .way .bookmarklet {
         margin: 0 0 0.75rem;
+      }
+
+      .way open-songselect {
+        margin-bottom: 0.75rem;
       }
 
       .email {
@@ -963,6 +968,7 @@ export class ImportQueue extends LitElement {
           <songselect-help></songselect-help>
         </details>
         <p class="quiet">${t('queue-files-songselect')}</p>
+        <open-songselect></open-songselect>
         <why-both></why-both>
         ${files(t('queue-files-both'), true)}
       </details>

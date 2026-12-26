@@ -1,6 +1,7 @@
 import { expect } from '@open-wc/testing'
 import { openDefaultSpace } from '../src/js/all-spaces.ts'
 import '../src/components/app-modal.ts'
+import '../src/components/open-songselect.ts'
 import '../src/components/song-version-dialog.ts'
 import { SongSelectEvent } from '../src/components/song-list.ts'
 import type { SongWithContent } from '../src/js/data-types.ts'
@@ -24,6 +25,12 @@ describe('AddSongModal', () => {
   const results = () => root.querySelector('#add-song-results')
   const listed = () =>
     [...(results().querySelector('song-list')?.songs ?? [])].map(song => song.title)
+  const songSelect = async () => {
+    const link = root.querySelector('#add-song-songselect')
+    await link.updateComplete
+    const { href, target, textContent } = link.shadowRoot.querySelector('a')
+    return { href, target, text: textContent.trim() }
+  }
   const type = async text => {
     const input = root.querySelector('#add-song-search-input')
     input.value = text
@@ -38,6 +45,7 @@ describe('AddSongModal', () => {
     root.innerHTML = `
       <app-modal id="add-song-modal" size="fullscreen">
         <div slot="header"><input id="add-song-search-input" type="text" /></div>
+        <open-songselect id="add-song-songselect"></open-songselect>
         <div id="add-song-results"></div>
       </app-modal>
       <song-version-dialog id="add-song-version-dialog"></song-version-dialog>`
@@ -75,6 +83,31 @@ describe('AddSongModal', () => {
     await modal.open()
     await type('zzzz-no-such-song')
     expect(listed()).to.deep.equal([])
+  })
+
+  it('looks for what is typed on SongSelect, from the start each time it opens', async () => {
+    const itself = {
+      href: 'https://songselect.ccli.com/',
+      target: '_blank',
+      text: 'Open SongSelect ↗',
+    }
+    await createSong(chart(`Late ${stamp}`))
+    await modal.open()
+    expect(await songSelect()).to.deep.equal(itself)
+
+    await type('Living Hope ')
+    expect(await songSelect()).to.deep.equal({
+      href: 'https://songselect.ccli.com/search/results?search=Living%20Hope',
+      target: '_blank',
+      text: 'Find “Living Hope” on SongSelect ↗',
+    })
+    await type('7106807')
+    expect((await songSelect()).href).to.equal('https://songselect.ccli.com/songs/7106807')
+
+    modal.close()
+    await settle()
+    await modal.open()
+    expect(await songSelect()).to.deep.equal(itself)
   })
 
   it('tells the owner which song was chosen', async () => {
@@ -164,6 +197,9 @@ describe('AddSongModal', () => {
     await modalElement().updateComplete
     expect(modalElement().hasAttribute('open')).to.equal(true)
     expect(results().querySelector('status-message').state).to.equal('empty')
+    // (which is when a song is most likely to have to come from SongSelect)
+    await type('Living Hope')
+    expect((await songSelect()).text).to.contain('Living Hope')
   })
 
   it('opens, with an error, when the library cannot be loaded', async () => {
