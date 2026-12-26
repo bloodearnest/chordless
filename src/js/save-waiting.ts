@@ -108,22 +108,25 @@ export async function noteLicenceOf({ read }: ImportPreview, spaceId: string): P
   if (licence && space) await noteLicence(space, licence)
 }
 
-/** Put a song at the end of a setlist, in a key: it is written down even where it is the song's own, as Add Song does, as the library's may change */
+/**
+ * Put songs at the end of a setlist, each in a key: it is written down even where it is the song's own, as Add Song does, as the library's
+ * may change. All of them are added, or none
+ */
 export async function addToSetlist(
   db: ChordlessDB,
   setlistId: string,
-  song: SongRecord,
-  key: string | null
+  songs: { song: SongRecord; key: string | null }[]
 ): Promise<void> {
   const saved = await db.updateSetlist(setlistId, setlist => {
-    setlist.songs.push({
-      order: setlist.songs.length,
-      songId: song.id,
-      songUuid: song.uuid,
-      key,
-      tempo: null,
-      notes: '',
-    })
+    for (const { song, key } of songs)
+      setlist.songs.push({
+        order: setlist.songs.length,
+        songId: song.id,
+        songUuid: song.uuid,
+        key,
+        tempo: null,
+        notes: '',
+      })
     setlist.modifiedDate = new Date().toISOString()
   })
   if (!saved) throw new Error('Setlist not found')

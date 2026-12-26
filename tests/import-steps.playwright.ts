@@ -90,21 +90,35 @@ for (const { width, height } of MOBILE_VIEWPORTS) {
     await expect(steps.getByRole('button', { name: 'Save' })).toBeVisible()
     await steps.getByRole('button', { name: 'Cancel' }).click()
     await next.click()
-    // The form of a new setlist, in its dialog
-    await steps.getByLabel('In the library and a new setlist').check()
+    await expect(steps.getByText('It is saved in C, as its original key.')).toBeVisible()
+    await fits('saving it')
     await next.click()
-    const dialog = steps.getByRole('dialog', { name: 'Create New Setlist' })
+
+    // Whether to add it to a setlist, once it is saved
+    const saved = page.locator('saved-songs')
+    await expect(saved.getByText('Do you want to add it to a setlist?')).toBeVisible()
+    const add = saved.getByRole('button', { name: 'Add to Setlist' })
+    await expect(saved.getByRole('button', { name: 'Key: D' })).toBeVisible()
+    expect(
+      await saved.evaluate(host => {
+        const body = host.shadowRoot?.querySelector('.body') as HTMLElement
+        return body.scrollWidth - body.clientWidth
+      })
+    ).toBeLessThanOrEqual(0)
+    await expect(add).toBeInViewport({ ratio: 1 })
+    // (it is asked still when the page is loaded again)
+    await page.reload()
+    await expect(saved.getByText('Do you want to add it to a setlist?')).toBeVisible()
+    // The form of a new setlist, in its dialog
+    await saved.getByRole('combobox', { name: 'Setlist' }).selectOption({ label: 'A new setlist' })
+    await add.click()
+    const dialog = saved.getByRole('dialog', { name: 'Create New Setlist' })
     await expect(dialog).toBeVisible()
     expect(await dialog.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0)
-    // (the form is the dialog's by its slot, so it is found from the steps)
-    const create = steps.getByRole('button', { name: 'Create', exact: true })
+    // (the form is the dialog's by its slot, so it is found from the page)
+    const create = saved.getByRole('button', { name: 'Create', exact: true })
     if (height >= 667) await expect(create).toBeInViewport({ ratio: 1 })
-    await steps.getByRole('button', { name: 'Cancel' }).click()
-    await expect(dialog).toBeHidden()
-    await steps.getByLabel('In the library and a setlist').check()
-    await expect(steps.getByRole('button', { name: 'Key in the setlist: D' })).toBeVisible()
-    await fits('where it goes')
-    await next.click()
+    await create.click()
     await expect(page).toHaveURL(/\/setlist\//)
   })
 }

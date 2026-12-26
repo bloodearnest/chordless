@@ -1,5 +1,6 @@
 import { expect, fixture, html } from '@open-wc/testing'
 import { getDefaultSpaceId, setDefaultSpaceId } from '../src/js/default-space.ts'
+import { setRouter } from '../src/js/navigation.ts'
 import { createSpace, deleteSpace, setSpaceReadOnly } from '../src/js/space.ts'
 import '../src/js/views/import-song-view.ts'
 import type { ImportSongView } from '../src/js/views/import-song-view.ts'
@@ -15,6 +16,7 @@ describe('the import song view', () => {
   let view: ImportSongView
 
   beforeEach(async () => {
+    setRouter({ navigate: async () => true } as never)
     before = getDefaultSpaceId()
     const space = await createSpace(`Import ${crypto.randomUUID().slice(0, 8)}`)
     spaceId = space.id
@@ -23,6 +25,7 @@ describe('the import song view', () => {
 
   afterEach(async () => {
     view?.remove()
+    setRouter(null as never)
     await deleteSpace(spaceId)
     setDefaultSpaceId(before)
   })
@@ -56,5 +59,14 @@ describe('the import song view', () => {
     const view = await fixture(html`<import-song-view .route=${route}></import-song-view>`)
     expect(view.querySelector('import-queue')).to.equal(null)
     expect(view.querySelector('import-steps')?.getAttribute('import-id')).to.equal('01ONE')
+  })
+
+  it('asks whether the songs that were saved are to go in a setlist', async () => {
+    const songs = [{ uuid: 'song-1', key: 'D' }]
+    await show({ name: 'import-song', spaceId: 's1', songs })
+    expect(view.querySelector('import-queue')).to.equal(null)
+    const asked = view.querySelector('saved-songs')
+    expect(asked?.spaceId).to.equal('s1')
+    expect(asked?.saved).to.deep.equal(songs)
   })
 })

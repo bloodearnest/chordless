@@ -20,6 +20,8 @@
  *                                             /join is a team space's invite link
  *   { name: 'import-song', songUuid }        /import-song?song=<song uuid>: a lead sheet for a song of the library
  *   { name: 'import-song', importId }        /import-song/<id>: the steps of a song that waits to be imported
+ *   { name: 'import-song', spaceId, songs }  /import-song?in=<space id>&saved=<song uuid>:<key>…: songs that were just
+ *                                             imported, and whether to add them to a setlist (saved-songs.ts)
  *   { name: 'church', churchId }             /account/church/<id>: one church (its details, teams, people, invites)
  *   { name: 'church-activity', churchId }    /account/church/<id>/activity: what changed in its library (docs/LIBRARY_HISTORY.md)
  *   { name: 'space', spaceId }               /account/space/<id>: everything about one space (its people, licence,
@@ -38,6 +40,8 @@
  *                                             URL's #fragment, which routes ignore.
  *   { name: 'not-found', path }
  */
+
+import { type SavedSongs, savedSongsIn, savedSongsUrl } from './saved-songs.ts'
 
 /** Routes that are a path of their own and nothing else (and the library's list) */
 export type PageName =
@@ -64,6 +68,7 @@ export type Route =
   | { name: 'space'; spaceId: string }
   | { name: 'import-song'; songUuid?: string }
   | { name: 'import-song'; importId: string }
+  | ({ name: 'import-song' } & SavedSongs)
   | {
       name: 'songs'
       songUuid?: string
@@ -193,7 +198,10 @@ export function matchRoute(location: string | { pathname: string; search?: strin
   }
   // A lead sheet can be added to a song of the library: /import-song?song=<uuid>
   if (page === 'import-song') {
-    const songUuid = new URLSearchParams(search).get('song')
+    const params = new URLSearchParams(search)
+    const saved = savedSongsIn(params)
+    if (saved) return { name: 'import-song', ...saved }
+    const songUuid = params.get('song')
     return songUuid ? { name: 'import-song', songUuid } : { name: 'import-song' }
   }
   // The home page can show what was shared: /?shared
@@ -281,6 +289,7 @@ export function buildUrl(route: Route): string {
       return listUrl(route)
     case 'import-song':
       if ('importId' in route) return `/import-song/${encodeURIComponent(route.importId)}`
+      if ('songs' in route) return savedSongsUrl(route)
       return 'songUuid' in route && route.songUuid
         ? `/import-song?song=${encodeURIComponent(route.songUuid)}`
         : '/import-song'
