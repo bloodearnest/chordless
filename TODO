@@ -196,6 +196,10 @@ tests
   lcov (v8-to-istanbul, a new dependency, or a script of our own) and merged by scripts/coverage.ts
   like the other two, from CI's Linux e2e job as an artifact. Mind that e2e coverage varies with
   timing more than the unit suites' (the floor would need a run or two that agree to lower it)
+- `tests/google-auth-flows.test.ts`, "fails with what the Worker says, or a reason of its own", hangs in about 1 run of 30, by itself
+  too (seen 2026-12-26, first in `just ci`). It signs in twice in a row. When it hangs, the first has failed as it should, and the second has made
+  no request: `navigator.locks.query()` says that nobody holds `chordless-session` or waits for it. So look between `authorizeWithGoogle` and the lock
+  (`sessionChange`), and whether a request for a lock made as it is let go can be lost
 
 import (SongSelect and email)
 - adding the same song twice to set lists
