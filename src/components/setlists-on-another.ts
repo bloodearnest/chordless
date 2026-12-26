@@ -1,19 +1,26 @@
 import { css, html, LitElement, nothing } from 'lit'
+import { repeat } from 'lit/directives/repeat.js'
 import { openDefaultSpace } from '../js/all-spaces.ts'
 import type { SongRecord } from '../js/data-types.ts'
 import type { ChordlessDB } from '../js/db.ts'
-import { type OnAnother, playInstead, setlistsOnAnother } from '../js/setlist-versions.ts'
+import {
+  type OnAnother,
+  type PlaysAnother,
+  playInstead,
+  playingAnother,
+  setlistsOnAnother,
+} from '../js/setlist-versions.ts'
 import { getSpaceById } from '../js/space.ts'
 import { t } from '../js/text.ts'
 import { toast } from '../js/toast.ts'
 import { formatSetlistDate } from '../js/utils/date-utils.ts'
 import { errorMessage } from '../js/utils/errors.ts'
 import { nameOf } from '../js/version-views.ts'
-import { buttonStyles } from './shared-styles.ts'
+import { buttonStyles, fieldStyles } from './shared-styles.ts'
 
 /**
  * The setlists to come that play another version of a song than its default (one that was deleted, or was the default before), to be moved to
- * it: those that are ticked, all at once, with an undo beside what was done. Nothing where there are none.
+ * it, or to any other the person chooses: those that are ticked, all at once, with an undo beside what was done. Nothing where there are none.
  *
  * Usage:
  *   <setlists-on-another .songId=${song.id} .db=${db} .versions=${versions}></setlists-on-another>
@@ -24,7 +31,8 @@ export class SetlistsOnAnother extends LitElement {
     db: { attribute: false },
     versions: { attribute: false },
     _found: { state: true },
-    _left: { state: true },
+    _to: { state: true },
+    _ticks: { state: true },
     _moved: { state: true },
   }
 
@@ -34,8 +42,10 @@ export class SetlistsOnAnother extends LitElement {
   /** The song's versions, to name them: they are looked for again when it changes */
   declare versions: SongRecord[]
   declare _found: OnAnother | null
-  /** The ids of the setlists the person unticked */
-  declare _left: ReadonlySet<string>
+  /** The uuid of the version the person chose for them: null for the one suggested */
+  declare _to: string | null
+  /** The setlists the person ticked or unticked, by id. The others are ticked, but for those that play the song's default */
+  declare _ticks: ReadonlyMap<string, boolean>
   /**
    * What was just done, and what undoes it. It is said here and not in a toast: the list is mostly in a dialog, and a toast behind one cannot be
    * pressed
@@ -44,6 +54,7 @@ export class SetlistsOnAnother extends LitElement {
 
   static override styles = [
     buttonStyles,
+    fieldStyles,
     css`
       :host {
         display: block;
@@ -81,15 +92,20 @@ export class SetlistsOnAnother extends LitElement {
         list-style: none;
       }
 
-      label {
+      li label {
         display: flex;
         gap: 0.5rem;
         align-items: baseline;
         padding: 0.35rem 0;
       }
 
-      label span {
+      li label span {
         min-width: 0;
+      }
+
+      .which {
+        display: block;
+        margin: 0.5rem 0 0.25rem;
       }
 
       .quiet {
@@ -111,12 +127,17 @@ export class SetlistsOnAnother extends LitElement {
     this.db = null
     this.versions = []
     this._found = null
-    this._left = new Set()
+    this._to = null
+    this._ticks = new Map()
     this._moved = null
   }
 
   override willUpdate(changed: Map<string, unknown>): void {
-    if (changed.has('songId')) this._moved = null
+    if (changed.has('songId')) {
+      this._moved = null
+      this._to = null
+      this._ticks = new Map()
+    }
     if (changed.has('songId') || changed.has('db') || changed.has('versions')) void this._load()
   }
 
@@ -180,41 +201,72 @@ export class SetlistsOnAnother extends LitElement {
     </div>`
   }
 
-  _renderFound({ to, setlists }: OnAnother) {
-    const ids = setlists.map(({ setlist }) => setlist.id).filter(id => !this._left.has(id))
+  _renderFound(found: OnAnother) {
+    const { choices, suggested } = found
+    const to = choices.find(({ uuid }) => uuid === this._to) ?? suggested
+    const setlists = playingAnother(found, to)
+    // (all of them were moved to the one chosen: what was done is said above)
+    if (!setlists.length && this._moved) return nothing
+    // (one that plays the default is there to be ticked, and is not moved off it unasked)
+    const isTicked = ({ setlist, version }: PlaysAnother) =>
+      this._ticks.get(setlist.id) ?? version.uuid !== choices[0]?.uuid
+    const ids = setlists.filter(isTicked).map(({ setlist }) => setlist.id)
     return html`<section class="found" aria-labelledby="another">
       <h4 id="another">${t('versions-on-another')}</h4>
+      ${choices.length > 1 ? this._renderChoices(choices, to) : nothing}
       <ul>
-        ${setlists.map(({ setlist, version }) => {
-          const day = formatSetlistDate(setlist.date, 'short')
-          const name = nameOf(version, this.versions)
-          return html`<li>
-            <label>
-              <input
-                type="checkbox"
-                .checked=${!this._left.has(setlist.id)}
-                @change=${(event: Event) => {
-                  const left = new Set(this._left)
-                  if ((event.target as HTMLInputElement).checked) left.delete(setlist.id)
-                  else left.add(setlist.id)
-                  this._left = left
-                }}
-              />
-              <span>
-                ${setlist.name ? `${day} - ${setlist.name}` : day}
-                <span class="quiet">
-                  ${version.deletedAt ? t('versions-plays-deleted', { version: name }) : t('versions-plays', { version: name })}
-                </span>
-              </span>
-            </label>
-          </li>`
-        })}
+        ${repeat(
+          setlists,
+          ({ setlist }) => setlist.id,
+          each => this._renderSetlist(each, isTicked(each))
+        )}
       </ul>
-      <p class="quiet">${t('versions-move-help')}</p>
+      <p class="quiet">${setlists.length ? t('versions-move-help') : t('versions-move-none')}</p>
       <button class="btn primary move" ?disabled=${!ids.length} @click=${() => this._move(to, ids)}>
         ${t('versions-move', { count: ids.length, version: nameOf(to, this.versions) })}
       </button>
     </section>`
+  }
+
+  /** Which version they are to play */
+  _renderChoices(choices: SongRecord[], to: SongRecord) {
+    const name = (version: SongRecord) => nameOf(version, this.versions)
+    return html`<label class="which">
+      ${t('versions-move-to')}
+      <select
+        class="field to"
+        @change=${(event: Event) => (this._to = (event.target as HTMLSelectElement).value)}
+      >
+        ${choices.map(
+          version => html`<option value=${version.uuid} .selected=${version.uuid === to.uuid}>
+            ${version.isDefault ? t('versions-move-to-default', { version: name(version) }) : name(version)}
+          </option>`
+        )}
+      </select>
+    </label>`
+  }
+
+  _renderSetlist({ setlist, version }: PlaysAnother, isTicked: boolean) {
+    const day = formatSetlistDate(setlist.date, 'short')
+    const name = nameOf(version, this.versions)
+    return html`<li>
+      <label>
+        <input
+          type="checkbox"
+          .checked=${isTicked}
+          @change=${(event: Event) => {
+            const { checked } = event.target as HTMLInputElement
+            this._ticks = new Map(this._ticks).set(setlist.id, checked)
+          }}
+        />
+        <span>
+          ${setlist.name ? `${day} - ${setlist.name}` : day}
+          <span class="quiet">
+            ${version.deletedAt ? t('versions-plays-deleted', { version: name }) : t('versions-plays', { version: name })}
+          </span>
+        </span>
+      </label>
+    </li>`
   }
 }
 customElements.define('setlists-on-another', SetlistsOnAnother)

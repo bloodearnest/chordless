@@ -20,6 +20,8 @@ for (const { width, height } of MOBILE_VIEWPORTS) {
       const text = '{title: Bravo Song}\n{key: E}\n\n{comment: Verse 1}\n[E]The new [A]line'
       const { uuid } = await createVariant('song-bravosong', name, text)
       await makeDefault(db, uuid)
+      // (another, to choose from)
+      await createVariant('song-bravosong', `${name}, arranged by somebody else`, `${text} again`)
       // (a setlist that has been is not offered)
       const setlist = await db.updateSetlist('seeded-setlist', each => {
         each.date = '2099-01-04'
@@ -42,6 +44,11 @@ for (const { width, height } of MOBILE_VIEWPORTS) {
     const offer = versions.locator('setlists-on-another .found')
     await expect(offer).toContainText('which was deleted')
     expect(await offer.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0)
+    const which = offer.getByLabel('Play this one instead')
+    await which.selectOption({ index: 1 })
+    await expect(offer.getByRole('button', { name: /somebody else” in 1 setlist$/ })).toBeEnabled()
+    expect(await offer.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0)
+    await which.selectOption({ index: 0 })
     await offer.getByRole('button', { name: /in 1 setlist$/ }).click()
     await expect(offer).toHaveCount(0)
     expect(await inSetlist()).toBe(uuid)
@@ -57,6 +64,11 @@ for (const { width, height } of MOBILE_VIEWPORTS) {
     await expect(note.locator('.note')).toHaveCSS('padding-left', /^[1-9]/)
     const box = await note.boundingBox()
     expect((box?.x ?? 0) + (box?.width ?? 999)).toBeLessThanOrEqual(width)
+    await note.getByRole('button', { name: 'Choose another variant' }).click()
+    const dialog = page.locator('song-version-dialog app-modal[open]')
+    await expect(dialog).toContainText('arranged by somebody else')
+    await page.keyboard.press('Escape')
+    await expect(dialog).toHaveCount(0)
     await note.getByRole('button', { name: /instead/ }).click()
     await expect(song).toContainText('The new')
     await expect(note).toHaveCount(0)

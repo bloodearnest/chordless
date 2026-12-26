@@ -5,7 +5,7 @@ import {
 } from '../components/app-header.ts'
 import type { AppModal } from '../components/app-modal.ts'
 import { CapoChangeEvent, type CapoSelector } from '../components/capo-selector.ts'
-import { ReplaceDeletedSongEvent } from '../components/deleted-song-note.ts'
+import { ChooseReplacementEvent, ReplaceDeletedSongEvent } from '../components/deleted-song-note.ts'
 import type { EditScope, EditScopeDialog } from '../components/edit-scope-dialog.ts'
 import { KeyChangeEvent, type KeySelector } from '../components/key-selector.ts'
 import {
@@ -1226,6 +1226,11 @@ export class SetlistPage {
     row?.addEventListener(
       ReplaceDeletedSongEvent.type,
       ({ songIndex, uuid }) => void this.replaceDeletedSong(songIndex, uuid),
+      { signal }
+    )
+    row?.addEventListener(
+      ChooseReplacementEvent.type,
+      ({ songIndex, songId }) => void this.chooseSongVersion(songIndex, songId),
       { signal }
     )
 
@@ -2766,9 +2771,10 @@ export class SetlistPage {
 
   /**
    * Choose which version of a song the setlist plays (docs/SONG_VERSIONS.md): for whoever may change the song. The song is drawn again
-   * where it is, so edit mode, and the song in view, stay; and it can be undone
+   * where it is, so edit mode, and the song in view, stay; and it can be undone. `songId` is the song to choose from, where the setlist's own
+   * was deleted and came again as another
    */
-  async chooseSongVersion(index: number) {
+  async chooseSongVersion(index: number, songId = this.songs[index]?.songId) {
     const song = this.songs[index]
     const dialog = this.root.querySelector<SongVersionDialog>('#song-version-dialog')
     if (!song || !dialog || !this.mayChangeSong(song)) return
@@ -2780,7 +2786,7 @@ export class SetlistPage {
       const versions = await getLibrarySongs(db, {
         withLastUsage: true,
         allVariants: true,
-        songId: song.songId,
+        songId,
       })
       const [choice] = findSongs(versions)
       if (!choice) return
@@ -2788,7 +2794,7 @@ export class SetlistPage {
       if (!chosen || chosen.uuid === playing) return
       await this.#playInstead(song, chosen.uuid, versions)
     } catch (error) {
-      this.#versionFailed(error, () => this.chooseSongVersion(this.songs.indexOf(song)))
+      this.#versionFailed(error, () => this.chooseSongVersion(this.songs.indexOf(song), songId))
     }
   }
 

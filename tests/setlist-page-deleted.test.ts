@@ -1,6 +1,7 @@
 /** A song of a setlist that was deleted from the library: what the setlist says of it, and playing what the library has in its place */
 import { expect, fixture, html } from '@open-wc/testing'
 import type { DeletedSongNote } from '../src/components/deleted-song-note.ts'
+import type { SongVersionDialog } from '../src/components/song-version-dialog.ts'
 import { createSong } from '../src/js/song-utils.ts'
 import { makeDefault } from '../src/js/song-versions.ts'
 import { must } from './must.ts'
@@ -58,6 +59,38 @@ describe('a setlist with a song that was deleted', () => {
       must(must(shownToast()).action).run()
       await waitUntil(() => button(), 'It was not undone')
       expect(await playing()).to.equal(was)
+    })
+  })
+
+  it('has a way to choose, where the library has several', async () => {
+    await replaced(async (now, was) => {
+      const song = must(await rig.db.getSong(now))
+      const { uuid: other } = await createSong(
+        chartOf(song.title, 'E'),
+        { forceNew: true, variantLabel: 'Arr. T', title: song.title },
+        rig.db
+      )
+      await rig.db.updateSong(other, each => {
+        each.id = song.id
+        each.isDefault = false
+      })
+      try {
+        const setlist = await rig.open(2, {}, { songIndex: 0 })
+        const choose = () => note()?.shadowRoot?.querySelector<HTMLButtonElement>('.choose')
+        await waitUntil(() => choose(), 'There is nothing to choose')
+        must(choose()).click()
+        const dialog = must(rig.$<SongVersionDialog>('#song-version-dialog'))
+        const pick = () =>
+          dialog.shadowRoot?.querySelector<HTMLButtonElement>(`[data-uuid="${other}"]`)
+        await waitUntil(() => pick(), 'It does not list them')
+        expect(dialog.shadowRoot?.querySelector(`[data-uuid="${was}"]`)).to.equal(null)
+        must(pick()).click()
+        const entry = async () => must(must(await rig.db.getSetlist(setlist.id)).songs[0])
+        await waitUntil(async () => (await entry()).songUuid === other, 'It was not changed')
+        expect((await entry()).key).to.equal('G')
+      } finally {
+        await rig.db.deleteSong(other)
+      }
     })
   })
 
@@ -141,9 +174,9 @@ describe('a setlist with a song that was deleted', () => {
     expect(empty.shadowRoot?.querySelector('div')).to.equal(null)
     empty.song = { id: 'x', ccliNumber: null, title: 'X' }
     empty.editable = true
-    empty._with = { song: { uuid: 'y', key: null } as never, name: 'Original' }
+    empty._with = { song: { uuid: 'y', key: null } as never, name: 'Original', hasOthers: false }
     await empty.updateComplete
-    empty._with = { song: { uuid: 'y', key: null } as never, name: 'Original' }
+    empty._with = { song: { uuid: 'y', key: null } as never, name: 'Original', hasOthers: false }
     await empty.updateComplete
     expect(empty.shadowRoot?.querySelector('.use')?.textContent?.trim()).to.equal(
       'Play “Original” instead'

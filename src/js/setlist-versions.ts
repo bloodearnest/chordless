@@ -4,8 +4,10 @@
  */
 import type { Setlist, SetlistEntry, SongRecord, Space } from './data-types.ts'
 import type { ChordlessDB } from './db.ts'
+import { isLeadSheetVersion } from './derived-rows.ts'
 import { chosenMeId, getSignedInUser } from './people.ts'
 import { controlsSetlist } from './setlist-control.ts'
+import { listVersions } from './song-choice.ts'
 import { findExistingSong, versionForEntry } from './song-utils.ts'
 import { entryPlaying } from './song-versions.ts'
 import { getSpaceById, listSpaces, syncsBack } from './space.ts'
@@ -18,14 +20,30 @@ export interface PlaysAnother {
 }
 
 export interface OnAnother {
-  /** The song's default, for them to play */
-  to: SongRecord
-  setlists: PlaysAnother[]
+  /** The versions they can be moved to, the song's default first */
+  choices: SongRecord[]
+  /** The one to suggest: the default, or what is in place of the deleted one that they all play */
+  suggested: SongRecord
+  /** Every setlist to come that has the song, the soonest first, with the versions it plays: more than one where it has the song twice */
+  playing: { setlist: Setlist; versions: SongRecord[] }[]
 }
 
-const isDefault = (versions: SongRecord[]): SongRecord | undefined => {
-  const kept = versions.filter(version => !version.deletedAt)
-  return kept.find(version => version.isDefault) ?? kept[0]
+/** The versions of a song that can be played instead of another, as the list of them has them: the default first */
+const choicesOf = (versions: SongRecord[]): SongRecord[] =>
+  listVersions(versions.filter(version => !version.deletedAt)).listed
+
+/** Which of these is in place of a version that was deleted: one of the same CCLI number (a hymn has several, by other people), or else the default */
+function inPlaceOf(
+  gone: Pick<SongRecord, 'ccliNumber'>,
+  choices: SongRecord[]
+): SongRecord | undefined {
+  const same = choices.filter(({ ccliNumber }) => ccliNumber && ccliNumber === gone.ccliNumber)
+  return (
+    same.find(version => version.isDefault) ??
+    same.find(isLeadSheetVersion) ??
+    same[0] ??
+    choices[0]
+  )
 }
 
 /** Whether the person may change a setlist of a library for everyone: another team's is that team's space's to say */
@@ -46,27 +64,45 @@ async function mayChange(db: ChordlessDB): Promise<(setlist: Setlist) => boolean
   }
 }
 
-/** The setlists to come that play a version of the song other than its default, the soonest first. Null where there are none, or no version to play */
+/** The setlists to come that have the song, where any plays a version other than its default. Null where none does, or there is no version to play */
 export async function setlistsOnAnother(
   db: ChordlessDB,
   songId: string
 ): Promise<OnAnother | null> {
   const versions = await db.getSongVariants(songId, { includeDeleted: true })
-  const to = isDefault(versions)
-  if (!to) return null
+  const choices = choicesOf(versions)
+  const [byDefault] = choices
+  if (!byDefault) return null
   const today = toLocalDateString(new Date())
   const may = await mayChange(db)
-  const setlists: PlaysAnother[] = []
+  const playing: OnAnother['playing'] = []
   for (const setlist of await db.getAllSetlists({ acrossLibrary: true })) {
     if (setlist.date < today || setlist.deletedAt || setlist.received || !may(setlist)) continue
-    const version = setlist.songs
+    const played = setlist.songs
       .filter(entry => entry.songId === songId)
-      .map(entry => versionForEntry(entry, versions))
-      .find(playing => playing && playing.uuid !== to.uuid)
-    if (version) setlists.push({ setlist, version })
+      .flatMap(entry => versionForEntry(entry, versions) ?? [])
+    if (played.length) playing.push({ setlist, versions: played })
   }
-  setlists.sort((a, b) => a.setlist.date.localeCompare(b.setlist.date))
-  return setlists.length ? { to, setlists } : null
+  const others = playing
+    .flatMap(({ versions: played }) => played)
+    .filter(({ uuid }) => uuid !== byDefault.uuid)
+  if (!others.length) return null
+  playing.sort((a, b) => a.setlist.date.localeCompare(b.setlist.date))
+  // (one that is still there may be the default of before: it is the default of now that they are to have)
+  const places = new Set(
+    others.map(version => (version.deletedAt ? inPlaceOf(version, choices) : byDefault))
+  )
+  const [only] = places
+  return { choices, suggested: (places.size === 1 && only) || byDefault, playing }
+}
+
+/** Of those setlists, the ones that would change if they were moved to a version, with what each plays instead of it: not the default, where it has both */
+export function playingAnother({ choices, playing }: OnAnother, to: SongRecord): PlaysAnother[] {
+  return playing.flatMap(({ setlist, versions }) => {
+    const others = versions.filter(({ uuid }) => uuid !== to.uuid)
+    const version = others.find(({ uuid }) => uuid !== choices[0]?.uuid) ?? others[0]
+    return version ? [{ setlist, version }] : []
+  })
 }
 
 /**
@@ -116,11 +152,20 @@ export async function playInstead(
   }
 }
 
-/** What the library has in place of a song that was deleted: another version of it, or the same song that came again (by its CCLI number, or its title) */
+/**
+ * What the library has in place of a song that was deleted: another version of it, or the same song that came again (by its CCLI number, or
+ * its title), and all of that song's versions there are to choose from
+ */
 export async function replacementFor(
   db: ChordlessDB,
   song: Pick<SongRecord, 'id' | 'ccliNumber'> & { title: string }
-): Promise<SongRecord | null> {
-  const version = isDefault(await db.getSongVariants(song.id))
-  return version ?? findExistingSong(song.ccliNumber, song.title, db)
+): Promise<{ song: SongRecord; choices: SongRecord[] } | null> {
+  let versions = await db.getSongVariants(song.id)
+  if (!versions.length) {
+    const again = await findExistingSong(song.ccliNumber, song.title, db)
+    if (again) versions = await db.getSongVariants(again.id)
+  }
+  const choices = choicesOf(versions)
+  const found = inPlaceOf(song, choices)
+  return found ? { song: found, choices } : null
 }

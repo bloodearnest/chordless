@@ -2162,6 +2162,11 @@ versions-on-another = Setlists to come that play another variant
 versions-plays = Plays “{ $version }”
 versions-plays-deleted = Plays “{ $version }”, which was deleted
 versions-move-help = Each setlist keeps the key and tempo it has.
+# Over a list of the song's variants, to choose the one those setlists are to play.
+versions-move-to = Play this one instead
+versions-move-to-default = { $version } (default)
+# In place of the list of setlists, where every one to come plays the variant that was chosen.
+versions-move-none = All the setlists to come that have this song play this one already.
 versions-move = { $count ->
     [one] Play “{ $version }” in 1 setlist
    *[other] Play “{ $version }” in { $count } setlists
@@ -2177,6 +2182,8 @@ deleted-song-replaced = This variant was deleted from the library. This setlist 
 deleted-song-use = Play “{ $version }” instead
 # { $key } is the key the setlist has the song in, which stays.
 deleted-song-use-key = Play “{ $version }” instead, still in { $key }
+# A button beside it, where there are several variants: opens a list of them.
+deleted-song-choose = Choose another variant
 library-deleted-songs = Deleted songs
 library-restore = Restore
 library-restore-song = Restore { $title }
