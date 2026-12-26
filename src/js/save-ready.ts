@@ -4,7 +4,7 @@
  */
 import type { ChordlessDB } from './db.ts'
 import { previewImport } from './preview-import.ts'
-import { type Look, lookAt, nothingAsked, saveWaiting } from './save-waiting.ts'
+import { type Look, lookAt, noteLicenceOf, nothingAsked, saveWaiting } from './save-waiting.ts'
 import type { songImports, WaitingImport } from './song-imports.ts'
 import { getSpaceById } from './space.ts'
 import { keepOnServer } from './stage-pdf.ts'
@@ -62,6 +62,7 @@ export async function saveReady(
       const preview = await previewImport(whole as WaitingImport & { chordpro: string }, db)
       const look = lookAt(preview)
       if (!look) {
+        await noteLicenceOf(preview, db.spaceId)
         const { pdfOf } = await saveWaiting(db, preview, nothingAsked(preview), importUser)
         saved.push({ id, pdfOf: preview.sheet ? pdfOf.uuid : null })
       }

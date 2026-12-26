@@ -15,7 +15,7 @@ import { formDocument } from '../src/js/song-form-document.ts'
 import type { WaitingImport } from '../src/js/song-imports.ts'
 import { formOf, songStructures, summaryOf } from '../src/js/song-structures.ts'
 import { createSong } from '../src/js/song-utils.ts'
-import { createSpace, deleteSpace } from '../src/js/space.ts'
+import { createSpace, deleteSpace, getSpaceById } from '../src/js/space.ts'
 import { UserError } from '../src/js/utils/errors.ts'
 import { installFakeAuthWorker } from './fake-auth-worker.ts'
 import { must } from './must.ts'
@@ -477,6 +477,20 @@ describe('import-steps', () => {
     expect(said()).to.contain('Its original key is C.')
     await save()
     expect(must((await songs())[0]).importSource).to.equal('manual')
+  })
+
+  it('notes the church’s licence number from a chart of SongSelect’s, where the library has none', async () => {
+    const licensed = (title: string, licence: string) =>
+      waiting(title, { chordpro: chartText(title, { head: `{ccli_license: ${licence}}` }) })
+    const save = async (whole: WaitingImport) => {
+      const { press, save } = await steps(whole)
+      await press('.skip')
+      await save()
+      return (await getSpaceById(db.spaceId))?.ccliLicence
+    }
+    expect(await save(waiting('Unlicensed'))).to.equal(undefined)
+    expect(await save(licensed('First', '471102'))).to.equal('471102')
+    expect(await save(licensed('Second', '999'))).to.equal('471102')
   })
 
   it('starts again for another library', async () => {

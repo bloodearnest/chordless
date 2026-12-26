@@ -1,4 +1,5 @@
 /** Saving a song that waited to be imported, with what the person chose in the steps (docs/IMPORT_WIZARD.md) */
+import { licenceOfChart } from './ccli-licence.ts'
 import type { ChordProRecord, SongRecord } from './data-types.ts'
 import type { ChordlessDB } from './db.ts'
 import { pairOf } from './derived-rows.ts'
@@ -12,8 +13,11 @@ import {
 } from './save-import.ts'
 import { readMusicXml } from './score-musicxml-read.ts'
 import { type FormDocument, formDocument, isCurrent } from './song-form-document.ts'
+import { SONGSELECT } from './song-source.ts'
 import { formOf, partsOf, songStructures, withEdited } from './song-structures.ts'
 import { makeDefault } from './song-versions.ts'
+import { getSpaceById } from './space.ts'
+import { noteLicence } from './space-licence.ts'
 
 /** Which of a song's two versions one is */
 export type VersionName = 'sheet' | 'chart'
@@ -95,6 +99,13 @@ async function keepForm(
     stored.form = kept as unknown as Record<string, unknown>
     stored.modifiedDate = new Date().toISOString()
   })
+}
+
+/** A chart from SongSelect carries the church's CCLI licence number: a space that has none takes it, for its records (docs/CCLI.md) */
+export async function noteLicenceOf({ read }: ImportPreview, spaceId: string): Promise<void> {
+  const licence = read.origin === SONGSELECT && licenceOfChart(read.chordproText)
+  const space = licence ? await getSpaceById(spaceId) : undefined
+  if (licence && space) await noteLicence(space, licence)
 }
 
 /** Put a song at the end of a setlist, in a key: it is written down even where it is the song's own, as Add Song does, as the library's may change */

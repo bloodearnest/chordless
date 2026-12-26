@@ -13,6 +13,7 @@ import {
   asksKnown,
   type ImportChoices,
   isSameSong,
+  noteLicenceOf,
   nothingAsked,
   saveWaiting,
   type VersionName,
@@ -460,6 +461,7 @@ export class ImportSteps extends LitElement {
     this._saving = true
     try {
       const user = await getSignedInUser()
+      await noteLicenceOf(preview, this._spaceId)
       const { song, pdfOf } = await saveWaiting(db, preview, this.#choices(), user?.name)
       const setlistId = made?.id ?? this._setlistId
       // (tried again after a failure, it may be there already)

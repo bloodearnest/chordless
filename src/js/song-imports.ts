@@ -22,6 +22,7 @@ export interface SongFileToAdd {
     title?: string
     ccli?: string | null
     pickedKey?: string | null
+    /** The files it found SongSelect does not have for the song */
     lacks?: SongPart[]
   }
 }

@@ -139,17 +139,22 @@ export async function importFromSongSelect(
     // The lead sheet, in the same key, so its notes are in the chart's key. It is the PDF itself,
     // or JSON with the PDF in base64 as its payload, like the ChordPro; anything else is no lead sheet
     let leadSheet: ArrayBuffer | undefined
+    // Whether SongSelect has no lead sheet for the song, which is not a download that failed: then the song has to wait for it.
+    // (as it answers a song with no ChordPro: "no chordPro for this song"; or that there is no such page)
+    let lacksSheet = false
     if (chartKey) {
       try {
         const lead = await page.fetch(
           `https://songselect.ccli.com/api/GetSongLeadPdf?songNumber=${songNumber}&transposeKey=${encodeURIComponent(chartKey)}&octave=0&noteSize=0&orientation=portrait&paperSize=A4&activityType=downloaded&renderer=pipeline`,
           { headers: { accept: '*/*', 'client-locale': 'en-GB' }, credentials: 'include' }
         )
+        lacksSheet = lead.status === 404
         if (lead.ok) {
           let bytes = new Uint8Array(await lead.arrayBuffer())
           const isPdf = (data: Uint8Array) => String.fromCharCode(...data.slice(0, 4)) === '%PDF'
           if (!isPdf(bytes)) {
             const payload = JSON.parse(new TextDecoder().decode(bytes)).payload
+            lacksSheet = /^\s*no\b.*\bfor this song\b/i.test(payload)
             bytes = Uint8Array.from(atob(payload), character => character.charCodeAt(0))
           }
           if (isPdf(bytes)) leadSheet = bytes.buffer as ArrayBuffer
@@ -169,6 +174,7 @@ export async function importFromSongSelect(
           key: chartKey,
           // (always there, if only as null: a bookmark from before this has the chart in the picked key, and says nothing)
           pickedKey: pickedKey || null,
+          ...(lacksSheet && { lacks: ['sheet'] }),
         },
         source: 'songselect',
         ...(leadSheet && { leadSheet }),

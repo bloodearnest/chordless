@@ -39,7 +39,7 @@ describe('bookmarkletUrl', () => {
 })
 
 /** What the lead sheet request gets: nothing (SongSelect says no), the PDF, the PDF as JSON, or what is no PDF */
-type LeadSheet = 'none' | 'pdf' | 'json' | 'html' | 'error'
+type LeadSheet = 'none' | 'pdf' | 'json' | 'html' | 'error' | 'gone' | 'says-none'
 
 /** What the song details request gets: nothing, a failure, or the song's details */
 type SongDetailsReply = 'none' | 'error' | { defaultKey?: string[]; lyrics?: unknown[] }
@@ -97,10 +97,12 @@ describe('importFromSongSelect', () => {
             pdf: PDF,
             json: JSON.stringify({ payload: btoa(PDF) }),
             html: '<html>Please sign in</html>',
+            gone: '',
+            'says-none': JSON.stringify({ payload: 'no lead sheet for this song' }),
           }[leadSheet]
           return {
-            ok: leadSheet !== 'none',
-            status: leadSheet === 'none' ? 403 : 200,
+            ok: leadSheet !== 'none' && leadSheet !== 'gone',
+            status: { none: 403, gone: 404 }[leadSheet as string] ?? 200,
             json: async () => JSON.parse(body),
             arrayBuffer: async () => bytesOf(body).buffer,
           }
@@ -209,6 +211,16 @@ describe('importFromSongSelect', () => {
         expect(message.type).to.equal('CHORDLESS_IMPORT')
         expect(message.data.chordproText).to.equal('{title: Test}\n{key: G}')
         expect(message.data).to.not.have.property('leadSheet')
+        // (a download that failed is not a song with none: it waits for its lead sheet)
+        expect(message.data.metadata).to.not.have.property('lacks')
+      })
+    }
+
+    for (const leadSheet of ['gone', 'says-none'] as const) {
+      it(`says when SongSelect has none for the song (${leadSheet})`, async () => {
+        const page = fakePage({ leadSheet })
+        await run(page)
+        expect(must(page.log.at(-1))[1].data.metadata.lacks).to.deep.equal(['sheet'])
       })
     }
 
