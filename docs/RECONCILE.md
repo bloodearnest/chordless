@@ -197,7 +197,7 @@ own, not synced), turns it off.
 
 - **Which order** (`structureOf`, `src/js/setlist-page.ts`): the leader's for this setlist where they set one, else the library's default
   (`libraryStructure`, `src/js/structure-viewer.ts`): the lead sheet's, or one a person edited or chose. A leader sets one only to sing the song differently that week.
-- **Not a guess.** The order suggested from a chart is one: tried on the songs whose lead sheet says the order, it was wrong for more than half. So a song with
+- **Not a guess.** The order suggested from a chart is one: tried on the songs whose lead sheet says the order, it differed in some way for more than half (mostly in one or two steps: IMPORT_WIZARD.md, "The steps"). So a song with
   only that has no list until a person has checked it, in the library ("Structure" in the song's info: Edit, then Save, changed or not, which keeps it as the edited one).
   In the backup of 2026-12-24 that is 14 of the 154 songs. Nor is there a list where a step is not in the song's form: an order with a section left out is a wrong one.
 - **The names are the chart's**, as that is what is on the screen: a step that is a part of the lead sheet goes by the section of the chart it is bound to.

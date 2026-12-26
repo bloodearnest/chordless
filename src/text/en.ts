@@ -1404,7 +1404,7 @@ check-tab-chart = ChordPro
 check-structure = Is it sung in this order?
 check-structure-help = This list is shown beside the song in a setlist.
 # The order was worked out from a ChordPro, which does not say it.
-check-structure-guess = This order is a guess, as there is no lead sheet to read it from. Once you say it looks right, it is shown beside the song in a setlist.
+check-structure-guess = This is worked out from the chart, and is usually close. Check whether a section is missing, such as a last chorus. It is then shown beside the song in a setlist.
 check-structure-change = Change the order
 check-structure-edit = The order it is sung in
 # { $title } is the song.

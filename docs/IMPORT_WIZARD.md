@@ -60,8 +60,9 @@ Only those that apply are shown. A new song from the bookmarklet has three: chec
 3. **Check the song.** The song as a setlist draws it: the lead sheet's words and chords, its sheet music, and the ChordPro. Sections where the
    two differ are marked, and here it asks which should be the default.
 4. **Check the structure.** The order it is sung in, which can be changed in the editor there is (`<structure-editor>`). An order from a lead sheet is only looked at.
-   One from a ChordPro alone is a guess, and says so: "Looks right" keeps it as the checked one, which is what
+   One from a ChordPro alone is a guess, and says so. It is open to be put right, with nothing to press first: "Looks right" keeps it as the checked one, which is what
    lists it beside the song in a setlist (RECONCILE.md, "Not a guess").
+   The guess is close (2026-12-26, the 137 songs, the sections with words, repeats in a row counted once): 57 need nothing put right, 32 one thing, 22 two, and 83% of the steps are right. In 64 it is too short, so mostly a section is to be added.
 5. **Save.** To the library, and to a setlist (one there is, or a new one) in a chosen key, starting from the one picked on SongSelect.
 
 **"Skip checks"** goes from any step to Save, with what is suggested. It does not skip what a SongSelect song needs.

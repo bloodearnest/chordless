@@ -228,6 +228,9 @@ import (SongSelect and email)
 - notes on a setlist song (SetlistEntry.notes, the older plain-text note) are not shown or edited anywhere: show
   them with the annotations (docs/ANNOTATIONS.md, "Not built yet"), or drop the field. The email import fills them in
   ("fairly empty to start", "May also be in E")
+- a lead sheet that prints two credits side by side ("Words by" at the left, "Music by" at the right, each with its names below) has them read as
+  one line each, so its sheet music says "Words by Music by" and runs the names together: When I Survey, and two more of the 137 exported. The PDF
+  reader knows where each is on the page, so it is where to put them apart (`score-notice.ts` only has the lines)
 
 sharing
 - a received share's page is read-only: allow local edits there too (a key change, view settings), kept on the

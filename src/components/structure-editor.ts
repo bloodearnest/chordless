@@ -13,6 +13,16 @@ export class StructureEditorSaveEvent extends Event {
   }
 }
 
+/** The structure was changed, and is not saved: its steps now (none, if every section was taken out) */
+export class StructureEditorChangeEvent extends Event {
+  static readonly type = 'structure-editor:change'
+  readonly steps: string[]
+  constructor(steps: string[]) {
+    super(StructureEditorChangeEvent.type, { bubbles: true, composed: true })
+    this.steps = steps
+  }
+}
+
 /** Editing was given up: nothing changed */
 export class StructureEditorCancelEvent extends Event {
   static readonly type = 'structure-editor:cancel'
@@ -32,12 +42,14 @@ export class StructureEditorCancelEvent extends Event {
  *
  * @fires StructureEditorSaveEvent - Save was pressed (never with no section)
  * @fires StructureEditorCancelEvent - Cancel was pressed
+ * @fires StructureEditorChangeEvent - at each change (for one that is `bare`, with no Save or Cancel)
  */
 export class StructureEditor extends LitElement {
   static override properties = {
     runs: { attribute: false },
     sections: { attribute: false },
     busy: { type: Boolean },
+    bare: { type: Boolean },
     _runs: { state: true },
   }
 
@@ -47,6 +59,8 @@ export class StructureEditor extends LitElement {
   declare sections: StructureSection[]
   /** Saving: Save waits */
   declare busy: boolean
+  /** With no Save or Cancel: whoever shows it goes by each change */
+  declare bare: boolean
   /** The structure as it is now */
   declare _runs: Run[]
 
@@ -55,6 +69,7 @@ export class StructureEditor extends LitElement {
     this.runs = []
     this.sections = []
     this.busy = false
+    this.bare = false
     this._runs = []
   }
 
@@ -164,6 +179,7 @@ export class StructureEditor extends LitElement {
   /** The structure with these runs, a section next to another of it joined into one */
   _edit(runs: Run[]): void {
     this._runs = tidyRuns(runs)
+    this.dispatchEvent(new StructureEditorChangeEvent(stepsOf(this._runs)))
   }
 
   /** Move a run by `by` places */
@@ -222,10 +238,14 @@ export class StructureEditor extends LitElement {
           ${this.sections.map(section => html`<option value=${section.id}>${section.name}</option>`)}
         </select>
       </label>
-      <div class="actions">
+      ${
+        this.bare
+          ? nothing
+          : html`<div class="actions">
         <button class="btn primary save" ?disabled=${this.busy || !runs.length} @click=${() => this.dispatchEvent(new StructureEditorSaveEvent(stepsOf(runs)))}>${t('structure-save')}</button>
         <button class="btn cancel" @click=${() => this.dispatchEvent(new StructureEditorCancelEvent())}>${t('action-cancel')}</button>
-      </div>
+      </div>`
+      }
     `
   }
 }

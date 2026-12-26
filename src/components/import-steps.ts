@@ -33,7 +33,7 @@ import { needOf } from '../js/waiting-song.ts'
 import { renderImportTarget } from './import-target.ts'
 import type { KeyChangeEvent } from './key-selector.ts'
 import { buttonStyles, fieldStyles } from './shared-styles.ts'
-import type { StructureEditorSaveEvent } from './structure-editor.ts'
+import type { StructureEditorChangeEvent, StructureEditorSaveEvent } from './structure-editor.ts'
 import './chart-diff.ts'
 import './key-selector.ts'
 import type { NewSetlistDialog, NewSetlistEvent } from './new-setlist-dialog.ts'
@@ -587,7 +587,7 @@ export class ImportSteps extends LitElement {
       song: () =>
         html`<button class="btn primary next" @click=${this.#next}>${t('check-right')}</button>`,
       structure: () =>
-        html`<button class="btn primary next" @click=${this.#confirmStructure}>${t('check-right')}</button>`,
+        html`<button class="btn primary next" ?disabled=${this._structure?.length === 0} @click=${this.#confirmStructure}>${t('check-right')}</button>`,
       save: () =>
         html`<button class="btn primary next" ?disabled=${this._saving} @click=${this.#pressSave}>
           ${this._saving ? t('check-saving') : this._setlistId ? t('check-save-add') : t('check-save')}
@@ -773,10 +773,14 @@ export class ImportSteps extends LitElement {
     return shown?.structures.find(({ name }) => name === 'edited') as ShownStructure
   }
 
+  /** Whether the order was worked out from a chart, which does not say it: there is no lead sheet to read it from */
+  get #isGuess(): boolean {
+    return this.#structure?.name === 'chart'
+  }
+
   /** The order is right. One guessed from a chart is kept as checked, which is what lists it beside the song in a setlist */
   #confirmStructure(): void {
-    const { name, runs } = this.#shown
-    if (name === 'chart') this._structure = stepsOf(runs)
+    if (this.#isGuess) this._structure = stepsOf(this.#shown.runs)
     this.#next()
   }
 
@@ -795,12 +799,21 @@ export class ImportSteps extends LitElement {
           @structure-editor:cancel=${() => (this._editing = false)}
         ></structure-editor>
       `
-    const isGuess = this.#structure?.name === 'chart' && !this._structure
+    // (a guess is close, and mostly needs a section more: it is there to be put right, with nothing to press first)
+    if (this.#isGuess)
+      return html`
+        <h2>${t('check-structure')}</h2>
+        <p class="note">${t('check-structure-guess')}</p>
+        <structure-editor
+          bare
+          .runs=${structure.runs}
+          .sections=${structure.parts}
+          @structure-editor:change=${(event: StructureEditorChangeEvent) => (this._structure = event.steps)}
+        ></structure-editor>
+      `
     return html`
       <h2>${t('check-structure')}</h2>
-      <p class=${isGuess ? 'note' : 'quiet'}>
-        ${isGuess ? t('check-structure-guess') : t('check-structure-help')}
-      </p>
+      <p class="quiet">${t('check-structure-help')}</p>
       <structure-columns .structures=${[{ ...structure, isDefault: false }]}></structure-columns>
       <button class="btn block edit" @click=${() => (this._editing = true)}>
         ${t('check-structure-change')}
