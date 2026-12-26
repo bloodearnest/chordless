@@ -1,6 +1,7 @@
 /** Saving a song that waited to be imported, with what the person chose in the steps (docs/IMPORT_WIZARD.md) */
-import type { SongRecord } from './data-types.ts'
+import type { ChordProRecord, SongRecord } from './data-types.ts'
 import type { ChordlessDB } from './db.ts'
+import { pairOf } from './derived-rows.ts'
 import type { ImportPreview } from './preview-import.ts'
 import { type DuplicateChoice, saveDuplicate, saveNew, sheetVersionOf } from './save-import.ts'
 import { readMusicXml } from './score-musicxml-read.ts'
@@ -41,7 +42,7 @@ async function keepForm(
   version: SongRecord,
   checked: { form: FormDocument; steps: string[] } | null
 ): Promise<void> {
-  const text = (await db.getChordPro(version.chordproFileId))?.content ?? ''
+  const { content: text } = (await db.getChordPro(version.chordproFileId)) as ChordProRecord
   const xml = (await db.getScore(version.uuid))?.xml ?? null
   const score = xml === null ? null : readMusicXml(xml)
   const song = (await db.getSong(version.uuid)) as SongRecord
@@ -111,10 +112,8 @@ export async function saveWaiting(
       : await saveNew(db, read, importUser)
   /* v8 ignore next -- the steps give an answer for every song that has to be asked about */
   if (!saved) throw new Error('What to do with the chart the library has was not chosen')
-  const versions: Record<VersionName, SongRecord | undefined> = {
-    chart: saved.chart,
-    sheet: saved.sheet?.version,
-  }
+  // (as they are now: where the two agree the chart's own row has become its lead sheet's version, and the chart has a new one)
+  const versions: Partial<Record<VersionName, SongRecord>> = await pairOf(db, sheetVersionOf(saved))
   // (a song of the library that is updated, or given a variant, keeps the default it has)
   const wanted = byDefault && (!existing || known === 'as-original') ? versions[byDefault] : null
   if (wanted && !(await db.getSong(wanted.uuid))?.isDefault) await makeDefault(db, wanted.uuid)

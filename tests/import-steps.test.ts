@@ -13,7 +13,7 @@ import { stepsIn } from '../src/js/save-waiting.ts'
 import { writeMusicXml } from '../src/js/score-musicxml.ts'
 import { formDocument } from '../src/js/song-form-document.ts'
 import type { WaitingImport } from '../src/js/song-imports.ts'
-import { songStructures, summaryOf } from '../src/js/song-structures.ts'
+import { formOf, songStructures, summaryOf } from '../src/js/song-structures.ts'
 import { createSong } from '../src/js/song-utils.ts'
 import { createSpace, deleteSpace } from '../src/js/space.ts'
 import { UserError } from '../src/js/utils/errors.ts'
@@ -187,6 +187,9 @@ describe('import-steps', () => {
     expect(kept).to.deep.equal([[[must(song).uuid, { import: '01WAITING0000000000000000A' }]]])
     // Its order is kept with it, as it was read from the lead sheet
     expect(structureOf(must(song))).to.equal('sheet: VERSE 1 · CHORUS · VERSE 1')
+    // ...and so is the ChordPro's with its own, which knows nothing of the lead sheet
+    expect(structureOf(must(chart))).to.contain('chart: Verse 1 · Chorus')
+    expect(formOf(must(chart).form)?.made.sheet).to.equal(null)
   })
 
   it('keeps the order a person set', async () => {
@@ -474,6 +477,27 @@ describe('import-steps', () => {
     await waitUntil(() => element._spaceId === other.id && element._step === 0)
     await element.updateComplete
     await waitUntil(() => step() === 'known')
+  })
+
+  it('waits for the server before it goes to the song, and says that it is saving', async () => {
+    const { element, press, $, removed } = await steps(own('Slow'))
+    let sent = () => {}
+    element.keep = () =>
+      new Promise<void>(resolve => {
+        sent = resolve
+      })
+    await press('.skip')
+    $('.next').click()
+    await waitUntil(() => element._saving)
+    await waitUntil(async () => (await songs()).length === 1)
+    await element.updateComplete
+    expect($('.next').textContent).to.contain('Saving…')
+    expect(($('.next') as HTMLButtonElement).disabled).to.equal(true)
+    expect(visited).to.have.length(0)
+    await waitUntil(() => String(sent) !== '() => {}')
+    sent()
+    await waitUntil(() => visited.length)
+    expect(removed).to.have.length(1)
   })
 
   it('goes on waiting, and says so, when it does not reach the server, and can be sent again', async () => {
