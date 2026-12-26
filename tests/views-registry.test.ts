@@ -122,3 +122,16 @@ describe('the speed test page', () => {
     element.remove()
   })
 })
+
+describe('the Downloads test page', () => {
+  it('has the Downloads test, and is titled', async () => {
+    const element = await views['downloads-test'].load({ name: 'downloads-test' } as Route)
+    document.body.append(element)
+    await (element as unknown as { updateComplete: Promise<unknown> }).updateComplete
+    expect(element.querySelector('app-downloads-test')).to.not.equal(null)
+    expect(views['downloads-test'].title?.({ name: 'downloads-test' } as Route)).to.equal(
+      'Downloads test - Chordless'
+    )
+    element.remove()
+  })
+})

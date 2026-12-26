@@ -20,6 +20,7 @@ const VIEWS = [
   ['/device', 'device-view'],
   ['/contact', 'contact-view'],
   ['/speed-test', 'speed-test-view'],
+  ['/downloads-test', 'downloads-test-view'],
   ['/sign-in', 'sign-in-view'],
   ['/account/space/none', 'space-view'],
   ['/media', 'media-view'],

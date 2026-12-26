@@ -69,6 +69,7 @@ test.describe('Moving between views', () => {
     ['/device', 'device-view', 'This device - Chordless'],
     ['/contact', 'contact-view', 'Contact - Chordless'],
     ['/speed-test', 'speed-test-view', 'Speed test - Chordless'],
+    ['/downloads-test', 'downloads-test-view', 'Downloads test - Chordless'],
   ]) {
     test(`${path} opens ${tag}, titled ${title}`, { tag: '@logic' }, async ({ page }) => {
       await openApp(page, path)
