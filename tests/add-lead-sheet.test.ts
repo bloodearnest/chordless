@@ -176,7 +176,46 @@ describe('add-lead-sheet', () => {
     expect(await db.getSongVariants(song.id)).to.have.length(1)
   })
 
-  it('says how the lead sheet compares with the chart: the same, in another key, or not in some sections', async () => {
+  it('does not take a lead sheet in another key, says the two keys, and changes nothing', async () => {
+    const moved = '{title: Moved}\n{key: D}\n\n{comment: Verse 1}\n[D]Holy [D]Lord'
+    // (what it says of SongSelect would have been put right with it)
+    const song = await add(moved, 'file')
+    const element = await open(song.uuid, sung, words('Moved', ''))
+    expect(await said(element)).to.contain('from SongSelect in D, the key of this song’s ChordPro')
+    choose(element)
+    await waitFor(() => $(element, '.keys'))
+    expect(await said(element)).to.contain(
+      'That lead sheet is in C, and this song’s ChordPro is in D.'
+    )
+    expect(await said(element)).to.contain('Or, to have the song in C, import both files in C.')
+    expect($(element, '.keys a').getAttribute('href')).to.equal('/import-song')
+    expect(await db.getSongVariants(song.id)).to.deep.equal([song])
+    expect(kept).to.deep.equal([])
+
+    // (and another can be chosen: one in its key is taken)
+    const inD = melodyOf('Moved', [
+      measure(1, ['D4:2:Ho-', 'E4:2:ly'], { chords: [[0, 'D']], section: 'Verse 1' }),
+      measure(2, ['F#4:4:Lord'], { chords: [[0, 'D']] }),
+    ])
+    for (const each of inD.measures) each.fifths = 2
+    element.stage = staging({
+      text: () => words('Moved', ''),
+      read: async () => inD,
+    }) as AddLeadSheet['stage']
+    choose(element)
+    await waitFor(() => $(element, '.open'))
+    expect(await db.getSongVariants(song.id)).to.have.length(2)
+  })
+
+  it('asks for the same key where the song’s chart does not say what it is in, and takes any', async () => {
+    const song = await add('{title: Numbers}\n\n{comment: Verse 1}\nHoly Lord')
+    const element = await open(song.uuid, sung, words('Numbers', ''))
+    expect(await said(element)).to.contain('in the same key as this song’s ChordPro')
+    choose(element)
+    await waitFor(() => $(element, '.open'))
+  })
+
+  it('says how the lead sheet compares with the chart: the same, or not in some sections', async () => {
     const compared = async (text: string, score = sung) => {
       const song = await add(text)
       const element = await open(song.uuid, score, words(song.title, ''))
@@ -187,9 +226,6 @@ describe('add-lead-sheet', () => {
     expect(
       await compared('{title: Same}\n{key: C}\n\n{comment: Verse 1}\n[C]Holy [C]Lord')
     ).to.contain('The lead sheet matches the ChordPro chart.')
-    expect(
-      await compared('{title: Moved}\n{key: D}\n\n{comment: Verse 1}\n[D]Holy [D]Lord')
-    ).to.contain('in a different key')
     const line = '[C]Holy is the [C]Lord God Almighty'
     const verse = [
       line,

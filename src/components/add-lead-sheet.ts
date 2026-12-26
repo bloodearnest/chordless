@@ -9,7 +9,8 @@ import { catchUpSource, keepImport } from '../js/keep-import.ts'
 import { readOfMelody } from '../js/lead-sheet.ts'
 import { type ImportedSheet, importLeadSheet } from '../js/lead-sheet-import.ts'
 import { saveTogether } from '../js/library-draft.ts'
-import { originOfChart } from '../js/library-repair.ts'
+import { keyOfChart, originOfChart } from '../js/library-repair.ts'
+import { rich } from '../js/rich-text.ts'
 import { buildUrl } from '../js/router.ts'
 import type { Score } from '../js/score.ts'
 import { SONGSELECT } from '../js/song-source.ts'
@@ -30,6 +31,21 @@ interface Found {
   chart: SongRecord
   /** It has a lead sheet already */
   has: boolean
+}
+
+interface Keys {
+  sheet: string
+  chart: string
+}
+
+/** Thrown to give up what was being saved: nothing of it is then written (`saveTogether`) */
+class OtherKeyError extends Error {
+  /** The lead sheet's */
+  readonly key: string
+  constructor(key: string) {
+    super('The lead sheet is in another key')
+    this.key = key
+  }
 }
 
 /** Whether a PDF is of this song: by CCLI number where both have one, and else by title */
@@ -55,6 +71,7 @@ export class AddLeadSheet extends LitElement {
     _reading: { state: true },
     _error: { state: true },
     _doubt: { state: true },
+    _keys: { state: true },
     _added: { state: true },
   }
 
@@ -65,6 +82,8 @@ export class AddLeadSheet extends LitElement {
   declare _error: string
   /** A PDF that was read, and says it is of another song: held while the person is asked */
   declare _doubt: StagedPdf | null
+  /** The last lead sheet is in another key than the song's ChordPro, so it was not added */
+  declare _keys: Keys | null
   declare _added: ImportedSheet | null
 
   /** Stages a PDF with the Worker, which reads it, and makes what was added reach the server (a test gives its own) */
@@ -118,6 +137,18 @@ export class AddLeadSheet extends LitElement {
         color: var(--color-danger, #e74c3c);
       }
 
+      .keys {
+        margin-bottom: 1rem;
+        padding: 0.75rem 1rem;
+        border-left: 4px solid var(--color-warning, #f39c12);
+        border-radius: 4px;
+        background: color-mix(in srgb, var(--color-warning, #f39c12) 12%, transparent);
+      }
+
+      .keys p:last-child {
+        margin: 0;
+      }
+
       .working {
         display: flex;
         align-items: center;
@@ -146,6 +177,7 @@ export class AddLeadSheet extends LitElement {
     this._reading = false
     this._error = ''
     this._doubt = null
+    this._keys = null
     this._added = null
   }
 
@@ -171,6 +203,7 @@ export class AddLeadSheet extends LitElement {
     task: async ([uuid]): Promise<Found | null> => {
       this._error = ''
       this._doubt = null
+      this._keys = null
       this._added = null
       const found = await findSong(uuid)
       if (!found) return null
@@ -212,6 +245,7 @@ export class AddLeadSheet extends LitElement {
 
   async #working(run: () => Promise<void>): Promise<void> {
     this._error = ''
+    this._keys = null
     this._reading = true
     try {
       await run()
@@ -227,16 +261,28 @@ export class AddLeadSheet extends LitElement {
     }
   }
 
-  /** Put the lead sheet beside the song's chart, and have both reach the server */
+  /**
+   * Put the lead sheet beside the song's chart, and have both reach the server. One in another key is not taken, as in an import: the song
+   * would be two variants of itself, and its setlists would go on playing the one with no lead sheet (docs/IMPORT_WIZARD.md, "What was decided", 2)
+   */
   async #add({ db, space, chart }: Found, staged: StagedPdf): Promise<void> {
     /* v8 ignore next -- a chart that is listed has its text: a song that lost it is compared with nothing, and gets its lead sheet */
     const text = (await db.getChordPro(chart.chordproFileId))?.content ?? ''
     const origin = originOfChart(chart.importSource, text)
-    const added = await saveTogether(db, async draft => {
-      const song = (await catchUpSource(draft, chart, origin)) ?? chart
-      return importLeadSheet(draft, song, text, staged.score as Score)
-    })
     this._doubt = null
+    let added: ImportedSheet
+    try {
+      added = await saveTogether(db, async draft => {
+        const song = (await catchUpSource(draft, chart, origin)) ?? chart
+        const added = await importLeadSheet(draft, song, text, staged.score as Score)
+        if (added.otherKey) throw new OtherKeyError(added.version.key as string)
+        return added
+      })
+    } catch (error) {
+      if (!(error instanceof OtherKeyError)) throw error
+      this._keys = { sheet: error.key, chart: keyOfChart(text) as string }
+      return
+    }
     this._added = added
     await keepImport(space.id, new Map([[added.version.uuid, staged.stageId]]), this.keep)
   }
@@ -296,6 +342,7 @@ export class AddLeadSheet extends LitElement {
     }
     return html`${heading}
       ${this._error ? html`<p class="error" role="alert">${this._error}</p>` : nothing}
+      ${this._keys ? this._renderKeys(this._keys) : nothing}
       ${this._doubt ? this._renderDoubt(found, this._doubt) : this._renderAsk(found)}`
   }
 
@@ -310,10 +357,17 @@ export class AddLeadSheet extends LitElement {
     </label>`
   }
 
+  private _renderKeys({ sheet, chart }: Keys) {
+    return html`<div class="keys" role="alert">
+      <p>${t('add-sheet-other-key', { sheet, chart })}</p>
+      <p>${rich('add-sheet-other-key-either', { sheet, chart }, { link: words => html`<a href="/import-song">${words}</a>` })}</p>
+    </div>`
+  }
+
   private _renderAsk(found: Found) {
-    const { ccliNumber, title } = found.chart
+    const { ccliNumber, title, originalKey } = found.chart
     return html`
-      <p>${t('add-sheet-how')}</p>
+      <p>${originalKey ? t('add-sheet-how', { key: originalKey }) : t('add-sheet-how-no-key')}</p>
       <p>
         <a class="find" href=${songSelectLink({ ccli: ccliNumber, title })} target="_blank" rel="noopener"
           >${t('import-find')}</a
@@ -345,9 +399,7 @@ export class AddLeadSheet extends LitElement {
   private _renderAdded(added: ImportedSheet, found: Found) {
     const compared = added.matches
       ? t('import-line-sheet-matches')
-      : added.otherKey
-        ? t('import-line-sheet-key')
-        : t('import-line-sheet-differs', { sections: added.differing.join(', ') })
+      : t('import-line-sheet-differs', { sections: added.differing.join(', ') })
     const version = added.version as SongRecord
     return html`
       <h2 role="status">${t('add-sheet-done', { title: found.chart.title })}</h2>

@@ -113,6 +113,8 @@ A SongSelect song now needs its lead sheet to be imported, but songs from before
   **"Add lead sheet"**, which opens `/import-song?song=<uuid>` (`<add-lead-sheet>`). That is left out where the library is read only, or is not on the server.
 - The PDF chosen there is read by the Worker and put beside the song's chart by the same `importLeadSheet`, so the table above holds for it.
 - A PDF with another CCLI number (or, where either has none, another title) is asked about before anything is changed.
+- **A PDF in another key than the song's ChordPro is not taken** (the owner, 2026-12-26), as an import does not take the two: the page says both keys, and how to have the song in either.
+  It was taken before that, and the song was then listed as two variants, with its setlists playing the one with no lead sheet. Importing both files in one key puts such a song right.
 
 ### A chart the library already has (built)
 

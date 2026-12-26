@@ -1261,7 +1261,6 @@ chart-match-found = { $title } is in your library.
 
 # { $sections } are the sections of the ChordPro chart that the lead sheet does not match.
 import-line-sheet-differs = The lead sheet does not match the ChordPro chart in { $sections }.
-import-line-sheet-key = The lead sheet is in a different key from the ChordPro chart.
 import-line-sheet-matches = The lead sheet matches the ChordPro chart.
 # The lead sheet differs from the song's chart, or the chart is somebody's own: both are versions to choose from.
 import-sheet-default = The lead sheet is a variant of its own, and the song's default.
@@ -1281,7 +1280,12 @@ import-space-team = { $space } (Team)
 import-files = Import ChordPro Files
 # The page that adds a lead sheet to a song the library has, and the button that goes to it.
 add-sheet-heading = Add lead sheet
-add-sheet-how = Download the lead sheet PDF from SongSelect, in the same key as the song if you can, then choose it here.
+# { $key } is the key of the song's ChordPro, which the lead sheet has to be in too.
+add-sheet-how = Download the lead sheet PDF from SongSelect in { $key }, the key of this song’s ChordPro, then choose it here.
+add-sheet-how-no-key = Download the lead sheet PDF from SongSelect, in the same key as this song’s ChordPro, then choose it here.
+# It was not added. { $sheet } and { $chart } are keys. <link> opens Import Songs.
+add-sheet-other-key = That lead sheet is in { $sheet }, and this song’s ChordPro is in { $chart }. They have to be in the same key, so nothing was changed.
+add-sheet-other-key-either = Get the lead sheet in { $chart } and choose it here. Or, to have the song in { $sheet }, <link>import both files</link> in { $sheet }.
 add-sheet-choose = Choose lead sheet PDF
 # The PDF says it is of another song. { $found } is the title it has.
 add-sheet-other-song = This PDF looks like it is for another song: { $found }.
