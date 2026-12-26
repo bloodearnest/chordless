@@ -1,6 +1,6 @@
 // Printing a setlist (docs/PRINTING.md): the print button opens the choices, printing puts the songs on paper (each on its own
 // page, in light colours whatever the theme), and the rest of the app is not on the paper.
-import { expect, openApp, seedSetlist, test } from './fixtures.ts'
+import { expect, openApp, openPrintDialog, seedSetlist, test } from './fixtures.ts'
 
 test.describe('Printing a setlist', () => {
   test('puts each song on a page of its own, in light colours, and nothing else', async ({
@@ -33,7 +33,7 @@ test.describe('Printing a setlist', () => {
         style.setProperty(`--${name}`, 'yellow')
       style.setProperty('--chord-color', 'red')
     })
-    await page.locator('#print-button').click()
+    await openPrintDialog(page)
     await expect(page.locator('setlist-print-dialog')).toContainText('Every part of every song')
     await page.locator('setlist-print-dialog button.primary').click()
     await expect
@@ -97,7 +97,7 @@ test.describe('Printing a setlist', () => {
     await page.evaluate(() => {
       window.print = () => {}
     })
-    await page.locator('#print-button').click()
+    await openPrintDialog(page)
     await page
       .locator('setlist-print-dialog label.check', { hasText: 'Black and white' })
       .locator('input')
@@ -143,7 +143,7 @@ test.describe('Printing a setlist', () => {
     await page.evaluate(() => {
       window.print = () => {}
     })
-    await page.locator('#print-button').click()
+    await openPrintDialog(page)
     await page.locator('setlist-print-dialog button.primary').click()
     await expect(page.locator('setlist-print section.song')).toHaveCount(3)
     await page.emulateMedia({ media: 'print' })
@@ -410,7 +410,7 @@ test.describe('Printing a setlist', () => {
     await page.evaluate(() => {
       window.print = () => {}
     })
-    await page.locator('#print-button').click()
+    await openPrintDialog(page)
     const songs = page.locator('setlist-print-dialog details.songs')
     await expect(songs).toBeVisible()
     await expect(songs.locator('summary .count')).toHaveText('3 of 3')
@@ -543,7 +543,7 @@ test.describe('Printing a setlist', () => {
     await page.evaluate(() => {
       window.print = () => {}
     })
-    await page.locator('#print-button').click()
+    await openPrintDialog(page)
     const cards = page.locator('setlist-print-dialog print-layout-picker label.card')
     await expect(cards).toHaveCount(3)
     // (portrait and two columns to start with: the card that is lit says so)
@@ -557,7 +557,7 @@ test.describe('Printing a setlist', () => {
     await expect(paper).not.toHaveAttribute('landscape', /.*/)
 
     // (landscape in two columns: the last of three)
-    await page.locator('#print-button').click()
+    await openPrintDialog(page)
     await cards.nth(2).click()
     await expect(page.locator('setlist-print-dialog print-layout-picker .caption')).toHaveText(
       'Landscape, 2 columns'
@@ -567,7 +567,7 @@ test.describe('Printing a setlist', () => {
     await expect(paper).toHaveAttribute('columns', '2')
 
     // (and portrait in one: the first)
-    await page.locator('#print-button').click()
+    await openPrintDialog(page)
     await cards.nth(0).click()
     await page.locator('setlist-print-dialog button.primary').click()
     await expect(paper).not.toHaveAttribute('landscape', /.*/)
@@ -673,8 +673,7 @@ test.describe('Printing a setlist', () => {
       await openApp(page, '/')
       await seedSetlist(page)
       await page.goto('/setlist/seeded-setlist')
-      await expect(page.locator('#print-button')).toBeVisible()
-      await page.locator('#print-button').click()
+      await openPrintDialog(page)
       await expect(page.locator('setlist-print-dialog print-layout-picker')).toBeVisible()
       const place = await page.evaluate(() => {
         const dialog = document.querySelector('setlist-print-dialog')
@@ -718,8 +717,7 @@ test.describe('Printing a setlist', () => {
       await openApp(page, '/')
       await seedSetlist(page)
       await page.goto('/setlist/seeded-setlist')
-      await expect(page.locator('#print-button')).toBeVisible()
-      await page.locator('#print-button').click()
+      await openPrintDialog(page)
       await expect(page.locator('setlist-print-dialog details.songs')).toBeVisible()
       // (set after it is opened: opening it asks the device whether it can print, and says so)
       await page.evaluate(pdf => {

@@ -33,6 +33,14 @@ export class MelodyToggleEvent extends Event {
   }
 }
 
+/** The share button was pressed (or the print button there instead of it: `shareAction`) */
+export class HeaderShareClickEvent extends Event {
+  static readonly type = 'app-header:share-click'
+  constructor() {
+    super(HeaderShareClickEvent.type, { bubbles: true, composed: true })
+  }
+}
+
 /** The info button was pressed */
 export class HeaderInfoClickEvent extends Event {
   static readonly type = 'app-header:info-click'
@@ -53,6 +61,9 @@ export class HeaderInfoClickEvent extends Event {
  * @property {Boolean} showMelodyToggle - Whether to show the button that switches the song between its lyrics and its melody sheet
  * @property {Boolean} melodyUnavailable - The song has no melody sheet: the button stays, greyed out, rather than disappearing
  * @property {Boolean} melodyMode - Whether the song is shown as its melody sheet (the button is pressed)
+ * @property {String} shareAction - The button left of the live icon, for a setlist's overview: 'share' (to share or print it), 'print'
+ *   (a printer, where all that can be done is to print), or '' for none
+ * @property {Boolean} shared - Whether the setlist is shared now: the share button is lit
  * @property {Boolean} editMode - Current edit mode state (for styling the toggle button)
  * @property {String} phoneHeading - The title on a phone, if shorter than `heading` (the top row has little room)
  * @property {String} subheading - On a phone, a row of its own under the top row (not shown wider)
@@ -66,6 +77,7 @@ export class HeaderInfoClickEvent extends Event {
  *
  * Events:
  * @fires EditModeToggleEvent - When the edit mode button is pressed
+ * @fires HeaderShareClickEvent - When the share (or print) button is pressed
  * @fires HeaderInfoClickEvent - When the info button is pressed
  * @fires HeaderMenuClickEvent - When the menu button is pressed (trigger: the button)
  *
@@ -74,6 +86,7 @@ export class HeaderInfoClickEvent extends Event {
  * @csspart nav-button - The navigation menu button
  * @csspart title - The title text element
  * @csspart edit-toggle - The edit mode toggle button
+ * @csspart share-button - The share (or print) button
  * @csspart info-button - The info button
  */
 export class AppHeader extends LitElement {
@@ -85,6 +98,8 @@ export class AppHeader extends LitElement {
     // (reflected: the page below the header takes the sheet's colours while one is shown, style.css)
     melodyMode: { type: Boolean, reflect: true, attribute: 'melody-mode' },
     melodyUnavailable: { type: Boolean, attribute: 'melody-unavailable' },
+    shareAction: { attribute: false },
+    shared: { type: Boolean },
     showLogo: { type: Boolean, attribute: 'show-logo' },
     editMode: { type: Boolean, reflect: true, attribute: 'edit-mode' },
     disableAnimation: { type: Boolean, attribute: 'disable-animation' },
@@ -92,6 +107,7 @@ export class AppHeader extends LitElement {
     subheading: { type: String },
     tucked: { type: Boolean, reflect: true },
     _slottedControls: { state: true }, // whether anything is in the controls slot
+    _slottedActions: { state: true }, // whether anything is in the actions slot
     _updateReady: { state: true }, // whether a new version of the app is waiting
     _waiting: { state: true }, // how many setlists from email wait to be made
   }
@@ -102,6 +118,8 @@ export class AppHeader extends LitElement {
   declare showMelodyToggle: boolean
   declare melodyMode: boolean
   declare melodyUnavailable: boolean
+  declare shareAction: '' | 'share' | 'print'
+  declare shared: boolean
   declare showLogo: boolean
   declare editMode: boolean
   declare disableAnimation: boolean
@@ -109,6 +127,7 @@ export class AppHeader extends LitElement {
   declare subheading: string
   declare tucked: boolean
   declare _slottedControls: boolean
+  declare _slottedActions: boolean
   declare _updateReady: boolean
   declare _waiting: number
 
@@ -350,6 +369,13 @@ export class AppHeader extends LitElement {
       }
     }
 
+    /* The narrowest phones: the icons closer together, so that a setlist's date fits beside four of them */
+    @media (max-width: 22.49rem) {
+      .header-icons {
+        gap: calc(var(--gap) / 2);
+      }
+    }
+
     /* Tablet/desktop: one row, the controls before the icons */
     @media (min-width: 48rem) {
       .header-row-1 {
@@ -381,7 +407,8 @@ export class AppHeader extends LitElement {
       margin-left: auto;
     }
 
-    /* Nothing to show in a second row */
+    /* Nothing to show in a second row, or no buttons of the page's (whose empty place would still take a gap from the title) */
+    .header-actions[hidden],
     .header-row-2[hidden] {
       display: none !important;
     }
@@ -430,6 +457,11 @@ export class AppHeader extends LitElement {
       box-shadow: 0 0 0 3px rgba(52, 152, 219, 0.3);
     }
 
+    /* The setlist is shared now: lit in the live icon's blue */
+    .share-button.shared {
+      background-color: var(--button-bg, #3498db);
+    }
+
     /* A song with no lead sheet: the button stays, greyed out */
     .icon-button:disabled {
       opacity: 0.35;
@@ -458,6 +490,8 @@ export class AppHeader extends LitElement {
     this.showMelodyToggle = false
     this.melodyMode = false
     this.melodyUnavailable = false
+    this.shareAction = ''
+    this.shared = false
     this.showLogo = false
     this.editMode = false
     this.disableAnimation = false
@@ -465,6 +499,7 @@ export class AppHeader extends LitElement {
     this.subheading = ''
     this.tucked = false
     this._slottedControls = false
+    this._slottedActions = false
     this._updateReady = appUpdate.ready
     this._waiting = waitingImports.waiting.length
     this._previousTitle = ''
@@ -580,6 +615,10 @@ export class AppHeader extends LitElement {
     this._slottedControls = (event.target as HTMLSlotElement).assignedElements().length > 0
   }
 
+  _onActionsSlotChange(event: Event): void {
+    this._slottedActions = (event.target as HTMLSlotElement).assignedElements().length > 0
+  }
+
   override render() {
     return html`
       <header part="header">
@@ -599,7 +638,9 @@ export class AppHeader extends LitElement {
             <span class="wide">${this._displayTitle}</span>
             <span class="narrow">${this._displayPhone || this._displayTitle}</span>
           </div>
-          <div class="header-actions"><slot name="actions"></slot></div>
+          <div class="header-actions" ?hidden=${!this._slottedActions}>
+            <slot name="actions" @slotchange=${this._onActionsSlotChange}></slot>
+          </div>
           <div class="header-icons">
             ${
               this.showMelodyToggle
@@ -620,6 +661,23 @@ export class AppHeader extends LitElement {
                     ?disabled=${this.melodyUnavailable}
                   >
                     <app-icon name="treble-clef"></app-icon>
+                  </button>
+                `
+                : ''
+            }
+            ${
+              // (left of the live icon, so that nothing moves when it goes, on a song)
+              this.shareAction
+                ? html`
+                  <button
+                    class="icon-button share-button ${this.shared ? 'shared' : ''}"
+                    id="share-button"
+                    part="share-button"
+                    @click=${this._handleShareClick}
+                    aria-label=${this.shareAction === 'print' ? t('setlist-print') : t('setlist-share')}
+                    title=${this.shareAction === 'print' ? t('setlist-print') : t('setlist-share')}
+                  >
+                    <app-icon name=${this.shareAction === 'print' ? 'printer' : 'share'}></app-icon>
                   </button>
                 `
                 : ''
@@ -684,6 +742,10 @@ export class AppHeader extends LitElement {
     this.dispatchEvent(new MelodyToggleEvent())
   }
 
+  _handleShareClick() {
+    this.dispatchEvent(new HeaderShareClickEvent())
+  }
+
   _handleInfoClick() {
     this.dispatchEvent(new HeaderInfoClickEvent())
   }
@@ -703,6 +765,7 @@ declare global {
     [HeaderMenuClickEvent.type]: HeaderMenuClickEvent
     [EditModeToggleEvent.type]: EditModeToggleEvent
     [MelodyToggleEvent.type]: MelodyToggleEvent
+    [HeaderShareClickEvent.type]: HeaderShareClickEvent
     [HeaderInfoClickEvent.type]: HeaderInfoClickEvent
   }
 }

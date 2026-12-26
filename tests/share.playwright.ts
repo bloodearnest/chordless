@@ -95,6 +95,13 @@ test.describe('A setlist shared by a link the Worker keeps', () => {
     // Edit mode is there (it is how chords and sections are hidden), but not entered
     await expect(header.locator('.edit-toggle, [aria-label*="dit mode" i]')).not.toHaveCount(0)
     await expect(page.locator('body')).not.toHaveClass(/edit-mode/)
+    // It can be printed, straight from the header: there is no share dialog to find it in
+    await header.getByRole('button', { name: 'Print setlist' }).click()
+    const print = page.locator('setlist-print-dialog').getByRole('dialog')
+    await expect(print).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(print).toBeHidden()
+
     // The setlist's details can be read, with no way to edit, delete or share it
     await expect(header.locator('.info-button')).toHaveCount(1)
     await header.locator('.info-button').click()

@@ -42,7 +42,7 @@ export function setlistTemplate({
   belowHeader = nothing,
 }: {
   editable: boolean
-  /** The setlist can be shared by link: a share button in the header, on the overview */
+  /** The setlist can be shared by link: the header's button on the overview shares it (and prints it), where otherwise it only prints */
   shareable?: boolean
   /** Something to show under the header, e.g. a share's banner */
   belowHeader?: unknown

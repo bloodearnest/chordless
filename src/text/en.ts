@@ -289,10 +289,10 @@ help-overview-while-you-are-playing-heading = While you are playing
 help-overview-while-you-are-playing-add-song-label = Add Song
 help-overview-while-you-are-playing-add-song-text = A song that was not planned? Find it in your library and it goes on the end of the setlist. This is always available, even in the middle of a service.
 help-overview-sharing-and-details-heading = Sharing and details
-help-overview-sharing-and-details-share-label = Share
-help-overview-sharing-and-details-share-text = Make a link that anyone can open to see this setlist, without needing to sign in.
-help-overview-sharing-and-details-print-label = Print
-help-overview-sharing-and-details-print-text = Print the songs, each on a page of its own, or save them all as one PDF. You choose which songs, and whether each has its lyrics, its chords, both, or its lead sheet.
+help-overview-sharing-and-details-share-label = Share or print
+help-overview-sharing-and-details-share-text = Make a link that anyone can open to see this setlist, without needing to sign in. The button is blue while the setlist is shared.
+help-overview-sharing-and-details-print-label = Print or save as PDF
+help-overview-sharing-and-details-print-text = Under Share or print. Print the songs, each on a page of its own, or save them all as one PDF. You choose which songs, and whether each has its lyrics, its chords, both, or its lead sheet.
 help-overview-sharing-and-details-information-label = Information
 help-overview-sharing-and-details-information-text = The setlist’s name, date and notes.
 help-overview-changing-the-setlist-heading = Changing the setlist
@@ -1958,11 +1958,12 @@ home-filter-all = All
 home-shared = Shared with me
 home-more-loading = Loading earlier setlists…
 home-month-unknown = No date
-setlist-share = Share setlist
+# The header's button on a setlist's overview: it opens the share dialog, which can print too (share-print)
+setlist-share = Share or print
 
 ## Printing a setlist (docs/PRINTING.md)
 
-# The button by Share, and the heading of the dialog it opens
+# The header's button on a setlist received by link, which can only be printed
 setlist-print = Print setlist
 print-heading = Print setlist
 print-intro = One song to a page. The print window opens next: choose "Save as PDF" there for a file, or a printer.
@@ -2460,6 +2461,8 @@ share-signature = Sent from Chordless: { $url }
 share-heading = Share this setlist
 share-mode-link = Link / QR
 share-mode-list = Song list
+# The button at the foot of the share dialog: it closes it and opens the print dialog
+share-print = Print or save as PDF
 share-list-text = The details and songs as text, with CCLI numbers, to paste into a message.
 share-list-label = Song list
 share-list-copy = Copy song list

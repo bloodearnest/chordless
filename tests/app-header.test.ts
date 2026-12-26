@@ -4,6 +4,7 @@ import {
   EditModeToggleEvent,
   HeaderInfoClickEvent,
   HeaderMenuClickEvent,
+  HeaderShareClickEvent,
   MelodyToggleEvent,
 } from '../src/components/app-header.ts'
 import { AppUpdateChangeEvent } from '../src/js/app-update.ts'
@@ -109,6 +110,30 @@ describe('app-header', () => {
       button(header, '.edit-toggle')?.click()
       button(header, '.info-button')?.click()
       expect(seen).to.deep.equal(['edit', 'info'])
+    })
+
+    it('has a share button, or a printer in its place, only when asked: lit while shared, and left of the live icon', async () => {
+      const header = await fixture<AppHeader>(
+        html`<app-header heading="Page"><button slot="live">Live</button></app-header>`
+      )
+      expect(button(header, '.share-button')).to.equal(null)
+      header.shareAction = 'share'
+      await header.updateComplete
+      const share = must(button(header, '.share-button'))
+      expect(share.getAttribute('aria-label')).to.equal('Share or print')
+      expect(share.classList.contains('shared')).to.equal(false)
+      expect(share.nextElementSibling?.getAttribute('name')).to.equal('live')
+      let pressed = 0
+      header.addEventListener(HeaderShareClickEvent.type, () => pressed++)
+      share.click()
+      expect(pressed).to.equal(1)
+      header.shared = true
+      await header.updateComplete
+      expect(share.classList.contains('shared')).to.equal(true)
+      header.shareAction = 'print'
+      await header.updateComplete
+      expect(share.getAttribute('aria-label')).to.equal('Print setlist')
+      expect(share.querySelector('app-icon')?.name).to.equal('printer')
     })
 
     it('draws the info button’s i without a circle of its own: the button is the circle', async () => {

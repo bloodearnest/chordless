@@ -1,7 +1,9 @@
 # Printing a setlist
 
-The **Print** button (a printer, by Share, on the setlist's overview; also on a received share, as printing writes nothing back)
-opens a dialog and then the browser's own print window. Choose a printer there, or "Save as PDF" for one PDF file of the whole
+**Print or save as PDF**, at the foot of the share dialog (the header's "Share or print" button, on the setlist's overview), opens the print dialog.
+Print is there and not beside Share because a phone's header has no room for both next to a team's live icon. A received share has no share
+dialog, so its header has a printer in place of Share, which opens the print dialog itself (`refreshShareButton`, `setlist-header.ts`).
+The dialog has the choices, and then opens the browser's own print window. Choose a printer there, or "Save as PDF" for one PDF file of the whole
 setlist. There is no PDF library: the page is laid out by the browser and a print stylesheet, so it works offline.
 
 ## What is printed

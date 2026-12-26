@@ -48,13 +48,16 @@ test('the pictures of the setlist pages and the library', async ({ page }, testI
   await page.evaluate(() => localStorage.setItem('enable_capo', 'true'))
   await shot(header.locator('.nav-menu-button'), 'header-menu')
   await shot(page.locator('#share-button'), 'header-share')
-  await shot(page.locator('#print-button'), 'overview-print')
+  // (the button at the foot of the share dialog)
+  await page.locator('#share-button').click()
+  await shot(page.locator('setlist-share #print-button'), 'overview-print')
+  await page.keyboard.press('Escape')
+  await expect(page.locator('setlist-share app-modal[open]')).toHaveCount(0)
   await shot(header.locator('.edit-toggle'), 'header-edit')
   await shot(header.locator('.info-button'), 'header-info')
   // The cards and the long buttons stretch to the page: at the width of a phone they are the size
   // they are shown at
   await page.setViewportSize({ width: 440, height: 900 })
-  // (the print and share buttons are close above it)
   await shot(page.locator('song-card').first(), 'overview-card', { pad: 4 })
   await shot(page.locator('.add-song-button'), 'overview-add-song')
 
