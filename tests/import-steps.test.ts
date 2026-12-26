@@ -172,13 +172,42 @@ describe('import-steps', () => {
     expect(has('[role="tablist"]')).to.equal(false)
     await press('.next')
     expect(step()).to.equal('structure')
-    expect(text()).to.contain('This order is a guess')
+    expect(text()).to.contain('Check whether a section is missing')
+    expect(has('.edit'), 'it is open to be put right').to.equal(false)
     await press('.next')
     await save()
     const [song] = await songs()
     expect(must(song).importSource).to.equal('file')
     expect(structureOf(must(song))).to.contain('edited: Verse 1 · Chorus')
     expect(kept).to.deep.equal([[]])
+  })
+
+  it('keeps a guess that was put right, and waits while there is nothing left of it', async () => {
+    const { press, $, save, element } = await steps(own('Put right'))
+    await press('.next')
+    const editor = $('structure-editor') as StructureEditor
+    const inEditor = async (selector: string) => {
+      must(editor.shadowRoot?.querySelector<HTMLElement>(selector)).click()
+      await editor.updateComplete
+      await element.updateComplete
+      await editor.updateComplete
+    }
+    await editor.updateComplete
+    expect(Boolean(editor.shadowRoot?.querySelector('.save'))).to.equal(false)
+    await inEditor('.take-out')
+    await inEditor('.take-out')
+    expect(($('.next') as HTMLButtonElement).disabled).to.equal(true)
+    const add = must(editor.shadowRoot?.querySelector<HTMLSelectElement>('.add'))
+    for (const at of [2, 1]) {
+      add.selectedIndex = at
+      add.dispatchEvent(new Event('change'))
+      await element.updateComplete
+      await editor.updateComplete
+    }
+    expect(($('.next') as HTMLButtonElement).disabled).to.equal(false)
+    await press('.next')
+    await save()
+    expect(structureOf(must((await songs())[0]))).to.equal('edited: Chorus · Verse 1')
   })
 
   it('leaves a guess as a guess when the checks are skipped', async () => {
