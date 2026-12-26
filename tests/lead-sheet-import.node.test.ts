@@ -94,7 +94,6 @@ describe('importLeadSheet', () => {
     const { db, scores, songs } = database()
     const { version, made, ...found } = await importLeadSheet(db, song(), CHART, score())
     assert.deepEqual(found, {
-      saved: true,
       matches: true,
       differing: [],
       otherKey: false,
@@ -152,9 +151,10 @@ describe('importLeadSheet', () => {
     assert.deepEqual(differing, [])
   })
 
-  it('says it could not be kept when the local IndexedDB database cannot', async () => {
-    const failed = await importLeadSheet(database({ fail: true }).db, song(), CHART, score())
-    assert.equal(failed.saved, false)
-    assert.equal(failed.version, undefined)
+  it('throws when it cannot be kept, so that the song is not saved without it', async () => {
+    await assert.rejects(
+      importLeadSheet(database({ fail: true }).db, song(), CHART, score()),
+      /disk full/
+    )
   })
 })

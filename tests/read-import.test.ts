@@ -8,7 +8,7 @@ import { LEAD_SHEET_SOURCE, SONGSELECT } from '../src/js/song-source.ts'
 import { createSong } from '../src/js/song-utils.ts'
 import { must } from './must.ts'
 import { bar, melodyOf, note } from './score-build.ts'
-import { chart, whileScoresCannotBeSaved } from './song-import-helpers.ts'
+import { chart } from './song-import-helpers.ts'
 import { deleteDatabase } from './test-helpers.ts'
 
 const { describe, it, beforeEach, afterEach } = window
@@ -144,14 +144,7 @@ describe('reading an import, then saving it', () => {
       await saveNew(db, await read({ chordproText: ranged, score: quiet }), undefined)
     )
     expect(saved.sheet).to.equal(undefined)
-    expect(saved.melodySaved).to.equal(true)
     expect(Boolean(await db.getScore(saved.song.uuid))).to.equal(true)
-
-    // (and says so when it could not be)
-    await whileScoresCannotBeSaved(async () => {
-      const other = await read({ chordproText: ranged.replace('Quiet', 'Loud'), score: quiet })
-      expect(must(await saveNew(db, other, undefined)).melodySaved).to.equal(false)
-    })
   })
 
   it('goes by what is known of a song where its chart does not say, and compares with nothing where the library’s is not here', async () => {

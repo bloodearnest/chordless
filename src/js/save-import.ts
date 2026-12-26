@@ -29,8 +29,6 @@ interface SavedSong {
   chart: SongRecord
   /** What came of its lead sheet: the versions it made */
   sheet?: ImportedSheet
-  /** Whether the lead sheet, or its melody alone, was saved: undefined where there was none */
-  melodySaved?: boolean
 }
 
 /** What saving a song that has just been read came to */
@@ -65,15 +63,17 @@ async function keepSheet(
   chartText: string,
   sheet: Score | undefined,
   notes: KeptMelody | undefined
-): Promise<Pick<SavedSong, 'sheet' | 'melodySaved'>> {
+): Promise<Pick<SavedSong, 'sheet'>> {
   if (isLeadSheetVersion(chart)) return {}
-  if (!sheet) return { melodySaved: notes ? await keepMelody(db, chart.uuid, notes) : undefined }
-  const kept = await importLeadSheet(db, chart, chartText, sheet)
-  return { sheet: kept, melodySaved: kept.saved }
+  if (!sheet) {
+    if (notes) await keepMelody(db, chart.uuid, notes)
+    return {}
+  }
+  return { sheet: await importLeadSheet(db, chart, chartText, sheet) }
 }
 
 const playedOf = (song: SongRecord, sheet: ImportedSheet | undefined): SongRecord =>
-  sheet?.version?.isDefault ? sheet.version : song
+  sheet?.version.isDefault ? sheet.version : song
 
 /** The version of a saved song that its lead sheet's PDF is the PDF of */
 export const sheetVersionOf = ({ sheet, chart }: SavedSong): SongRecord => sheet?.version ?? chart

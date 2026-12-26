@@ -49,18 +49,14 @@ export const waitFor = (check: () => unknown, timeout = 2000) =>
 /** Run with saving a lead sheet failing, as a full disk would make it: by itself, or with the version made from it */
 export async function whileScoresCannotBeSaved(run: () => Promise<unknown>): Promise<void> {
   const db = ChordlessDB.prototype
-  const { saveScore, saveLibraryBundle } = db
-  db.saveScore = async () => {
-    throw new Error('disk full')
-  }
-  db.saveLibraryBundle = async function (song, chart, score) {
-    if (score) throw new Error('disk full')
-    return saveLibraryBundle.call(this, song, chart, score)
+  const { saveChanges } = db
+  db.saveChanges = async function (changes) {
+    if (changes.scores.now.size) throw new Error('disk full')
+    return saveChanges.call(this, changes)
   }
   try {
     await run()
   } finally {
-    db.saveScore = saveScore
-    db.saveLibraryBundle = saveLibraryBundle
+    db.saveChanges = saveChanges
   }
 }

@@ -3,6 +3,7 @@ import { licenceOfChart } from './ccli-licence.ts'
 import type { ChordProRecord, SongRecord } from './data-types.ts'
 import type { ChordlessDB } from './db.ts'
 import { pairOf } from './derived-rows.ts'
+import { saveTogether } from './library-draft.ts'
 import type { ImportPreview } from './preview-import.ts'
 import {
   type DuplicateChoice,
@@ -115,7 +116,7 @@ async function keepForm(
 }
 
 /** A chart from SongSelect carries the church's CCLI licence number: a space that has none takes it, for its records (docs/CCLI.md) */
-export async function noteLicenceOf({ read }: ImportPreview, spaceId: string): Promise<void> {
+async function noteLicenceOf({ read }: ImportPreview, spaceId: string): Promise<void> {
   const licence = read.origin === SONGSELECT && licenceOfChart(read.chordproText)
   const space = licence ? await getSpaceById(spaceId) : undefined
   if (licence && space) await noteLicence(space, licence)
@@ -146,15 +147,34 @@ export async function addToSetlist(
 }
 
 /**
- * Save a song as it was previewed, and give the version that is now the song, for a setlist or to open, and the one its lead sheet's PDF is
+ * Save a song as it was previewed: the ChordPro, the lead sheet, which is the default, and the order, all of it or none. Gives the version that is now the song, for a setlist or to open, and the one its lead sheet's PDF is
  * to be kept with
  */
 export async function saveWaiting(
+  library: ChordlessDB,
+  preview: ImportPreview,
+  choices: ImportChoices,
+  importUser: string | undefined
+): Promise<SavedWaiting> {
+  const saved = await saveTogether(library, draft => saveIn(draft, preview, choices, importUser))
+  // (it is saved: that this could not be noted does not make it not so)
+  await noteLicenceOf(preview, library.spaceId).catch(error =>
+    console.warn('[Import] Could not note the licence number:', error)
+  )
+  return saved
+}
+
+interface SavedWaiting {
+  song: SongRecord
+  pdfOf: SongRecord
+}
+
+async function saveIn(
   db: ChordlessDB,
   preview: ImportPreview,
   { known, byDefault, structure }: ImportChoices,
   importUser: string | undefined
-): Promise<{ song: SongRecord; pdfOf: SongRecord }> {
+): Promise<SavedWaiting> {
   const { read, chart, sheet } = preview
   const { existing } = read
   const saved =

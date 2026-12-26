@@ -12,7 +12,6 @@ import {
   asksKnown,
   type ImportChoices,
   isSameSong,
-  noteLicenceOf,
   nothingAsked,
   saveWaiting,
   takesDefault,
@@ -457,7 +456,6 @@ export class ImportSteps extends LitElement {
     this._saving = true
     try {
       const user = await getSignedInUser()
-      await noteLicenceOf(preview, this._spaceId)
       const { song, pdfOf } = await saveWaiting(db, preview, this.#choices(), user?.name)
       // (it is on this device now. The page waits for the server too, or closing it would leave the PDF behind and the song on the list; if
       // that fails it says so, and goes on)

@@ -8,6 +8,7 @@ import type { ChartInfo } from '../js/email-setlist.ts'
 import { catchUpSource, keepImport } from '../js/keep-import.ts'
 import { readOfMelody } from '../js/lead-sheet.ts'
 import { type ImportedSheet, importLeadSheet } from '../js/lead-sheet-import.ts'
+import { saveTogether } from '../js/library-draft.ts'
 import { originOfChart } from '../js/library-repair.ts'
 import { buildUrl } from '../js/router.ts'
 import type { Score } from '../js/score.ts'
@@ -231,12 +232,10 @@ export class AddLeadSheet extends LitElement {
     /* v8 ignore next -- a chart that is listed has its text: a song that lost it is compared with nothing, and gets its lead sheet */
     const text = (await db.getChordPro(chart.chordproFileId))?.content ?? ''
     const origin = originOfChart(chart.importSource, text)
-    const song = (await catchUpSource(db, chart, origin)) ?? chart
-    const added = await importLeadSheet(db, song, text, staged.score as Score)
-    if (!added.version) {
-      this._error = t('add-sheet-failed-plain')
-      return
-    }
+    const added = await saveTogether(db, async draft => {
+      const song = (await catchUpSource(draft, chart, origin)) ?? chart
+      return importLeadSheet(draft, song, text, staged.score as Score)
+    })
     this._doubt = null
     this._added = added
     await keepImport(space.id, new Map([[added.version.uuid, staged.stageId]]), this.keep)
@@ -246,7 +245,7 @@ export class AddLeadSheet extends LitElement {
   async #makeDefault(found: Found, added: ImportedSheet, uuid: string): Promise<void> {
     try {
       await makeDefault(found.db, uuid)
-      this._added = { ...added, version: await found.db.getSong(uuid) }
+      this._added = { ...added, version: (await found.db.getSong(uuid)) as SongRecord }
     } catch (error) {
       console.error('[Import] Could not make the lead sheet the default:', error)
       toast(t('toast-version-default-failed'), {

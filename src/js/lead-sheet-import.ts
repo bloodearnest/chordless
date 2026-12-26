@@ -14,8 +14,6 @@ import { listVersions } from './song-choice.ts'
 
 /** What came of a lead sheet in an import */
 export interface ImportedSheet {
-  /** Whether the lead sheet could be kept */
-  saved: boolean
   /** Whether it says the same as the ChordPro chart */
   matches: boolean
   /** The sections that differ, by their labels (none for a chart that is only in another key) */
@@ -26,15 +24,18 @@ export interface ImportedSheet {
   unchanged: boolean
   /** The song had a lead sheet before this one */
   had: boolean
-  /** The version that has the lead sheet, where it was kept */
-  version?: SongRecord
+  /** The version that has the lead sheet */
+  version: SongRecord
   /** Whether the song lists both versions, the chart's and the lead sheet's, for a person to choose from */
   both: boolean
   /** The versions this made */
   made: SongRecord[]
 }
 
-/** Put a song's lead sheet beside its ChordPro chart (`chart` is the chart's own version, with `chordproText` in it) */
+/**
+ * Put a song's lead sheet beside its ChordPro chart (`chart` is the chart's own version, with `chordproText` in it). It throws if it cannot be
+ * kept: whoever saves the song then saves none of it (library-draft.ts)
+ */
 export async function importLeadSheet(
   db: ChordlessDB,
   chart: SongRecord,
@@ -56,16 +57,11 @@ export async function importLeadSheet(
     unchanged: kept?.xml === musicxml,
     had: Boolean(kept),
   }
-  try {
-    const melody = readOfMelody(score)
-    const range = melody && { low: melody.low, high: melody.high }
-    const attached = await attachLeadSheet(db, chart, { musicxml, derived, range })
-    const pair = await pairOf(db, attached.sheet)
-    const { listed } = listVersions(await db.getSongVariants(chart.id))
-    const both = Boolean(pair.sheet) && listed.some(({ uuid }) => uuid === pair.chart?.uuid)
-    return { ...found, saved: true, version: attached.sheet, both, made: attached.made }
-  } catch (error) {
-    console.warn('[Import] Could not keep the lead sheet:', error)
-    return { ...found, saved: false, both: false, made: [] }
-  }
+  const melody = readOfMelody(score)
+  const range = melody && { low: melody.low, high: melody.high }
+  const attached = await attachLeadSheet(db, chart, { musicxml, derived, range })
+  const pair = await pairOf(db, attached.sheet)
+  const { listed } = listVersions(await db.getSongVariants(chart.id))
+  const both = Boolean(pair.sheet) && listed.some(({ uuid }) => uuid === pair.chart?.uuid)
+  return { ...found, version: attached.sheet, both, made: attached.made }
 }
