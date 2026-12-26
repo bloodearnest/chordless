@@ -5,7 +5,7 @@ import type {
   ChartSegment,
   ParsedChart,
 } from './data-types.ts'
-import { type PartOfSheet, placesOf, readPart } from './section-place.ts'
+import { placesOf, readPart } from './section-place.ts'
 import {
   DEFAULT_NASHVILLE_MINOR,
   type NashvilleMinor,
@@ -35,7 +35,6 @@ export class ChordProParser {
     const sections: ChartSection[] = []
     let currentSection: ChartSection | null = null
     /** The part of a lead sheet each section says it was made from */
-    const parts = new Map<ChartSection, PartOfSheet | null>()
     let inTrailer = false
     const trailerLines: string[] = []
     // (the key a `{keychange}` has moved the song to, for the sections from there on)
@@ -112,7 +111,8 @@ export class ChordProParser {
             continue
           }
           if (name === SHEET_PART) {
-            if (currentSection) parts.set(currentSection, readPart(value))
+            const part = readPart(value)
+            if (currentSection && part) currentSection.part = part
             continue
           }
           metadata[name] = value
@@ -150,7 +150,7 @@ export class ChordProParser {
       sections.push(currentSection)
     }
 
-    const places = placesOf(sections.map(section => parts.get(section)))
+    const places = placesOf(sections.map(section => section.part))
     for (const [i, section] of sections.entries()) if (places[i] !== i) section.place = places[i]
 
     // Add trailer to metadata

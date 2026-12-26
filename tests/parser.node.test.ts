@@ -358,7 +358,10 @@ test('a section whose words are not the song’s says so itself, and the song do
   assert.equal('x_chordless_chords_only' in chart.metadata, false)
 })
 
-test('the part of a lead sheet a section was made from is no part of what is shown', () => {
+test('the part of a lead sheet a section was made from is the section’s, and no part of what is shown', () => {
   const made = parse('{comment: VERSE}\n{x_chordless_part: 1/1}\n[C]Holy')
-  assert.deepEqual(made, parse('{comment: VERSE}\n[C]Holy'))
+  const plain = parse('{comment: VERSE}\n[C]Holy')
+  const [verse] = plain.sections
+  assert.deepEqual(made, { ...plain, sections: [{ ...verse, part: { bar: 1, row: 1 } }] })
+  assert.deepEqual(parse('{comment: VERSE}\n{x_chordless_part: no}\n[C]Holy'), plain)
 })

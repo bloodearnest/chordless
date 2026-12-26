@@ -172,10 +172,9 @@ owner's computer and not in CI: **a change to the generator runs it again, and t
 
 ## The bar grid
 
-It is drawn from the lead sheet, always (JAZZ_CHARTS.md). What the detector found does not decide what is drawn.
+It is drawn from the lead sheet, always, and a generated chart's sections have the very bars they were made from (JAZZ_CHARTS.md, "A chart made from the lead sheet"). What the detector found does not decide what is drawn.
 
 ## Not built
 
 - A PDF with no ChordPro is skipped by the import. (Someone adds one to a song that is there with "Add lead sheet".)
-- The generated chart says which part of the sheet each section came from (`{x_chordless_part}`), so the bar grid could take its bars from that and not match by words. Matching finds 913 of 917 sections (`scripts/bar-grid-report.ts`).
 - Checking a chart against its lead sheet again after an edit (`refreshDetection`, `src/js/detection-gate.ts`) waits for the editor.

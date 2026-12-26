@@ -18,6 +18,7 @@ import {
   type VersionName,
 } from '../js/save-waiting.ts'
 import { savedSongsUrl } from '../js/saved-songs.ts'
+import { type SongCues, songCues } from '../js/score-section.ts'
 import { songImports, type WaitingImport } from '../js/song-imports.ts'
 import { describeOrigin } from '../js/song-source.ts'
 import { type ShownStructure, songStructures, stepsOf } from '../js/song-structures.ts'
@@ -99,6 +100,8 @@ export class ImportSteps extends LitElement {
 
   #whole: (WaitingImport & { chordpro: string }) | null = null
   #db: ChordlessDB | null = null
+  /** The bars and the notes the lead sheet's version is drawn with, as it will be once it is saved */
+  #cues: SongCues | null = null
 
   static override styles = [
     buttonStyles,
@@ -378,6 +381,8 @@ export class ImportSteps extends LitElement {
     this._byDefault = preview.sheet && this.#whole?.import.songSelect ? 'sheet' : 'chart'
     this._tab = this._byDefault
     this._known = preview.read.existing?.comparison.verdict === 'different-chords' ? 'both' : null
+    const { sheet } = preview
+    this.#cues = sheet && songCues({ melody: sheet.score, key: sheet.key }, sheet.parsed)
     this._preview = preview
   }
 
@@ -701,7 +706,11 @@ export class ImportSteps extends LitElement {
         ${
           this._tab === 'music' && sheet
             ? html`<score-view .melody=${sheet.score} melody-key=${sheet.key} song-key=${sheet.key}></score-view>`
-            : html`<song-display .parsed=${(this._tab === 'sheet' && sheet ? sheet : chart).parsed} .editable=${false}></song-display>`
+            : html`<song-display
+              .parsed=${(this._tab === 'sheet' && sheet ? sheet : chart).parsed}
+              .cues=${this._tab === 'sheet' ? this.#cues : null}
+              .editable=${false}
+            ></song-display>`
         }
       </div>
     `

@@ -255,5 +255,13 @@ describe('song-display', () => {
     holder.append(display)
     attachCues(holder, { melody, key: 'C' })
     expect(display.cues?.measures[0]).to.deep.equal([0])
+    // (asked for again of the same sheet, it has them; of another key, or of none, it has not)
+    const { cues } = display
+    attachCues(holder, { melody, key: 'C' })
+    expect(display.cues === cues).to.equal(true)
+    attachCues(holder, { melody, key: 'D' })
+    expect(display.cues === cues).to.equal(false)
+    attachCues(holder, null)
+    expect(display.cues).to.equal(null)
   })
 })

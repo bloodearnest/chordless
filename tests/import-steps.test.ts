@@ -5,6 +5,7 @@
 import { expect, fixture, html } from '@open-wc/testing'
 import type { ImportSteps } from '../src/components/import-steps.ts'
 import '../src/components/import-steps.ts'
+import type { SongDisplay } from '../src/components/song-display.ts'
 import {
   type StructureEditor,
   StructureEditorChangeEvent,
@@ -122,10 +123,13 @@ describe('import-steps', () => {
     expect(text()).to.contain('Does Holy look right?')
     expect(has('input[name="default"]'), 'the two agree: nothing to choose').to.equal(false)
     expect($('#tab-sheet').getAttribute('aria-selected')).to.equal('true')
+    // (drawn with the bars of its lead sheet, as it will be once it is saved; the ChordPro has none)
+    const cuesOf = () => ($('song-display') as SongDisplay).cues?.placements.filter(Boolean).length
+    expect(cuesOf()).to.be.greaterThan(1)
     await press('#tab-music')
     expect(has('score-view')).to.equal(true)
     await press('#tab-chart')
-    expect(has('song-display')).to.equal(true)
+    expect(cuesOf()).to.equal(undefined)
 
     expect(text()).to.not.contain('It is saved in C')
     await press('.next')

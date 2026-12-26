@@ -33,6 +33,11 @@ export interface DerivedSection {
   lyrical: boolean
   /** The chords played after its last word, about four bars to a line: only where the sheet is read to be drawn (`forDrawing`) */
   after?: string[][]
+  /**
+   * The bars it is, as indices into the score's measures, in the order they are written: its box's own that its row plays, and the one before or
+   * after them where a chord of it is in its pickup, or under the end of its last word
+   */
+  bars: number[]
 }
 
 /** A part of the sheet: a box (an index into `sheetSections`) and its row of words */
@@ -411,6 +416,13 @@ const chordsIn = (measures: ScoreMeasure[], windows: Window[]) =>
       .map(c => ({ index: w.index, start: c.start, text: c.text }))
   )
 
+/** The bars of a section's windows (`DerivedSection.bars`): one of the box before or after it, with its pickup or the end of its last word, only where a chord of it is in that */
+const barsIn = (measures: ScoreMeasure[], windows: Window[], isOwn: (bar: number) => boolean) => [
+  ...new Set(
+    windows.filter(w => isOwn(w.index) || chordsIn(measures, [w]).length > 0).map(w => w.index)
+  ),
+]
+
 /** Chords with no words, about four bars of them to a line */
 function chordLines(windows: Window[], chords: { index: number; text: string }[]): string[][] {
   const lines = new Map<number, string[]>()
@@ -467,6 +479,7 @@ export function deriveSections(
   const home = homeOf(ms, secs)
   secs.forEach((sec, k) => {
     const box = k + taken
+    const isOwn = (bar: number) => home[bar] === k
     const windows = windowsOf(
       ms,
       pickups[k] ?? null,
@@ -496,6 +509,7 @@ export function deriveSections(
           row: 0,
           lines: lines.map(line => line.map(chord => ({ chord, text: '' }))),
           lyrical: false,
+          bars: barsIn(ms, windows, isOwn),
         })
       return
     }
@@ -557,6 +571,7 @@ export function deriveSections(
         row: r,
         lines: linesOf(tokens),
         lyrical: true,
+        bars: barsIn(ms, mine, isOwn),
         ...(drawing && after.length ? { after: chordLines(mine, after) } : {}),
       })
     }

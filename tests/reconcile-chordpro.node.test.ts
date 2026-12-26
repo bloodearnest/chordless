@@ -9,6 +9,7 @@ const section = (name: string, lines: string[][], verse = 0): DerivedSection => 
   verse,
   box: 0,
   row: 0,
+  bars: [],
   lyrical: true,
   lines: lines.map(line =>
     line.map(piece => {
@@ -220,6 +221,7 @@ describe('reconcileChordPro', () => {
       verse: 0,
       box: 0,
       row: 0,
+      bars: [],
       lyrical: false,
       lines: [[{ chord: 'G', text: '' }]],
     }

@@ -7,6 +7,21 @@ with `|` are laid out by bar (`<bar-group>`, `src/components/bar-group.ts`). A s
 not match its score, looks as it always has: the grid is only drawn where the bars are known, and it never makes up
 timing the chart does not have. (`melody`, the notes, stays as the other way to show a wordless section.) Built: the grid and the placement (`bar-grid.ts`, `section-bars.ts`, `bar-columns.ts`). What is not is at the end.
 
+## A chart made from the lead sheet: nothing is matched
+
+**Decided by the owner, 2026-12-26: where the chart was made from the lead sheet, what is drawn is always the lead sheet's, and never found by the chart.** Each of its sections says
+which part of the sheet it is (`{x_chordless_part}`), and `barsOfMade` (`made-bars.ts`) reads the sheet again as it was read to write it, for the very bars each was written from. The
+chart's words, chords and names are not looked at, so a section always has its bars: an instrumental most of all.
+
+Before that they were found by the matching below. Of the 137 songs exported for the church, 16 of the 157 instrumentals were drawn with bars of another part of the song (an instrumental
+with the chords of the verse was given the verse's bars too), and it took a tenth of a second and more a song. It takes 2 ms.
+
+The matching is for the other charts: a ChordPro of the song's own, which says nothing of where its sections are on the sheet.
+
+**The sheet has to be handed to the song wherever it is drawn** (`attachCues`, `SongDisplay.cues`), or its sections have no bars and are lines of chords. A setlist gave it only to a song that
+was opened, and not to one that was swiped to, and the import's preview never did. `tests/bar-grid.playwright.ts` swipes through a setlist. A setlist received by link has no lead sheets
+(SHARING.md), and so no bars.
+
 ## Where the bars come from: the score's bars, the chart's chords
 
 Both sources hold the chords. Only the score holds the bars. **The score is what is drawn: the bars and the chords in them, as the sheet writes them
