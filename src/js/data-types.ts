@@ -57,7 +57,10 @@ export interface ChartSection {
  */
 export interface ChartMetadata {
   title?: string
+  /** Who wrote it: every `{artist:}` line's, but who arranged it (credits.ts) */
   artist?: string
+  /** Who arranged it: `{arranger:}`, or SongSelect's `{artist: Arranged by …}` */
+  arranger?: string
   author?: string
   key?: string
   tempo?: string | number
@@ -494,6 +497,8 @@ export interface SongWithContent {
   modifiedDate: string
   title: string
   artist: string | null | undefined
+  /** Who arranged it, as its chart says (credits.ts) */
+  arranger?: string | null
   author: string | null
   /** The record's key and tempo: what the library saved, and what the song was imported with */
   key: string | null

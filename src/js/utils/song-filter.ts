@@ -5,6 +5,7 @@ import { SongIndex, type WordRange, wordRanges, wordsFound } from './song-search
 interface SearchableSong {
   title?: string | null
   artist?: string | null
+  arranger?: string | null
   /** What the variant is called */
   variantLabel?: string | null
   parsed?: ParsedChart | null
@@ -40,12 +41,16 @@ export function normalizeTerm(searchTerm: string): string {
   return searchTerm.toLowerCase().trim()
 }
 
+/** Who wrote a song and who arranged it: both are looked for as its artist */
+const peopleOf = ({ artist, arranger }: SearchableSong): string =>
+  [artist, arranger].filter(Boolean).join(', ')
+
 /** Which of a song's fields contain the search term */
 export function matchedFields(song: SearchableSong, searchTerm: string) {
   const term = normalizeTerm(searchTerm)
   return {
     title: !!term && (song.title || '').toLowerCase().includes(term),
-    artist: !!term && (song.artist || '').toLowerCase().includes(term),
+    artist: !!term && peopleOf(song).toLowerCase().includes(term),
     label: !!term && (song.variantLabel || '').toLowerCase().includes(term),
     lyrics: !!term && !!song.parsed && lyricsOf(song.parsed).lower.includes(term),
   }
@@ -126,7 +131,7 @@ const SLIPS_ONLY = 7
  */
 function wordRank(song: SearchableSong, term: string): number {
   const title = song.title || ''
-  const artist = song.artist || ''
+  const artist = peopleOf(song)
   const label = song.variantLabel || ''
   const lyrics = song.parsed ? lyricsOf(song.parsed).lines.join('\n') : ''
   if (!wordsFound([title, artist, label, lyrics], term, false)) return SLIPS_ONLY
@@ -149,7 +154,7 @@ function indexOf(songs: readonly SearchableSong[]): SongIndex {
   const index = new SongIndex(
     songs.map(song => ({
       title: song.title || '',
-      artist: song.artist || '',
+      artist: peopleOf(song),
       label: song.variantLabel || '',
       lyrics: song.parsed ? lyricsOf(song.parsed).lines.join('\n') : '',
     }))

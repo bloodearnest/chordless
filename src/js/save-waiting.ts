@@ -56,7 +56,7 @@ export function takesDefault({ read }: ImportPreview, known: ImportChoices['know
 export function asksKnown(preview: ImportPreview): boolean {
   const { existing, origin } = preview.read
   if (!existing || isSameSong(preview)) return false
-  return !updatesWithoutAsking({ ...existing, source: origin })
+  return !updatesWithoutAsking({ ...existing, source: origin, ccliNumber: preview.read.ccliNumber })
 }
 
 /** Why a song is for a person to look at before it is saved: the library's own copy, a lead sheet that differs, or an order that may be wrong */
@@ -204,8 +204,13 @@ async function saveIn(
   if (!saved) throw new Error('What to do with the chart the library has was not chosen')
   // (as they are now: where the two agree the chart's own row has become its lead sheet's version, and the chart has a new one)
   const versions: Partial<Record<VersionName, SongRecord>> = await pairOf(db, sheetVersionOf(saved))
-  // (a new variant that differs from its lead sheet is two, and the name is of both)
+  // (a lead sheet's version has the CCLI number of the chart it came with, which may have been replaced by another)
   const { chart: ofChart, sheet: ofSheet } = versions
+  if (ofChart && ofSheet && ofChart.ccliNumber !== ofSheet.ccliNumber)
+    await db.updateSong(ofSheet.uuid, song => {
+      song.ccliNumber = ofChart.ccliNumber
+    })
+  // (a new variant that differs from its lead sheet is two, and the name is of both)
   if (called && known === 'as-variant' && ofSheet && ofChart?.variantLabel === called)
     await db.updateSong(ofSheet.uuid, song => {
       song.variantLabel = t('variant-named-lead-sheet', { name: called })

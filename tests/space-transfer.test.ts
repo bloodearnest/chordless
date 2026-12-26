@@ -147,6 +147,15 @@ describe('Copying and moving between spaces', () => {
       expect(report.scoresAdded).to.equal(1)
     })
 
+    it('keep a variant with a CCLI number of its own with its song', async () => {
+      const hymn = (ccli: string, words: string) => `{title: Hymn}\n{ccli: ${ccli}}\n[G]${words}`
+      const { id } = await addChart(source, hymn('111', 'One'), ADD)
+      await addChart(source, hymn('222', 'Other words'), { ...ADD, id })
+      await copySongs(source, destination, null)
+      const songs = await destination.getSongVariants('ccli-111')
+      expect(songs.map(({ ccliNumber }) => ccliNumber).sort()).to.deep.equal(['111', '222'])
+    })
+
     it('come with a transferred space, once, and a second run adds none', async () => {
       const alpha = await addChart(source, ALPHA, ADD)
       await source.saveScore(scoreRecord(alpha.uuid, SHEET, 'G'))

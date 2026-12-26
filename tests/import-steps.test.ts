@@ -350,6 +350,76 @@ describe('import-steps', () => {
       ])
     })
 
+    it('with another CCLI number is a variant with its own, named by who arranged it, and leaves the library’s as it is', async () => {
+      const hymn = (ccli: string, arranger: string, chord: string) =>
+        chartText('Faithful', {
+          chord,
+          head: `{ccli: ${ccli}}\n{artist: Words by J. F. Wade}\n{artist: Arranged by ${arranger}}`,
+        })
+      const first = await createSong(
+        hymn('111', 'W. H. Monk', 'C'),
+        { importSource: 'songselect' },
+        db
+      )
+      const numbers = async () =>
+        Object.fromEntries(
+          (await db.getAllSongs()).map(song => [song.variantLabel, song.ccliNumber])
+        )
+
+      // (the same words and chords: it would be brought up to date with nothing asked, but for its number)
+      const { step, text, $, element, press, save } = await steps(
+        own('Faithful', hymn('222', 'D. Willcocks', 'C'))
+      )
+      expect(step()).to.equal('known')
+      expect(element._known).to.equal('both')
+      expect(text()).to.contain('It has another CCLI number: yours is 111, and this is 222.')
+      expect(($('.name') as HTMLInputElement).value).to.equal('Arr. D. Willcocks')
+      await press('.next')
+      await save('.skip')
+      expect(await numbers()).to.deep.equal({ Original: '111', 'Arr. D. Willcocks': '222' })
+
+      // (the new one as the default: the library's is then named, by its arranger; and a chart of one's own has no number to give)
+      const again = await steps(own('Faithful', hymn('333', 'J. Rutter', 'G')))
+      const which = again.$('.which') as HTMLSelectElement
+      which.value = 'new'
+      which.dispatchEvent(new Event('change'))
+      await again.element.updateComplete
+      expect((again.$('.name') as HTMLInputElement).value).to.equal('Arr. W. H. Monk')
+      await again.press('.next')
+      await again.save('.skip')
+      expect(await numbers()).to.deep.equal({
+        Original: '333',
+        'Arr. W. H. Monk': '111',
+        'Arr. D. Willcocks': '222',
+      })
+      // (they are one song still, and each is found by its own number)
+      expect(new Set((await db.getAllSongs()).map(({ id }) => id))).to.deep.equal(
+        new Set([first.id])
+      )
+      expect((await db.findSongByCCLI('222')).map(({ ccliNumber }) => ccliNumber)).to.deep.equal([
+        '222',
+      ])
+    })
+
+    it('with another CCLI number, and no arranger, is named by the number, and takes only the place of the one it replaces', async () => {
+      const text = (ccli: string, chord: string) =>
+        chartText('Numbers', { chord, head: `{ccli: ${ccli}}` })
+      await createSong(text('111', 'C'), { importSource: 'songselect' }, db)
+      const one = await steps(waiting('Numbers', { chordpro: text('222', 'C') }))
+      expect((one.$('.name') as HTMLInputElement).value).to.equal('CCLI 222')
+      await one.choose('update')
+      await one.press('.next')
+      await one.save('.skip')
+      // (its lead sheet's version is of the same number, and again when the two are replaced)
+      const numbers = async () => (await db.getAllSongs()).map(({ ccliNumber }) => ccliNumber)
+      expect(await numbers()).to.deep.equal(['222', '222'])
+      const two = await steps(waiting('Numbers', { chordpro: text('333', 'C') }))
+      await two.choose('update')
+      await two.press('.next')
+      await two.save('.skip')
+      expect(await numbers()).to.deep.equal(['333', '333'])
+    })
+
     it('is replaced, and keeps its place in setlists', async () => {
       const before = await mine('Replaced')
       const { choose, press, save } = await steps(own('Replaced'))

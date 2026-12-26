@@ -6,6 +6,8 @@
  *
  * Nothing here reads or writes stored data, and the same text always gives the same form.
  */
+
+import { addCredit } from './credits.ts'
 import type { ChartLine, ChartMetadata, ChartSection, ParsedChart } from './data-types.ts'
 import { CHORDS_ONLY, SHEET_PART } from './parser.ts'
 import { type Label, parseLabel } from './section-label.ts'
@@ -328,7 +330,8 @@ export function toParsedChart(
   minor: NashvilleMinor = DEFAULT_NASHVILLE_MINOR
 ): ParsedChart {
   const metadata: ChartMetadata = {}
-  for (const each of chart.directives) if (each.value !== null) metadata[each.name] = each.value
+  for (const { name, value } of chart.directives)
+    if (value !== null && !addCredit(metadata, name, value)) metadata[name] = value
   if (chart.ccliSongNumber) metadata.ccliSongNumber = chart.ccliSongNumber
   if (chart.trailer.length) metadata.ccliTrailer = chart.trailer.join('\n')
   const places = placesOf(chart.sections.map(section => section.part))

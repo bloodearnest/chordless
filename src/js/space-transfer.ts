@@ -104,6 +104,8 @@ export async function copySongs(
         importUser: song.importUser,
         sourceUrl: song.sourceUrl,
         makeDefault: 'first',
+        // (a variant with a CCLI number of its own goes with its song)
+        id: song.ccliNumber && song.id !== `ccli-${song.ccliNumber}` ? song.id : null,
         title: song.title,
         ccliNumber: song.ccliNumber,
         deletedAt: song.deletedAt,

@@ -31,6 +31,14 @@ function fakeDb() {
       chordproFileId: 'c-ranged',
       chordpro: '{title: Ranged Song}\n{key: G}\n\n[G]Words',
     },
+    // (another version of the fast song: who arranged it is its own)
+    arranged: {
+      uuid: 'arranged',
+      id: 'fast',
+      title: 'Fast Song',
+      chordproFileId: 'c-arranged',
+      chordpro: '{title: Fast Song}\n{artist: A. Writer}\n{artist: Arranged by B. Other}\n[G]Words',
+    },
     repeated: {
       uuid: 'repeated',
       id: 'repeated',
@@ -148,6 +156,20 @@ describe('song-info-dialog', () => {
     await dialog.show('fast')
     await loaded()
     expect(versions().openUuid).to.equal('')
+  })
+
+  it('shows the version that is open or playing, and not the song’s default', async () => {
+    await setUp()
+    const said = () =>
+      dialog.shadowRoot.querySelector('song-info').shadowRoot.textContent.replace(/\s+/g, ' ')
+    for (const which of [{ open: 'arranged' }, { uuid: 'arranged' }]) {
+      await dialog.show('fast', which)
+      await loaded()
+      expect(said()).to.contain('Artist A. Writer Arranged by B. Other')
+    }
+    await dialog.show('fast')
+    await loaded()
+    expect(said()).to.not.contain('B. Other')
   })
 
   it('has the versions first for a person who came to manage them', async () => {

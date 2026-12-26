@@ -1306,7 +1306,7 @@ export class SetlistPage {
       this._rangeChangedHandler = event => this.rangeChanged(event)
       dialog.addEventListener(SongRangeChangedEvent.type, this._rangeChangedHandler)
     }
-    await dialog.show(song.songId, { title: song.title })
+    await dialog.show(song.songId, { title: song.title, uuid: song._canonicalSong?.uuid })
   }
 
   /**

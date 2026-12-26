@@ -85,9 +85,10 @@ export class SongInfoDialog extends LitElement {
 
   _modal: Ref<AppModal>
   /** What show() was asked for, to load the song again after a change */
-  _shown: [string, string] | null = null
+  /** The song's id, its title, and the version of it (its uuid, or '' for the song's default) */
+  _shown: [string, string, string] | null = null
   _load: Task<
-    [string, string],
+    [string, string, string],
     { song: SongWithContent; appearances: Appearance[]; melody: SongMelody | null }
   >
 
@@ -104,11 +105,12 @@ export class SongInfoDialog extends LitElement {
     // slow load can't overwrite a newer song's details.
     this._load = new Task(this, {
       autoRun: false,
-      task: async ([songId, title], { signal }) => {
+      task: async ([songId, title, uuid], { signal }) => {
         const db = this.db ?? (await (await import('../js/all-spaces.ts')).openDefaultSpace())
-        const { getSongById } = await import('../js/song-utils.ts')
+        const { getSongById, getSongWithContent } = await import('../js/song-utils.ts')
         const [song, usage] = await Promise.all([
-          getSongById(songId, db),
+          // (the version that is open or playing: each has its own key, writers and range)
+          uuid ? getSongWithContent(uuid, db) : getSongById(songId, db),
           db.getSongUsageFromSetlists(songId),
         ])
         const { songMelody } = await import('../js/melody-analysis.ts')
@@ -147,16 +149,18 @@ export class SongInfoDialog extends LitElement {
     songId: string,
     {
       title = '',
+      uuid = '',
       open = '',
       versions = false,
-    }: { title?: string; open?: string; versions?: boolean } = {}
+    }: { title?: string; uuid?: string; open?: string; versions?: boolean } = {}
   ): Promise<void> {
     this._title = title
     this._openUuid = open
     this._versionsFirst = versions
     this._data = null
-    this._shown = [songId, title]
-    this._load.run([songId, title])
+    const shown: [string, string, string] = [songId, title, uuid || open]
+    this._shown = shown
+    this._load.run(shown)
     await this._open()
   }
 

@@ -1,3 +1,4 @@
+import { addCredit } from './credits.ts'
 import type {
   ChartLine,
   ChartMetadata,
@@ -34,7 +35,6 @@ export class ChordProParser {
     const metadata: ChartMetadata = {}
     const sections: ChartSection[] = []
     let currentSection: ChartSection | null = null
-    /** The part of a lead sheet each section says it was made from */
     let inTrailer = false
     const trailerLines: string[] = []
     // (the key a `{keychange}` has moved the song to, for the sections from there on)
@@ -115,6 +115,7 @@ export class ChordProParser {
             if (currentSection && part) currentSection.part = part
             continue
           }
+          if (addCredit(metadata, name, value)) continue
           metadata[name] = value
           if (name === 'keychange' && value) {
             // (the key of the sections from here on; and of this one, if it has no lines yet: a change on or after its label)

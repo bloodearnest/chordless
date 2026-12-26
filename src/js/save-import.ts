@@ -12,7 +12,13 @@ import type { ChartComparison } from './library-repair.ts'
 import type { ReadSong } from './read-import.ts'
 import type { Score } from './score.ts'
 import { isSongSelects, SONGSELECT } from './song-source.ts'
-import { createSong, importAsOriginal, importAsVariant, replaceSong } from './song-utils.ts'
+import {
+  createSong,
+  importAsOriginal,
+  importAsVariant,
+  otherNumber,
+  replaceSong,
+} from './song-utils.ts'
 
 /**
  * What to do with a chart of a song the library has: import it as the original (the library's
@@ -160,15 +166,20 @@ export async function saveDuplicate(
 /**
  * Whether a song the library has is updated with no question: it is the same song (the same
  * words and chords, whatever else differs, even the key), and the chart coming is no less the
- * authority than the library's: a chart from SongSelect is not replaced by one that is not
+ * authority than the library's: a chart from SongSelect is not replaced by one that is not, nor one with a CCLI
+ * number by one with another
  */
 export function updatesWithoutAsking({
   comparison,
   chart,
   source,
-}: Pick<DuplicateSong, 'comparison' | 'chart' | 'source'>): boolean {
+  ccliNumber,
+}: Pick<DuplicateSong, 'comparison' | 'chart' | 'source'> & {
+  /** The one coming's */
+  ccliNumber?: string | null
+}): boolean {
   const verdict = comparison?.verdict
   const sameSong = verdict === 'same-chart' || verdict === 'other-key'
   const lesser = isSongSelects(chart as SongRecord) && source !== SONGSELECT
-  return sameSong && !lesser
+  return sameSong && !lesser && !otherNumber(chart?.ccliNumber, ccliNumber)
 }

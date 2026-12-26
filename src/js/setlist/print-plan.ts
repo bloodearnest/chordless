@@ -3,6 +3,7 @@
  * how, the line under the title, and the notice at the foot. Pure: the page that is printed is
  * `<setlist-print>`, and what it is given is made by print-controller.ts.
  */
+import { creditsOf } from '../credits.ts'
 import type { ChartMetadata, HideMode, SectionState } from '../data-types.ts'
 import { t } from '../text.ts'
 
@@ -93,7 +94,10 @@ export function printMeta(song: {
 
 /** Who wrote a song, as the chart or the library says */
 export function printAuthor(metadata: ChartMetadata, author: string | null | undefined): string {
-  return String(metadata.author || author || metadata.artist || '').trim()
+  const credits = metadata.artist || metadata.arranger ? metadata : creditsOf(author)
+  const { artist, arranger } = credits
+  const writers = String(metadata.author || artist || '').trim()
+  return [writers, arranger && t('print-arranger', { name: arranger })].filter(Boolean).join(', ')
 }
 
 const SONG_LINE = /^CCLI\s+Song\s*#/i

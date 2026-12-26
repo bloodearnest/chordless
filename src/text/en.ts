@@ -1408,6 +1408,8 @@ check-known-new = Default: the new one
 check-known-name-new = Name for the new variant
 check-known-name-mine = Name for the one you have
 check-known-name-example = Alternate chords
+# The two have different CCLI numbers (a hymn, by other people). { $mine } and { $new } are the numbers.
+check-known-other-number = It has another CCLI number: yours is { $mine }, and this is { $new }. Kept both, each has its own.
 check-known-replace = Replace yours
 check-known-replace-help = Setlists that use it get the new chart, and keep their keys.
 check-discard = Remove from the list
@@ -1494,6 +1496,9 @@ origin-unknown = Not recorded who added it
 variant-songselect-lead-sheet = SongSelect Leadsheet
 # The lead sheet of a variant a person named, where it differs from the ChordPro that has the name. { $name } is that.
 variant-named-lead-sheet = { $name } (lead sheet)
+# What a variant is called, to begin with, that is told apart by who arranged it, or by its CCLI number.
+variant-arranged-by = Arr. { $name }
+variant-ccli = CCLI { $number }
 
 # What a version the person has not named is called in the list of versions, where it came from SongSelect: the only version of the song, or (with one made from its lead sheet too) its ChordPro (docs/DERIVED_CHARTS.md)
 variant-songselect = SongSelect
@@ -1731,6 +1736,7 @@ info-modified = Last Modified
 
 song-info-heading = Song info
 song-info-artist = Artist
+song-info-arranger = Arranged by
 song-info-key-tempo = Original Key / Tempo
 song-info-key = Key: { $key }
 song-info-key-and-tempo = Key: { $key } • { $tempo } BPM
@@ -2006,6 +2012,8 @@ print-time = Time - { $time }
 print-capo = Capo - { $capo }
 # At the foot of a printed chart that has no notice of its own. { $number } is the CCLI song number, or the church's licence number.
 print-ccli-song = CCLI Song # { $number }
+# After who wrote it, under the title.
+print-arranger = Arranged by { $name }
 print-ccli-licence = CCLI License # { $number }
 # At the top of every printed page, large: where the song is in the setlist. { $number } is its place and { $total } how many songs.
 print-song-of = Song { $number } of { $total }
@@ -2103,6 +2111,9 @@ versions-original = Original
 versions-default = Default
 # { $origin } is who made the version and when ("Added by Jo on 3/10/2026"), { $key } its key.
 versions-origin-key = { $origin }, key { $key }
+# What a variant has of its own. { $number } is a CCLI song number.
+versions-ccli = CCLI { $number }
+versions-arranger = Arranged by { $name }
 # When a version was used in a setlist. { $when } is a time from the when- messages: "2 weeks ago", "tomorrow", "in 3 days".
 version-last-used = Last used { $when }
 version-next-used = To be used { $when }

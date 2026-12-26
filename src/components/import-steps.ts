@@ -1,4 +1,5 @@
 import { css, html, LitElement, nothing, type PropertyValues } from 'lit'
+import { ownOf } from '../js/credits.ts'
 import type { Space } from '../js/data-types.ts'
 import { type ChordlessDB, openSpace } from '../js/db.ts'
 import { importTargetOf } from '../js/default-space.ts'
@@ -6,7 +7,6 @@ import { keyOfChart } from '../js/library-repair.ts'
 import { goTo } from '../js/navigation.ts'
 import { getSignedInUser } from '../js/people.ts'
 import { type ImportPreview, previewImport } from '../js/preview-import.ts'
-import type { ExistingSong } from '../js/read-import.ts'
 import { sendSaved } from '../js/save-ready.ts'
 import {
   addsSheet,
@@ -23,6 +23,7 @@ import { type SongCues, songCues } from '../js/score-section.ts'
 import { songImports, type WaitingImport } from '../js/song-imports.ts'
 import { describeOrigin } from '../js/song-source.ts'
 import { type ShownStructure, songStructures, stepsOf } from '../js/song-structures.ts'
+import { otherNumber } from '../js/song-utils.ts'
 import { ensureDefaultSpace, isOneOfMine, listSpaces } from '../js/space.ts'
 import { keepOnServer } from '../js/stage-pdf.ts'
 import { startingKey } from '../js/starting-key.ts'
@@ -397,8 +398,14 @@ export class ImportSteps extends LitElement {
     // (a chart of somebody's own is what the song is, though it has a lead sheet: docs/SONG_VERSIONS.md, "Import")
     this._byDefault = preview.sheet && this.#whole?.import.songSelect ? 'sheet' : 'chart'
     this._tab = this._byDefault
-    this._known = preview.read.existing?.comparison.verdict === 'different-chords' ? 'both' : null
+    const { existing, ccliNumber } = preview.read
+    this._known =
+      existing?.comparison.verdict === 'different-chords' ||
+      otherNumber(existing?.chart.ccliNumber, ccliNumber)
+        ? 'both'
+        : null
     const { sheet } = preview
+    this._name = this.#suggested(preview, false)
     this.#cues = sheet && songCues({ melody: sheet.score, key: sheet.key }, sheet.parsed)
     this._preview = preview
   }
@@ -631,13 +638,25 @@ export class ImportSteps extends LitElement {
   /** Which of the two is the default: the other is the one to be named, and the library's may have a name */
   #setDefault(newIsDefault: boolean): void {
     this._newIsDefault = newIsDefault
-    const { existing } = (this._preview as ImportPreview).read
-    const { variantLabel } = (existing as ExistingSong).song
-    this._name = newIsDefault && variantLabel !== 'Original' ? variantLabel : ''
+    this._name = this.#suggested(this._preview as ImportPreview, newIsDefault)
+  }
+
+  /** What to call the one that is not the default, to begin with: its own name, who arranged it, or, where the two have different numbers, its CCLI number */
+  #suggested({ read, chart }: ImportPreview, newIsDefault: boolean): string {
+    const { existing, ccliNumber } = read
+    if (!existing) return ''
+    const label = existing.song.variantLabel
+    if (newIsDefault && label !== 'Original') return label
+    const theirs = existing.chart.ccliNumber
+    const { arranger } = newIsDefault ? ownOf(existing.text) : chart.parsed.metadata
+    if (arranger) return t('variant-arranged-by', { name: arranger })
+    const number = newIsDefault ? theirs : ccliNumber
+    return otherNumber(theirs, ccliNumber) ? t('variant-ccli', { number: number as string }) : ''
   }
 
   #renderKnown() {
-    const { existing, chordproText, title, origin } = (this._preview as ImportPreview).read
+    const { existing, chordproText, title, origin, ccliNumber } = (this._preview as ImportPreview)
+      .read
     const { text, chart, comparison } = existing as NonNullable<typeof existing>
     const pick = (value: Known, name: string, help: string, more: unknown = nothing) =>
       html`<label class="pick">
@@ -662,6 +681,11 @@ export class ImportSteps extends LitElement {
         }
         ${describeOrigin(chart)}
       </p>
+      ${
+        otherNumber(chart.ccliNumber, ccliNumber)
+          ? html`<p class="note">${t('check-known-other-number', { mine: chart.ccliNumber as string, new: ccliNumber as string })}</p>`
+          : nothing
+      }
       <fieldset>
         <legend>${t('import-pick-legend')}</legend>
         ${pick(

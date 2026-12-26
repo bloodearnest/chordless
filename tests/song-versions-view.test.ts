@@ -118,6 +118,36 @@ describe('song-versions', () => {
     })
   })
 
+  it('says the CCLI number and the arranger each has of its own, and puts right a number it took from another', async () => {
+    const chart = async (uuid: string, text: string, over: Partial<SongRecord> = {}) => {
+      await db.saveChordPro({ id: `c-${uuid}`, content: text, contentHash: uuid } as never)
+      return add(uuid, { chordproFileId: `c-${uuid}`, ...over })
+    }
+    const hymn = (ccli: string, by: string) =>
+      `{title: Amazing}\n{ccli: ${ccli}}\n{artist: Arranged by ${by}}\n[G]Hi`
+    await chart('one', hymn('1', 'A'), { isDefault: true, ccliNumber: '2' })
+    await chart('two', hymn('2', 'B'), { isDefault: false, ccliNumber: '2', variantLabel: 'Two' })
+    await chart('own', '{title: Amazing}\n[G]Ours', {
+      isDefault: false,
+      ccliNumber: null,
+      variantLabel: 'Ours',
+    })
+    // (drawn while they are read: a version is never shown before what it has of its own)
+    const early = await fixture<SongVersions>(
+      html`<song-versions .songId=${'ccli-1'} .db=${db}></song-versions>`
+    )
+    await waitUntil(() => all(early, 'li').length === 3, 'They are not drawn')
+    expect(all(early, '.own')).to.have.length(2)
+    const el = await show()
+    expect(all(el, '.own').map(text)).to.deep.equal([
+      'CCLI 1 · Arranged by A',
+      'CCLI 2 · Arranged by B',
+    ])
+    expect((await db.getSong('one'))?.ccliNumber).to.equal('1')
+    expect((await db.getSong('two'))?.ccliNumber).to.equal('2')
+    expect((await db.getSong('own'))?.ccliNumber).to.equal(null)
+  })
+
   it('opens another version than the one open, where one can be opened', async () => {
     await add('a')
     await add('b', { isDefault: false, variantLabel: 'Acoustic' })

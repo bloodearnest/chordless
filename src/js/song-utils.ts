@@ -9,6 +9,7 @@ import { UserError } from './utils/errors.ts'
  */
 
 import { withoutRange, withRange } from './chart-range.ts'
+import { creditsOf } from './credits.ts'
 import type {
   ChartMetadata,
   ParsedChart,
@@ -105,6 +106,9 @@ export async function getSongWithContent(
   // Parse chordpro (with caching)
   const parsed = getCachedParsed(song.chordproFileId, chordpro.content)
 
+  const { artist, arranger } = parsed.metadata
+  const credits = artist || arranger ? { artist, arranger } : creditsOf(song.author)
+
   return {
     // Song identity
     uuid: song.uuid,
@@ -130,7 +134,8 @@ export async function getSongWithContent(
 
     // Parsed from chordpro (top level for convenience)
     title: parsed.metadata.title || 'Untitled',
-    artist: parsed.metadata.artist || song.author,
+    artist: credits.artist ?? null,
+    arranger: credits.arranger ?? null,
     author: song.author,
 
     // The record's own key and tempo (what the library saved), and the ones it was imported with
@@ -528,6 +533,8 @@ export interface AddChartOptions extends Pick<Provenance, 'generator' | 'detecti
   importSource: string
   /** The new chart becomes the song's default ('newest'), or only if it is the first ('first') */
   makeDefault: 'newest' | 'first'
+  /** The song it is a variant of, where that is not what its own CCLI number or title says */
+  id?: string | null
   /** The title to use if the chart has none */
   title?: string
   /** The CCLI number to use if the chart has none (a chart of a song that has one) */
@@ -570,6 +577,7 @@ export async function addChart(
     variantLabel,
     importSource,
     makeDefault,
+    id,
     title,
     ccliNumber,
     importDate,
@@ -588,7 +596,7 @@ export async function addChart(
   }
 
   const { metadata } = parser.parse(chordpro)
-  const identity = chartIdentity(metadata, { title, ccliNumber })
+  const identity = chartIdentity(metadata, { id, title, ccliNumber })
   const sameSong = (known.bySong.get(identity.id) ?? []).filter(song => !song.deletedAt)
   const currentDefault = sameSong.find(existing => existing.isDefault)
   const isDefault = !deletedAt && (makeDefault === 'newest' || !currentDefault)
@@ -762,7 +770,8 @@ export async function moveToIdentity(
     await db.saveSong({
       ...variant,
       id: identity.id,
-      ccliNumber: identity.ccliNumber,
+      // (a number of its own is the chart's, and stays: only one that has none takes the song's)
+      ccliNumber: variant.ccliNumber ?? identity.ccliNumber,
       title: identity.title,
       titleNormalized: identity.titleNormalized,
       metadataChangedAt: now,
@@ -780,23 +789,31 @@ export async function moveToIdentity(
   }
 }
 
+/** Whether two songs have CCLI numbers that are not the same: two of a hymn, by other people */
+export const otherNumber = (a: string | null | undefined, b: string | null | undefined): boolean =>
+  Boolean(a && b && a !== b)
+
 /**
  * The identity of the song an incoming chart is of, when the library already has it: the chart's
  * own CCLI number and title, else the library song's (a hand-made chart added to an official
- * song is still that song).
+ * song is still that song). One with another CCLI number than the song's is a variant of it with a number
+ * of its own: the song stays what it is.
  */
 function identityOver(existing: SongRecord, chordproContent: string): ChartIdentity {
-  return chartIdentity(parser.parse(chordproContent).metadata, {
+  const identity = chartIdentity(parser.parse(chordproContent).metadata, {
     ccliNumber: existing.ccliNumber,
     title: existing.title,
   })
+  return otherNumber(existing.ccliNumber, identity.ccliNumber)
+    ? { ...identity, id: existing.id }
+    : identity
 }
 
 /**
  * Replace a song's chart with a newer one of the same song, and with it the song's identity:
  * the new chart's CCLI number, title, source, importer and import date (an official chart that
  * replaces a hand-made one is no longer hand-made). Every variant of the song follows the new
- * id; the song keeps its uuid, so setlists carry on using it.
+ * id, but where the new chart has another CCLI number than the song's: that is then the chart's alone; the song keeps its uuid, so setlists carry on using it.
  *
  * The song takes the new chart's key and tempo as its own (the chart is in SongSelect's key, and
  * that is the key the song is now in by default), and the original ones the key picker marks and a
@@ -890,13 +907,15 @@ export async function importAsOriginal(
   const existing = await database.getSong(songUuid)
   if (!existing) throw new Error(`Song not found: ${songUuid}`)
   const now = new Date().toISOString()
-  await moveToIdentity(database, existing.id, identityOver(existing, chordproContent), now)
+  const identity = identityOver(existing, chordproContent)
+  await moveToIdentity(database, existing.id, identity, now)
 
   const added = await addChart(database, chordproContent, {
     variantLabel: 'Original',
     importSource,
     importUser: importUser ?? null,
     makeDefault: 'newest',
+    id: identity.id,
     ccliNumber: existing.ccliNumber,
     title: existing.title,
   })
@@ -926,17 +945,14 @@ export async function importAsVariant(
   const database = db ?? (await defaultDB())
   const existing = await database.getSong(songUuid)
   if (!existing) throw new Error(`Song not found: ${songUuid}`)
-  await moveToIdentity(
-    database,
-    existing.id,
-    identityOver(existing, chordproContent),
-    new Date().toISOString()
-  )
+  const identity = identityOver(existing, chordproContent)
+  await moveToIdentity(database, existing.id, identity, new Date().toISOString())
   const added = await addChart(database, chordproContent, {
     variantLabel,
     importSource,
     importUser: importUser ?? null,
     makeDefault: 'first',
+    id: identity.id,
     ccliNumber: existing.ccliNumber,
     title: existing.title,
   })
