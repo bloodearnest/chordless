@@ -12,12 +12,14 @@ import {
   deleteVariant,
   linkSong,
   makeDefault,
+  type OwnDetails,
+  ownDetails,
   renameVariant,
   setlistsUsing,
   variantsOf,
 } from '../js/song-versions.ts'
 import { getSpaceById } from '../js/space.ts'
-import { mayDeleteSong } from '../js/team-roles.ts'
+import { mayChangeSong, mayDeleteSong } from '../js/team-roles.ts'
 import { t } from '../js/text.ts'
 import { toast } from '../js/toast.ts'
 import { errorMessage } from '../js/utils/errors.ts'
@@ -78,6 +80,7 @@ export class SongVersions extends LitElement {
     _usedIn: { state: true },
     _mergeFrom: { state: true },
     _mayDeleteSong: { state: true },
+    _own: { state: true },
   }
 
   declare songId: string
@@ -97,6 +100,8 @@ export class SongVersions extends LitElement {
   declare _mergeFrom: string
   /** Whether this person may delete the song itself (an admin of a Team, or anyone in their own space) */
   declare _mayDeleteSong: boolean
+  /** The CCLI number and the arranger each version has of its own, by uuid */
+  declare _own: ReadonlyMap<string, OwnDetails>
 
   static override styles = [
     buttonStyles,
@@ -215,6 +220,7 @@ export class SongVersions extends LitElement {
     this._usedIn = 0
     this._mergeFrom = ''
     this._mayDeleteSong = true
+    this._own = new Map()
   }
 
   override willUpdate(changed: Map<string, unknown>): void {
@@ -236,11 +242,14 @@ export class SongVersions extends LitElement {
       const usage = await db.getSongUsageFromSetlists(this.songId)
       // (a deleted version is still what its setlists play)
       const every = await db.getSongVariants(this.songId, { includeDeleted: true })
+      const role = (await getSpaceById(db.spaceId))?.team?.role ?? null
+      this._mayDeleteSong = mayDeleteSong(role)
+      // (before the versions, which are drawn with it)
+      this._own = await ownDetails(db, variants, mayChangeSong(role))
       this._variants = variants.map(variant => ({
         ...variant,
         lastUsed: lastUsedIn(usageOfVersion(variant.uuid, usage, every)),
       }))
-      this._mayDeleteSong = mayDeleteSong((await getSpaceById(db.spaceId))?.team?.role ?? null)
       const songs = new Map<string, SongRecord>()
       for (const record of await db.getAllSongs()) {
         if (record.id === this.songId) continue
@@ -327,6 +336,16 @@ export class SongVersions extends LitElement {
     </div>`
   }
 
+  /** Its CCLI number and who arranged it: what tells two of a hymn apart */
+  _renderOwn({ uuid }: Version) {
+    const { ccliNumber, arranger } = this._own.get(uuid) as OwnDetails
+    const words = [
+      ccliNumber && t('versions-ccli', { number: ccliNumber }),
+      arranger && t('versions-arranger', { name: arranger }),
+    ].filter(Boolean)
+    return words.length ? html`<div class="origin own">${words.join(' · ')}</div>` : nothing
+  }
+
   _renderVariant(variant: Version) {
     const several = listVersions(this._variants).listed.length > 1
     const renaming = this._renaming === variant.uuid
@@ -342,6 +361,7 @@ export class SongVersions extends LitElement {
         <div class="origin">
           ${variant.key ? t('versions-origin-key', { origin: describeOrigin(variant), key: variant.key }) : describeOrigin(variant)}
         </div>
+        ${this._renderOwn(variant)}
         <div class="origin used">${describeUse(variant.lastUsed)}</div>
         ${
           renaming

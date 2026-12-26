@@ -121,6 +121,14 @@ describe('the versions of a song', () => {
         ...extra,
       })
 
+    it('leaves a CCLI number that the song has of its own', async () => {
+      await add('official', { importDate: '2026-02-01' })
+      await add('other', { id: 'ccli-2', ccliNumber: '2', importDate: '2026-03-01' })
+      await linkSong(db, 'ccli-2', 'ccli-1', 'Another arrangement')
+      const { id, ccliNumber } = await get('other')
+      expect({ id, ccliNumber }).to.deep.equal({ id: 'ccli-1', ccliNumber: '2' })
+    })
+
     it('makes the song a variant of the other with its identity, and the setlists keep their songs', async () => {
       await add('official', { importDate: '2026-02-01' })
       await handMade()

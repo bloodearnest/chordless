@@ -4,8 +4,10 @@
  * marks the songs it touches as changed, for the next sync to send.
  */
 
+import { ownOf } from './credits.ts'
 import type { Setlist, SetlistEntry, SongRecord } from './data-types.ts'
 import type { ChordlessDB } from './db.ts'
+import { pairOf } from './derived-rows.ts'
 import { ChordProParser } from './parser.ts'
 import { listVersions } from './song-choice.ts'
 import { isSongSelects } from './song-source.ts'
@@ -24,13 +26,16 @@ export interface Replacement {
 
 /** The details of a song that its chart says, as directives, and another chart can be given */
 export const DETAILS = ['artist', 'copyright', 'tempo', 'time'] as const
-export type Details = Partial<Record<(typeof DETAILS)[number], string>>
+
+/** All of them that a chart says: those, and who arranged it, which is the arrangement's own and is never given to another */
+const SAID = [...DETAILS, 'arranger'] as const
+export type Details = Partial<Record<(typeof SAID)[number], string>>
 
 /** The details a chart gives: who wrote it, its copyright, tempo and time signature */
 export function detailsOf(chordpro: string): Details {
   const { metadata } = new ChordProParser().parse(chordpro)
   const found: Details = {}
-  for (const name of DETAILS) {
+  for (const name of SAID) {
     const value = String(
       (name === 'artist' ? metadata.artist || metadata.author : metadata[name]) ?? ''
     ).trim()
@@ -43,7 +48,7 @@ export function detailsOf(chordpro: string): Details {
 const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase()
 
 /** The directive that says a detail (who wrote it may be said by `artist` or `author`) */
-const directive = (name: (typeof DETAILS)[number]) =>
+const directive = (name: (typeof SAID)[number]) =>
   new RegExp(`^\\s*\\{\\s*(?:${name === 'artist' ? 'artist|author' : name})\\s*:.*\\}\\s*$`, 'i')
 
 /**
@@ -53,7 +58,7 @@ const directive = (name: (typeof DETAILS)[number]) =>
 export function withDetails(chordpro: string, details: Details): string {
   const lines = chordpro.split('\n')
   const added: string[] = []
-  for (const name of DETAILS) {
+  for (const name of SAID) {
     if (!details[name]) continue
     const line = `{${name}: ${details[name]}}`
     const at = lines.findIndex(each => directive(name).test(each))
@@ -133,7 +138,7 @@ export async function renameVariant(
 /**
  * Fold a song into another as variants of it, for the same song under two ids (a hand-made chart
  * with no CCLI number, and the one with it). Every variant of `fromSongId` takes the identity of
- * `intoSongId` (its id, CCLI number and title); the one that was its default becomes a variant of
+ * `intoSongId` (its id and title, and its CCLI number if it has none of its own); the one that was its default becomes a variant of
  * the other's default, called `label`, else what it was called, else "Alternate". Setlists keep
  * using the same songs. With `fillGaps`, the two defaults share the details (artist, copyright,
  * tempo, time) their charts give: each fills what the other lacks, and one that is there is not
@@ -198,6 +203,41 @@ export async function linkSong(
       metadataChangedAt: now,
     })
   }
+}
+
+/** What a version has of its own, which the others of its song may not */
+export interface OwnDetails {
+  ccliNumber: string | null
+  arranger: string | null
+}
+
+/**
+ * What each version of a song has of its own, by uuid: its CCLI number, and who arranged it, as its chart says (a lead sheet's version, as the chart it
+ * came with). A number that is not the chart's is put right, if `mayChange`: until 2026-12-26 a song took the number of another that was imported
+ * beside it.
+ */
+export async function ownDetails(
+  db: ChordlessDB,
+  versions: SongRecord[],
+  mayChange: boolean
+): Promise<Map<string, OwnDetails>> {
+  const own = new Map<string, OwnDetails>()
+  for (const version of versions) {
+    const { chart, sheet } = await pairOf(db, version)
+    const said = ownOf((await db.getChordPro((chart ?? version).chordproFileId))?.content ?? '')
+    const made = sheet?.uuid === version.uuid ? await db.getChordPro(version.chordproFileId) : null
+    const ccliNumber = said.ccli ?? version.ccliNumber
+    own.set(version.uuid, {
+      ccliNumber,
+      arranger: said.arranger ?? ownOf(made?.content ?? '').arranger,
+    })
+    if (mayChange && ccliNumber !== version.ccliNumber)
+      await db.updateSong(version.uuid, song => {
+        song.ccliNumber = ccliNumber
+        song.metadataChangedAt = new Date().toISOString()
+      })
+  }
+  return own
 }
 
 /** Hide a version while keeping the chart on the setlists that used it. */

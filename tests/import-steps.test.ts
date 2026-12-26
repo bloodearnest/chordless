@@ -301,6 +301,125 @@ describe('import-steps', () => {
       }
     })
 
+    it('gives the one that is not the default the name it is given: the new one, or the library’s, which may have one', async () => {
+      const type = (input: HTMLElement, value: string) => {
+        ;(input as HTMLInputElement).value = value
+        input.dispatchEvent(new Event('input'))
+      }
+      const labels = async (id: string) =>
+        (await db.getSongVariants(id))
+          .sort((a, b) => Number(b.isDefault) - Number(a.isDefault))
+          .map(({ variantLabel }) => variantLabel)
+      const first = await mine('Named new')
+      const one = await steps(own('Named new'))
+      expect(one.$('.name').getAttribute('aria-label')).to.equal('Name for the new variant')
+      type(one.$('.name'), ' Acoustic ')
+      await one.press('.next')
+      await one.save('.skip')
+      expect(await labels(first.id)).to.deep.equal(['Original', 'Acoustic'])
+
+      const second = await mine('Named mine')
+      await db.updateSong(second.uuid, song => {
+        song.variantLabel = 'With the band'
+      })
+      const two = await steps(own('Named mine'))
+      const which = two.$('.which') as HTMLSelectElement
+      which.value = 'new'
+      which.dispatchEvent(new Event('change'))
+      await two.element.updateComplete
+      expect(two.$('.name').getAttribute('aria-label')).to.equal('Name for the one you have')
+      expect((two.$('.name') as HTMLInputElement).value).to.equal('With the band')
+      await two.press('.next')
+      await two.save('.skip')
+      expect(await labels(second.id)).to.deep.equal(['Original', 'With the band'])
+
+      // (one that differs from its lead sheet is two variants: the name is of both)
+      const third = await mine('Named both')
+      const clash = chartText('Named both').replace(
+        '[C]Holy is the Lord',
+        '[F#]Holy is the [B]Lord'
+      )
+      const three = await steps(waiting('Named both', { chordpro: clash }))
+      type(three.$('.name'), 'Youth')
+      await three.press('.next')
+      await three.save('.skip')
+      expect((await labels(third.id)).sort()).to.deep.equal([
+        'Original',
+        'Youth',
+        'Youth (lead sheet)',
+      ])
+    })
+
+    it('with another CCLI number is a variant with its own, named by who arranged it, and leaves the library’s as it is', async () => {
+      const hymn = (ccli: string, arranger: string, chord: string) =>
+        chartText('Faithful', {
+          chord,
+          head: `{ccli: ${ccli}}\n{artist: Words by J. F. Wade}\n{artist: Arranged by ${arranger}}`,
+        })
+      const first = await createSong(
+        hymn('111', 'W. H. Monk', 'C'),
+        { importSource: 'songselect' },
+        db
+      )
+      const numbers = async () =>
+        Object.fromEntries(
+          (await db.getAllSongs()).map(song => [song.variantLabel, song.ccliNumber])
+        )
+
+      // (the same words and chords: it would be brought up to date with nothing asked, but for its number)
+      const { step, text, $, element, press, save } = await steps(
+        own('Faithful', hymn('222', 'D. Willcocks', 'C'))
+      )
+      expect(step()).to.equal('known')
+      expect(element._known).to.equal('both')
+      expect(text()).to.contain('It has another CCLI number: yours is 111, and this is 222.')
+      expect(($('.name') as HTMLInputElement).value).to.equal('Arr. D. Willcocks')
+      await press('.next')
+      await save('.skip')
+      expect(await numbers()).to.deep.equal({ Original: '111', 'Arr. D. Willcocks': '222' })
+
+      // (the new one as the default: the library's is then named, by its arranger; and a chart of one's own has no number to give)
+      const again = await steps(own('Faithful', hymn('333', 'J. Rutter', 'G')))
+      const which = again.$('.which') as HTMLSelectElement
+      which.value = 'new'
+      which.dispatchEvent(new Event('change'))
+      await again.element.updateComplete
+      expect((again.$('.name') as HTMLInputElement).value).to.equal('Arr. W. H. Monk')
+      await again.press('.next')
+      await again.save('.skip')
+      expect(await numbers()).to.deep.equal({
+        Original: '333',
+        'Arr. W. H. Monk': '111',
+        'Arr. D. Willcocks': '222',
+      })
+      // (they are one song still, and each is found by its own number)
+      expect(new Set((await db.getAllSongs()).map(({ id }) => id))).to.deep.equal(
+        new Set([first.id])
+      )
+      expect((await db.findSongByCCLI('222')).map(({ ccliNumber }) => ccliNumber)).to.deep.equal([
+        '222',
+      ])
+    })
+
+    it('with another CCLI number, and no arranger, is named by the number, and takes only the place of the one it replaces', async () => {
+      const text = (ccli: string, chord: string) =>
+        chartText('Numbers', { chord, head: `{ccli: ${ccli}}` })
+      await createSong(text('111', 'C'), { importSource: 'songselect' }, db)
+      const one = await steps(waiting('Numbers', { chordpro: text('222', 'C') }))
+      expect((one.$('.name') as HTMLInputElement).value).to.equal('CCLI 222')
+      await one.choose('update')
+      await one.press('.next')
+      await one.save('.skip')
+      // (its lead sheet's version is of the same number, and again when the two are replaced)
+      const numbers = async () => (await db.getAllSongs()).map(({ ccliNumber }) => ccliNumber)
+      expect(await numbers()).to.deep.equal(['222', '222'])
+      const two = await steps(waiting('Numbers', { chordpro: text('333', 'C') }))
+      await two.choose('update')
+      await two.press('.next')
+      await two.save('.skip')
+      expect(await numbers()).to.deep.equal(['333', '333'])
+    })
+
     it('is replaced, and keeps its place in setlists', async () => {
       const before = await mine('Replaced')
       const { choose, press, save } = await steps(own('Replaced'))
@@ -545,6 +664,7 @@ describe('import-steps', () => {
     await waitUntil(async () => (await songs()).length === 1)
     await element.updateComplete
     expect($('.next').textContent).to.contain('Saving…')
+    expect($('.next .spinner').getAttribute('aria-hidden')).to.equal('true')
     expect(($('.next') as HTMLButtonElement).disabled).to.equal(true)
     expect(visited).to.have.length(0)
     await waitUntil(() => sent)

@@ -181,6 +181,7 @@ export class SongVersionDialog extends LitElement {
           ${song.versions?.found.includes(version.uuid) ? html`<span class="found">${t('version-choose-found')}</span>` : nothing}
         </span>
         <div class="about">${this._about(version)}</div>
+        ${version.arranger ? html`<div class="about">${t('versions-arranger', { name: version.arranger })}</div>` : nothing}
         ${
           version.missing
             ? nothing

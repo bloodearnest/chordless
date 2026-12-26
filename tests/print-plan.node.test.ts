@@ -44,6 +44,9 @@ test('the writers are the chart’s, else the library’s, else the artist', () 
   assert.equal(printAuthor({}, 'Library'), 'Library')
   assert.equal(printAuthor({ artist: 'The Band' }, null), 'The Band')
   assert.equal(printAuthor({}, undefined), '')
+  // (and who arranged it after them, from the chart or a record that has it as the writer)
+  assert.equal(printAuthor({ artist: 'A', arranger: 'B' }, 'Library'), 'A, Arranged by B')
+  assert.equal(printAuthor({}, 'Arranged by B'), 'Arranged by B')
 })
 
 test('a notice from SongSelect is kept as it is, with the licence on the song’s line (added if the trailer has none)', () => {

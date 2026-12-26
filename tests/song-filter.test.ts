@@ -30,6 +30,13 @@ describe('filterSongs', () => {
     expect(filterSongs(songs, 'newton').map(song => song.title)).to.deep.equal(['Amazing Grace'])
   })
 
+  it('matches who arranged it as its artist', () => {
+    const hymn = { title: 'Faithful', artist: 'Wade', arranger: 'William Henry Monk' }
+    expect(filterSongs([...songs, hymn], 'monk').map(song => song.title)).to.deep.equal([
+      'Faithful',
+    ])
+  })
+
   it('matches lyrics, but not chords, when a song has a chart', () => {
     const parsed = {
       metadata: {},

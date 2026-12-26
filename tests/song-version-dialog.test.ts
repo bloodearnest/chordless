@@ -77,6 +77,7 @@ describe('song-version-dialog', () => {
           isDefault: true,
           lastUsed: '2020-01-05',
           created: { at: MADE, by: null },
+          arranger: 'W. H. Monk',
         }),
       ],
       { db: dbWith('First') }
@@ -86,7 +87,7 @@ describe('song-version-dialog', () => {
     const said = rows(dialog).map(words)
     const date = new Date(MADE).toLocaleDateString()
     expect(said.map(each => each?.replace(/\d+ years ago/, 'years ago'))).to.deep.equal([
-      `First Default Key G • ChordPro • Bar grid • Notation Added on ${date} Last used years ago`,
+      `First Default Key G • ChordPro • Bar grid • Notation Arranged by W. H. Monk Added on ${date} Last used years ago`,
       `Acoustic ChordPro Added by Jo on ${date} Last used years ago`,
       'Never Key G • ChordPro Not recorded who added it Not used yet',
     ])

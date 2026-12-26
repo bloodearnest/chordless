@@ -12,7 +12,13 @@ import type { ChartComparison } from './library-repair.ts'
 import type { ReadSong } from './read-import.ts'
 import type { Score } from './score.ts'
 import { isSongSelects, SONGSELECT } from './song-source.ts'
-import { createSong, importAsOriginal, importAsVariant, replaceSong } from './song-utils.ts'
+import {
+  createSong,
+  importAsOriginal,
+  importAsVariant,
+  otherNumber,
+  replaceSong,
+} from './song-utils.ts'
 
 /**
  * What to do with a chart of a song the library has: import it as the original (the library's
@@ -109,18 +115,19 @@ export async function saveNew(
 async function saveChart(
   db: ChordlessDB,
   item: DuplicateSong,
-  choice: DuplicateChoice
+  choice: DuplicateChoice,
+  name: string | undefined
 ): Promise<{ song: SongRecord; chart: SongRecord }> {
   const { song, chordproText } = item
   const chart = item.chart as SongRecord
   const incoming = { importSource: item.source ?? '', importUser: item.importUser }
   if (choice === 'as-original') {
-    const { added } = await importAsOriginal(song.uuid, chordproText, incoming, undefined, db)
+    const { added } = await importAsOriginal(song.uuid, chordproText, incoming, name, db)
     return { song: added, chart: added }
   }
   if (choice === 'as-variant') {
     // (the library's chart stays the song the setlists see; the new variant is its own)
-    const added = await importAsVariant(song.uuid, chordproText, incoming, undefined, db)
+    const added = await importAsVariant(song.uuid, chordproText, incoming, name, db)
     return { song: added, chart: added }
   }
   if (choice === 'use-existing') return { song, chart }
@@ -142,13 +149,14 @@ async function saveChart(
   return { song: (await db.getSong(song.uuid)) ?? song, chart: replaced }
 }
 
-/** Save a song the library has, as a person chose */
+/** Save a song the library has, as a person chose. `name` is what to call the one of two that is not the song's default */
 export async function saveDuplicate(
   db: ChordlessDB,
   item: DuplicateSong,
-  choice: DuplicateChoice
+  choice: DuplicateChoice,
+  name?: string
 ): Promise<SavedSong> {
-  const { song, chart } = await saveChart(db, item, choice)
+  const { song, chart } = await saveChart(db, item, choice, name)
   // (the lead sheet is kept with the song whichever chart is taken: it is put beside the one the library now has)
   const text = choice === 'use-existing' ? (item.existingText as string) : item.chordproText
   const kept = await keepSheet(db, chart, text, item.sheetScore, item.notes)
@@ -158,15 +166,20 @@ export async function saveDuplicate(
 /**
  * Whether a song the library has is updated with no question: it is the same song (the same
  * words and chords, whatever else differs, even the key), and the chart coming is no less the
- * authority than the library's: a chart from SongSelect is not replaced by one that is not
+ * authority than the library's: a chart from SongSelect is not replaced by one that is not, nor one with a CCLI
+ * number by one with another
  */
 export function updatesWithoutAsking({
   comparison,
   chart,
   source,
-}: Pick<DuplicateSong, 'comparison' | 'chart' | 'source'>): boolean {
+  ccliNumber,
+}: Pick<DuplicateSong, 'comparison' | 'chart' | 'source'> & {
+  /** The one coming's */
+  ccliNumber?: string | null
+}): boolean {
   const verdict = comparison?.verdict
   const sameSong = verdict === 'same-chart' || verdict === 'other-key'
   const lesser = isSongSelects(chart as SongRecord) && source !== SONGSELECT
-  return sameSong && !lesser
+  return sameSong && !lesser && !otherNumber(chart?.ccliNumber, ccliNumber)
 }

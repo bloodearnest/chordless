@@ -18,7 +18,13 @@ bars and notation from the sheet. Two people in one band could be reading two so
   `src/js/song-utils.ts`). If that version is not here, it plays the song's default.
 - **Another key is not another version.** A version has other words, sections or chords. Two charts that differ only in key, or in what is about the song (title,
   copyright, tempo), are one: `chartFingerprint` (`src/js/library-repair.ts`) reduces a chart to its words, and its chords as numbers from the key.
-- **Each CCLI number is its own song**, even where a hymn has several. They are not merged, unless a person does it.
+- **Each CCLI number is its own song**, even where a hymn has several. They are not merged, unless a person does it: by "Keep both" as one is imported, or by merging.
+- **What is a variant's own** (the owner, 2026-12-26). Two of a hymn that are kept as variants of one song are still two works, by other people: **each keeps its CCLI number** (`ccliNumber`), which is what is
+  reported, its writers, and who arranged it. They come from its own chart (`ownOf`, `src/js/credits.ts`), and nothing that is done to another variant changes them. Only a chart with no number of its own takes the song's. The song's `id`
+  stays what it was when it is given one with another number, so an `id` of `ccli-111` can have variants of other numbers. A chart of the same words and chords with another number is asked about, and never put over the library's.
+  - Until then the song, and all its variants, took the number of the last one kept or merged. A number that is not its chart's is put right when the song's variants are looked at (`ownDetails`, `src/js/song-versions.ts`).
+  - **Who arranged it** is read from the chart: `{arranger:}`, or SongSelect's `{artist: Arranged by …}`, which is not then a writer. SongSelect gives several `{artist:}` lines, and all are kept (only the last was).
+    It is in a song's details and its list of variants, is found by a search for an artist, is printed after the writers, and is what a new variant is called to begin with.
 
 | | Chart version | Lead sheet version |
 |---|---|---|
@@ -141,7 +147,7 @@ In a song's details (`src/components/song-versions.ts`, `src/js/song-versions.ts
   played. Only those the person may change are listed, another team's by their role in it.
 - **A deleted song in a setlist** says so over its chart (`<deleted-song-note>`), and offers whoever may change it what the library has instead: another version of it, or the same song that came again, by its CCLI number
   or title (`replacementFor`). It is changed as by the version button, with the same Undo.
-- **Merge another song into this one** (`linkSong`): every version of the other takes this song's id, CCLI number and title. Their details (artist, copyright, tempo, time) are shared unless that is unticked: each fills in what the other lacks. A chart from
+- **Merge another song into this one** (`linkSong`): every version of the other takes this song's id and title, and its CCLI number if it has none. Their details (artist, copyright, tempo, time) are shared unless that is unticked: each fills in what the other lacks. A chart from
   SongSelect is the authority on them and is never changed by this.
 - **The library repair** (`/dev/library-repair.html`, not in the app) merges charts with one fingerprint, moving the setlists' entries to the one kept, and links a song with no CCLI number to the one CCLI song of exactly its title.
 

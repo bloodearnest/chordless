@@ -64,8 +64,7 @@ Only those that apply are shown. A new song from the bookmarklet has two: how it
 
 1. **What came.** This is on the list and not a step: the files, each with its key, and what the song still needs. A chart that names no key, or is written in numbers, is given one in step 3.
    The last step says the key a SongSelect song is saved in, and to get both files again if that is not its original one, since two that match can both be in a key somebody picked.
-2. **You already have this song.** Shown where the library has it with other words or chords (`compareCharts`). The two side by side, and three choices: **keep both** (and which is the
-   default), **replace yours**, or **don't import it**. These do what the four choices of today do.
+2. **You already have this song.** Shown where the library has it with other words or chords (`compareCharts`). The two side by side, and three choices: **keep both** (which is the default, and a name for the other), **replace yours**, or **don't import it**. These do what the four choices of today do.
    A song it has with the same words and chords is not asked about, and is brought up to date. The next step says so first: that they have it already, whether it lacked its lead
    sheet, and which key its chart goes to. Without that it looked as if the app had not known it (the owner, 2026-12-26, "Holy Forever (Christmas)").
 3. **Check the song.** The song as a setlist draws it: the lead sheet's words and chords, its sheet music, and the ChordPro. Sections where the

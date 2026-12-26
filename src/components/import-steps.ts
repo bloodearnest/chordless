@@ -1,4 +1,5 @@
 import { css, html, LitElement, nothing, type PropertyValues } from 'lit'
+import { ownOf } from '../js/credits.ts'
 import type { Space } from '../js/data-types.ts'
 import { type ChordlessDB, openSpace } from '../js/db.ts'
 import { importTargetOf } from '../js/default-space.ts'
@@ -22,6 +23,7 @@ import { type SongCues, songCues } from '../js/score-section.ts'
 import { songImports, type WaitingImport } from '../js/song-imports.ts'
 import { describeOrigin } from '../js/song-source.ts'
 import { type ShownStructure, songStructures, stepsOf } from '../js/song-structures.ts'
+import { otherNumber } from '../js/song-utils.ts'
 import { ensureDefaultSpace, isOneOfMine, listSpaces } from '../js/space.ts'
 import { keepOnServer } from '../js/stage-pdf.ts'
 import { startingKey } from '../js/starting-key.ts'
@@ -31,7 +33,7 @@ import { getAvailableKeys } from '../js/transpose.ts'
 import { errorMessage, failedWith } from '../js/utils/errors.ts'
 import { needOf } from '../js/waiting-song.ts'
 import { renderImportTarget } from './import-target.ts'
-import { buttonStyles, fieldStyles } from './shared-styles.ts'
+import { buttonStyles, fieldStyles, spinnerStyles } from './shared-styles.ts'
 import type { StructureEditorChangeEvent, StructureEditorSaveEvent } from './structure-editor.ts'
 import './chart-diff.ts'
 import './score-view.ts'
@@ -70,6 +72,7 @@ export class ImportSteps extends LitElement {
     _tab: { state: true },
     _known: { state: true },
     _newIsDefault: { state: true },
+    _name: { state: true },
     _byDefault: { state: true },
     _structure: { state: true },
     _editing: { state: true },
@@ -87,6 +90,8 @@ export class ImportSteps extends LitElement {
   declare _known: Known | null
   /** Of two that are both kept, whether the one that has come is the default */
   declare _newIsDefault: boolean
+  /** What to call the one of the two that is not the default */
+  declare _name: string
   /** Which of the song's own two versions is the default, where they differ */
   declare _byDefault: VersionName
   /** The order the person set or confirmed: the parts of the default version's form */
@@ -106,6 +111,7 @@ export class ImportSteps extends LitElement {
   static override styles = [
     buttonStyles,
     fieldStyles,
+    spinnerStyles,
     css`
       :host {
         display: flex;
@@ -287,6 +293,17 @@ export class ImportSteps extends LitElement {
         background: var(--bg-color);
       }
 
+      .field.name {
+        margin-top: 0.5rem;
+      }
+
+      /* (on the button's own colour: an edge that is all but its own is not seen on it) */
+      .btn .spinner {
+        border-color: color-mix(in srgb, currentColor 35%, transparent);
+        border-top-color: currentColor;
+        vertical-align: -0.15em;
+      }
+
       footer .btn {
         flex: 1;
         min-width: 0;
@@ -338,6 +355,7 @@ export class ImportSteps extends LitElement {
     this._tab = 'sheet'
     this._known = null
     this._newIsDefault = false
+    this._name = ''
     this._byDefault = 'sheet'
     this._structure = null
     this._editing = false
@@ -380,8 +398,14 @@ export class ImportSteps extends LitElement {
     // (a chart of somebody's own is what the song is, though it has a lead sheet: docs/SONG_VERSIONS.md, "Import")
     this._byDefault = preview.sheet && this.#whole?.import.songSelect ? 'sheet' : 'chart'
     this._tab = this._byDefault
-    this._known = preview.read.existing?.comparison.verdict === 'different-chords' ? 'both' : null
+    const { existing, ccliNumber } = preview.read
+    this._known =
+      existing?.comparison.verdict === 'different-chords' ||
+      otherNumber(existing?.chart.ccliNumber, ccliNumber)
+        ? 'both'
+        : null
     const { sheet } = preview
+    this._name = this.#suggested(preview, false)
     this.#cues = sheet && songCues({ melody: sheet.score, key: sheet.key }, sheet.parsed)
     this._preview = preview
   }
@@ -488,6 +512,7 @@ export class ImportSteps extends LitElement {
     const kept = this._newIsDefault ? 'as-original' : 'as-variant'
     return {
       known: this._known === 'both' && this.#asksKnown ? kept : none.known,
+      name: this._name.trim() || null,
       byDefault: preview.differ ? this._byDefault : null,
       // (one that has had every section taken out, and was then skipped, is no order)
       structure: this._structure?.length ? { of: this.#main, steps: this._structure } : null,
@@ -579,6 +604,11 @@ export class ImportSteps extends LitElement {
     </button>`
   }
 
+  /** On the button, while the song and its PDF go to the server: it can take some seconds */
+  #renderSaving() {
+    return html`<span class="spinner" aria-hidden="true"></span> ${t('check-saving')}`
+  }
+
   #renderFooter(step: Step, at: number) {
     const back =
       at === 0
@@ -586,7 +616,7 @@ export class ImportSteps extends LitElement {
         : html`<button class="btn back" @click=${this.#back}>${t('check-back')}</button>`
     const right = (goOn: () => void, isOff = false) =>
       html`<button class="btn primary next" ?disabled=${isOff || this._saving} @click=${goOn}>
-        ${this._saving ? t('check-saving') : this.#isLast(step) ? t('check-save') : t('check-right')}
+        ${this._saving ? this.#renderSaving() : this.#isLast(step) ? t('check-save') : t('check-right')}
       </button>`
     const forward = {
       known: () =>
@@ -597,7 +627,7 @@ export class ImportSteps extends LitElement {
       structure: () => right(() => this.#confirmStructure(), this._structure?.length === 0),
       save: () =>
         html`<button class="btn primary next" ?disabled=${this._saving} @click=${this.#save}>
-          ${this._saving ? t('check-saving') : this.#isSame ? t('check-next') : t('check-save')}
+          ${this._saving ? this.#renderSaving() : this.#isSame ? t('check-next') : t('check-save')}
         </button>`,
     }[step]
     return html`<footer>${back}${forward()}</footer>`
@@ -605,8 +635,28 @@ export class ImportSteps extends LitElement {
 
   // -- a song the library has --
 
+  /** Which of the two is the default: the other is the one to be named, and the library's may have a name */
+  #setDefault(newIsDefault: boolean): void {
+    this._newIsDefault = newIsDefault
+    this._name = this.#suggested(this._preview as ImportPreview, newIsDefault)
+  }
+
+  /** What to call the one that is not the default, to begin with: its own name, who arranged it, or, where the two have different numbers, its CCLI number */
+  #suggested({ read, chart }: ImportPreview, newIsDefault: boolean): string {
+    const { existing, ccliNumber } = read
+    if (!existing) return ''
+    const label = existing.song.variantLabel
+    if (newIsDefault && label !== 'Original') return label
+    const theirs = existing.chart.ccliNumber
+    const { arranger } = newIsDefault ? ownOf(existing.text) : chart.parsed.metadata
+    if (arranger) return t('variant-arranged-by', { name: arranger })
+    const number = newIsDefault ? theirs : ccliNumber
+    return otherNumber(theirs, ccliNumber) ? t('variant-ccli', { number: number as string }) : ''
+  }
+
   #renderKnown() {
-    const { existing, chordproText, title, origin } = (this._preview as ImportPreview).read
+    const { existing, chordproText, title, origin, ccliNumber } = (this._preview as ImportPreview)
+      .read
     const { text, chart, comparison } = existing as NonNullable<typeof existing>
     const pick = (value: Known, name: string, help: string, more: unknown = nothing) =>
       html`<label class="pick">
@@ -631,6 +681,11 @@ export class ImportSteps extends LitElement {
         }
         ${describeOrigin(chart)}
       </p>
+      ${
+        otherNumber(chart.ccliNumber, ccliNumber)
+          ? html`<p class="note">${t('check-known-other-number', { mine: chart.ccliNumber as string, new: ccliNumber as string })}</p>`
+          : nothing
+      }
       <fieldset>
         <legend>${t('import-pick-legend')}</legend>
         ${pick(
@@ -641,11 +696,20 @@ export class ImportSteps extends LitElement {
             ? html`<select
                 class="field which"
                 aria-label=${t('check-default')}
-                @change=${(event: Event) => (this._newIsDefault = (event.target as HTMLSelectElement).value === 'new')}
+                @change=${(event: Event) => this.#setDefault((event.target as HTMLSelectElement).value === 'new')}
               >
                 <option value="mine" ?selected=${!this._newIsDefault}>${t('check-known-mine')}</option>
                 <option value="new" ?selected=${this._newIsDefault}>${t('check-known-new')}</option>
-              </select>`
+              </select>
+              <input
+                class="field name"
+                type="text"
+                maxlength="80"
+                aria-label=${this._newIsDefault ? t('check-known-name-mine') : t('check-known-name-new')}
+                placeholder=${`${this._newIsDefault ? t('check-known-name-mine') : t('check-known-name-new')}: ${t('check-known-name-example')}`}
+                .value=${this._name}
+                @input=${(event: Event) => (this._name = (event.target as HTMLInputElement).value)}
+              />`
             : nothing
         )}
         ${pick('update', t('check-known-replace'), t('check-known-replace-help'))}

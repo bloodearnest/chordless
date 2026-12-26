@@ -310,7 +310,7 @@ describe('church-activity', () => {
       ;($(el, '.song') as HTMLElement).click()
       const dialog = $(el, 'song-info-dialog') as SongInfoDialog
       await waitUntil(() => dialog.db, 'the dialog')
-      expect(dialog._shown).to.deep.equal(['ccli-E5', 'Song E5'])
+      expect(dialog._shown).to.deep.equal(['ccli-E5', 'Song E5', ''])
       failing = true
       ;($(el, '.open-batch') as HTMLElement).click()
       await waitUntil(() => shownToast(), 'the toast')
@@ -330,7 +330,7 @@ describe('church-activity', () => {
     // (a song that is gone from the church has a name to open by, and a song with no id opens nothing)
     ;(all(el, '.song')[2] as HTMLElement).click()
     await waitUntil(() => dialog._shown?.[0] === 'ccli-z', 'the song')
-    expect(dialog._shown).to.deep.equal(['ccli-z', ''])
+    expect(dialog._shown).to.deep.equal(['ccli-z', '', ''])
     ;($(el, '.open-batch') as HTMLElement).click()
     await waitUntil(() => $(el, '.batch'), 'the songs')
     const before = dialog._shown

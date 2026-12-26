@@ -317,6 +317,16 @@ export class SongInfo extends LitElement {
                 : ''
             }
             ${
+              this.song.arranger
+                ? html`
+                  <div class="modal-info-item">
+                    <div class="modal-info-label">${t('song-info-arranger')}</div>
+                    <div class="modal-info-value">${this.song.arranger}</div>
+                  </div>
+                `
+                : ''
+            }
+            ${
               this.song.metadata?.key
                 ? html`
                   <div class="modal-info-item">
