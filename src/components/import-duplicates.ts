@@ -8,17 +8,11 @@ import type { SongRecord } from '../js/data-types.ts'
 import type { KeptMelody, LeadSheetOutcome, MelodyRead } from '../js/lead-sheet.ts'
 import type { ImportedSheet } from '../js/lead-sheet-import.ts'
 import type { ChartComparison } from '../js/library-repair.ts'
+import type { DuplicateChoice } from '../js/save-import.ts'
 import type { Score } from '../js/score.ts'
 import { describeOrigin, isSongSelects, SONGSELECT } from '../js/song-source.ts'
 import { t } from '../js/text.ts'
 import type { ChartLabel } from './chart-diff.ts'
-
-/**
- * What to do with a chart of a song the library has: import it as the original (the library's
- * chart becomes a variant), import it as a variant (the library's stays the original), update
- * the library's chart with it, or not import it
- */
-export type DuplicateChoice = 'as-original' | 'as-variant' | 'update' | 'use-existing'
 
 /** A song that was imported, and what to do if it was already in the library */
 export interface ImportItem {
