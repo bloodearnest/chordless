@@ -6,6 +6,7 @@
  * the score's are the ones drawn, and `checkChords` says what differed. Pure: nothing here reads the page.
  */
 import type { ChartSection } from './data-types.ts'
+import { barsOfMade } from './made-bars.ts'
 import type { Score, ScoreMeasure } from './score.ts'
 import {
   type ChartText,
@@ -706,7 +707,8 @@ function tonic(key: string): number {
 }
 
 /**
- * The bars of every section of a chart, from the lead sheet: the chart's chords in the score's bars
+ * The bars of every section of a chart, from the lead sheet. **A chart that was made from the sheet** says which part of it each section is, and its bars
+ * are that part's (`madePlacements`): nothing of the chart is compared. **Any other** is looked for: the chart's chords in the score's bars
  * (`placeChords`), or null for a section that has none (the sheet has no part of its name or lyrics, or too few of
  * its chords are in the sheet: `MIN_PLACED`), which then keeps the line of chords it has always had. The sheet's
  * steps are matched to the chart's sections by the lyrics (`matchChart`). `scoreKey` is the key the lead sheet is
@@ -723,6 +725,75 @@ export function sectionPlacements(
   const a = tonic(scoreKey)
   const b = tonic(chartKey)
   const shift = a >= 0 && b >= 0 ? b - a : 0
+  const made = madePlacements(score, shift, sections)
+  // (a search takes a tenth of a second and more: not where there is nothing to look for)
+  const found = made.includes(undefined)
+    ? searchedPlacements(score, shift, chartKey, sections, texts, time)
+    : []
+  return made.map((placement, i) => {
+    const placed = placement === undefined ? found[i] : placement
+    return placed ? fromSheet(placed, shift, chartKey) : null
+  })
+}
+
+/** Chords as they are compared in order: the same one again is one, and what is no chord is left out */
+const runOf = (chords: string[], shift: number): string =>
+  chords
+    .map(chord => chordKey(chord, shift))
+    .filter((key, i, all) => key !== null && key !== all[i - 1])
+    .join(' ')
+
+/**
+ * The bars of the sections of a chart that was made from this sheet (`made-bars.ts`): the sheet's own, with the sheet's chords. Undefined for a
+ * section of no part of it, which is looked for.
+ */
+function madePlacements(
+  score: Score,
+  shift: number,
+  sections: ChartSection[]
+): (Placement | null | undefined)[] {
+  const chordsOf = (bars: number[]) =>
+    bars.flatMap(bar => (score.measures[bar] as ScoreMeasure).chords.map(chord => chord.text))
+  const isLike = (section: number, bars: number[]) =>
+    runOf(chartChords(sections[section] as ChartSection), 0) === runOf(chordsOf(bars), shift)
+  // (a pickup with no chord, the first notes before the first bar, is no bar to count)
+  const isBar = (bar: number) => {
+    const { chords, length, beats, beatType } = score.measures[bar] as ScoreMeasure
+    return chords.length > 0 || length > (beats * 4) / beatType - 1e-6
+  }
+  return barsOfMade(score, sections, isLike).map(found => {
+    if (!found) return undefined
+    const bars = found.slice(isBar(found[0] as number) ? 0 : 1)
+    const chords = chordsOf(bars)
+    if (!chords.length) return null
+    // (bars that follow one another are a run: the sheet leaves some out where a row of words goes to another ending)
+    const spans: [number, number][] = []
+    for (const bar of bars) {
+      const last = spans.at(-1)
+      if (last?.[1] === bar) last[1]++
+      else spans.push([bar, bar + 1])
+    }
+    const [from] = bars as [number]
+    const section = sheetSections(score).findIndex(each => from >= each.from && from < each.to)
+    const drawn = barsOf(score, { section, from, to: from + 1, spans, pass: 1 })
+    return {
+      // (`fromSheet` puts the sheet's chords in them)
+      bars: drawn.map(({ chords: sheetChords, ...bar }) => ({ ...bar, chords: [], sheetChords })),
+      matched: chords.length,
+      total: chords.length,
+    }
+  })
+}
+
+/** The bars of every section of a chart, looked for in the sheet: a chart that was not made from it says nothing of where its sections are */
+function searchedPlacements(
+  score: Score,
+  shift: number,
+  chartKey: string,
+  sections: ChartSection[],
+  texts: ChartText[],
+  time: string
+): (Placement | null)[] {
   const steps = playSteps(score)
   const found = matchChart(score, steps, texts)
   // the nth step with a label is the nth section of that name
@@ -906,5 +977,5 @@ export function sectionPlacements(
       return inOrder
     return alone ?? inOrder
   })
-  return placed.map(p => (p ? fromSheet(p, shift, chartKey) : null))
+  return placed
 }

@@ -72,5 +72,9 @@ export function attachCues(
   found: { melody: Score; key: string } | null
 ): void {
   const display = content.querySelector<SongDisplay>('song-display')
-  if (display) display.cues = songCues(found, display.parsed)
+  if (!display) return
+  // (asked for again each time a song is come to: what it has is of the same sheet)
+  const { cues } = display
+  if (cues && cues.melody === found?.melody && cues.key === found.key) return
+  display.cues = songCues(found, display.parsed)
 }

@@ -2,6 +2,7 @@
  * The shapes of the data Chordless parses and stores. docs/DATA_MODEL.md describes them in
  * prose; these are what the code checks against. Types only: nothing here exists at runtime.
  */
+import type { PartOfSheet } from './section-place.ts'
 import type { SetlistStructure } from './setlist-structure.ts'
 import type { SpaceOp, SpaceSong } from './space-data-types.ts'
 import type { TeamRole } from './team-roles.ts'
@@ -45,6 +46,8 @@ export interface ChartSection {
    * goes by the sheet's order (`section-place.ts`)
    */
   place?: number
+  /** The part of the lead sheet it was made from, in a chart that was made from one (`{x_chordless_part}`): its bars are that part's */
+  part?: PartOfSheet
   lines: ChartLine[]
 }
 

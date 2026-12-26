@@ -341,6 +341,7 @@ export function toParsedChart(
     if (section.keyChange) out.key = section.keyChange
     if (section.chordsOnly) out.chordsOnly = true
     if (places[i] !== i) out.place = places[i]
+    if (section.part) out.part = section.part
     for (const each of section.lines) {
       const parsed = segmentsOf(each.pieces)
       if (parsed.segments.length) out.lines.push(parsed)

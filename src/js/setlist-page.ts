@@ -875,7 +875,8 @@ export class SetlistPage {
       this._scrollsWhenDrawn.delete(section.id)
       section.scrollTop = top
     }
-    if (this._melodyOn.has(index)) await this.applyMelodyMode(index)
+    // (its bars are its lead sheet's, however it comes to be seen: it is swiped to as often as it is opened)
+    await this.applyMelodyMode(index)
   }
 
   /** How many songs are drawn now */
@@ -2302,7 +2303,8 @@ export class SetlistPage {
   /** Make the song's section show what its mode says: the lyrics, or the melody sheet in the song's key */
   async applyMelodyMode(index: number): Promise<void> {
     const song = this.songs[index]
-    if (song && !this._songDrawn(index)) await this._drawSong(index)
+    // (drawing it does this too)
+    if (song?.parsed && !this._songDrawn(index)) return this._drawSong(index)
     const content = this.root.querySelector<HTMLElement>(`#song-${index} .song-content`)
     if (!song || !content) return
     const melody = await this.melodyOf(song)

@@ -17,7 +17,7 @@ import {
   sectionPlacements,
   spreadChords,
 } from '../src/js/section-bars.ts'
-import { measure, melodyOf } from './score-build.ts'
+import { bar, measure, melodyOf, note } from './score-build.ts'
 
 describe('chordKey', () => {
   it('is one key for every way of writing no chord, and it is not a chord', () => {
@@ -706,6 +706,125 @@ describe('sectionPlacements', () => {
     ])
   const first = (placements: ReturnType<typeof sectionPlacements>, i: number) =>
     placements[i]?.bars.map(b => b.measure)
+
+  /** A section of a chart that was made from a sheet: it says which part, by the bar its box starts at and its row of words */
+  const made = (label: string, bar: number, row: number, ...chords: string[]): ChartSection => ({
+    ...chartSection(label, ...chords),
+    part: { bar, row },
+  })
+  const shown = (placements: ReturnType<typeof sectionPlacements>, i: number) =>
+    placements[i]?.bars.map(bar => bar.chords.map(chord => chord.text).join(' '))
+
+  it('draws the part of the sheet a section was made from, whatever the chart says there', () => {
+    const placed = sectionPlacements(
+      sheet(),
+      'C',
+      'D',
+      [
+        made('BRIDGE', 5, 1, 'Bm', 'Em'),
+        // (a person has changed its name and its chords, or taken them out)
+        made('Something else', 1, 1, 'Eb', 'Ab', 'Db', 'Gb'),
+        made('CHORUS', 3, 1),
+      ],
+      []
+    )
+    assert.deepEqual(
+      [0, 1, 2].map(i => first(placed, i)),
+      [
+        [4, 5],
+        [0, 1],
+        [2, 3],
+      ]
+    )
+    assert.deepEqual(
+      [0, 1, 2].map(i => shown(placed, i)),
+      [
+        ['Bm', 'Em'],
+        ['D', 'A'],
+        ['G', 'D'],
+      ]
+    )
+  })
+
+  it('sings a last row of words with the last ending, where the chart was made so: two rows of words, and three endings', () => {
+    const ending = (label: string, barline?: 'repeat-end') => ({
+      ending: { label, start: true, stop: true, closed: true },
+      ...(barline ? { barline } : {}),
+    })
+    /** A bar of one note, with a word for each row */
+    const sung = (syllables: string[], chord: string, over: object = {}) =>
+      bar([note('C', 4, { duration: 4, syllables })], {
+        chords: [{ start: 0, text: chord }],
+        ...over,
+      })
+    const thrice = melodyOf('Song', [
+      sung(['One', 'Two'], 'C', {
+        section: 'CHORUS 1 & 2',
+        repeatStart: true,
+      }),
+      sung(['end'], 'G', { ...ending('1', 'repeat-end') }),
+      sung(['again', 'then'], 'F', { ...ending('2', 'repeat-end') }),
+      sung(['last', 'close'], 'Am', { ...ending('3') }),
+    ])
+    const last = (chord: string) =>
+      first(
+        sectionPlacements(
+          thrice,
+          'C',
+          'C',
+          [made('CHORUS 1', 1, 1, 'C', 'G'), made('CHORUS 2', 1, 2, 'C', chord)],
+          []
+        ),
+        1
+      )
+    assert.deepEqual(last('Am'), [0, 3])
+    assert.deepEqual(last('F'), [0, 2])
+  })
+
+  it('does not draw a pickup that has no chord, and draws one that has, with its silence', () => {
+    const from = (chords: [number, string][], length = 1) =>
+      sectionPlacements(
+        melodyOf('Song', [
+          { ...measure(1, ['C4:0.5:Oh'], { section: 'VERSE', chords }), length, full: false },
+          measure(2, ['C4:4:la'], { chords: [[0, 'C']], barline: 'final' }),
+        ]),
+        'C',
+        'C',
+        [made('VERSE', 1, 1, 'C')],
+        []
+      )
+    assert.deepEqual(shown(from([]), 0), ['C'])
+    assert.deepEqual(shown(from([], 0.5), 0), ['C'])
+    assert.deepEqual(shown(from([[0, 'G']]), 0), ['N.C. G', 'C'])
+  })
+
+  it('has no bars for a part of the sheet with no chords', () => {
+    const quiet = melodyOf('Song', [
+      measure(1, ['C4:4:la'], { section: 'VERSE' }),
+      measure(2, ['C4:4:la'], { section: 'CHORUS', chords: [[0, 'F']], barline: 'final' }),
+    ])
+    const placed = sectionPlacements(
+      quiet,
+      'C',
+      'C',
+      [made('VERSE', 1, 1, 'F'), made('CHORUS', 2, 1, 'F')],
+      []
+    )
+    assert.equal(placed[0], null)
+    assert.deepEqual(first(placed, 1), [1])
+  })
+
+  it('looks for a section that says no part, or one that the sheet has not got', () => {
+    const placed = sectionPlacements(
+      sheet(),
+      'C',
+      'C',
+      [made('VERSE', 1, 1, 'C', 'G'), chartSection('Chorus', 'F', 'C')],
+      []
+    )
+    assert.deepEqual(first(placed, 0), [0, 1])
+    assert.deepEqual(first(placed, 1), [2, 3])
+  })
 
   it('puts each section of the chart on its own bars of the sheet, in order', () => {
     const placed = sectionPlacements(
