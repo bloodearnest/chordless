@@ -45,6 +45,7 @@ export type PageName =
   | 'account'
   | 'churches'
   | 'import-song'
+  | 'import-queue'
   | 'import-setlist'
   | 'about'
   | 'device'
@@ -83,6 +84,7 @@ const PAGES: Readonly<Record<string, PageName | 'songs' | 'join' | 'sign-in'>> =
   '/account': 'account',
   '/account/churches': 'churches',
   '/import-song': 'import-song',
+  '/import-queue': 'import-queue',
   '/import-setlist': 'import-setlist',
   '/about': 'about',
   '/device': 'device',

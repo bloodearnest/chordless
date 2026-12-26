@@ -1,0 +1,402 @@
+/** The songs waiting to be imported, and the ways to add to them (src/components/import-queue.ts), with a stand-in for the Worker's calls */
+import { expect, fixture, html } from '@open-wc/testing'
+import type { ImportQueue } from '../src/components/import-queue.ts'
+import '../src/components/import-queue.ts'
+import { offerIncoming } from '../src/js/incoming-songs.ts'
+import type { SongFileToAdd } from '../src/js/song-imports.ts'
+import { UserError } from '../src/js/utils/errors.ts'
+import type { WaitingSong } from '../src/js/waiting-song.ts'
+import { must } from './must.ts'
+import { clearToasts, shownToast, suppressConsoleLogs, waitUntil } from './test-helpers.ts'
+
+const { describe, it, afterEach } = window
+
+suppressConsoleLogs()
+
+const song = (id: string, over: Partial<WaitingSong> = {}): WaitingSong => ({
+  id,
+  version: 1,
+  createdAt: '',
+  expiresAt: '',
+  title: `Song ${id}`,
+  ccli: '7115744',
+  songSelect: true,
+  pickedKey: null,
+  lacks: [],
+  chart: { key: 'G', name: null },
+  sheet: { key: 'G', name: null },
+  ...over,
+})
+
+/** The Worker's calls, over a list in memory: a file goes to the song it names, or is a new one's */
+function fakeApi(songs: WaitingSong[] = []) {
+  const api = {
+    songs,
+    added: [] as SongFileToAdd[],
+    removed: [] as string[],
+    failing: null as Error | null,
+    async list() {
+      if (api.failing) throw api.failing
+      return [...api.songs]
+    },
+    async add(file: SongFileToAdd) {
+      if (api.failing) throw api.failing
+      api.added.push(file)
+      const before = api.songs.find(({ id }) => id === file.into)
+      const taken = {
+        ...(before ?? song(`new-${api.added.length}`, { chart: null, sheet: null })),
+        version: (before?.version ?? 0) + 1,
+        [file.part]: { key: 'G', name: file.name ?? null },
+      }
+      api.songs = before
+        ? api.songs.map(each => (each === before ? taken : each))
+        : [taken, ...api.songs]
+      return taken
+    },
+    async remove(id: string) {
+      if (api.failing) throw api.failing
+      api.removed.push(id)
+      api.songs = api.songs.filter(each => each.id !== id)
+    },
+  }
+  return api
+}
+
+async function queue(songs: WaitingSong[] = [], signedIn = true) {
+  const api = fakeApi(songs)
+  const element = document.createElement('import-queue') as ImportQueue
+  element.api = api
+  element.signedIn = async () => signedIn
+  await fixture(html`<div>${element}</div>`)
+  await waitUntil(() => element._songs || !element._signedIn, 'The list was not read')
+  await element.updateComplete
+  const root = must(element.shadowRoot)
+  return {
+    element,
+    api,
+    all: (selector: string) => [...root.querySelectorAll<HTMLElement>(selector)],
+    $: (selector: string) => must(root.querySelector<HTMLElement>(selector)),
+    text: async () => {
+      await element.updateComplete
+      return must(root.textContent).replace(/\s+/g, ' ')
+    },
+    /** Choose files with a file input, as a person does */
+    choose: (input: HTMLElement, files: File[]) => {
+      const data = new DataTransfer()
+      for (const file of files) data.items.add(file)
+      ;(input as HTMLInputElement).files = data.files
+      input.dispatchEvent(new Event('change'))
+    },
+    idle: () => waitUntil(() => !element._adding, 'It is still adding'),
+  }
+}
+
+const cho = (name: string, text = '[G]Hello') => new File([text], name)
+const pdf = (name: string) => new File(['%PDF-'], name, { type: 'application/pdf' })
+
+describe('import-queue', () => {
+  afterEach(async () => {
+    await clearToasts()
+  })
+
+  it('lists those that need something apart from those that are ready, and says what each needs', async () => {
+    const { all, text } = await queue([
+      song('1', { sheet: null }),
+      song('2', { chart: null, title: 'Way Maker' }),
+      song('3', { sheet: { key: 'A', name: null } }),
+      song('4'),
+      song('5', { songSelect: false, sheet: null, chart: { key: null, name: null } }),
+    ])
+    expect(all('.needing li').map(li => li.dataset.id)).to.deep.equal(['1', '2', '3'])
+    expect(all('.ready li').map(li => li.dataset.id)).to.deep.equal(['4', '5'])
+    const said = await text()
+    expect(said).to.contain('Need something first (3)')
+    expect(said).to.contain('Ready to import (2)')
+    expect(said).to.contain('Needs its lead sheet')
+    expect(said).to.contain('Needs its ChordPro')
+    expect(said).to.contain('The ChordPro is in G and the lead sheet in A.')
+    expect(must(all('[data-id="4"] .quiet')[0]).textContent).to.equal(
+      'ChordPro in G · Lead sheet in G'
+    )
+    expect(must(all('[data-id="5"] .quiet')[0]).textContent).to.equal('ChordPro')
+    // (what it needs is got from its page on SongSelect)
+    expect(all('.needing a').map(a => a.getAttribute('href'))[1]).to.equal(
+      'https://songselect.ccli.com/songs/7115744'
+    )
+    expect(all('.ready .add')).to.have.length(0)
+  })
+
+  it('with none waiting, shows the ways to add songs', async () => {
+    const { $, all, text } = await queue()
+    expect(await text()).to.contain('Add songs')
+    expect($('.files input')).to.not.equal(null)
+    expect(all('.more')).to.have.length(0)
+  })
+
+  it('adds a file to the song that needs it', async () => {
+    const { $, api, choose, idle, all } = await queue([
+      song('1', { sheet: null }),
+      song('2', { chart: null, songSelect: false }),
+    ])
+    expect($('[data-id="1"] input').getAttribute('accept')).to.contain('.pdf')
+    expect($('[data-id="1"] input').getAttribute('aria-label')).to.equal('Add lead sheet: Song 1')
+    // (a ChordPro has no type of its own, so nothing is ruled out; and one of nobody's is not on SongSelect)
+    expect($('[data-id="2"] input').hasAttribute('accept')).to.equal(false)
+    expect(all('[data-id="2"] a')).to.have.length(0)
+    choose($('[data-id="1"] input'), [pdf('sheet.pdf')])
+    await idle()
+    expect(must(api.added[0])).to.include({ part: 'sheet', into: '1', name: 'sheet.pdf' })
+    expect(all('.ready li').map(li => li.dataset.id)).to.deep.equal(['1'])
+    choose($('[data-id="2"] input'), [])
+    expect(api.added).to.have.length(1)
+  })
+
+  it('sends the charts before the lead sheets, and says what is not a song', async () => {
+    const { $, api, choose, idle, text, element } = await queue()
+    choose($('.files input'), [
+      pdf('b.pdf'),
+      cho('b.cho'),
+      new File(['x'], 'photo.png', { type: 'image/png' }),
+      cho('a.cho'),
+      new File(['{}'], 'manifest.json'),
+    ])
+    await element.updateComplete
+    expect(await text()).to.contain('Reading file 1 of 3')
+    await idle()
+    expect(api.added.map(({ part }) => part)).to.deep.equal(['chart', 'chart', 'sheet'])
+    const said = await text()
+    expect(said).to.contain('photo.png: This is not a ChordPro chart or a PDF.')
+    expect(said).to.contain('manifest.json: This is not a ChordPro chart or a PDF.')
+    expect(said).to.contain('Need something first')
+
+    // (only files that are no songs: nothing is sent, and it does not go on saying that it is)
+    choose($('.files input'), [new File(['x'], 'other.png', { type: 'image/png' })])
+    expect(element._adding).to.equal(null)
+    expect(await text()).to.not.contain('photo.png')
+  })
+
+  it('says why a file was not taken, in the Worker’s words or its own, and goes on with the rest', async () => {
+    const { api, element, text, idle } = await queue()
+    api.failing = new UserError('That PDF has no lead sheet in it that can be read')
+    await element.addFiles([pdf('chords.pdf')])
+    api.failing = null
+    await element.load()
+    expect(await text()).to.contain('chords.pdf: That PDF has no lead sheet in it that can be read')
+    const unreadable = cho('gone.cho')
+    unreadable.text = async () => {
+      throw new Error('NotReadableError')
+    }
+    await element.addFiles([unreadable, cho('fine.cho')])
+    await idle()
+    expect(await text()).to.contain('gone.cho: It could not be sent to Chordless. Try again.')
+    expect(api.added.map(({ name }) => name)).to.deep.equal(['fine.cho'])
+  })
+
+  it('adds pasted text, and nothing for none', async () => {
+    const { $, api, idle } = await queue()
+    const area = $('#paste') as HTMLTextAreaElement
+    area.value = '  '
+    $('.paste').click()
+    area.value = '{title: Mine}\n[G]Hello'
+    $('.paste').click()
+    await idle()
+    expect(api.added).to.have.length(1)
+    expect(must(api.added[0])).to.include({ part: 'chart', content: '{title: Mine}\n[G]Hello' })
+    expect(area.value).to.equal('')
+  })
+
+  it('takes a song from the bookmarklet, its lead sheet into the same song', async () => {
+    const { api, element, idle, text } = await queue()
+    const fromSongSelect = (data: unknown, origin = 'https://songselect.ccli.com') =>
+      window.dispatchEvent(new MessageEvent('message', { origin, data }))
+    const leadSheet = new ArrayBuffer(8)
+    const metadata = { title: 'Holy', ccliNumber: '7115744', pickedKey: 'A' }
+    const data = { chordproText: '[G]Holy', metadata, leadSheet }
+    fromSongSelect({ type: 'CHORDLESS_IMPORT', data }, 'https://elsewhere.example')
+    expect(element._adding).to.equal(null)
+    fromSongSelect({ type: 'CHORDLESS_IMPORT', data })
+    await idle()
+    const songSelect = { title: 'Holy', ccli: '7115744', pickedKey: 'A' }
+    expect(api.added).to.deep.equal([
+      { part: 'chart', content: '[G]Holy', songSelect },
+      { part: 'sheet', content: leadSheet, into: 'new-1', songSelect },
+    ])
+
+    // One SongSelect has only the lyrics of is made into a chart, and one with nothing is refused by the Worker
+    const lyrics = [{ partLabel: 'Verse 1', lyrics: 'Words here' }]
+    const songDetails = { title: 'Only words', ccliSongNumber: '9', lyrics }
+    fromSongSelect({ type: 'CHORDLESS_IMPORT', data: { songDetails } })
+    await idle()
+    expect(must(api.added[2]).content).to.contain('Words here')
+    fromSongSelect({ type: 'CHORDLESS_IMPORT', data: {} })
+    await idle()
+    expect(must(api.added[3]).content).to.equal('')
+
+    fromSongSelect({ type: 'CHORDLESS_IMPORT_FAILED', data: { message: 'no' } })
+    expect(await text()).to.contain('The song from SongSelect: Import from SongSelect failed.')
+    fromSongSelect({ type: 'SOMETHING_ELSE' })
+    fromSongSelect(undefined)
+  })
+
+  it('tells the bookmarklet’s page that it is ready, if there is one still', async () => {
+    const told: unknown[] = []
+    const opener = (postMessage: (...args: unknown[]) => void) =>
+      Object.defineProperty(window, 'opener', { configurable: true, value: { postMessage } })
+    try {
+      opener((...args) => told.push(args))
+      await queue()
+      expect(told).to.deep.equal([[{ type: 'CHORDLESS_READY' }, 'https://songselect.ccli.com']])
+      opener(() => {
+        throw new DOMException('gone')
+      })
+      const { element } = await queue()
+      expect(element._songs).to.deep.equal([])
+    } finally {
+      Object.defineProperty(window, 'opener', { configurable: true, value: null })
+    }
+  })
+
+  it('takes a song that comes before the list is known, and has what waited before it too', async () => {
+    const { api, element, text } = await queue([song('1')])
+    element._songs = null
+    const { add } = api
+    let send = () => {}
+    api.add = async file => {
+      await new Promise<void>(resolve => {
+        send = resolve
+      })
+      return add(file)
+    }
+    const adding = element.addText('[G]New', 'New')
+    await waitUntil(() => element._adding)
+    await element.load()
+    expect(element._songs, 'the list waits for the file').to.equal(null)
+    expect(await text()).to.contain('Reading the song…')
+    send()
+    await adding
+    expect(must(element._songs as WaitingSong[] | null).map(({ id }) => id)).to.deep.equal([
+      'new-1',
+      '1',
+    ])
+  })
+
+  it('takes what is shared to the app or opened with it', async () => {
+    const { api, idle } = await queue()
+    offerIncoming({ files: [cho('shared.cho')], text: '' })
+    await waitUntil(() => api.added.length === 1)
+    offerIncoming({ files: [], text: '[G]Shared words' })
+    await waitUntil(() => api.added.length === 2)
+    await idle()
+    expect(must(api.added[1]).name).to.equal('Shared text')
+  })
+
+  it('removes a song when it is told twice, and keeps it if that was a mistake', async () => {
+    const { $, api, all, element } = await queue([song('1'), song('2')])
+    $('[data-id="1"] .remove').click()
+    await element.updateComplete
+    $('[data-id="1"] .keep').click()
+    await element.updateComplete
+    expect(api.removed).to.deep.equal([])
+    $('[data-id="1"] .remove').click()
+    await element.updateComplete
+    $('[data-id="1"] .remove-now').click()
+    await waitUntil(() => element._songs?.length === 1)
+    await element.updateComplete
+    expect(api.removed).to.deep.equal(['1'])
+    expect(all('li').map(li => li.dataset.id)).to.deep.equal(['2'])
+  })
+
+  it('does not bring back a song removed while the list was being read', async () => {
+    const { $, api, element } = await queue([song('1'), song('2')])
+    const { list } = api
+    let answer = () => {}
+    api.list = async () => {
+      const old = await list()
+      await new Promise<void>(resolve => {
+        answer = resolve
+      })
+      return old
+    }
+    const reading = element.load()
+    await waitUntil(() => String(answer) !== '() => {}')
+    $('[data-id="1"] .remove').click()
+    await element.updateComplete
+    $('[data-id="1"] .remove-now').click()
+    await waitUntil(() => element._songs?.length === 1)
+    api.list = list
+    answer()
+    await reading
+    await waitUntil(() => element._songs)
+    expect(element._songs?.map(({ id }) => id)).to.deep.equal(['2'])
+  })
+
+  it('says when a song could not be removed, with a way to try again', async () => {
+    const { $, api, element } = await queue([song('1')])
+    api.failing = new Error('down')
+    $('[data-id="1"] .remove').click()
+    await element.updateComplete
+    $('[data-id="1"] .remove-now').click()
+    await waitUntil(() => shownToast())
+    expect(must(shownToast()).message).to.contain("Couldn't remove Song 1")
+    expect(element._songs).to.have.length(1)
+    api.failing = null
+    must(must(shownToast()).action).run()
+    await waitUntil(() => element._songs?.length === 0)
+  })
+
+  it('says when the list could not be read, and reads it when asked again', async () => {
+    const { api, element, $, text } = await queue()
+    api.failing = new UserError('Importing is not available')
+    element._songs = null
+    await element.load()
+    expect(await text()).to.contain('Try again')
+    expect($('status-message').getAttribute('message')).to.contain('Importing is not available')
+    api.failing = null
+    api.songs = [song('1')]
+    $('status-message button').click()
+    await waitUntil(() => element._songs?.length === 1)
+    expect(element._failed).to.equal('')
+  })
+
+  it('asks a person who is not signed in to sign in', async () => {
+    const { text, $ } = await queue([], false)
+    expect(await text()).to.contain('Sign in to import songs.')
+    expect($('a').getAttribute('href')).to.equal('/account')
+  })
+
+  it('is not for use offline, and reads the list again online and when the person comes back to it', async () => {
+    const { api, element, all, text } = await queue()
+    const online = (is: boolean) =>
+      Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => is })
+    try {
+      online(false)
+      window.dispatchEvent(new Event('offline'))
+      expect(await text()).to.contain("You're offline.")
+      api.songs = [song('1')]
+      await element.load()
+      expect(element._songs).to.have.length(0)
+      online(true)
+      window.dispatchEvent(new Event('online'))
+      await waitUntil(() => element._songs?.length === 1)
+    } finally {
+      delete (navigator as { onLine?: unknown }).onLine
+    }
+    api.songs = [song('2'), song('1')]
+    document.dispatchEvent(new Event('visibilitychange'))
+    await waitUntil(() => element._songs?.length === 2)
+    await element.updateComplete
+    expect(all('li')).to.have.length(2)
+  })
+
+  it('does not put an older answer over a newer one', async () => {
+    const { api, element } = await queue([song('1', { version: 5, title: 'Newest' })])
+    api.add = async () => song('1', { version: 4, title: 'Older' })
+    let shown = ''
+    api.list = async () => {
+      shown = must(element._songs?.[0]).title
+      return []
+    }
+    await element.addText('[G]x', 'x')
+    expect(shown).to.equal('Newest')
+  })
+})

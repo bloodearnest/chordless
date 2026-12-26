@@ -65,6 +65,8 @@ toast-setlist-create-failed = Couldn't create the setlist.
 ## Songs
 
 toast-range-save-failed = Couldn't save the melody range.
+# A song waiting to be imported could not be taken off the list. { $title } is the song.
+toast-queue-remove-failed = Couldn't remove { $title } from the list.
 # A song's structure (the order its sections are sung in) could not be saved on this device.
 toast-structure-save-failed = Couldn't save the structure.
 
@@ -1387,6 +1389,51 @@ import-email-waiting =
        *[other] { $count } waiting to be made
     }
 import-songselect = Import from SongSelect (CCLI) with a bookmarklet
+
+# The songs waiting to be imported (docs/IMPORT_WIZARD.md): what has come from files, pasted text or SongSelect, and is not in a library yet.
+queue-intro = These songs are not in your library yet. They wait here, on any device you sign in on, for 30 days.
+queue-loading = Looking for songs waiting to be imported…
+# { $reason } is what went wrong.
+queue-load-failed = Could not read the songs waiting to be imported: { $reason }
+queue-load-failed-plain = Could not read the songs waiting to be imported.
+queue-signed-out = Sign in to import songs. They wait on Chordless until you save them.
+queue-sign-in = Sign in
+queue-adding = Reading the song…
+# { $n } is the file being read, of { $total }.
+queue-adding-many = Reading file { $n } of { $total }…
+# Above a list of files, each with why it was not taken.
+queue-refused = Not added:
+queue-not-a-song = This is not a ChordPro chart or a PDF.
+queue-add-failed-plain = It could not be sent to Chordless. Try again.
+# What a song from the bookmarklet is called, where it has no title.
+queue-from-songselect = The song from SongSelect
+# The two groups of the list. { $count } is how many songs.
+queue-needing = Need something first ({ $count })
+queue-ready = Ready to import ({ $count })
+# The files a song has, and a file with the key it is in.
+queue-chart = ChordPro
+queue-sheet = Lead sheet
+queue-file-key = { $file } in { $key }
+# What a song still needs.
+queue-needs-chart = Needs its ChordPro
+queue-needs-sheet = Needs its lead sheet
+# { $chart } and { $sheet } are keys.
+queue-needs-one-key = The ChordPro is in { $chart } and the lead sheet in { $sheet }. They have to be in the same key.
+queue-add-chart = Add ChordPro
+queue-add-sheet = Add lead sheet
+queue-replace-file = Replace one
+# Said by a screen reader. { $action } is one of the three above, { $title } is the song.
+queue-file-for = { $action }: { $title }
+# The × beside a song. { $title } is the song (said by a screen reader).
+queue-remove-named = Remove { $title }
+# × was pressed: the button that does it, and the one that does not.
+queue-remove-now = Remove it
+queue-keep = Keep it
+queue-add-heading = Add songs
+queue-add-more = Add more songs
+queue-files = Choose files
+queue-files-text = Choose ChordPro files and lead sheet PDFs, as many as you like. A song from SongSelect needs both, in the same key.
+queue-paste-add = Add
 
 # The key the song goes into a setlist in, before the picker of keys (a colon and the key follow).
 import-setlist-key = Key in the setlist
