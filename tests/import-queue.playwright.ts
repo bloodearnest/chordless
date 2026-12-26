@@ -64,7 +64,7 @@ for (const { width, height } of MOBILE_VIEWPORTS) {
     await page.evaluate(answers, SONGS)
     await page.addInitScript(answers, SONGS)
     await keepSignIn(page)
-    await page.goto('/import-queue')
+    await page.goto('/import-song')
 
     const row = (title: string) => page.getByRole('listitem').filter({ hasText: title })
     await expect(page.getByRole('heading', { name: 'Need something first (3)' })).toBeVisible()

@@ -115,7 +115,9 @@ export async function chartWithLeadSheet(
     return ranged ? { chordproText } : { chordproText, outcome: 'unreadable' }
   }
   // (its notes are only the chart's if it is in the chart's key)
-  const inKey = melody !== null && signatureMatchesKey(melody.measures[0]?.fifths ?? 0, key)
+  const inKey =
+    melody !== null &&
+    signatureMatchesKey((melody.measures[0] as Score['measures'][number]).fifths, key)
   const notes = melody && inKey ? { melody, key } : undefined
   const found = melody && readOfMelody(melody)
   // (with a melody to speak of, the sheet is the song's lead sheet, in whatever key: the key is for the review to say)

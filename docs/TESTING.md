@@ -120,7 +120,7 @@ Mocha (`describe`/`it`, from `window`) with `expect` from `@open-wc/testing`, ru
 Chromium by Web Test Runner (`web-test-runner.config.js`). The code under test is the
 app's own modules, imported directly: there's no build step to test around.
 
-- **Components** render with `fixture(html\`<song-import></song-import>\`)` and are
+- **Components** render with `fixture(html\`<import-queue></import-queue>\`)` and are
   driven through their shadow DOM and events. Component tests also check accessibility
   with axe: `await expect(el).to.be.accessible(A11Y)` (`A11Y` is in `test-helpers.ts`).
   The colour checks only see the light theme.

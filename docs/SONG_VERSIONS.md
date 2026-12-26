@@ -83,14 +83,14 @@ one the setlist has now.
 
 ## Import (built)
 
-A SongSelect chart that comes with its lead sheet makes two versions, and nothing is asked (`attachLeadSheet`, `src/js/derived-rows.ts`;
-`importLeadSheet`, `src/js/lead-sheet-import.ts`). The page says whether the two agree, and that the song has two versions where it lists both.
+A song waits, and is looked at, before it is saved: IMPORT_WIZARD.md. A SongSelect chart with its lead sheet makes two versions (`attachLeadSheet`, `src/js/derived-rows.ts`; `importLeadSheet`, `src/js/lead-sheet-import.ts`). Where the two agree nothing is asked; where they do
+not, which is to be the default, with the lead sheet chosen.
 
 | the song | what the import does |
 |---|---|
 | the two agree, and the chart is SongSelect's and unedited | **the song's row becomes the lead sheet version** and stays the default, so setlists that play the song play it; the chart goes to a new row, a variant of it |
 | they differ, or are in two keys | the lead sheet version is a new row, a variant of the chart, and **becomes the default** if the chart was. The chart keeps its row, so setlists that play it go on playing it |
-| the chart was typed or edited by a person | the chart stays the default, and the lead sheet version is a new row, a variant of it. The import page has a button to make the lead sheet the default instead |
+| the chart was typed or edited by a person | the chart stays the default, and the lead sheet version is a new row, a variant of it. The step that shows the song asks which is to be the default, where they differ |
 | it has a lead sheet version already | that version is made again in place, whatever the two now are to each other: which one is the default never changes. An edit of it is kept |
 | one row has both, from before this, and the same lead sheet comes again | nothing. With another lead sheet it is made two, as above |
 
@@ -103,7 +103,7 @@ A SongSelect chart that comes with its lead sheet makes two versions, and nothin
 
 ### Songs with no lead sheet (built)
 
-A person may import only a song's chart. To find those songs and complete them:
+A SongSelect song now needs its lead sheet to be imported, but songs from before that, and anybody's own, may have none. To find those songs and complete them:
 
 - The library has a toggle over its list, **"No lead sheet (N)"**, shown to an **admin of a church** where that church's library has any (`/songs?no-lead-sheet`, `lacksLeadSheet` in
   `src/js/song-choice.ts`). A song is one of them when none of its versions was made from a lead sheet, or has notation. A song shared by
@@ -125,8 +125,8 @@ A song is found by its CCLI number, then by its title. `compareCharts` says how 
 | the same words, other chords | asked, with "as a variant" suggested |
 | other words | asked, with nothing suggested |
 
-Asking shows the two side by side (`<chart-diff>`), with who added each and when, and four choices (`src/components/import-duplicates.ts`): the new chart becomes **the original**, with the library's kept as a version; it is kept as
-**a variant** of the library's; it **updates** the library's (`replaceSong`); or it is not imported. With the first two, setlists go on with the chart they had. A chart a person made has no CCLI number, so SongSelect's chart of it is found by title.
+Asking shows the two side by side (`<chart-diff>`), with who added each and when, and three choices (`src/components/import-steps.ts`): **keep both**, the library's as the default or the new one (the other is then a variant of it); **replace yours** (`replaceSong`); or
+do not import it. With the first, setlists go on with the chart they had. A chart a person made has no CCLI number, so SongSelect's chart of it is found by title.
 
 ## The versions list, and merging (built)
 

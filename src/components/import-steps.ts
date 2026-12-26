@@ -53,7 +53,7 @@ type Known = 'both' | 'update' | 'skip'
 /** What the song is looked at as */
 type Tab = 'sheet' | 'music' | 'chart'
 
-const LIST = '/import-queue'
+const LIST = '/import-song'
 
 /** In place of a setlist's id: one that is made for the song */
 const NEW = 'new'

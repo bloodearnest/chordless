@@ -1,13 +1,14 @@
 /** Reading a song that has arrived to be imported (read-import.ts), which writes nothing, and saving it (save-import.ts) */
 import { expect } from '@open-wc/testing'
 import { ChordlessDB } from '../src/js/db.ts'
-import { chartTextOf, type IncomingSong, readSong } from '../src/js/read-import.ts'
+import { readSong } from '../src/js/read-import.ts'
 import { saveDuplicate, saveNew } from '../src/js/save-import.ts'
+import type { Score } from '../src/js/score.ts'
 import { LEAD_SHEET_SOURCE, SONGSELECT } from '../src/js/song-source.ts'
 import { createSong } from '../src/js/song-utils.ts'
 import { must } from './must.ts'
 import { bar, melodyOf, note } from './score-build.ts'
-import { chart, staging } from './song-import-helpers.ts'
+import { chart, whileScoresCannotBeSaved } from './song-import-helpers.ts'
 import { deleteDatabase } from './test-helpers.ts'
 
 const { describe, it, beforeEach, afterEach } = window
@@ -36,21 +37,20 @@ describe('reading an import, then saving it', () => {
     await deleteDatabase(db.dbName)
   })
 
-  const stage = (pdf: ArrayBuffer) => staging({ read: async () => sheet })(undefined, pdf, '')
-  const read = (song: IncomingSong) => readSong(song, db, stage)
+  const read = (song: { chordproText: string; score?: Score; source?: string }) =>
+    readSong({ title: '', ccliNumber: null, source: 'file', score: null, ...song }, db)
 
   it('writes nothing to the library until it is saved', async () => {
     const song = {
       chordproText: chart('New Song'),
-      leadSheet: new ArrayBuffer(8),
+      score: sheet,
       source: SONGSELECT,
     }
     const found = await read(song)
     expect(writes).to.deep.equal([])
     expect(await db.getAllSongs()).to.deep.equal([])
-    expect(found).to.include({ title: 'New Song', origin: SONGSELECT, outcome: 'read' })
+    expect(found).to.include({ title: 'New Song', origin: SONGSELECT })
     expect(found.existing).to.equal(undefined)
-    expect(found.stageId).to.match(/^stage-/)
 
     const saved = must(await saveNew(db, found, 'Jo'))
     expect(writes).to.not.deep.equal([])
@@ -84,7 +84,7 @@ describe('reading an import, then saving it', () => {
       { importSource: LEAD_SHEET_SOURCE },
       db
     )
-    const found = await read({ chordproText: chart('Only a sheet'), leadSheet: new ArrayBuffer(8) })
+    const found = await read({ chordproText: chart('Only a sheet'), score: sheet })
     const { song, chart: mine, text: existingText, comparison } = must(found.existing)
     writes.length = 0
     const saved = await saveDuplicate(
@@ -105,7 +105,68 @@ describe('reading an import, then saving it', () => {
     expect(writes).to.deep.equal([])
   })
 
-  it('has no chart for a song that came with none', () => {
-    expect(chartTextOf({ name: 'empty.cho' })).to.equal('')
+  /** Update the library's song with another chart, as a person chose */
+  const update = async (found: Awaited<ReturnType<typeof read>>) => {
+    const { song, chart: mine, text: existingText, comparison } = must(found.existing)
+    const { chordproText, sheet: sheetScore, notes } = found
+    const item = { song, chart: mine, chordproText, existingText, comparison, sheetScore, notes }
+    return saveDuplicate(db, item, 'update')
+  }
+
+  it('gives a song that has only its lead sheet’s version the chart, as a version of its own', async () => {
+    const options = { importSource: LEAD_SHEET_SOURCE }
+    const only = await createSong(chart('Sheet alone', '[C]From the sheet'), options, db)
+    const saved = await update(await read({ chordproText: chart('Sheet alone') }))
+    expect(saved.song.uuid).to.equal(only.uuid)
+    expect(saved.chart.uuid).to.not.equal(only.uuid)
+    expect(saved.chart.variantLabel).to.equal('Original')
+    const kept = must(await db.getChordPro(must(await db.getSong(only.uuid)).chordproFileId))
+    expect(kept.content, 'what the lead sheet made is not written over').to.contain(
+      'From the sheet'
+    )
+  })
+
+  it('forgets what the detector found of a chart that is replaced', async () => {
+    const { uuid } = await createSong(chart('Detected'), {}, db)
+    const detected = (words: string) => read({ chordproText: chart('Detected', words) })
+    const found = { detector: 1 }
+    await db.updateSong(uuid, song => {
+      song.detection = found
+    })
+    await update(await detected('[C]Quite other words'))
+    expect(must(await db.getSong(uuid)).detection).to.equal(null)
+  })
+
+  it('keeps the melody of a sheet with nothing sung with the song, and makes no version of it', async () => {
+    const quiet = melodyOf('T', [bar([note('C', 4, { cue: true })])])
+    const ranged = '{title: Quiet}\n{key: C}\n{x_chordless_range: D4-E5}\n\n[C]Hello'
+    const saved = must(
+      await saveNew(db, await read({ chordproText: ranged, score: quiet }), undefined)
+    )
+    expect(saved.sheet).to.equal(undefined)
+    expect(saved.melodySaved).to.equal(true)
+    expect(Boolean(await db.getScore(saved.song.uuid))).to.equal(true)
+
+    // (and says so when it could not be)
+    await whileScoresCannotBeSaved(async () => {
+      const other = await read({ chordproText: ranged.replace('Quiet', 'Loud'), score: quiet })
+      expect(must(await saveNew(db, other, undefined)).melodySaved).to.equal(false)
+    })
+  })
+
+  it('goes by what is known of a song where its chart does not say, and compares with nothing where the library’s is not here', async () => {
+    const found = await readSong(
+      { chordproText: '[C]Hello', title: 'Told', ccliNumber: '12', source: 'file', score: null },
+      db
+    )
+    expect(found).to.include({ title: 'Told', ccliNumber: '12' })
+    await createSong(chart('Elsewhere'), {}, db)
+    const { getChordPro } = db
+    db.getChordPro = async () => undefined
+    try {
+      expect((await read({ chordproText: chart('Elsewhere') })).existing?.text).to.equal('')
+    } finally {
+      db.getChordPro = getChordPro
+    }
   })
 })

@@ -54,11 +54,12 @@ export async function previewImport(
   const read = await readSong(
     {
       chordproText: chordpro,
-      metadata: { title: song.title, ccliNumber: song.ccli, pickedKey: song.pickedKey },
+      title: song.title,
+      ccliNumber: song.ccli,
       // (a chart with CCLI's wording in it that is not SongSelect's is somebody's own arrangement: they said so. As a file it would be
       // taken for SongSelect's again, `originOfChart`)
       source: song.songSelect ? SONGSELECT : hasCcliBumph(chordpro) ? 'manual' : 'file',
-      ...(score && { score }),
+      score,
     },
     db
   )

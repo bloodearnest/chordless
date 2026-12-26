@@ -280,7 +280,7 @@ describe('import-steps', () => {
       expect($('.next').textContent).to.contain('Remove from the list')
       await press('.next')
       await waitUntil(() => visited.length)
-      expect(visited).to.deep.equal(['/import-queue'])
+      expect(visited).to.deep.equal(['/import-song'])
       expect(removed).to.have.length(1)
       expect(await songs()).to.have.length(1)
     })
@@ -588,7 +588,7 @@ describe('import-steps', () => {
   it('says when a song cannot be opened, or still needs something', async () => {
     const unready = await steps(waiting('Unready', { musicxml: null }, { sheet: null }))
     expect(unready.element._failed).to.contain('still needs something')
-    expect(unready.$('a').getAttribute('href')).to.equal('/import-queue')
+    expect(unready.$('a').getAttribute('href')).to.equal('/import-song')
     const element = document.createElement('import-steps') as ImportSteps
     element.api = {
       get: async () => {

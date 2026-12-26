@@ -62,7 +62,7 @@ for (const { width, height } of MOBILE_VIEWPORTS) {
     await page.evaluate(answers, WHOLE)
     await page.addInitScript(answers, WHOLE)
     await keepSignIn(page)
-    await page.goto(`/import-queue/${ID}`)
+    await page.goto(`/import-song/${ID}`)
 
     const steps = page.locator('import-steps')
     const next = steps.locator('footer .next')

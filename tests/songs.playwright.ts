@@ -2,6 +2,7 @@
 import type { Page } from '@playwright/test'
 import { expect, fromDB, openApp, seedSong, test } from './fixtures.ts'
 import { must } from './must.ts'
+import { withWaitingSongs } from './waiting-worker.ts'
 
 test.describe('Song library', () => {
   test('changing the key transposes the chords, each time from the original', async ({ page }) => {
@@ -474,28 +475,28 @@ test.describe('Song import', () => {
     return { name, mimeType, buffer: Buffer.from(content) }
   }
 
-  test('imports several files into the library, skipping ones that are not text', async ({
+  test('imports several files into the library at once, and says which are no songs', async ({
     page,
   }) => {
     await seedSong(page)
+    await withWaitingSongs(page)
     await page.goto('/import-song')
-    const songImport = page.locator('song-import')
-    await songImport.locator('input[type="file"]').setInputFiles([
+    const list = page.locator('import-queue')
+    await list.locator('.files input').setInputFiles([
       chordproFile('First.cho', '{title: First Song}\n\n[C]One'),
       // No title in the chart: named after the file
       chordproFile('Second Song.chordpro', '[D]Two'),
       chordproFile('photo.png', 'not a song', 'image/png'),
     ])
 
-    await expect(page.getByRole('heading', { name: /2 songs/ })).toBeVisible()
-    await expect(songImport.locator('.songs')).toContainText('First Song')
-    await expect(songImport.locator('.songs')).toContainText('Second Song')
-    await expect(songImport).toContainText('Not imported: photo.png: not a text file')
-
-    // (a setlist is for one song: several go to the library)
-    await expect(songImport.getByRole('button', { name: /Create New Setlist/ })).toHaveCount(0)
-    await songImport.getByRole('button', { name: /Save to Library Only/ }).click()
-    await page.waitForURL(/\/songs$/)
+    await expect(page.getByRole('heading', { name: 'Ready to import (2)' })).toBeVisible()
+    await expect(list).toContainText('photo.png: This is not a ChordPro chart or a PDF.')
+    // Nothing is in the library until it is saved
+    expect((await fromDB(page, 'getAllSongs', undefined)).map(s => s.id)).not.toContain(
+      'title-firstsong'
+    )
+    await list.getByRole('button', { name: 'Save them all' }).click()
+    await expect(list).toContainText('2 songs are in your library.')
     const songs = await fromDB(page, 'getAllSongs', undefined)
     expect(songs.map(s => s.id)).toEqual(
       expect.arrayContaining(['title-firstsong', 'title-secondsong'])
@@ -504,24 +505,26 @@ test.describe('Song import', () => {
 
   test('imports pasted ChordPro into an existing setlist', { tag: '@logic' }, async ({ page }) => {
     await seedSong(page, { setlistId: 'paste-test-setlist' })
+    await withWaitingSongs(page)
     await page.goto('/import-song')
-    const songImport = page.locator('song-import')
-    await songImport.getByLabel('Paste ChordPro').fill('{title: Pasted Song}\n\n[E]Pasted')
-    await songImport.getByRole('button', { name: 'Import', exact: true }).click()
+    await page.getByLabel('Paste ChordPro').fill('{title: Pasted Song}\n{key: E}\n\n[E]Pasted')
+    await page.getByRole('button', { name: 'Add', exact: true }).click()
+    await page.getByRole('link', { name: 'Pasted Song' }).click()
 
-    await expect(page.getByRole('heading', { name: /Pasted Song/ })).toBeVisible()
-    await songImport.getByRole('button', { name: 'Add', exact: true }).click()
+    await expect(page.getByRole('heading', { name: 'Does Pasted Song look right?' })).toBeVisible()
+    await page.getByRole('button', { name: 'Skip the checks' }).click()
+    await page.getByLabel('In the library and a setlist').check()
+    await page.getByRole('button', { name: 'Save and add' }).click()
     await page.waitForURL(/\/setlist\/paste-test-setlist/)
 
     const setlist = await fromDB(page, 'getSetlist', 'paste-test-setlist')
     expect(setlist.songs.map(s => s.songId)).toEqual(['title-info-test-song', 'title-pastedsong'])
-    const song = await fromDB(page, 'getSong', setlist.songs[1].songUuid)
-    expect(song.importSource).toBe('paste')
   })
 })
 
 test.describe('SongSelect bookmarklet help on the import page', () => {
   const open = async (page: Page) => {
+    await withWaitingSongs(page)
     await page.goto('/import-song')
     await page.getByText('Import from SongSelect (CCLI) with a bookmarklet').click()
   }

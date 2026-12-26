@@ -3,25 +3,25 @@ import { createRef, type Ref, ref } from 'lit/directives/ref.js'
 import type { Space } from '../js/data-types.ts'
 import { type ChordlessDB, openSpace } from '../js/db.ts'
 import { importTargetOf } from '../js/default-space.ts'
-import { songOfChart } from '../js/email-setlist.ts'
+import { type ChartInfo, parseChartText, songOfChart } from '../js/email-setlist.ts'
 import { isAuthenticated } from '../js/google-auth.ts'
 import { matchLibrary } from '../js/import-plan.ts'
 import { libraryForMatching } from '../js/import-setlist.ts'
-import { IncomingSongsEvent, takeIncoming } from '../js/incoming-songs.ts'
-import { songDetailsToChordpro } from '../js/lyrics-chordpro.ts'
+import { IncomingSongsEvent, keepIncoming, takeIncoming } from '../js/incoming-songs.ts'
+import { type SongDetails, songDetailsToChordpro } from '../js/lyrics-chordpro.ts'
 import { getSignedInUser } from '../js/people.ts'
-import type { IncomingSong } from '../js/read-import.ts'
 import { rich } from '../js/rich-text.ts'
 import { saveReady } from '../js/save-ready.ts'
 import type { Look } from '../js/save-waiting.ts'
 import { type SongFileToAdd, songImports } from '../js/song-imports.ts'
 import { songSelectLink } from '../js/songselect-link.ts'
 import { ensureDefaultSpace, isOneOfMine, listSpaces } from '../js/space.ts'
-import { keepOnServer, stagePdf } from '../js/stage-pdf.ts'
+import { keepOnServer, NoStagingError, stagePdf } from '../js/stage-pdf.ts'
 import { t } from '../js/text.ts'
 import { toast } from '../js/toast.ts'
 import { errorMessage, failedWith } from '../js/utils/errors.ts'
-import { type Need, needOf, type WaitingSong } from '../js/waiting-song.ts'
+import { WaitingImportsEvent, waitingImports } from '../js/waiting-imports.ts'
+import { type Need, needOf, type SongPart, type WaitingSong } from '../js/waiting-song.ts'
 import { TeamError } from '../js/worker-call.ts'
 import { workerConnection } from '../js/worker-connection.ts'
 import type { MatchedChart } from './chart-match.ts'
@@ -40,6 +40,23 @@ const isPdf = (file: File) => file.type === 'application/pdf' || /\.pdf$/i.test(
 
 /** What a file plainly is, where that is not a song (ChordPro has no registered type, so it is known only by what it is not) */
 const NOT_A_SONG = /^(image|audio|video|font)\/|^application\/(zip|json)/
+
+/** A song as the bookmarklet sends it (songselect-bookmarklet.ts) */
+interface SongSelectSong {
+  chordproText?: string
+  /** SongSelect's details for a song it has no ChordPro for: its lyrics are made into a minimal chart (lyrics-chordpro.ts) */
+  songDetails?: SongDetails
+  metadata?: {
+    title?: string
+    ccliNumber?: string | null
+    /** The key picked on SongSelect's page, to start from for a setlist: the chart is in the song's own. Null for none */
+    pickedKey?: string | null
+    /** The files SongSelect does not have for the song */
+    lacks?: SongPart[]
+  }
+  /** The song's lead sheet (a PDF), in the chart's key */
+  leadSheet?: ArrayBuffer
+}
 
 /** A file that was not taken, and why */
 interface Refused {
@@ -80,6 +97,7 @@ export class ImportQueue extends LitElement {
     _spaceId: { state: true },
     _oldBookmark: { state: true },
     _charts: { state: true },
+    _emails: { state: true },
   }
 
   /** Those waiting, newest first: null until they are known */
@@ -106,6 +124,8 @@ export class ImportQueue extends LitElement {
   declare _oldBookmark: boolean
   /** The PDF charts that came, which are not kept: each with the song it may be */
   declare _charts: MatchedChart[]
+  /** How many setlists from email wait to be made */
+  declare _emails: number
   _db: ChordlessDB | null = null
 
   /** The Worker's calls, and whether the person is signed in (a test gives its own) */
@@ -333,6 +353,7 @@ export class ImportQueue extends LitElement {
     this._spaceId = ''
     this._oldBookmark = false
     this._charts = []
+    this._emails = waitingImports.waiting.length
   }
 
   override connectedCallback(): void {
@@ -340,6 +361,7 @@ export class ImportQueue extends LitElement {
     window.addEventListener('online', this.#onNetwork)
     window.addEventListener('offline', this.#onNetwork)
     window.addEventListener('message', this.#onMessage)
+    window.addEventListener(WaitingImportsEvent.type, this.#onEmails)
     window.addEventListener(IncomingSongsEvent.type, this.#onIncoming)
     document.addEventListener('visibilitychange', this.#onVisible)
     this._online = navigator.onLine
@@ -353,8 +375,13 @@ export class ImportQueue extends LitElement {
     window.removeEventListener('online', this.#onNetwork)
     window.removeEventListener('offline', this.#onNetwork)
     window.removeEventListener('message', this.#onMessage)
+    window.removeEventListener(WaitingImportsEvent.type, this.#onEmails)
     window.removeEventListener(IncomingSongsEvent.type, this.#onIncoming)
     document.removeEventListener('visibilitychange', this.#onVisible)
+  }
+
+  #onEmails = (event: WaitingImportsEvent): void => {
+    this._emails = event.waiting.length
   }
 
   #onNetwork = (): void => {
@@ -428,15 +455,17 @@ export class ImportQueue extends LitElement {
   }
 
   #onIncoming = (): void => {
-    void takeIncoming().then(incoming => {
+    void takeIncoming().then(async incoming => {
       if (!incoming) return
+      // (it is there still when the person comes back from signing in)
+      if (!(await this.signedIn())) return keepIncoming(incoming)
       if (incoming.files.length) void this.addFiles(incoming.files)
       if (incoming.text.trim()) void this.addText(incoming.text, t('import-name-shared'))
     })
   }
 
   /** A song from the bookmarklet: its chart, then its lead sheet, put in the same song */
-  async addFromSongSelect(song: IncomingSong): Promise<void> {
+  async addFromSongSelect(song: SongSelectSong): Promise<void> {
     const { title, ccliNumber, pickedKey, lacks } = song.metadata ?? {}
     // (a bookmark keeps the code it was made with: one that does not say which key was picked asked for the chart in it)
     this._oldBookmark = pickedKey === undefined
@@ -529,13 +558,22 @@ export class ImportQueue extends LitElement {
     this._adding = done + 1 < total ? { done: done + 1, total } : null
   }
 
+  /** What a PDF chart says of itself: read by the Worker, or from its file's name for a library that is on this device alone */
+  async #readChart(space: Space | undefined, pdf: ArrayBuffer, name: string): Promise<ChartInfo> {
+    try {
+      return (await this.stage(space, pdf, name, workerConnection())).chart
+    } catch (error) {
+      if (error instanceof NoStagingError) return parseChartText('', name)
+      throw error
+    }
+  }
+
   /** Find the library's song for a PDF chart: whether it could be read and looked for */
   async #matchChart(name: string, pdf: ArrayBuffer): Promise<boolean> {
     try {
       this._db = await this.#target()
       const space = this._spaces.find(({ id }) => id === this._spaceId)
-      const { chart } = await this.stage(space, pdf, name, workerConnection())
-      const song = songOfChart(chart)
+      const song = songOfChart(await this.#readChart(space, pdf, name))
       const match = matchLibrary(song, await libraryForMatching(this._db))
       this._charts = [...this._charts, { song, match }]
       return true
@@ -756,7 +794,7 @@ export class ImportQueue extends LitElement {
     ].filter(Boolean)
     return html`<li data-id=${song.id}>
       <div class="head">
-        ${need ? html`<span class="title">${song.title}</span>` : html`<a class="title" href="/import-queue/${song.id}">${song.title}</a>`}
+        ${need ? html`<span class="title">${song.title}</span>` : html`<a class="title" href="/import-song/${song.id}">${song.title}</a>`}
         <button
           class="remove"
           aria-label=${t('queue-remove-named', { title: song.title })}
@@ -845,6 +883,10 @@ export class ImportQueue extends LitElement {
           <button class="btn paste" @click=${this.#pasted}>${t('queue-paste-add')}</button>
         </div>
       </div>
+      <p class="email">
+        <a href="/import-setlist">${t('import-email')}</a>
+        <span class="quiet">${this._emails ? t('import-email-waiting', { count: this._emails }) : t('import-email-text')}</span>
+      </p>
       <details class="songselect">
         <summary>${t('import-songselect')}</summary>
         <songselect-help></songselect-help>

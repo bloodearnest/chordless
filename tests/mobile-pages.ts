@@ -19,7 +19,6 @@ export const MOBILE_PAGES: Record<string, string | { exempt: string }> = {
   account: '/account',
   churches: '/account/churches',
   'import-song': '/import-song',
-  'import-queue': '/import-queue',
   'import-setlist': '/import-setlist',
   about: '/about',
   device: '/device',

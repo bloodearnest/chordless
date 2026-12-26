@@ -124,8 +124,7 @@ Email apps do not share an email to a web app, so Share To is not a way in for a
 WhatsApp cannot share text messages, or a selection of messages, to another app, so a whole setlist
 cannot come that way. A downloaded PDF can: Share on it, then Chordless (the manifest's
 `share_target` accepts `application/pdf`; Chromium only, so Android and installed Windows). The
-service worker keeps it for `/import-song` (`shared-incoming.ts`), which reads it with `pdf-text.ts`
-and `parseChartText`, and matches it as an emailed chart is (`matchLibrary`). A song found goes into
-the usual import choices (sing it, or add it to a setlist); one not found links to SongSelect, and
+service worker keeps it for `/import-song` (`shared-incoming.ts`), which sends it to the Worker. One that is a lead sheet waits to be imported. Any other is a chart: its title, key and CCLI number are
+read (`parseChartText`) and matched as an emailed chart's are (`matchLibrary`). A song found can be opened, or added to a setlist in the chart's key (`<chart-match>`); one not found links to SongSelect, and
 close titles are offered. The PDF is never imported. The PDF reader (`assets/pdfjs-*.js`, 1.6 MB)
 is not precached but deferred: it is fetched and kept shortly after the app loads (docs/BUILD.md), so it works offline; before that it is fetched the first time it is needed.
