@@ -7,7 +7,7 @@ Status: **the fallback is built** (editing the whole chart as text: slice 1 of t
 
 Two questions, answered separately: **how** a person edits (the editor), and **where the edit is kept** (the scope).
 
-## Decided 2026-12-26: edit the lead sheet, and the chart follows; or edit the text (not built)
+## Decided 2026-12-26: edit the lead sheet, and the chart follows; or edit the text (the text is built)
 
 **What it is for**, from the owner, most usual first: **new chords** for a song (a reharmonisation); **a mistake** in the words or chords, which is
 rare; and **another language** for a section, which is a thing of its own (SONG_LANGUAGES.md).
@@ -115,7 +115,7 @@ adding it is the first piece of work.
   inverse of the transposition, the capo and the pitch).
 - **Raw metadata is identity.** A change to `{ccli}` or `{title}` changes the song's id (`ccli-…` or `title-…`, shared by
   its variants); a change to `{key}` breaks the transposition of every setlist entry. The whole-file editor says so before
-  saving and, for the id, leaves the change to an admin.
+  saving. (As built, a change of the id is refused, whoever makes it.)
 - **A renamed section** can lose its hidden or collapsed state and move annotations anchored by name. Annotations find their
   place again (`annotations/anchor.ts`); the keying of section state is to be checked when the editor is built.
 - **A chart with a lead sheet.** An edit can make a section disagree with its sheet. The detector runs again on each save
