@@ -12,9 +12,11 @@ import {
   deleteVariant,
   linkSong,
   makeDefault,
+  numbersOf,
   type OwnDetails,
   ownDetails,
   renameVariant,
+  reportAs,
   setlistsUsing,
   variantsOf,
 } from '../js/song-versions.ts'
@@ -23,7 +25,14 @@ import { mayChangeSong, mayDeleteSong } from '../js/team-roles.ts'
 import { t } from '../js/text.ts'
 import { toast } from '../js/toast.ts'
 import { errorMessage } from '../js/utils/errors.ts'
-import { type Badge, badgeOf, describeUse, nameOf, viewsOf } from '../js/version-views.ts'
+import {
+  type Badge,
+  badgeOf,
+  describeNumber,
+  describeUse,
+  nameOf,
+  viewsOf,
+} from '../js/version-views.ts'
 import { buttonStyles } from './shared-styles.ts'
 
 /** A version, with the date it was last used (see describeUse) */
@@ -81,6 +90,7 @@ export class SongVersions extends LitElement {
     _mergeFrom: { state: true },
     _mayDeleteSong: { state: true },
     _own: { state: true },
+    _mayChange: { state: true },
   }
 
   declare songId: string
@@ -102,6 +112,8 @@ export class SongVersions extends LitElement {
   declare _mayDeleteSong: boolean
   /** The CCLI number and the arranger each version has of its own, by uuid */
   declare _own: ReadonlyMap<string, OwnDetails>
+  /** Whether this person may change the song */
+  declare _mayChange: boolean
 
   static override styles = [
     buttonStyles,
@@ -221,6 +233,7 @@ export class SongVersions extends LitElement {
     this._mergeFrom = ''
     this._mayDeleteSong = true
     this._own = new Map()
+    this._mayChange = false
   }
 
   override willUpdate(changed: Map<string, unknown>): void {
@@ -244,8 +257,9 @@ export class SongVersions extends LitElement {
       const every = await db.getSongVariants(this.songId, { includeDeleted: true })
       const role = (await getSpaceById(db.spaceId))?.team?.role ?? null
       this._mayDeleteSong = mayDeleteSong(role)
+      this._mayChange = mayChangeSong(role)
       // (before the versions, which are drawn with it)
-      this._own = await ownDetails(db, variants, mayChangeSong(role))
+      this._own = await ownDetails(db, variants, this._mayChange)
       this._variants = variants.map(variant => ({
         ...variant,
         lastUsed: lastUsedIn(usageOfVersion(variant.uuid, usage, every)),
@@ -338,12 +352,31 @@ export class SongVersions extends LitElement {
 
   /** Its CCLI number and who arranged it: what tells two of a hymn apart */
   _renderOwn({ uuid }: Version) {
-    const { ccliNumber, arranger } = this._own.get(uuid) as OwnDetails
+    const { ccliNumber, arranger, saysNumber } = this._own.get(uuid) as OwnDetails
     const words = [
       ccliNumber && t('versions-ccli', { number: ccliNumber }),
       arranger && t('versions-arranger', { name: arranger }),
     ].filter(Boolean)
-    return words.length ? html`<div class="origin own">${words.join(' · ')}</div>` : nothing
+    const numbers = numbersOf(this._own)
+    return html`
+      ${words.length ? html`<div class="origin own">${words.join(' · ')}</div>` : nothing}
+      ${
+        this._mayChange && !saysNumber && numbers.length > 1
+          ? html`<label class="report">
+              ${t('versions-report')}
+              <select
+                @change=${(event: Event) => {
+                  const { value } = event.target as HTMLSelectElement
+                  void this._change('toast-version-report-failed', db => reportAs(db, uuid, value))
+                }}
+              >
+                ${ccliNumber ? nothing : html`<option value="" selected disabled></option>`}
+                ${numbers.map(number => html`<option value=${number.ccliNumber} ?selected=${number.ccliNumber === ccliNumber}>${describeNumber(number)}</option>`)}
+              </select>
+            </label>`
+          : nothing
+      }
+    `
   }
 
   _renderVariant(variant: Version) {

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import type { SongRecord } from '../src/js/data-types.ts'
-import { badgeOf, describeUse, nameOf, viewsOf } from '../src/js/version-views.ts'
+import { badgeOf, describeNumber, describeUse, nameOf, viewsOf } from '../src/js/version-views.ts'
 
 const song = (over: Partial<SongRecord> = {}): SongRecord =>
   ({
@@ -117,4 +117,9 @@ describe('describeUse', () => {
     assert.equal(describeUse(null, now), 'Not used yet')
     assert.equal(describeUse(undefined, now), '')
   })
+})
+
+it('says a CCLI number with who arranged it, where that is known', () => {
+  assert.equal(describeNumber({ ccliNumber: '111', arranger: 'A' }), 'CCLI 111, arr. A')
+  assert.equal(describeNumber({ ccliNumber: '111', arranger: null }), 'CCLI 111')
 })

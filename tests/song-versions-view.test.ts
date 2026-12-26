@@ -146,6 +146,21 @@ describe('song-versions', () => {
     expect((await db.getSong('one'))?.ccliNumber).to.equal('1')
     expect((await db.getSong('two'))?.ccliNumber).to.equal('2')
     expect((await db.getSong('own'))?.ccliNumber).to.equal(null)
+
+    // (the one with none of its own can be reported as either, by whoever may change the song)
+    const select = () => $(el, '.report select') as HTMLSelectElement
+    expect(all(el, '.report')).to.have.length(1)
+    expect([...select().options].map(({ text }) => text)).to.deep.equal([
+      '',
+      'CCLI 1, arr. A',
+      'CCLI 2, arr. B',
+    ])
+    expect(select().value, 'it is reported as none yet').to.equal('')
+    select().value = '2'
+    select().dispatchEvent(new Event('change'))
+    await waitUntil(async () => (await db.getSong('own'))?.ccliNumber === '2', 'It was not changed')
+    await waitUntil(() => all(el, '.own').length === 3, 'It does not say its number')
+    expect(select().value).to.equal('2')
   })
 
   it('opens another version than the one open, where one can be opened', async () => {

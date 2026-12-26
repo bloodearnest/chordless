@@ -16,7 +16,7 @@ import { readMusicXml } from './score-musicxml-read.ts'
 import { type FormDocument, formDocument, isCurrent } from './song-form-document.ts'
 import { SONGSELECT } from './song-source.ts'
 import { formOf, partsOf, songStructures, withEdited } from './song-structures.ts'
-import { makeDefault } from './song-versions.ts'
+import { makeDefault, reportAs } from './song-versions.ts'
 import { getSpaceById } from './space.ts'
 import { noteLicence } from './space-licence.ts'
 import { t } from './text.ts'
@@ -29,6 +29,8 @@ export interface ImportChoices {
   known: Exclude<DuplicateChoice, 'use-existing'> | null
   /** What to call the one of two that are both kept that is not the default: the new one, or the library's. Null for the usual name */
   name: string | null
+  /** The CCLI number a new variant with none of its own is reported as, where the song has more than one. Null for the song's */
+  reportedAs: string | null
   /** The version that is to be the default, where the two differ */
   byDefault: VersionName | null
   /** The order the song is sung in, as the parts of the previewed version's form: null to leave it as it was worked out */
@@ -76,6 +78,7 @@ export function lookAt(preview: ImportPreview): Look | null {
 export const nothingAsked = (preview: ImportPreview): ImportChoices => ({
   known: preview.read.existing && !isSameSong(preview) ? 'update' : null,
   name: null,
+  reportedAs: null,
   byDefault: null,
   structure: null,
 })
@@ -176,7 +179,7 @@ interface SavedWaiting {
 async function saveIn(
   db: ChordlessDB,
   preview: ImportPreview,
-  { known, name: called, byDefault, structure }: ImportChoices,
+  { known, name: called, reportedAs, byDefault, structure }: ImportChoices,
   importUser: string | undefined
 ): Promise<SavedWaiting> {
   const { read, chart, sheet } = preview
@@ -202,6 +205,7 @@ async function saveIn(
       : await saveNew(db, read, importUser)
   /* v8 ignore next -- the steps give an answer for every song that has to be asked about */
   if (!saved) throw new Error('What to do with the chart the library has was not chosen')
+  if (reportedAs) await reportAs(db, saved.chart.uuid, reportedAs)
   // (as they are now: where the two agree the chart's own row has become its lead sheet's version, and the chart has a new one)
   const versions: Partial<Record<VersionName, SongRecord>> = await pairOf(db, sheetVersionOf(saved))
   // (a lead sheet's version has the CCLI number of the chart it came with, which may have been replaced by another)
