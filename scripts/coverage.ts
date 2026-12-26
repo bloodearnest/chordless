@@ -118,8 +118,10 @@ function mergeReports(reports: Map<string, FileCoverage>[]) {
       for (const [line, count] of file.branches) {
         const have = into.branches.get(line)
         if (have) {
+          // (the two list different blocks of one line: where either took all that it lists, all were taken)
+          const all = have.hit === have.total || count.hit === count.total
           have.total = Math.max(have.total, count.total)
-          have.hit = Math.max(have.hit, count.hit)
+          have.hit = all ? have.total : Math.max(have.hit, count.hit)
         } else if (!alone(file, into, line)) into.branches.set(line, count)
       }
       // Functions are named and placed differently by Node and by V8, so two reports of one file

@@ -71,7 +71,7 @@ export class ImportQueue extends LitElement {
   declare _removing: string | null
 
   /** The Worker's calls, and whether the person is signed in (a test gives its own) */
-  api: typeof songImports = songImports
+  api: Pick<typeof songImports, 'list' | 'add' | 'remove'> = songImports
   signedIn: () => Promise<boolean> = isAuthenticated
 
   #paste: Ref<HTMLTextAreaElement> = createRef()
@@ -545,7 +545,7 @@ export class ImportQueue extends LitElement {
     ].filter(Boolean)
     return html`<li data-id=${song.id}>
       <div class="head">
-        <span class="title">${song.title}</span>
+        ${need ? html`<span class="title">${song.title}</span>` : html`<a class="title" href="/import-queue/${song.id}">${song.title}</a>`}
         <button
           class="remove"
           aria-label=${t('queue-remove-named', { title: song.title })}

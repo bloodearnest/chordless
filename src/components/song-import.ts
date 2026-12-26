@@ -44,6 +44,7 @@ import {
   type StagedPdfs,
   stagePdf,
 } from '../js/stage-pdf.ts'
+import { startingKey } from '../js/starting-key.ts'
 import { t } from '../js/text.ts'
 import { toast } from '../js/toast.ts'
 import { formatSetlistDate, toLocalDateString } from '../js/utils/date-utils.ts'
@@ -149,15 +150,6 @@ function itemOf(
   return saved
     ? { ...known, choice: 'use-existing', sourceSet: saved.sourceSet }
     : { ...known, pick: suggested(known) }
-}
-
-/** The key a song goes into a setlist in, until the person says: the one it came with (picked on SongSelect, or a leader's), else its own */
-function startingKey({ song, key }: ImportItem): string | null {
-  const own = song.key
-  if (!own || !key) return own || key || null
-  // (what is no key, or is of the other mode, is not one to move the song to)
-  const isOne = getAvailableKeys(key).length > 0 && key.endsWith('m') === own.endsWith('m')
-  return isOne ? key : own
 }
 
 /** Up to this many songs imported at once are listed; more are folded behind a count of what came of them */
@@ -983,7 +975,7 @@ export class SongImport extends LitElement {
             songId: song.id,
             songUuid: song.uuid,
             // (written down even where it is the song's own, as Add Song does: the library's may change)
-            key: this._setlistKey ?? startingKey(item),
+            key: this._setlistKey ?? startingKey(item.song.key, item.key),
             tempo: null,
             notes: '',
           })
@@ -1312,7 +1304,7 @@ export class SongImport extends LitElement {
     const { song } = item
     // (a song with no key has none to be moved from)
     if (!song.key) return ''
-    const key = this._setlistKey ?? startingKey(item)
+    const key = this._setlistKey ?? startingKey(item.song.key, item.key)
     return html`
       <div class="choice setlist-key">
         <div class="icon">🎼</div>

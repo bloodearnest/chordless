@@ -43,10 +43,21 @@ function queryOf({ name, into, songSelect }: SongFileToAdd): URLSearchParams {
   return query
 }
 
+/** All there is of a waiting song: its ChordPro, and its lead sheet as MusicXML */
+export interface WaitingImport {
+  import: WaitingSong
+  chordpro: string | null
+  musicxml: string | null
+}
+
 export const songImports = {
   /** Those waiting, newest first */
   async list(): Promise<WaitingSong[]> {
     return (await call<{ imports: WaitingSong[] }>({ path: SONGS })).imports
+  },
+  /** One of them, with what is in its files */
+  get(id: string): Promise<WaitingImport> {
+    return call({ path: pathOf(id) })
   },
   /** Add a file: the song it is now part of. It throws with the Worker's reason if it is not taken */
   async add(file: SongFileToAdd): Promise<WaitingSong> {

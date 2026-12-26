@@ -131,12 +131,18 @@ Each is its own branch and pull request.
 | 1 | **Read, then save (built).** What an import reads and works out is a plain module that writes nothing (`src/js/read-import.ts`), and saving is another (`src/js/save-import.ts`). The page looks as it does, and still saves a song as soon as it is read | the page's tests pass, and reading writes nothing |
 | 2a | **The queue on the server (built, not used yet).** The table's routes, the files in R2 and the daily sweep (`worker/src/song-imports.ts`) | the files of a song find each other, from two devices at once, and nobody else sees them |
 | 2b | **The queue in the app (the list is built, and not linked to).** `/import-queue` (`src/components/import-queue.ts`): the list, what each song needs (`needOf`, `src/js/waiting-song.ts`) and every way in. It takes the place of `/import-song`, with the privacy page, **when slice 3 is ready** (the owner, 2026-12-25): alone it is one more press with nothing to look at | a song sent from one device is listed on another, and a closed tab loses nothing |
-| 3 | **Check, structure, save.** Steps 3 to 5 | a new song goes through them on a 320px screen |
-| 4 | **What came, and what you have.** Steps 1 and 2, and the rule for SongSelect songs. The bookmarklet says which files SongSelect does not have | a SongSelect song without its lead sheet waits, and says why |
+| 3 | **What you have, check, structure, save (built, and not linked to).** Steps 2 to 5, at `/import-queue/<id>` (`src/components/import-steps.ts`): what the song will be is worked out by `src/js/preview-import.ts`, with the functions that save it, and saved by `src/js/save-waiting.ts` | a new song goes through them on a 320px screen, and nothing is written before the last |
+| 4 | **What came, and taking the import page's place.** Step 1 (the original key, "This is our own arrangement", a file that says there is no ChordPro); saving every song that is ready at once; a new setlist from the last step; the privacy page and the help. `/import-song` then goes to the queue, and the bookmarklet says which files SongSelect does not have | a SongSelect song without its lead sheet waits, and says why; 140 songs are one press |
 | 5 | **The chord sheet's PDF.** Its reader is measured on the PDFs above, on the owner's computer | a PDF of each kind makes a song |
 | 6 | **Tidying.** "Add lead sheet" goes through the same steps, and the staging under a library is taken away | one way to read a PDF |
 
 Songs already in the library are not affected: "Add lead sheet" completes one with none (SONG_VERSIONS.md, "Songs with no lead sheet").
+
+**Saving works out the order a song is sung in** (`library_songs.form`), for both its versions. The import page of today does not: until slice 4, a song imported there has no
+structure until `scripts/backfill-song-forms.ts` is run, and one whose row becomes its lead sheet's version loses the one it had.
+
+Tried on 2026-12-26 with the 137 songs of the export: every one could be previewed (17 ms in the middle, 75 ms at most, on a computer), 3 have a lead sheet that differs from the ChordPro, and 3 an order that may be
+wrong (`ending-mark`).
 
 ## To check while building
 

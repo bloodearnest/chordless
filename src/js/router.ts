@@ -59,6 +59,7 @@ export type Route =
   | { name: 'join'; teamId?: string; code?: string }
   | { name: 'sign-in'; linkId?: string }
   | { name: 'import-setlist'; importId: string }
+  | { name: 'import-queue'; importId: string }
   | { name: 'church'; churchId: string }
   | { name: 'church-activity'; churchId: string }
   | { name: 'space'; spaceId: string }
@@ -126,7 +127,7 @@ const CHURCH_PATH = /^\/account\/church\/([^/]+)$/
 const CHURCH_ACTIVITY_PATH = /^\/account\/church\/([^/]+)\/activity$/
 const SPACE_PATH = /^\/account\/space\/([^/]+)$/
 const SIGN_IN_PATH = /^\/sign-in\/([^/]+)$/
-const IMPORT_SETLIST_PATH = /^\/import-setlist\/([^/]+)$/
+const IMPORT_PATH = /^\/import-(setlist|queue)\/([^/]+)$/
 const SHARE_PATH = /^\/s\/([^/]+)$/
 const SHARE_SONG_PATH = /^\/s\/([^/]+)\/song\/(\d+)$/
 
@@ -239,8 +240,12 @@ export function matchRoute(location: string | { pathname: string; search?: strin
   const signIn = path.match(SIGN_IN_PATH)
   if (signIn) return { name: 'sign-in', linkId: decode(signIn[1]) }
 
-  const imported = path.match(IMPORT_SETLIST_PATH)
-  if (imported) return { name: 'import-setlist', importId: decode(imported[1]) }
+  const imported = path.match(IMPORT_PATH)
+  if (imported)
+    return {
+      name: imported[1] === 'queue' ? 'import-queue' : 'import-setlist',
+      importId: decode(imported[2]),
+    }
 
   const shareSong = path.match(SHARE_SONG_PATH)
   if (shareSong) {
@@ -304,9 +309,10 @@ export function buildUrl(route: Route): string {
     case 'sign-in':
       return route.linkId ? `/sign-in/${encodeURIComponent(route.linkId)}` : '/sign-in'
     case 'import-setlist':
+    case 'import-queue':
       return 'importId' in route
-        ? `/import-setlist/${encodeURIComponent(route.importId)}`
-        : '/import-setlist'
+        ? `/${route.name}/${encodeURIComponent(route.importId)}`
+        : `/${route.name}`
     default: {
       const path = PAGE_PATHS[route.name]
       if (!path) throw new Error(`Unknown route: ${route.name}`)

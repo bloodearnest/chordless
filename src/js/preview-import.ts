@@ -1,0 +1,94 @@
+/**
+ * What a song waiting to be imported will be in the library, worked out before anything is saved (docs/IMPORT_WIZARD.md, "The steps"): its
+ * versions as `derived-rows.ts` makes them, how they differ, and the order each is sung in. Nothing is written here.
+ */
+import type { ParsedChart } from './data-types.ts'
+import type { ChordlessDB } from './db.ts'
+import { deriveFromLeadSheet } from './derived-chart.ts'
+import { sheetText } from './derived-rows.ts'
+import { readOfMelody } from './lead-sheet.ts'
+import { ChordProParser } from './parser.ts'
+import { type ReadSong, readSong } from './read-import.ts'
+import type { Score } from './score.ts'
+import { writeMusicXml } from './score-musicxml.ts'
+import { readMusicXml } from './score-musicxml-read.ts'
+import { type FormDocument, formDocument } from './song-form-document.ts'
+import type { WaitingImport } from './song-imports.ts'
+import { SONGSELECT } from './song-source.ts'
+
+const parser = new ChordProParser()
+
+/** A version of the song as it will be: its text, and the order its sections are sung in */
+export interface PreviewVersion {
+  text: string
+  parsed: ParsedChart
+  form: FormDocument
+}
+
+/** The lead sheet's version, with its music */
+export interface PreviewSheet extends PreviewVersion {
+  score: Score
+  /** The key it is written in */
+  key: string
+}
+
+export interface ImportPreview {
+  /** What was read, for saving it (`save-import.ts`) */
+  read: ReadSong
+  chart: PreviewVersion
+  /** Null for a song with no lead sheet that can be sung from */
+  sheet: PreviewSheet | null
+  /** Whether the two say different things, so that both are listed and one has to be the default */
+  differ: boolean
+  /** The sections they differ in, by name */
+  differing: string[]
+}
+
+/** Work out what a song will be in a library */
+export async function previewImport(
+  { import: song, chordpro, musicxml }: WaitingImport & { chordpro: string },
+  db: ChordlessDB
+): Promise<ImportPreview> {
+  const score = musicxml === null ? null : readMusicXml(musicxml)
+  const read = await readSong(
+    {
+      chordproText: chordpro,
+      metadata: { title: song.title, ccliNumber: song.ccli, pickedKey: song.pickedKey },
+      source: song.songSelect ? SONGSELECT : 'file',
+      ...(score && { score }),
+    },
+    db
+  )
+  const text = read.chordproText
+  const chart = {
+    text,
+    parsed: parser.parse(text),
+    form: await formDocument(text, null),
+  }
+  if (!read.sheet) return { read, chart, sheet: null, differ: false, differing: [] }
+
+  const xml = writeMusicXml(read.sheet)
+  const derived = await deriveFromLeadSheet(read.sheet, xml, text)
+  const made = sheetText(
+    read.title,
+    { musicxml: xml, derived, range: readOfMelody(read.sheet) },
+    text
+  )
+  const { sections = [], sheetSections = [] } = derived.detection ?? {}
+  const differing = [...sections, ...sheetSections]
+    .filter(section => section.differences > 0)
+    .map(section => section.label)
+  return {
+    read,
+    chart,
+    sheet: {
+      text: made,
+      parsed: parser.parse(made),
+      form: await formDocument(made, { score: read.sheet, musicxml: xml }),
+      score: read.sheet,
+      key: derived.sheetKey,
+    },
+    differ: derived.proposal === 'two-rows',
+    differing: [...new Set(differing)],
+  }
+}
