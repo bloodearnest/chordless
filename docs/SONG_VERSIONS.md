@@ -145,6 +145,15 @@ or a new one where another song has that, as a song keeps its id when its number
 After that, the number finds the right one of the two (`findSongsLike`). A chart with no number, or with a third one, is compared with every song of its title,
 and is taken to be of the one whose chart is closest; between two as close, one that has no number is before one that has another.
 
+## What people see (the owner, 2026-12-26)
+
+**A variant has a name only if a person gave it one.** "SongSelect Leadsheet" and "Original" were the names of 305 of the church's 313 variants, and told nobody anything; hymns, with several arrangements each, showed that. Tags beside the name say the rest
+(`renderVariantName`, `src/components/variant-name.ts`): **Default**, **SongSelect®** (or "Based on SongSelect®"), and **Lead sheet** or **ChordPro**.
+
+- **What is stored has not changed.** `Original` is a variant with no name, and so is `SongSelect Leadsheet`, which was stored for one made from a lead sheet until then (`givenName`, `src/js/variant-name.ts`). A search does not look in either.
+- **Where there is only a word or two** (a button, a list to choose from), one with no name is "the default", or else what tells it from the default: who arranged it, its CCLI number, or its kind (`nameOf`, `saidOf`; `namesOf` for the versions of a song). Two of one name say their kind too.
+- **SongSelect® is written, and is not their logo**, nor their lettering or colours: the logo is CCLI's, and we have not asked. The ® is on the tag and the About page's line on trademarks, and nowhere else. The small icon stays on the link to a song's page on SongSelect.
+
 ## The versions list, and merging (built)
 
 In a song's details (`src/components/song-versions.ts`, `src/js/song-versions.ts`): each version with its source, key, who added it and when, and **Make default**, **Rename** and **Delete**.
@@ -250,5 +259,5 @@ Edits make a lead sheet version, by the same rules as above. Chords and words ar
 3. **Past setlists may show the lead sheet's words** after the move, with small differences from what was shown at the time.
 4. **When an edited version is made the default**, the app says how many upcoming setlists still play the import and offers to change them; never
    silently.
-5. **The names people see: "SongSelect ChordPro" and "SongSelect Leadsheet".** An edited version has the name its maker gives it.
+5. ~~The names people see: "SongSelect ChordPro" and "SongSelect Leadsheet".~~ Replaced on 2026-12-26: see "What people see". An edited version has the name its maker gives it.
 6. **People see "variant"**, not "version" (2026-12-25).

@@ -25,15 +25,10 @@ import { mayChangeSong, mayDeleteSong } from '../js/team-roles.ts'
 import { t } from '../js/text.ts'
 import { toast } from '../js/toast.ts'
 import { errorMessage } from '../js/utils/errors.ts'
-import {
-  type Badge,
-  badgeOf,
-  describeNumber,
-  describeUse,
-  nameOf,
-  viewsOf,
-} from '../js/version-views.ts'
+import { givenName } from '../js/variant-name.ts'
+import { describeNumber, describeUse, viewsOf } from '../js/version-views.ts'
 import { buttonStyles } from './shared-styles.ts'
+import { renderVariantName, variantNameStyles } from './variant-name.ts'
 
 /** A version, with the date it was last used (see describeUse) */
 type Version = SongRecord & { lastUsed: string | null }
@@ -117,6 +112,7 @@ export class SongVersions extends LitElement {
 
   static override styles = [
     buttonStyles,
+    variantNameStyles,
     css`
       :host {
         display: block;
@@ -134,21 +130,11 @@ export class SongVersions extends LitElement {
         padding: 0.6rem 0;
         border-bottom: 1px solid var(--border-color);
       }
-      .label {
-        font-weight: 600;
-      }
-      .badge {
-        margin-left: 0.5rem;
-        padding: 0.05rem 0.5rem;
-        border-radius: 1em;
-        background: var(--surface-muted, rgba(127, 127, 127, 0.15));
-        font-size: var(--font-ui-small);
-      }
       .views {
         display: flex;
         flex-wrap: wrap;
         gap: 0.4rem;
-        margin-top: 0.25rem;
+        margin: 0.4rem 0;
         font-size: var(--font-ui-small);
       }
       .why {
@@ -164,13 +150,6 @@ export class SongVersions extends LitElement {
       .view.off {
         border-style: dashed;
         text-decoration: line-through;
-      }
-      .default {
-        margin-left: 0.5rem;
-        padding: 0.05rem 0.5rem;
-        border-radius: 1em;
-        border: 1px solid var(--color-info);
-        font-size: var(--font-ui-small);
       }
       .origin {
         font-size: var(--font-ui-small);
@@ -326,18 +305,7 @@ export class SongVersions extends LitElement {
     )
   }
 
-  _renderBadge(badge: Badge | null) {
-    if (!badge) return nothing
-    const words =
-      badge === 'songselect'
-        ? t('versions-badge-songselect')
-        : badge === 'matches'
-          ? t('versions-badge-matches')
-          : t('versions-badge-based-on')
-    return html`<span class="badge">${words}</span>`
-  }
-
-  /** What the version can be played as: the ChordPro always, the bar grid and the notation where it has a lead sheet */
+  /** What the version can be played as beside its words and chords: the bar grid and the notation, where it has a lead sheet */
   _renderViews(variant: SongRecord) {
     const sheet = viewsOf(this._withSheet.has(variant.uuid)).sheet
     const reason = sheet ? '' : t('versions-view-no-sheet')
@@ -345,7 +313,6 @@ export class SongVersions extends LitElement {
     const view = (words: string) =>
       reason ? offView(words, reason) : html`<span class="view">${words}</span>`
     return html`<div class="views">
-      <span class="view">${t('versions-view-chordpro')}</span>
       ${view(t('versions-view-bars'))} ${view(t('versions-view-notation'))}
     </div>`
   }
@@ -383,16 +350,13 @@ export class SongVersions extends LitElement {
     const several = listVersions(this._variants).listed.length > 1
     const renaming = this._renaming === variant.uuid
     const deleting = this._deleting === variant.uuid
+    const origin = describeOrigin(variant, { tagged: true })
     return html`
       <li>
-        <div>
-          <span class="label">${nameOf(variant, this._variants)}</span>
-          ${variant.isDefault ? html`<span class="default">${t('versions-default')}</span>` : nothing}
-          ${this._renderBadge(badgeOf(variant, this._withSheet.has(variant.uuid), this._variants))}
-        </div>
+        ${renderVariantName(variant, this._variants, { hasSheet: this._withSheet.has(variant.uuid) })}
         ${this._renderViews(variant)}
         <div class="origin">
-          ${variant.key ? t('versions-origin-key', { origin: describeOrigin(variant), key: variant.key }) : describeOrigin(variant)}
+          ${variant.key ? t('versions-origin-key', { origin, key: variant.key }) : origin}
         </div>
         ${this._renderOwn(variant)}
         <div class="origin used">${describeUse(variant.lastUsed)}</div>
@@ -402,7 +366,7 @@ export class SongVersions extends LitElement {
               <form @submit=${(event: Event) => this._saveName(variant, event)}>
                 <label>
                   ${t('versions-variant-name')}
-                  <input name="name" type="text" .value=${variant.variantLabel || ''} />
+                  <input name="name" type="text" .value=${givenName(variant)} />
                 </label>
                 <div class="actions">
                   <button class="btn primary" type="submit">${t('action-save')}</button>
@@ -496,7 +460,7 @@ export class SongVersions extends LitElement {
                       <option value="">${t('versions-merge-choose')}</option>
                       ${this._others.map(
                         song =>
-                          html`<option value=${song.id}>${song.title}${song.ccliNumber ? ` (${song.ccliNumber})` : ''}${song.variantLabel && song.variantLabel !== 'Original' ? ` — ${song.variantLabel}` : ''}</option>`
+                          html`<option value=${song.id}>${song.title}${song.ccliNumber ? ` (${song.ccliNumber})` : ''}${givenName(song) ? ` — ${givenName(song)}` : ''}</option>`
                       )}
                     </select>
                   </label>

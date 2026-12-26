@@ -12,6 +12,7 @@ import {
 import { t } from '../js/text.ts'
 import { toast } from '../js/toast.ts'
 import { errorMessage } from '../js/utils/errors.ts'
+import { givenName } from '../js/variant-name.ts'
 import './chart-diff.ts'
 import { buttonStyles } from './shared-styles.ts'
 
@@ -58,8 +59,8 @@ function differences(data: ClashPageData): Difference[] {
       device: text(device.key),
       other: text(other.key),
     })
-  if (device.variantLabel !== other.variantLabel)
-    rows.push({ field: t('song-clash-field-variant'), device: text(device.variantLabel), other: text(other.variantLabel) }) // biome-ignore format: one line
+  if (givenName(device) !== givenName(other))
+    rows.push({ field: t('song-clash-field-variant'), device: text(givenName(device)), other: text(givenName(other)) }) // biome-ignore format: one line
   if (device.isDefault !== other.isDefault)
     rows.push({ field: t('song-clash-field-default'), device: yesNo(device.isDefault), other: yesNo(other.isDefault) }) // biome-ignore format: one line
   if (device.origin !== other.origin)

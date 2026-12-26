@@ -4,7 +4,7 @@
  * says it is SongSelect's, SongSelect's and in agreement with its lead sheet, or made from SongSelect's. Pure: the list says it.
  */
 import type { SongRecord } from './data-types.ts'
-import { isSongSelects, LEAD_SHEET_SOURCE, SONGSELECT, songSource } from './song-source.ts'
+import { isSongSelects, SONGSELECT, songSource } from './song-source.ts'
 import type { ReportedAs } from './song-versions.ts'
 import { t } from './text.ts'
 import { getWeeksAgo, toLocalDateString } from './utils/date-utils.ts'
@@ -36,6 +36,9 @@ export function describeUse(lastUsed: string | null | undefined, now = new Date(
     : t('version-last-used', { when })
 }
 
+/** What says where a version comes from */
+type Sourced = Pick<SongRecord, 'uuid' | 'variantOf' | 'importSource' | 'detection'>
+
 /** Where a version comes from, as the list says it */
 export type Badge = 'songselect' | 'matches' | 'based-on'
 
@@ -44,7 +47,7 @@ export type Badge = 'songselect' | 'matches' | 'based-on'
  * no difference), or a variant of something that is SongSelect's; none for any other. `all` are the song's versions, to follow a variant to
  * what it was made from.
  */
-export function badgeOf(song: SongRecord, hasScore: boolean, all: SongRecord[]): Badge | null {
+export function badgeOf(song: Sourced, hasScore: boolean, all: Sourced[]): Badge | null {
   if (isSongSelects(song)) {
     return songSource(song.importSource) === SONGSELECT &&
       song.detection &&
@@ -70,17 +73,3 @@ export const describeNumber = ({ ccliNumber, arranger }: ReportedAs): string =>
   arranger
     ? t('versions-report-arranged', { number: ccliNumber, name: arranger })
     : t('versions-report-number', { number: ccliNumber })
-
-type Named = Pick<SongRecord, 'variantLabel' | 'importSource'>
-
-/**
- * What a version is called in the list. A version the person has not named is "Original", which says nothing: a SongSelect one is "SongSelect"
- * unless the song has another made from its lead sheet, and then "SongSelect ChordPro". A name the person gave is kept.
- */
-export function nameOf(song: Named, all: Named[]): string {
-  if (song.variantLabel && song.variantLabel !== 'Original') return song.variantLabel
-  if (songSource(song.importSource) !== SONGSELECT) return t('versions-original')
-  return all.some(each => songSource(each.importSource) === LEAD_SHEET_SOURCE)
-    ? t('variant-songselect-chordpro')
-    : t('variant-songselect')
-}

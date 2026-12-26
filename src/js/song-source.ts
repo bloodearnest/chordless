@@ -48,11 +48,14 @@ export function isSongSelects(song: { importSource?: string | null }): boolean {
   return source === SONGSELECT || source === LEAD_SHEET_SOURCE
 }
 
-/** What is known of who made a song and when, to say beside it: "Added by Jo on 3/10/2026, SongSelect" */
-export function describeOrigin(song: Provenance): string {
+/**
+ * What is known of who made a song and when, to say beside it: "Added by Jo on 3/10/2026, SongSelect". `tagged` is for where a tag says already
+ * that it is SongSelect's
+ */
+export function describeOrigin(song: Provenance, { tagged = false } = {}): string {
   const { at, by: user = null } = createdOf(song) ?? {}
   const date = at ? new Date(at).toLocaleDateString() : ''
-  const source = isSongSelects(song) ? 'SongSelect' : songSource(song.importSource)
+  const source = isSongSelects(song) ? (tagged ? '' : 'SongSelect') : songSource(song.importSource)
   return [
     user && date
       ? t('origin-added-by-on', { user, date })

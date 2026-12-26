@@ -13,9 +13,9 @@ import { scoreRecord } from './score-record.ts'
 import { LEAD_SHEET_SOURCE, SONGSELECT } from './song-source.ts'
 import { keepShown, setDefaultVariant } from './song-utils.ts'
 import { detailsOf, withDetails } from './song-versions.ts'
-import { t } from './text.ts'
 import { ulid } from './ulid.ts'
 import { hashText } from './utils/hash.ts'
+import { UNNAMED } from './variant-name.ts'
 import type { NoteRange } from './voice-range.ts'
 
 /** What the Worker answered for a PDF: the score as MusicXML, what was made of it, and its melody's range in the key it is written in */
@@ -24,9 +24,6 @@ export interface LeadSheet {
   derived: Derived
   range: NoteRange | null
 }
-
-/** What a version is called that nobody has named */
-const UNNAMED = 'Original'
 
 /** A ChordPro made from a lead sheet, with the song's title and the key it is written in at its head */
 function withHeader(generated: string, title: string, key: string): string {
@@ -157,7 +154,7 @@ async function addSheetRow(
       uuid: ulid(),
       variantOf: chart.uuid,
       isDefault: false,
-      variantLabel: t('variant-songselect-lead-sheet'),
+      variantLabel: UNNAMED,
       chordproFileId: fileId(),
       key: sheet.derived.sheetKey,
       originalKey: sheet.derived.sheetKey,
@@ -213,8 +210,6 @@ async function takeRowForSheet(
       db,
       {
         ...song,
-        variantLabel:
-          song.variantLabel === UNNAMED ? t('variant-songselect-lead-sheet') : song.variantLabel,
         chordproFileId: fileId(),
         importSource: LEAD_SHEET_SOURCE,
         generator: GENERATOR_VERSION,

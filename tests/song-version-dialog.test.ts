@@ -87,9 +87,9 @@ describe('song-version-dialog', () => {
     const said = rows(dialog).map(words)
     const date = new Date(MADE).toLocaleDateString()
     expect(said.map(each => each?.replace(/\d+ years ago/, 'years ago'))).to.deep.equal([
-      `First Default Key G • ChordPro • Bar grid • Notation Arranged by W. H. Monk Added on ${date} Last used years ago`,
+      `First Default ChordPro Key G • Bar grid • Notation Arranged by W. H. Monk Added on ${date} Last used years ago`,
       `Acoustic ChordPro Added by Jo on ${date} Last used years ago`,
-      'Never Key G • ChordPro Not recorded who added it Not used yet',
+      'Never ChordPro Key G Not recorded who added it Not used yet',
     ])
     await expect(dialog).to.be.accessible(A11Y)
   })
@@ -168,7 +168,7 @@ describe('song-version-dialog', () => {
     ])
     const gone = must(rows(dialog)[1])
     expect(gone.disabled).to.equal(true)
-    expect(words(gone)).to.equal('Gone The chart is not on this device yet.')
+    expect(words(gone)).to.equal('Gone ChordPro The chart is not on this device yet.')
   })
 
   it('links to the versions in the library, at the one playing, and closes when it is followed', async () => {

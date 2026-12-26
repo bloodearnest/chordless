@@ -131,7 +131,7 @@ import { controlsSetlist, isSomeoneElses, type Me } from './setlist-control.ts'
 import { findSongs } from './song-choice.ts'
 import { getSongUserPrefs, setSongUserPref } from './song-user-prefs.ts'
 import { getLibrarySongs } from './song-utils.ts'
-import { entryPlaying } from './song-versions.ts'
+import { entryPlaying, namesOf } from './song-versions.ts'
 import { songSelectLink } from './songselect-link.ts'
 import { ensureDefaultSpace, getSpaceById, listSpaces, onChordless, syncsBack } from './space.ts'
 import { hasUnsentChanges } from './space-data-runtime.ts'
@@ -157,7 +157,6 @@ import { normalizeCapo } from './utils/capo.ts'
 import { formatSetlistDate, setlistTitle } from './utils/date-utils.ts'
 import { errorMessage } from './utils/errors.ts'
 import { showStatusMessage } from './utils/status-message.ts'
-import { nameOf } from './version-views.ts'
 import type { ViewState } from './views/page-view.ts'
 
 // Configuration constants
@@ -2797,7 +2796,7 @@ export class SetlistPage {
       if (!choice) return
       const chosen = await dialog.choose(choice, db, { playing })
       if (!chosen || chosen.uuid === playing) return
-      await this.#playInstead(song, chosen.uuid, versions)
+      await this.#playInstead(song, chosen.uuid)
     } catch (error) {
       this.#versionFailed(error, () => this.chooseSongVersion(this.songs.indexOf(song), songId))
     }
@@ -2808,9 +2807,7 @@ export class SetlistPage {
     const song = this.songs[index]
     if (!song || !this.mayChangeSong(song)) return
     try {
-      const db = this._database()
-      const found = await db.getSong(uuid)
-      if (found) await this.#playInstead(song, uuid, await db.getSongVariants(found.id))
+      await this.#playInstead(song, uuid)
     } catch (error) {
       this.#versionFailed(error, () => this.replaceDeletedSong(this.songs.indexOf(song), uuid))
     }
@@ -2826,17 +2823,14 @@ export class SetlistPage {
   }
 
   /** Have the setlist play another version in place of a song's, once it is agreed whom the change is for, with a way to undo it */
-  async #playInstead(
-    song: RuntimeSong,
-    uuid: string,
-    versions: Parameters<typeof nameOf>[1]
-  ): Promise<void> {
+  async #playInstead(song: RuntimeSong, uuid: string): Promise<void> {
     const { _setlistEntry: entry } = song
     const db = this._database()
     const playing = song._canonicalSong?.uuid ?? entry.songUuid
     const [was, now] = await Promise.all([db.getSong(playing), db.getSong(uuid)])
     if (!now) return
-    const version = nameOf(now, versions)
+    const names = await namesOf(db, await db.getSongVariants(now.id))
+    const version = names.get(uuid)?.said ?? ''
     // (a version made here has not entered the shared church library: nobody else could open it)
     if (!entry.local && !now.version && (await this._space()).team?.churchId) {
       toast(t('toast-setlist-version-not-in-library', { version }))

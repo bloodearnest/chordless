@@ -281,6 +281,31 @@ describe('setlists that play another version', () => {
       expect(again.button().disabled).to.equal(true)
     })
 
+    it('calls the default that, where nobody named it, and another by who arranged it', async () => {
+      await db.updateSong(now.uuid, song => {
+        song.variantLabel = 'SongSelect Leadsheet'
+      })
+      const text34 = chart('D', 'G').replace('{ccli: 12}', '{ccli: 34}\n{artist: Arranged by T}')
+      const other = await another('Original', '34', 'G')
+      await db.saveChordPro({
+        ...must(await db.getChordPro(other.chordproFileId)),
+        content: text34,
+      })
+      await setlistOn('2099-01-04', other.uuid)
+      const { root, text, shown, button } = await show()
+      await shown()
+      expect(text()).to.contain('Plays “Arr. T”')
+      expect(button().textContent).to.contain('Play the default in 1 setlist')
+      const options = [...must(root.querySelector<HTMLSelectElement>('.to')).options]
+      expect(options.map(option => option.text.trim())).to.deep.equal([
+        'Default',
+        'ChordPro',
+        'Arr. T',
+      ])
+      button().click()
+      await waitUntil(() => text().includes('1 setlist now plays the default.'))
+    })
+
     it('says when it could not be done, or undone, and is nothing where there are none', async () => {
       const none = await show()
       await none.element._load()

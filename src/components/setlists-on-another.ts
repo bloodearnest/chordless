@@ -15,7 +15,7 @@ import { t } from '../js/text.ts'
 import { toast } from '../js/toast.ts'
 import { formatSetlistDate } from '../js/utils/date-utils.ts'
 import { errorMessage } from '../js/utils/errors.ts'
-import { nameOf } from '../js/version-views.ts'
+import { givenName } from '../js/variant-name.ts'
 import { buttonStyles, fieldStyles } from './shared-styles.ts'
 
 /**
@@ -39,7 +39,7 @@ export class SetlistsOnAnother extends LitElement {
   declare songId: string
   /** The library: the default space's where none is given */
   declare db: ChordlessDB | null
-  /** The song's versions, to name them: they are looked for again when it changes */
+  /** The song's versions, as the page has them: the setlists are looked for again when they change */
   declare versions: SongRecord[]
   declare _found: OnAnother | null
   /** The uuid of the version the person chose for them: null for the one suggested */
@@ -157,10 +157,9 @@ export class SetlistsOnAnother extends LitElement {
     }
   }
 
-  async _move(to: SongRecord, ids: string[]): Promise<void> {
+  async _move(to: SongRecord, version: string, ids: string[]): Promise<void> {
     try {
       const db = await this._database()
-      const version = nameOf(to, this.versions)
       // (a version made here has not entered the shared church library: nobody else could open it)
       if (!to.version && (await getSpaceById(db.spaceId))?.team?.churchId) {
         toast(t('toast-setlist-version-not-in-library', { version }))
@@ -202,7 +201,8 @@ export class SetlistsOnAnother extends LitElement {
   }
 
   _renderFound(found: OnAnother) {
-    const { choices, suggested } = found
+    const { choices, suggested, names } = found
+    const said = ({ uuid }: SongRecord) => names.get(uuid)?.said ?? ''
     const to = choices.find(({ uuid }) => uuid === this._to) ?? suggested
     const setlists = playingAnother(found, to)
     // (all of them were moved to the one chosen: what was done is said above)
@@ -213,24 +213,29 @@ export class SetlistsOnAnother extends LitElement {
     const ids = setlists.filter(isTicked).map(({ setlist }) => setlist.id)
     return html`<section class="found" aria-labelledby="another">
       <h4 id="another">${t('versions-on-another')}</h4>
-      ${choices.length > 1 ? this._renderChoices(choices, to) : nothing}
+      ${choices.length > 1 ? this._renderChoices(found, to) : nothing}
       <ul>
         ${repeat(
           setlists,
           ({ setlist }) => setlist.id,
-          each => this._renderSetlist(each, isTicked(each))
+          each => this._renderSetlist(each, said(each.version), isTicked(each))
         )}
       </ul>
       <p class="quiet">${setlists.length ? t('versions-move-help') : t('versions-move-none')}</p>
-      <button class="btn primary move" ?disabled=${!ids.length} @click=${() => this._move(to, ids)}>
-        ${t('versions-move', { count: ids.length, version: nameOf(to, this.versions) })}
+      <button class="btn primary move" ?disabled=${!ids.length} @click=${() => this._move(to, said(to), ids)}>
+        ${t('versions-move', { count: ids.length, version: said(to) })}
       </button>
     </section>`
   }
 
   /** Which version they are to play */
-  _renderChoices(choices: SongRecord[], to: SongRecord) {
-    const name = (version: SongRecord) => nameOf(version, this.versions)
+  _renderChoices({ choices, names }: OnAnother, to: SongRecord) {
+    const named = (version: SongRecord) => {
+      const name = names.get(version.uuid)?.name ?? ''
+      return version.isDefault && givenName(version)
+        ? t('versions-move-to-default', { version: name })
+        : name
+    }
     return html`<label class="which">
       ${t('versions-move-to')}
       <select
@@ -239,16 +244,15 @@ export class SetlistsOnAnother extends LitElement {
       >
         ${choices.map(
           version => html`<option value=${version.uuid} .selected=${version.uuid === to.uuid}>
-            ${version.isDefault ? t('versions-move-to-default', { version: name(version) }) : name(version)}
+            ${named(version)}
           </option>`
         )}
       </select>
     </label>`
   }
 
-  _renderSetlist({ setlist, version }: PlaysAnother, isTicked: boolean) {
+  _renderSetlist({ setlist, version }: PlaysAnother, said: string, isTicked: boolean) {
     const day = formatSetlistDate(setlist.date, 'short')
-    const name = nameOf(version, this.versions)
     return html`<li>
       <label>
         <input
@@ -262,7 +266,7 @@ export class SetlistsOnAnother extends LitElement {
         <span>
           ${setlist.name ? `${day} - ${setlist.name}` : day}
           <span class="quiet">
-            ${version.deletedAt ? t('versions-plays-deleted', { version: name }) : t('versions-plays', { version: name })}
+            ${version.deletedAt ? t('versions-plays-deleted', { version: said }) : t('versions-plays', { version: said })}
           </span>
         </span>
       </label>

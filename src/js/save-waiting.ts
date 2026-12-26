@@ -19,7 +19,6 @@ import { formOf, partsOf, songStructures, withEdited } from './song-structures.t
 import { makeDefault, reportAs } from './song-versions.ts'
 import { getSpaceById } from './space.ts'
 import { noteLicence } from './space-licence.ts'
-import { t } from './text.ts'
 
 /** Which of a song's two versions one is */
 export type VersionName = 'sheet' | 'chart'
@@ -214,10 +213,10 @@ async function saveIn(
     await db.updateSong(ofSheet.uuid, song => {
       song.ccliNumber = ofChart.ccliNumber
     })
-  // (a new variant that differs from its lead sheet is two, and the name is of both)
+  // (a new variant that differs from its lead sheet is two, and the name is of both: which is which is said beside it)
   if (called && known === 'as-variant' && ofSheet && ofChart?.variantLabel === called)
     await db.updateSong(ofSheet.uuid, song => {
-      song.variantLabel = t('variant-named-lead-sheet', { name: called })
+      song.variantLabel = called
     })
   const wanted = byDefault && takesDefault(preview, known) ? versions[byDefault] : null
   if (wanted && !(await db.getSong(wanted.uuid))?.isDefault) await makeDefault(db, wanted.uuid)

@@ -110,10 +110,10 @@ describe('song-card', () => {
       )
       expect(await label({ variantLabel: 'Acoustic', versions: versions(1) })).to.equal('Acoustic')
       expect(await label({ variantLabel: 'Original', versions: versions(1) })).to.equal(undefined)
-      // (a lead sheet that stands for its chart too has nothing to be told from)
+      // (stored for one made from a lead sheet, and nobody's name for it)
       const sheet = { variantLabel: 'SongSelect Leadsheet' }
       expect(await label({ ...sheet, versions: versions(1, 1) })).to.equal(undefined)
-      expect(await label({ ...sheet, versions: versions(1) })).to.equal('SongSelect Leadsheet')
+      expect(await label({ ...sheet, versions: versions(1) })).to.equal(undefined)
     })
 
     it('marks a search in the name of a version', async () => {
