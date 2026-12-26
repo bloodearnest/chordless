@@ -1,6 +1,6 @@
 # Songs in more than one language
 
-Status: **a proposal, nothing built** (2026-12-26). "Questions", at the end, is what the owner is to decide.
+Status: **a design, nothing built.** Settled with the owner on 2026-12-26.
 
 ## What it is for (the owner, 2026-12-26)
 
@@ -37,8 +37,9 @@ see "Not in the first version".
 
 ## How a leader chooses it
 
-In the setlist's edit mode, the "Song structure" dialog offers each section's translations where it offers the sections to add. Beside a section that
-has a translation there is a quicker way: **"+ Español"**, which adds the translation as the next step.
+**English is the default, and the structure is the one place a language is chosen** (the owner). In the setlist's edit mode, the "Song structure" dialog shows,
+beside each section that has them, its translations: **"+ Español"** adds that one as the next step. What the page, the list, the print and a share show all
+follows from the structure.
 
 A song with no structure in the setlist is given a copy of the library's default first, as setting a structure does now.
 
@@ -69,14 +70,11 @@ In the song's bundle in R2, beside the ChordPro and the MusicXML, as it is words
 - **No change to the Cloudflare D1 database.** The Worker keeps a bundle's fields that it does not know, and a setlist's structure already holds ids.
 - **An app from before this must not lose it.** One that changes a song sends the bundle it knows, without `languages`. So the first
   release only reads and keeps the field, and writing comes in a later one, once the older clients are retired (MIGRATIONS.md, "Changing a stored format and its API").
+- **Anyone in the church may add or change one** (the owner), a team member who can only read the library too, as with pads. The Worker takes a song's bundle
+  from a worship leader or an admin alone, so this needs a route of its own that changes `languages` and nothing else. Its history says who, and it can be undone.
 - An import of the same song again keeps it. Making a variant of a song copies it.
 - A share link sends no structure, so the Worker is to send the translated sections the setlist uses, placed and ready to draw.
 - The history has every change, as the bundle's hash changes.
-
-## The licence
-
-**Not settled, and to be asked of CCLI.** A translation is a work of its own. `docs/CCLI.md` says nothing of them yet. Until it does, the page that adds one asks where the
-words are from (a published translation, or the church's own), and keeps the answer with them.
 
 ## Not in the first version
 
@@ -92,12 +90,8 @@ words are from (a published translation, or the church's own), and keeps the ans
 |---|---|---|
 | 1 | The app and the Worker read and keep `languages` | an older song, an import made again and a variant all keep it |
 | 2 | A translation is drawn, listed, printed and shared where a structure has it | a setlist with one, put in by hand, is right on the page, in print and by a link |
-| 3 | Adding and changing one in the song's details | a chorus is added from pasted words, and its chords are moved |
+| 3 | Adding and changing one in the song's details, by anyone in the church | a chorus is added from pasted words, and its chords are moved |
 | 4 | Choosing it in a setlist's structure | "+ Español" adds it after its section |
 
-There is no translated song in the church's library to try this on (looked for in the backup of 2026-12-22), so slice 2 needs one or two real ones.
-
-## Questions
-
-1. **Is a translation drawn straight after its English section**, once, as above? The other way is at the end of the song, all together.
-2. **Who may add one to the library?** Proposed: a worship leader or an admin, as for a variant.
+The example to try it on is a version of Holy Forever with other languages (the owner). It is not in the backup of 2026-12-22, the export or the test emails, so
+slice 2 waits for it.

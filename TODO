@@ -1,8 +1,8 @@
 song data
-- chart editor (new chords for a song, and mistakes put right): docs/CHART_EDITOR.md, with a proposal of 2026-12-26 to edit the
-  lead sheet and make the chart from it. Waiting for approval, and for what CCLI says of it
-- songs in more than one language, a section at a time, chosen in a setlist's structure: a proposal, docs/SONG_LANGUAGES.md.
-  Waiting for approval, for a real example, and for what CCLI says of translations
+- chart editor: docs/CHART_EDITOR.md, "Decided 2026-12-26". First the whole chart as text, saved as a variant with no lead sheet; then
+  new chords on the lead sheet itself, with the chart made from it
+- songs in more than one language, a section at a time, chosen in a setlist's structure: docs/SONG_LANGUAGES.md. Its second slice waits
+  for a real example (Holy Forever, from the owner)
 - at import, when the chart's CCLI number finds a song and a song with no CCLI number has the same title,
   offer to link that one as a variant too (the library repair and "Merge another song into this one" do
   it afterwards: docs/SONG_VERSIONS.md, "The versions list, and merging")
