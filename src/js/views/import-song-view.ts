@@ -2,24 +2,30 @@ import { html } from 'lit'
 import { t } from '../text.ts'
 import '../../components/app-header.ts'
 import '../../components/add-lead-sheet.ts'
-import '../../components/song-import.ts'
+import '../../components/import-queue.ts'
+import '../../components/import-steps.ts'
 import { PageView } from './page-view.ts'
 
 /**
- * Import songs from ChordPro files or pasted text, or from SongSelect via the bookmarklet (/import-song), or add a lead sheet to
- * one the library has (/import-song?song=<uuid>)
+ * Importing songs (docs/IMPORT_WIZARD.md): those that wait, and the ways to add to them (/import-song), or the steps of one of them
+ * (/import-song/<id>). And adding a lead sheet to a song the library has (/import-song?song=<uuid>)
  */
 export class ImportSongView extends PageView {
   override render() {
-    if (this.route && 'songUuid' in this.route && this.route.songUuid) {
+    const { route } = this
+    if (route && 'songUuid' in route && route.songUuid)
       return html`
         <app-header heading=${t('add-sheet-heading')}></app-header>
-        <add-lead-sheet song-uuid=${this.route.songUuid}></add-lead-sheet>
+        <add-lead-sheet song-uuid=${route.songUuid}></add-lead-sheet>
       `
-    }
+    if (route && 'importId' in route)
+      return html`
+        <app-header heading=${t('check-heading')}></app-header>
+        <import-steps import-id=${route.importId}></import-steps>
+      `
     return html`
       <app-header heading=${t('menu-import')}></app-header>
-      <song-import></song-import>
+      <import-queue></import-queue>
     `
   }
 }

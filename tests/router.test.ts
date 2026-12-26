@@ -39,7 +39,10 @@ describe('matchRoute', () => {
   const cases: [Parameters<typeof matchRoute>[0], Route][] = [
     // Each page, by its clean path and its variants
     ...pages.flatMap(name =>
-      [`/${name}`, `/${name}/`, `/${name}.html`].map((path): [string, Route] => [path, { name }])
+      [`/${name}`, `/${name}/`, `/${name}.html`].map((path): [string, Route] => [
+        path,
+        { name } as Route,
+      ])
     ),
     ['/', { name: 'home' }],
     ['/index.html', { name: 'home' }],
@@ -74,8 +77,10 @@ describe('matchRoute', () => {
 
     // A lead sheet for a song of the library
     ['/import-song', { name: 'import-song' }],
-    ['/import-queue', { name: 'import-queue' }],
-    ['/import-queue/a%20b', { name: 'import-queue', importId: 'a b' }],
+    ['/import-song/a%20b', { name: 'import-song', importId: 'a b' }],
+    // (where it was tried)
+    ['/import-queue', { name: 'import-song' }],
+    ['/import-queue/a%20b', { name: 'import-song', importId: 'a b' }],
     ['/import-song?song=a%20b', { name: 'import-song', songUuid: 'a b' }],
     ['/import-song?song=', { name: 'import-song' }],
     [
@@ -152,8 +157,7 @@ describe('buildUrl', () => {
     [{ name: 'preferences' }, '/preferences'],
     [{ name: 'account' }, '/account'],
     [{ name: 'import-song' }, '/import-song'],
-    [{ name: 'import-queue' }, '/import-queue'],
-    [{ name: 'import-queue', importId: 'a b' }, '/import-queue/a%20b'],
+    [{ name: 'import-song', importId: 'a b' }, '/import-song/a%20b'],
     [{ name: 'join' }, '/join'],
     [{ name: 'join', code: 'KXR7M2QD' }, '/join/KXR7M2QD'],
     [{ name: 'church', churchId: 'c 1' }, '/account/church/c%201'],

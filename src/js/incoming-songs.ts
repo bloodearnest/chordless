@@ -22,6 +22,11 @@ export function offerIncoming(incoming: Shared): void {
   window.dispatchEvent(new IncomingSongsEvent())
 }
 
+/** Keep what was taken for the next time the page opens: the person has to sign in first */
+export function keepIncoming(incoming: Shared): void {
+  pending = incoming
+}
+
 /** Take whatever is waiting: offered here, or kept by the service worker from a share */
 export async function takeIncoming(): Promise<Shared | null> {
   if (pending) {

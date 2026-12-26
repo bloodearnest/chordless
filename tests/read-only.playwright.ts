@@ -40,6 +40,6 @@ test.describe('A space the user can only read', () => {
     await page.locator('#app-header .edit-toggle').click()
 
     await page.goto('/import-song')
-    await expect(page.locator('song-import')).toHaveCount(1)
+    await expect(page.locator('import-queue')).toHaveCount(1)
   })
 })

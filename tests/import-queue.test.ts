@@ -6,7 +6,9 @@ import '../src/components/import-queue.ts'
 import { parseChartText } from '../src/js/email-setlist.ts'
 import { offerIncoming } from '../src/js/incoming-songs.ts'
 import type { SongFileToAdd } from '../src/js/song-imports.ts'
+import { NoStagingError } from '../src/js/stage-pdf.ts'
 import { UserError } from '../src/js/utils/errors.ts'
+import { WaitingImportsEvent } from '../src/js/waiting-imports.ts'
 import type { WaitingSong } from '../src/js/waiting-song.ts'
 import { TeamError } from '../src/js/worker-call.ts'
 import { must } from './must.ts'
@@ -280,12 +282,20 @@ describe('import-queue', () => {
     // One that was to be a song's lead sheet is refused, with why; and so is one that cannot be read
     await element.addFiles([pdf('chords.pdf')], '1')
     expect(await text()).to.contain('chords.pdf: That PDF has no lead sheet in it that can be read')
+    // (a library that is on this device alone has no one to read it: it goes by its file's name)
+    element.stage = async () => {
+      throw new NoStagingError()
+    }
+    await element.addFiles([pdf('By Its Name-chords-D.pdf')])
+    await element.updateComplete
+    const [, byName] = all('chart-match') as ChartMatch[]
+    expect(must(byName).chart?.song.title).to.equal('By Its Name')
     element.stage = async () => {
       throw new Error('down')
     }
     await element.addFiles([pdf('other.pdf')])
     expect(await text()).to.contain('other.pdf: That PDF has no lead sheet')
-    expect(all('chart-match')).to.have.length(1)
+    expect(all('chart-match')).to.have.length(2)
   })
 
   it('tells the bookmarklet’s page that it is ready, if there is one still', async () => {
@@ -424,6 +434,25 @@ describe('import-queue', () => {
     $('status-message button').click()
     await waitUntil(() => element._songs?.length === 1)
     expect(element._failed).to.equal('')
+  })
+
+  it('says how many setlists from email wait, beside the way to them', async () => {
+    const { text, $ } = await queue()
+    expect($('.email a').getAttribute('href')).to.equal('/import-setlist')
+    expect(await text()).to.contain('Forward')
+    window.dispatchEvent(new WaitingImportsEvent([{ id: 'one' } as never, { id: 'two' } as never]))
+    expect($('.email')).to.not.equal(null)
+    expect(await text()).to.contain('2 waiting to be made')
+  })
+
+  it('keeps what is shared to the app for when the person has signed in', async () => {
+    const { api } = await queue([], false)
+    offerIncoming({ files: [cho('early.cho')], text: '' })
+    await waitUntil(async () => true)
+    expect(api.added).to.have.length(0)
+    const signedIn = await queue()
+    await waitUntil(() => signedIn.api.added.length === 1)
+    expect(must(signedIn.api.added[0]).name).to.equal('early.cho')
   })
 
   it('asks a person who is not signed in to sign in', async () => {

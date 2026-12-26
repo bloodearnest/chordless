@@ -3,6 +3,7 @@
 import type { Page } from '@playwright/test'
 import { expect, openApp, test } from './fixtures.ts'
 import { makePdf } from './make-pdf.ts'
+import { withWaitingSongs } from './waiting-worker.ts'
 
 const chart = '{title: Shared Song}\n{key: G}\n\n[G]Amazing [C]grace'
 
@@ -61,22 +62,24 @@ async function openAppWithLaunchQueue(page: Page) {
 }
 
 test('something shared to the app opens the import page with the song', async ({ page }) => {
-  await openApp(page, '/')
+  await withWaitingSongs(page)
   await shareToApp(page, { file: textFile('Shared Song.cho', chart) })
 
-  await expect(page.locator('song-import')).toContainText('Shared Song')
-  // Taken once: a reload does not import it again
+  const waiting = page.locator('import-queue').getByRole('listitem')
+  await expect(waiting).toContainText('Shared Song')
+  // Taken once: a reload does not add it again
   await page.reload()
-  await expect(page.locator('song-import')).not.toContainText('Shared Song')
+  await expect(waiting).toHaveCount(1)
 })
 
-test('text shared to the app is imported as a song', { tag: '@logic' }, async ({ page }) => {
-  await openApp(page, '/')
+test('text shared to the app is added as a song', { tag: '@logic' }, async ({ page }) => {
+  await withWaitingSongs(page)
   await shareToApp(page, { text: '{title: Words From Notes}\n[D]Some words' })
-  await expect(page.locator('song-import')).toContainText('Words From Notes')
+  await expect(page.locator('import-queue')).toContainText('Words From Notes')
 })
 
-test('a file the system opened with the app is imported', async ({ page }) => {
+test('a file the system opened with the app is added', async ({ page }) => {
+  await withWaitingSongs(page)
   await openAppWithLaunchQueue(page)
   await page.evaluate(chartText => {
     const launch = (window as unknown as { launch: (params: object) => Promise<void> }).launch
@@ -85,7 +88,7 @@ test('a file the system opened with the app is imported', async ({ page }) => {
   }, '{title: Opened Song}\n[A]Opened words')
 
   await expect(page).toHaveURL(/\/import-song$/)
-  await expect(page.locator('song-import')).toContainText('Opened Song')
+  await expect(page.locator('import-queue')).toContainText('Opened Song')
 })
 
 test('a shortcut or link for the open window goes there, without a second window', async ({
@@ -104,26 +107,34 @@ test('a shortcut or link for the open window goes there, without a second window
 const sharePdf = (page: Page, name: string, lines: string[]) =>
   shareToApp(page, { file: { name, bytes: [...makePdf(lines)], type: 'application/pdf' } })
 
-test('a PDF chart shared to the app finds its song in the library', async ({ page }) => {
+test('what is shared before signing in is there still after it', { tag: '@logic' }, async ({
+  page,
+}) => {
   await openApp(page, '/')
+  await shareToApp(page, { file: textFile('Shared Song.cho', chart) })
+  await expect(page.locator('import-queue')).toContainText('Sign in to import songs.')
+})
+
+test('a PDF chart shared to the app finds its song in the library, for a setlist', async ({
+  page,
+}) => {
+  await withWaitingSongs(page)
   const songUuid = await page.evaluate(async () => {
     const { openDefaultSpace } = await import('/js/all-spaces.ts')
     const { createSong } = await import('/js/song-utils.ts')
-    const song = await createSong(
-      '{title: Great Is He}\n{key: D}\n[D]Words here',
-      { title: 'Great Is He' },
-      await openDefaultSpace()
-    )
-    return song.uuid
+    const { createSetlist } = await import('/js/db.ts')
+    const db = await openDefaultSpace()
+    await db.addSetlist(createSetlist({ date: '2099-01-04' }))
+    const chart = '{title: Great Is He}\n{key: D}\n[D]Words here'
+    return (await createSong(chart, { title: 'Great Is He' }, db)).uuid
   })
-  // (named as an emailed chart is, which gives its title and its key)
+  // (a space that is not on the server has no one to read the PDF: it is known by its filename, which gives its title and its key)
   await sharePdf(page, 'Great Is He-chords-G.pdf', ['Great Is He', 'Key of G'])
-  await expect(page.locator('song-import')).toContainText('Great Is He')
-  await expect(page.locator('song-import')).toContainText('Save to Library Only')
+  const match = page.locator('chart-match')
+  await expect(match).toContainText('Great Is He is in your library.')
 
   // Added to a setlist, it is in the chart's key; the library's song keeps its own
-  await page.getByRole('button', { name: /Create New Setlist/ }).click()
-  await page.getByRole('button', { name: /Create & Add Song/ }).click()
+  await match.getByRole('button', { name: 'Add', exact: true }).click()
   await page.waitForURL(/\/setlist\//)
   const saved = await page.evaluate(async () => {
     const { openDefaultSpace } = await import('/js/all-spaces.ts')
@@ -143,10 +154,12 @@ test('a PDF chart shared to the app finds its song in the library', async ({ pag
 test('a PDF chart whose song is not in the library links to SongSelect', { tag: '@logic' }, async ({
   page,
 }) => {
-  await openApp(page, '/')
-  // (a space that is not on the server has no one to read the PDF: it is known by its filename)
+  await withWaitingSongs(page)
   await sharePdf(page, 'Unheard Of Anthem - D.pdf', ['Unheard Of Anthem', 'Key of D'])
-  const unmatched = page.locator('song-import .unmatched')
+  const unmatched = page.locator('chart-match')
   await expect(unmatched).toContainText('Unheard Of Anthem')
-  await expect(unmatched.getByRole('link')).toHaveAttribute('href', /songselect\.ccli\.com\//)
+  await expect(unmatched.getByRole('link', { name: /Find it on SongSelect/ })).toHaveAttribute(
+    'href',
+    /songselect\.ccli\.com\/search/
+  )
 })

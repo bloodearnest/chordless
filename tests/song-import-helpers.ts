@@ -1,6 +1,4 @@
-/** What the tests of the import page (song-import.ts) share: songs to import, the page, and reading it */
-import { fixture, html } from '@open-wc/testing'
-import '../src/components/song-import.ts'
+/** What the tests of importing share: songs to import, a stand-in for staging a PDF, and reading a component */
 import { ChordlessDB } from '../src/js/db.ts'
 import { parseChartText } from '../src/js/email-setlist.ts'
 import type { Score } from '../src/js/score.ts'
@@ -30,13 +28,6 @@ export function staging({
     score: (await read(pdf)) as Score | null,
     chart: parseChartText(text(pdf), name),
   })
-}
-
-/** A new import page. The tests drive its private parts too, so it is typed loosely */
-export const importer = async (): Promise<any> => {
-  const element = await fixture<any>(html`<song-import></song-import>`)
-  element.stage = staging()
-  return element
 }
 
 /** An element in the page */
