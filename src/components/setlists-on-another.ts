@@ -202,7 +202,7 @@ export class SetlistsOnAnother extends LitElement {
 
   _renderFound(found: OnAnother) {
     const { choices, suggested, names } = found
-    const said = ({ uuid }: SongRecord) => names.get(uuid)?.said ?? ''
+    const said = (version: SongRecord) => names(version).said
     const to = choices.find(({ uuid }) => uuid === this._to) ?? suggested
     const setlists = playingAnother(found, to)
     // (all of them were moved to the one chosen: what was done is said above)
@@ -231,7 +231,7 @@ export class SetlistsOnAnother extends LitElement {
   /** Which version they are to play */
   _renderChoices({ choices, names }: OnAnother, to: SongRecord) {
     const named = (version: SongRecord) => {
-      const name = names.get(version.uuid)?.name ?? ''
+      const { name } = names(version)
       return version.isDefault && givenName(version)
         ? t('versions-move-to-default', { version: name })
         : name

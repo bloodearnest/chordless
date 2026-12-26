@@ -121,13 +121,14 @@ export class DeletedSongNote extends LitElement {
     this._with = null
     if (!song || !db) return
     const found = await replacementFor(db, song)
-    const names = found && (await namesOf(db, await db.getSongVariants(found.song.id)))
-    const offered = found && {
+    if (!found) return
+    const names = await namesOf(db, await db.getSongVariants(found.song.id))
+    if (song !== this.song) return
+    this._with = {
       song: found.song,
-      name: names?.get(found.song.uuid)?.said ?? '',
+      name: names(found.song).said,
       hasOthers: found.choices.length > 1,
     }
-    if (song === this.song) this._with = offered
   }
 
   override render() {

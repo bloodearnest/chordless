@@ -243,14 +243,17 @@ export async function ownDetails(
   return own
 }
 
-/** What to call each of these versions of a song, by uuid: in a list to choose from, and in a sentence (variant-name.ts) */
-export async function namesOf(
-  db: ChordlessDB,
-  versions: SongRecord[]
-): Promise<Map<string, { name: string; said: string }>> {
+/** What to call a version of a song: in a list to choose from, and in a sentence (variant-name.ts) */
+export type Names = (version: Pick<SongRecord, 'uuid'>) => { name: string; said: string }
+
+/** What to call each of these versions of a song, and no other */
+export async function namesOf(db: ChordlessDB, versions: SongRecord[]): Promise<Names> {
   const own = await ownDetails(db, versions, false)
   const all = versions.map(version => ({ ...version, ...own.get(version.uuid) }))
-  return new Map(all.map(each => [each.uuid, { name: nameOf(each, all), said: saidOf(each, all) }]))
+  const names = new Map(
+    all.map(each => [each.uuid, { name: nameOf(each, all), said: saidOf(each, all) }])
+  )
+  return ({ uuid }) => names.get(uuid) as ReturnType<Names>
 }
 
 /** The CCLI numbers the charts of a song say, each once, in the order of its versions */

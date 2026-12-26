@@ -2829,8 +2829,8 @@ export class SetlistPage {
     const playing = song._canonicalSong?.uuid ?? entry.songUuid
     const [was, now] = await Promise.all([db.getSong(playing), db.getSong(uuid)])
     if (!now) return
-    const names = await namesOf(db, await db.getSongVariants(now.id))
-    const version = names.get(uuid)?.said ?? ''
+    const names = await namesOf(db, await db.getSongVariants(now.id, { includeDeleted: true }))
+    const version = names(now).said
     // (a version made here has not entered the shared church library: nobody else could open it)
     if (!entry.local && !now.version && (await this._space()).team?.churchId) {
       toast(t('toast-setlist-version-not-in-library', { version }))
