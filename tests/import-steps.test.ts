@@ -301,6 +301,55 @@ describe('import-steps', () => {
       }
     })
 
+    it('gives the one that is not the default the name it is given: the new one, or the library’s, which may have one', async () => {
+      const type = (input: HTMLElement, value: string) => {
+        ;(input as HTMLInputElement).value = value
+        input.dispatchEvent(new Event('input'))
+      }
+      const labels = async (id: string) =>
+        (await db.getSongVariants(id))
+          .sort((a, b) => Number(b.isDefault) - Number(a.isDefault))
+          .map(({ variantLabel }) => variantLabel)
+      const first = await mine('Named new')
+      const one = await steps(own('Named new'))
+      expect(one.$('.name').getAttribute('aria-label')).to.equal('Name for the new variant')
+      type(one.$('.name'), ' Acoustic ')
+      await one.press('.next')
+      await one.save('.skip')
+      expect(await labels(first.id)).to.deep.equal(['Original', 'Acoustic'])
+
+      const second = await mine('Named mine')
+      await db.updateSong(second.uuid, song => {
+        song.variantLabel = 'With the band'
+      })
+      const two = await steps(own('Named mine'))
+      const which = two.$('.which') as HTMLSelectElement
+      which.value = 'new'
+      which.dispatchEvent(new Event('change'))
+      await two.element.updateComplete
+      expect(two.$('.name').getAttribute('aria-label')).to.equal('Name for the one you have')
+      expect((two.$('.name') as HTMLInputElement).value).to.equal('With the band')
+      await two.press('.next')
+      await two.save('.skip')
+      expect(await labels(second.id)).to.deep.equal(['Original', 'With the band'])
+
+      // (one that differs from its lead sheet is two variants: the name is of both)
+      const third = await mine('Named both')
+      const clash = chartText('Named both').replace(
+        '[C]Holy is the Lord',
+        '[F#]Holy is the [B]Lord'
+      )
+      const three = await steps(waiting('Named both', { chordpro: clash }))
+      type(three.$('.name'), 'Youth')
+      await three.press('.next')
+      await three.save('.skip')
+      expect((await labels(third.id)).sort()).to.deep.equal([
+        'Original',
+        'Youth',
+        'Youth (lead sheet)',
+      ])
+    })
+
     it('is replaced, and keeps its place in setlists', async () => {
       const before = await mine('Replaced')
       const { choose, press, save } = await steps(own('Replaced'))
@@ -545,6 +594,7 @@ describe('import-steps', () => {
     await waitUntil(async () => (await songs()).length === 1)
     await element.updateComplete
     expect($('.next').textContent).to.contain('Saving…')
+    expect($('.next .spinner').getAttribute('aria-hidden')).to.equal('true')
     expect(($('.next') as HTMLButtonElement).disabled).to.equal(true)
     expect(visited).to.have.length(0)
     await waitUntil(() => sent)

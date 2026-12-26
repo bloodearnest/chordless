@@ -109,18 +109,19 @@ export async function saveNew(
 async function saveChart(
   db: ChordlessDB,
   item: DuplicateSong,
-  choice: DuplicateChoice
+  choice: DuplicateChoice,
+  name: string | undefined
 ): Promise<{ song: SongRecord; chart: SongRecord }> {
   const { song, chordproText } = item
   const chart = item.chart as SongRecord
   const incoming = { importSource: item.source ?? '', importUser: item.importUser }
   if (choice === 'as-original') {
-    const { added } = await importAsOriginal(song.uuid, chordproText, incoming, undefined, db)
+    const { added } = await importAsOriginal(song.uuid, chordproText, incoming, name, db)
     return { song: added, chart: added }
   }
   if (choice === 'as-variant') {
     // (the library's chart stays the song the setlists see; the new variant is its own)
-    const added = await importAsVariant(song.uuid, chordproText, incoming, undefined, db)
+    const added = await importAsVariant(song.uuid, chordproText, incoming, name, db)
     return { song: added, chart: added }
   }
   if (choice === 'use-existing') return { song, chart }
@@ -142,13 +143,14 @@ async function saveChart(
   return { song: (await db.getSong(song.uuid)) ?? song, chart: replaced }
 }
 
-/** Save a song the library has, as a person chose */
+/** Save a song the library has, as a person chose. `name` is what to call the one of two that is not the song's default */
 export async function saveDuplicate(
   db: ChordlessDB,
   item: DuplicateSong,
-  choice: DuplicateChoice
+  choice: DuplicateChoice,
+  name?: string
 ): Promise<SavedSong> {
-  const { song, chart } = await saveChart(db, item, choice)
+  const { song, chart } = await saveChart(db, item, choice, name)
   // (the lead sheet is kept with the song whichever chart is taken: it is put beside the one the library now has)
   const text = choice === 'use-existing' ? (item.existingText as string) : item.chordproText
   const kept = await keepSheet(db, chart, text, item.sheetScore, item.notes)

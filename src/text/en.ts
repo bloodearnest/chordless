@@ -1404,6 +1404,10 @@ check-known-both = Keep both
 check-known-both-help = The new one is a variant of the song.
 check-known-mine = Default: the one you have
 check-known-new = Default: the new one
+# What to call the one that is not the default: the new one, or the one in the library. The example is the name it has if none is given.
+check-known-name-new = Name for the new variant
+check-known-name-mine = Name for the one you have
+check-known-name-example = Alternate chords
 check-known-replace = Replace yours
 check-known-replace-help = Setlists that use it get the new chart, and keep their keys.
 check-discard = Remove from the list
@@ -1488,6 +1492,8 @@ origin-unknown = Not recorded who added it
 
 # The name of a song's version made from its SongSelect lead sheet, when it is not the same as the SongSelect ChordPro (docs/DERIVED_CHARTS.md)
 variant-songselect-lead-sheet = SongSelect Leadsheet
+# The lead sheet of a variant a person named, where it differs from the ChordPro that has the name. { $name } is that.
+variant-named-lead-sheet = { $name } (lead sheet)
 
 # What a version the person has not named is called in the list of versions, where it came from SongSelect: the only version of the song, or (with one made from its lead sheet too) its ChordPro (docs/DERIVED_CHARTS.md)
 variant-songselect = SongSelect
