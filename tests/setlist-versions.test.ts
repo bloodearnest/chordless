@@ -5,7 +5,13 @@ import '../src/components/setlists-on-another.ts'
 import type { Setlist, SongRecord } from '../src/js/data-types.ts'
 import { ChordlessDB, openSpace } from '../src/js/db.ts'
 import { getDefaultSpaceId, setDefaultSpaceId } from '../src/js/default-space.ts'
-import { playInstead, replacementFor, setlistsOnAnother } from '../src/js/setlist-versions.ts'
+import {
+  type OnAnother,
+  playInstead,
+  playingAnother,
+  replacementFor,
+  setlistsOnAnother,
+} from '../src/js/setlist-versions.ts'
 import { createSong } from '../src/js/song-utils.ts'
 import { deleteVariant, makeDefault } from '../src/js/song-versions.ts'
 import { createSpace, deleteSpace, getSpaceById, updateSpace } from '../src/js/space.ts'
@@ -58,6 +64,23 @@ describe('setlists that play another version', () => {
         })
       )
     )
+  /** The ids of the setlists to be moved to what is suggested */
+  const idsOf = (found: OnAnother) =>
+    playingAnother(found, found.suggested).map(({ setlist }) => setlist.id)
+  /** One more variant of the song, with a CCLI number of its own */
+  const another = async (label: string, ccli: string, chord: string) => {
+    const text = chart('D', chord).replace('{ccli: 12}', `{ccli: ${ccli}}`)
+    const { uuid } = await createSong(
+      text,
+      { importSource: 'songselect', forceNew: true, variantLabel: label },
+      db
+    )
+    await db.updateSong(uuid, song => {
+      song.id = old.id
+      song.isDefault = false
+    })
+    return must(await db.getSong(uuid))
+  }
   const entryOf = async ({ id }: Setlist) => must(must(await db.getSetlist(id)).songs[0])
 
   it('are those to come, the soonest first, with what each plays', async () => {
@@ -67,12 +90,12 @@ describe('setlists that play another version', () => {
     await setlistOn('2099-01-11', now.uuid)
     await setlistOn('2099-01-18', old.uuid, { received: { at: '' } as never })
     const found = must(await setlistsOnAnother(db, old.id))
-    expect(found.to.uuid).to.equal(now.uuid)
-    expect(found.setlists.map(({ setlist }) => setlist.id)).to.deep.equal([soon.id, later.id])
-    expect(must(found.setlists[0]).version.uuid).to.equal(old.uuid)
+    expect(found.suggested.uuid).to.equal(now.uuid)
+    expect(idsOf(found)).to.deep.equal([soon.id, later.id])
+    expect(must(playingAnother(found, now)[0]).version.uuid).to.equal(old.uuid)
 
     // (none, for a song nothing plays, or of which nothing is left)
-    await playInstead(db, found.to, [soon.id, later.id])
+    await playInstead(db, now, [soon.id, later.id])
     expect(await setlistsOnAnother(db, old.id)).to.equal(null)
     expect(await setlistsOnAnother(db, 'no-such-song')).to.equal(null)
   })
@@ -87,10 +110,44 @@ describe('setlists that play another version', () => {
       await updateSpace(other.id, { team: team('theirs', 'writer') as never })
       const theirs = await setlistOn('2099-01-11', old.uuid, { teamId: 'theirs' })
       const found = must(await setlistsOnAnother(db, old.id))
-      expect(found.setlists.map(({ setlist }) => setlist.id)).to.deep.equal([theirs.id])
+      expect(idsOf(found)).to.deep.equal([theirs.id])
     } finally {
       await deleteSpace(other.id)
     }
+  })
+
+  it('can be moved to any variant: what is in place of a deleted one is of its CCLI number, and else the default', async () => {
+    const own = await another('Arr. T', '34', 'G')
+    const pasted = await another('Pasted', '34', 'A')
+    const one = await setlistOn('2099-01-04', pasted.uuid)
+    const two = await setlistOn('2099-01-11', now.uuid)
+    let found = must(await setlistsOnAnother(db, old.id))
+    // (it is there still: it may be the default of before)
+    expect(found.suggested.uuid).to.equal(now.uuid)
+    expect(found.choices.map(({ uuid }) => uuid)).to.have.members(
+      [now, old, own, pasted].map(({ uuid }) => uuid)
+    )
+    expect(must(found.choices[0]).uuid).to.equal(now.uuid)
+
+    await deleteVariant(db, pasted.uuid)
+    found = must(await setlistsOnAnother(db, old.id))
+    expect(found.suggested.uuid).to.equal(own.uuid)
+    expect(idsOf(found)).to.deep.equal([one.id, two.id])
+    expect((await replacementFor(db, pasted))?.song.uuid).to.equal(own.uuid)
+    // (with others of another number, there is no one variant in place of them all)
+    await setlistOn('2099-01-18', old.uuid)
+    await deleteVariant(db, old.uuid)
+    expect(must(await setlistsOnAnother(db, old.id)).suggested.uuid).to.equal(now.uuid)
+  })
+
+  it('that have a song twice are said to play the one that is not the default', async () => {
+    const own = await another('Arr. T', '34', 'G')
+    const both = [now, old].map(({ uuid }, order) =>
+      makeEntry({ songId: old.id, songUuid: uuid, order })
+    )
+    await setlistOn('2099-01-04', now.uuid, { songs: both })
+    const found = must(await setlistsOnAnother(db, old.id))
+    expect(playingAnother(found, own).map(({ version }) => version.uuid)).to.deep.equal([old.uuid])
   })
 
   it('are moved in the key each showed, and put back as they were but for what was changed since', async () => {
@@ -126,10 +183,12 @@ describe('setlists that play another version', () => {
   it('has another version in place of one that was deleted, or the song that came again, or nothing', async () => {
     await deleteVariant(db, old.uuid)
     const song = { id: old.id, ccliNumber: old.ccliNumber, title: old.title }
-    expect((await replacementFor(db, song))?.uuid).to.equal(now.uuid)
+    const found = must(await replacementFor(db, song))
+    expect(found.song.uuid).to.equal(now.uuid)
+    expect(found.choices).to.have.length(1)
     // (the same song under another id: made by hand, and then come from SongSelect)
     const gone = { id: 'title-holy', ccliNumber: null, title: 'HOLY' }
-    expect((await replacementFor(db, gone))?.uuid).to.equal(now.uuid)
+    expect((await replacementFor(db, gone))?.song.uuid).to.equal(now.uuid)
     expect(await replacementFor(db, { ...gone, title: 'Another' })).to.equal(null)
   })
 
@@ -177,6 +236,49 @@ describe('setlists that play another version', () => {
       await waitUntil(() => ticks().length === 2, 'It was not undone')
       await waitUntil(() => !undo(), 'It can be undone twice')
       expect((await entryOf(one)).songUuid).to.equal(old.uuid)
+    })
+
+    it('moves them to another than the default, and one that plays the default only if it is ticked', async () => {
+      const own = await another('Arr. T', '34', 'G')
+      const one = await setlistOn('2099-01-04', old.uuid)
+      const two = await setlistOn('2099-01-11', now.uuid)
+      const { element, root, text, shown, button, ticks } = await show()
+      await shown()
+      const select = must(root.querySelector<HTMLSelectElement>('.to'))
+      expect(select.value).to.equal(now.uuid)
+      expect(must(select.selectedOptions[0]).text.trim()).to.equal('Leadsheet (default)')
+      expect(ticks()).to.have.length(1)
+      const choose = async ({ uuid }: SongRecord) => {
+        select.value = uuid
+        select.dispatchEvent(new Event('change'))
+        await element.updateComplete
+      }
+      await choose(own)
+      expect(ticks().map(({ checked }) => checked)).to.deep.equal([true, false])
+      expect(button().textContent).to.contain('Play “Arr. T” in 1 setlist')
+      button().click()
+      await waitUntil(() => ticks().length === 1, 'It is on the list still')
+      expect((await entryOf(one)).songUuid).to.equal(own.uuid)
+      expect((await entryOf(two)).songUuid).to.equal(now.uuid)
+      expect(button().disabled, 'the default’s is not ticked').to.equal(true)
+      must(ticks()[0]).click()
+      await element.updateComplete
+      button().click()
+      // (every one plays it, and that is all there is to say)
+      await waitUntil(() => !root.querySelector('section'), 'It is there still')
+      expect((await entryOf(two)).songUuid).to.equal(own.uuid)
+      expect(text()).to.contain('1 setlist now plays “Arr. T”.')
+
+      // (opened again, the default is what is suggested; with nothing to move, it says so)
+      const again = await show()
+      await again.shown()
+      expect(again.ticks()).to.have.length(2)
+      const which = must(again.root.querySelector<HTMLSelectElement>('.to'))
+      which.value = own.uuid
+      which.dispatchEvent(new Event('change'))
+      await again.element.updateComplete
+      expect(again.text()).to.contain('play this one already')
+      expect(again.button().disabled).to.equal(true)
     })
 
     it('says when it could not be done, or undone, and is nothing where there are none', async () => {

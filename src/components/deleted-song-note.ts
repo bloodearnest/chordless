@@ -18,17 +18,31 @@ export class ReplaceDeletedSongEvent extends Event {
   }
 }
 
+/** The person wants to choose which of the variants the library has now the setlist is to play */
+export class ChooseReplacementEvent extends Event {
+  static readonly type = 'deleted-song-note:choose'
+  readonly songIndex: number
+  /** The song they are of: another than the one deleted, where it came again */
+  readonly songId: string
+  constructor(songIndex: number, songId: string) {
+    super(ChooseReplacementEvent.type, { bubbles: true, composed: true })
+    this.songIndex = songIndex
+    this.songId = songId
+  }
+}
+
 /** A song of a setlist that was deleted from the library */
 export type DeletedSong = Pick<SongRecord, 'id' | 'ccliNumber'> & { title: string }
 
 /**
  * Over a song of a setlist that was deleted from the library: that it plays still, and, where the library has it again or another version of it,
- * a button to play that instead (for whoever may change the song).
+ * a button to play that instead, and one to choose where it has several (for whoever may change the song).
  *
  * Usage:
  *   <deleted-song-note .song=${song} .db=${db} .songIndex=${2} .editable=${true} .playsIn=${'A'}></deleted-song-note>
  *
  * @fires ReplaceDeletedSongEvent
+ * @fires ChooseReplacementEvent
  */
 export class DeletedSongNote extends LitElement {
   static override properties = {
@@ -46,8 +60,8 @@ export class DeletedSongNote extends LitElement {
   declare editable: boolean
   /** The key the setlist plays the song in, which it keeps */
   declare playsIn: string | undefined
-  /** What to play instead, and what it is called */
-  declare _with: { song: SongRecord; name: string } | null
+  /** What to play instead, what it is called, and whether there are others to choose from */
+  declare _with: { song: SongRecord; name: string; hasOthers: boolean } | null
 
   static override styles = [
     buttonStyles,
@@ -68,8 +82,14 @@ export class DeletedSongNote extends LitElement {
         overflow-wrap: anywhere;
       }
 
-      .btn {
+      .do {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
         margin-top: 0.5rem;
+      }
+
+      .btn {
         padding: 0.5rem 1rem;
         font-size: inherit;
       }
@@ -102,8 +122,9 @@ export class DeletedSongNote extends LitElement {
     if (!song || !db) return
     const found = await replacementFor(db, song)
     const offered = found && {
-      song: found,
-      name: nameOf(found, await db.getSongVariants(found.id)),
+      song: found.song,
+      name: nameOf(found.song, await db.getSongVariants(found.song.id)),
+      hasOthers: found.choices.length > 1,
     }
     if (song === this.song) this._with = offered
   }
@@ -116,12 +137,22 @@ export class DeletedSongNote extends LitElement {
       <div>${found ? t('deleted-song-replaced') : t('deleted-song')}</div>
       ${
         found && this.editable
-          ? html`<button
+          ? html`<div class="do"><button
               class="btn primary use"
               @click=${() => this.dispatchEvent(new ReplaceDeletedSongEvent(this.songIndex, found.song.uuid))}
             >
               ${this.playsIn ? t('deleted-song-use-key', { version: found.name, key: this.playsIn }) : t('deleted-song-use', { version: found.name })}
-            </button>`
+            </button>
+            ${
+              found.hasOthers
+                ? html`<button
+                    class="btn choose"
+                    @click=${() => this.dispatchEvent(new ChooseReplacementEvent(this.songIndex, found.song.id))}
+                  >
+                    ${t('deleted-song-choose')}
+                  </button>`
+                : nothing
+            }</div>`
           : nothing
       }
       </div>
@@ -136,5 +167,6 @@ declare global {
   }
   interface HTMLElementEventMap {
     [ReplaceDeletedSongEvent.type]: ReplaceDeletedSongEvent
+    [ChooseReplacementEvent.type]: ChooseReplacementEvent
   }
 }
