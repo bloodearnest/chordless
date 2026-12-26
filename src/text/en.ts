@@ -1263,6 +1263,8 @@ import-unmatched = Not in your library: <strong>{ $title }</strong>
 # The button that takes a song of the library in its place. { $title } is the song.
 import-use = Use { $title }
 import-find = Find it on SongSelect ↗
+# A PDF chart somebody sent is of a song the library has. { $title } is the song.
+chart-match-found = { $title } is in your library.
 
 import-already-updated = This song was already in your library, as the same song. It has been updated.
 import-already-identical = Nothing has changed.

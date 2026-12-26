@@ -1,11 +1,14 @@
 /** The songs waiting to be imported, and the ways to add to them (src/components/import-queue.ts), with a stand-in for the Worker's calls */
 import { expect, fixture, html } from '@open-wc/testing'
+import type { ChartMatch } from '../src/components/chart-match.ts'
 import type { ImportQueue } from '../src/components/import-queue.ts'
 import '../src/components/import-queue.ts'
+import { parseChartText } from '../src/js/email-setlist.ts'
 import { offerIncoming } from '../src/js/incoming-songs.ts'
 import type { SongFileToAdd } from '../src/js/song-imports.ts'
 import { UserError } from '../src/js/utils/errors.ts'
 import type { WaitingSong } from '../src/js/waiting-song.ts'
+import { TeamError } from '../src/js/worker-call.ts'
 import { must } from './must.ts'
 import { clearToasts, shownToast, suppressConsoleLogs, waitUntil } from './test-helpers.ts'
 
@@ -246,6 +249,43 @@ describe('import-queue', () => {
     expect(await text()).to.contain('The song from SongSelect: Import from SongSelect failed.')
     fromSongSelect({ type: 'SOMETHING_ELSE' })
     fromSongSelect(undefined)
+  })
+
+  it('says when a bookmark is an old one, and keeps what a newer one found SongSelect does not have', async () => {
+    const { element, api, text } = await queue()
+    await element.addFromSongSelect({ chordproText: '[G]x', metadata: { title: 'Old' } })
+    expect(await text()).to.contain('Your SongSelect bookmark is an old one')
+    const metadata = { title: 'New', pickedKey: null, lacks: ['sheet' as const] }
+    await element.addFromSongSelect({ chordproText: '[G]x', metadata })
+    expect(await text()).to.not.contain('Your SongSelect bookmark is an old one')
+    expect(must(api.added[1]).songSelect?.lacks).to.deep.equal(['sheet'])
+  })
+
+  it('looks in the library for the song of a PDF that is a chart and no lead sheet', async () => {
+    const { element, api, $, all, text } = await queue([song('1', { sheet: null })])
+    api.failing = new TeamError('That PDF has no lead sheet in it that can be read', 422)
+    element.stage = async (_space, _pdf, name) => ({
+      stageId: 's',
+      score: null,
+      chart: parseChartText('Nobody Has This One\nKey - D', name),
+    })
+    await element.addFiles([pdf('Nobody Has This One-chords-D.pdf')])
+    await element.updateComplete
+    const match = $('chart-match') as ChartMatch
+    await match.updateComplete
+    expect(must(match.shadowRoot).textContent).to.contain(
+      'Not in your library: Nobody Has This One'
+    )
+    expect(await text()).to.not.contain('Not added')
+    // One that was to be a song's lead sheet is refused, with why; and so is one that cannot be read
+    await element.addFiles([pdf('chords.pdf')], '1')
+    expect(await text()).to.contain('chords.pdf: That PDF has no lead sheet in it that can be read')
+    element.stage = async () => {
+      throw new Error('down')
+    }
+    await element.addFiles([pdf('other.pdf')])
+    expect(await text()).to.contain('other.pdf: That PDF has no lead sheet')
+    expect(all('chart-match')).to.have.length(1)
   })
 
   it('tells the bookmarklet’s page that it is ready, if there is one still', async () => {

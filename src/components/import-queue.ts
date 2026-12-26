@@ -1,25 +1,33 @@
 import { css, html, LitElement, nothing } from 'lit'
 import { createRef, type Ref, ref } from 'lit/directives/ref.js'
 import type { Space } from '../js/data-types.ts'
-import { openSpace } from '../js/db.ts'
+import { type ChordlessDB, openSpace } from '../js/db.ts'
 import { importTargetOf } from '../js/default-space.ts'
+import { songOfChart } from '../js/email-setlist.ts'
 import { isAuthenticated } from '../js/google-auth.ts'
+import { matchLibrary } from '../js/import-plan.ts'
+import { libraryForMatching } from '../js/import-setlist.ts'
 import { IncomingSongsEvent, takeIncoming } from '../js/incoming-songs.ts'
 import { songDetailsToChordpro } from '../js/lyrics-chordpro.ts'
 import { getSignedInUser } from '../js/people.ts'
 import type { IncomingSong } from '../js/read-import.ts'
+import { rich } from '../js/rich-text.ts'
 import { saveReady } from '../js/save-ready.ts'
 import type { Look } from '../js/save-waiting.ts'
 import { type SongFileToAdd, songImports } from '../js/song-imports.ts'
 import { songSelectLink } from '../js/songselect-link.ts'
-import { isOneOfMine, listSpaces } from '../js/space.ts'
-import { keepOnServer } from '../js/stage-pdf.ts'
+import { ensureDefaultSpace, isOneOfMine, listSpaces } from '../js/space.ts'
+import { keepOnServer, stagePdf } from '../js/stage-pdf.ts'
 import { t } from '../js/text.ts'
 import { toast } from '../js/toast.ts'
 import { errorMessage, failedWith } from '../js/utils/errors.ts'
 import { type Need, needOf, type WaitingSong } from '../js/waiting-song.ts'
+import { TeamError } from '../js/worker-call.ts'
+import { workerConnection } from '../js/worker-connection.ts'
+import type { MatchedChart } from './chart-match.ts'
 import { renderImportTarget } from './import-target.ts'
 import { buttonStyles, fieldStyles, spinnerStyles } from './shared-styles.ts'
+import './chart-match.ts'
 import './songselect-help.ts'
 import './status-message.ts'
 
@@ -70,6 +78,8 @@ export class ImportQueue extends LitElement {
     _saved: { state: true },
     _spaces: { state: true },
     _spaceId: { state: true },
+    _oldBookmark: { state: true },
+    _charts: { state: true },
   }
 
   /** Those waiting, newest first: null until they are known */
@@ -92,12 +102,19 @@ export class ImportQueue extends LitElement {
   /** The libraries they can be saved in, and the one they are to be */
   declare _spaces: Space[]
   declare _spaceId: string
+  /** The song that came last is from a bookmark that has to be set up again */
+  declare _oldBookmark: boolean
+  /** The PDF charts that came, which are not kept: each with the song it may be */
+  declare _charts: MatchedChart[]
+  _db: ChordlessDB | null = null
 
   /** The Worker's calls, and whether the person is signed in (a test gives its own) */
   api: typeof songImports = songImports
   signedIn: () => Promise<boolean> = isAuthenticated
   /** What sends the songs that are saved to the server (a test gives its own) */
   keep = keepOnServer
+  /** Has the Worker read a PDF chart (a test gives its own) */
+  stage: typeof stagePdf = stagePdf
 
   #paste: Ref<HTMLTextAreaElement> = createRef()
   /** How many times this page has changed the list */
@@ -314,6 +331,8 @@ export class ImportQueue extends LitElement {
     this._saved = null
     this._spaces = []
     this._spaceId = ''
+    this._oldBookmark = false
+    this._charts = []
   }
 
   override connectedCallback(): void {
@@ -356,8 +375,7 @@ export class ImportQueue extends LitElement {
     try {
       this._signedIn = await this.signedIn()
       if (!this._signedIn) return
-      this._spaces = (await listSpaces()).filter(isOneOfMine)
-      if (!this._spaceId) this._spaceId = importTargetOf(this._spaces)?.id ?? ''
+      await this.#target()
       const before = this.#changes
       const songs = await this.api.list()
       // (a song was added or removed since it was asked for: the answer may not know that)
@@ -372,6 +390,14 @@ export class ImportQueue extends LitElement {
         t('queue-load-failed-plain')
       )
     }
+  }
+
+  /** The library songs are saved in, and looked for in: the default one, unless the person chose another. What is shared to the app can come before the list is read */
+  async #target(): Promise<ChordlessDB> {
+    this._spaces = (await listSpaces()).filter(isOneOfMine)
+    if (!this._spaceId)
+      this._spaceId = (importTargetOf(this._spaces) ?? (await ensureDefaultSpace())).id
+    return openSpace(this._spaceId)
   }
 
   // ---- the ways in ----
@@ -407,10 +433,12 @@ export class ImportQueue extends LitElement {
 
   /** A song from the bookmarklet: its chart, then its lead sheet, put in the same song */
   async addFromSongSelect(song: IncomingSong): Promise<void> {
-    const { title, ccliNumber, pickedKey } = song.metadata ?? {}
+    const { title, ccliNumber, pickedKey, lacks } = song.metadata ?? {}
+    // (a bookmark keeps the code it was made with: one that does not say which key was picked asked for the chart in it)
+    this._oldBookmark = pickedKey === undefined
     const chart =
       song.chordproText || (song.songDetails && songDetailsToChordpro(song.songDetails)) || ''
-    const songSelect = { title, ccli: ccliNumber, pickedKey }
+    const songSelect = { title, ccli: ccliNumber, pickedKey, ...(lacks && { lacks }) }
     const name = title || t('queue-from-songselect')
     await this.#adding(song.leadSheet ? 2 : 1, async add => {
       const taken = await add(name, () => ({ part: 'chart', content: chart, songSelect }))
@@ -470,20 +498,47 @@ export class ImportQueue extends LitElement {
     this._adding = { ...before, total: before.total + total }
     await run(async (name, file) => {
       let taken: WaitingSong | undefined
+      let sent: SongFileToAdd | undefined
       try {
-        taken = await this.api.add(await file())
+        sent = await file()
+        taken = await this.api.add(sent)
         this.#put(taken)
       } catch (error) {
+        // (a PDF that is no lead sheet may be a chart that somebody sent: the library may have its song)
+        const isChart = error instanceof TeamError && error.status === 422 && sent?.part === 'sheet'
+        if (isChart && !sent?.into && (await this.#matchChart(name, sent?.content as ArrayBuffer)))
+          return this.#oneDone()
         console.error('[Import] A file was not taken:', error)
         const reason = failedWith(error, errorMessage(error), t('queue-add-failed-plain'))
         this._refused = [...this._refused, { name, reason }]
       }
-      const { done, total: all } = this._adding as { done: number; total: number }
-      this._adding = done + 1 < all ? { done: done + 1, total: all } : null
+      this.#oneDone()
       return taken
     })
     // (what waited before is there too, if it was not known yet)
     if (!this._adding) await this.load()
+  }
+
+  /** One more of the files being sent is done with */
+  #oneDone(): undefined {
+    const { done, total } = this._adding as { done: number; total: number }
+    this._adding = done + 1 < total ? { done: done + 1, total } : null
+  }
+
+  /** Find the library's song for a PDF chart: whether it could be read and looked for */
+  async #matchChart(name: string, pdf: ArrayBuffer): Promise<boolean> {
+    try {
+      this._db = await this.#target()
+      const space = this._spaces.find(({ id }) => id === this._spaceId)
+      const { chart } = await this.stage(space, pdf, name, workerConnection())
+      const song = songOfChart(chart)
+      const match = matchLibrary(song, await libraryForMatching(this._db))
+      this._charts = [...this._charts, { song, match }]
+      return true
+    } catch (error) {
+      console.error('[Import] Could not look for the song of a chart:', error)
+      return false
+    }
   }
 
   /** A song as it now is, in its place in the list, or at the top */
@@ -549,7 +604,7 @@ export class ImportQueue extends LitElement {
     try {
       const user = await getSignedInUser()
       await saveReady(ids, {
-        db: await openSpace(this._spaceId),
+        db: await this.#target(),
         api: this.api,
         importUser: user?.name,
         keep: this.keep,
@@ -615,7 +670,8 @@ export class ImportQueue extends LitElement {
       return html`<p id="signed-out">${t('queue-signed-out')}</p>
         <a class="btn primary" href="/account">${t('queue-sign-in')}</a>`
     return html`
-      ${this.#renderAdding()} ${this.#renderRefused()}
+      ${this.#renderAdding()} ${this.#renderRefused()} ${this.#renderOldBookmark()}
+      ${this._charts.map(chart => html`<chart-match .chart=${chart} .db=${this._db}></chart-match>`)}
       ${
         this._failed
           ? html`<status-message state="error" message=${this._failed}>
@@ -633,6 +689,14 @@ export class ImportQueue extends LitElement {
     return html`<p class="working" role="status">
       <span class="spinner" aria-hidden="true"></span>
       ${total > 1 ? t('queue-adding-many', { n: done + 1, total }) : t('queue-adding')}
+    </p>`
+  }
+
+  /** The song came from a bookmark made before the original key was always asked for: it may be in the key picked on SongSelect */
+  #renderOldBookmark() {
+    if (!this._oldBookmark) return nothing
+    return html`<p class="old-bookmark">
+      ${rich('import-old-bookmark', {}, { link: words => html`<a href="/import-song" target="_blank" rel="noopener">${words}</a>` })}
     </p>`
   }
 
