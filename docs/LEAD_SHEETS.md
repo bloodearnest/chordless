@@ -223,7 +223,8 @@ choice in the part's Show options (All, Lyrics, Chords, **Lead sheet**, None; th
   notes are moved before they are cut, so a few measures are in the octave the whole sheet chose. The chords
   are the sheet's own, written as `<harmony>` as ever. The notice is on the song's own sheet, not repeated.
 - **The default.** Instrumental parts show their chords. In a setlist, the lyrics-only preference
-  collapses a chords-only part. Choose Melody in the part's Show options to see its notes.
+  collapses a chords-only part, and so does choosing Lyrics for the whole song in the bar (Chords, or Lyrics
+  and chords, opens it again). Choose Melody in the part's Show options to see its notes.
 - **Where it is wired.** `attachCues` (`score-shown.ts`) gives `<song-display>` its `cues` and so each
   `<song-section>` its `melody` and `melodyMeasures`; it runs where the song's sheet is asked for (the
   setlist's `applyMelodyMode`, the library's `#applyMelody`).

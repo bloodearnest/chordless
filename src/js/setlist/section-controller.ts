@@ -217,12 +217,35 @@ export class SectionController {
           : ''
   }
 
-  /** Show every part of the song (but those hidden, collapsed, or with only chords or words) as its lyrics, its chords, or both */
+  /** The parts of a song that are only chords (an instrumental, an intro) and are not hidden, with their places in it */
+  #instrumental(songIndex: number): { section: SongSection; sectionIndex: number }[] {
+    return this.#songSections(songIndex)
+      .map(section => ({ section, sectionIndex: Number(section.getAttribute('section-index')) }))
+      .filter(
+        ({ section, sectionIndex }) =>
+          !Number.isNaN(sectionIndex) &&
+          section.getRecommendedHideMode() === 'lyrics' &&
+          !this.resolve(songIndex, sectionIndex, section).isHidden
+      )
+  }
+
+  /**
+   * Show every part of the song (but those hidden, collapsed, or with only words) as its lyrics, its chords, or both.
+   * A part with only chords has nothing to show as lyrics, so it is collapsed (as the lyrics-only preference does:
+   * `defaultHideMode`), and is opened again, to its chords, for the other two.
+   */
   setSongDisplay(songIndex: number, display: 'lyrics' | 'chords' | 'both') {
     const mode: HideMode =
       display === 'lyrics' ? 'chords' : display === 'chords' ? 'lyrics' : 'none'
     for (const { section, sectionIndex } of this.#choosable(songIndex)) {
       this.ensureOverride(songIndex, sectionIndex, section).hideMode = mode
+      this.updateDOM(songIndex, sectionIndex)
+    }
+    const collapse = display === 'lyrics'
+    for (const { section, sectionIndex } of this.#instrumental(songIndex)) {
+      const state = this.ensureOverride(songIndex, sectionIndex, section)
+      state.isCollapsed = collapse
+      state.hideMode = collapse ? 'collapse' : 'lyrics'
       this.updateDOM(songIndex, sectionIndex)
     }
     this.host.saveState()
