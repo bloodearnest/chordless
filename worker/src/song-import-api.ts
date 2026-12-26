@@ -3,13 +3,19 @@ import type { RouteConfig } from '@hono/zod-openapi'
 import type { Context, Hono } from 'hono'
 import { z } from 'zod'
 import type { Api } from './api.ts'
-import { answer, authenticated, errorBody, invalid, pdfContent } from './api-contract.ts'
+import { answer, authenticated, body, errorBody, invalid, pdfContent } from './api-contract.ts'
 import { pathRoutes } from './api-paths.ts'
 import type { D1Db } from './d1.ts'
 import type { SongBucket } from './env.ts'
-import { jsonResponse, Refusal } from './http.ts'
+import { jsonResponse, Refusal, readJson } from './http.ts'
 import { requireSession } from './identity.ts'
-import { addFile, listSongImports, readSongImport, removeSongImport } from './song-imports.ts'
+import {
+  addFile,
+  listSongImports,
+  markOwn,
+  readSongImport,
+  removeSongImport,
+} from './song-imports.ts'
 
 const collection = '/api/song-imports'
 const files = `${collection}/files`
@@ -129,6 +135,27 @@ export function registerSongImports(api: Hono<Api>, routes: RouteConfig[]) {
       },
     },
     signedIn((c, db, bucket, account) => readSongImport(db, bucket, account, idOf(c)))
+  )
+  register(
+    {
+      ...authenticated,
+      method: 'patch',
+      path: item,
+      operationId: 'markSongImport',
+      request: body(z.object({ own: z.boolean() })),
+      responses: {
+        ...errors,
+        200: answer('The song as it now is', z.strictObject({ import: waiting })),
+        400: invalid,
+        404: gone,
+        409: { description: 'It is being changed', content: errorBody },
+      },
+    },
+    signedIn(async (c, db, _bucket, account) => {
+      const { own } = await readJson(c.req.raw)
+      if (typeof own !== 'boolean') throw new Refusal(400, 'Invalid own')
+      return markOwn(db, account, idOf(c), own)
+    })
   )
   register(
     {

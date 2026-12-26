@@ -226,6 +226,33 @@ test('a file can be put in the song it is for, whatever it says of itself, and r
   assert.equal(gone.status, 404)
 })
 
+test('an arrangement of somebody’s own is not SongSelect’s, whatever comes for it after', async () => {
+  const { add, send, list } = setUp()
+  const wording = '{ccli: 4}\n{ccli_license: 7}'
+  const { import: song } = await add('', chart('Ours', wording))
+  assert.equal(song.songSelect, true)
+  const mark = (who: string, own: unknown, id = song.id) =>
+    send(
+      who,
+      'PATCH',
+      `/api/song-imports/${id}`,
+      bytesOf(JSON.stringify({ own })),
+      'application/json'
+    )
+  assert.equal((await mark('you', true)).status, 404)
+  assert.equal((await mark('me', 'yes')).status, 400)
+  const marked = ((await (await mark('me', true)).json()) as { import: Waiting }).import
+  assert.equal(marked.songSelect, false)
+  assert.equal(marked.version, 2)
+  // SongSelect's own chart of it is another song, and does not replace it; a lead sheet joins it, and it is still theirs
+  assert.equal((await add('source=songselect', chart('Ours', wording, '[D]Hello'))).joined, false)
+  const { import: after } = await add(`import=${song.id}`, sheetPdf)
+  assert.equal(after.songSelect, false)
+  assert.equal((await list()).length, 2)
+  const back = ((await (await mark('me', false)).json()) as { import: Waiting }).import
+  assert.equal(back.songSelect, true)
+})
+
 test('what SongSelect does not have is kept, until it comes', async () => {
   const { add } = setUp()
   const first = await add('source=songselect&lacks=sheet&lacks=chart', chart('Rare', '{ccli: 3}'))
@@ -328,7 +355,7 @@ test('what is not a song is refused, and nothing is kept of it', async () => {
 
   assert.equal((await send(null, 'GET', '/api/song-imports')).status, 401)
   assert.equal((await send('me', 'HEAD', '/api/song-imports')).status, 404)
-  assert.equal((await send('me', 'PATCH', '/api/song-imports')).status, 404)
+  assert.equal((await send('me', 'PUT', '/api/song-imports')).status, 404)
   env.SONG_BUCKET = undefined
   assert.equal((await send('me', 'GET', '/api/song-imports')).status, 503)
 })
@@ -374,6 +401,9 @@ test('files that come for one song at once, from two devices, are both kept', as
     (await send('me', 'POST', `${FILES}?import=${song.id}`, bytesOf(chart('X')))).status,
     409
   )
+  const own = bytesOf('{"own":true}')
+  const path = `/api/song-imports/${song.id}`
+  assert.equal((await send('me', 'PATCH', path, own, 'application/json')).status, 409)
 })
 
 test('a song whose file is not in storage is an error, not a song without one', async () => {

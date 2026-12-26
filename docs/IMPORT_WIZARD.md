@@ -52,8 +52,8 @@ So an import of 140 songs is one press for those that are ready, and the steps o
 
 Only those that apply are shown. A new song from the bookmarklet has three: check, structure, save.
 
-1. **What came.** Shown where the song is incomplete, or came as files or text. The files, each with its key. For files it asks
-   whether the key is the song's original one, since two files that match can both be in a key somebody picked. A chart that names no key, or is written in numbers, is given one here.
+1. **What came.** This is on the list and not a step: the files, each with its key, and what the song still needs. A chart that names no key, or is written in numbers, is given one in step 3.
+   The last step says the key a SongSelect song is saved in, and to get both files again if that is not its original one, since two that match can both be in a key somebody picked.
 2. **You already have this song.** Shown where the library has it with other words or chords (`compareCharts`). The two side by side, and three choices: **keep both** (and which is the
    default), **replace yours**, or **don't import it**. These do what the four choices of today do.
 3. **Check the song.** The song as a setlist draws it: the lead sheet's words and chords, its sheet music, and the ChordPro. Sections where the
@@ -66,8 +66,7 @@ Only those that apply are shown. A new song from the bookmarklet has three: chec
 **"Skip checks"** goes from any step to Save, with what is suggested. It does not skip what a SongSelect song needs.
 
 **Is it SongSelect's?** The app takes a chart with CCLI's wording in it for SongSelect's (`originOfChart`), and an arrangement
-somebody made from one can still have that wording. So step 1 has **"This is our own arrangement"**, which records it as not SongSelect's, and it then needs no
-lead sheet.
+somebody made from one can still have that wording. So a song that waits for its lead sheet has **"It's our own arrangement"** on the list, which records it as not SongSelect's (`own`), and it then needs none.
 
 **What cannot be put right here** is a wrong word or chord: the chart editor is not built (CHART_EDITOR.md). The person can replace the file, or save the song and correct it when there is an editor.
 
@@ -136,7 +135,8 @@ Each is its own branch and pull request.
 | 2a | **The queue on the server (built, not used yet).** The table's routes, the files in R2 and the daily sweep (`worker/src/song-imports.ts`) | the files of a song find each other, from two devices at once, and nobody else sees them |
 | 2b | **The queue in the app (the list is built, and not linked to).** `/import-queue` (`src/components/import-queue.ts`): the list, what each song needs (`needOf`, `src/js/waiting-song.ts`) and every way in. It takes the place of `/import-song`, with the privacy page, **when slice 3 is ready** (the owner, 2026-12-25): alone it is one more press with nothing to look at | a song sent from one device is listed on another, and a closed tab loses nothing |
 | 3 | **What you have, check, structure, save (built, and not linked to).** Steps 2 to 5, at `/import-queue/<id>` (`src/components/import-steps.ts`): what the song will be is worked out by `src/js/preview-import.ts`, with the functions that save it, and saved by `src/js/save-waiting.ts` | a new song goes through them on a 320px screen, and nothing is written before the last |
-| 4 | **What came, and taking the import page's place.** Step 1 (the original key, "This is our own arrangement", a file that says there is no ChordPro); **saving every song that is ready at once (built)**; a new setlist from the last step; the privacy page and the help. `/import-song` then goes to the queue, and the bookmarklet says which files SongSelect does not have | a SongSelect song without its lead sheet waits, and says why; 140 songs are one press |
+| 4a | **The rest of what the import page does (built).** Saving every song that is ready at once; a new setlist from the last step (`<new-setlist-dialog>`); the key of a chart that names none; "This is our own arrangement" | the new page does all that the old one does |
+| 4b | **Taking the import page's place.** `/import-song` goes to the queue, with the menu, the bookmarklet (which then says which files SongSelect does not have), the setlist import from email, the help and its pictures, and the privacy page; `<song-import>` is taken out | a SongSelect song without its lead sheet waits, and says why |
 | 5 | **The chord sheet's PDF.** Its reader is measured on the PDFs above, on the owner's computer | a PDF of each kind makes a song |
 | 6 | **Tidying.** "Add lead sheet" goes through the same steps, and the staging under a library is taken away | one way to read a PDF |
 

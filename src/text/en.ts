@@ -69,6 +69,8 @@ toast-range-save-failed = Couldn't save the melody range.
 toast-import-save-failed = Couldn't save { $title }.
 # Some of the songs waiting to be imported could not be saved. Those that were are off the list.
 toast-queue-save-failed = Couldn't save all the songs.
+# { $title } is a song waiting to be imported, which could not be marked as the person's own arrangement.
+toast-queue-own-failed = Couldn't change { $title }.
 # A song waiting to be imported could not be taken off the list. { $title } is the song.
 toast-queue-remove-failed = Couldn't remove { $title } from the list.
 # A song's structure (the order its sections are sung in) could not be saved on this device.
@@ -1426,6 +1428,8 @@ queue-needs-one-key = The ChordPro is in { $chart } and the lead sheet in { $she
 queue-add-chart = Add ChordPro
 queue-add-sheet = Add lead sheet
 queue-replace-file = Replace one
+# For a chart with CCLI's wording in it that somebody arranged themselves: it then needs no lead sheet.
+queue-own = It’s our own arrangement
 # Said by a screen reader. { $action } is one of the three above, { $title } is the song.
 queue-file-for = { $action }: { $title }
 # The × beside a song. { $title } is the song (said by a screen reader).
@@ -1499,13 +1503,21 @@ check-structure-edit = The order it is sung in
 check-save-heading = Save { $title }
 # { $key } is a key.
 check-save-key = Its original key is { $key }.
+# The same, for a SongSelect song, whose files can be in a key somebody picked. { $key } is a key.
+check-save-key-songselect = It is saved in { $key }, as its original key. If that is not its original key, get both files again in the one it has.
+# A chart that does not name its key: a question over a list of keys, and the list's first line.
+check-no-key = This chart does not say what key it is in. Which is it?
+check-no-key-choose = Choose a key
 check-same = { $title } is already in your library
 check-same-help = It is the same as yours, so nothing changes.
 check-where = Where to save it
 check-where-library = In the library only
 check-where-setlist = In the library and a setlist
+check-where-new = In the library and a new setlist
 check-save = Save
 check-save-add = Save and add
+# The button of the form for a new setlist, which the song is saved and added to. Short, so that it fits beside Cancel on a phone.
+check-create = Create
 # In place of the two above, while it is being saved.
 check-saving = Saving…
 

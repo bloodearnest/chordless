@@ -5,6 +5,7 @@
 import { expect, fixture, html } from '@open-wc/testing'
 import type { ImportSteps } from '../src/components/import-steps.ts'
 import '../src/components/import-steps.ts'
+import { type NewSetlistDialog, NewSetlistEvent } from '../src/components/new-setlist-dialog.ts'
 import type { StructureEditor } from '../src/components/structure-editor.ts'
 import { type ChordlessDB, createSetlist, openSpace } from '../src/js/db.ts'
 import { getDefaultSpaceId, setDefaultSpaceId } from '../src/js/default-space.ts'
@@ -124,7 +125,7 @@ describe('import-steps', () => {
     expect(step()).to.equal('structure')
     await press('.next')
     expect(step()).to.equal('save')
-    expect(text()).to.contain('Its original key is C.')
+    expect(text()).to.contain('It is saved in C, as its original key.')
     await press('.back')
     expect(step()).to.equal('structure')
     await press('.next')
@@ -415,6 +416,67 @@ describe('import-steps', () => {
     expect(stepsIn(must(one), must(again), order)).to.deep.equal(must(again).structures.chart.steps)
     expect(stepsIn(must(one), must(other), order)).to.equal(null)
     expect(stepsIn(must(one), must(again), ['no such part'])).to.equal(null)
+  })
+
+  it('adds it to a setlist that is made for it, once the person has said what that is', async () => {
+    const { choose, press, $, element } = await steps(own('For a new one'))
+    await press('.skip')
+    await choose('new')
+    expect($('.next').textContent).to.contain('Save and add')
+    $('.next').click()
+    const dialog = $('new-setlist-dialog') as NewSetlistDialog
+    await waitUntil(() => dialog._details, 'It did not ask')
+    expect(await songs(), 'nothing is saved by asking').to.have.length(0)
+    dialog.close()
+    // (a church's team is led by its worship leaders, and not by a name in words)
+    expect(dialog.allowOtherLeader).to.equal(true)
+    const alone = element._spaces
+    const [space] = alone
+    element._spaces = [{ ...must(space), team: { id: 't', churchId: 'c' } as never }]
+    await element.updateComplete
+    expect(dialog.allowOtherLeader).to.equal(false)
+    element._spaces = alone
+    const setlist = createSetlist({ date: '2027-01-03', name: 'Epiphany' } as never)
+    const from = visited.length
+    dialog.dispatchEvent(new NewSetlistEvent(setlist))
+    await waitUntil(() => visited.length > from)
+    expect(visited).to.deep.equal([`/setlist/${setlist.id}`])
+    const made = must(await db.getSetlist(setlist.id))
+    expect(made.name).to.equal('Epiphany')
+    expect(made.songs.map(({ songUuid }) => songUuid)).to.deep.equal([
+      must((await songs())[0]).uuid,
+    ])
+    await waitUntil(() => !element._saving)
+  })
+
+  it('asks for the key of a chart that does not say it, and shows the song in it', async () => {
+    const { element, has, $, press, save } = await steps(
+      own('Numbers', '{title: Numbers}\n\n{comment: Verse}\n[1]One [4]four\n')
+    )
+    const choose = async (value: string) => {
+      const select = $('#no-key') as HTMLSelectElement
+      select.value = value
+      select.dispatchEvent(new Event('change'))
+    }
+    await choose('')
+    expect(has('#no-key')).to.equal(true)
+    await choose('G')
+    await waitUntil(() => element._preview?.read.chordproText.includes('{key: G}'))
+    await element.updateComplete
+    expect(has('#no-key')).to.equal(false)
+    await press('.skip')
+    await save()
+    expect(must((await songs())[0]).key).to.equal('G')
+  })
+
+  it('keeps one’s own arrangement as that, though it has CCLI’s wording in it', async () => {
+    const text = chartText('Arranged', { head: '{ccli_license: 123}' })
+    const { element, press, save, text: said } = await steps(own('Arranged', text))
+    expect(element._preview?.read.origin).to.equal('manual')
+    await press('.skip')
+    expect(said()).to.contain('Its original key is C.')
+    await save()
+    expect(must((await songs())[0]).importSource).to.equal('manual')
   })
 
   it('starts again for another library', async () => {

@@ -214,6 +214,7 @@ passing the charts to the browser.
 | GET | `/api/song-imports` | List the account's songs waiting to be imported, newest first |
 | POST | `/api/song-imports/files` | Add a ChordPro (`text/plain`) or a lead sheet (`application/pdf`): it joins the song waiting for it, or starts one |
 | GET | `/api/song-imports/{importId}` | Read one, with its ChordPro and its lead sheet as MusicXML |
+| PATCH | `/api/song-imports/{importId}` | Say whether it is the person's own arrangement |
 | DELETE | `/api/song-imports/{importId}` | Remove it, with its files, if present for this account |
 
 The older dispatcher also accepted DELETE on the leader URL. It removes the whole

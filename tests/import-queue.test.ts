@@ -56,6 +56,13 @@ function fakeApi(songs: WaitingSong[] = []) {
         : [taken, ...api.songs]
       return taken
     },
+    async markOwn(id: string) {
+      if (api.failing) throw api.failing
+      const own = { ...must(api.songs.find(each => each.id === id)), songSelect: false }
+      own.version++
+      api.songs = api.songs.map(each => (each.id === id ? own : each))
+      return own
+    },
     async remove(id: string) {
       if (api.failing) throw api.failing
       api.removed.push(id)
@@ -346,6 +353,23 @@ describe('import-queue', () => {
     api.failing = null
     must(must(shownToast()).action).run()
     await waitUntil(() => element._songs?.length === 0)
+  })
+
+  it('takes a song for an arrangement of one’s own when it is told so, which then needs no lead sheet', async () => {
+    const { $, api, all, element } = await queue([
+      song('1', { sheet: null }),
+      song('2', { chart: null }),
+    ])
+    expect(all('.own'), 'only where a lead sheet is what it lacks').to.have.length(1)
+    api.failing = new Error('down')
+    $('.own').click()
+    await waitUntil(() => shownToast())
+    expect(must(shownToast()).message).to.equal("Couldn't change Song 1.")
+    api.failing = null
+    must(must(shownToast()).action).run()
+    await waitUntil(() => element._songs?.find(({ id }) => id === '1')?.songSelect === false)
+    await element.updateComplete
+    expect(all('.ready li').map(li => li.dataset.id)).to.deep.equal(['1'])
   })
 
   it('says when the list could not be read, and reads it when asked again', async () => {
