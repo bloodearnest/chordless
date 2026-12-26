@@ -8,7 +8,68 @@ an edit (LIBRARY_HISTORY.md). Settled with the user on 2026-12-05, and **changed
 
 Two questions, answered separately: **how** a person edits (the editor), and **where the edit is kept** (the scope).
 
+## Proposed 2026-12-26: edit the lead sheet, and the chart follows (waiting for approval)
+
+**What it is for**, from the owner, most usual first: **new chords** for a song (a reharmonisation); **a mistake** in the words or chords, which is
+rare; and **another language** for a section, which is a thing of its own (SONG_LANGUAGES.md).
+
+Until now an edit of a lead sheet version was to make a *chart* version, with no notation and no bar grid. Most of the church's songs play their
+lead sheet version, so one wrong word put right for everyone would have taken the sheet music from everyone. Instead:
+
+- **An edit of a lead sheet version makes a lead sheet version.** What is changed is the score. The chart's text is made from it again, as it was the first
+  time, so the words, chords, bar grid and sheet music cannot disagree, and "a version has one source" (SONG_VERSIONS.md) stays true.
+- **A version with no lead sheet** is edited as text, with the same presses, and with the whole-chart text area below.
+
+### Changing chords
+
+In edit mode, on the chart or the bar grid:
+
+| The person | What changes in the score |
+|---|---|
+| presses a chord, and picks another, or "No chord" | that chord, at the same bar and beat |
+| presses a word, and picks a chord | a chord is added where that word's first note starts |
+| presses a beat of the bar grid, and picks a chord | a chord is added there: for one that comes between words, or over none |
+
+- **Nothing is matched by guessing.** The text is made from the score, so which chord of the score each chord of the text is can be worked out by making it again
+  with every chord marked. Nothing new is stored for it.
+- **A chord printed once and sung more than once** (verses 1 and 2 over the same bars) changes for all of them, and the picker says so: "Also in Verse 1". For one
+  verse alone the bars would have to be written out twice, which is not in the first version.
+- **The key.** The picker shows chords as the person sees them (the setlist's key, their capo and pitch) and writes them in the sheet's own.
+- Changes are kept together until **Save**, with the scope chosen once, as a reharmonisation is many chords.
+
+**Tried on the lead sheets in the backup of 2026-12-22** (143 in the larger library, 9,320 chords): 97% of the chords are in the text made from the sheet, so can be pressed there (83%
+once, 15% more than once, in 100 of the songs); the other 3% only in the bar grid. On all 143, chords changed to six kinds of name (`F#m7b5`, `Bb/D`, `E7#9`…)
+were the same after being written as MusicXML and read again. Not tried: adding a chord, and how a sheet with many more chords looks when it is drawn.
+
+### Changing words
+
+A long press on a word, "Change word". A word with as many syllables as the old one goes onto the same notes. One of another length is
+refused at first, and says why: the notes would have to change. (Later: changed in the text alone, with the sheet as it was.)
+
+### What stops this being built
+
+- **The licence.** `docs/CCLI.md` has the notes read-only but for the key, as a changed lead sheet is an arrangement, which the licence allows only where no published
+  version is to be had. Whether other chords are one is for the owner to settle with CCLI.
+
+### Slices, in place of 1 and 2 below
+
+| # | Slice | Done when |
+|---|---|---|
+| 1 | **Change and remove chords** of a lead sheet version, from the chart; saved as a new version, or into one of the person's; Undo; the scopes "New version" and "Fix the song" | a chorus is reharmonised, and the chart, grid and sheet all show it, in any key |
+| 2 | **Add chords**, on a word and in the bar grid | a passing chord is added between two words |
+| 3 | **Versions with no lead sheet**: the same presses on the text, and the whole-chart text area | a typo is put right in a song with only a chart |
+| 4 | **Change a word** of a lead sheet version | a wrong word is put right on the chart and the sheet |
+
+Then "This setlist only", as below: a reharmonisation is often for one Sunday.
+
+### Questions
+
+1. **May a worship leader make an edited version the song's default?** Proposed: yes. "Fix the song" was for an admin alone (2026-12-05), when it
+   changed the import in place. It no longer does, every change is in the song's history, and an admin can undo it.
+
 ## The editor: one text area over a range of the ChordPro
+
+(For a version with no lead sheet, if the proposal above is approved.)
 
 There is one editor, a native monospace `<textarea>` over a **range of the chart's ChordPro source**. What differs is the
 range it opens on:
