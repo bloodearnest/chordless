@@ -13,6 +13,9 @@ export const SONGSELECT = 'songselect'
 /** The source of the version of a song made from its SongSelect lead sheet (docs/SONG_VERSIONS.md) */
 export const LEAD_SHEET_SOURCE = 'songselect-lead-sheet'
 
+/** The source of a variant a person made by editing a chart (docs/CHART_EDITOR.md) */
+export const EDITED = 'edited'
+
 /** What a download from a library writes where the library does not say where the song came from */
 export const FROM_LIBRARY = 'central-library'
 
@@ -64,7 +67,7 @@ export function describeOrigin(song: Provenance, { tagged = false } = {}): strin
         : date
           ? t('origin-added-on', { date })
           : t('origin-unknown'),
-    source && !['file', 'paste', 'manual'].includes(source) ? source : '',
+    source && !['file', 'paste', 'manual', EDITED].includes(source) ? source : '',
   ]
     .filter(Boolean)
     .join(', ')

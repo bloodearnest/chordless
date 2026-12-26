@@ -6,6 +6,7 @@ import {
 } from '../components/app-header.ts'
 import type { AppModal } from '../components/app-modal.ts'
 import { CapoChangeEvent, type CapoSelector } from '../components/capo-selector.ts'
+import { ChartEditedEvent } from '../components/chart-editor.ts'
 import { ChooseReplacementEvent, ReplaceDeletedSongEvent } from '../components/deleted-song-note.ts'
 import { KeyChangeEvent, type KeySelector } from '../components/key-selector.ts'
 import {
@@ -1106,8 +1107,15 @@ export class SetlistPage {
     if (!this._rangeChangedHandler) {
       this._rangeChangedHandler = event => this.rangeChanged(event)
       dialog.addEventListener(SongRangeChangedEvent.type, this._rangeChangedHandler)
+      dialog.addEventListener(ChartEditedEvent.type, event => void this.chartEdited(event.uuid))
     }
     await dialog.show(song.songId, { title: song.title, uuid: song._canonicalSong.uuid })
+  }
+
+  /** A variant's chart was edited in the info dialog: the setlist's songs that play it are drawn again, each in its place */
+  async chartEdited(uuid: string) {
+    for (const [index, song] of [...this.songs.entries()])
+      if (song._setlistEntry.songUuid === uuid) await this.replaceSong(index, song._setlistEntry)
   }
 
   /**

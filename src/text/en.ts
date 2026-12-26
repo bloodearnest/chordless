@@ -2174,6 +2174,8 @@ action-delete = Delete
 action-done = Done
 
 versions-heading = Variants
+# Opens the variant's chart as text, to be changed.
+versions-edit = Edit chart
 versions-default = Default
 # { $origin } is who made the version and when ("Added by Jo on 3/10/2026"), { $key } its key.
 versions-origin-key = { $origin }, key { $key }
@@ -2251,6 +2253,33 @@ versions-merge-which = The song to merge in
 versions-merge-choose = Choose a song
 versions-fill = Fill in details one is missing (artist, copyright, tempo, time) from the other. Details already there are never changed.
 versions-merge-button = Merge as a variant
+
+## Editing a song's chart as text (docs/CHART_EDITOR.md)
+
+# { $title } is the song.
+chart-edit-heading = Edit { $title }
+chart-edit-label = The chart, in ChordPro
+chart-edit-brackets = Chords go in [brackets] before their word.
+# { $key } is the key the chart is written in, whatever key a setlist has it in.
+chart-edit-in-key = The chart is in { $key }.
+chart-edit-saves-new = Your changes are saved as a new variant, and this one stays as it is.
+chart-edit-saves-here = Your changes are saved to this variant.
+chart-edit-no-sheet = The new variant will have no sheet music and no bar grid. They stay with this one.
+# What an edited variant is called, until the person gives it a name.
+chart-edit-name-default = Edited
+chart-edit-default = Make this the song’s default
+chart-edit-save-new = Save as a variant
+chart-edit-empty = There are no words or chords to save.
+chart-edit-identity = The title and the CCLI number say which song this is, so they can’t be changed here.
+chart-edit-key = The chart needs its key, such as {"{"}key: G{"}"}, so that setlists can change it.
+chart-edit-failed = The chart could not be saved: { $reason }
+# The button of the message that the editor was closed with changes in it: it opens again, as it was.
+chart-edit-go-on = Go on editing
+toast-chart-open-failed = Could not open the chart.
+toast-chart-not-saved = Your changes to the chart are not saved.
+# { $variant } is the name of the variant.
+toast-chart-saved = Saved as { $variant }.
+toast-chart-undo-failed = Could not undo the change to the chart.
 
 ## Choosing a version of a song, to open it or add it to a setlist (docs/SONG_VERSIONS.md, "Finding a song")
 version-choose-heading = Variants of { $title }

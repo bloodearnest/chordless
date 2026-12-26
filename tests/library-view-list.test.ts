@@ -7,6 +7,7 @@
 import { expect } from '@open-wc/testing'
 import type { LitElement } from 'lit'
 import type { AppHeader } from '../src/components/app-header.ts'
+import { ChartEditedEvent } from '../src/components/chart-editor.ts'
 import { SongSelectEvent } from '../src/components/song-list.ts'
 import { SongVersionOpenEvent, SongVersionsChangedEvent } from '../src/components/song-versions.ts'
 import { openDefaultSpace } from '../src/js/all-spaces.ts'
@@ -17,7 +18,7 @@ import type { Route } from '../src/js/router.ts'
 import { writeMusicXml } from '../src/js/score-musicxml.ts'
 import { scoreRecord } from '../src/js/score-record.ts'
 import { SHARED_DB_ID } from '../src/js/share-receiver.ts'
-import { addChart } from '../src/js/song-utils.ts'
+import { addChart, overwriteSong } from '../src/js/song-utils.ts'
 import { createSpace, deleteSpace, setSpaceReadOnly, updateSpace } from '../src/js/space.ts'
 import type { TeamRole } from '../src/js/team-roles.ts'
 import { LibraryView } from '../src/js/views/library-view.ts'
@@ -254,6 +255,27 @@ describe('the library view', () => {
       await open()
       must(view.querySelector('song-info-dialog')).dispatchEvent(new SongVersionOpenEvent('other'))
       expect(visited).to.deep.equal([{ url: '/songs/other', replace: undefined }])
+    })
+
+    it('opens the variant that an edit made, and draws the one that is open again when it was itself edited', async () => {
+      const { uuid } = await addChart(db, ALPHA, ADD)
+      await open()
+      const dialog = () => must(view.querySelector('song-info-dialog'))
+      view.route = { name: 'songs', songUuid: uuid }
+      const shown = () =>
+        JSON.stringify(
+          view.querySelector<HTMLElement & { parsed: unknown }>('song-display')?.parsed ?? ''
+        )
+      await waitUntil(() => shown().includes('Alpha'), 'the song to be shown')
+
+      dialog().dispatchEvent(new ChartEditedEvent('made'))
+      expect(visited.at(-1)).to.deep.equal({ url: '/songs/made', replace: undefined })
+
+      const went = visited.length
+      await overwriteSong(uuid, ALPHA.replace('Alpha', 'Omega'), db)
+      dialog().dispatchEvent(new ChartEditedEvent(uuid))
+      await waitUntil(() => shown().includes('Omega'), 'it to be drawn as it is now')
+      expect(visited).to.have.length(went)
     })
 
     it('looks again when the versions of a song change, and goes back to the list when the song is gone', async () => {

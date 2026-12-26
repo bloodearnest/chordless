@@ -1,7 +1,6 @@
 # The chart editor: changing a chart, and where the change is kept
 
-Status: **a design, nothing built** but the code it saves through (`src/js/chart-edit.ts`, which only the choice between two clashing copies uses now: SONG_CLASH.md) and what it was waiting for, a history that can undo
-an edit (LIBRARY_HISTORY.md). Settled with the user on 2026-12-05, and **changed on 2026-12-23**: SONG_VERSIONS.md, "Editing makes a version", comes first where the two differ.
+Status: **the fallback is built** (editing the whole chart as text: slice 1 of the first table below, but for what it says is left); the rest is a design. Settled with the user on 2026-12-05, and **changed on 2026-12-23**: SONG_VERSIONS.md, "Editing makes a version", comes first where the two differ.
 
 - **An edit always makes a version.** An import is never changed in place, so "Fix the song" below is an edited version that is then made the default.
 - Later edits change that version in place, for those who may.
@@ -55,6 +54,20 @@ for the text: the notes would have to change.
 | 2 | **Change and remove chords** of a lead sheet version, on the chart: saved as a new variant, or into one of the person's | a chorus is reharmonised, and the chart, the grid and the sheet all show it, in any key |
 | 3 | **Add chords**, on a word and in the bar grid | a passing chord is added between two words |
 | 4 | **The same presses on a version with no lead sheet**, and changing a word of one that has | a typo is put right with a long press |
+
+**Slice 1, as built** (`src/components/chart-editor.ts`, `src/js/edited-chart.ts`): "Edit chart" beside each variant in the song's details, for a worship leader or an admin,
+or anyone in their own space.
+
+- An edit of an import makes a variant of it (`importSource` `edited`), named by the person ("Edited" if they give no name), with its structure worked out. An edit
+  of a variant made this way changes that one.
+- It has no lead sheet, and the page says so before it is saved. The lines that say which part of the sheet a section is (`x_chordless_part`) are taken out.
+- Refused, with the reason, and nothing typed lost: no words or chords; another title or CCLI number (it would be another song's chart); no key.
+- Closed with changes, it says they are not saved, and "Go on editing" opens it again as it was. Saved, it offers Undo.
+- Tried on every chart in the backup of 2026-12-22 (1,004 texts, those made from lead sheets among them): none was refused, and each had a structure.
+
+**Left**: "Use in this setlist", when it is opened from one (a church's variant has to reach the library first: nobody else could open it), and, wherever a default is
+changed, saying how many upcoming setlists have the old one and offering to change them (SONG_VERSIONS.md, "Decided", 4). Until then the variant is chosen in the setlist
+with the variant button.
 
 The fallback is first as it is the smallest, serves every use at once, and has the saving that the others need.
 Then "This setlist only", as below: a reharmonisation is often for one Sunday.

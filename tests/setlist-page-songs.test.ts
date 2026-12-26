@@ -16,7 +16,9 @@ import { deleteDatabase, waitUntil } from './test-helpers.ts'
 import { expect } from '@open-wc/testing'
 import type { AppModal } from '../src/components/app-modal.ts'
 import { CapoChangeEvent } from '../src/components/capo-selector.ts'
+import { ChartEditedEvent } from '../src/components/chart-editor.ts'
 import { KeyChangeEvent } from '../src/components/key-selector.ts'
+import type { SongInfoDialog } from '../src/components/song-info-dialog.ts'
 import { SectionActionEvent, type SongSection } from '../src/components/song-section.ts'
 import {
   BpmChangeEvent,
@@ -32,7 +34,7 @@ import {
 } from '../src/js/preferences.ts'
 import { loadSetlistLocalState } from '../src/js/setlist/local-state.ts'
 import { getSongUserPrefs } from '../src/js/song-user-prefs.ts'
-import { songNotHere } from '../src/js/song-utils.ts'
+import { overwriteSong, songNotHere } from '../src/js/song-utils.ts'
 import { setSpaceReadOnly } from '../src/js/space.ts'
 import { sampleRecord } from './score-sample.ts'
 import { chartOf, must, useSetlistPage } from './setlist-page-harness.ts'
@@ -1104,6 +1106,24 @@ describe('the setlist page: sections, key, tempo and capo', () => {
         await rig.page.variants.choose(0)
         await waitUntil(() => toastText().includes('library yet'), 'it says so')
         expect(rig.page.songs[0]?._setlistEntry.songUuid).to.equal(must(rig.songs[0]).uuid)
+      })
+
+      it('and draws it again where it is, once its chart has been edited in the song’s details', async () => {
+        await rig.open(2)
+        choose(made)
+        await rig.page.chooseSongVersion(0)
+        await waitUntil(() => text().includes('Another'), 'it plays the other')
+        const second = rig.page.songs[1]
+        const info = must($<SongInfoDialog>('#song-info-dialog'))
+        info.show = async () => {}
+        await rig.page.showSongInfo(must(rig.page.songs[0]))
+        const chart = must(
+          await rig.db.getChordPro(must(await rig.db.getSong(made)).chordproFileId)
+        ).content
+        await overwriteSong(made, chart.replace('Another', 'Changed'), rig.db)
+        info.dispatchEvent(new ChartEditedEvent(made))
+        await waitUntil(() => text().includes('Changed'), 'it is drawn as it is now')
+        expect(rig.page.songs[1]).to.equal(second)
       })
 
       it('or not, where the song, or the version, is no longer in the library', async () => {
