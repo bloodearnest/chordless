@@ -420,6 +420,45 @@ describe('import-steps', () => {
       expect(await numbers()).to.deep.equal(['333', '333'])
     })
 
+    it('of more than one CCLI number has a chart of one’s own reported as the one the person says', async () => {
+      const hymn = (ccli: string, arranger: string, chord: string) =>
+        chartText('Carol', { chord, head: `{ccli: ${ccli}}\n{artist: Arranged by ${arranger}}` })
+      const mine = (chord: string) => own('Carol', chartText('Carol', { chord }))
+      const reported = async (label: string) =>
+        (await db.getAllSongs()).find(song => song.variantLabel === label)?.ccliNumber
+      const keep = async (whole: WaitingImport, name: string, as?: string) => {
+        const { $, has, press, save } = await steps(whole)
+        const input = $('.name') as HTMLInputElement
+        input.value = name
+        input.dispatchEvent(new Event('input'))
+        const asked = has('.reported')
+        if (as) {
+          const select = $('.reported') as HTMLSelectElement
+          expect([...select.options].map(({ text }) => text)).to.deep.equal([
+            'CCLI 111, arr. A',
+            'CCLI 222, arr. B',
+          ])
+          expect(select.value, 'the library’s own, to begin with').to.equal('111')
+          select.value = as
+          select.dispatchEvent(new Event('change'))
+        }
+        await press('.next')
+        await save('.skip')
+        return asked
+      }
+      await createSong(hymn('111', 'A', 'C'), { importSource: 'songselect' }, db)
+      // (with one number there is nothing to ask: it is that)
+      expect(await keep(mine('G'), 'One')).to.equal(false)
+      expect(await reported('One')).to.equal('111')
+      // (nor of one that has its own)
+      expect(await keep(own('Carol', hymn('222', 'B', 'D')), 'Two')).to.equal(false)
+      expect(await reported('Two')).to.equal('222')
+      expect(await keep(mine('A'), 'Three', '222')).to.equal(true)
+      expect(await reported('Three')).to.equal('222')
+      expect(await keep(mine('E'), 'Four', '111')).to.equal(true)
+      expect(await reported('Four')).to.equal('111')
+    })
+
     it('is replaced, and keeps its place in setlists', async () => {
       const before = await mine('Replaced')
       const { choose, press, save } = await steps(own('Replaced'))

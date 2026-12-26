@@ -24,6 +24,13 @@ import { songImports, type WaitingImport } from '../js/song-imports.ts'
 import { describeOrigin } from '../js/song-source.ts'
 import { type ShownStructure, songStructures, stepsOf } from '../js/song-structures.ts'
 import { otherNumber } from '../js/song-utils.ts'
+import {
+  numbersOf,
+  type OwnDetails,
+  ownDetails,
+  type ReportedAs,
+  variantsOf,
+} from '../js/song-versions.ts'
 import { ensureDefaultSpace, isOneOfMine, listSpaces } from '../js/space.ts'
 import { keepOnServer } from '../js/stage-pdf.ts'
 import { startingKey } from '../js/starting-key.ts'
@@ -31,6 +38,7 @@ import { t } from '../js/text.ts'
 import { toast } from '../js/toast.ts'
 import { getAvailableKeys } from '../js/transpose.ts'
 import { errorMessage, failedWith } from '../js/utils/errors.ts'
+import { describeNumber } from '../js/version-views.ts'
 import { needOf } from '../js/waiting-song.ts'
 import { renderImportTarget } from './import-target.ts'
 import { buttonStyles, fieldStyles, spinnerStyles } from './shared-styles.ts'
@@ -73,6 +81,7 @@ export class ImportSteps extends LitElement {
     _known: { state: true },
     _newIsDefault: { state: true },
     _name: { state: true },
+    _reportedAs: { state: true },
     _byDefault: { state: true },
     _structure: { state: true },
     _editing: { state: true },
@@ -92,6 +101,8 @@ export class ImportSteps extends LitElement {
   declare _newIsDefault: boolean
   /** What to call the one of the two that is not the default */
   declare _name: string
+  /** The CCLI number it is reported as, where it has none of its own and the song has more than one */
+  declare _reportedAs: string | null
   /** Which of the song's own two versions is the default, where they differ */
   declare _byDefault: VersionName
   /** The order the person set or confirmed: the parts of the default version's form */
@@ -107,6 +118,8 @@ export class ImportSteps extends LitElement {
   #db: ChordlessDB | null = null
   /** The bars and the notes the lead sheet's version is drawn with, as it will be once it is saved */
   #cues: SongCues | null = null
+  /** The CCLI numbers a chart with none of its own can be reported as */
+  #numbers: ReportedAs[] = []
 
   static override styles = [
     buttonStyles,
@@ -293,6 +306,12 @@ export class ImportSteps extends LitElement {
         background: var(--bg-color);
       }
 
+      .report {
+        display: block;
+        margin-top: 0.5rem;
+        font-size: var(--font-ui-small);
+      }
+
       .field.name {
         margin-top: 0.5rem;
       }
@@ -356,6 +375,7 @@ export class ImportSteps extends LitElement {
     this._known = null
     this._newIsDefault = false
     this._name = ''
+    this._reportedAs = null
     this._byDefault = 'sheet'
     this._structure = null
     this._editing = false
@@ -406,6 +426,13 @@ export class ImportSteps extends LitElement {
         : null
     const { sheet } = preview
     this._name = this.#suggested(preview, false)
+    // (a chart of somebody's own is of one of the song's, and is reported as that: the library's own number, unless they say another)
+    const own =
+      existing && !ownOf(preview.read.chordproText).ccli
+        ? await ownDetails(db, await variantsOf(db, existing.song.id), false)
+        : new Map<string, OwnDetails>()
+    this.#numbers = numbersOf(own)
+    this._reportedAs = (existing && own.get(existing.song.uuid)?.ccliNumber) ?? null
     this.#cues = sheet && songCues({ melody: sheet.score, key: sheet.key }, sheet.parsed)
     this._preview = preview
   }
@@ -513,6 +540,7 @@ export class ImportSteps extends LitElement {
     return {
       known: this._known === 'both' && this.#asksKnown ? kept : none.known,
       name: this._name.trim() || null,
+      reportedAs: this._known === 'both' && this.#numbers.length > 1 ? this._reportedAs : null,
       byDefault: preview.differ ? this._byDefault : null,
       // (one that has had every section taken out, and was then skipped, is no order)
       structure: this._structure?.length ? { of: this.#main, steps: this._structure } : null,
@@ -654,6 +682,20 @@ export class ImportSteps extends LitElement {
     return otherNumber(theirs, ccliNumber) ? t('variant-ccli', { number: number as string }) : ''
   }
 
+  #renderReportedAs() {
+    if (this.#numbers.length < 2) return nothing
+    return html`<span class="report">
+      ${t('check-known-report')}
+      <select
+        class="field reported"
+        aria-label=${t('check-known-report')}
+        @change=${(event: Event) => (this._reportedAs = (event.target as HTMLSelectElement).value)}
+      >
+        ${this.#numbers.map(number => html`<option value=${number.ccliNumber} ?selected=${number.ccliNumber === this._reportedAs}>${describeNumber(number)}</option>`)}
+      </select>
+    </span>`
+  }
+
   #renderKnown() {
     const { existing, chordproText, title, origin, ccliNumber } = (this._preview as ImportPreview)
       .read
@@ -709,7 +751,8 @@ export class ImportSteps extends LitElement {
                 placeholder=${`${this._newIsDefault ? t('check-known-name-mine') : t('check-known-name-new')}: ${t('check-known-name-example')}`}
                 .value=${this._name}
                 @input=${(event: Event) => (this._name = (event.target as HTMLInputElement).value)}
-              />`
+              />
+              ${this.#renderReportedAs()}`
             : nothing
         )}
         ${pick('update', t('check-known-replace'), t('check-known-replace-help'))}

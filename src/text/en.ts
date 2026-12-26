@@ -84,6 +84,7 @@ toast-annotation-save-failed = Couldn't save the annotation. It is as it was.
 # An annotation was deleted; the message offers Undo.
 toast-annotation-deleted = Annotation deleted
 
+toast-version-report-failed = Couldn't change the CCLI number.
 toast-version-rename-failed = Couldn't rename the variant.
 toast-version-merge-failed = Couldn't merge the songs.
 toast-version-default-failed = Couldn't make it the default.
@@ -1414,6 +1415,8 @@ check-known-name-mine = Name for the one you have
 check-known-name-example = Alternate chords
 # The two have different CCLI numbers (a hymn, by other people). { $mine } and { $new } are the numbers.
 check-known-other-number = It has another CCLI number: yours is { $mine }, and this is { $new }. Kept both, each has its own.
+# A chart with no CCLI number of its own, of a song that has more than one: a question over a list of them.
+check-known-report = Report it as
 check-known-replace = Replace yours
 check-known-replace-help = Setlists that use it get the new chart, and keep their keys.
 check-discard = Remove from the list
@@ -2119,6 +2122,10 @@ versions-origin-key = { $origin }, key { $key }
 # What a variant has of its own. { $number } is a CCLI song number.
 versions-ccli = CCLI { $number }
 versions-arranger = Arranged by { $name }
+# Beside a variant with no CCLI number of its own, of a song that has more than one: before a list of them, as the two below.
+versions-report = Report as
+versions-report-number = CCLI { $number }
+versions-report-arranged = CCLI { $number }, arr. { $name }
 # When a version was used in a setlist. { $when } is a time from the when- messages: "2 weeks ago", "tomorrow", "in 3 days".
 version-last-used = Last used { $when }
 version-next-used = To be used { $when }

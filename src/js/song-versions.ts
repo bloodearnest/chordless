@@ -209,7 +209,12 @@ export async function linkSong(
 export interface OwnDetails {
   ccliNumber: string | null
   arranger: string | null
+  /** Whether its chart says the number: one that does not (a chart of somebody's own) is reported as one that does, and a person says which */
+  saysNumber: boolean
 }
+
+/** A CCLI number that a chart with none of its own can be reported as: one of the song's, with who arranged that */
+export type ReportedAs = Pick<OwnDetails, 'arranger'> & { ccliNumber: string }
 
 /**
  * What each version of a song has of its own, by uuid: its CCLI number, and who arranged it, as its chart says (a lead sheet's version, as the chart it
@@ -230,6 +235,7 @@ export async function ownDetails(
     own.set(version.uuid, {
       ccliNumber,
       arranger: said.arranger ?? ownOf(made?.content ?? '').arranger,
+      saysNumber: said.ccli !== null,
     })
     if (mayChange && ccliNumber !== version.ccliNumber)
       await db.updateSong(version.uuid, song => {
@@ -238,6 +244,23 @@ export async function ownDetails(
       })
   }
   return own
+}
+
+/** The CCLI numbers the charts of a song say, each once, in the order of its versions */
+export function numbersOf(own: ReadonlyMap<string, OwnDetails>): ReportedAs[] {
+  const numbers = new Map<string, ReportedAs>()
+  for (const { ccliNumber, arranger, saysNumber } of own.values())
+    if (saysNumber && ccliNumber && !numbers.has(ccliNumber))
+      numbers.set(ccliNumber, { ccliNumber, arranger })
+  return [...numbers.values()]
+}
+
+/** Report a version whose chart has no CCLI number of its own as this one */
+export async function reportAs(db: ChordlessDB, uuid: string, ccliNumber: string): Promise<void> {
+  await db.updateSong(uuid, song => {
+    song.ccliNumber = ccliNumber
+    song.metadataChangedAt = new Date().toISOString()
+  })
 }
 
 /** Hide a version while keeping the chart on the setlists that used it. */

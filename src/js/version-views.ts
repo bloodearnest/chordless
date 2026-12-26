@@ -5,6 +5,7 @@
  */
 import type { SongRecord } from './data-types.ts'
 import { isSongSelects, LEAD_SHEET_SOURCE, SONGSELECT, songSource } from './song-source.ts'
+import type { ReportedAs } from './song-versions.ts'
 import { t } from './text.ts'
 import { getWeeksAgo, toLocalDateString } from './utils/date-utils.ts'
 
@@ -63,6 +64,12 @@ export function badgeOf(song: SongRecord, hasScore: boolean, all: SongRecord[]):
   }
   return null
 }
+
+/** A CCLI number that a chart can be reported as, as a list has it */
+export const describeNumber = ({ ccliNumber, arranger }: ReportedAs): string =>
+  arranger
+    ? t('versions-report-arranged', { number: ccliNumber, name: arranger })
+    : t('versions-report-number', { number: ccliNumber })
 
 type Named = Pick<SongRecord, 'variantLabel' | 'importSource'>
 
