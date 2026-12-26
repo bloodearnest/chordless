@@ -89,6 +89,8 @@ interface Case {
   choices?: Partial<ImportChoices>
   /** What the library is to have at the end: where each version is from, the default first */
   leaves: string[]
+  /** How many of them are the default of a song: one, but where there are two songs */
+  defaults?: number
 }
 
 const SHEET = 'songselect-lead-sheet'
@@ -124,6 +126,13 @@ const CASES: Record<string, Case> = {
     comes: waiting('Song'),
     choices: { known: 'as-original' },
     leaves: [SHEET, 'songselect', 'songselect'],
+  },
+  'a different song of the same title': {
+    has: chartText('Song', { chord: 'G', head: '{ccli: 111}' }),
+    comes: waiting('Song', { chordpro: chartText('Song', { head: '{ccli: 222}' }) }),
+    choices: { known: 'separate' },
+    leaves: [SHEET, 'songselect', 'songselect'],
+    defaults: 2,
   },
 }
 
@@ -177,7 +186,9 @@ describe('an import is saved whole', function () {
           .map(song => song.importSource)
       ).to.have.members(each.leaves)
       const byDefault = songs.filter(song => song.isDefault)
-      expect(byDefault.map(song => song.importSource)).to.deep.equal(each.leaves.slice(0, 1))
+      expect(byDefault.map(song => song.importSource)).to.have.members(
+        each.leaves.slice(0, each.defaults ?? 1)
+      )
       for (const song of songs) {
         expect(Boolean(await whole.db.getChordPro(song.chordproFileId))).to.equal(true)
         expect(Boolean(await whole.db.getScore(song.uuid))).to.equal(song.importSource === SHEET)

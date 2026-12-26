@@ -351,6 +351,26 @@ export async function getSongById(
 }
 
 /**
+ * The library's songs that a chart may be of, the likeliest first, each as its default version: the one with its CCLI number, or else those of its title. Of
+ * several of one title (docs/SONG_VERSIONS.md, "Two songs of one title"), one with another CCLI number comes after one with none
+ */
+export async function findSongsLike(
+  ccliNumber: string | null | undefined,
+  title: string | null | undefined,
+  db: ChordlessDB
+): Promise<SongRecord[]> {
+  const byNumber = ccliNumber ? await db.findSongByCCLI(ccliNumber) : []
+  if (byNumber.length) return [byNumber.find(song => song.isDefault) ?? byNumber[0]]
+  const found = new Map<string, SongRecord>()
+  for (const song of title ? await db.findSongByNormalizedTitle(normalizeTitle(title)) : [])
+    if (song.isDefault || !found.has(song.id)) found.set(song.id, song)
+  // (a song whose default has another title is found by a version that is not its default)
+  const after = (song: SongRecord) =>
+    Number(!song.isDefault) * 2 + Number(otherNumber(song.ccliNumber, ccliNumber))
+  return [...found.values()].sort((a, b) => after(a) - after(b))
+}
+
+/**
  * Find existing song by CCLI number or title
  *
  * @param ccliNumber - CCLI number
@@ -363,29 +383,8 @@ export async function findExistingSong(
   title: string | null | undefined,
   db: ChordlessDB | null = null
 ): Promise<SongRecord | null> {
-  const database = db ?? (await defaultDB())
-
-  // Try CCLI first
-  if (ccliNumber) {
-    const songs = await database.findSongByCCLI(ccliNumber)
-    if (songs.length > 0) {
-      // Return default variant if available
-      const defaultSong = songs.find(s => s.isDefault)
-      return defaultSong || songs[0]
-    }
-  }
-
-  // Try normalized title
-  if (title) {
-    const titleNormalized = normalizeTitle(title)
-    const songs = await database.findSongByNormalizedTitle(titleNormalized)
-    if (songs.length > 0) {
-      const defaultSong = songs.find(s => s.isDefault)
-      return defaultSong || songs[0]
-    }
-  }
-
-  return null
+  const [song] = await findSongsLike(ccliNumber, title, db ?? (await defaultDB()))
+  return song ?? null
 }
 
 /** Store a chart's text as a new chordpro file; its id */
@@ -476,6 +475,8 @@ export interface CreateSongOptions {
   title?: string
   /** Make a new variant even if the song exists */
   forceNew?: boolean
+  /** Make a song of its own, though the library has another of its title */
+  separate?: boolean
   variantOf?: string | null
   variantLabel?: string
   importUser?: string
@@ -485,7 +486,7 @@ export interface CreateSongOptions {
 
 /**
  * Create a new song from a chart in the default space's database (or `database`, another space's). Throws if the song
- * is already there, unless forceNew makes this a variant of it.
+ * is already there, unless forceNew makes this a variant of it, or `separate` a song of its own.
  */
 export async function createSong(
   chordproContent: string,
@@ -502,7 +503,11 @@ export async function createSong(
     if ((await db.getChordPro(candidate.chordproFileId))?.content === chordproContent)
       throw new UserError(t('import-chart-deleted'))
   }
-  const existing = await findExistingSong(identity.ccliNumber, identity.title, db)
+  // (an id is a song's for good, whatever number it has since: one that is taken is not this song's)
+  if (options.separate && candidates.some(song => !song.deletedAt)) identity.id = `song-${ulid()}`
+  const existing = options.separate
+    ? null
+    : await findExistingSong(identity.ccliNumber, identity.title, db)
   if (existing && !options.forceNew) {
     throw new Error(
       `Song already exists: ${existing.title} (${existing.id}). Use forceNew option to create variant.`

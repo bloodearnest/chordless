@@ -44,21 +44,23 @@ const WHOLE = {
   ),
 }
 
+/** Stand in for the Worker, in the page: the song waits there */
+const answers = (whole: typeof WHOLE) => {
+  const real = window.fetch
+  window.fetch = async (input, init) => {
+    const { pathname } = new URL(input instanceof Request ? input.url : input, location.href)
+    if (pathname === '/session/cookie') return Response.json({}, { status: 503 })
+    if (pathname === `/api/song-imports/${whole.import.id}`)
+      return Response.json(init?.method === 'DELETE' ? { ok: true } : whole)
+    return real(input, init)
+  }
+}
+
 for (const { width, height } of MOBILE_VIEWPORTS) {
   test(`the steps of importing a song fit a phone of ${width} x ${height}`, async ({ page }) => {
     await page.setViewportSize({ width, height })
     await seedSetlist(page)
     await openApp(page)
-    const answers = (whole: typeof WHOLE) => {
-      const real = window.fetch
-      window.fetch = async (input, init) => {
-        const { pathname } = new URL(input instanceof Request ? input.url : input, location.href)
-        if (pathname === '/session/cookie') return Response.json({}, { status: 503 })
-        if (pathname === `/api/song-imports/${whole.import.id}`)
-          return Response.json(init?.method === 'DELETE' ? { ok: true } : whole)
-        return real(input, init)
-      }
-    }
     await page.evaluate(answers, WHOLE)
     await page.addInitScript(answers, WHOLE)
     await keepSignIn(page)
@@ -119,5 +121,38 @@ for (const { width, height } of MOBILE_VIEWPORTS) {
     if (height >= 667) await expect(create).toBeInViewport({ ratio: 1 })
     await create.click()
     await expect(page).toHaveURL(/\/setlist\//)
+  })
+}
+
+for (const { width, height } of MOBILE_VIEWPORTS) {
+  test(`a song of the same title and another number is asked about on ${width} x ${height}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height })
+    await seedSetlist(page)
+    await openApp(page)
+    await page.evaluate(
+      async text => {
+        const { openDefaultSpace } = await import('/js/all-spaces.ts')
+        const { createSong } = await import('/js/song-utils.ts')
+        await createSong(text, { importSource: 'songselect' }, await openDefaultSpace())
+      },
+      WHOLE.chordpro.replace('1234567', '7654321')
+    )
+    await page.evaluate(answers, WHOLE)
+    await page.addInitScript(answers, WHOLE)
+    await keepSignIn(page)
+    await page.goto(`/import-song/${ID}`)
+    const steps = page.locator('import-steps')
+    await expect(steps.getByText('It has another CCLI number')).toBeVisible()
+    await steps.getByRole('radio', { name: "It's a different song" }).check()
+    expect(
+      await steps.evaluate(host => {
+        const body = host.shadowRoot?.querySelector('.body') as HTMLElement
+        return body.scrollWidth - body.clientWidth
+      })
+    ).toBeLessThanOrEqual(0)
+    await steps.locator('footer .next').click()
+    await expect(steps.getByText('look right?')).toBeVisible()
   })
 }
