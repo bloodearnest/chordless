@@ -135,6 +135,12 @@ do not import it. With the first, setlists go on with the chart they had. A char
 In a song's details (`src/components/song-versions.ts`, `src/js/song-versions.ts`): each version with its source, key, who added it and when, and **Make default**, **Rename** and **Delete**.
 
 - **Deleting** hides a version from the library. Setlists that have it keep it, marked Deleted, and "Deleted songs" in the library's edit mode restores it. A worship leader may delete one version of several; deleting the last needs an admin (CHURCHES.md).
+- **Moving setlists to another version** (built; asked for by the owner, 2026-12-26). A setlist goes on naming the version it has when another becomes the default, or that one is deleted. So under the versions,
+  and after a lead sheet is added, `<setlists-on-another>` lists **the setlists to come that play another version than the default**, each with a tick and what it plays, and one button moves
+  those that are ticked (`playInstead`, `src/js/setlist-versions.ts`). The key and tempo stay as they were shown, a structure is taken off, and Undo puts them back. Setlists that have been are never offered: they say what was
+  played. Only those the person may change are listed, another team's by their role in it.
+- **A deleted song in a setlist** says so over its chart (`<deleted-song-note>`), and offers whoever may change it what the library has instead: another version of it, or the same song that came again, by its CCLI number
+  or title (`replacementFor`). It is changed as by the version button, with the same Undo.
 - **Merge another song into this one** (`linkSong`): every version of the other takes this song's id, CCLI number and title. Their details (artist, copyright, tempo, time) are shared unless that is unticked: each fills in what the other lacks. A chart from
   SongSelect is the authority on them and is never changed by this.
 - **The library repair** (`/dev/library-repair.html`, not in the app) merges charts with one fingerprint, moving the setlists' entries to the one kept, and links a song with no CCLI number to the one CCLI song of exactly its title.

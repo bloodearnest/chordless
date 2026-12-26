@@ -5,6 +5,7 @@ import {
 } from '../components/app-header.ts'
 import type { AppModal } from '../components/app-modal.ts'
 import { CapoChangeEvent, type CapoSelector } from '../components/capo-selector.ts'
+import { ReplaceDeletedSongEvent } from '../components/deleted-song-note.ts'
 import type { EditScope, EditScopeDialog } from '../components/edit-scope-dialog.ts'
 import { KeyChangeEvent, type KeySelector } from '../components/key-selector.ts'
 import {
@@ -784,6 +785,7 @@ export class SetlistPage {
     display.parsed = song.parsed
     display.annotations = this.annotations.chartAnnotations(index)
     this.#showStructure(index)
+    this.#showDeleted(song, index)
     display.songIndex = song.songIndex
     display.capo = this._capoEnabled ? song.currentCapo || 0 : 0
     display.tuning = this._tuningForDisplay()
@@ -817,6 +819,24 @@ export class SetlistPage {
     viewer.songIndex = index
     viewer.entries = asSheet ? entries.map(entry => ({ ...entry, index: null })) : entries
     if (!shown) section.prepend(viewer)
+  }
+
+  /** Over a song that was deleted from the library: what can be played instead, for whoever may change it */
+  #showDeleted(song: RuntimeSong, index: number): void {
+    const section = this.root.querySelector(`#song-${index}`) as HTMLElement
+    const shown = section.querySelector('deleted-song-note')
+    const stored = song._canonicalSong
+    if (!stored?.deletedAt) {
+      shown?.remove()
+      return
+    }
+    const note = shown ?? document.createElement('deleted-song-note')
+    note.song = stored
+    note.db = this._database()
+    note.songIndex = index
+    note.editable = this.mayChangeSong(song)
+    note.playsIn = song.currentKey
+    if (!shown) section.prepend(note)
   }
 
   /** The structure viewer was turned on or off: nothing else of the page changes */
@@ -1203,6 +1223,11 @@ export class SetlistPage {
     row?.addEventListener('pointerdown', takeOver, { signal, passive: true })
     row?.addEventListener('wheel', takeOver, { signal, passive: true })
     row?.addEventListener(StructureJumpEvent.type, event => this.#goToSection(event), { signal })
+    row?.addEventListener(
+      ReplaceDeletedSongEvent.type,
+      ({ songIndex, uuid }) => void this.replaceDeletedSong(songIndex, uuid),
+      { signal }
+    )
 
     $('#live-status')?.addEventListener(
       'click',
@@ -2761,37 +2786,64 @@ export class SetlistPage {
       if (!choice) return
       const chosen = await dialog.choose(choice, db, { playing })
       if (!chosen || chosen.uuid === playing) return
-      const [was, now] = await Promise.all([db.getSong(playing), db.getSong(chosen.uuid)])
-      if (!now) return
-      const version = nameOf(now, versions)
-      // (a version made here has not entered the shared church library: nobody else could open it)
-      if (!entry.local && !now.version && (await this._space()).team?.churchId) {
-        toast(t('toast-setlist-version-not-in-library', { version }))
-        return
-      }
-      if ((await this._agreeToChange(this.#placeOf(entry))) < 0) return
-      const next = entryPlaying(entry, was ?? now, now)
-      const changed = await this.#playVersion(entry, stored => {
-        const { songUuid, songId, key, tempo } = next
-        Object.assign(stored, { songUuid, songId, key, tempo })
-        // (a structure is of the sections of the version it was set on)
-        delete stored.structure
-      })
-      if (!changed) return
-      toast(t('toast-setlist-version-changed', { title: song.title, version }), {
-        action: { label: t('action-undo'), run: () => void this.#undoVersion(entry, next) },
-      })
+      await this.#playInstead(song, chosen.uuid, versions)
     } catch (error) {
-      console.error('Error changing the version of a song:', error)
-      toast(t('toast-setlist-version-failed'), {
-        kind: 'error',
-        details: errorMessage(error),
-        action: {
-          label: t('action-try-again'),
-          run: () => void this.chooseSongVersion(this.songs.indexOf(song)),
-        },
-      })
+      this.#versionFailed(error, () => this.chooseSongVersion(this.songs.indexOf(song)))
     }
+  }
+
+  /** Play what the library has in place of a song that was deleted from it (docs/SONG_VERSIONS.md) */
+  async replaceDeletedSong(index: number, uuid: string) {
+    const song = this.songs[index]
+    if (!song || !this.mayChangeSong(song)) return
+    try {
+      const db = this._database()
+      const found = await db.getSong(uuid)
+      if (found) await this.#playInstead(song, uuid, await db.getSongVariants(found.id))
+    } catch (error) {
+      this.#versionFailed(error, () => this.replaceDeletedSong(this.songs.indexOf(song), uuid))
+    }
+  }
+
+  #versionFailed(error: unknown, again: () => Promise<void>): void {
+    console.error('Error changing the version of a song:', error)
+    toast(t('toast-setlist-version-failed'), {
+      kind: 'error',
+      details: errorMessage(error),
+      action: { label: t('action-try-again'), run: () => void again() },
+    })
+  }
+
+  /** Have the setlist play another version in place of a song's, once it is agreed whom the change is for, with a way to undo it */
+  async #playInstead(
+    song: RuntimeSong,
+    uuid: string,
+    versions: Parameters<typeof nameOf>[1]
+  ): Promise<void> {
+    const { _setlistEntry: entry } = song
+    const db = this._database()
+    const playing = song._canonicalSong?.uuid ?? entry.songUuid
+    const [was, now] = await Promise.all([db.getSong(playing), db.getSong(uuid)])
+    if (!now) return
+    const version = nameOf(now, versions)
+    // (a version made here has not entered the shared church library: nobody else could open it)
+    if (!entry.local && !now.version && (await this._space()).team?.churchId) {
+      toast(t('toast-setlist-version-not-in-library', { version }))
+      return
+    }
+    if ((await this._agreeToChange(this.#placeOf(entry))) < 0) return
+    const next = entryPlaying(entry, was ?? now, now)
+    const changed = await this.#playVersion(entry, stored => {
+      const { songUuid, songId, key, tempo } = next
+      Object.assign(stored, { songUuid, songId, key, tempo })
+      // (a structure is of the sections of the version it was set on)
+      delete stored.structure
+    })
+    if (!changed) return
+    // (the song's own `title` says "(Deleted)" of one that was)
+    toast(t('toast-setlist-version-changed', { title: now.title, version }), {
+      action: { label: t('action-undo'), run: () => void this.#undoVersion(entry, next) },
+    })
   }
 
   /** Have the setlist play the version it did; a key, tempo or structure set since is kept */

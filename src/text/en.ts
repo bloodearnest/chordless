@@ -59,6 +59,7 @@ toast-saved-add-failed = Couldn't add to the setlist.
 toast-setlist-song-add-failed = Couldn't add the song to the setlist.
 toast-setlist-version-changed = { $title }: this setlist now has the variant “{ $version }”.
 toast-setlist-version-failed = Couldn't change the variant of the song.
+toast-setlists-move-failed = Couldn't change the setlists.
 toast-setlist-version-not-in-library = “{ $version }” isn't in the church's library yet, so other people couldn't open it. Try again once it is there.
 toast-setlist-song-remove-failed = Couldn't remove the song from the setlist.
 
@@ -2127,6 +2128,26 @@ versions-confirm-used =
     }
 versions-confirm-final = You can restore it from Deleted songs in the library’s edit mode.
 setlist-deleted-song = { $title } (Deleted)
+# Under a song's variants, where some setlists to come do not play its default: a heading over a list of them, each with a tick.
+versions-on-another = Setlists to come that play another variant
+versions-plays = Plays “{ $version }”
+versions-plays-deleted = Plays “{ $version }”, which was deleted
+versions-move-help = Each setlist keeps the key and tempo it has.
+versions-move = { $count ->
+    [one] Play “{ $version }” in 1 setlist
+   *[other] Play “{ $version }” in { $count } setlists
+}
+# { $count } is how many setlists were changed, { $version } the name of the variant they now play.
+versions-moved = { $count ->
+    [one] 1 setlist now plays “{ $version }”.
+   *[other] { $count } setlists now play “{ $version }”.
+}
+# Over a song in a setlist that was deleted from the library: alone, or where the library has the song again or in another variant, which the button plays.
+deleted-song = This song was deleted from the library. This setlist still has it.
+deleted-song-replaced = This variant was deleted from the library. This setlist still has it.
+deleted-song-use = Play “{ $version }” instead
+# { $key } is the key the setlist has the song in, which stays.
+deleted-song-use-key = Play “{ $version }” instead, still in { $key }
 library-deleted-songs = Deleted songs
 library-restore = Restore
 library-restore-song = Restore { $title }

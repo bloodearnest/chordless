@@ -22,6 +22,7 @@ import { toast } from '../js/toast.ts'
 import { errorMessage, failedWith } from '../js/utils/errors.ts'
 import { workerConnection } from '../js/worker-connection.ts'
 import { buttonStyles, spinnerStyles } from './shared-styles.ts'
+import './setlists-on-another.ts'
 import './status-message.ts'
 
 /** A song of the library, and its version that has the ChordPro chart a lead sheet goes beside */
@@ -416,6 +417,7 @@ export class AddLeadSheet extends LitElement {
             </button>`
           : nothing
       }
+      <setlists-on-another .songId=${version.id} .db=${found.db} .versions=${[version, found.chart]}></setlists-on-another>
       ${this._renderOn(version.uuid)}
     `
   }
