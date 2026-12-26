@@ -4,7 +4,7 @@
  */
 import type { ChordlessDB } from './db.ts'
 import { previewImport } from './preview-import.ts'
-import { type Look, lookAt, noteLicenceOf, nothingAsked, saveWaiting } from './save-waiting.ts'
+import { type Look, lookAt, nothingAsked, saveWaiting } from './save-waiting.ts'
 import type { SavedSong } from './saved-songs.ts'
 import type { songImports, WaitingImport } from './song-imports.ts'
 import { getSpaceById } from './space.ts'
@@ -65,7 +65,6 @@ export async function saveReady(
       const look = lookAt(preview)
       if (look) did(id, look)
       else {
-        await noteLicenceOf(preview, db.spaceId)
         const { song, pdfOf } = await saveWaiting(db, preview, nothingAsked(preview), importUser)
         saved.push({ id, pdfOf: preview.sheet ? pdfOf.uuid : null })
         did(id, { uuid: song.uuid, key: startingKey(song.key, whole.import.pickedKey) })

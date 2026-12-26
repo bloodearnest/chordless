@@ -34,7 +34,7 @@ import type { NoteRange } from './voice-range.ts'
 export { hashText }
 
 const parser = new ChordProParser()
-const parseCache = new Map<string, ParsedChart>()
+const parseCache = new Map<string, { content: string; parsed: ParsedChart }>()
 const MAX_CACHE_SIZE = 100
 
 /** The default space's database, for a call that was not given one (all-spaces.ts imports this file, so it is read when needed) */
@@ -672,7 +672,6 @@ export async function overwriteSong(
     contentHash,
     modifiedDate: now,
   })
-  parseCache.delete(song.chordproFileId)
 
   const updated: SongInput = {
     ...song,
@@ -721,7 +720,6 @@ export async function setSongRange(
     contentHash,
     modifiedDate: now,
   })
-  parseCache.delete(song.chordproFileId)
   return database.saveSong({ ...song, contentHash, modifiedDate: now })
 }
 
@@ -1022,9 +1020,8 @@ export async function setDefaultVariant(
  */
 function getCachedParsed(fileId: string, content: string): ParsedChart {
   const cached = parseCache.get(fileId)
-  if (cached) {
-    return cached
-  }
+  // (a chart's text can change, and be read here before it has)
+  if (cached?.content === content) return cached.parsed
 
   const parsed = parser.parse(content)
 
@@ -1034,7 +1031,7 @@ function getCachedParsed(fileId: string, content: string): ParsedChart {
     if (firstKey !== undefined) parseCache.delete(firstKey)
   }
 
-  parseCache.set(fileId, parsed)
+  parseCache.set(fileId, { content, parsed })
   return parsed
 }
 

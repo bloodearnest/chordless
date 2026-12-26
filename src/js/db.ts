@@ -109,6 +109,20 @@ export interface SongUsage {
   order: number
 }
 
+/** Records of one kind to be written: as they were when they were read, and as they are to be (null for one that goes) */
+interface Changes<T> {
+  before: ReadonlyMap<string, T | undefined>
+  now: ReadonlyMap<string, T | null>
+}
+
+/** Records of a library to be written together (library-draft.ts) */
+export interface LibraryChanges {
+  songs: Changes<SongRecord>
+  charts: Changes<ChordProRecord>
+  scores: Changes<ScoreRecord>
+  setlists: Changes<Setlist>
+}
+
 /** What the function given to updateSetlist or updateSong returns to leave the record as it is */
 export const NO_CHANGE = Symbol('no change')
 
@@ -440,6 +454,16 @@ export class ChordlessDB {
     return this.#writeSetlist(tx, setlist)
   }
 
+  /** Put a setlist as it is stored: with what it says of its songs, and queued to be sent */
+  async #putSetlist(tx: IDBTransaction, setlist: Setlist): Promise<Setlist> {
+    const stored = cloneForStorage(withNumericTempos(setlist)) as Setlist
+    if (this.teamId) stored.teamId = this.teamId
+    await fillEntryMetadata(tx, stored)
+    await this.#queue(tx, 'setlist', stored.id, stored)
+    tx.objectStore('setlists').put(stored)
+    return stored
+  }
+
   /** Insert a setlist only if its id is free in the whole library, including other teams. */
   async addSetlist(setlist: Setlist): Promise<Setlist | undefined> {
     const tx = this.#transaction(['setlists', 'song_index'], 'readwrite')
@@ -449,12 +473,7 @@ export class ChordlessDB {
   }
 
   async #writeSetlist(tx: IDBTransaction, setlist: Setlist): Promise<Setlist> {
-    const store = tx.objectStore('setlists')
-    const stored = cloneForStorage(withNumericTempos(setlist)) as Setlist
-    if (this.teamId) stored.teamId = this.teamId
-    await fillEntryMetadata(tx, stored)
-    await this.#queue(tx, 'setlist', stored.id, stored)
-    store.put(stored)
+    const stored = await this.#putSetlist(tx, setlist)
     const result = await transactionDone(tx, stored)
     this.#changed('setlist', [stored.id])
     return result
@@ -750,6 +769,56 @@ export class ChordlessDB {
       'song',
       songs.map(song => song.uuid)
     )
+  }
+
+  /**
+   * Write songs, their charts and melodies, and the setlists that play them, in one transaction: all, or none. False, with nothing written,
+   * where one of them is not as it was when it was read.
+   */
+  async saveChanges(changes: LibraryChanges): Promise<boolean> {
+    const { songs, charts, scores, setlists } = changes
+    const kinds = [
+      { store: 'songs', kind: 'song', ...songs },
+      { store: 'chordpro', kind: 'chart', ...charts },
+      { store: 'scores', kind: 'score', ...scores },
+      { store: 'setlists', kind: 'setlist', ...setlists },
+    ] as const
+    if (kinds.every(({ now }) => now.size === 0)) return true
+    const tx = this.#transaction(
+      ['songs', 'song_index', 'chordpro', 'scores', 'setlists'],
+      'readwrite'
+    )
+    try {
+      for (const { store, before, now } of kinds)
+        for (const id of now.keys()) {
+          const current = await requestResult(tx.objectStore(store).get(id))
+          if (JSON.stringify(current) !== JSON.stringify(before.get(id))) return false
+        }
+      const put = (store: string, id: string, record: unknown) =>
+        record ? tx.objectStore(store).put(record) : tx.objectStore(store).delete(id)
+      for (const [id, chart] of charts.now) put('chordpro', id, chart)
+      for (const [id, score] of scores.now) put('scores', id, score)
+      // (all the songs, and then the setlists, which are told what their songs are called)
+      for (const song of songs.now.values()) {
+        const stored = withNumericSongTempos(song as SongRecord)
+        tx.objectStore('songs').put(stored)
+        await writeSongIndex(tx, stored)
+      }
+      for (const setlist of setlists.now.values()) await this.#putSetlist(tx, setlist as Setlist)
+    } catch (error) {
+      // (what was put before it goes too. A request that fails has ended it already)
+      try {
+        tx.abort()
+        /* v8 ignore start -- a request that fails by itself (a disk that is full) cannot be brought about in a test */
+      } catch {
+        // (it is over)
+      }
+      /* v8 ignore stop */
+      throw error
+    }
+    await transactionDone(tx)
+    for (const { kind, now } of kinds) if (now.size) this.#changed(kind, [...now.keys()])
+    return true
   }
 
   /** Apply one downloaded central song bundle atomically with its metadata and optional MusicXML. */

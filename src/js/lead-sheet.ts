@@ -134,18 +134,12 @@ export async function chartWithLeadSheet(
   }
 }
 
-/** Keep a melody with a song (replacing the one it had), to be synced beside the chart; false if it could not be saved */
+/** Keep a melody with a song (replacing the one it had), to be synced beside the chart */
 export async function keepMelody(
   db: ChordlessDB,
   songUuid: string,
   notes: KeptMelody
-): Promise<boolean> {
-  try {
-    const previous = await db.getScore(songUuid)
-    await db.saveScore(scoreRecord(songUuid, writeMusicXml(notes.melody), notes.key, previous))
-    return true
-  } catch (error) {
-    console.warn('[Import] Could not keep the melody:', error)
-    return false
-  }
+): Promise<void> {
+  const previous = await db.getScore(songUuid)
+  await db.saveScore(scoreRecord(songUuid, writeMusicXml(notes.melody), notes.key, previous))
 }

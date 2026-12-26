@@ -567,17 +567,17 @@ describe('import-steps', () => {
 
   it('says when it could not be saved or removed, with a way to try again', async () => {
     const { element, $ } = await steps(own('Full'))
-    const { saveLibraryBundle, saveChordPro, saveSong } = Object.getPrototypeOf(db)
     const proto = Object.getPrototypeOf(db)
+    const { saveChanges } = proto
     const full = async () => {
       throw new Error('disk full')
     }
-    Object.assign(proto, { saveLibraryBundle: full, saveChordPro: full, saveSong: full })
+    proto.saveChanges = full
     try {
       $('.skip').click()
       await waitUntil(() => shownToast())
     } finally {
-      Object.assign(proto, { saveLibraryBundle, saveChordPro, saveSong })
+      proto.saveChanges = saveChanges
     }
     expect(must(shownToast()).message).to.equal("Couldn't save Full.")
     expect(visited).to.have.length(0)

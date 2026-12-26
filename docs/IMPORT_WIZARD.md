@@ -142,8 +142,19 @@ why: the library has another chart, the two differ, or the order may be wrong. A
 
 Tried on 2026-12-26 with the church's export, its 278 files one at a time in a random order: 141 songs, with all 137 pairs found and in one key.
 
-**Saving** is as now: the device writes the song's rows and syncs them, the Worker then moves the PDF to the song, and the row is
-deleted last. If something fails between, the song is still in the queue and saving it again is the same song.
+### Saved whole
+
+**The library on this device has all of an import, or none of it.** Nothing is written in it before Save is pressed. Then the ChordPro, the lead sheet, the default, the order, and the
+keys of the setlists that would have changed with it, are written in one IndexedDB transaction (`saveTogether`, `library-draft.ts`; `saveChanges`, `db.ts`). What saves a song works on a
+draft of the library, as its steps are many and slow; a write the draft does not know of is refused. If anything fails, or the app is closed, the library is as it was and the song
+is still on the list. **A lead sheet that cannot be kept fails the whole save**, and it says so.
+
+It was not so at first (found by review, 2026-12-26). A save was about ten writes, and the ChordPro was the first: broken off after it, the library had the song without its lead sheet. Worse, a lead
+sheet that failed by itself was only written to the console: the page said that the song was saved, and took it off the list. "Saving it again is the same song" was thought to be enough, and is
+not: nobody knows to. `tests/save-whole.test.ts` breaks off every write of every way to save, and compares the library record for record. Any new way to save a song has to be added to it.
+
+**Then the server**: the device syncs the song's rows, the Worker moves the PDF to the song, and the row of the queue is deleted last. If something fails between, the song is whole on this
+device, is still on the list, and saving it again is the same song. The versions of a song are sent as records of their own, so another device can for a moment have one without the other.
 
 ## Slices
 
