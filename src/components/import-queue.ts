@@ -1,0 +1,646 @@
+import { css, html, LitElement, nothing } from 'lit'
+import { createRef, type Ref, ref } from 'lit/directives/ref.js'
+import { isAuthenticated } from '../js/google-auth.ts'
+import { IncomingSongsEvent, takeIncoming } from '../js/incoming-songs.ts'
+import { songDetailsToChordpro } from '../js/lyrics-chordpro.ts'
+import type { IncomingSong } from '../js/read-import.ts'
+import { type SongFileToAdd, songImports } from '../js/song-imports.ts'
+import { songSelectLink } from '../js/songselect-link.ts'
+import { t } from '../js/text.ts'
+import { toast } from '../js/toast.ts'
+import { errorMessage, failedWith } from '../js/utils/errors.ts'
+import { type Need, needOf, type WaitingSong } from '../js/waiting-song.ts'
+import { buttonStyles, fieldStyles, spinnerStyles } from './shared-styles.ts'
+import './songselect-help.ts'
+import './status-message.ts'
+
+const SONGSELECT_ORIGIN = 'https://songselect.ccli.com'
+
+/** How many files are sent at once */
+const AT_ONCE = 4
+
+const isPdf = (file: File) => file.type === 'application/pdf' || /\.pdf$/i.test(file.name)
+
+/** What a file plainly is, where that is not a song (ChordPro has no registered type, so it is known only by what it is not) */
+const NOT_A_SONG = /^(image|audio|video|font)\/|^application\/(zip|json)/
+
+/** A file that was not taken, and why */
+interface Refused {
+  name: string
+  reason: string
+}
+
+/** Run a job for each item, a few at a time */
+async function each<T>(items: T[], run: (item: T) => Promise<void>): Promise<void> {
+  const left = [...items]
+  const worker = async () => {
+    for (let item = left.shift(); item !== undefined; item = left.shift()) await run(item)
+  }
+  await Promise.all(Array.from({ length: AT_ONCE }, worker))
+}
+
+/**
+ * The songs waiting to be imported (docs/IMPORT_WIZARD.md, "The queue"), and the ways to add to them: files, pasted text, what is shared
+ * to the app, and the SongSelect bookmarklet, whose page this is. They wait on the server under the person's account, so they are the same
+ * on each of their devices, and nothing here is in a library. Each says what it still needs, and has a way to add it.
+ *
+ * Usage:
+ *   <import-queue></import-queue>
+ */
+export class ImportQueue extends LitElement {
+  static override properties = {
+    _songs: { state: true },
+    _signedIn: { state: true },
+    _online: { state: true },
+    _failed: { state: true },
+    _adding: { state: true },
+    _refused: { state: true },
+    _removing: { state: true },
+  }
+
+  /** Those waiting, newest first: null until they are known */
+  declare _songs: WaitingSong[] | null
+  declare _signedIn: boolean
+  declare _online: boolean
+  /** Why the list could not be read */
+  declare _failed: string
+  /** How many files are being sent, and how many have been */
+  declare _adding: { done: number; total: number } | null
+  declare _refused: Refused[]
+  /** The id of the song × was pressed on: it is asked about before it goes */
+  declare _removing: string | null
+
+  /** The Worker's calls, and whether the person is signed in (a test gives its own) */
+  api: typeof songImports = songImports
+  signedIn: () => Promise<boolean> = isAuthenticated
+
+  #paste: Ref<HTMLTextAreaElement> = createRef()
+  /** How many times this page has changed the list */
+  #changes = 0
+
+  static override styles = [
+    buttonStyles,
+    fieldStyles,
+    spinnerStyles,
+    css`
+      :host {
+        display: block;
+        flex: 1;
+        min-height: 0;
+        overflow-y: auto;
+        color: var(--text-color);
+      }
+
+      .page {
+        max-width: 600px;
+        margin: 0 auto;
+        padding: 1.5rem 1rem;
+        overflow-wrap: anywhere;
+      }
+
+      h2 {
+        margin: 1.5rem 0 0.5rem;
+        font-size: var(--font-ui);
+      }
+
+      p {
+        margin: 0 0 0.75rem;
+      }
+
+      a {
+        color: var(--color-primary, #2477ad);
+      }
+
+      .quiet {
+        font-size: var(--font-ui-small);
+        color: var(--text-secondary);
+      }
+
+      .working {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+      }
+
+      .refused {
+        margin-bottom: 1rem;
+        padding: 0.75rem 1rem;
+        border-left: 4px solid var(--color-danger, #e74c3c);
+        border-radius: 4px;
+        background: color-mix(in srgb, var(--color-danger, #e74c3c) 10%, transparent);
+        font-size: var(--font-ui-small);
+      }
+
+      .refused ul {
+        margin: 0.25rem 0 0;
+        padding-left: 1.25rem;
+      }
+
+      .songs {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+
+      .songs li {
+        padding: 0.75rem 0;
+        border-top: 1px solid var(--tint-border);
+      }
+
+      .head {
+        display: flex;
+        align-items: flex-start;
+        gap: 0.5rem;
+      }
+
+      .title {
+        flex: 1;
+        min-width: 0;
+        font-weight: 600;
+      }
+
+      /* (big enough to tap, and no taller than its line looks) */
+      .remove {
+        width: 2.75rem;
+        height: 2.75rem;
+        margin: -0.6rem -0.6rem -0.6rem 0;
+        padding: 0;
+        border: none;
+        border-radius: 4px;
+        background: none;
+        color: var(--text-secondary);
+        font: inherit;
+        font-size: 1.5rem;
+        line-height: 1;
+        cursor: pointer;
+      }
+
+      .need {
+        color: var(--text-color);
+      }
+
+      .need::before {
+        content: '';
+        display: inline-block;
+        width: 0.6em;
+        height: 0.6em;
+        margin-right: 0.4em;
+        border-radius: 50%;
+        background: var(--color-warning, #f39c12);
+      }
+
+      .actions {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.5rem 0.75rem;
+        margin-top: 0.5rem;
+        font-size: var(--font-ui-small);
+      }
+
+      .actions .btn {
+        padding: 0.5rem 1rem;
+        font-size: var(--font-ui-small);
+      }
+
+      .ways {
+        display: grid;
+        gap: 1rem;
+        margin-top: 1rem;
+      }
+
+      .ways textarea {
+        min-height: 6rem;
+        margin: 0.25rem 0 0.5rem;
+        font-family: monospace;
+        resize: vertical;
+      }
+
+      details {
+        margin-top: 1.5rem;
+        padding-top: 0.75rem;
+        border-top: 1px solid var(--tint-border);
+      }
+
+      summary {
+        padding: 0.4rem 0;
+        font-weight: 600;
+        cursor: pointer;
+      }
+
+      .remove:focus-visible,
+      label.btn:focus-within,
+      summary:focus-visible {
+        outline: 2px solid var(--focus-ring, #3498db);
+        outline-offset: 2px;
+      }
+
+      /* (hidden from sight and not from the keyboard, which the label's button then has) */
+      label.btn {
+        position: relative;
+      }
+
+      input[type='file'] {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        opacity: 0;
+      }
+    `,
+  ]
+
+  constructor() {
+    super()
+    this._songs = null
+    this._signedIn = true
+    this._online = navigator.onLine
+    this._failed = ''
+    this._adding = null
+    this._refused = []
+    this._removing = null
+  }
+
+  override connectedCallback(): void {
+    super.connectedCallback()
+    window.addEventListener('online', this.#onNetwork)
+    window.addEventListener('offline', this.#onNetwork)
+    window.addEventListener('message', this.#onMessage)
+    window.addEventListener(IncomingSongsEvent.type, this.#onIncoming)
+    document.addEventListener('visibilitychange', this.#onVisible)
+    this._online = navigator.onLine
+    void this.load()
+    this.#onIncoming()
+    this.#signalReady()
+  }
+
+  override disconnectedCallback(): void {
+    super.disconnectedCallback()
+    window.removeEventListener('online', this.#onNetwork)
+    window.removeEventListener('offline', this.#onNetwork)
+    window.removeEventListener('message', this.#onMessage)
+    window.removeEventListener(IncomingSongsEvent.type, this.#onIncoming)
+    document.removeEventListener('visibilitychange', this.#onVisible)
+  }
+
+  #onNetwork = (): void => {
+    this._online = navigator.onLine
+    if (this._online) void this.load()
+  }
+
+  /** The person came back to the page: another device may have added to the list, or saved one */
+  #onVisible = (): void => {
+    if (document.visibilityState === 'visible') void this.load()
+  }
+
+  /** Ask the Worker what waits */
+  async load(): Promise<void> {
+    if (!this._online) return
+    // (it is read once the files being sent are in it)
+    if (this._adding) return
+    try {
+      this._signedIn = await this.signedIn()
+      if (!this._signedIn) return
+      const before = this.#changes
+      const songs = await this.api.list()
+      // (a song was added or removed since it was asked for: the answer may not know that)
+      if (before !== this.#changes) return void this.load()
+      this._songs = songs
+      this._failed = ''
+    } catch (error) {
+      console.error('[Import] Could not read the songs waiting:', error)
+      this._failed = failedWith(
+        error,
+        t('queue-load-failed', { reason: errorMessage(error) }),
+        t('queue-load-failed-plain')
+      )
+    }
+  }
+
+  // ---- the ways in ----
+
+  /** Tell the bookmarklet's page (our opener) that we can take the song */
+  #signalReady(): void {
+    try {
+      window.opener?.postMessage({ type: 'CHORDLESS_READY' }, SONGSELECT_ORIGIN)
+    } catch {
+      // The opener has gone, or isn't the page we were told of: it has nothing to be told
+    }
+  }
+
+  #onMessage = (event: MessageEvent): void => {
+    if (event.origin !== SONGSELECT_ORIGIN) return
+    if (event.data?.type === 'CHORDLESS_IMPORT') void this.addFromSongSelect(event.data.data)
+    else if (event.data?.type === 'CHORDLESS_IMPORT_FAILED') {
+      // (what the bookmarklet says went wrong is for whoever wrote it: kept for the console)
+      console.warn('[Import] SongSelect failed:', event.data.data?.message)
+      this._refused = [
+        { name: t('queue-from-songselect'), reason: t('import-songselect-failed-plain') },
+      ]
+    }
+  }
+
+  #onIncoming = (): void => {
+    void takeIncoming().then(incoming => {
+      if (!incoming) return
+      if (incoming.files.length) void this.addFiles(incoming.files)
+      if (incoming.text.trim()) void this.addText(incoming.text, t('import-name-shared'))
+    })
+  }
+
+  /** A song from the bookmarklet: its chart, then its lead sheet, put in the same song */
+  async addFromSongSelect(song: IncomingSong): Promise<void> {
+    const { title, ccliNumber, pickedKey } = song.metadata ?? {}
+    const chart =
+      song.chordproText || (song.songDetails && songDetailsToChordpro(song.songDetails)) || ''
+    const songSelect = { title, ccli: ccliNumber, pickedKey }
+    const name = title || t('queue-from-songselect')
+    await this.#adding(song.leadSheet ? 2 : 1, async add => {
+      const taken = await add(name, () => ({ part: 'chart', content: chart, songSelect }))
+      const { leadSheet } = song
+      if (leadSheet)
+        await add(name, () => ({ part: 'sheet', content: leadSheet, into: taken?.id, songSelect }))
+    })
+  }
+
+  async addText(content: string, name: string): Promise<void> {
+    await this.#adding(1, async add => {
+      await add(name, () => ({ part: 'chart', content, name }))
+    })
+  }
+
+  /** Files the person chose, or that were shared to the app. `into` is the waiting song they are for */
+  async addFiles(files: File[], into?: string): Promise<void> {
+    const songs = files.filter(file => !NOT_A_SONG.test(file.type) && !/\.json$/i.test(file.name))
+    const others = files.filter(file => !songs.includes(file))
+    if (!songs.length) this._refused = []
+    else
+      await this.#adding(songs.length, async add => {
+        // (the charts first: a lead sheet then finds its song, and is not one of its own)
+        for (const pdfs of [false, true])
+          await each(
+            songs.filter(file => isPdf(file) === pdfs),
+            async file => {
+              await add(file.name, async () => ({
+                part: pdfs ? 'sheet' : 'chart',
+                content: pdfs ? await file.arrayBuffer() : await file.text(),
+                name: file.name,
+                into,
+              }))
+            }
+          )
+      })
+    if (others.length)
+      this._refused = [
+        ...this._refused,
+        ...others.map(({ name }) => ({ name, reason: t('queue-not-a-song') })),
+      ]
+  }
+
+  /** Send files, saying how far it has got: each that is taken is in the list at once, and each that is not says why */
+  async #adding(
+    total: number,
+    run: (
+      add: (
+        name: string,
+        file: () => SongFileToAdd | Promise<SongFileToAdd>
+      ) => Promise<WaitingSong | undefined>
+    ) => Promise<void>
+  ): Promise<void> {
+    this._refused = []
+    // (more can be added while some are being sent)
+    const before = this._adding ?? { done: 0, total: 0 }
+    this._adding = { ...before, total: before.total + total }
+    await run(async (name, file) => {
+      let taken: WaitingSong | undefined
+      try {
+        taken = await this.api.add(await file())
+        this.#put(taken)
+      } catch (error) {
+        console.error('[Import] A file was not taken:', error)
+        const reason = failedWith(error, errorMessage(error), t('queue-add-failed-plain'))
+        this._refused = [...this._refused, { name, reason }]
+      }
+      const { done, total: all } = this._adding as { done: number; total: number }
+      this._adding = done + 1 < all ? { done: done + 1, total: all } : null
+      return taken
+    })
+    // (what waited before is there too, if it was not known yet)
+    if (!this._adding) await this.load()
+  }
+
+  /** A song as it now is, in its place in the list, or at the top */
+  #put(song: WaitingSong): void {
+    this.#changes++
+    const songs = this._songs ?? []
+    const at = songs.findIndex(({ id }) => id === song.id)
+    // (two of its files sent at once can be answered in the other order)
+    if (at >= 0 && (songs[at] as WaitingSong).version > song.version) return
+    this._songs = at < 0 ? [song, ...songs] : songs.with(at, song)
+  }
+
+  #chosen(event: Event, into?: string): void {
+    const input = event.target as HTMLInputElement
+    const files = [...(input.files as FileList)]
+    input.value = '' // so choosing the same files again still adds them
+    if (files.length) void this.addFiles(files, into)
+  }
+
+  #pasted(): void {
+    const area = this.#paste.value as HTMLTextAreaElement
+    if (!area.value.trim()) return
+    void this.addText(area.value, t('import-name-pasted'))
+    area.value = ''
+  }
+
+  async #remove(song: WaitingSong): Promise<void> {
+    this._removing = null
+    try {
+      await this.api.remove(song.id)
+      this.#changes++
+      this._songs = (this._songs as WaitingSong[]).filter(({ id }) => id !== song.id)
+    } catch (error) {
+      console.error('[Import] Could not remove a waiting song:', error)
+      toast(t('toast-queue-remove-failed', { title: song.title }), {
+        kind: 'error',
+        details: errorMessage(error),
+        action: { label: t('action-try-again'), run: () => void this.#remove(song) },
+      })
+    }
+  }
+
+  // ---- what is shown ----
+
+  override render() {
+    return html`<div class="page">${this.#renderPage()}</div>`
+  }
+
+  #renderPage() {
+    if (!this._online) return html`<p role="status" id="offline">${t('import-offline')}</p>`
+    if (!this._signedIn)
+      return html`<p id="signed-out">${t('queue-signed-out')}</p>
+        <a class="btn primary" href="/account">${t('queue-sign-in')}</a>`
+    return html`
+      ${this.#renderAdding()} ${this.#renderRefused()}
+      ${
+        this._failed
+          ? html`<status-message state="error" message=${this._failed}>
+              <button class="btn" @click=${() => this.load()}>${t('action-try-again')}</button>
+            </status-message>`
+          : nothing
+      }
+      ${this.#renderSongs()} ${this.#renderWays()}
+    `
+  }
+
+  #renderAdding() {
+    if (!this._adding) return nothing
+    const { done, total } = this._adding
+    return html`<p class="working" role="status">
+      <span class="spinner" aria-hidden="true"></span>
+      ${total > 1 ? t('queue-adding-many', { n: done + 1, total }) : t('queue-adding')}
+    </p>`
+  }
+
+  #renderRefused() {
+    if (!this._refused.length) return nothing
+    return html`<div class="refused" role="alert">
+      ${t('queue-refused')}
+      <ul>
+        ${this._refused.map(({ name, reason }) => html`<li>${name}: ${reason}</li>`)}
+      </ul>
+    </div>`
+  }
+
+  #renderSongs() {
+    const songs = this._songs
+    if (!songs) {
+      if (this._failed || this._adding) return nothing
+      return html`<status-message state="loading" message=${t('queue-loading')}></status-message>`
+    }
+    if (!songs.length) return nothing
+    const needing = songs.filter(song => needOf(song))
+    const ready = songs.filter(song => !needOf(song))
+    return html`
+      <p class="quiet">${t('queue-intro')}</p>
+      ${needing.length ? this.#renderGroup('needing', t('queue-needing', { count: needing.length }), needing) : nothing}
+      ${ready.length ? this.#renderGroup('ready', t('queue-ready', { count: ready.length }), ready) : nothing}
+    `
+  }
+
+  #renderGroup(name: string, heading: string, songs: WaitingSong[]) {
+    return html`<section class=${name}>
+      <h2>${heading}</h2>
+      <ul class="songs">${songs.map(song => this.#renderSong(song))}</ul>
+    </section>`
+  }
+
+  #renderSong(song: WaitingSong) {
+    const need = needOf(song)
+    const removing = this._removing === song.id
+    const file = (label: string, key: string | null) =>
+      key ? t('queue-file-key', { file: label, key }) : label
+    const files = [
+      song.chart && file(t('queue-chart'), song.chart.key),
+      song.sheet && file(t('queue-sheet'), song.sheet.key),
+    ].filter(Boolean)
+    return html`<li data-id=${song.id}>
+      <div class="head">
+        <span class="title">${song.title}</span>
+        <button
+          class="remove"
+          aria-label=${t('queue-remove-named', { title: song.title })}
+          aria-expanded=${removing}
+          @click=${() => (this._removing = removing ? null : song.id)}
+        >
+          ×
+        </button>
+      </div>
+      <div class="quiet">${files.join(' · ')}</div>
+      ${need ? html`<div class="need quiet">${this.#sayNeed(need, song)}</div>` : nothing}
+      ${
+        removing || need
+          ? html`<div class="actions">
+              ${removing ? this.#renderRemoving(song) : this.#renderFix(need as Need, song)}
+            </div>`
+          : nothing
+      }
+    </li>`
+  }
+
+  #sayNeed(need: Need, song: WaitingSong): string {
+    if (need === 'chart') return t('queue-needs-chart')
+    if (need === 'sheet') return t('queue-needs-sheet')
+    // (it has both, and each has a key)
+    const { chart, sheet } = song as { chart: { key: string }; sheet: { key: string } }
+    return t('queue-needs-one-key', { chart: chart.key, sheet: sheet.key })
+  }
+
+  /** The ways to give a song what it needs: a file, and the page of SongSelect it is got from */
+  #renderFix(need: Need, song: WaitingSong) {
+    const label = {
+      chart: t('queue-add-chart'),
+      sheet: t('queue-add-sheet'),
+      'one-key': t('queue-replace-file'),
+    }[need]
+    return html`
+      <label class="btn primary add">
+        ${label}
+        <input
+          type="file"
+          accept=${need === 'sheet' ? 'application/pdf,.pdf' : nothing}
+          aria-label=${t('queue-file-for', { action: label, title: song.title })}
+          @change=${(event: Event) => this.#chosen(event, song.id)}
+        />
+      </label>
+      ${
+        song.songSelect
+          ? html`<a href=${songSelectLink(song)} target="_blank" rel="noopener">${t('import-find')}</a>`
+          : nothing
+      }
+    `
+  }
+
+  /** × was pressed on a song: what does it, and what does not */
+  #renderRemoving(song: WaitingSong) {
+    return html`
+      <button class="btn danger remove-now" @click=${() => this.#remove(song)}>
+        ${t('queue-remove-now')}
+      </button>
+      <button class="btn keep" @click=${() => (this._removing = null)}>${t('queue-keep')}</button>
+    `
+  }
+
+  /** The ways to add songs: in view where none wait, and else folded under those that do */
+  #renderWays() {
+    if (!this._songs) return nothing
+    const ways = html`
+      <div class="ways">
+        <div>
+          <p class="quiet">${t('queue-files-text')}</p>
+          <label class="btn primary files">
+            ${t('queue-files')}
+            <input type="file" multiple @change=${(event: Event) => this.#chosen(event)} />
+          </label>
+        </div>
+        <div>
+          <label for="paste">${t('import-paste')}</label>
+          <textarea id="paste" class="field" ${ref(this.#paste)}></textarea>
+          <button class="btn paste" @click=${this.#pasted}>${t('queue-paste-add')}</button>
+        </div>
+      </div>
+      <details class="songselect">
+        <summary>${t('import-songselect')}</summary>
+        <songselect-help></songselect-help>
+      </details>
+    `
+    if (!this._songs.length) return html`<h2>${t('queue-add-heading')}</h2>${ways}`
+    return html`<details class="more"><summary>${t('queue-add-more')}</summary>${ways}</details>`
+  }
+}
+customElements.define('import-queue', ImportQueue)
+
+declare global {
+  interface HTMLElementTagNameMap {
+    'import-queue': ImportQueue
+  }
+}

@@ -33,6 +33,7 @@ Every way in puts what came into one list, "Songs waiting to import": the bookma
 - **It is the person's own**, whichever device they are on: sent from a computer, checked on a tablet. Nobody else sees it.
 - **The parts of a song find each other**: a lead sheet joins the waiting ChordPro with its CCLI number, or else its title, and the
   other way round, whether they come together or days apart.
+- **It needs a Chordless account**, since that is whose it is. Someone who has not signed in is asked to. (Today's import page takes a ChordPro without one.)
 - **It is online only**, as importing is (DERIVED_CHARTS.md, "Who makes what").
 - **A song waits for 30 days** after it was last touched, and then goes. It can be removed at any time.
 
@@ -129,7 +130,7 @@ Each is its own branch and pull request.
 |---|---|---|
 | 1 | **Read, then save (built).** What an import reads and works out is a plain module that writes nothing (`src/js/read-import.ts`), and saving is another (`src/js/save-import.ts`). The page looks as it does, and still saves a song as soon as it is read | the page's tests pass, and reading writes nothing |
 | 2a | **The queue on the server (built, not used yet).** The table's routes, the files in R2 and the daily sweep (`worker/src/song-imports.ts`) | the files of a song find each other, from two devices at once, and nobody else sees them |
-| 2b | **The queue in the app.** The list, for every way in, and the privacy page. **Held back until slice 3 is ready** (the owner, 2026-12-25): alone it is one more press with nothing to look at | a song sent from one device is saved from another, and a closed tab loses nothing |
+| 2b | **The queue in the app (the list is built, and not linked to).** `/import-queue` (`src/components/import-queue.ts`): the list, what each song needs (`needOf`, `src/js/waiting-song.ts`) and every way in. It takes the place of `/import-song`, with the privacy page, **when slice 3 is ready** (the owner, 2026-12-25): alone it is one more press with nothing to look at | a song sent from one device is listed on another, and a closed tab loses nothing |
 | 3 | **Check, structure, save.** Steps 3 to 5 | a new song goes through them on a 320px screen |
 | 4 | **What came, and what you have.** Steps 1 and 2, and the rule for SongSelect songs. The bookmarklet says which files SongSelect does not have | a SongSelect song without its lead sheet waits, and says why |
 | 5 | **The chord sheet's PDF.** Its reader is measured on the PDFs above, on the owner's computer | a PDF of each kind makes a song |

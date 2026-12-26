@@ -8,7 +8,27 @@ import { readPdfText } from '../src/js/pdf-text.ts'
 
 const ID = '01HELD0000000000000000000A'
 
-/** Sign in, as far as the page can tell, and open the setlist waiting from this email. The app is open already */
+/**
+ * Sign in, as far as the page can tell, from its next load on. The app is open already, and the Worker's `/session/cookie` is answered as
+ * one that cannot be asked, so that the sign-in stays (`confirmSession`)
+ */
+export async function keepSignIn(page: Page): Promise<void> {
+  await page.evaluate(
+    metadata =>
+      new Promise<void>((resolve, reject) => {
+        const { port1, port2 } = new MessageChannel()
+        port1.onmessage = ({ data }) =>
+          data.success ? resolve() : reject(new Error('The sign-in was not kept'))
+        navigator.serviceWorker.controller?.postMessage(
+          { type: 'STORE_BLOB', data: { blob: '', metadata }, messageId: 'held-import' },
+          [port2]
+        )
+      }),
+    { scope: '', user: { name: 'Me Myself', email: 'me@example.com' } }
+  )
+}
+
+/** Sign in, and open the setlist waiting from this email. The app is open already */
 export async function openHeldImport(page: Page, raw: Buffer): Promise<void> {
   const setlist = checkImport(importFromEmail(await readEmail(raw, readPdfText)))
   // (answered in the page: WebKit does not show page.route the requests of a page that a service worker controls)
@@ -27,18 +47,6 @@ export async function openHeldImport(page: Page, raw: Buffer): Promise<void> {
     },
     { id: ID, setlist }
   )
-  await page.evaluate(
-    metadata =>
-      new Promise<void>((resolve, reject) => {
-        const { port1, port2 } = new MessageChannel()
-        port1.onmessage = ({ data }) =>
-          data.success ? resolve() : reject(new Error('The sign-in was not kept'))
-        navigator.serviceWorker.controller?.postMessage(
-          { type: 'STORE_BLOB', data: { blob: '', metadata }, messageId: 'held-import' },
-          [port2]
-        )
-      }),
-    { scope: '', user: { name: 'Me Myself', email: 'me@example.com' } }
-  )
+  await keepSignIn(page)
   await page.goto(`/import-setlist/${ID}`)
 }
