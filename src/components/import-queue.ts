@@ -9,10 +9,12 @@ import { matchLibrary } from '../js/import-plan.ts'
 import { libraryForMatching } from '../js/import-setlist.ts'
 import { IncomingSongsEvent, keepIncoming, takeIncoming } from '../js/incoming-songs.ts'
 import { type SongDetails, songDetailsToChordpro } from '../js/lyrics-chordpro.ts'
+import { goTo } from '../js/navigation.ts'
 import { getSignedInUser } from '../js/people.ts'
 import { rich } from '../js/rich-text.ts'
 import { saveReady } from '../js/save-ready.ts'
 import type { Look } from '../js/save-waiting.ts'
+import { type SavedSong, savedSongsUrl } from '../js/saved-songs.ts'
 import { type SongFileToAdd, songImports } from '../js/song-imports.ts'
 import { songSelectLink } from '../js/songselect-link.ts'
 import { ensureDefaultSpace, isOneOfMine, listSpaces } from '../js/space.ts'
@@ -64,6 +66,12 @@ interface Refused {
   reason: string
 }
 
+/**
+ * The songs that were not saved with the others, and why, in the library that was chosen. It is kept while the app is open, as the person
+ * is asked about a setlist for the others, and then comes back to these
+ */
+let looked: { spaceId: string; why: ReadonlyMap<string, Look> } = { spaceId: '', why: new Map() }
+
 /** Run a job for each item, a few at a time */
 async function each<T>(items: T[], run: (item: T) => Promise<void>): Promise<void> {
   const left = [...items]
@@ -92,7 +100,7 @@ export class ImportQueue extends LitElement {
     _removing: { state: true },
     _look: { state: true },
     _saving: { state: true },
-    _saved: { state: true },
+    _noneSaved: { state: true },
     _spaces: { state: true },
     _spaceId: { state: true },
     _oldBookmark: { state: true },
@@ -115,8 +123,8 @@ export class ImportQueue extends LitElement {
   declare _look: ReadonlyMap<string, Look>
   /** How many songs are being saved, and how many have been */
   declare _saving: { done: number; total: number } | null
-  /** How many the last press saved: null before one */
-  declare _saved: number | null
+  /** The last press saved none: each is to be looked at */
+  declare _noneSaved: boolean
   /** The libraries they can be saved in, and the one they are to be */
   declare _spaces: Space[]
   declare _spaceId: string
@@ -350,11 +358,11 @@ export class ImportQueue extends LitElement {
     this._adding = null
     this._refused = []
     this._removing = null
-    this._look = new Map()
+    this._look = looked.why
     this._saving = null
-    this._saved = null
+    this._noneSaved = false
     this._spaces = []
-    this._spaceId = ''
+    this._spaceId = looked.spaceId
     this._oldBookmark = false
     this._charts = []
     this._emails = waitingImports.waiting.length
@@ -430,8 +438,10 @@ export class ImportQueue extends LitElement {
   /** The library songs are saved in, and looked for in: the default one, unless the person chose another. What is shared to the app can come before the list is read */
   async #target(): Promise<ChordlessDB> {
     this._spaces = (await listSpaces()).filter(isOneOfMine)
-    if (!this._spaceId)
+    if (!this._spaces.some(({ id }) => id === this._spaceId)) {
       this._spaceId = (importTargetOf(this._spaces) ?? (await ensureDefaultSpace())).id
+      this._look = new Map()
+    }
     return openSpace(this._spaceId)
   }
 
@@ -643,10 +653,13 @@ export class ImportQueue extends LitElement {
 
   // ---- saving all that need no looking at ----
 
-  async #saveAll(ids: string[]): Promise<void> {
+  /** `before` is what was saved by a press that failed on the way: they are asked about with the rest */
+  async #saveAll(ids: string[], before: SavedSong[] = []): Promise<void> {
+    const saved = new Map(before.map(song => [song.uuid, song]))
     this._saving = { done: 0, total: ids.length }
-    this._saved = 0
+    this._noneSaved = false
     this._look = new Map()
+    let failed = false
     try {
       const user = await getSignedInUser()
       await saveReady(ids, {
@@ -654,20 +667,25 @@ export class ImportQueue extends LitElement {
         api: this.api,
         importUser: user?.name,
         keep: this.keep,
-        did: (id, look) => {
-          const { done, total } = this._saving as { done: number; total: number }
-          this._saving = { done: done + 1, total }
-          if (look) this._look = new Map(this._look).set(id, look)
-          else this._saved = (this._saved as number) + 1
+        did: (id, done) => {
+          const { done: before, total } = this._saving as { done: number; total: number }
+          this._saving = { done: before + 1, total }
+          if (typeof done === 'string') this._look = new Map(this._look).set(id, done)
+          else saved.set(done.uuid, done)
         },
       })
     } catch (error) {
       console.error('[Import] Could not save the waiting songs:', error)
-      this._saved = null
+      failed = true
+      // (those that reached the server are off the list, and cannot be asked for again)
+      const left = () => ids.filter(id => this._songs?.some(song => song.id === id))
       toast(t('toast-queue-save-failed'), {
         kind: 'error',
         details: errorMessage(error),
-        action: { label: t('action-try-again'), run: () => void this.#saveAll(ids) },
+        action: {
+          label: t('action-try-again'),
+          run: () => void this.#saveAll(left(), [...saved.values()]),
+        },
       })
     } finally {
       this.#changes++
@@ -676,6 +694,12 @@ export class ImportQueue extends LitElement {
       await this.#read()
       this._saving = null
     }
+    if (failed) return
+    looked = { spaceId: this._spaceId, why: this._look }
+    this._noneSaved = !saved.size
+    // (the person may have gone to another page while they were saved)
+    if (saved.size && this.isConnected)
+      goTo(savedSongsUrl({ spaceId: this._spaceId, songs: [...saved.values()] }))
   }
 
   #renderSaveAll(ready: WaitingSong[]) {
@@ -690,7 +714,10 @@ export class ImportQueue extends LitElement {
       ${renderImportTarget({
         spaces: this._spaces,
         value: this._spaceId,
-        choose: spaceId => (this._spaceId = spaceId),
+        choose: spaceId => {
+          this._spaceId = spaceId
+          this._look = new Map()
+        },
       })}
       <button class="btn primary block all" @click=${() => this.#saveAll(ids)}>${t('queue-save-all')}</button>
       <p class="quiet">${t('queue-save-all-help')}</p>
@@ -763,10 +790,9 @@ export class ImportQueue extends LitElement {
       if (this._failed || this._adding) return nothing
       return html`<status-message state="loading" message=${t('queue-loading')}></status-message>`
     }
-    const done =
-      this._saved === null || this._saving
-        ? nothing
-        : html`<p class="saved" role="status">${t('queue-saved', { count: this._saved })}</p>`
+    const done = this._noneSaved
+      ? html`<p class="saved" role="status">${t('queue-none-saved')}</p>`
+      : nothing
     if (!songs.length) return done
     const needing = songs.filter(song => needOf(song))
     const ready = songs.filter(song => !needOf(song))

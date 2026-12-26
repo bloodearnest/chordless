@@ -84,6 +84,19 @@ describe('matchRoute', () => {
     ['/import-song?song=a%20b', { name: 'import-song', songUuid: 'a b' }],
     ['/import-song?song=', { name: 'import-song' }],
     [
+      '/import-song?in=s1&saved=a&saved=b%3AF%23m',
+      {
+        name: 'import-song',
+        spaceId: 's1',
+        songs: [
+          { uuid: 'a', key: null },
+          { uuid: 'b', key: 'F#m' },
+        ],
+      },
+    ],
+    ['/import-song?in=s1', { name: 'import-song' }],
+    ['/import-song?saved=a', { name: 'import-song' }],
+    [
       { pathname: '/songs', search: '?q=hi' },
       { name: 'songs', search: 'hi' },
     ],
@@ -157,6 +170,17 @@ describe('buildUrl', () => {
     [{ name: 'preferences' }, '/preferences'],
     [{ name: 'account' }, '/account'],
     [{ name: 'import-song' }, '/import-song'],
+    [
+      {
+        name: 'import-song',
+        spaceId: 's1',
+        songs: [
+          { uuid: 'a', key: null },
+          { uuid: 'b', key: 'F#m' },
+        ],
+      },
+      '/import-song?in=s1&saved=a&saved=b%3AF%23m',
+    ],
     [{ name: 'import-song', importId: 'a b' }, '/import-song/a%20b'],
     [{ name: 'join' }, '/join'],
     [{ name: 'join', code: 'KXR7M2QD' }, '/join/KXR7M2QD'],

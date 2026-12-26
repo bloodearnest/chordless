@@ -496,7 +496,7 @@ test.describe('Song import', () => {
       'title-firstsong'
     )
     await list.getByRole('button', { name: 'Save them all' }).click()
-    await expect(list).toContainText('2 songs are in your library.')
+    await expect(page.locator('saved-songs')).toContainText('2 songs are in your library.')
     const songs = await fromDB(page, 'getAllSongs', undefined)
     expect(songs.map(s => s.id)).toEqual(
       expect.arrayContaining(['title-firstsong', 'title-secondsong'])
@@ -513,8 +513,10 @@ test.describe('Song import', () => {
 
     await expect(page.getByRole('heading', { name: 'Does Pasted Song look right?' })).toBeVisible()
     await page.getByRole('button', { name: 'Skip the checks' }).click()
-    await page.getByLabel('In the library and a setlist').check()
-    await page.getByRole('button', { name: 'Save and add' }).click()
+    await page.getByRole('button', { name: 'Save', exact: true }).click()
+    await expect(page.getByText('Pasted Song is in your library.')).toBeVisible()
+    await page.locator('saved-songs select').selectOption('paste-test-setlist')
+    await page.getByRole('button', { name: 'Add to Setlist' }).click()
     await page.waitForURL(/\/setlist\/paste-test-setlist/)
 
     const setlist = await fromDB(page, 'getSetlist', 'paste-test-setlist')

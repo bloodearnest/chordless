@@ -5,7 +5,7 @@ const { describe, it, afterEach } = window
 
 suppressConsoleLogs()
 
-import { ChordlessDB, createSetlist, parseTempo } from '../src/js/db.ts'
+import { ChordlessDB, createSetlist, determineSetlistType, parseTempo } from '../src/js/db.ts'
 import { transactionDone, transactionError } from '../src/js/utils/idb.ts'
 import { makeSong } from './builders.ts'
 import { must } from './must.ts'
@@ -369,5 +369,13 @@ describe('parseTempo', () => {
     expect(parseTempo('60 (half note)').note).to.equal('1/2')
     expect(parseTempo('30 (whole note)').note).to.equal('1/1')
     expect(parseTempo('120 (swung)').note).to.equal('1/4')
+  })
+})
+
+describe('determineSetlistType', () => {
+  it('goes by the day of the week', () => {
+    expect(determineSetlistType('2026-12-27', '')).to.equal('Church Service')
+    expect(determineSetlistType('2026-12-30', '')).to.equal('Prayer Meeting')
+    expect(determineSetlistType('2027-01-01', '')).to.equal('Event')
   })
 })

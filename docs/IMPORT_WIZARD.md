@@ -63,9 +63,20 @@ Only those that apply are shown. A new song from the bookmarklet has three: chec
    One from a ChordPro alone is a guess, and says so. It is open to be put right, with nothing to press first: "Looks right" keeps it as the checked one, which is what
    lists it beside the song in a setlist (RECONCILE.md, "Not a guess").
    The guess is close (2026-12-26, the 137 songs, the sections with words, repeats in a row counted once): 57 need nothing put right, 32 one thing, 22 two, and 83% of the steps are right. In 64 it is too short, so mostly a section is to be added.
-5. **Save.** To the library, and to a setlist (one there is, or a new one) in a chosen key, starting from the one picked on SongSelect.
+5. **Save.** To the library, and only that: which one, where the person has more than one, and the key it is in.
 
 **"Skip checks"** goes from any step to Save, with what is suggested. It does not skip what a SongSelect song needs.
+
+### Then, a setlist
+
+Decided by the owner, 2026-12-26: saving a song and adding it to a setlist are two things. Once songs are safe in the library a page of its own asks **"Do you want to
+add them to a setlist?"** (`<saved-songs>`), after one song's steps and after "Save them all" alike.
+
+- It lists what was saved. Of several, each has a tick, and all are ticked but those the chosen setlist has already, which say so.
+- Each has its key, starting from the one picked on SongSelect.
+- One choice of setlist for all: the next one to come, any other, or a new one (`<new-setlist-dialog>`). They are all added or none.
+- **"Not now"** goes back to the list while songs wait there, and otherwise to the song, or the library.
+- What it asks about is in the address (`saved-songs.ts`), so it is asked still if a phone starts the app again. Back does not come to it once it is answered.
 
 **Is it SongSelect's?** The app takes a chart with CCLI's wording in it for SongSelect's (`originOfChart`), and an arrangement
 somebody made from one can still have that wording. So a song that waits for its lead sheet has **"It's our own arrangement"** on the list, which records it as not SongSelect's (`own`), and it then needs none.

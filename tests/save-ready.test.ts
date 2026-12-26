@@ -4,6 +4,8 @@ import type { ImportQueue } from '../src/components/import-queue.ts'
 import '../src/components/import-queue.ts'
 import { type ChordlessDB, openSpace } from '../src/js/db.ts'
 import { getDefaultSpaceId, setDefaultSpaceId } from '../src/js/default-space.ts'
+import { setRouter } from '../src/js/navigation.ts'
+import { savedSongsIn } from '../src/js/saved-songs.ts'
 import { writeMusicXml } from '../src/js/score-musicxml.ts'
 import type { songImports, WaitingImport } from '../src/js/song-imports.ts'
 import { createSong } from '../src/js/song-utils.ts'
@@ -27,6 +29,7 @@ describe('saving all the waiting songs', () => {
   let before: string | null
   let spaces: string[]
   let db: ChordlessDB
+  let visited: string[]
 
   beforeEach(async () => {
     before = getDefaultSpaceId()
@@ -34,13 +37,31 @@ describe('saving all the waiting songs', () => {
     spaces = [space.id]
     setDefaultSpaceId(space.id)
     db = await openSpace(space.id)
+    visited = []
+    setRouter({
+      navigate: async (url: string) => {
+        visited.push(url)
+        return true
+      },
+    } as never)
   })
 
   afterEach(async () => {
+    setRouter(null as never)
     for (const id of spaces) await deleteSpace(id)
     setDefaultSpaceId(before)
     await clearToasts()
   })
+
+  /** The songs that it went on to ask about, in the order they were saved */
+  const askedAbout = async () => {
+    expect(visited).to.have.length(1)
+    const asked = must(savedSongsIn(new URL(must(visited[0]), location.href).searchParams))
+    const saved = await openSpace(asked.spaceId)
+    return Promise.all(
+      asked.songs.map(async ({ uuid, key }) => `${must(await saved.getSong(uuid)).title} ${key}`)
+    )
+  }
 
   async function list(songs: WaitingImport[]) {
     const left = new Map(songs.map(song => [song.import.id, song]))
@@ -123,7 +144,7 @@ describe('saving all the waiting songs', () => {
       'Differs',
       'Doubtful',
     ])
-    expect(said).to.contain('4 songs are in your library.')
+    expect(await askedAbout()).to.deep.equal(['New C', 'Mine C', 'Same C', 'Moved C'])
     expect(said).to.contain('Its order may be wrong')
     expect(said).to.contain('You already have it, with another chart')
     expect(said).to.contain('Its lead sheet and its ChordPro differ')
@@ -134,6 +155,10 @@ describe('saving all the waiting songs', () => {
     expect(titles).to.not.include('Differs')
     // (and what is left is not offered to be saved with the others again)
     expect(Boolean($('.all'))).to.equal(false)
+    // (they say why still, when the person comes back to them)
+    const back = await list([...left.values()])
+    expect(await back.text()).to.contain('Its order may be wrong')
+    expect(Boolean(back.$('.all'))).to.equal(false)
   })
 
   it('has no such button for one song, and says when none could be saved', async () => {
@@ -145,15 +170,16 @@ describe('saving all the waiting songs', () => {
     await two.saveAll()
     expect(two.sent).to.deep.equal([])
     expect(await two.text()).to.contain('No songs were saved')
+    expect(visited).to.have.length(0)
   })
 
-  it('sends them twenty at a time, and is empty at the end, which it says', async () => {
+  it('sends them twenty at a time, and asks about them all', async () => {
     const songs = Array.from({ length: 23 }, (_, i) => numbered(own(`Song ${i}`), i))
-    const { saveAll, sent, left, text } = await list(songs)
+    const { saveAll, sent, left } = await list(songs)
     await saveAll()
     expect(sent).to.have.length(2)
     expect(left.size).to.equal(0)
-    expect(await text()).to.contain('23 songs are in your library.')
+    expect(await askedAbout()).to.have.length(23)
   })
 
   it('says who imported them', async () => {
@@ -199,11 +225,40 @@ describe('saving all the waiting songs', () => {
     await saveAll()
     expect(must(shownToast()).message).to.equal("Couldn't save all the songs.")
     expect(left.size).to.equal(2)
-    expect(element._saved).to.equal(null)
+    expect(visited).to.have.length(0)
     element.keep = keep
     must(must(shownToast()).action).run()
     await waitUntil(() => left.size === 0)
     expect(await db.getAllSongs()).to.have.length(2)
+    await waitUntil(() => visited.length)
+    expect(await askedAbout()).to.have.length(2)
+  })
+
+  it('does not ask again for those that were sent before it failed, and asks about them with the rest', async () => {
+    const songs = Array.from({ length: 22 }, (_, i) => numbered(own(`Long ${i}`), i))
+    const { element, saveAll, left } = await list(songs)
+    const { keep } = element
+    let times = 0
+    element.keep = async (...sent) => {
+      if (++times === 2) throw new Error('down')
+      return keep(...sent)
+    }
+    await saveAll()
+    expect(left.size).to.equal(2)
+    must(must(shownToast()).action).run()
+    await waitUntil(() => visited.length)
+    expect(left.size).to.equal(0)
+    expect(await askedAbout()).to.have.length(22)
+  })
+
+  it('takes nobody away from another page they have gone to while they were saved', async () => {
+    const { element, $, left } = await list([numbered(own('Away'), 1), numbered(own('Gone'), 2)])
+    must($('.all')).click()
+    await waitUntil(() => element._saving)
+    element.remove()
+    await waitUntil(() => !element._saving)
+    expect(left.size).to.equal(0)
+    expect(visited).to.have.length(0)
   })
 
   it('saves in the library that is chosen', async () => {
@@ -217,5 +272,6 @@ describe('saving all the waiting songs', () => {
     await saveAll()
     expect(await db.getAllSongs()).to.have.length(0)
     expect(await (await openSpace(other.id)).getAllSongs()).to.have.length(2)
+    expect(await askedAbout()).to.deep.equal(['X C', 'Y C'])
   })
 })

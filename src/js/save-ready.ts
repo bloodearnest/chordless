@@ -5,9 +5,11 @@
 import type { ChordlessDB } from './db.ts'
 import { previewImport } from './preview-import.ts'
 import { type Look, lookAt, noteLicenceOf, nothingAsked, saveWaiting } from './save-waiting.ts'
+import type { SavedSong } from './saved-songs.ts'
 import type { songImports, WaitingImport } from './song-imports.ts'
 import { getSpaceById } from './space.ts'
 import { keepOnServer } from './stage-pdf.ts'
+import { startingKey } from './starting-key.ts'
 import { workerConnection } from './worker-connection.ts'
 
 /** How many songs are saved before they are sent: what is sent is done with, if the page is closed */
@@ -37,7 +39,7 @@ export async function sendSaved(
   for (const { id } of saved) await remove(id)
 }
 
-/** Save the songs with these ids that need no looking at. `did` is told of each as it is done: null for one that is saved, or why it is not */
+/** Save the songs with these ids that need no looking at. `did` is told of each as it is done: the song it is, or why it is not saved */
 export async function saveReady(
   ids: string[],
   {
@@ -51,7 +53,7 @@ export async function saveReady(
     api: Pick<typeof songImports, 'get' | 'remove'>
     importUser: string | undefined
     keep?: typeof keepOnServer
-    did: (id: string, look: Look | null) => void
+    did: (id: string, done: SavedSong | Look) => void
   }
 ): Promise<void> {
   for (let from = 0; from < ids.length; from += AT_ONCE) {
@@ -61,12 +63,13 @@ export async function saveReady(
       // (a song is only ready with its ChordPro: needOf)
       const preview = await previewImport(whole as WaitingImport & { chordpro: string }, db)
       const look = lookAt(preview)
-      if (!look) {
+      if (look) did(id, look)
+      else {
         await noteLicenceOf(preview, db.spaceId)
-        const { pdfOf } = await saveWaiting(db, preview, nothingAsked(preview), importUser)
+        const { song, pdfOf } = await saveWaiting(db, preview, nothingAsked(preview), importUser)
         saved.push({ id, pdfOf: preview.sheet ? pdfOf.uuid : null })
+        did(id, { uuid: song.uuid, key: startingKey(song.key, whole.import.pickedKey) })
       }
-      did(id, look)
     }
     if (saved.length) await sendSaved(db.spaceId, saved, api.remove, keep)
   }

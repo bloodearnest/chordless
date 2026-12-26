@@ -54,6 +54,8 @@ toast-setlist-restore-failed = Couldn't bring the setlist back.
 # A deleted setlist was brought back by Undo. { $title } is its name.
 toast-setlist-restored = Brought back { $title }.
 
+# Songs that were just imported.
+toast-saved-add-failed = Couldn't add to the setlist.
 toast-setlist-song-add-failed = Couldn't add the song to the setlist.
 toast-setlist-version-changed = { $title }: this setlist now has the variant “{ $version }”.
 toast-setlist-version-failed = Couldn't change the variant of the song.
@@ -1350,12 +1352,8 @@ queue-save-all = Save them all
 queue-save-all-help = Any that you should look at first stay here, and say why.
 # { $n } is the song being saved, of { $total }.
 queue-saving = Saving song { $n } of { $total }…
-# { $count } is how many songs were saved.
-queue-saved = { $count ->
-    [0] No songs were saved: look at each of these first.
-    [one] 1 song is in your library.
-   *[other] { $count } songs are in your library.
-}
+# None could be saved with the others.
+queue-none-saved = No songs were saved: look at each of these first.
 # Why a song was not saved with the others: open it to look at it.
 queue-look-known = You already have it, with another chart
 queue-look-differ = Its lead sheet and its ChordPro differ
@@ -1418,19 +1416,25 @@ check-no-key = This chart does not say what key it is in. Which is it?
 check-no-key-choose = Choose a key
 check-same = { $title } is already in your library
 check-same-help = It is the same as yours, so nothing changes.
-check-where = Where to save it
-check-where-library = In the library only
-check-where-setlist = In the library and a setlist
-check-where-new = In the library and a new setlist
 check-save = Save
-check-save-add = Save and add
-# The button of the form for a new setlist, which the song is saved and added to. Short, so that it fits beside Cancel on a phone.
+# The button of the form for a new setlist, which songs are added to. Short, so that it fits beside Cancel on a phone.
 check-create = Create
-# In place of the two above, while it is being saved.
+# In place of "Save", while it is being saved.
 check-saving = Saving…
 
-# The key the song goes into a setlist in, before the picker of keys (a colon and the key follow).
-import-setlist-key = Key in the setlist
+# Songs were just imported, and this asks whether to add them to a setlist. { $title } is the song, { $count } how many there are.
+saved-one = { $title } is in your library.
+saved-many = { $count } songs are in your library.
+saved-ask-one = Do you want to add it to a setlist?
+saved-ask-many = Do you want to add them to a setlist?
+# Before a list of the setlists, whose last line is the next one here.
+saved-setlist = Setlist
+saved-new = A new setlist
+# Under a song that the chosen setlist has.
+saved-already = Already in this setlist
+# The button that adds them to none.
+saved-not-now = Not now
+
 # A song from a bookmark made before the original key was always asked for. <link> opens the page that has the new bookmark.
 import-old-bookmark = Your SongSelect bookmark is an old one, so this song is in the key picked on SongSelect, which may not be its original key. <link>Set the bookmark up again</link>, then import the song again to put it right.
 import-add-to-setlist = Add to Setlist

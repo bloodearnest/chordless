@@ -5,12 +5,12 @@
 import { expect, fixture, html } from '@open-wc/testing'
 import type { ImportSteps } from '../src/components/import-steps.ts'
 import '../src/components/import-steps.ts'
-import { type NewSetlistDialog, NewSetlistEvent } from '../src/components/new-setlist-dialog.ts'
 import type { StructureEditor } from '../src/components/structure-editor.ts'
-import { type ChordlessDB, createSetlist, openSpace } from '../src/js/db.ts'
+import { type ChordlessDB, openSpace } from '../src/js/db.ts'
 import { getDefaultSpaceId, setDefaultSpaceId } from '../src/js/default-space.ts'
 import { setRouter } from '../src/js/navigation.ts'
 import { stepsIn } from '../src/js/save-waiting.ts'
+import { savedSongsUrl } from '../src/js/saved-songs.ts'
 import { formDocument } from '../src/js/song-form-document.ts'
 import type { WaitingImport } from '../src/js/song-imports.ts'
 import { formOf, songStructures, summaryOf } from '../src/js/song-structures.ts'
@@ -92,7 +92,7 @@ describe('import-steps', () => {
       has: (selector: string) => root.querySelector(selector) !== null,
       step: () => $('.body').dataset.step,
       text: () => must(root.textContent).replace(/\s+/g, ' '),
-      /** Press Save, and wait until the song is opened */
+      /** Press Save, and wait until it goes on */
       save: async () => {
         const from = visited.length
         $('.next').click()
@@ -104,6 +104,9 @@ describe('import-steps', () => {
 
   const songs = async () =>
     (await db.getAllSongs()).sort((a, b) => Number(b.isDefault) - Number(a.isDefault))
+  /** The address that asks whether a song is to go in a setlist, in its own key */
+  const askedOf = (uuid: string) =>
+    savedSongsUrl({ spaceId: must(spaces[0]), songs: [{ uuid, key: 'C' }] })
   const structureOf = (song: { form?: unknown }) => {
     const shown = songStructures(song.form)?.structures.find(({ isDefault }) => isDefault)
     return shown && `${shown.name}: ${summaryOf(shown.runs)}`
@@ -136,7 +139,7 @@ describe('import-steps', () => {
     expect(others).to.have.length(0)
     expect(must(song).importSource).to.equal('songselect-lead-sheet')
     expect(must(chart).importSource).to.equal('songselect')
-    expect(visited).to.deep.equal([`/songs/${must(song).uuid}`])
+    expect(visited).to.deep.equal([askedOf(must(song).uuid)])
     expect(removed).to.deep.equal(['01WAITING0000000000000000A'])
     expect(kept).to.deep.equal([[[must(song).uuid, { import: '01WAITING0000000000000000A' }]]])
     // Its order is kept with it, as it was read from the lead sheet
@@ -242,7 +245,7 @@ describe('import-steps', () => {
     expect(made).to.have.length(2)
     const main = must(made.find(({ isDefault }) => isDefault))
     expect(main.importSource).to.equal('songselect')
-    expect(visited.at(-1)).to.equal(`/songs/${main.uuid}`)
+    expect(visited.at(-1)).to.equal(askedOf(main.uuid))
   })
 
   it('moves between the ways to see the song with the arrow keys', async () => {
@@ -322,7 +325,7 @@ describe('import-steps', () => {
       expect(text()).to.contain('Different words')
     })
 
-    it('that is the same is only offered for a setlist', async () => {
+    it('that is the same goes straight to whether to add it to a setlist', async () => {
       await createSong(chartText('Same'), { importSource: 'file' }, db)
       const { step, text, has, save } = await steps(own('Same'))
       expect(step()).to.equal('save')
@@ -359,55 +362,27 @@ describe('import-steps', () => {
     })
   })
 
-  it('adds it to a setlist, the next one, in the key picked on SongSelect or another', async () => {
-    const day = (offset: number) =>
-      new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10)
-    const ids: string[] = []
-    for (const offset of [30, 3, -7]) {
-      const setlist = createSetlist({ date: day(offset), name: offset > 3 ? 'Later' : '' } as never)
-      await db.addSetlist(setlist)
-      ids.push(setlist.id)
-    }
-    const picked = waiting('In a setlist', {}, { pickedKey: 'D' })
-    const { press, choose, element, $, save } = await steps(picked)
+  it('goes on to ask about a setlist once it is saved, in the key picked on SongSelect', async () => {
+    const { press, save, element, $ } = await steps(waiting('Picked', {}, { pickedKey: 'D' }))
     await press('.skip')
-    await choose('setlist')
-    expect(element._setlistId).to.equal(ids[1])
-    expect($('.next').textContent).to.contain('Save and add')
+    expect($('.next').textContent).to.contain('Save')
     await save()
-    const added = must(must(await db.getSetlist(must(ids[1]))).songs[0])
-    expect(added.key).to.equal('D')
-    expect(visited).to.deep.equal([`/setlist/${ids[1]}`])
-
-    const again = await steps(waiting('In another', {}, { pickedKey: 'D' }))
-    await again.press('.skip')
-    await again.choose('setlist')
-    const select = again.$('.setlist') as HTMLSelectElement
-    select.value = must(ids[0])
-    select.dispatchEvent(new Event('change'))
-    const { KeyChangeEvent } = await import('../src/components/key-selector.ts')
-    again.$('key-selector').dispatchEvent(new KeyChangeEvent('E'))
-    await again.save()
-    expect(must(must(await db.getSetlist(must(ids[0]))).songs[0]).key).to.equal('E')
-    // (and back to the library alone)
-    const third = await steps(waiting('Alone'))
-    await third.press('.skip')
-    await third.choose('setlist')
-    await third.choose('library')
-    expect(third.has('key-selector')).to.equal(false)
+    const [song] = await songs()
+    expect(visited).to.deep.equal([
+      savedSongsUrl({
+        spaceId: element._spaceId,
+        songs: [{ uuid: must(song).uuid, key: 'D' }],
+      }),
+    ])
   })
 
-  it('offers the latest setlist where none is to come, and says when it has gone meanwhile', async () => {
-    const setlist = createSetlist({ date: '2020-01-05' } as never)
-    await db.addSetlist(setlist)
-    const { press, choose, element, $ } = await steps(own('Too late'))
+  it('takes nobody away from another page they have gone to while it was saved', async () => {
+    const { element, press, $, removed } = await steps(own('Left'))
     await press('.skip')
-    await choose('setlist')
-    expect(element._setlistId).to.equal(setlist.id)
-    await db.deleteSetlist(setlist.id)
     $('.next').click()
-    await waitUntil(() => shownToast())
-    expect(must(shownToast()).message).to.equal("Couldn't save Too late.")
+    element.remove()
+    await waitUntil(() => removed.length)
+    await waitUntil(() => !element._saving)
     expect(visited).to.have.length(0)
   })
 
@@ -445,37 +420,6 @@ describe('import-steps', () => {
     expect(stepsIn(must(one), must(again), order)).to.deep.equal(must(again).structures.chart.steps)
     expect(stepsIn(must(one), must(other), order)).to.equal(null)
     expect(stepsIn(must(one), must(again), ['no such part'])).to.equal(null)
-  })
-
-  it('adds it to a setlist that is made for it, once the person has said what that is', async () => {
-    const { choose, press, $, element } = await steps(own('For a new one'))
-    await press('.skip')
-    await choose('new')
-    expect($('.next').textContent).to.contain('Save and add')
-    $('.next').click()
-    const dialog = $('new-setlist-dialog') as NewSetlistDialog
-    await waitUntil(() => dialog._details, 'It did not ask')
-    expect(await songs(), 'nothing is saved by asking').to.have.length(0)
-    dialog.close()
-    // (a church's team is led by its worship leaders, and not by a name in words)
-    expect(dialog.allowOtherLeader).to.equal(true)
-    const alone = element._spaces
-    const [space] = alone
-    element._spaces = [{ ...must(space), team: { id: 't', churchId: 'c' } as never }]
-    await element.updateComplete
-    expect(dialog.allowOtherLeader).to.equal(false)
-    element._spaces = alone
-    const setlist = createSetlist({ date: '2027-01-03', name: 'Epiphany' } as never)
-    const from = visited.length
-    dialog.dispatchEvent(new NewSetlistEvent(setlist))
-    await waitUntil(() => visited.length > from)
-    expect(visited).to.deep.equal([`/setlist/${setlist.id}`])
-    const made = must(await db.getSetlist(setlist.id))
-    expect(made.name).to.equal('Epiphany')
-    expect(made.songs.map(({ songUuid }) => songUuid)).to.deep.equal([
-      must((await songs())[0]).uuid,
-    ])
-    await waitUntil(() => !element._saving)
   })
 
   it('asks for the key of a chart that does not say it, and shows the song in it', async () => {
