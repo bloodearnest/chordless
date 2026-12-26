@@ -34,6 +34,8 @@ export interface IncomingSong {
     ccliNumber?: string | null
     /** The key picked on SongSelect's page, to start from for a setlist: the chart is in the song's own. Null for none */
     pickedKey?: string | null
+    /** The files SongSelect does not have for the song, as the bookmarklet found */
+    lacks?: ('chart' | 'sheet')[]
   }
   source?: string
   /** Why it cannot be imported, if it cannot */

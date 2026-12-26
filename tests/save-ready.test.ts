@@ -133,12 +133,12 @@ describe('saving all the waiting songs', () => {
     expect(titles).to.include.members(['New', 'Mine', 'Moved'])
     expect(titles).to.not.include('Differs')
     // (and what is left is not offered to be saved with the others again)
-    expect($('.all')).to.equal(null)
+    expect(Boolean($('.all'))).to.equal(false)
   })
 
   it('has no such button for one song, and says when none could be saved', async () => {
     const one = await list([numbered(own('Alone'), 1)])
-    expect(one.$('.all')).to.equal(null)
+    expect(Boolean(one.$('.all'))).to.equal(false)
     for (const title of ['A', 'B'])
       await createSong(chartText(title, { chord: 'G' }), { importSource: 'file' }, db)
     const two = await list([numbered(own('A'), 1), numbered(own('B'), 2)])
@@ -170,6 +170,23 @@ describe('saving all the waiting songs', () => {
     } finally {
       uninstall()
     }
+  })
+
+  it('does not offer the songs it has saved again while the list is read', async () => {
+    const { element, $ } = await list([numbered(own('R'), 1), numbered(own('S'), 2)])
+    const { list: read } = element.api
+    let offered = false
+    element.api = {
+      ...element.api,
+      list: async () => {
+        await element.updateComplete
+        offered ||= Boolean($('.all'))
+        return read()
+      },
+    }
+    must($('.all')).click()
+    await waitUntil(() => element._songs?.length === 0)
+    expect(offered).to.equal(false)
   })
 
   it('goes on from where it was when it fails, with nothing saved twice', async () => {
