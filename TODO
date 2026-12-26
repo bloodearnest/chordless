@@ -1,6 +1,8 @@
 song data
-- chart editor (fix a typo in place): designed in docs/CHART_EDITOR.md, not built. docs/SONG_VERSIONS.md
-  changes where an edit is kept: it always makes a version
+- chart editor: docs/CHART_EDITOR.md, "Decided 2026-12-26". First the whole chart as text, saved as a variant with no lead sheet; then
+  new chords on the lead sheet itself, with the chart made from it
+- songs in more than one language, a section at a time, chosen in a setlist's structure: docs/SONG_LANGUAGES.md. Its second slice waits
+  for a real example (Holy Forever, from the owner)
 - at import, when the chart's CCLI number finds a song and a song with no CCLI number has the same title,
   offer to link that one as a variant too (the library repair and "Merge another song into this one" do
   it afterwards: docs/SONG_VERSIONS.md, "The versions list, and merging")

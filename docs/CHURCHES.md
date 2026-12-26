@@ -20,8 +20,8 @@ the app's:
 | Admin | `admin` | also change and delete any team's setlists; delete a whole song, and restore a song or an earlier chart; replace pads; manage people, teams, invitations and the church's details |
 
 - "Team member" is the word everywhere in the app, never "church member" (user, 2026-12-25).
-- **Decided, not enforced yet** (2026-12-05): only an admin corrects a song in place, and a worship leader's change is a new version. It comes with the
-  chart editor (CHART_EDITOR.md); until then the Worker takes a change from either.
+- **A worship leader may make an edited version the song's default**, as an admin may (the owner, 2026-12-26, in place of 2026-12-05, when it was to be an
+  admin's alone). An edit of an import makes a version, and leaves the import as it was (CHART_EDITOR.md).
 - `owner` is still in the type `TeamRole`, from before churches. A church has no owner, only admins.
 - **There is always an admin.** The last one cannot leave, be removed or be demoted (`mutation` in `worker/src/church.ts`).
 - The Worker checks the role when it writes, in the same SQL statement, so a person removed or demoted meanwhile is refused.

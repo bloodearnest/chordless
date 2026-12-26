@@ -26,7 +26,7 @@ bars and notation from the sheet. Two people in one band could be reading two so
 | lyrics, chords, both | yes | yes, from the ChordPro generated from the sheet |
 | notation | no | yes |
 | bar grid | only where the text marks its bars | yes |
-| edited | yes | not in place: an edit makes a chart version |
+| edited | yes | not in place: an edit of the sheet makes a lead sheet version, an edit of its text a chart version |
 | section names and structure | the chart's | the sheet's |
 
 The generated ChordPro takes its **layout** from the SongSelect chart (line breaks and spelling, `reconcileChordPro`), never its words or
@@ -146,8 +146,8 @@ In a song's details (`src/components/song-versions.ts`, `src/js/song-versions.ts
   change that one, an edit makes another.
 - **On saving, the app offers where to use it**: "Use in this setlist" when opened from one, and "Make this the default" for those who
   may, which then offers to change the upcoming setlists that still play the import. Without these a fix reaches nobody, as setlists go on naming the import.
-- **An edit of a lead sheet version is a chart version**: the generated ChordPro, edited. It has no notation, and no bar grid until bar marks
-  can be carried in the text of sections with words (`chartBars` reads them only in sections of chords alone).
+- **An edit of a lead sheet version** is one of two things (the owner, 2026-12-26; CHART_EDITOR.md): new chords on the sheet make a lead sheet version, with its
+  text made from the sheet again; or its text is edited, which makes a chart version, with no notation and no bar grid.
 - **"This setlist only"** is a hidden version that belongs to one setlist (CHART_EDITOR.md).
 - When an import is made again and its text changes, versions made from it say that their original has changed.
 
@@ -216,7 +216,7 @@ computer (2026-12-23; not measured on a phone or an old iPad). A note given an `
 note, and from there to its words. A chord symbol's id is not kept, so a chord would be found by its bar and its place in it.
 
 In order of size: chords and words; section names; repeats and endings; then pitches and lengths, where each bar has to go on adding up.
-Edits would make a lead sheet version, by the same rules as above.
+Edits make a lead sheet version, by the same rules as above. Chords and words are designed: CHART_EDITOR.md, "Decided 2026-12-26".
 
 ## Decided (the owner, 2026-12-23)
 

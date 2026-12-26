@@ -8,7 +8,68 @@ an edit (LIBRARY_HISTORY.md). Settled with the user on 2026-12-05, and **changed
 
 Two questions, answered separately: **how** a person edits (the editor), and **where the edit is kept** (the scope).
 
+## Decided 2026-12-26: edit the lead sheet, and the chart follows; or edit the text (not built)
+
+**What it is for**, from the owner, most usual first: **new chords** for a song (a reharmonisation); **a mistake** in the words or chords, which is
+rare; and **another language** for a section, which is a thing of its own (SONG_LANGUAGES.md).
+
+Until now an edit of a lead sheet version was to make a *chart* version, with no notation and no bar grid. Most of the church's songs play their
+lead sheet version, so one wrong word put right for everyone would have taken the sheet music from everyone. Instead:
+
+- **An edit of a lead sheet version makes a lead sheet version.** What is changed is the score. The chart's text is made from it again, as it was the first
+  time, so the words, chords, bar grid and sheet music cannot disagree, and "a version has one source" (SONG_VERSIONS.md) stays true.
+- **The fallback, for any song: edit the text, and save it as a variant with no lead sheet** (the owner). It does what the sheet cannot: a chord for one verse
+  alone, a word of another length, a section added or taken out. Before saving, the page says that the variant has no sheet music, and no bar grid.
+
+### Changing chords
+
+In edit mode, on the chart or the bar grid:
+
+| The person | What changes in the score |
+|---|---|
+| presses a chord, and picks another, or "No chord" | that chord, at the same bar and beat |
+| presses a word, and picks a chord | a chord is added where that word's first note starts |
+| presses a beat of the bar grid, and picks a chord | a chord is added there: for one that comes between words, or over none |
+
+- **Nothing is matched by guessing.** The text is made from the score, so which chord of the score each chord of the text is can be worked out by making it again
+  with every chord marked. Nothing new is stored for it.
+- **A chord printed once and sung more than once** (verses 1 and 2 over the same bars) changes for all of them, and the picker says so: "Also in Verse 1". For one
+  verse alone, the person edits the text.
+- **The key.** The picker shows chords as the person sees them (the setlist's key, their capo and pitch) and writes them in the sheet's own.
+- Changes are kept together until **Save**, with the scope chosen once, as a reharmonisation is many chords.
+
+**Tried on the lead sheets in the backup of 2026-12-22** (143 in the larger library, 9,320 chords): 97% of the chords are in the text made from the sheet, so can be pressed there (83%
+once, 15% more than once, in 100 of the songs); the other 3% only in the bar grid. On all 143, chords changed to six kinds of name (`F#m7b5`, `Bb/D`, `E7#9`…)
+were the same after being written as MusicXML and read again. Not tried: adding a chord, and how a sheet with many more chords looks when it is drawn.
+
+### Changing words
+
+A long press on a word, "Change word". A word with as many syllables as the old one goes onto the same notes. One of another length is
+for the text: the notes would have to change.
+
+### Slices, in place of 1 and 2 below
+
+| # | Slice | Done when |
+|---|---|---|
+| 1 | **The fallback**: "Edit chart" in the song's details, the whole chart as text, saved as a variant with a name; "Use in this setlist" and "Make this the default"; Undo | a chart is edited, saved, used in a setlist and undone |
+| 2 | **Change and remove chords** of a lead sheet version, on the chart: saved as a new variant, or into one of the person's | a chorus is reharmonised, and the chart, the grid and the sheet all show it, in any key |
+| 3 | **Add chords**, on a word and in the bar grid | a passing chord is added between two words |
+| 4 | **The same presses on a version with no lead sheet**, and changing a word of one that has | a typo is put right with a long press |
+
+The fallback is first as it is the smallest, serves every use at once, and has the saving that the others need.
+Then "This setlist only", as below: a reharmonisation is often for one Sunday.
+
+### Who may (the owner, 2026-12-26)
+
+**Making an edited variant the song's default is a worship leader's**, and an admin's. (On 2026-12-05 it was an admin's alone, when a fix changed the import in
+place. It no longer does, every change is in the song's history, and an admin can undo it.) So "Fix the song" in the table below is a worship leader's too, and
+the "promote flow" is not needed.
+
+**The licence** is the owner's to settle, and does not hold this up.
+
 ## The editor: one text area over a range of the ChordPro
+
+(The fallback above, slice 1. The section, line and chord ranges are for a version with no lead sheet: slice 4.)
 
 There is one editor, a native monospace `<textarea>` over a **range of the chart's ChordPro source**. What differs is the
 range it opens on:
@@ -56,7 +117,7 @@ everyone can always keep the change for a setlist, and the last slice (below) is
 
 | Scope | What is written | Who |
 |---|---|---|
-| **Fix the song** | an edited version, made the default; the app offers to change the upcoming setlists that still play the import | **church admin** (in a Personal space, its owner) |
+| **Fix the song** | an edited version, made the default; the app offers to change the upcoming setlists that still play the import | **worship leader** and admin (in a Personal space, its owner) |
 | **New version** | a copy as a proper variant (`copyAsVariant`), named by the person; the setlist's entry is switched to it, keeping its key and tempo | **worship leader** and admin |
 | **This setlist only** | a *hidden* variant (below); the entry is switched to it | those who control the setlist (`docs/PERSONAL_LAYER.md`, `docs/CHURCHES.md`: the leader, a worship leader, an admin) |
 | **Just me** | not decided: the last slice | anyone |
@@ -66,13 +127,9 @@ reaches one setlist, and mid-service nothing changes under the band), and "Fix t
 a narrower scope the toast offers the wider one: "Saved for this setlist. Make it the song's fix" (friction in the helpful
 direction: the person asks again, with their role checked).
 
-**A worship leader reaches everyone through the admin.** A worship leader makes a new version; an admin makes it the song's
-default (the existing "Make default"), or applies it as the fix. Fixing in place and making
-a variant the default change what everyone gets by default, so they are one permission level. A one-tap "propose as the
-fix" on a version is a small addition, not part of the first slices.
+**A worship leader reaches everyone** (the owner, 2026-12-26): they may make an edited version the song's default, as an admin may.
 
-**A non-default version** may be fixed in place by its creator, a worship leader or an admin (the admin rule is for the
-song's default).
+**An edited version** may be changed in place by a worship leader or an admin, whoever made it, and whether or not it is the default.
 
 ### The hidden variant (this setlist only)
 
@@ -99,16 +156,15 @@ the export, and keeping an edit when the original changes (`editedFrom`, `keepEd
 ### The permissions are checked by the Worker
 
 A church's roles are known to the Worker, and the library is shared by every team, so **the Worker enforces the table above**
-for writes to a library song: editing a row in place needs an admin (or, for a non-default version, its creator or a worship
-leader); creating a variant needs a worship leader; a hidden variant needs control of its setlist. This differs from the
+for writes to a library song: changing a version, making one and making one the default need a worship leader or an admin, which
+it checks today (`canWrite`, `worker/src/library-songs.ts`); a hidden variant needs control of its setlist, which is to be built. This differs from the
 song delete and the setlist's key, which are advisory (`docs/SPACES.md`, "Roles"), because those are accidents of the
-interface and this changes what every musician sees. Today the Worker takes any change to a library song from a worship leader or
-an admin (`canWrite`, `worker/src/library-songs.ts`), so this is to be built. An offline edit made when the person was allowed and sent after they were not is
+interface and this changes what every musician sees. An offline edit made when the person was allowed and sent after they were not is
 refused with a toast (and kept as a copy on the device: nothing is lost).
 
 ## Slices
 
-Each its own branch and pull request, with its tests (`docs/TESTING.md`).
+Each its own branch and pull request, with its tests (`docs/TESTING.md`). **1 and 2 are replaced** by the table in "Decided 2026-12-26", above; 3 and 4 stand.
 
 | # | Slice | Needs approval | Done when |
 |---|---|---|---|
@@ -149,9 +205,7 @@ shapes:
   to another church.
 
 - One editor over a range of the source, at whole file, section, line and chord; a long press on the chart to reach it.
-- Four scopes; **fixing a song in place is admin only**, with the worship leader reaching everyone through a new version
-  that an admin makes the default (the "promote flow"). This reverses the worship leader's right to change library songs
-  in `docs/CHURCHES.md` for **editing existing songs in place**; adding songs and making versions stay as they were.
+- Four scopes. (Fixing a song was to be an admin's alone. **Changed on 2026-12-26**: "Who may", above.)
 - A setlist-only edit is a hidden `library_songs` row, promoted by clearing its column.
 - The Worker enforces the roles for library song writes.
 - Just me is a final slice, to be decided later; the variant in a Personal space is the shape to weigh against the
