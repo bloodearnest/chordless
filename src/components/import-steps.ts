@@ -461,8 +461,9 @@ export class ImportSteps extends LitElement {
       const user = await getSignedInUser()
       const { song, pdfOf } = await saveWaiting(db, preview, this.#choices(), user?.name)
       if (this._setlistId) await addToSetlist(db, this._setlistId, song, this.#setlistKey)
-      // (it is on this device now: the server has it a moment later, and the page does not wait for that)
-      void this.#send(pdfOf.uuid)
+      // (it is on this device now. The page waits for the server too, or closing it would leave the PDF behind and the song on the list; if
+      // that fails it says so, and goes on)
+      await this.#send(pdfOf.uuid)
       goTo(this._setlistId ? `/setlist/${this._setlistId}` : `/songs/${song.uuid}`)
     } catch (error) {
       console.error('[Import] Could not save a waiting song:', error)
@@ -593,7 +594,7 @@ export class ImportSteps extends LitElement {
         html`<button class="btn primary next" @click=${this.#confirmStructure}>${t('check-right')}</button>`,
       save: () =>
         html`<button class="btn primary next" ?disabled=${this._saving} @click=${this.#save}>
-          ${this._setlistId ? t('check-save-add') : t('check-save')}
+          ${this._saving ? t('check-saving') : this._setlistId ? t('check-save-add') : t('check-save')}
         </button>`,
     }[step]
     return html`<footer>${back}${forward()}</footer>`

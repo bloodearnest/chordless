@@ -1489,6 +1489,8 @@ check-where-library = In the library only
 check-where-setlist = In the library and a setlist
 check-save = Save
 check-save-add = Save and add
+# In place of the two above, while it is being saved.
+check-saving = Saving…
 
 # The key the song goes into a setlist in, before the picker of keys (a colon and the key follow).
 import-setlist-key = Key in the setlist

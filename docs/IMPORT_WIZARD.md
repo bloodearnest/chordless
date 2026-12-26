@@ -141,7 +141,11 @@ Songs already in the library are not affected: "Add lead sheet" completes one wi
 **Saving works out the order a song is sung in** (`library_songs.form`), for both its versions. The import page of today does not: until slice 4, a song imported there has no
 structure until `scripts/backfill-song-forms.ts` is run, and one whose row becomes its lead sheet's version loses the one it had.
 
-Tried on 2026-12-26 with the 137 songs of the export: every one could be previewed (17 ms in the middle, 75 ms at most, on a computer), 3 have a lead sheet that differs from the ChordPro, and 3 an order that may be
+**Tried from start to finish on 2026-12-26**, with real SongSelect files, against the Worker and a database of its own (`just db-local`, then the dev server on a port of its own, signed in with the code it
+prints): four songs uploaded and paired, three saved, both versions of each on the server with their orders and the PDF, and the fourth still there to a second device. It found what stand-ins for the
+Worker and made-up songs had not: where the two files agree, the chart's own row becomes its lead sheet's version, so the versions have to be looked up again after saving (`pairOf`). Do it again before the page takes the other's place.
+
+Tried on the same day with the 137 songs of the export: every one could be previewed (17 ms in the middle, 75 ms at most, on a computer), 3 have a lead sheet that differs from the ChordPro, and 3 an order that may be
 wrong (`ending-mark`).
 
 ## To check while building
