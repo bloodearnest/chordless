@@ -250,7 +250,7 @@ db-preview:
 
 # The smoke test of a deploy (scripts/ci/smoke.sh), run on a local preview of the build, as CI does (docs/CI.md).
 # Needs a .dev.vars: `just setup` makes one (scripts/ci/fake-dev-vars.sh)
-smoke port="8793":
+smoke port="":
     scripts/ci/smoke-local.sh {{port}}
 
 # Write .dev.vars for local development from gcloud and Terraform (docs/ENVIRONMENTS.md)

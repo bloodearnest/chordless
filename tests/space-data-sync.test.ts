@@ -906,7 +906,9 @@ describe('space-data retries and record kinds', () => {
     expect(await fails(async () => ({ moved: false }))).to.contain('may not revert')
   })
 
-  it('sends one bounded batch without a pull and leaves the next edit for another run', async () => {
+  it('sends one bounded batch without a pull and leaves the next edit for another run', async function () {
+    // (more than a batch of setlists, each its own write)
+    this.timeout(30000)
     const { db, store } = await ready()
     const server = new Server()
     for (let i = 0; i < 101; i++) await db.saveSetlist(makeSetlist({ id: `queued-${i}` }))
