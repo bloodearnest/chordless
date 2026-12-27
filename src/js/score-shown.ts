@@ -1,7 +1,7 @@
 /**
- * A song's content shown as its lyrics or as its melody sheet (docs/LEAD_SHEETS.md), the same in a
- * setlist and in the library: the `<song-display>` and the `<score-view>` beside it in one
- * `.song-content`, one of them hidden. The sheet's component is loaded the first time one is shown.
+ * A song's content shown as its lyrics or as its melody sheet (docs/LEAD_SHEETS.md), in a setlist: the `<song-display>` and the
+ * `<score-view>` beside it in one `.song-content`, one of them hidden. The sheet's component is loaded the first time one is shown.
+ * (The library's song is a `<song-content>`, which does this itself, as the setlist's are to be: TODO, "ui".)
  */
 import type { ScoreView } from '../components/score-view.ts'
 import type { SongDisplay } from '../components/song-display.ts'
@@ -59,8 +59,8 @@ export function keepSheet(content: HTMLElement, display: HTMLElement, sheet: HTM
 }
 
 /** The lead sheet that is shown in some content, to be kept through drawing the song again (null when the lyrics are) */
-export function shownSheet(content: ParentNode | null | undefined): HTMLElement | null {
-  return content?.querySelector<HTMLElement>('score-view:not([hidden])') ?? null
+export function shownSheet(content: ParentNode): HTMLElement | null {
+  return content.querySelector<HTMLElement>('score-view:not([hidden])')
 }
 
 /**

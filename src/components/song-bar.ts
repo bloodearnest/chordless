@@ -84,6 +84,7 @@ export class SongBar extends LitElement {
     hasForm: { attribute: false },
     hasVersions: { attribute: false },
     annotated: { attribute: false },
+    annotatable: { attribute: false },
     leader: { attribute: false },
     capo: { attribute: false },
     pitch: { attribute: false },
@@ -107,6 +108,8 @@ export class SongBar extends LitElement {
   declare hasVersions: boolean
   /** The song has an annotation on the whole of it that the person can change: the button to add one is not offered */
   declare annotated: boolean
+  /** The song takes annotations: one of a setlist does, and one looked at in the library has nowhere to keep them */
+  declare annotatable: boolean
   /** The person controls the setlist: its structure is theirs to set */
   declare leader: boolean
   /** Each shown only where turned on (preferences; the media player and its pads) */
@@ -125,6 +128,7 @@ export class SongBar extends LitElement {
     this.structure = null
     this.hasForm = false
     this.annotated = false
+    this.annotatable = true
     this.hasVersions = false
     this.leader = false
     this.capo = false
@@ -280,7 +284,7 @@ export class SongBar extends LitElement {
               : nothing
           }
           ${
-            this.annotated
+            this.annotated || !this.annotatable
               ? nothing
               : html`<bar-button
                 data-menu="annotation"

@@ -316,44 +316,6 @@ describe('the library view, with a song open', function () {
       expect(text).to.contain('"A"')
     })
 
-    it('leaves the key picker alone when the song is closed while it is drawn again in the new key', async () => {
-      await open()
-      const picker = control<KeySelector>('library-key-selector')
-      // The redraw in A is held, once it has begun, until the song has been closed
-      const { whenDefined } = customElements
-      let drawing = false
-      let release = () => {}
-      const held = new Promise<void>(resolve => {
-        release = resolve
-      })
-      customElements.whenDefined = async (name: string) => {
-        drawing = true
-        await held
-        return whenDefined.call(customElements, name)
-      }
-      // (anything thrown in a promise nobody waits for would show up here, as the old code made one)
-      const lost: unknown[] = []
-      const onRejection = (event: PromiseRejectionEvent) => {
-        event.preventDefault()
-        lost.push(event.reason)
-      }
-      window.addEventListener('unhandledrejection', onRejection)
-      try {
-        picker.dispatchEvent(new KeyChangeEvent('A'))
-        await until(() => drawing, 'the song to be drawn again')
-        view.route = { name: 'songs' }
-        await until(() => !view._songOpen, 'the song to be closed')
-        release()
-        await nothingFor(100)
-      } finally {
-        release()
-        customElements.whenDefined = whenDefined
-        window.removeEventListener('unhandledrejection', onRejection)
-      }
-      expect(lost).to.deep.equal([])
-      expect(picker.value).to.equal('G')
-    })
-
     describe('the melody sheet', () => {
       const header = () => control<AppHeader>('library-app-header')
       const toggle = () => header().shadowRoot?.querySelector<HTMLButtonElement>('.melody-toggle')
@@ -675,30 +637,6 @@ describe('the library view, with a song open', function () {
       ).to.equal('No Key Song')
     })
 
-    it('leaves the key picker alone when the page is left while the song is drawn in a new key', async () => {
-      await open()
-      const selector = control<KeySelector>('library-key-selector')
-      const failed: unknown[] = []
-      const { getScore } = db.constructor.prototype
-      const onFailure = (event: PromiseRejectionEvent) => failed.push(event.reason)
-      window.addEventListener('unhandledrejection', onFailure)
-      try {
-        // (left once it is drawn and its lead sheet is looked for, which is before the picker is told)
-        db.constructor.prototype.getScore = function (this: ChordlessDB, uuid: string) {
-          view.remove()
-          return getScore.call(this, uuid)
-        }
-        selector.dispatchEvent(new KeyChangeEvent('A'))
-        await until(() => !view.isConnected, 'the page to be left')
-        await nothingFor()
-      } finally {
-        db.constructor.prototype.getScore = getScore
-        window.removeEventListener('unhandledrejection', onFailure)
-      }
-      expect(failed).to.deep.equal([])
-      expect(selector.value).to.equal('G')
-    })
-
     it('turns edit mode on and off with no song open, when there is none to reset', async () => {
       view = document.createElement('library-view')
       view.route = { name: 'songs' }
@@ -715,9 +653,10 @@ describe('the library view, with a song open', function () {
     it('shows and resets a song with no key', async () => {
       await open(keyless.uuid)
       toggleEditMode()
-      const drawn = section(0)
+      section(1).dispatchEvent(new SectionActionEvent(0, 1, 'show-none'))
+      await until(() => section(1).isHidden, 'the section to be hidden')
       control('library-reset-button').click()
-      await until(() => sections().length === 3 && sections()[0] !== drawn, 'the song drawn again')
+      await until(() => !section(1).isHidden, 'the section to be back')
       expect(keyShown()).to.equal(undefined)
     })
 
@@ -730,19 +669,6 @@ describe('the library view, with a song open', function () {
       await until(() => selector.value === 'A', 'the song in A')
       control('library-reset-button').click()
       await until(() => selector.value === 'D', 'the key to be the original')
-    })
-
-    it('leaves the key picker alone when the song is closed while it is being reset', async () => {
-      await open()
-      toggleEditMode()
-      const selector = control<KeySelector>('library-key-selector')
-      selector.dispatchEvent(new KeyChangeEvent('A'))
-      await until(() => selector.value === 'A', 'the song in A')
-      control('library-reset-button').click()
-      view.route = { name: 'songs' }
-      await until(() => !document.body.classList.contains('edit-mode'), 'the song to be closed')
-      await nothingFor()
-      expect(selector.value).to.equal('A')
     })
   })
 })

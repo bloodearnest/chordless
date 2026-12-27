@@ -687,12 +687,17 @@ const library = (): HelpPage => ({
       ],
     },
     {
-      heading: t('help-library-edit-mode-the-key-heading'),
+      heading: t('help-library-edit-mode-the-song-heading'),
       items: [
         {
           image: 'library-key',
           label: t('help-library-edit-mode-the-key-key-label'),
           text: t('help-library-edit-mode-the-key-key-text'),
+        },
+        {
+          image: 'song-bar-show',
+          label: t('help-library-edit-mode-the-song-show-label'),
+          text: t('help-library-edit-mode-the-song-show-text'),
         },
       ],
     },

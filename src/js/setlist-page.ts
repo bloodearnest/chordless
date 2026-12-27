@@ -58,6 +58,7 @@ import type {
   Space,
 } from './data-types.ts'
 import { type ChordlessDB, NO_CHANGE, openSpace, type RemovedSetlist } from './db.ts'
+import { goToSection } from './go-to-section.ts'
 import { runningAsIosApp } from './install.ts'
 import { type PitchId, pitchSemitones } from './instrument-pitch.ts'
 import { leaderName, normalizeEmail, resolvePerson } from './leaders.ts'
@@ -855,14 +856,9 @@ export class SetlistPage {
     for (const index of this.songs.keys()) if (this._songDrawn(index)) this.#showStructure(index)
   }
 
-  /** Scroll a song to one of its sections: to the top of what is seen of it, under the header where that is over the page (a phone) */
   #goToSection({ songIndex, sectionIndex }: StructureJumpEvent): void {
     const song = this.root.querySelector<HTMLElement>(`#song-${songIndex}`)
-    const section = song?.querySelector<SongDisplay>('song-display')?.sectionAt(sectionIndex)
-    if (!song || !section) return
-    const room = Number.parseFloat(getComputedStyle(song).paddingTop)
-    const from = song.getBoundingClientRect().top + room
-    song.scrollBy({ top: section.getBoundingClientRect().top - from, behavior: 'smooth' })
+    if (song) goToSection(song, sectionIndex)
   }
 
   /** Whether a song has its chart in the page yet (docs/LAZY_SONGS.md) */

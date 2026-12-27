@@ -90,7 +90,7 @@ describe('the library view', () => {
     const shown = () =>
       visited.length > 0 ||
       (view.querySelector('song-list, sheetless-songs, status-message:not([state="loading"])') &&
-        (!('songUuid' in route && route.songUuid) || view.querySelector('.song-content')))
+        (!('songUuid' in route && route.songUuid) || view.querySelector('song-content')))
     await waitUntil(shown, 'the library shows what it was asked for', { timeout: 5000 })
     await (view.querySelector('song-list') as LitElement | null)?.updateComplete
   }
