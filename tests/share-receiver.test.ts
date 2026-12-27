@@ -361,6 +361,21 @@ describe('Receiving a link to a share the Worker keeps', () => {
     result.db.db?.close()
   })
 
+  it('keeps the leader’s note on the setlist, and only as text', async () => {
+    const shared = body()
+    const noted = await open(
+      worker({ ...shared, setlist: { ...shared.setlist, note: 'Practice at 9' } } as never)
+        .fetchFile
+    )
+    expect(noted.state).to.equal('ready')
+    expect((await inside()).setlists[0].note).to.equal('Practice at 9')
+    const odd = { ...shared, setlist: { ...shared.setlist, note: { a: 1 } } } as never
+    await openShare(ID, { fetchFile: worker(odd, '"odd"').fetchFile, fresh: true }).then(again => {
+      if (again.state === 'ready') again.db.db?.close()
+    })
+    expect((await inside()).setlists[0].note).to.equal(undefined)
+  })
+
   it('leaves out a song the Worker has no chart for', async () => {
     const result = await open(worker(body({ songs: 2 })).fetchFile)
     expect(result.state).to.equal('ready')

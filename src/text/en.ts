@@ -42,6 +42,7 @@ toast-email-import-open = Open
 
 # A change to the setlist's name, date or notes could not be saved.
 toast-setlist-details-failed = Couldn't save the setlist details. They are as they were.
+toast-setlist-note-failed = Couldn't save the note. It is as it was.
 
 # A setlist was changed by someone else (a sync brought their change in), and what changed was not
 # anything that can be listed. { $title } is the setlist.
@@ -295,13 +296,15 @@ help-overview-sharing-and-details-share-text = Make a link that anyone can open 
 help-overview-sharing-and-details-print-label = Print or save as PDF
 help-overview-sharing-and-details-print-text = Under Share or print. Print the songs, each on a page of its own, or save them all as one PDF. You choose which songs, and whether each has its lyrics, its chords, both, or its lead sheet.
 help-overview-sharing-and-details-information-label = Information
-help-overview-sharing-and-details-information-text = The setlist’s name, date and notes.
+help-overview-sharing-and-details-information-text = The setlist’s name, date and leader.
 help-overview-changing-the-setlist-heading = Changing the setlist
 help-overview-changing-the-setlist-intro = Moving, removing and re-keying songs are kept behind edit mode, so they cannot happen by accident while you are playing. Tap the pencil to turn it on, and again (or press Esc) to turn it off.
 help-overview-changing-the-setlist-edit-label = Edit
 help-overview-changing-the-setlist-edit-text = Turns edit mode on and off.
 help-overview-changing-the-setlist-a-song-in-edit-mode-label = A song in edit mode
 help-overview-changing-the-setlist-a-song-in-edit-mode-text = Each song gets a button to remove it, its key, and a handle to move it by. To change its tempo, open the song.
+help-overview-changing-the-setlist-note-label = Note
+help-overview-changing-the-setlist-note-text = Write a note above the songs for everyone who has the setlist: when to arrive, say, or what the service is about. It is shown when you are not editing too.
 help-overview-changing-the-setlist-reorder-label = Reorder
 help-overview-changing-the-setlist-reorder-text = Drag a song by its handle to move it up or down the setlist.
 help-overview-changing-the-setlist-key-label = Key
@@ -1732,6 +1735,13 @@ edit-scope-text = Do this for everyone, or only for yourself? Nobody else sees w
 edit-scope-text-shared = What you change here, you change for everyone.
 edit-scope-everyone = Change it for everyone
 edit-scope-me = Just for me
+
+# The leader's note on a whole setlist, above its songs: the buttons in edit mode, and the dialog that writes it.
+setlist-note-add = Add a note
+setlist-note-change = Change the note
+setlist-note-heading = Note on this setlist
+setlist-note-example = e.g. Practice at 9, and keep it simple this week
+setlist-note-seen-by = Everyone who has this setlist sees it, and so does anyone with its share link.
 
 info-time = Time
 info-type = Type

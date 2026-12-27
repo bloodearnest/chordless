@@ -1,5 +1,6 @@
 /** The shared metadata sent to D1. Projections are explicit: chart text and device state never travel. */
 import type { Person, Setlist, SetlistEntry, SongIndexRecord } from './data-types.ts'
+import { setlistNote } from './setlist-note.ts'
 import { readStructure } from './setlist-structure.ts'
 import type {
   SpacePadSet,
@@ -48,8 +49,10 @@ export function sharedRecord(kind: SpaceRecordKind, value: unknown): SpaceRecord
       owner: _owner,
       ownerId: _ownerId,
       share: _share,
+      note: _note,
       ...unknownBody
     } = setlist.spaceDataBody ?? {}
+    const note = setlistNote(setlist)
     return {
       setlistId: setlist.id,
       date: setlist.date,
@@ -64,6 +67,7 @@ export function sharedRecord(kind: SpaceRecordKind, value: unknown): SpaceRecord
         ...unknownBody,
         ...(setlist.owner !== undefined ? { owner: setlist.owner } : {}),
         ...(setlist.ownerId !== undefined ? { ownerId: setlist.ownerId } : {}),
+        ...(note ? { note } : {}),
       },
       songs: setlist.songs
         .filter(entry => !entry.local)
@@ -167,6 +171,7 @@ export function localRecord(
       deletedAt: null,
       owner: typeof setlist.body.owner === 'string' ? setlist.body.owner : undefined,
       ownerId: typeof setlist.body.ownerId === 'string' ? setlist.body.ownerId : undefined,
+      note: typeof setlist.body.note === 'string' ? setlist.body.note : undefined,
     }
   }
   if (kind === 'person') {

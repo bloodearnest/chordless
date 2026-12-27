@@ -33,6 +33,8 @@ export interface ShareBundle {
     name: string
     /** The leader's name (the format's name for it from before leaders were people) */
     owner: string
+    /** The leader's note on the whole setlist; left out when there is none */
+    note?: string
     songs: ShareSong[]
   }
 }

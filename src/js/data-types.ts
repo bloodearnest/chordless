@@ -375,6 +375,8 @@ export interface Setlist {
    * imported it. Kept so that a setlist can be traced to its maker; nothing decides by it yet.
    */
   createdBy?: string
+  /** The leader's note on the whole setlist, for everyone who has it: read with `setlistNote`. '' once taken off */
+  note?: string
   songs: SetlistEntry[]
   /** Only on the copy of a setlist received by link (see share-receiver.ts) */
   received?: ReceivedShare

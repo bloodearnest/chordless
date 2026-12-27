@@ -710,6 +710,9 @@
               "leader": {
                 "type": ["string", "null"]
               },
+              "note": {
+                "type": "string"
+              },
               "songs": {
                 "type": "array",
                 "items": {

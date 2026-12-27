@@ -20,6 +20,13 @@ someone looking at a received share, can only keep their own. Private annotation
 by a role: a last-minute annotation must work for everyone. The display merges both, by id.
 (`SetlistEntry.notes`, a string that already existed, is the older note of a song in a setlist.)
 
+## A note on the whole setlist
+
+Not an annotation: it is on no song and has no anchor. A setlist has at most one, plain text (`Setlist.note`, read with `setlistNote`), for
+everyone who has the setlist. It is shown above the songs on the overview, and written there in edit mode by whoever controls the setlist, who is asked
+first if it is someone else's. It syncs in the setlist's `body` in the Cloudflare D1 database and merges as a field of its own. A share link carries it, and the
+dialog says so. It is not printed. An older version of the app does not show it, and sends it back as it came.
+
 ## Anchors
 
 An annotation is attached to the song's *structure*, never to a pixel, so it lands in the right place on

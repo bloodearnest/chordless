@@ -76,6 +76,7 @@ interface SetlistRead {
   name: string
   leader_name: string | null
   leader_account_name: string | null
+  body: string
   songs: string
   version: number
   library_id: string
@@ -100,7 +101,7 @@ interface SongRead {
 async function read(db: D1Db, setlistId: string) {
   const setlist = await db
     .prepare(`SELECT s.setlist_id, s.date, s.time, s.type, s.name, s.leader_name, a.name AS leader_account_name,
-      s.songs, s.version, l.library_id
+      s.body, s.songs, s.version, l.library_id
       FROM setlists s LEFT JOIN accounts a ON a.account_id = s.leader_id
       JOIN libraries l ON l.account_id = s.account_id OR l.church_id = (
         SELECT t.church_id FROM teams t WHERE t.space_id = s.space_id)
@@ -109,6 +110,8 @@ async function read(db: D1Db, setlistId: string) {
     .first<SetlistRead>()
   if (!setlist) return null
   const entries = JSON.parse(setlist.songs) as Record<string, unknown>[]
+  // (the leader's note is for everyone; nothing else in the body leaves the space)
+  const { note } = JSON.parse(setlist.body) as { note?: unknown }
   const uuids = [...new Set(entries.map(entry => String(entry.songUuid)))]
   const { results } = uuids.length
     ? await db
@@ -125,6 +128,7 @@ async function read(db: D1Db, setlistId: string) {
       type: setlist.type,
       name: setlist.name,
       leader: setlist.leader_account_name ?? setlist.leader_name,
+      ...(typeof note === 'string' && note ? { note } : {}),
       songs: entries,
     },
     rows: results,

@@ -452,6 +452,10 @@ const overview = (): HelpPage => ({
           text: t('help-overview-changing-the-setlist-a-song-in-edit-mode-text'),
         },
         {
+          label: t('help-overview-changing-the-setlist-note-label'),
+          text: t('help-overview-changing-the-setlist-note-text'),
+        },
+        {
           image: 'overview-reorder',
           label: t('help-overview-changing-the-setlist-reorder-label'),
           text: t('help-overview-changing-the-setlist-reorder-text'),

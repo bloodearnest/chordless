@@ -49,6 +49,7 @@ A score is derived: it can be read again from its PDF or MusicXML. It is kept as
 
 - **`teamId`** says which of a church's teams it is of. A Personal one has none.
 - **`leaderId`** is a person, or `leaderName` is a name in words; never both (IDENTITIES.md). `owner` and `ownerId` are from before people, and read once.
+- **`note`** is the leader's note on the whole setlist, for everyone (ANNOTATIONS.md). Read it with `setlistNote`.
 - **`createdBy`** is who made it, which is not who leads it. Nothing decides by it.
 
 An entry names a song (`songId`), the version chosen (`songUuid`), and what is this setlist's own: its place, key, tempo, `structure` and shared `annotations`. A song's chart is never copied into it.
