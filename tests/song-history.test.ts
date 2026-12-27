@@ -6,6 +6,7 @@ import { SongVersionsChangedEvent } from '../src/components/song-versions.ts'
 import { ChordlessDB } from '../src/js/db.ts'
 import type { HistoryEntry } from '../src/js/library-history.ts'
 import { createSpace, deleteSpace, updateSpace } from '../src/js/space.ts'
+import { t } from '../src/js/text.ts'
 import { installFakeAuthWorker, sessionFor } from './fake-auth-worker.ts'
 import { must } from './must.ts'
 import { clearToasts, deleteDatabase, shownToast, suppressConsoleLogs } from './test-helpers.ts'
@@ -120,7 +121,10 @@ describe('song-history', () => {
       html`<song-history .uuid=${'s1'} .db=${db} .pull=${pull}></song-history>`
     )
     await waitUntil(
-      () => el.shadowRoot?.querySelector('li') || el.shadowRoot?.querySelector('.note'),
+      // (that it is loading is a note too, which is not what is waited for)
+      () =>
+        el.shadowRoot?.querySelector('li') ||
+        all(el, '.note').some(note => note.textContent !== t('history-loading')),
       'history'
     )
     await el.updateComplete
