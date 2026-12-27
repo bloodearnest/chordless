@@ -72,16 +72,15 @@ export class InstrumentController {
     songs.forEach((song, index) => {
       song.currentPitch = pitches[index] ?? null
     })
-    if (!this.capoEnabled) return
+    // (with the controls off too: they are kept, and only not shown)
     for (const [index, capo] of Object.entries(capos)) {
       const song = songs[Number(index)]
       if (song) song.currentCapo = normalizeCapo(capo)
     }
   }
 
-  /** The capos to keep, by the song's place: those there are, with the capo controls on */
+  /** The capos to keep, by the song's place: those there are, whether they are shown or not */
   capos(): Record<number, number> {
-    if (!this.capoEnabled) return {}
     return Object.fromEntries(
       this.#host.songs.flatMap(({ currentCapo }, index) =>
         currentCapo ? [[index, currentCapo]] : []
