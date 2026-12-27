@@ -455,9 +455,9 @@ export class AppHeader extends LitElement {
 
     .edit-toggle.active,
     .melody-toggle.active {
-      background-color: var(--button-bg, white);
-      border-color: var(--button-bg, white);
-      color: var(--header-bg, #3498db);
+      background-color: var(--button-bg, #2477ad);
+      border-color: var(--button-bg, #2477ad);
+      color: var(--button-text, white);
       box-shadow: 0 0 0 3px rgba(52, 152, 219, 0.3);
     }
 
@@ -479,8 +479,8 @@ export class AppHeader extends LitElement {
 
     .edit-toggle.active:hover,
     .melody-toggle.active:hover {
-      background-color: rgba(255, 255, 255, 0.9);
-      border-color: rgba(255, 255, 255, 0.9);
+      background-color: var(--button-hover, #1f6a9a);
+      border-color: var(--button-hover, #1f6a9a);
       transform: scale(1.05);
     }
   `

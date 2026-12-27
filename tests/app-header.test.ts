@@ -184,7 +184,10 @@ describe('app-header', () => {
       const header = await fixture<AppHeader>(
         html`<app-header heading="Page" show-edit-toggle edit-mode></app-header>`
       )
-      expect(button(header, '.edit-toggle')?.classList.contains('active')).to.equal(true)
+      const toggle = must(button(header, '.edit-toggle'))
+      expect(toggle.classList.contains('active')).to.equal(true)
+      // (a white pencil on the blue: a dark one could hardly be seen)
+      expect(getComputedStyle(toggle).color).to.equal('rgb(255, 255, 255)')
     })
 
     it('shows the second row when something is in the controls slot', async () => {
