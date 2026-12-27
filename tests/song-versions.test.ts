@@ -16,6 +16,7 @@ import {
   makeDefault,
   renameVariant,
   setlistsUsing,
+  usageOfShown,
   variantsOf,
   withDetails,
 } from '../src/js/song-versions.ts'
@@ -57,6 +58,35 @@ describe('the versions of a song', () => {
       }),
     })
   const get = async (uuid: string) => must(await db.getSong(uuid))
+
+  it('was played when it was in a setlist, or the chart its lead sheet stands for, and not when another was', async () => {
+    const detection = { key: true, sections: [] }
+    await add('sheet', { importSource: 'songselect-lead-sheet', detection })
+    await add('chart', { importSource: 'songselect', isDefault: false, variantOf: 'sheet' })
+    // (made from the chart, which does not make it the same)
+    await add('mine', { importSource: 'file', isDefault: false, variantOf: 'chart' })
+    await add('unused', { importSource: 'file', isDefault: false })
+    await add('gone', { importSource: 'file', isDefault: false })
+    await db.setSongDeleted('gone', true)
+    // ('lost' is no version of the song: its default is played for it)
+    for (const [day, songUuid] of ['sheet', 'chart', 'mine', 'gone', 'lost'].entries())
+      await db.saveSetlist(
+        makeSetlist({
+          id: songUuid,
+          date: `2026-01-0${day + 1}`,
+          songs: [makeEntry({ songUuid, songId: 'ccli-1' })],
+        })
+      )
+    const usage = await db.getSongUsageFromSetlists('ccli-1')
+    const versions = await db.getSongVariants('ccli-1', { includeDeleted: true })
+    const played = (uuid: string) =>
+      usageOfShown(uuid, usage, versions).map(({ setlistId }) => setlistId)
+    expect(played('sheet')).to.deep.equal(['lost', 'chart', 'sheet'])
+    expect(played('chart')).to.deep.equal(['lost', 'chart', 'sheet'])
+    expect(played('mine')).to.deep.equal(['mine'])
+    expect(played('gone')).to.deep.equal(['gone'])
+    expect(played('unused')).to.deep.equal([])
+  })
 
   describe('an entry of a setlist that is to play another version', () => {
     const plays = (uuid: string, key: string, tempo: number) =>

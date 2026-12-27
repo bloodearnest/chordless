@@ -6,8 +6,8 @@
 
 import { ownOf } from './credits.ts'
 import type { Setlist, SetlistEntry, SongRecord } from './data-types.ts'
-import type { ChordlessDB } from './db.ts'
-import { pairOf } from './derived-rows.ts'
+import type { ChordlessDB, SongUsage } from './db.ts'
+import { isLeadSheetVersion, pairOf } from './derived-rows.ts'
 import { ChordProParser } from './parser.ts'
 import { listVersions } from './song-choice.ts'
 import { isSongSelects } from './song-source.ts'
@@ -16,6 +16,7 @@ import {
   moveToIdentity,
   overwriteSong,
   setDefaultVariant,
+  versionForEntry,
 } from './song-utils.ts'
 import { givenName, nameOf, saidOf, UNNAMED } from './variant-name.ts'
 
@@ -320,6 +321,27 @@ export function moveEntries(
     return entryPlaying(entry, gone, group.keep)
   })
   return moved > 0 ? { setlist: { ...setlist, songs }, moved } : null
+}
+
+/**
+ * Of the setlists a song is in, those that play a version of it as a person sees it: with those of the chart it stands for, or that stands for
+ * it, which is not listed as it says the same (docs/SONG_VERSIONS.md, "Collapsed"). `versions` are all the song's, those deleted too
+ */
+export function usageOfShown(
+  uuid: string,
+  usage: SongUsage[],
+  versions: SongRecord[]
+): SongUsage[] {
+  const { behind } = listVersions(versions.filter(({ deletedAt }) => !deletedAt))
+  const same = new Set([uuid])
+  for (const chart of behind) {
+    const sheet = versions.find(
+      each =>
+        isLeadSheetVersion(each) && (each.uuid === chart.variantOf || each.variantOf === chart.uuid)
+    )
+    if (sheet && (uuid === chart.uuid || uuid === sheet.uuid)) same.add(chart.uuid).add(sheet.uuid)
+  }
+  return usage.filter(entry => same.has(versionForEntry(entry, versions)?.uuid ?? ''))
 }
 
 /** How many setlists any of these versions of a song is in */

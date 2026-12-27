@@ -38,7 +38,8 @@ export class SongRangeChangeEvent extends Event {
  *
  * Properties:
  * @property {Object} song - Song data object
- * @property {Array} appearances - Array of appearance records
+ * @property {Array} appearances - The times this version of the song was played
+ * @property {Number} songPlays - How many times the song was, whichever version of it
  *
  * Events:
  */
@@ -55,6 +56,7 @@ export class SongInfo extends LitElement {
   static override properties = {
     song: { type: Object, attribute: false },
     appearances: { type: Array, attribute: false },
+    songPlays: { attribute: false },
     loading: { type: Boolean },
     melody: { attribute: false },
     _editingRange: { state: true },
@@ -64,6 +66,7 @@ export class SongInfo extends LitElement {
 
   declare song: SongWithContent | null
   declare appearances: Appearance[]
+  declare songPlays: number
   declare loading: boolean
   /** The range, and the beats on its ends, from the song's melody (the chart's own range wins) */
   declare melody: SongMelody | null
@@ -131,6 +134,13 @@ export class SongInfo extends LitElement {
       font-size: var(--font-ui-small);
       color: var(--text-color, #2c3e50);
       font-weight: 500;
+    }
+
+    .all-plays,
+    .never {
+      margin: 0.2rem 0 0;
+      font-size: var(--font-ui-small);
+      color: var(--text-secondary, #5f6b6d);
     }
 
     .modal-appearances-title {
@@ -278,6 +288,7 @@ export class SongInfo extends LitElement {
     this.song = null
     this.melody = null
     this.appearances = []
+    this.songPlays = 0
     this.loading = false
     this._editingRange = false
     this._low = 62
@@ -300,6 +311,7 @@ export class SongInfo extends LitElement {
 
     const stats = this.calculateAppearanceStats()
     const recentAppearances = this.getRecentAppearances()
+    const hasOthers = this.songPlays > stats.totalAppearances
 
     return html`
       <div class="song-info-container">
@@ -367,11 +379,12 @@ export class SongInfo extends LitElement {
                 : ''
             }
             ${
-              stats.totalAppearances > 0
+              stats.totalAppearances > 0 || hasOthers
                 ? html`
                   <div class="modal-info-item">
                     <div class="modal-info-label">${t('song-info-played')}</div>
                     <div class="modal-info-value">${stats.totalAppearances}</div>
+                    ${hasOthers ? html`<div class="all-plays">${t('song-info-played-song', { count: this.songPlays })}</div>` : ''}
                   </div>
                 `
                 : ''
@@ -396,7 +409,12 @@ export class SongInfo extends LitElement {
                     )}
                   </div>
                 `
-                : ''
+                : hasOthers
+                  ? html`
+                    <div class="modal-appearances-title">${t('song-info-recent')}</div>
+                    <p class="never">${t('song-info-never-played')}</p>
+                  `
+                  : ''
             }
           </div>
         </div>

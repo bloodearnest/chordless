@@ -36,7 +36,10 @@ export class SongRangeChangedEvent extends Event {
 /** What the dialog shows: a song and where it has been played */
 interface InfoData {
   song: SongWithContent | null
+  /** The times the version shown was played */
   appearances: Appearance[]
+  /** How many times the song was, whichever version of it */
+  songPlays?: number
   loading: boolean
   /** The range and the beats on its ends, worked out from the song's melody */
   melody?: SongMelody | null
@@ -89,7 +92,12 @@ export class SongInfoDialog extends LitElement {
   _shown: [string, string, string] | null = null
   _load: Task<
     [string, string, string],
-    { song: SongWithContent; appearances: Appearance[]; melody: SongMelody | null }
+    {
+      song: SongWithContent
+      appearances: Appearance[]
+      songPlays: number
+      melody: SongMelody | null
+    }
   >
 
   constructor() {
@@ -108,18 +116,22 @@ export class SongInfoDialog extends LitElement {
       task: async ([songId, title, uuid], { signal }) => {
         const db = this.db ?? (await (await import('../js/all-spaces.ts')).openDefaultSpace())
         const { getSongById, getSongWithContent } = await import('../js/song-utils.ts')
-        const [song, usage] = await Promise.all([
+        const [song, usage, versions] = await Promise.all([
           // (the version that is open or playing: each has its own key, writers and range)
           uuid ? getSongWithContent(uuid, db) : getSongById(songId, db),
           db.getSongUsageFromSetlists(songId),
+          // (a deleted version is still what its setlists play)
+          db.getSongVariants(songId, { includeDeleted: true }),
         ])
+        const { usageOfShown } = await import('../js/song-versions.ts')
         const { songMelody } = await import('../js/melody-analysis.ts')
         const record = await db.getScore(song.uuid)
         signal.throwIfAborted()
         return {
           melody: songMelody(song.parsed?.metadata, record),
           song: { ...song, title: title || song.title },
-          appearances: usage.map(entry => ({
+          songPlays: usage.length,
+          appearances: usageOfShown(song.uuid, usage, versions).map(entry => ({
             setlistId: entry.setlistId,
             date: entry.setlistDate,
             playedInKey: entry.playedInKey,
@@ -228,6 +240,7 @@ export class SongInfoDialog extends LitElement {
   _renderInfo({
     song = null,
     appearances = [],
+    songPlays = appearances.length,
     loading = false,
     melody = null,
   }: Partial<InfoData>) {
@@ -237,6 +250,7 @@ export class SongInfoDialog extends LitElement {
       <song-info
         .song=${song}
         .appearances=${appearances}
+        .songPlays=${songPlays}
         .loading=${loading}
         .melody=${melody}
         @song-info:range-change=${(event: SongRangeChangeEvent) => this._saveRange(event)}

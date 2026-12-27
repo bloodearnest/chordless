@@ -1752,8 +1752,15 @@ song-info-key = Key: { $key }
 song-info-key-and-tempo = Key: { $key } • { $tempo } BPM
 song-info-time-signature = Time Signature
 song-info-copyright = Copyright
-song-info-played = Times Played (Total)
+song-info-played = Times Played
+# Under how many times this variant was played, where others of the song's were too. { $count } counts them all.
+song-info-played-song = { $count ->
+    [one] The song, in any variant: once
+   *[other] The song, in any variant: { $count } times
+}
 song-info-recent = Recent Plays
+# In place of the list, where only other variants of the song were played.
+song-info-never-played = This variant hasn't been played yet.
 
 song-info-range = Melody Range
 song-info-range-none = None yet

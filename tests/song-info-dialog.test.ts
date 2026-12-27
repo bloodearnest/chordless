@@ -73,11 +73,16 @@ function fakeDb() {
       return { content: song.chordpro ?? `{title: ${song.title}}` }
     },
     getScore: async () => undefined,
+    getSongVariants: async id =>
+      Object.values(songs)
+        .filter(each => each.id === id)
+        .map(each => ({ ...each, isDefault: each.uuid === id, importSource: 'file' })),
     getSongUsageFromSetlists: async id => {
       if (id === 'slow') await slowGate
       if (id === 'fast') {
         return [
           {
+            songUuid: 'fast',
             setlistId: 'setlist-1',
             setlistDate: '2026-10-11',
             playedInKey: 'A',
@@ -333,6 +338,16 @@ describe('song-info-dialog', () => {
         setlistName: 'Harvest',
       },
     ])
+  })
+
+  it('has only the times the version shown was played, and how often the song was', async () => {
+    await setUp()
+    await dialog.show('fast', { uuid: 'arranged' })
+    await loaded()
+    const info = dialog.shadowRoot.querySelector('song-info')
+    expect(info.appearances).to.deep.equal([])
+    expect(info.songPlays).to.equal(1)
+    expect(info.shadowRoot.textContent).to.contain("This variant hasn't been played yet.")
   })
 
   it('shows the title it is given in place of the song’s own', async () => {
