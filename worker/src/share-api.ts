@@ -59,6 +59,7 @@ const shared = details
       type: text,
       name: text,
       leader: nullable,
+      note: text.optional(),
       songs: z.array(z.looseObject({ songUuid: text, songId: text, title: text })),
     }),
     songs: z.array(sharedSong),

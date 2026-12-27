@@ -330,6 +330,23 @@ test('a leader shares a setlist by a link anyone can open, until it ends', async
     'Pat'
   )
 
+  // The leader's note goes with it, and nothing else that is in the body does
+  const sharedSetlist = async () =>
+    (
+      (await (await send(null, 'GET', `/api/shares/${share.shareId}`)).json()) as {
+        setlist: Record<string, unknown>
+      }
+    ).setlist
+  assert.equal('note' in (await sharedSetlist()), false)
+  sql
+    .prepare(
+      `UPDATE setlists SET body = '{"share":"secret","note":"Practice at 9"}', version = version + 1 WHERE setlist_id = 'team-set'`
+    )
+    .run()
+  const noted = await sharedSetlist()
+  assert.equal(noted.note, 'Practice at 9')
+  assert.equal(JSON.stringify(noted).includes('secret'), false)
+
   // A setlist moved to a later date moves the end with it
   sql
     .prepare(

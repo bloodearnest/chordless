@@ -137,6 +137,7 @@ async function store(
     time: bundle.setlist.time,
     type: bundle.setlist.type,
     name: bundle.setlist.name,
+    ...(bundle.setlist.note ? { note: bundle.setlist.note } : {}),
     songs: entries,
     createdDate,
     modifiedDate: now,
@@ -191,6 +192,7 @@ interface ServerShareBody {
     type: string
     name: string
     leader: string | null
+    note?: unknown
     songs: {
       songUuid: string
       title: string
@@ -297,6 +299,7 @@ async function openServerShare(
       type: body.setlist.type,
       name: body.setlist.name,
       owner: body.setlist.leader ?? '',
+      ...(typeof body.setlist.note === 'string' ? { note: body.setlist.note } : {}),
       songs,
     },
   } as ShareBundle

@@ -22,8 +22,10 @@ import {
   SetlistInfoMoveEvent,
   SetlistInfoSaveEvent,
 } from '../src/components/setlist-info-dialog.ts'
+import type { SetlistNoteDialog } from '../src/components/setlist-note-dialog.ts'
 import {
   OverviewAddSongEvent,
+  OverviewNoteEvent,
   OverviewSongClickEvent,
   OverviewSongDeleteEvent,
   OverviewSongKeyChangeEvent,
@@ -96,6 +98,78 @@ describe('the setlist page: header, menu and keys', () => {
       }
       overview.dispatchEvent(new OverviewAddSongEvent())
       expect(opened).to.equal(1)
+    })
+
+    describe('the note on the setlist', () => {
+      /** Press the button, and answer the dialog as the person would */
+      const write = async (text: string | undefined) => {
+        const dialog = must($<SetlistNoteDialog>('#setlist-note-dialog'))
+        const shown: string[] = []
+        dialog.edit = async note => {
+          shown.push(note)
+          return text
+        }
+        must(rig.page.overview.component).dispatchEvent(new OverviewNoteEvent())
+        await waitUntil(() => shown.length === 1)
+        return shown[0]
+      }
+      const stored = async () => must(await rig.db.getSetlist(rig.page.currentSetlistId as string))
+
+      it('is written, shown, changed and taken off', async () => {
+        await rig.open()
+        expect(await write('Practice at 9')).to.equal('')
+        await waitUntil(() => rig.page.overview.component?.note === 'Practice at 9')
+        expect((await stored()).note).to.equal('Practice at 9')
+
+        expect(await write('')).to.equal('Practice at 9')
+        await waitUntil(() => rig.page.overview.component?.note === '')
+        expect((await stored()).note).to.equal('')
+      })
+
+      it('is shown when the setlist is opened, and left alone when the dialog is closed', async () => {
+        await rig.open(3, { note: 'Bring a coat' })
+        expect(rig.page.overview.component?.note).to.equal('Bring a coat')
+        const before = (await stored()).modifiedDate
+        await write(undefined)
+        await nothingFor()
+        expect((await stored()).note).to.equal('Bring a coat')
+        expect((await stored()).modifiedDate).to.equal(before)
+      })
+
+      it('is nothing while there is no setlist to have one', async () => {
+        await rig.open(3, { note: 'Bring a coat' })
+        const open = rig.page.currentSetlist
+        rig.page.currentSetlist = undefined
+        expect(rig.page.setlistNote).to.equal('')
+        rig.page.currentSetlist = open
+        expect(rig.page.setlistNote).to.equal('Bring a coat')
+      })
+
+      it('is not to be written by someone who can only read', async () => {
+        await setSpaceReadOnly(rig.db.spaceId, true)
+        await rig.open()
+        let asked = 0
+        must($<SetlistNoteDialog>('#setlist-note-dialog')).edit = async () => {
+          asked++
+          return 'Mine'
+        }
+        await rig.page.editSetlistNote()
+        expect(asked).to.equal(0)
+      })
+
+      it('is left as it was, and said so, when it cannot be saved', async () => {
+        await rig.open(3, { note: 'Before' })
+        const real = Object.getPrototypeOf(rig.db).updateSetlist
+        Object.getPrototypeOf(rig.db).updateSetlist = () => Promise.reject(new Error('disk full'))
+        try {
+          await write('Lost')
+          await waitUntil(() => shownToast()?.message === t('toast-setlist-note-failed'))
+        } finally {
+          Object.getPrototypeOf(rig.db).updateSetlist = real
+        }
+        expect(rig.page.overview.component?.note).to.equal('Before')
+        expect((await stored()).note).to.equal('Before')
+      })
     })
 
     it('changes the key of a song when told to', async () => {

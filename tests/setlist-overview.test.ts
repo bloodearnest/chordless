@@ -1,6 +1,7 @@
 import { expect, fixture, html } from '@open-wc/testing'
 import {
   OverviewAddSongEvent,
+  OverviewNoteEvent,
   OverviewSongClickEvent,
   OverviewSongDeleteEvent,
   OverviewSongKeyChangeEvent,
@@ -48,6 +49,35 @@ describe('setlist-overview', () => {
     expect(overview.querySelector<HTMLElement>('.add-song-button')?.checkVisibility()).to.equal(
       true
     )
+  })
+
+  it('shows the note on the setlist as typed, and offers to write it only in edit mode to who controls the setlist', async () => {
+    const overview = await show()
+    const button = () => overview.querySelector<HTMLButtonElement>('.overview-note-button')
+    expect(overview.querySelector('.overview-note')).to.equal(null)
+    expect(button()).to.equal(null)
+
+    overview.note = 'Practice at 9.\nKeep it <b>simple</b>'
+    await overview.updateComplete
+    expect(overview.querySelector('.overview-note')?.textContent).to.equal(
+      'Practice at 9.\nKeep it <b>simple</b>'
+    )
+    expect(button()).to.equal(null)
+
+    overview.editMode = true
+    await overview.updateComplete
+    expect(button()?.textContent?.trim()).to.equal('Change the note')
+    let asked = 0
+    overview.addEventListener(OverviewNoteEvent.type, () => asked++)
+    button()?.click()
+    expect(asked).to.equal(1)
+
+    overview.note = ''
+    await overview.updateComplete
+    expect(button()?.textContent?.trim()).to.equal('Add a note')
+    overview.controls = false
+    await overview.updateComplete
+    expect(button()).to.equal(null)
   })
 
   it('has no editors or delete buttons for someone who does not control the setlist, except on the songs they added', async () => {

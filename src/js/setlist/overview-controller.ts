@@ -8,6 +8,7 @@ import type { AppHeader } from '../../components/app-header.ts'
 import type { SetlistBar } from '../../components/setlist-bar.ts'
 import {
   OverviewAddSongEvent,
+  OverviewNoteEvent,
   OverviewSongClickEvent,
   OverviewSongDeleteEvent,
   OverviewSongKeyChangeEvent,
@@ -31,6 +32,9 @@ export interface OverviewHost {
   showDeleteSongConfirmation(index: number, song: RuntimeSong): Promise<void>
   /** Offer songs to add */
   addSong(): Promise<void>
+  /** The leader's note on the whole setlist, '' for none; and write it */
+  readonly setlistNote: string
+  editSetlistNote(): Promise<void>
   changeSongKeyInSetlist(index: number, key: string): Promise<void>
   moveSong(from: number, to: number): Promise<void>
 }
@@ -58,6 +62,7 @@ export class OverviewController {
   create(songs: RuntimeSong[]): SetlistOverview {
     const component = document.createElement('setlist-overview')
     component.songs = songs
+    component.note = this.host.setlistNote
     component.editMode = this.editMode
     component.controls = this.host._mayControl
     component.spaceId = this.host.spaceId()
@@ -92,6 +97,9 @@ export class OverviewController {
       { signal }
     )
     component.addEventListener(OverviewAddSongEvent.type, () => void host.addSong(), { signal })
+    component.addEventListener(OverviewNoteEvent.type, () => void host.editSetlistNote(), {
+      signal,
+    })
     component.addEventListener(
       OverviewSongKeyChangeEvent.type,
       ({ index, key }) => {
@@ -108,6 +116,11 @@ export class OverviewController {
    */
   refreshSongs() {
     if (this.component) this.component.songs = this.host.songs.map(song => ({ ...song }))
+  }
+
+  /** The note on the setlist changed: show it */
+  refreshNote() {
+    if (this.component) this.component.note = this.host.setlistNote
   }
 
   toggleEditMode() {

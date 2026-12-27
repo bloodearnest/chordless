@@ -27,6 +27,7 @@ import {
   SetlistInfoMoveEvent,
   SetlistInfoSaveEvent,
 } from '../components/setlist-info-dialog.ts'
+import type { SetlistNoteDialog } from '../components/setlist-note-dialog.ts'
 import { PrintRequestEvent, type SetlistPrintDialog } from '../components/setlist-print-dialog.ts'
 import {
   type SetlistShare,
@@ -138,6 +139,7 @@ import {
 } from './setlist/song-window.ts'
 import { WindowTuner, windowLevel } from './setlist/window-tuner.ts'
 import { controlsSetlist, isSomeoneElses, type Me } from './setlist-control.ts'
+import { setlistNote } from './setlist-note.ts'
 import { findSongs } from './song-choice.ts'
 import { getSongUserPrefs, setSongUserPref } from './song-user-prefs.ts'
 import { getLibrarySongs } from './song-utils.ts'
@@ -1584,6 +1586,31 @@ export class SetlistPage {
     // (a leader typed in with "Other…" is a person made by this save)
     if (dialog) await this._loadDialogPeople(dialog)
     await dialog?.show(setlist)
+  }
+
+  /** The leader's note on the whole setlist, '' for none */
+  get setlistNote(): string {
+    return this.currentSetlist ? setlistNote(this.currentSetlist) : ''
+  }
+
+  /** Write the note on the whole setlist, which everyone has: asked about first if the setlist is someone else's */
+  async editSetlistNote(): Promise<void> {
+    if (!this._mayControl || (await this.askScope({ sharedOnly: true })) !== 'everyone') return
+    const before = this.setlistNote
+    const note = await this.root
+      .querySelector<SetlistNoteDialog>('#setlist-note-dialog')
+      ?.edit(before)
+    if (note === undefined || note === before || this._disposed) return
+    try {
+      await this.editSetlist(stored => {
+        stored.note = note
+      })
+    } catch (error) {
+      console.error('[SetlistNote] Failed to save the note:', error)
+      toast(t('toast-setlist-note-failed'), { kind: 'error', details: errorMessage(error) })
+      return
+    }
+    this.overview.refreshNote()
   }
 
   scrollToSection(sectionId: string, newIndex: number, instant = false) {

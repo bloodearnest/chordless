@@ -4,6 +4,7 @@
  * other way (a future live push from the leader) can be described the same way.
  */
 import type { Setlist, SetlistEntry } from '../data-types.ts'
+import { setlistNote } from '../setlist-note.ts'
 
 /** A song's annotations as one string, so the same annotations in any order are the same */
 const annotationsOf = (entry: SetlistEntry) =>
@@ -24,7 +25,7 @@ const keyOf = (entry: SetlistEntry) => entry.songId
 /**
  * What `after` has that `before` does not, as short phrases: "+ Song" (added), "− Song"
  * (removed), "order changed", "Song: key G → A", "Song: 90 → 100 BPM", "Song: notes changed",
- * "Song: annotations changed", "Song: structure changed", "Song: version changed", "details changed".
+ * "Song: annotations changed", "Song: structure changed", "Song: version changed", "details changed", "note changed".
  * Empty if the two are the same.
  */
 export function describeSetlistChange(
@@ -71,5 +72,6 @@ export function describeSetlistChange(
   if (DETAILS.some(field => (before[field] ?? '') !== (after[field] ?? ''))) {
     changes.push('details changed')
   }
+  if (setlistNote(before) !== setlistNote(after)) changes.push('note changed')
   return changes
 }
