@@ -17,6 +17,7 @@ import {
   hasSongAnnotation,
   putAnnotation,
   removeAnnotation,
+  sharedAnnotations,
 } from '../annotations/store.ts'
 import type { ChartAnnotation, Setlist, SharedChartAnnotation } from '../data-types.ts'
 import { reportError } from '../telemetry/telemetry.ts'
@@ -75,7 +76,7 @@ export class AnnotationsController {
       songs.map((song, index) => [
         song,
         {
-          shared: setlist?.songs[index]?.annotations ?? [],
+          shared: sharedAnnotations(setlist?.songs[index], setlist?.modifiedDate),
           private: loadSetlistAnnotations(id, this.#refOf(index)),
         },
       ])

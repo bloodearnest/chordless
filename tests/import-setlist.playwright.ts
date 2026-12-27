@@ -141,4 +141,29 @@ test.describe('what the leader wrote beside the songs', () => {
     await createButton(page).click()
     await expect(page.locator('.overview-note')).toHaveText('Practice at 9, please.')
   })
+
+  test('of one song goes with it, and is on the song for everyone, whole and inside the screen', async ({
+    page,
+  }) => {
+    await seedSetlist(page)
+    const structure =
+      'V1 - C - V2 - C (quiet) - Bridge x2 - C - C - repeat the last line three times to a big finish'
+    const body = [
+      '1. Alpha Song in G',
+      structure,
+      'Piano intro',
+      '',
+      'Set 2',
+      '',
+      '2. Bravo Song in D',
+    ]
+    await openHeldImport(page, email('Sunday 25th October', body, []))
+    const note = songsList(page).nth(0).getByLabel('Note', { exact: true })
+    await expect(note).toHaveValue(`${structure}\nPiano intro`)
+    await createButton(page).click()
+    await page.locator('setlist-overview song-card').first().click()
+    const shown = page.locator('#song-0 .song-annotations .annotation')
+    await expect(shown).toHaveText(`${structure}\nPiano intro`)
+    await expect(shown).toBeInViewport({ ratio: 1 })
+  })
 })

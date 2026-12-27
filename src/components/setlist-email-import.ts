@@ -69,7 +69,7 @@ const IN_BROWSER = 'chordless:email-import-in-browser'
 const rowsFor = (note: string): number =>
   Math.min(
     6,
-    note.split('\n').reduce((rows, line) => rows + Math.max(1, Math.ceil(line.length / 40)), 0)
+    note.split('\n').reduce((rows, line) => rows + Math.max(1, Math.ceil(line.length / 26)), 0)
   )
 
 /** What the person decided about a row, as kept */
@@ -922,6 +922,7 @@ export class SetlistEmailImport extends LitElement {
       </div>
       ${this._renderNote(updating)}
       <h3>${t('email-import-songs')}</h3>
+      <p class="hint">${t('email-import-songs-hint')}</p>
       ${email.orderFromList ? nothing : html`<p class="notice" role="note">${t('email-import-no-list')}</p>`}
       <ol class="songs" aria-label=${t('email-import-songs')}>${this._rows.map((row, i) => this._renderRow(row, i + 1))}</ol>
       ${this._unlisted.length ? this._renderUnlisted() : nothing}

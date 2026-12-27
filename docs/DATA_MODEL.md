@@ -55,6 +55,6 @@ A score is derived: it can be read again from its PDF or MusicXML. It is kept as
 An entry names a song (`songId`), the version chosen (`songUuid`), and what is this setlist's own: its place, key, tempo, `structure` and shared `annotations`. A song's chart is never copied into it.
 
 - `title` and `ccli` are copied from the song, so that a setlist can be read on a device without it.
-- `notes` is older plain text that nothing shows yet (TODO).
+- `notes` is what an email said of the song, shown as an annotation for everyone until it is made one (ANNOTATIONS.md).
 - `local` marks a song a person added for themselves. It never leaves their account.
 - The capo is the person's, not the entry's.
