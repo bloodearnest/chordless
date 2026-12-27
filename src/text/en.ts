@@ -396,8 +396,11 @@ help-library-getting-around-menu-label = Menu
 help-library-getting-around-menu-text = Your setlists, [preferences](/preferences), importing songs and the rest of the app.
 help-library-getting-around-information-label = Information
 help-library-getting-around-information-text = More about the song, such as who wrote it.
+help-library-add-heading = Adding a song to a setlist
+help-library-add-label = Add to Setlist
+help-library-add-text = The plus at the top of an open song. Choose a setlist, or make a new one, and the song goes in at the end, in the key you have it in here. If you changed how any of its sections are shown, they are shown that way in the setlist too, just for you.
 help-library-edit-mode-heading = Edit mode
-help-library-edit-mode-intro = The pencil turns edit mode on, so you can try a song in another key, and choose how it is shown. Nothing you try here is saved: the song is as it was the next time you open it.
+help-library-edit-mode-intro = The pencil turns edit mode on, so you can try a song in another key, and choose how it is shown. Nothing you try here is saved: the song is as it was the next time you open it. It does go with the song when you add it to a setlist.
 help-library-edit-mode-edit-label = Edit
 help-library-edit-mode-edit-text = Turns edit mode on and off.
 help-library-edit-mode-the-song-heading = Edit mode: the whole song
@@ -1479,6 +1482,19 @@ saved-not-now = Not now
 import-old-bookmark = Your SongSelect bookmark is an old one, so this song is in the key picked on SongSelect, which may not be its original key. <link>Set the bookmark up again</link>, then import the song again to put it right.
 import-add-to-setlist = Add to Setlist
 import-add = Add
+
+# "Add to Setlist" on a song that is open in the library. The list of setlists has these two headings.
+add-setlist-coming = Coming up
+add-setlist-earlier = Earlier
+# There is no setlist to add to, and the person may not make one.
+add-setlist-none = There are no setlists to add it to.
+# What goes in the setlist: { $title } is the song, { $key } the key it was tried in ("A"). The second follows the first, where sections were folded or hidden.
+add-setlist-key = { $title } goes in at the end, in { $key }.
+add-setlist-sections = The sections you changed stay as you have them, just for you.
+# { $title } is the setlist ("Sun 3 Jan - Youth").
+add-setlist-added = Added to { $title }
+add-setlist-added-me = Added to { $title }, just for you
+add-setlist-open = Open
 setlist-create-heading = Create New Setlist
 
 ## What to do with a song the library has (the choices when a song coming in is already there)

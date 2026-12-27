@@ -13,6 +13,7 @@ import {
   updatesWithoutAsking,
 } from './save-import.ts'
 import { readMusicXml } from './score-musicxml-read.ts'
+import { appendSong } from './setlist-entry.ts'
 import { type FormDocument, formDocument, isCurrent } from './song-form-document.ts'
 import { SONGSELECT } from './song-source.ts'
 import { formOf, partsOf, songStructures, withEdited } from './song-structures.ts'
@@ -138,15 +139,7 @@ export async function addToSetlist(
   songs: { song: SongRecord; key: string | null }[]
 ): Promise<void> {
   const saved = await db.updateSetlist(setlistId, setlist => {
-    for (const { song, key } of songs)
-      setlist.songs.push({
-        order: setlist.songs.length,
-        songId: song.id,
-        songUuid: song.uuid,
-        key,
-        tempo: null,
-        notes: '',
-      })
+    for (const { song, key } of songs) appendSong(setlist, song, { key })
     setlist.modifiedDate = new Date().toISOString()
   })
   if (!saved) throw new Error('Setlist not found')

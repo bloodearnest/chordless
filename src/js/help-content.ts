@@ -680,6 +680,15 @@ const library = (): HelpPage => ({
       ],
     },
     {
+      heading: t('help-library-add-heading'),
+      items: [
+        {
+          label: t('help-library-add-label'),
+          text: t('help-library-add-text'),
+        },
+      ],
+    },
+    {
       heading: t('help-library-edit-mode-heading'),
       intro: t('help-library-edit-mode-intro'),
       items: [

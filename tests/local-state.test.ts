@@ -14,6 +14,7 @@ import {
   saveSetlistPitch,
   saveSetlistTuning,
   saveSongPitch,
+  saveSongSections,
 } from '../src/js/setlist/local-state.ts'
 import { makeAnnotation } from './builders.ts'
 
@@ -44,6 +45,40 @@ describe('what a setlist keeps on this device', () => {
       sectionState: { 0: { 1: hidden } },
       capoValues: { 3: 2 },
     })
+  })
+
+  it('keeps how one song is shown, in place of what was kept for it, and nothing else', () => {
+    saveSetlistLocalState(
+      's1',
+      { sectionState: { 0: { 1: hidden }, 1: { 0: hidden } }, capoValues: { 0: 4 } },
+      songs
+    )
+    const kept = () => loadSetlistLocalState('s1', songs)
+    saveSongSections('s1', songs[0], { 2: hidden }, songs)
+    expect(kept()).to.deep.equal({
+      sectionState: { 0: { 2: hidden }, 1: { 0: hidden } },
+      capoValues: { 0: 4 },
+    })
+    // (storage that is full or blocked stops nothing, and leaves what was there)
+    const { setItem } = Storage.prototype
+    const { error } = console
+    let said = 0
+    console.error = () => {
+      said++
+    }
+    Storage.prototype.setItem = () => {
+      throw new Error('full')
+    }
+    try {
+      saveSongSections('s1', songs[0], {}, songs)
+    } finally {
+      Storage.prototype.setItem = setItem
+      console.error = error
+    }
+    expect(said).to.equal(1)
+    expect(kept().sectionState[0]).to.deep.equal({ 2: hidden })
+    saveSongSections('s1', songs[0], {}, songs)
+    expect(kept().sectionState).to.deep.equal({ 1: { 0: hidden } })
   })
 
   it('is kept by song: a setlist that is reordered or added to leaves it with its song', () => {

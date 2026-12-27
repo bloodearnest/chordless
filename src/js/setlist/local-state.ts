@@ -313,6 +313,25 @@ export function saveSetlistLocalState(
   }
 }
 
+/** Keep how one song's sections are shown in this setlist, in place of what was kept for it (none: as they start). `songs` are the setlist's */
+export function saveSongSections(
+  setlistId: string,
+  song: SongRef,
+  sections: Record<number, SectionState>,
+  songs: SongRef[]
+) {
+  try {
+    const stored = bySong(readSaved(setlistId), songs)
+    stored.sections ??= {}
+    if (Object.keys(sections).length) stored.sections[songKey(song)] = sections
+    else delete stored.sections[songKey(song)]
+    localStorage.setItem(keyFor(setlistId), JSON.stringify(stored))
+  } catch (error) {
+    console.error('Failed to save how the song is shown:', error)
+    reportError(error, { 'chordless.error.where': 'local-state.song-sections' })
+  }
+}
+
 /**
  * What a person keeps for a song (its capo, its pitch, their private annotations), moved to the version of it the setlist plays now, where
  * that is another than it was kept for and has nothing kept of its own. How its sections are shown stays with the version it was set on:

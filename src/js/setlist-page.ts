@@ -69,7 +69,7 @@ import { getLiveSyncCanLead, LiveFollowEvent, LiveSyncStatusEvent } from './live
 import { goTo, setPageTitle } from './navigation.ts'
 import { preloadPadKey, preloadPadKeysForSongs } from './pad-set-service.ts'
 import { ChordProParser } from './parser.ts'
-import { chosenMeId, getSignedInUser, getSpacePeople, identifyMe, settleLeader } from './people.ts'
+import { getSignedInUser, getSpacePeople, identifyMe, settleLeader, whoIsHere } from './people.ts'
 import {
   CapoPreferenceEvent,
   getCapoPreference,
@@ -140,6 +140,7 @@ import {
 } from './setlist/song-window.ts'
 import { WindowTuner, windowLevel } from './setlist/window-tuner.ts'
 import { controlsSetlist, isSomeoneElses, type Me } from './setlist-control.ts'
+import { appendSong, notInChurchYet } from './setlist-entry.ts'
 import { setlistNote } from './setlist-note.ts'
 import { findSongs } from './song-choice.ts'
 import { getSongUserPrefs, setSongUserPref } from './song-user-prefs.ts'
@@ -2476,10 +2477,7 @@ export class SetlistPage {
 
   /** Who is using the device, as far as who leads the setlist can be told from the people */
   async _me(): Promise<Me> {
-    const user = await getSignedInUser()
-    /* v8 ignore next -- signed in or not is one expression: the rule's own tests cover both */
-    const email = user ? user.email : null
-    return { email, chosenPersonId: chosenMeId(this._database().spaceId) }
+    return whoIsHere(this._database().spaceId)
   }
 
   /** Whether they may change the setlist for everyone, and have not yet said that they mean to */
@@ -2662,9 +2660,7 @@ export class SetlistPage {
       const space = await this._space()
       // A locally imported song has not entered the shared church library yet. Keep its entry
       // on this device until the library backend can give it a server version.
-      const localSong = Boolean(
-        space.team?.churchId && !(await this._database().getSong(song.uuid))?.version
-      )
+      const localSong = await notInChurchYet(space, song.uuid, this._database())
 
       // Preload pads for the song's current key in the background
       if (songCurrentKey) {
@@ -2673,15 +2669,11 @@ export class SetlistPage {
 
       // Add to the setlist as it is stored (nothing is changed if this cannot be saved)
       const saved = await this.editSetlist(stored => {
-        stored.songs.push({
-          order: stored.songs.length,
-          songId: song.id,
-          songUuid: song.uuid,
+        appendSong(stored, song, {
           key: songCurrentKey, // Explicit snapshot of canonical key
           tempo: songCurrentTempo, // Explicit snapshot of canonical tempo
-          notes: '',
           // (someone who does not control the setlist adds for themselves alone)
-          ...(this._controls && !localSong ? {} : { local: true as const }),
+          forMe: !this._controls || localSong,
         })
       })
       if (!saved) return

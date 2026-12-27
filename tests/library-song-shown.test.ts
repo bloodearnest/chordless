@@ -4,12 +4,14 @@
  * button are in library-view.test.ts, and that nothing is saved in library-tries-model.test.ts.)
  */
 import { expect } from '@open-wc/testing'
+import { KeyChangeEvent, type KeySelector } from '../src/components/key-selector.ts'
 import type { ScoreView } from '../src/components/score-view.ts'
 import type { SongBar } from '../src/components/song-bar.ts'
 import type { SongDisplay } from '../src/components/song-display.ts'
 import type { SongSection } from '../src/components/song-section.ts'
 import { SongDisplayChangeEvent } from '../src/components/song-settings-popover.ts'
 import { StructureJumpEvent, type StructureViewer } from '../src/components/structure-viewer.ts'
+import type { TriedSong } from '../src/js/add-library-song.ts'
 import { openDefaultSpace } from '../src/js/all-spaces.ts'
 import type { ChordlessDB } from '../src/js/db.ts'
 import { setRouter } from '../src/js/navigation.ts'
@@ -160,6 +162,47 @@ describe('how the library shows a song', function () {
       await until(() => sheet()?.hidden, 'the chart')
       expect(bar().display).to.equal('lyrics')
       expect(visited.at(-1)).to.equal(`/songs/${uuid}`)
+    })
+  })
+
+  describe('added to a setlist', () => {
+    const add = () =>
+      view.querySelector('app-header')?.shadowRoot?.querySelector<HTMLButtonElement>('.add-button')
+    /** What the dialog is asked to add */
+    async function asked() {
+      const dialog = must(view.querySelector('add-to-setlist-dialog'))
+      let tried: TriedSong | undefined
+      dialog.open = async song => {
+        tried = song
+      }
+      must(add()).click()
+      await until(() => tried, 'the dialog to be asked')
+      return must(tried)
+    }
+
+    it('goes in the key it is in, with the sections that were changed and no others', async () => {
+      await open()
+      const first = await asked()
+      expect([first.song.uuid, first.spaceId, first.key]).to.deep.equal([uuid, db.spaceId, 'C'])
+      expect(first.sections).to.deep.equal({})
+
+      must(view.querySelector<KeySelector>('key-selector')).dispatchEvent(new KeyChangeEvent('A'))
+      parts()[1]?.shadowRoot?.querySelector<HTMLElement>('[data-action="show-lyrics"]')?.click()
+      await until(() => modes()[1] === 'chords', 'the verse as its lyrics')
+      const { key, sections } = await asked()
+      expect(key).to.equal('A')
+      const kept = { hideMode: 'chords', isCollapsed: false, isHidden: false }
+      expect(Object.values(sections)).to.deep.equal([kept])
+    })
+
+    it('has no key where it has none, and is offered only with a song open', async () => {
+      const chart = must(await db.getChordPro(`chordpro-${uuid}`))
+      const content = chart.content.replace('{key: C}\n', '')
+      await db.saveChordPro({ ...chart, content, contentHash: `${uuid}-no-key` })
+      await open()
+      expect((await asked()).key).to.equal(null)
+      view.route = { name: 'songs' }
+      await until(() => !add(), 'no button over the list')
     })
   })
 

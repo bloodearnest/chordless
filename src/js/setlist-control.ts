@@ -71,3 +71,16 @@ export function isSomeoneElses(
   if (!space?.team) return false
   return !leadsSetlist(setlist, people, me) && !madeUnled(setlist, people, me)
 }
+
+/** Who a change that everyone could have is for: everyone; 'ask', as another person leads the setlist; or, for one who may not change it, only 'me' */
+export type ChangeIsFor = 'everyone' | 'ask' | 'me'
+
+export function changeIsFor(
+  setlist: Pick<Setlist, 'leaderId' | 'createdBy'>,
+  space: Pick<Space, 'team' | 'readOnly'>,
+  people: Person[],
+  me: Me
+): ChangeIsFor {
+  if (space.readOnly || !controlsSetlist(setlist, space, people, me)) return 'me'
+  return isSomeoneElses(setlist, space, people, me) ? 'ask' : 'everyone'
+}
