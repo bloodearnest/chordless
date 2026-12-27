@@ -8,6 +8,7 @@
  */
 import type { ChartAnnotation, SetlistEntry, SharedChartAnnotation } from '../data-types.ts'
 import { atLeast, type TeamRole } from '../team-roles.ts'
+import { ulid } from '../ulid.ts'
 
 /** Who sees an annotation: just the user, or everyone who has the setlist */
 export type AnnotationKind = 'private' | 'shared'
@@ -112,8 +113,38 @@ export function changedSources(
   )
 }
 
-/** A setlist entry with these shared annotations (none: the field is left off, as it is for a setlist that never had any) */
+/** The id the entry's note has while it is only a note (`sharedAnnotations`) */
+const NOTE_ID = 'entry-note'
+
+/**
+ * The annotations of a setlist's song that everyone sees: those written in the app, and the entry's own note (`notes`: what an
+ * email said of the song), as one on the whole song. Not a note that an annotation of the song says already
+ */
+export function sharedAnnotations(
+  entry: Pick<SetlistEntry, 'notes' | 'annotations'> | undefined,
+  modified = ''
+): SharedChartAnnotation[] {
+  const annotations = entry?.annotations ?? []
+  const text = entry?.notes?.trim()
+  if (!text || annotations.some(({ body }) => body.text === text)) return annotations
+  const note: SharedChartAnnotation = {
+    id: NOTE_ID,
+    anchor: { kind: 'song' },
+    body: { kind: 'text', text },
+    modified,
+  }
+  return [note, ...annotations]
+}
+
+/**
+ * A setlist entry with these shared annotations (none: the field is left off, as it is for a setlist that never had any). They
+ * are all there are: its note, if it is still among them, is an annotation like the rest from now on
+ */
 export function withAnnotations(entry: SetlistEntry, annotations: SharedChartAnnotation[]): void {
-  if (annotations.length) entry.annotations = annotations
+  if (entry.notes) entry.notes = ''
+  if (annotations.length)
+    entry.annotations = annotations.map(each =>
+      each.id === NOTE_ID ? { ...each, id: ulid() } : each
+    )
   else delete entry.annotations
 }

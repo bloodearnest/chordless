@@ -14,6 +14,7 @@ import {
   noSources,
   putAnnotation,
   removeAnnotation,
+  sharedAnnotations,
   withAnnotations,
 } from '../src/js/annotations/store.ts'
 import type { ChartAnnotation, Setlist, SetlistEntry } from '../src/js/data-types.ts'
@@ -140,4 +141,37 @@ test('a shared annotation changes the setlist’s content hash, so it syncs', ()
 
 test('a new annotation is just the user’s: nothing is shared by surprise', () => {
   assert.equal(DEFAULT_ANNOTATION_KIND, 'private')
+})
+
+test('a song’s note is shown as an annotation on the whole of it, until the shared ones are written', () => {
+  const entry = {
+    songId: 's',
+    order: 0,
+    key: null,
+    tempo: null,
+    notes: ' V1 - C\nPiano ',
+  } as SetlistEntry
+  const [note, ...rest] = sharedAnnotations(entry, '2026-12-27')
+  assert.deepEqual(
+    [note.anchor, note.body.text, rest.length],
+    [{ kind: 'song' }, 'V1 - C\nPiano', 0]
+  )
+
+  // Another is added: the note is one of them from now on, with an id of its own, and is not there twice
+  withAnnotations(entry, [note, makeAnnotation('a') as never])
+  assert.equal(entry.notes, '')
+  assert.equal(entry.annotations?.length, 2)
+  assert.notEqual(entry.annotations?.[0].id, note.id)
+  assert.deepEqual(sharedAnnotations(entry), entry.annotations)
+
+  // The same email again says nothing new; another note is shown beside it
+  entry.notes = 'V1 - C\nPiano'
+  assert.equal(sharedAnnotations(entry).length, 2)
+  entry.notes = 'No piano'
+  assert.equal(sharedAnnotations(entry).length, 3)
+
+  // Deleted, it is gone
+  withAnnotations(entry, [])
+  assert.deepEqual(sharedAnnotations(entry), [])
+  assert.deepEqual(sharedAnnotations(undefined), [])
 })

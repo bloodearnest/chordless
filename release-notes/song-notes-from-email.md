@@ -1,3 +1,3 @@
 ## Improved
 
-A setlist made from a leader's email now has what they wrote under each song, such as its structure, as that song's note.
+What a leader's email says of a song, such as its structure, is now shown on the song for everyone, and can be changed in edit mode.

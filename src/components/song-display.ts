@@ -101,7 +101,11 @@ export class SongDisplay extends LitElement {
         margin: 0 0.5rem 0.25rem;
       }
 
+      /* (a long one, such as the song's structure written out, wraps, and keeps its lines) */
       .song-annotations .annotation {
+        min-width: 0;
+        white-space: pre-line;
+        overflow-wrap: anywhere;
         -webkit-user-select: none;
         user-select: none;
       }

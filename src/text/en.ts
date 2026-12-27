@@ -1553,6 +1553,7 @@ email-import-date-warning = { $warning }. Check the date below.
 email-import-no-date = The email gave no date: check the one below (the nearest Sunday).
 email-import-setlist = Setlist
 email-import-songs = Songs
+email-import-songs-hint = A song’s note is shown on the song, for everyone who has the setlist.
 # What the leader's email says beside its songs, for the setlist's note; and, when a setlist is updated, whether it takes it.
 email-import-setlist-note = Note on the setlist
 email-import-setlist-note-hint = What the email says beside the songs. Everyone who has the setlist will see it, and so will anyone with its share link: take out what is not for them.

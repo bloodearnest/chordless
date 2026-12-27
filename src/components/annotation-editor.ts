@@ -2,6 +2,7 @@ import { css, html, LitElement } from 'lit'
 import { ref } from 'lit/directives/ref.js'
 import type { AnnotationKind } from '../js/annotations/store.ts'
 import { DialogPopup } from '../js/dialog-popup.ts'
+import { LONGEST_SONG_NOTE } from '../js/setlist-note.ts'
 import { t } from '../js/text.ts'
 import { frameBounds } from '../js/utils/frame.ts'
 import { buttonStyles, fieldStyles } from './shared-styles.ts'
@@ -253,7 +254,7 @@ export class AnnotationEditor extends LitElement {
         <textarea
           class="field"
           rows="3"
-          maxlength="280"
+          maxlength=${LONGEST_SONG_NOTE}
           aria-label=${t('annotation-text-label')}
           placeholder=${t('annotation-example')}
           .value=${this._text}

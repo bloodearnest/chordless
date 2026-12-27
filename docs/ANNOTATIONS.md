@@ -18,7 +18,10 @@ anchor (where on the song it sits), and one choice: who sees it.
 Anyone who can write the setlist can share one (`atLeast(role, 'writer') && !readOnly`); a reader, or
 someone looking at a received share, can only keep their own. Private annotations are never blocked
 by a role: a last-minute annotation must work for everyone. The display merges both, by id.
-(`SetlistEntry.notes`, a string that already existed, is the older note of a song in a setlist.)
+
+**A song's note from an email** (`SetlistEntry.notes`, EMAIL_IMPORT.md, "A song's note") is shown as an annotation on the whole song, for everyone
+(`sharedAnnotations`). It stays a note until someone who controls the setlist changes any of the song's shared annotations: then it is
+written as one of them and `notes` is emptied (`withAnnotations`). So notes from imports before this show too, and nothing had to be migrated.
 
 ## A note on the whole setlist
 
@@ -150,6 +153,5 @@ scales with the font on that musician's own devices.
 
 ## Not built yet
 
-`SetlistEntry.notes`, the older plain-text note of a song in a setlist, is kept and synced but not
-drawn or edited. A line of bars only (drawn as aligned measures) cannot be pressed for an annotation; an annotation
+A line of bars only (drawn as aligned measures) cannot be pressed for an annotation; an annotation
 attached to one is drawn on the line as chords. Ink; exporting private annotations.

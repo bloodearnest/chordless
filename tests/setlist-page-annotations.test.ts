@@ -182,6 +182,35 @@ describe('the setlist page: annotations', () => {
     expect(shown(1)).to.deep.equal([])
   })
 
+  it('shows what an email said of the song as one for everyone, which can be changed or deleted', async () => {
+    const [first, second] = rig.songs
+    const entry = (song: typeof first, order: number, notes: string) =>
+      makeEntry({ order, songId: song.id, songUuid: song.uuid, key: 'G', notes })
+    const setlist = await rig.open(0, {
+      songs: [entry(first, 0, 'V1 - C\nPiano intro'), entry(second, 1, 'Quietly')],
+    })
+    const stored = async (index: number) =>
+      must(must(await rig.db.getSetlist(setlist.id)).songs[index])
+    expect(shown(0)).to.deep.equal([{ text: 'V1 - C\nPiano intro', shared: true }])
+
+    ask({ place: 'song', annotationId: firstAnnotationId() })
+    await inEditor(root => {
+      write(root, 'V1 - C - V2')
+      press(root, 'Done')
+    })
+    await waitUntil(async () => (await stored(0)).notes === '')
+    expect((await stored(0)).annotations?.map(each => each.body.text)).to.deep.equal([
+      'V1 - C - V2',
+    ])
+
+    const id = must(annotationElements(1)[0]).getAttribute('data-annotation-id') as string
+    ask({ place: 'song', annotationId: id }, { song: 1 })
+    await inEditor(root => press(root, 'Delete'))
+    await waitUntil(async () => (await stored(1)).notes === '')
+    expect((await stored(1)).annotations).to.equal(undefined)
+    expect(shown(1)).to.deep.equal([])
+  })
+
   it('offers the bar’s button until the song has an annotation of its own, and again once that is deleted', async () => {
     await rig.open(2)
     rig.page.showSong(0, true)
