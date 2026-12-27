@@ -63,7 +63,7 @@ export class HeaderInfoClickEvent extends Event {
  * @property {Boolean} melodyMode - Whether the song is shown as its melody sheet (the button is pressed)
  * @property {String} shareAction - The button left of the live icon, for a setlist's overview: 'share' (to share or print it), 'print'
  *   (a printer, where all that can be done is to print), or '' for none
- * @property {Boolean} shared - Whether the setlist is shared now: the share button is lit
+ * @property {Boolean} shared - Whether the setlist is shared now: the share button has a dot
  * @property {Boolean} editMode - Current edit mode state (for styling the toggle button)
  * @property {String} phoneHeading - The title on a phone, if shorter than `heading` (the top row has little room)
  * @property {String} subheading - On a phone, a row of its own under the top row (not shown wider)
@@ -453,17 +453,29 @@ export class AppHeader extends LitElement {
       transform: scale(1.05);
     }
 
+    /* A mode that is on: filled white (blue is the live icon's alone) */
     .edit-toggle.active,
     .melody-toggle.active {
-      background-color: var(--button-bg, #2477ad);
-      border-color: var(--button-bg, #2477ad);
-      color: var(--button-text, white);
-      box-shadow: 0 0 0 3px rgba(52, 152, 219, 0.3);
+      background-color: var(--header-text, white);
+      border-color: var(--header-text, white);
+      color: var(--header-bg, #2c3e50);
     }
 
-    /* The setlist is shared now: lit in the live icon's blue */
-    .share-button.shared {
-      background-color: var(--button-bg, #3498db);
+    .share-button {
+      position: relative;
+    }
+
+    /* The setlist is shared now: a dot on the button's edge, as the menu's says that something waits */
+    .shared-dot {
+      position: absolute;
+      top: -3px;
+      right: -3px;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--shared-dot, #3498db);
+      border: 2px solid var(--header-bg, #2c3e50);
+      box-sizing: content-box;
     }
 
     /* A song with no lead sheet: the button stays, greyed out */
@@ -479,8 +491,8 @@ export class AppHeader extends LitElement {
 
     .edit-toggle.active:hover,
     .melody-toggle.active:hover {
-      background-color: var(--button-hover, #1f6a9a);
-      border-color: var(--button-hover, #1f6a9a);
+      background-color: white;
+      border-color: white;
       transform: scale(1.05);
     }
   `
@@ -674,14 +686,15 @@ export class AppHeader extends LitElement {
               this.shareAction
                 ? html`
                   <button
-                    class="icon-button share-button ${this.shared ? 'shared' : ''}"
+                    class="icon-button share-button"
                     id="share-button"
                     part="share-button"
                     @click=${this._handleShareClick}
-                    aria-label=${this.shareAction === 'print' ? t('setlist-print') : t('setlist-share')}
-                    title=${this.shareAction === 'print' ? t('setlist-print') : t('setlist-share')}
+                    aria-label=${this._shareLabel()}
+                    title=${this._shareLabel()}
                   >
                     <app-icon name=${this.shareAction === 'print' ? 'printer' : 'share'}></app-icon>
+                    ${this.shared ? html`<span class="shared-dot" aria-hidden="true"></span>` : ''}
                   </button>
                 `
                 : ''
@@ -744,6 +757,12 @@ export class AppHeader extends LitElement {
 
   _handleMelodyToggle() {
     this.dispatchEvent(new MelodyToggleEvent())
+  }
+
+  /** What the share button says: whether it is shared too, which is only a dot to see */
+  _shareLabel(): string {
+    if (this.shareAction === 'print') return t('setlist-print')
+    return this.shared ? t('setlist-share-shared') : t('setlist-share')
   }
 
   _handleShareClick() {

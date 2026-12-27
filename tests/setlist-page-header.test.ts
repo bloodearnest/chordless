@@ -648,11 +648,11 @@ describe('the setlist page: header, menu and keys', () => {
   describe('the share button', () => {
     const shareButton = () => must(header().shadowRoot?.querySelector<HTMLElement>('.share-button'))
 
-    it('is in the header, lit while the setlist is shared, and opens the share dialog', async () => {
+    it('is in the header, with a dot while the setlist is shared, and opens the share dialog', async () => {
       await rig.open(3)
       await header().updateComplete
       const button = shareButton()
-      expect(button.classList.contains('shared')).to.equal(false)
+      expect(Boolean(button.querySelector('.shared-dot'))).to.equal(false)
       let shown = 0
       const dialog = must($('#setlist-share')) as unknown as HTMLElement & {
         show(): void
@@ -664,18 +664,18 @@ describe('the setlist page: header, menu and keys', () => {
       button.click()
       expect(shown).to.equal(1)
       expect((dialog.setlist as { id: string }).id).to.equal(rig.page.currentSetlistId)
-      // (shared by a link: the dialog knows, and the page lights the button when it says so)
+      // (shared by a link: the dialog knows, and the page gives the button its dot when it says so)
       ;(dialog as unknown as { _server: object })._server = {
         shareId: 'sh_x',
         expiresAt: '2099-01-01T00:00:00.000Z',
       }
       dialog.dispatchEvent(new SetlistShareChangeEvent())
       await header().updateComplete
-      expect(button.classList.contains('shared')).to.equal(true)
+      expect(Boolean(button.querySelector('.shared-dot'))).to.equal(true)
       ;(dialog as unknown as { _server: null })._server = null
       dialog.dispatchEvent(new SetlistShareChangeEvent())
       await header().updateComplete
-      expect(button.classList.contains('shared')).to.equal(false)
+      expect(Boolean(button.querySelector('.shared-dot'))).to.equal(false)
     })
 
     it('is on the overview only', async () => {

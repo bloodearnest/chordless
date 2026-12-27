@@ -261,7 +261,7 @@ export class SetlistHeader {
   }
 
   /**
-   * The header's share button: on the overview only, and lit while the setlist is shared. A received share has no share dialog, so
+   * The header's share button: on the overview only, with a dot while the setlist is shared. A received share has no share dialog, so
    * its button is a printer
    */
   refreshShareButton() {
