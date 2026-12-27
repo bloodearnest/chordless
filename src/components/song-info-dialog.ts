@@ -4,6 +4,7 @@ import { createRef, type Ref, ref } from 'lit/directives/ref.js'
 import { formatRange } from '../js/chart-range.ts'
 import type { SongWithContent } from '../js/data-types.ts'
 import type { ChordlessDB } from '../js/db.ts'
+import { churchChanged } from '../js/library-change.ts'
 import type { SongMelody } from '../js/melody-analysis.ts'
 import { t } from '../js/text.ts'
 import { toast } from '../js/toast.ts'
@@ -43,6 +44,8 @@ interface InfoData {
   loading: boolean
   /** The range and the beats on its ends, worked out from the song's melody */
   melody?: SongMelody | null
+  /** The church whose song a change is to, '' for none (library-change.ts) */
+  church?: string
 }
 
 /**
@@ -97,6 +100,7 @@ export class SongInfoDialog extends LitElement {
       appearances: Appearance[]
       songPlays: number
       melody: SongMelody | null
+      church: string
     }
   >
 
@@ -126,8 +130,11 @@ export class SongInfoDialog extends LitElement {
         const { usageOfShown } = await import('../js/song-versions.ts')
         const { songMelody } = await import('../js/melody-analysis.ts')
         const record = await db.getScore(song.uuid)
+        const { getSpaceById } = await import('../js/space.ts')
+        const church = churchChanged(await getSpaceById(db.spaceId))
         signal.throwIfAborted()
         return {
+          church,
           melody: songMelody(song.parsed?.metadata, record),
           song: { ...song, title: title || song.title },
           songPlays: usage.length,
@@ -243,6 +250,7 @@ export class SongInfoDialog extends LitElement {
     songPlays = appearances.length,
     loading = false,
     melody = null,
+    church = '',
   }: Partial<InfoData>) {
     const versions = song ? this._renderVersions(song) : ''
     return html`
@@ -253,6 +261,7 @@ export class SongInfoDialog extends LitElement {
         .songPlays=${songPlays}
         .loading=${loading}
         .melody=${melody}
+        .church=${church}
         @song-info:range-change=${(event: SongRangeChangeEvent) => this._saveRange(event)}
       ></song-info>
       ${

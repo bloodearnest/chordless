@@ -4,6 +4,7 @@ import './setlists-on-another.ts'
 import { openDefaultSpace } from '../js/all-spaces.ts'
 import type { SongRecord } from '../js/data-types.ts'
 import type { ChordlessDB } from '../js/db.ts'
+import { churchChanged, churchChangeWords } from '../js/library-change.ts'
 import { listVersions } from '../js/song-choice.ts'
 import { describeOrigin } from '../js/song-source.ts'
 import { lastUsedIn, usageOfVersion } from '../js/song-utils.ts'
@@ -86,6 +87,7 @@ export class SongVersions extends LitElement {
     _mayDeleteSong: { state: true },
     _own: { state: true },
     _mayChange: { state: true },
+    _church: { state: true },
   }
 
   declare songId: string
@@ -109,6 +111,8 @@ export class SongVersions extends LitElement {
   declare _own: ReadonlyMap<string, OwnDetails>
   /** Whether this person may change the song */
   declare _mayChange: boolean
+  /** The church whose song they change, '' for none (`churchChanged`) */
+  declare _church: string
 
   static override styles = [
     buttonStyles,
@@ -120,6 +124,11 @@ export class SongVersions extends LitElement {
       h3 {
         margin: 0 0 0.5rem;
         font-size: var(--font-ui);
+      }
+      .library {
+        margin: 0 0 0.25rem;
+        font-size: var(--font-ui-small);
+        color: var(--text-secondary);
       }
       ul {
         list-style: none;
@@ -213,6 +222,7 @@ export class SongVersions extends LitElement {
     this._mayDeleteSong = true
     this._own = new Map()
     this._mayChange = false
+    this._church = ''
   }
 
   override willUpdate(changed: Map<string, unknown>): void {
@@ -234,7 +244,9 @@ export class SongVersions extends LitElement {
       const usage = await db.getSongUsageFromSetlists(this.songId)
       // (a deleted version is still what its setlists play)
       const every = await db.getSongVariants(this.songId, { includeDeleted: true })
-      const role = (await getSpaceById(db.spaceId))?.team?.role ?? null
+      const space = await getSpaceById(db.spaceId)
+      const role = space?.team?.role ?? null
+      this._church = churchChanged(space)
       this._mayDeleteSong = mayDeleteSong(role)
       this._mayChange = mayChangeSong(role)
       // (before the versions, which are drawn with it)
@@ -444,6 +456,7 @@ export class SongVersions extends LitElement {
     return html`
       <section aria-labelledby="versions-heading">
         <h3 id="versions-heading">${t('versions-heading')}</h3>
+        ${this._church ? html`<p class="library">${churchChangeWords(this._church)}</p>` : nothing}
         <ul>${shown.map(variant => this._renderVariant(variant))}</ul>
         <setlists-on-another .songId=${this.songId} .db=${this.db} .versions=${this._variants}></setlists-on-another>
         ${

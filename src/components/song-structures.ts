@@ -1,6 +1,7 @@
 import { css, html, LitElement, nothing } from 'lit'
 import { openDefaultSpace } from '../js/all-spaces.ts'
 import type { ChordlessDB } from '../js/db.ts'
+import { churchChanged } from '../js/library-change.ts'
 import type { FormDocument, StructureName } from '../js/song-form-document.ts'
 import {
   chosenStructure,
@@ -183,7 +184,7 @@ export class SongStructures extends LitElement {
     const db = await this._database()
     const song = this.uuid ? await db.getSong(this.uuid) : undefined
     const space = await getSpaceById(db.spaceId)
-    this._church = space?.team ? (space.team.churchName ?? space.name) : ''
+    this._church = churchChanged(space)
     this._may = this.editable && mayChangeSong(space?.team?.role ?? null)
     this._structures = songStructures(song?.form)
   }

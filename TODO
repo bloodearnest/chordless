@@ -217,8 +217,6 @@ sharing
   device apart from the set, so an update of the set does not lose them (docs/SHARING.md)
 
 library
-- say in the rest of a song's details, as its structure does, that a change is to the song in the library, for the whole church (its
-  range, a variant's name and CCLI number, which is the default)
 - track prepared vs played (in the README as "Coming soon"; no design yet): a team often prepares more songs than it plays.
   A way to say which songs of a setlist were actually played, so that a song's history (Times Played, Recent Plays, "Last
   played") and planning go by that and not by what was prepared
