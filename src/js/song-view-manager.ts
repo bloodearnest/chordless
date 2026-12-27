@@ -1,25 +1,9 @@
 import type { SongDisplay } from '../components/song-display.ts'
-import type { SongSection } from '../components/song-section.ts'
 import type { ParsedChart } from './data-types.ts'
-import type { LibrarySong } from './models/library-song.ts'
 import { keepSheet } from './score-shown.ts'
 
 /**
- * Song View Manager
- *
- * Shared, stateless functions for rendering and managing single song views.
- * Used by the library view.
- *
- * Design principles:
- * - All functions are stateless
- * - State is passed in via parameters or models
- * - Returns results or uses callbacks for communication
- * - No dependencies on app-level state
- * - Works for both MPA and future SPA architecture
- */
-
-/**
- * Render a song view into a container
+ * Render a song view into a container: the library's (the setlist page draws its own, until both are one component: TODO, "ui")
  *
  * @param parsedSong - Parsed ChordPro song data
  * @param container - Container to render into
@@ -60,42 +44,4 @@ export async function renderSongView(
   await customElements.whenDefined('song-section')
 
   return songDisplay
-}
-
-/**
- * Initialize song sections with state from a model
- *
- * @param container - Container with song-display elements
- * @param songModel - Song model with section state
- * @param options - { editMode }
- */
-export function initializeSongSections(
-  container: HTMLElement,
-  songModel: Pick<LibrarySong, 'getSectionState'>,
-  options: { editMode?: boolean } = {}
-): void {
-  const { editMode = false } = options
-
-  // Find all song-section elements in shadow DOMs
-  const sections: SongSection[] = []
-
-  const songDisplays = container.querySelectorAll('song-display')
-  songDisplays.forEach(songDisplay => {
-    if (songDisplay.shadowRoot) {
-      sections.push(...songDisplay.shadowRoot.querySelectorAll('song-section'))
-    }
-  })
-
-  sections.forEach(section => {
-    const sectionIndex = Number(section.getAttribute('section-index'))
-
-    // Get state from model
-    const state = songModel.getSectionState(sectionIndex)
-
-    // Apply state
-    section.hideMode = state.hideMode || 'none'
-    section.isCollapsed = state.isCollapsed || false
-    section.isHidden = state.isHidden || false
-    section.editMode = editMode
-  })
 }

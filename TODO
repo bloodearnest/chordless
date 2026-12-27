@@ -83,12 +83,9 @@ ui (Lit components: CLAUDE.md, "UI is Lit components"; each hand-built place is 
   shadow root for its song-section elements to set and read their state. Make it one <song-content>
   component (chart, key, sheet, section states and edit mode in; section changes out as events), used
   by both pages: the first step of moving the setlist page
-- decided 2026-12-27: a song is viewed the same way in the library and in a setlist, and edit mode differs a little between them.
-  In the library it is for a leader looking through songs to choose for a setlist, so what is changed there (the key, how sections are
-  shown) is only tried, and never saved: as a capo there already is (docs/PERSONAL_LAYER.md). Today leaving edit mode saves the key to
-  the library's song, which a worship leader's device then sends to the whole church, and the sections to the person's choices for the song,
-  which every setlist starts from (`sectionDefaults`, song-user-prefs.ts; nothing else writes them). Goes with <song-content> above.
-  To settle first: what becomes of the section choices already saved, and whether a key tried goes with the song into a setlist
+  Decided 2026-12-27: a song is viewed the same way in both, and edit mode differs a little: in the library nothing is saved
+  (docs/PERSONAL_LAYER.md, "Looking through the library"), so the component says what changed and the page decides what becomes of it.
+  They have drifted: "All" opens a section that is collapsed in a setlist, and not in the library (`#setSectionHideMode`, `setHideMode`)
 - the grit rule cannot see a component's parts being changed from outside (querySelector then hidden,
   textContent, classList): consider a second rule for that once the setlist page is moved
 - the installed Android app has a navy strip behind the system's bar at the bottom: Chrome paints it in the
@@ -241,6 +238,11 @@ sharing
   device apart from the set, so an update of the set does not lose them (docs/SHARING.md)
 
 library
+- "Add to setlist" on an open song (decided 2026-12-27): it goes into the setlist as the leader has it then, with the key they tried and
+  the sections as they show them. The key is the setlist's, for everyone; the sections are the person's own in that setlist, as they are when
+  set there (docs/PERSONAL_LAYER.md). To design: which setlists are offered, and what is said of one led by someone else
+- say in the rest of a song's details, as its structure does, that a change is to the song in the library, for the whole church (its
+  range, a variant's name and CCLI number, which is the default)
 - track prepared vs played (in the README as "Coming soon"; no design yet): a team often prepares more songs than it plays.
   A way to say which songs of a setlist were actually played, so that a song's history (Times Played, Recent Plays, "Last
   played") and planning go by that and not by what was prepared

@@ -50,6 +50,7 @@ export class StructureEditor extends LitElement {
     sections: { attribute: false },
     busy: { type: Boolean },
     bare: { type: Boolean },
+    saveLabel: { attribute: 'save-label' },
     _runs: { state: true },
   }
 
@@ -61,6 +62,8 @@ export class StructureEditor extends LitElement {
   declare busy: boolean
   /** With no Save or Cancel: whoever shows it goes by each change */
   declare bare: boolean
+  /** What the Save button says, where it is to say what it saves to */
+  declare saveLabel: string
   /** The structure as it is now */
   declare _runs: Run[]
 
@@ -70,6 +73,7 @@ export class StructureEditor extends LitElement {
     this.sections = []
     this.busy = false
     this.bare = false
+    this.saveLabel = ''
     this._runs = []
   }
 
@@ -242,7 +246,7 @@ export class StructureEditor extends LitElement {
         this.bare
           ? nothing
           : html`<div class="actions">
-        <button class="btn primary save" ?disabled=${this.busy || !runs.length} @click=${() => this.dispatchEvent(new StructureEditorSaveEvent(stepsOf(runs)))}>${t('structure-save')}</button>
+        <button class="btn primary save" ?disabled=${this.busy || !runs.length} @click=${() => this.dispatchEvent(new StructureEditorSaveEvent(stepsOf(runs)))}>${this.saveLabel || t('structure-save')}</button>
         <button class="btn cancel" @click=${() => this.dispatchEvent(new StructureEditorCancelEvent())}>${t('action-cancel')}</button>
       </div>`
       }

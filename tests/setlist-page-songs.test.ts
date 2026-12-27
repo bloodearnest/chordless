@@ -31,7 +31,7 @@ import {
   setCapoPreference,
 } from '../src/js/preferences.ts'
 import { loadSetlistLocalState } from '../src/js/setlist/local-state.ts'
-import { getSongUserPrefs, saveSongUserPrefs } from '../src/js/song-user-prefs.ts'
+import { getSongUserPrefs } from '../src/js/song-user-prefs.ts'
 import { songNotHere } from '../src/js/song-utils.ts'
 import { setSpaceReadOnly } from '../src/js/space.ts'
 import { sampleRecord } from './score-sample.ts'
@@ -132,29 +132,22 @@ describe('the setlist page: sections, key, tempo and capo', () => {
       expect(rig.page.sections.defaultHideModeFor(chordsOnly, 0, 0)).to.equal('lyrics')
     })
 
-    it('are the user’s own for a song, then the setlist’s own over those', async () => {
+    it('are the setlist’s own over the user’s defaults, and never what was once saved for the song in the library', async () => {
       await rig.open()
-      const spaceId = rig.db.spaceId
-      saveSongUserPrefs(rig.page.songs[0].songId, spaceId, {
-        sectionDefaults: { '0': { hideMode: 'chords', isCollapsed: true, isHidden: false } },
-      })
-      expect(rig.page.sections.resolve(0, 0)).to.deep.equal({
-        hideMode: 'chords',
-        isCollapsed: true,
-        isHidden: false,
-      })
-      rig.page.sections.states = {
-        0: { 0: { hideMode: 'hide', isCollapsed: false, isHidden: true } },
-      }
-      expect(rig.page.sections.resolve(0, 0)).to.deep.equal({
-        hideMode: 'hide',
-        isCollapsed: false,
-        isHidden: true,
-      })
-      expect(rig.page.sections.userDefaults(0, 5)).to.equal(null)
-      expect(rig.page.sections.userDefaults(99, 0)).to.equal(null)
-      rig.page.songs[1].songId = ''
-      expect(rig.page.sections.userDefaults(1, 0)).to.equal(null)
+      localStorage.setItem(
+        `song-prefs-${rig.db.spaceId}`,
+        JSON.stringify({
+          [rig.page.songs[0].songId]: {
+            sectionDefaults: { 0: { hideMode: 'lyrics', isCollapsed: true, isHidden: true } },
+          },
+        })
+      )
+      const { hideMode, ...rest } = rig.page.sections.resolve(0, 0)
+      expect(rest).to.deep.equal({ isCollapsed: false, isHidden: false })
+      expect(hideMode).to.not.equal('lyrics')
+      const hidden = { hideMode: 'hide', isCollapsed: false, isHidden: true } as const
+      rig.page.sections.states = { 0: { 0: hidden } }
+      expect(rig.page.sections.resolve(0, 0)).to.deep.equal(hidden)
     })
 
     it('stay with their sections in a chart made from a lead sheet, by the sheet’s order and not the chart’s', async () => {
@@ -165,20 +158,10 @@ describe('the setlist page: sections, key, tempo and capo', () => {
       parsed.sections.forEach((each, at) => {
         each.place = 1 - at
       })
-      const chords = { hideMode: 'chords', isCollapsed: false, isHidden: false } as const
-      saveSongUserPrefs(must(song).songId, rig.db.spaceId, { sectionDefaults: { '0': chords } })
-      expect(rig.page.sections.userDefaults(0, 1)).to.deep.equal(chords)
-      expect(rig.page.sections.userDefaults(0, 0)).to.equal(null)
       await rig.page.sections.setHideMode(0, 0, 'show-none')
       expect(Object.keys(rig.page.sections.states[0])).to.deep.equal(['1'])
       expect(rig.page.sections.resolve(0, 0).isHidden).to.equal(true)
       expect(rig.page.sections.resolve(0, 1).isHidden).to.equal(false)
-    })
-
-    it('are not the user’s when what they saved cannot be read', async () => {
-      await rig.open()
-      localStorage.setItem(`song-prefs-${rig.db.spaceId}`, '{not json')
-      expect(rig.page.sections.userDefaults(0, 0)).to.equal(null)
     })
 
     it('are the setlist’s own once one is set, and kept for the others to see', async () => {

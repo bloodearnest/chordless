@@ -1,15 +1,7 @@
 import type { LoadedSong, SetlistEntry } from './data-types.ts'
 import type { ChordlessDB } from './db.ts'
-import { LibrarySong } from './models/library-song.ts'
 import { SetlistSong } from './models/setlist-song.ts'
 import type { RuntimeSong } from './setlist/runtime-songs.ts'
-
-/**
- * Factory for creating SongModel instances from runtime song data
- *
- * This provides a bridge between the current runtime song objects
- * and the new SongModel abstraction for persistence.
- */
 
 /** What a song with its own edits stands in for its canonical song: the edited chart */
 function editedSongStandIn(runtimeSong: RuntimeSong, setlistEntry: SetlistEntry): LoadedSong {
@@ -50,19 +42,4 @@ export function createSetlistSongModel(
     spaceId,
     runtimeSong.songIndex
   )
-}
-
-/**
- * Create a LibrarySong model for a song in library view
- *
- * @param fullSong - Full song object with parsed content
- * @param db - Database instance
- * @param spaceId - Space ID
- */
-export function createLibrarySongModel(
-  fullSong: LoadedSong,
-  db: ChordlessDB,
-  spaceId: string
-): LibrarySong {
-  return new LibrarySong(fullSong, db, spaceId)
 }

@@ -1,7 +1,9 @@
 /**
- * How a person has each section of a song in the library: shown in full, as its words or its chords, hidden or collapsed, in any
- * order, with the key changed and edit mode left in between. It is theirs for the song, so what must hold is that a song opened
- * again has every section as it was left, whatever it was before that: a section put back to how it starts is a choice like any other.
+ * Looking through songs in the library, to choose them for a setlist: another key, sections shown another way, edit mode on and off, in any
+ * order. All of it is only tried (docs/PERSONAL_LAYER.md), so what must hold, whatever is done:
+ * - it stays as it was set for as long as the song is open;
+ * - nothing kept on the device is changed by it: not the song, not what is waiting to be sent, not the person's choices;
+ * - the song opened again is as it was the first time.
  *
  * Seeded; `?runs=` and `?seed=` on the test page look further (docs/TESTING.md, "Property tests").
  */
@@ -12,10 +14,8 @@ import { KeyChangeEvent, type KeySelector } from '../src/components/key-selector
 import { SectionActionEvent, type SongSection } from '../src/components/song-section.ts'
 import { openDefaultSpace } from '../src/js/all-spaces.ts'
 import type { ChordlessDB } from '../src/js/db.ts'
-import { createLibrarySongModel } from '../src/js/song-model-factory.ts'
-import { clearSongUserPrefs } from '../src/js/song-user-prefs.ts'
-import { getSongWithContent } from '../src/js/song-utils.ts'
 import { afterPaint } from '../src/js/telemetry/frames.ts'
+import { requestResult } from '../src/js/utils/idb.ts'
 import '../src/js/views/library-view.ts'
 import type { LibraryView } from '../src/js/views/library-view.ts'
 import { makeSong } from './builders.ts'
@@ -42,7 +42,8 @@ const CHART = `{title: Sections}
 type Action =
   | { do: 'section'; at: number; action: string }
   | { do: 'key'; key: string }
-  | { do: 'leave' }
+  | { do: 'edit' }
+  | { do: 'reset' }
 
 const actionArb: fc.Arbitrary<Action> = fc.oneof(
   {
@@ -54,10 +55,11 @@ const actionArb: fc.Arbitrary<Action> = fc.oneof(
     }),
   },
   { weight: 1, arbitrary: fc.record({ do: fc.constant('key' as const), key: fc.constantFrom('G', 'A') }) }, // biome-ignore format: one line
-  { weight: 2, arbitrary: fc.record({ do: fc.constant('leave' as const) }) }
+  { weight: 2, arbitrary: fc.record({ do: fc.constant('edit' as const) }) },
+  { weight: 1, arbitrary: fc.record({ do: fc.constant('reset' as const) }) }
 )
 
-describe('the sections of a song in the library, as a person has them', () => {
+describe('a song looked at in the library', () => {
   suppressConsoleLogs()
   let db: ChordlessDB
   let song: { uuid: string; id: string }
@@ -89,10 +91,7 @@ describe('the sections of a song in the library, as a person has them', () => {
     outlet = document.createElement('div')
     document.body.append(outlet)
   })
-  afterEach(() => {
-    outlet.remove()
-    clearSongUserPrefs(song.id, db.spaceId)
-  })
+  afterEach(() => outlet.remove())
 
   const sections = () => [
     ...(view
@@ -116,63 +115,56 @@ describe('the sections of a song in the library, as a person has them', () => {
     await waitUntil(() => sections().length === 3, 'the song to be shown', { interval: 5 })
   }
 
-  /** Leave edit mode, and wait for what it saves to be what is on the page */
-  async function leave(trail: string) {
-    const left = states()
-    toggleEditMode()
-    const saved = () => {
-      const model = createLibrarySongModel(content, db, db.spaceId)
-      return left.map((_, index) => model.getSectionState(index))
-    }
-    const content = await getSongWithContent(song.uuid, db)
-    const until = Date.now() + 1000
-    while (JSON.stringify(saved()) !== JSON.stringify(left) && Date.now() < until)
-      await new Promise(resolve => setTimeout(resolve, 5))
-    expect(saved(), `${trail}: what was saved`).to.deep.equal(left)
-    return left
+  /** Everything the device keeps that this could have touched: the library's stores, and local storage */
+  async function kept() {
+    const names = ['songs', 'song_index', 'chordpro', 'space_outbox']
+    const stores = must(db.db).transaction(names, 'readonly')
+    const records = await Promise.all(
+      names.map(name => requestResult(stores.objectStore(name).getAll()))
+    )
+    return JSON.stringify([records, Object.entries(localStorage).sort()])
   }
 
-  it('are as they were left when the song is opened again', async function () {
+  it('is as it was set while it is open, changes nothing kept, and opens again as it did', async function () {
     this.timeout(120000)
+    await open()
+    const opened = states()
     await fc.assert(
       fc.asyncProperty(fc.array(actionArb, { minLength: 1, maxLength: 8 }), async actions => {
-        clearSongUserPrefs(song.id, db.spaceId)
-        await db.updateSong(song.uuid, stored => {
-          stored.key = 'G'
-        })
+        const before = await kept()
         await open()
-        toggleEditMode()
+        expect(states(), 'opened').to.deep.equal(opened)
+        let key = 'G'
         const trail: string[] = []
         for (const action of actions) {
           trail.push(JSON.stringify(action))
-          if (action.do === 'section')
+          let wanted = states()
+          if (action.do === 'section') {
             must(sections()[action.at]).dispatchEvent(
               new SectionActionEvent(0, action.at, action.action)
             )
-          else if (action.do === 'key') {
-            const was = states()
+            // (what each action does is the library view's own tests': here, that it is not undone)
+            wanted = states()
+          } else if (action.do === 'key') {
+            key = action.key
             must(view.querySelector<KeySelector>('#library-key-selector')).dispatchEvent(
-              new KeyChangeEvent(action.key)
+              new KeyChangeEvent(key)
             )
-            await waitUntil(
-              () => drawnIn() === action.key && JSON.stringify(states()) === JSON.stringify(was),
-              'the song in its new key, with its sections as they were',
-              { interval: 5 }
-            )
-            // (a person taps no sooner than what they tap has been painted)
-            await afterPaint()
-          } else {
-            await leave(trail.join(' → '))
-            toggleEditMode()
-          }
+          } else if (action.do === 'reset') {
+            key = 'G'
+            wanted = opened
+            must(view.querySelector<HTMLElement>('#library-reset-button')).click()
+          } else toggleEditMode()
+          // (a person taps no sooner than what they tap has been painted)
+          await afterPaint()
+          await waitUntil(
+            () => drawnIn() === key && JSON.stringify(states()) === JSON.stringify(wanted),
+            `${trail.join(' → ')}: the song in ${key}, its sections as they were set`,
+            { interval: 5 }
+          )
         }
-        const left = await leave(trail.join(' → '))
-        await open()
-        await waitUntil(
-          () => JSON.stringify(states()) === JSON.stringify(left),
-          `${trail.join(' → ')}: the sections as they were left`,
-          { interval: 5 }
-        )
+        view.remove()
+        expect(await kept(), `${trail.join(' → ')}: what is kept`).to.equal(before)
       }),
       params
     )

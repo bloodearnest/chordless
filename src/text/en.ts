@@ -69,8 +69,6 @@ toast-setlist-create-failed = Couldn't create the setlist.
 ## Songs
 
 toast-range-save-failed = Couldn't save the melody range.
-# A song's key, and how its sections are shown, are saved when edit mode is left in the library.
-toast-library-song-save-failed = Couldn't save the song's key and sections.
 # A song waiting to be imported could not be saved on this device. { $title } is the song.
 toast-import-save-failed = Couldn't save { $title }.
 # Some of the songs waiting to be imported could not be saved. Those that were are off the list.
@@ -380,7 +378,7 @@ help-song-edit-mode-annotations-an-annotation-for-the-whole-song-text = Use Anno
 ### The song library
 
 help-library-title = Song Library
-help-library-intro-1 = Every song you can put in a setlist lives here. Search for one, tap it to read it, and use edit mode to set it up the way you like it.
+help-library-intro-1 = Every song you can put in a setlist lives here. Search for one, tap it to read it, and use edit mode to try it another way.
 help-library-finding-a-song-heading = Finding a song
 help-library-finding-a-song-search-label = Search
 help-library-finding-a-song-search-text = Type part of a title, an artist or some of the lyrics. The search is kept in the address, so a link to it works too.
@@ -396,7 +394,7 @@ help-library-getting-around-menu-text = Your setlists, [preferences](/preference
 help-library-getting-around-information-label = Information
 help-library-getting-around-information-text = More about the song, such as who wrote it.
 help-library-edit-mode-heading = Edit mode
-help-library-edit-mode-intro = The pencil turns edit mode on, so you can set a song up. What you choose is saved with the song when you turn it off. Turn it on, and you can change the song’s key, and set what each section of it shows.
+help-library-edit-mode-intro = The pencil turns edit mode on, so you can try a song in another key, and choose what each section of it shows. Nothing you try here is saved: the song is as it was the next time you open it.
 help-library-edit-mode-edit-label = Edit
 help-library-edit-mode-edit-text = Turns edit mode on and off.
 help-library-edit-mode-the-key-heading = Edit mode: the key
@@ -416,7 +414,6 @@ confirm-song-reset-heading = Reset Song?
 confirm-song-reset-button = Reset
 
 # In the library, which has no capo.
-confirm-song-reset-message-library = This will reset the key and all section states back to defaults. This cannot be undone.
 
 confirm-song-reset-message-setlist = This will reset the key, capo, and all section states back to defaults. This cannot be undone.
 
@@ -2226,6 +2223,12 @@ version-choose-manage = Manage this song in the library
 
 structures-heading = Structure
 structures-intro = The order the song's sections are sung in. A leader who sets the structure of this song in a setlist starts from the default.
+# Over the structures in the library, for whoever may change them: this is no trying out. { $church } is the church's name.
+structures-library-church = What you change here changes the song in the library, for everyone in { $church }. A setlist that has its own structure for the song keeps it.
+# The same, in a person's own library.
+structures-library-own = What you change here changes the song in your library. A setlist that has its own structure for the song keeps it.
+# After a structure was saved, removed or made the default in the library: with an Undo button beside it.
+structure-changed = Changed in the library.
 # Where each structure came from, as its heading. The chart's is only offered where there is none from a lead sheet: an order Chordless works out.
 structure-name-sheet = SongSelect lead sheet
 structure-name-chart = Suggested from the chart
@@ -2259,6 +2262,8 @@ structure-more = Sing { $section } one more time
 structure-add = Add a section
 structure-add-choose = Choose a section
 structure-save = Save
+# The same button where a song's structure is changed in the library, for every setlist that has none of its own.
+structure-save-library = Save to library
 structure-needs-a-section = A structure needs at least one section.
 
 ## The bar under a song's header, in edit mode: the leader's (the song's structure) on the left, each person's own on the right

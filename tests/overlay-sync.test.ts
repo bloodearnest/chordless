@@ -102,6 +102,26 @@ describe('syncing what a person keeps for themselves', () => {
     expect(server.calls).to.deep.equal(['GET /api/account/overlays', 'PUT /api/account/overlays'])
   })
 
+  it('drops how a song’s sections were shown, once saved from the library, from the device and the account', async () => {
+    const server = new Server()
+    const sectionDefaults = { 0: { hideMode: 'hide', isCollapsed: false, isHidden: true } }
+    server.body = {
+      settings: {},
+      setlists: {},
+      songs: { 'uuid-song': { sectionDefaults, padSetId: 'SET1' } },
+    } as typeof server.body
+    const one = await device(server)
+    const key = `song-prefs-${one.db.spaceId}`
+    one.storage.setItem(
+      key,
+      JSON.stringify({ 'title-song': { sectionDefaults, padSetId: 'SET1' } })
+    )
+    await one.sync()
+    one.storage.setItem('pitch', 'Bb')
+    await one.sync()
+    expect(server.body.songs).to.deep.equal({ 'uuid-song': { padSetId: 'SET1' } })
+  })
+
   it('sends nothing again when nothing changed, and only what did when something has', async () => {
     const server = new Server()
     const one = await device(server)

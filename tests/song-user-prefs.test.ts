@@ -4,7 +4,6 @@ import {
   clearSongUserPrefs,
   getAllSongUserPrefs,
   getSongUserPrefs,
-  saveSongUserPrefs,
   setSongUserPref,
 } from '../src/js/song-user-prefs.ts'
 import { suppressConsoleLogs } from './test-helpers.ts'
@@ -20,31 +19,33 @@ describe('song user preferences for the media player', () => {
   beforeEach(() => localStorage.removeItem(`song-prefs-${space}`))
   afterEach(() => localStorage.removeItem(`song-prefs-${space}`))
 
-  it('keeps the double click and the pad set beside the sections', () => {
-    saveSongUserPrefs(song, space, { sectionDefaults: {} })
+  it('keeps the double click beside the pad set', () => {
     setSongUserPref(song, space, 'doubleClick', true)
     setSongUserPref(song, space, 'padSetId', 'drive-warm')
     expect(getSongUserPrefs(song, space)).to.deep.equal({
-      sectionDefaults: {},
       doubleClick: true,
       padSetId: 'drive-warm',
     })
   })
 
-  describe('a capo kept for the song before (a capo is the setlist’s now)', () => {
+  describe('what was kept for a song before: a capo (the setlist’s now), and how its sections are shown', () => {
+    const sectionDefaults = { 0: { hideMode: 'hide', isCollapsed: false, isHidden: true } }
     const keep = (prefs: object) =>
       localStorage.setItem(`song-prefs-${space}`, JSON.stringify(prefs))
 
     it('is not read, and a song with nothing else has no preferences', () => {
-      keep({ [song]: { capo: 4, doubleClick: true }, 'ccli-2': { capo: 2 } })
+      keep({
+        [song]: { capo: 4, sectionDefaults, doubleClick: true },
+        'ccli-2': { sectionDefaults },
+      })
       expect(getSongUserPrefs(song, space)).to.deep.equal({ doubleClick: true })
       expect(getSongUserPrefs('ccli-2', space)).to.equal(null)
       expect(getAllSongUserPrefs(space)).to.deep.equal({ [song]: { doubleClick: true } })
     })
 
     it('goes when the song’s preferences are next saved or set', () => {
-      keep({ [song]: { capo: 4 }, 'ccli-2': { capo: 2, padSetId: 'x' } })
-      saveSongUserPrefs(song, space, { doubleClick: false })
+      keep({ [song]: { capo: 4, sectionDefaults }, 'ccli-2': { sectionDefaults, padSetId: 'x' } })
+      setSongUserPref(song, space, 'doubleClick', false)
       setSongUserPref('ccli-2', space, 'doubleClick', true)
       expect(JSON.parse(localStorage.getItem(`song-prefs-${space}`) ?? '')).to.deep.equal({
         [song]: { doubleClick: false },
@@ -59,7 +60,8 @@ describe('song user preferences for the media player', () => {
   })
 
   it('clears one choice without touching the others', () => {
-    saveSongUserPrefs(song, space, { padSetId: 'x', doubleClick: true })
+    setSongUserPref(song, space, 'padSetId', 'x')
+    setSongUserPref(song, space, 'doubleClick', true)
     setSongUserPref(song, space, 'doubleClick', undefined)
     expect(getSongUserPrefs(song, space)).to.deep.equal({ padSetId: 'x' })
   })
@@ -68,6 +70,12 @@ describe('song user preferences for the media player', () => {
     setSongUserPref(song, space, 'padSetId', 'drive-warm')
     setSongUserPref(song, space, 'padSetId', undefined)
     expect(getSongUserPrefs(song, space)).to.equal(null)
+  })
+
+  it('has nothing to clear where nothing was ever chosen', () => {
+    setSongUserPref(song, space, 'padSetId', undefined)
+    expect(getSongUserPrefs(song, space)).to.equal(null)
+    expect(getAllSongUserPrefs(space)).to.deep.equal({})
   })
 
   it('is per song', () => {
@@ -79,9 +87,8 @@ describe('song user preferences for the media player', () => {
     it('reads, writes and clears nothing', () => {
       expect(getSongUserPrefs('', space)).to.equal(null)
       expect(getSongUserPrefs(song, '')).to.equal(null)
-      saveSongUserPrefs('', space, { doubleClick: true })
-      saveSongUserPrefs(song, '', { doubleClick: true })
       setSongUserPref('', space, 'doubleClick', true)
+      setSongUserPref(song, '', 'doubleClick', true)
       clearSongUserPrefs('', space)
       expect(getAllSongUserPrefs('')).to.deep.equal({})
       clearAllSongUserPrefs('')
@@ -91,8 +98,8 @@ describe('song user preferences for the media player', () => {
 
   describe('all of a space', () => {
     it('lists every song, and clears them all', () => {
-      saveSongUserPrefs('a', space, { padSetId: '1' })
-      saveSongUserPrefs('b', space, { padSetId: '2' })
+      setSongUserPref('a', space, 'padSetId', '1')
+      setSongUserPref('b', space, 'padSetId', '2')
       expect(getAllSongUserPrefs(space)).to.deep.equal({
         a: { padSetId: '1' },
         b: { padSetId: '2' },
@@ -112,8 +119,7 @@ describe('song user preferences for the media player', () => {
       expect(getAllSongUserPrefs(space)).to.deep.equal({})
     })
 
-    it('leaves it alone rather than lose it, when saving, setting or clearing', () => {
-      saveSongUserPrefs(song, space, { doubleClick: true })
+    it('leaves it alone rather than lose it, when setting or clearing', () => {
       setSongUserPref(song, space, 'padSetId', 'x')
       clearSongUserPrefs(song, space)
       expect(localStorage.getItem(`song-prefs-${space}`)).to.equal('{not json')

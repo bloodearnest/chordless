@@ -1,12 +1,11 @@
 /**
- * The library view with a song open: what its sections do, changing the key, and what edit mode
- * saves and the reset puts back. (The list, searching, and the view leaving nothing behind are in
+ * The library view with a song open: what its sections do, changing the key, that none of it is saved, and what
+ * the reset puts back. (The list, searching, and the view leaving nothing behind are in
  * song-filter.test.ts, view-teardown.test.ts and the Playwright tests.)
  */
 
 import { expect } from '@open-wc/testing'
 import type { AppHeader } from '../src/components/app-header.ts'
-import type { AppModal } from '../src/components/app-modal.ts'
 import { KeyChangeEvent, type KeySelector } from '../src/components/key-selector.ts'
 import type { ScoreView } from '../src/components/score-view.ts'
 import { type SongInfoDialog, SongRangeChangedEvent } from '../src/components/song-info-dialog.ts'
@@ -25,7 +24,7 @@ import '../src/js/views/library-view.ts'
 import type { LibraryView } from '../src/js/views/library-view.ts'
 import { makeSong } from './builders.ts'
 import { must } from './must.ts'
-import { clearToasts, nothingFor, settle, suppressConsoleLogs, waitUntil } from './test-helpers.ts'
+import { nothingFor, suppressConsoleLogs, waitUntil } from './test-helpers.ts'
 
 const { describe, it, before, beforeEach, afterEach } = window
 
@@ -65,6 +64,10 @@ describe('the library view, with a song open', function () {
   const section = (index: number) => must(sections()[index])
   const control = <T extends HTMLElement>(id: string) => must(view.querySelector<T>(`#${id}`))
   const prefs = () => getSongUserPrefs(song.id, db.spaceId)
+  /** The key the open song is drawn in */
+  const keyShown = () =>
+    view.querySelector<HTMLElement & { parsed: { metadata: { key: string } } }>('song-display')
+      ?.parsed.metadata.key
 
   /**
    * Wait for something the view does a step after the last thing awaited. The timeout is only how long
@@ -538,15 +541,6 @@ describe('the library view, with a song open', function () {
         ['hide', true],
       ])
     })
-
-    it('does not change the song in the library until edit mode is left', async () => {
-      await open()
-
-      control<KeySelector>('library-key-selector').dispatchEvent(new KeyChangeEvent('A'))
-      await until(() => keyOf() === 'A', 'the song to be shown in A')
-
-      expect(must(await db.getSong(song.uuid)).key).to.equal('G')
-    })
   })
 
   describe('edit mode', () => {
@@ -560,141 +554,45 @@ describe('the library view, with a song open', function () {
       expect(document.body.classList.contains('edit-mode')).to.equal(false)
     })
 
-    it('saves the key and the sections the user set when it is left', async () => {
+    it('leaves the key and the sections as they were set when it is left, and saves neither', async () => {
       await open()
+      const before = JSON.stringify(await db.getSong(song.uuid))
       toggleEditMode()
       section(1).dispatchEvent(new SectionActionEvent(0, 1, 'show-lyrics'))
       section(2).dispatchEvent(new SectionActionEvent(0, 2, 'show-none'))
       control<KeySelector>('library-key-selector').dispatchEvent(new KeyChangeEvent('A'))
-      await until(
-        () =>
-          view.querySelector<HTMLElement & { parsed: { metadata: { key: string } } }>(
-            'song-display'
-          )?.parsed.metadata.key === 'A',
-        'the song in A'
-      )
-      // (the song is drawn again in A, and its sections are put back as they were set)
-      await until(() => sections()[2]?.isHidden, 'the sections as they were set')
+      await until(() => keyShown() === 'A' && sections()[2]?.isHidden, 'the song in A')
 
       toggleEditMode()
-      await until(() => prefs()?.sectionDefaults, 'the sections to be saved')
-      await until(async () => (await db.getSong(song.uuid))?.key === 'A', 'the key to be saved')
-
-      expect(prefs()?.sectionDefaults).to.deep.equal({
-        1: { hideMode: 'chords', isCollapsed: false, isHidden: false },
-        2: { hideMode: 'hide', isCollapsed: false, isHidden: true },
-      })
-    })
-
-    it('keeps a section that was hidden, and is shown again', async () => {
-      const act = (action: string) => section(1).dispatchEvent(new SectionActionEvent(0, 1, action))
-      await open()
-      toggleEditMode()
-      act('show-none')
-      toggleEditMode()
-      await until(() => prefs()?.sectionDefaults?.['1']?.isHidden, 'the section to be hidden')
-      toggleEditMode()
-      act('show-all')
-      toggleEditMode()
-      await until(
-        () => prefs()?.sectionDefaults?.['1']?.isHidden === false,
-        'the section to be shown again'
-      )
-    })
-
-    it('shows the sections it saved the next time the song is opened', async () => {
-      await open()
-      toggleEditMode()
-      section(1).dispatchEvent(new SectionActionEvent(0, 1, 'show-lyrics'))
-      toggleEditMode()
-      await until(() => prefs()?.sectionDefaults, 'the sections to be saved')
-      view.remove()
-
-      await open()
-
-      // (the sections are drawn, and then the ones it saved are put back: the page is waited for to say so,
-      // as it is the saved state this test is about, not how soon it is applied)
-      await until(() => section(1)?.hideMode === 'chords', 'the saved sections to be shown')
-      expect(section(0).hideMode).to.equal('none')
-      expect(section(1).hideMode).to.equal('chords')
+      await nothingFor()
+      expect([keyShown(), section(1).hideMode, section(2).isHidden]).to.deep.equal([
+        'A',
+        'chords',
+        true,
+      ])
+      expect(JSON.stringify(await db.getSong(song.uuid))).to.equal(before)
+      expect(prefs()).to.equal(null)
     })
   })
 
   describe('reset', () => {
-    async function answer(confirm: boolean) {
-      const modal = control<AppModal>('library-reset-confirm-modal')
-      await until(() => modal.open, 'the question to be asked')
-      await modal.updateComplete
-      const button = modal.shadowRoot?.querySelector<HTMLElement>(
-        confirm ? '.modal-btn-confirm' : '.modal-btn-cancel'
-      )
-      must(button).click()
-    }
-
-    it('puts the key back to the one the song came in, after asking', async () => {
+    it('puts the key and the sections back to how the song opened, with nothing to ask', async () => {
       await open()
       toggleEditMode()
+      section(1).dispatchEvent(new SectionActionEvent(0, 1, 'show-lyrics'))
       control<KeySelector>('library-key-selector').dispatchEvent(new KeyChangeEvent('A'))
-      await until(
-        () =>
-          view.querySelector<HTMLElement & { parsed: { metadata: { key: string } } }>(
-            'song-display'
-          )?.parsed.metadata.key === 'A',
-        'the song to be shown in A'
-      )
+      await until(() => keyShown() === 'A' && sections()[1]?.hideMode === 'chords', 'the song in A')
 
       control('library-reset-button').click()
-      await answer(true)
 
-      await until(
-        () =>
-          view.querySelector<HTMLElement & { parsed: { metadata: { key: string } } }>(
-            'song-display'
-          )?.parsed.metadata.key === 'G',
-        'the song to be shown in G again'
-      )
+      await until(() => keyShown() === 'G', 'the song to be shown in G again')
+      await until(() => sections()[1]?.hideMode === 'none', 'the section to be shown as it starts')
       // (the selector is drawn from its own update: waiting for the song does not wait for it)
       await until(
         () => control<KeySelector>('library-key-selector').value === 'G',
         'the key selector to show G again'
       )
-    })
-
-    it('puts the sections back to how they start, in the page and as saved', async () => {
-      await open()
-      toggleEditMode()
-      section(1).dispatchEvent(new SectionActionEvent(0, 1, 'show-lyrics'))
-      toggleEditMode()
-      await until(() => prefs()?.sectionDefaults, 'the sections to be saved')
-      toggleEditMode()
-
-      control('library-reset-button').click()
-      await answer(true)
-
-      await until(() => sections()[1]?.hideMode === 'none', 'the section to be shown as it starts')
-      await until(() => prefs()?.sectionDefaults === undefined, 'the saved sections to go')
-    })
-
-    it('changes nothing when it is not confirmed', async () => {
-      await open()
-      toggleEditMode()
-      control<KeySelector>('library-key-selector').dispatchEvent(new KeyChangeEvent('A'))
-      await until(
-        () =>
-          view.querySelector<HTMLElement & { parsed: { metadata: { key: string } } }>(
-            'song-display'
-          )?.parsed.metadata.key === 'A',
-        'the song to be shown in A'
-      )
-
-      control('library-reset-button').click()
-      await answer(false)
-      await nothingFor()
-
-      expect(
-        view.querySelector<HTMLElement & { parsed: { metadata: { key: string } } }>('song-display')
-          ?.parsed.metadata.key
-      ).to.equal('A')
+      expect(section(1).editMode, 'still in edit mode').to.equal(true)
     })
   })
 
@@ -781,105 +679,50 @@ describe('the library view, with a song open', function () {
       expect(selector.value).to.equal('G')
     })
 
-    it('has nothing to save when edit mode is left with no song open', async () => {
+    it('turns edit mode on and off with no song open, when there is none to reset', async () => {
       view = document.createElement('library-view')
       view.route = { name: 'songs' }
       outlet.append(view)
       await view.updateComplete
       toggleEditMode()
+      control('library-reset-button').click()
+      await nothingFor()
+      expect(view.querySelector('song-display')).to.equal(null)
       toggleEditMode()
       expect(document.body.classList.contains('edit-mode')).to.equal(false)
-    })
-
-    it('goes on when what it saves cannot be: the edit is left', async () => {
-      await open()
-      toggleEditMode()
-      control<KeySelector>('library-key-selector').dispatchEvent(new KeyChangeEvent('A'))
-      await until(
-        () =>
-          view.querySelector<HTMLElement & { parsed: { metadata: { key: string } } }>(
-            'song-display'
-          )?.parsed.metadata.key === 'A',
-        'the song in A'
-      )
-      const real = db.constructor.prototype.updateSong
-      let tried = false
-      db.constructor.prototype.updateSong = async () => {
-        tried = true
-        throw new Error('disk full')
-      }
-      try {
-        toggleEditMode()
-        await until(() => tried, 'the song to be saved')
-        await settle()
-      } finally {
-        db.constructor.prototype.updateSong = real
-      }
-      expect(document.body.classList.contains('edit-mode')).to.equal(false)
-      // (and the person is told)
-      await until(
-        () =>
-          document
-            .querySelector('app-toast')
-            ?.shadowRoot?.textContent?.includes("Couldn't save the song's key and sections."),
-        'the message that it was not saved'
-      )
-      clearToasts()
     })
 
     it('shows and resets a song with no key', async () => {
       await open(keyless.uuid)
       toggleEditMode()
+      const drawn = section(0)
       control('library-reset-button').click()
-      const modal = control<AppModal>('library-reset-confirm-modal')
-      await until(() => modal.open, 'the question to be asked')
-      await modal.updateComplete
-      must(modal.shadowRoot?.querySelector<HTMLElement>('.modal-btn-confirm')).click()
-      await until(() => !modal.open, 'the question to be answered')
-      await until(() => sections().length === 3, 'the song to be shown again')
-      expect(sections()).to.have.length(3)
+      await until(() => sections().length === 3 && sections()[0] !== drawn, 'the song drawn again')
+      expect(keyShown()).to.equal(undefined)
     })
 
-    it('takes the chart’s key as the original when the song has none recorded', async () => {
+    it('goes back to the chart’s key when the song has none recorded', async () => {
       await open(unrecorded.uuid)
-      expect(control<KeySelector>('library-key-selector').originalKey).to.equal('D')
+      const selector = control<KeySelector>('library-key-selector')
+      expect(selector.originalKey).to.equal('D')
       toggleEditMode()
+      selector.dispatchEvent(new KeyChangeEvent('A'))
+      await until(() => selector.value === 'A', 'the song in A')
       control('library-reset-button').click()
-      const modal = control<AppModal>('library-reset-confirm-modal')
-      await until(() => modal.open, 'the question to be asked')
-      await modal.updateComplete
-      must(modal.shadowRoot?.querySelector<HTMLElement>('.modal-btn-confirm')).click()
-      await until(
-        () => control<KeySelector>('library-key-selector').value === 'D',
-        'the key to be the original'
-      )
+      await until(() => selector.value === 'D', 'the key to be the original')
     })
 
-    it('does nothing when the song is closed while the reset is being asked', async () => {
+    it('leaves the key picker alone when the song is closed while it is being reset', async () => {
       await open()
       toggleEditMode()
-      control<KeySelector>('library-key-selector').dispatchEvent(new KeyChangeEvent('A'))
-      await until(
-        () =>
-          view.querySelector<HTMLElement & { parsed: { metadata: { key: string } } }>(
-            'song-display'
-          )?.parsed.metadata.key === 'A',
-        'the song in A'
-      )
-      // (the key picker follows once the song is drawn: closing the song first leaves it as it was)
-      await until(
-        () => control<KeySelector>('library-key-selector').value === 'A',
-        'the key selector to show A'
-      )
+      const selector = control<KeySelector>('library-key-selector')
+      selector.dispatchEvent(new KeyChangeEvent('A'))
+      await until(() => selector.value === 'A', 'the song in A')
       control('library-reset-button').click()
-      const modal = control<AppModal>('library-reset-confirm-modal')
-      await until(() => modal.open, 'the question to be asked')
       view.route = { name: 'songs' }
       await until(() => !document.body.classList.contains('edit-mode'), 'the song to be closed')
-      await modal.updateComplete
-      must(modal.shadowRoot?.querySelector<HTMLElement>('.modal-btn-confirm')).click()
       await nothingFor()
-      expect(control<KeySelector>('library-key-selector').value).to.equal('A')
+      expect(selector.value).to.equal('A')
     })
   })
 })

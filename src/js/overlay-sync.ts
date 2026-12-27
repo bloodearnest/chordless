@@ -24,7 +24,7 @@ import type { SetlistEntry } from './data-types.ts'
 import type { ChordlessDB } from './db.ts'
 import { PERSONAL_PREFERENCE_KEYS } from './personal-preference-keys.ts'
 import { SetlistStateTakenEvent } from './setlist/local-state.ts'
-import { withoutCapo } from './song-user-prefs.ts'
+import { withoutRetired } from './song-user-prefs.ts'
 import { sha256Hex } from './utils/bytes.ts'
 import { callWorker, TeamError, type WorkerConnection } from './worker-call.ts'
 
@@ -141,8 +141,8 @@ async function collect({
     const uuids = songUuids(await db.getAllSongs())
     for (const [songId, kept] of Object.entries(prefs)) {
       const uuid = uuids.get(songId)
-      // (not a capo kept for the song before: a capo is the setlist's, song-user-prefs.ts)
-      const body = isRecord(kept) ? withoutCapo(kept) : {}
+      // (not what is no longer kept for a song: song-user-prefs.ts)
+      const body = isRecord(kept) ? withoutRetired(kept) : {}
       if (uuid && Object.keys(body).length > 0) await add(`song:${uuid}`, body)
     }
   }
@@ -205,12 +205,12 @@ async function take(
 }
 
 /**
- * The document without a capo kept for a song by a build from before a capo was the setlist's alone
- * (song-user-prefs.ts): a song with nothing else is one with nothing kept (`{}`)
+ * The document without what an older build kept for a song and this one does not (a capo, how its sections are shown:
+ * song-user-prefs.ts): a song with nothing else is one with nothing kept (`{}`)
  */
-function withoutSongCapos(document: Document): Document {
+function withoutRetiredPrefs(document: Document): Document {
   const songs: Document['songs'] = {}
-  for (const [id, body] of Object.entries(document.songs)) songs[id] = withoutCapo(body)
+  for (const [id, body] of Object.entries(document.songs)) songs[id] = withoutRetired(body)
   return { ...document, songs }
 }
 
@@ -290,7 +290,7 @@ export async function syncOverlays(input: OverlayInput): Promise<OverlaySyncRepo
     const remote = (await (
       await callWorker({ path: '/api/account/overlays' }, connection)
     ).json()) as Remote
-    const document = withoutSongCapos(structuredClone(remote.body))
+    const document = withoutRetiredPrefs(structuredClone(remote.body))
     // (a document with a song's capo in it is written again without)
     const cleaned = JSON.stringify(document) !== JSON.stringify(remote.body)
     const there = itemsOf(document)

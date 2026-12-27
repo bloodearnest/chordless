@@ -270,6 +270,52 @@ describe('song-structures', () => {
     expect(root(element).querySelector('.actions')).to.equal(null)
   })
 
+  it('says first that it changes the song in the library, and for whom, to those who may', async () => {
+    const note = (element: SongStructures) =>
+      root(element).querySelector('.library')?.textContent?.trim()
+    const mine = await show()
+    expect(note(mine)).to.contain('changes the song in your library.')
+    expect(await show(FORM, false).then(note), 'from a setlist').to.equal(undefined)
+    await click(mine, '[data-structure="chart"] .edit')
+    expect(find(mine, '.editor .save')?.textContent).to.equal('Save to library')
+
+    const team = { id: 't1', role: 'writer', churchId: 'c1', churchName: 'St Mark’s' } as const
+    await updateSpace(spaceId, { team })
+    expect(note(await show())).to.contain('for everyone in St Mark’s.')
+    // (a church whose name this device has not been told: the team’s)
+    await updateSpace(spaceId, { team: { ...team, churchName: undefined } })
+    expect(note(await show())).to.contain('for everyone in Structures ')
+  })
+
+  it('goes back to how it was, after each change, and is then as it was', async () => {
+    const edited = { ...FORM.structures, edited: { steps: ['c'] } }
+    const form = { ...FORM, structures: edited, default: { structure: 'edited', by: 'person' } }
+    for (const change of ['[data-structure="sheet"] .use', '[data-structure="edited"] .remove']) {
+      const element = await show(form)
+      const undo = () => find<HTMLButtonElement>(element, '.changed .undo')
+      expect(undo(), 'nothing to undo yet').to.equal(null)
+      await click(element, change)
+      await waitUntil(undo, 'the way back')
+      expect((await stored()).default).to.not.deep.equal(form.default)
+      expect(root(element).querySelector('.changed')?.textContent).to.contain(
+        'Changed in the library.'
+      )
+      must(undo()).click()
+      await waitUntil(() => !undo(), 'it to be undone')
+      expect(await stored()).to.deep.equal(form)
+    }
+  })
+
+  it('offers no way back once another song is shown', async () => {
+    const element = await show()
+    await click(element, '[data-structure="sheet"] .use')
+    await waitUntil(() => find(element, '.changed .undo'), 'the way back')
+    await db.saveSong(makeSong({ uuid: 'u2', id: 'ccli-2', title: 'Another', form: FORM as never }))
+    element.uuid = 'u2'
+    await element.updateComplete
+    expect(find(element, '.changed .undo')).to.equal(null)
+  })
+
   it('says so when the structure could not be saved, and offers to try again', async () => {
     const element = await show()
     const failing = db.updateSong.bind(db)
