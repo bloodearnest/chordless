@@ -2,7 +2,7 @@
 # End-of-session tidy-up (CLAUDE.md, "Branches and pull requests"): bring the primary checkout's
 # main up to date with origin, and find the worktrees and branches whose pull request has merged.
 #
-#   scripts/wrap-up.sh            report only, besides fetching and fast-forwarding main
+#   scripts/wrap-up.sh            report only, besides fetching and fast-forwarding main (around what is not committed there)
 #   scripts/wrap-up.sh --prune    also remove the merged ones that have nothing uncommitted
 #
 # Run it from anywhere in the repository, in the user's own shell: a session confined to its
@@ -24,9 +24,17 @@ echo "main in $primary:"
 current=$(git -C "$primary" branch --show-current)
 if [[ "$current" != "main" ]]; then
   echo "  not on main (on '${current:-a detached head}'): left alone"
-elif [[ -n "$(git -C "$primary" status --porcelain)" ]]; then
-  echo "  has uncommitted changes: left alone"
-elif git -C "$primary" merge --ff-only --quiet origin/main; then
+elif ! git -C "$primary" merge-base --is-ancestor HEAD origin/main; then
+  echo "  has commits origin/main lacks: left alone"
+# (what is not committed there is kept: put aside, and back on top. A new file that a pull would write over stops it)
+elif ! merged=$(git -C "$primary" merge --ff-only --autostash --quiet origin/main 2>&1); then
+  echo "  could not be brought up to date, and is as it was:"
+  echo "    ${merged//$'\n'/$'\n    '}"
+else
+  if [[ "$merged" == *conflict* ]]; then
+    echo "  what was not committed there clashes with what came in. It is safe in \`git stash list\`, to be put back by hand:"
+    echo "    ${merged//$'\n'/$'\n    '}"
+  fi
   echo "  up to date with origin/main ($(git -C "$primary" rev-parse --short HEAD))"
   # A pull that changes package-lock.json leaves node_modules behind, and a build then fails to resolve
   # the new package. npm writes node_modules/.package-lock.json when it installs: older than the lock is stale.
@@ -34,8 +42,6 @@ elif git -C "$primary" merge --ff-only --quiet origin/main; then
     echo "  node_modules is older than package-lock.json: npm ci"
     (cd "$primary" && npm ci --silent)
   fi
-else
-  echo "  has commits origin/main lacks: left alone"
 fi
 
 echo
