@@ -134,6 +134,25 @@ test.describe('Sections', () => {
     })
   }
 
+  test('a heading is nearer its own section than the one above it', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await openFirstSong(page)
+    const sections = page.locator('#song-0 song-section')
+    const gaps = await sections.evaluateAll(([before, section]) => {
+      const box = (host: Element, selector: string) =>
+        [...(host.shadowRoot as ShadowRoot).querySelectorAll(selector)].map(each =>
+          each.getBoundingClientRect()
+        )
+      const [title] = box(section, '.section-title')
+      return {
+        above: title.top - (box(before, '.chord-line').at(-1)?.bottom ?? 0),
+        below: box(section, '.chord-line')[0].top - title.bottom,
+      }
+    })
+    expect(gaps.below).toBeGreaterThan(2)
+    expect(gaps.above).toBeGreaterThan(gaps.below * 1.5)
+  })
+
   test('showing a section as none or lyrics only applies in the setlist, and after a reload', {
     tag: '@logic',
   }, async ({ page }) => {
