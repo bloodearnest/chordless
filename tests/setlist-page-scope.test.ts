@@ -219,7 +219,7 @@ describe('the setlist page: a setlist someone else leads', () => {
 
   it('asks before the setlist’s details are edited, which are everyone’s', async () => {
     await open()
-    await rig.page.showSetlistInfo()
+    await rig.page.details.show()
     const info = must($<SetlistInfoDialog>('#setlist-info-dialog'))
     expect(info.readonly).to.equal(false)
     const pencil = () =>

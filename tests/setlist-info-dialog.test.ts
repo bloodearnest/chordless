@@ -156,26 +156,6 @@ describe('setlist-info-dialog', () => {
     el.close()
   })
 
-  it('says why a setlist cannot be deleted when the page says so, and does not delete or move it', async () => {
-    const el = await show()
-    el.deleteBlocked = 'Only the leader of a setlist or an admin can delete it.'
-    el.moveTargets = [{ id: 'other', name: 'Events' }]
-    await el.edit(setlist())
-    await el.updateComplete
-    expect(el.shadowRoot?.querySelector('.delete-setlist')?.textContent).to.contain(
-      'Only the leader'
-    )
-    expect(el.shadowRoot?.querySelector('.delete-setlist button')).to.equal(null)
-    expect(el.shadowRoot?.querySelector('#move-setlist-space')).to.equal(null)
-    let asked = 0
-    el.addEventListener(SetlistInfoDeleteEvent.type, () => asked++)
-    el.addEventListener(SetlistInfoMoveEvent.type, () => asked++)
-    el._delete()
-    el._move()
-    expect(asked).to.equal(0)
-    el.close()
-  })
-
   it('offers to move a setlist to another space, only when there is one, with the one chosen', async () => {
     const el = await show()
     await el.edit(setlist())
@@ -205,7 +185,11 @@ describe('setlist-info-dialog', () => {
 
   it('has nothing to delete without a setlist', async () => {
     const el = await show()
-    expect(el._deletable()).to.equal(false)
+    let asked = 0
+    el.addEventListener(SetlistInfoDeleteEvent.type, () => asked++)
+    el.addEventListener(SetlistInfoMoveEvent.type, () => asked++)
     el._delete()
+    el._move()
+    expect(asked).to.equal(0)
   })
 })

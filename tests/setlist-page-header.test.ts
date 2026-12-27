@@ -140,9 +140,9 @@ describe('the setlist page: header, menu and keys', () => {
         await rig.open(3, { note: 'Bring a coat' })
         const open = rig.page.currentSetlist
         rig.page.currentSetlist = undefined
-        expect(rig.page.setlistNote).to.equal('')
+        expect(rig.page.details.note).to.equal('')
         rig.page.currentSetlist = open
-        expect(rig.page.setlistNote).to.equal('Bring a coat')
+        expect(rig.page.details.note).to.equal('Bring a coat')
       })
 
       it('is not to be written by someone who can only read', async () => {
@@ -153,7 +153,7 @@ describe('the setlist page: header, menu and keys', () => {
           asked++
           return 'Mine'
         }
-        await rig.page.editSetlistNote()
+        await rig.page.details.editNote()
         expect(asked).to.equal(0)
       })
 
@@ -1133,14 +1133,14 @@ describe('the setlist page: header, menu and keys', () => {
       rig.root.querySelector('#song-info-dialog')?.remove()
       rig.root.querySelector('#setlist-info-dialog')?.remove()
       await rig.page.showSongInfo(rig.page.songs[0])
-      await rig.page.showSetlistInfo()
+      await rig.page.details.show()
     })
 
     it('makes the setlist’s info read-only for a setlist received by link', async () => {
       await rig.open(3, {}, { readOnly: true })
       const dialog = must($<SetlistInfoDialog>('#setlist-info-dialog'))
       dialog.show = async () => {}
-      await rig.page.showSetlistInfo()
+      await rig.page.details.show()
       expect(dialog.readonly).to.equal(true)
       expect(dialog.people).to.deep.equal([])
     })
@@ -1149,10 +1149,9 @@ describe('the setlist page: header, menu and keys', () => {
       await rig.open()
       const dialog = must($<SetlistInfoDialog>('#setlist-info-dialog'))
       dialog.show = async () => {}
-      await rig.page.showSetlistInfo()
-      await rig.page.showSetlistInfo()
+      await rig.page.details.show()
+      await rig.page.details.show()
       expect(dialog.readonly).to.equal(false)
-      expect(rig.page._setlistDetailsSaveHandler).to.be.a('function')
     })
   })
 
@@ -1194,7 +1193,7 @@ describe('the setlist page: header, menu and keys', () => {
       try {
         const dialog = must($<SetlistInfoDialog>('#setlist-info-dialog'))
         dialog.show = async () => {}
-        await rig.page.showSetlistInfo()
+        await rig.page.details.show()
         expect(dialog.askWho).to.equal(true)
         expect(dialog.meId).to.equal(null)
 
@@ -1228,7 +1227,7 @@ describe('the setlist page: header, menu and keys', () => {
       dialog.show = async () => {
         reshown++
       }
-      await rig.page.showSetlistInfo()
+      await rig.page.details.show()
       dialog.dispatchEvent(
         new SetlistInfoSaveEvent(rig.page.currentSetlistId as string, changes('Renamed'))
       )
@@ -1243,15 +1242,15 @@ describe('the setlist page: header, menu and keys', () => {
       )
       expect(reshown).to.be.greaterThan(0)
       rig.page.showSong(0, true)
-      await rig.page.saveSetlistDetails(changes('Again'))
+      await rig.page.details.save(changes('Again'))
       expect(header().heading).to.equal('Alpha')
     })
 
     it('make a person of a leader typed in with Other…, and the dialog shows them', async () => {
       await rig.open()
       const dialog = must($<SetlistInfoDialog>('#setlist-info-dialog'))
-      await rig.page.showSetlistInfo()
-      await rig.page.saveSetlistDetails({
+      await rig.page.details.show()
+      await rig.page.details.save({
         ...changes('Visiting'),
         leaderId: '',
         newLeader: 'Visiting Vic',
@@ -1267,16 +1266,16 @@ describe('the setlist page: header, menu and keys', () => {
       await rig.open()
       const id = rig.page.currentSetlistId as string
       await rig.db.saveSetlist({ ...must(await rig.db.getSetlist(id)), leaderName: 'Visiting Vic' })
-      await rig.page.saveSetlistDetails({
+      await rig.page.details.save({
         ...changes('Kept'),
         leaderId: '',
         leaderName: 'Visiting Vic',
       })
       expect(must(await rig.db.getSetlist(id)).leaderName).to.equal('Visiting Vic')
-      await rig.page.saveSetlistDetails({ ...changes('None'), leaderId: '' })
+      await rig.page.details.save({ ...changes('None'), leaderId: '' })
       expect('leaderName' in must(await rig.db.getSetlist(id))).to.equal(false)
       await rig.db.saveSetlist({ ...must(await rig.db.getSetlist(id)), leaderName: 'Visiting Vic' })
-      await rig.page.saveSetlistDetails({
+      await rig.page.details.save({
         ...changes('Chosen'),
         newLeader: 'Pat Person',
         leaderId: '',
@@ -1291,7 +1290,7 @@ describe('the setlist page: header, menu and keys', () => {
       const real = Object.getPrototypeOf(rig.db).updateSetlist
       Object.getPrototypeOf(rig.db).updateSetlist = () => Promise.reject(new Error('disk full'))
       try {
-        await rig.page.saveSetlistDetails(changes('Lost'))
+        await rig.page.details.save(changes('Lost'))
       } finally {
         Object.getPrototypeOf(rig.db).updateSetlist = real
       }
@@ -1303,7 +1302,7 @@ describe('the setlist page: header, menu and keys', () => {
     it('are not saved for a setlist that has gone', async () => {
       const setlist = await rig.open(2, { name: 'Original' })
       await rig.db.deleteSetlist(setlist.id)
-      await rig.page.saveSetlistDetails(changes('Lost'))
+      await rig.page.details.save(changes('Lost'))
       expect(shownToast()).to.equal(null)
       expect(await rig.db.getSetlist(setlist.id)).to.equal(undefined)
     })
@@ -1311,7 +1310,7 @@ describe('the setlist page: header, menu and keys', () => {
     it('are not saved with no setlist', async () => {
       await rig.open()
       rig.page.currentSetlist = undefined
-      await rig.page.saveSetlistDetails(changes('x'))
+      await rig.page.details.save(changes('x'))
     })
   })
 
@@ -1320,7 +1319,7 @@ describe('the setlist page: header, menu and keys', () => {
       const setlist = await rig.open()
       const dialog = must($<SetlistInfoDialog>('#setlist-info-dialog'))
       dialog.show = async () => {}
-      await rig.page.showSetlistInfo()
+      await rig.page.details.show()
       return { setlist, dialog }
     }
 
@@ -1346,7 +1345,7 @@ describe('the setlist page: header, menu and keys', () => {
           seen = $('#delete-setlist-text')?.textContent ?? ''
           return false
         }
-        await rig.page.deleteSetlist()
+        await rig.page.details.delete()
         return seen
       }
       expect(await asked()).to.contain('from this device')
@@ -1364,7 +1363,7 @@ describe('the setlist page: header, menu and keys', () => {
     it('offers Undo, which puts the setlist back as it was', async () => {
       const { setlist } = await ready()
       must($<AppModal>('#delete-setlist-modal')).ask = async () => true
-      await rig.page.deleteSetlist()
+      await rig.page.details.delete()
       expect(await rig.db.getSetlist(setlist.id)).to.equal(undefined)
       const toast = must(shownToast())
       expect(toast.action?.label).to.equal('Undo')
@@ -1378,22 +1377,32 @@ describe('the setlist page: header, menu and keys', () => {
     it('does nothing when it is not confirmed', async () => {
       const { setlist } = await ready()
       must($<AppModal>('#delete-setlist-modal')).ask = async () => false
-      await rig.page.deleteSetlist()
+      await rig.page.details.delete()
       expect(await rig.db.getSetlist(setlist.id)).to.not.equal(undefined)
     })
 
-    it('lets a worship leader of a team delete a setlist they lead', async () => {
-      const { setlist, dialog } = await ready()
+    /** Whether it can be changed, and so moved and deleted, as the dialog has it once it is opened */
+    const changeable = async (dialog: SetlistInfoDialog) => {
+      await rig.page.details.show()
+      return !dialog.readonly
+    }
+
+    it('lets a worship leader of a team delete a setlist they lead, and not another’s', async () => {
+      const { dialog } = await ready()
       const space = rig.db.spaceId
+      const me = `chordless:me:${space}`
       try {
+        await rig.db.savePeople(
+          ['ann', 'bea'].map(id => ({ id, name: id, emails: [], modifiedDate: '' }) as Person)
+        )
+        localStorage.setItem(me, 'ann')
         await updateSpace(space, { team: { id: 'team-1', role: 'writer' } })
-        dialog.people = [{ id: 'ann', name: 'Ann', emails: [], modifiedDate: '' } as Person]
-        dialog.meId = 'ann'
-        await rig.page._loadDialogActions(dialog, { ...setlist, leaderId: 'ann' })
-        expect(dialog.deleteBlocked).to.equal(null)
-        await rig.page._loadDialogActions(dialog, { ...setlist, leaderId: 'bea' })
-        expect(dialog.deleteBlocked).to.contain('only a setlist’s leader')
+        must(rig.page.currentSetlist).leaderId = 'ann'
+        expect(await changeable(dialog)).to.equal(true)
+        must(rig.page.currentSetlist).leaderId = 'bea'
+        expect(await changeable(dialog)).to.equal(false)
       } finally {
+        localStorage.removeItem(me)
         await updateSpace(space, { team: undefined })
       }
     })
@@ -1402,22 +1411,21 @@ describe('the setlist page: header, menu and keys', () => {
       const { setlist, dialog } = await ready()
       const space = rig.db.spaceId
       const other = await createSpace(`Other ${crypto.randomUUID()}`)
+      const isHere = async () => Boolean(await rig.db.getSetlist(setlist.id))
       try {
         await updateSpace(space, { team: { id: 'team', churchId: 'church', role: 'writer' } })
-        await rig.page._loadDialogActions(dialog, setlist)
-        expect(dialog.deleteBlocked).to.equal(null)
+        expect(await changeable(dialog)).to.equal(true)
         expect(dialog.moveTargets).to.deep.equal([])
-        await rig.page.moveSetlist(other.id)
-        expect(await rig.db.getSetlist(setlist.id)).to.not.equal(undefined)
+        await rig.page.details.move(other.id)
+        expect(await isHere()).to.equal(true)
         await updateSpace(space, { team: { id: 'team', churchId: 'church', role: 'reader' } })
-        await rig.page._loadDialogActions(dialog, setlist)
-        expect(dialog.deleteBlocked).to.not.equal(null)
+        expect(await changeable(dialog)).to.equal(false)
         await updateSpace(space, { team: undefined })
         await updateSpace(other.id, { team: { id: 'team2', churchId: 'other', role: 'writer' } })
-        await rig.page._loadDialogActions(dialog, setlist)
+        expect(await changeable(dialog)).to.equal(true)
         expect(dialog.moveTargets.map(target => target.id)).to.not.include(other.id)
-        await rig.page.moveSetlist(other.id)
-        expect(await rig.db.getSetlist(setlist.id)).to.not.equal(undefined)
+        await rig.page.details.move(other.id)
+        expect(await isHere()).to.equal(true)
       } finally {
         await updateSpace(space, { team: undefined })
         await deleteSpace(other.id)
@@ -1429,7 +1437,7 @@ describe('the setlist page: header, menu and keys', () => {
       const space = rig.db.spaceId
       try {
         await updateSpace(space, { team: { id: 'team-1', role: 'writer' } })
-        await rig.page.showSetlistInfo()
+        await rig.page.details.show()
         // (it cannot be changed at all by someone who does not lead it: and says so)
         expect(dialog.readonly).to.equal(true)
         expect(dialog.readonlyReason).to.contain(
@@ -1440,16 +1448,15 @@ describe('the setlist page: header, menu and keys', () => {
           { id: 'bea', name: 'Bea', emails: [], modifiedDate: '' } as Person,
         ])
         must(rig.page.currentSetlist).leaderId = 'bea'
-        await rig.page.showSetlistInfo()
+        await rig.page.details.show()
         expect(dialog.readonlyReason).to.contain(
           'Only Bea, a worship leader on the team or an admin'
         )
 
         await updateSpace(space, { team: { id: 'team-1', role: 'admin' } })
-        await rig.page.showSetlistInfo()
+        await rig.page.details.show()
         expect(dialog.readonly).to.equal(false)
         expect(dialog.readonlyReason).to.equal('')
-        expect(dialog.deleteBlocked).to.equal(null)
       } finally {
         await updateSpace(space, { team: undefined })
       }
@@ -1462,7 +1469,7 @@ describe('the setlist page: header, menu and keys', () => {
       const readOnly = await createSpace(`Members ${crypto.randomUUID().slice(0, 8)}`)
       try {
         await updateSpace(readOnly.id, { team: { id: 'team-2', role: 'reader' } })
-        await rig.page.showSetlistInfo()
+        await rig.page.details.show()
         const targets = dialog.moveTargets.map(target => target.id)
         expect(targets).to.include(open.id)
         expect(targets).to.not.include(readOnly.id)
@@ -1501,7 +1508,7 @@ describe('the setlist page: header, menu and keys', () => {
           return true
         }
 
-        await rig.page.moveSetlist(target.id)
+        await rig.page.details.move(target.id)
 
         expect(seen).to.contain(target.name)
         expect(await rig.db.getSetlist(setlist.id)).to.equal(undefined)
@@ -1516,7 +1523,7 @@ describe('the setlist page: header, menu and keys', () => {
       it('changes nothing when it is not confirmed', async () => {
         const { setlist } = await ready()
         must($<AppModal>('#move-setlist-modal')).ask = async () => false
-        await rig.page.moveSetlist(target.id)
+        await rig.page.details.move(target.id)
         expect(await rig.db.getSetlist(setlist.id)).to.not.equal(undefined)
         expect(await destination.getAllSetlists()).to.deep.equal([])
       })
@@ -1525,7 +1532,7 @@ describe('the setlist page: header, menu and keys', () => {
         const { setlist } = await ready()
         await destination.saveSetlist(setlist)
         must($<AppModal>('#move-setlist-modal')).ask = async () => true
-        await rig.page.moveSetlist(target.id)
+        await rig.page.details.move(target.id)
         expect(await rig.db.getSetlist(setlist.id)).to.not.equal(undefined)
         expect(shownToast()?.message).to.contain('already in')
       })
@@ -1547,7 +1554,7 @@ describe('the setlist page: header, menu and keys', () => {
         const real = ChordlessDB.prototype.addSetlist
         ChordlessDB.prototype.addSetlist = () => Promise.reject(new Error('disk full'))
         try {
-          await rig.page.moveSetlist(target.id)
+          await rig.page.details.move(target.id)
         } finally {
           ChordlessDB.prototype.addSetlist = real
         }
@@ -1557,9 +1564,9 @@ describe('the setlist page: header, menu and keys', () => {
 
       it('does nothing for a space that is not there, or with no setlist', async () => {
         const { setlist } = await ready()
-        await rig.page.moveSetlist('no-such-space')
+        await rig.page.details.move('no-such-space')
         rig.page.currentSetlist = undefined
-        await rig.page.moveSetlist(target.id)
+        await rig.page.details.move(target.id)
         expect(await rig.db.getSetlist(setlist.id)).to.not.equal(undefined)
       })
     })
@@ -1570,7 +1577,7 @@ describe('the setlist page: header, menu and keys', () => {
       const real = Object.getPrototypeOf(rig.db).removeSetlist
       Object.getPrototypeOf(rig.db).removeSetlist = () => Promise.reject(new Error('disk full'))
       try {
-        await rig.page.deleteSetlist()
+        await rig.page.details.delete()
       } finally {
         Object.getPrototypeOf(rig.db).removeSetlist = real
       }
@@ -1584,14 +1591,14 @@ describe('the setlist page: header, menu and keys', () => {
         await rig.db.deleteSetlist(setlist.id)
         return true
       }
-      await rig.page.deleteSetlist()
+      await rig.page.details.delete()
       expect(shownToast()?.action).to.equal(undefined)
     })
 
     it('says so when Undo cannot put the setlist back', async () => {
       const { setlist } = await ready()
       must($<AppModal>('#delete-setlist-modal')).ask = async () => true
-      await rig.page.deleteSetlist()
+      await rig.page.details.delete()
       const undo = must(shownToast()?.action)
       const real = ChordlessDB.prototype.restoreSetlist
       ChordlessDB.prototype.restoreSetlist = () => Promise.reject(new Error('disk full'))
@@ -1613,7 +1620,7 @@ describe('the setlist page: header, menu and keys', () => {
         throw new Error('blocked')
       }
       try {
-        await rig.page.deleteSetlist()
+        await rig.page.details.delete()
       } finally {
         Storage.prototype.removeItem = real
       }
@@ -1623,7 +1630,7 @@ describe('the setlist page: header, menu and keys', () => {
     it('does nothing with no setlist', async () => {
       await ready()
       rig.page.currentSetlist = undefined
-      await rig.page.deleteSetlist()
+      await rig.page.details.delete()
     })
   })
 
@@ -1655,7 +1662,7 @@ describe('the setlist page: header, menu and keys', () => {
       const element = menu()
       await rig.open(2, { name: '', type: 'Church Service' })
       expect(element.setlistTitle).to.contain('Church Service')
-      await rig.page.saveSetlistDetails({
+      await rig.page.details.save({
         date: '2099-02-02',
         time: '',
         type: '',
