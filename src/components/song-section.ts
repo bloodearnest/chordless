@@ -4,6 +4,7 @@ import { listenForLongPress } from '../js/annotations/long-press.ts'
 import { nudgeLine } from '../js/annotations/nudge.ts'
 import { collapseEmptyChordRows } from '../js/chord-rows.ts'
 import type { ChartLine, ChartSegment, HideMode, ShownAnnotation } from '../js/data-types.ts'
+import type { IconName } from '../js/icons.ts'
 import type { Score } from '../js/score.ts'
 import { t } from '../js/text.ts'
 import { DEFAULT_NASHVILLE_MINOR, type NashvilleMinor, transposeKeyName } from '../js/transpose.ts'
@@ -425,12 +426,6 @@ export class SongSection extends LitElement {
       opacity: 0.6;
     }
 
-    .song-section-wrapper .section-controls .hide-label {
-      font-size: var(--font-ui-small);
-      font-weight: 600;
-      color: var(--text-secondary, #5f6b6d);
-    }
-
     .song-section-wrapper .hide-pill {
       display: flex;
       border: 1.5px solid var(--border-color, #7f8c8d);
@@ -442,36 +437,20 @@ export class SongSection extends LitElement {
          section is slow to draw and scroll in WebKit: docs/SPEED_TEST.md, "What it found") */
     }
 
-    /* Equal widths on larger screens */
-    @media (min-width: 48rem) {
-      .song-section-wrapper .hide-pill {
-        display: grid;
-        grid-template-columns: repeat(var(--pill-option-count, 4), minmax(4rem, 1fr));
-      }
-    }
-
     .song-section-wrapper .hide-pill button {
       border: none;
       background: var(--bg-secondary, rgba(255, 255, 255, 0.95));
       display: flex;
       align-items: center;
       justify-content: center;
-      font-size: calc(var(--font-ui-small) * 0.8);
-      font-weight: 600;
-      text-transform: uppercase;
+      width: 2.25rem;
+      height: 1.9rem;
       color: var(--text-secondary, #5f6b6d);
-      padding: 0.3rem 0.1rem;
+      padding: 0;
       cursor: pointer;
       transition:
         background-color 0.2s,
         color 0.2s;
-    }
-
-    /* Minimal padding on larger screens with grid layout */
-    @media (min-width: 48rem) {
-      .song-section-wrapper .hide-pill button {
-        padding: 0.3rem 0.1rem;
-      }
     }
 
     .song-section-wrapper .hide-pill button + button {
@@ -501,11 +480,6 @@ export class SongSection extends LitElement {
 
     .song-section-wrapper.lyrics-hidden .lyrics {
       display: none;
-    }
-
-    .song-section-wrapper .section-control-btn .control-label {
-      font-weight: 600;
-      font-size: var(--font-ui-small);
     }
 
     .song-section-wrapper .section-content {
@@ -1033,24 +1007,30 @@ export class SongSection extends LitElement {
     const canShowAll = canShowLyrics && canShowChords
 
     const melodyActive = !this.isHidden && this._showsMelody()
-    if (this.style) {
-      this.style.setProperty('--pill-option-count', this._hasMelody() ? '5' : '4')
-    }
     return html`
       <div class="section-controls" role="group" aria-label=${t('section-show-options')}>
-        <span class="hide-label">${t('section-show')}</span>
         <div class="hide-pill">
-          ${this._renderControlButton('show-all', t('section-all'), showAllActive, !canShowAll)}
-          ${this._renderControlButton('show-lyrics', t('section-lyrics'), showLyricsActive, !canShowLyrics)}
-          ${this._renderControlButton('show-chords', t('section-chords'), showChordsActive, !canShowChords)}
-          ${this._hasMelody() ? this._renderControlButton('show-melody', t('section-melody'), melodyActive) : nothing}
-          ${this._renderControlButton('show-none', t('section-none'), showNoneActive)}
+          ${this._renderControlButton('show-all', 'lyrics-chords', t('section-all'), showAllActive, !canShowAll)}
+          ${this._renderControlButton('show-lyrics', 'lyrics', t('section-lyrics'), showLyricsActive, !canShowLyrics)}
+          ${this._renderControlButton('show-chords', 'chords', t('section-chords'), showChordsActive, !canShowChords)}
+          ${this._hasMelody() ? this._renderControlButton('show-melody', 'treble-clef', t('section-melody'), melodyActive) : nothing}
+          ${this._renderControlButton('show-none', 'hidden', t('section-none'), showNoneActive)}
         </div>
       </div>
     `
   }
 
-  _renderControlButton(action: string, label: string, active: boolean, disabled = false) {
+  /**
+   * A Show option: an icon, the bar's own for the whole song (<song-bar>), with its name for a screen reader and on hover. The icon is
+   * made only in edit mode, where the controls are seen: four more components in every section of every song is a cost to an old iPad.
+   */
+  _renderControlButton(
+    action: string,
+    icon: IconName,
+    label: string,
+    active: boolean,
+    disabled = false
+  ) {
     // (the controls are only in a section with a label)
     const sectionLabel = this.label.trim()
     const ariaLabel = t('section-show-in', { what: label, section: sectionLabel })
@@ -1059,11 +1039,12 @@ export class SongSection extends LitElement {
         class=${classMap({ active: !!active })}
         data-action=${action}
         aria-label=${ariaLabel}
+        title=${ariaLabel}
         aria-pressed=${active ? 'true' : 'false'}
         ?disabled=${disabled}
         @click=${this._onControlClick}
       >
-        ${label}
+        ${this.editMode ? html`<app-icon name=${icon} size="20"></app-icon>` : nothing}
       </button>
     `
   }

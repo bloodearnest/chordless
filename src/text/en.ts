@@ -2495,10 +2495,9 @@ annotation-about-quoted = “{ $text }”
 
 diff-label = Songs to compare
 
-# A section of a song: its name when it has none, and the buttons that show what it holds.
+# A section of a song: its name when it has none, and the buttons that show what it holds (icons: these are said by section-show-in).
 section-numbered = Section { $number }
 section-show-options = Show content options
-section-show = Show:
 section-all = All
 section-lyrics = Lyrics
 section-chords = Chords
