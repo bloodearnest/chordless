@@ -17,6 +17,8 @@ export interface SetlistDetails {
   leaderId: string
   /** A leader typed in with "Other…": a person to find or make (see settleLeader in people.ts) */
   newLeader?: string
+  /** The setlist's leader in words (`Setlist.leaderName`), when that choice is kept: `leaderId` is empty then */
+  leaderName?: string
 }
 
 /** One leader to choose: the select's value for them, and who they are */
@@ -25,7 +27,7 @@ export interface LeaderChoice {
   person: Person
 }
 
-/** The form was submitted; details is {date, time, type, name, leaderId, newLeader} */
+/** The form was submitted; details is {date, time, type, name, leaderId, newLeader, leaderName} */
 export class SetlistDetailsSaveEvent extends Event {
   static readonly type = 'setlist-details-form:save'
   readonly details: SetlistDetails
@@ -57,20 +59,24 @@ const SETLIST_TYPE_NAMES = Object.values(SETLIST_TYPES)
 
 const NO_LEADER = ''
 const OTHER_LEADER = 'other'
+/** The leader the setlist names in words, who is not one of the people */
+const NAMED_LEADER = 'named'
 
 /**
  * The leader choices for a setlist: the space's people, with its leader selected. A leader
- * who is not one of the people (not synced here yet) shows as no leader.
+ * who is not one of the people (not synced here yet) shows as no leader, unless the setlist names
+ * them in words: `named` is that name, a choice of its own.
  */
 export function leaderChoices(
-  setlist: { leaderId?: string | null } = {},
+  setlist: { leaderId?: string | null; leaderName?: string | null } = {},
   people: Person[] = []
-): { options: LeaderChoice[]; selected: string } {
+): { options: LeaderChoice[]; named: string; selected: string } {
   const options: LeaderChoice[] = people
     .filter(person => person.leaderEligible !== false || person.id === setlist.leaderId)
     .map(person => ({ value: person.id, person }))
   const leader = resolvePerson(people, setlist.leaderId)
-  return { options, selected: leader?.id ?? NO_LEADER }
+  const named = leader ? '' : (setlist.leaderName?.trim() ?? '')
+  return { options, named, selected: leader?.id ?? (named ? NAMED_LEADER : NO_LEADER) }
 }
 
 /**
@@ -80,7 +86,7 @@ export function leaderChoices(
  * both to create a setlist and to edit one, so the two can't drift apart.
  *
  * Properties:
- * @property {Object} setlist - Initial values ({date, time, type, name, leaderId})
+ * @property {Object} setlist - Initial values ({date, time, type, name, leaderId, leaderName})
  * @property {Array} people - Who can be chosen as leader (see people.ts)
  * @property {string} submitLabel - Label for the submit button
  * @property {boolean} hideActions - Leave out the Cancel and submit buttons: the page has its own,
@@ -89,9 +95,9 @@ export function leaderChoices(
  *   change (for new setlists)
  *
  * Events:
- * @fires SetlistDetailsSaveEvent - details: {date, time, type, name, leaderId, newLeader}. The leader
- *   is a person's id, or empty; for a leader typed in with "Other…" it is empty and `newLeader`
- *   is the name typed.
+ * @fires SetlistDetailsSaveEvent - details: {date, time, type, name, leaderId, newLeader, leaderName}. The
+ *   leader is a person's id, or empty; for a leader typed in with "Other…" it is empty and `newLeader`
+ *   is the name typed, and for the one the setlist names in words it is empty and `leaderName` is that name.
  * @fires SetlistDetailsCancelEvent - Cancel was pressed
  */
 export class SetlistDetailsForm extends LitElement {
@@ -123,7 +129,7 @@ export class SetlistDetailsForm extends LitElement {
   _nameField: Ref<HTMLInputElement>
   _typeField: Ref<HTMLSelectElement>
   _leaderField: Ref<HTMLSelectElement>
-  _leaders: { options: LeaderChoice[]; selected: string }
+  _leaders: ReturnType<typeof leaderChoices>
 
   static override styles = css`
     :host {
@@ -278,9 +284,10 @@ export class SetlistDetailsForm extends LitElement {
     this._otherLeader = (event.target as HTMLSelectElement).value === OTHER_LEADER
   }
 
-  /** The chosen leader: a person's id, or the name typed in with "Other…" */
-  _leader(data: FormData): { leaderId: string; newLeader?: string } {
+  /** The chosen leader: a person's id, the name typed in with "Other…", or the name the setlist has in words */
+  _leader(data: FormData): Pick<SetlistDetails, 'leaderId' | 'newLeader' | 'leaderName'> {
     const value = data.get('leader')
+    if (value === NAMED_LEADER) return { leaderId: '', leaderName: this._leaders.named }
     if (value === OTHER_LEADER) {
       // (a typed-in name, when "Other…" is chosen; the field is there then)
       return { leaderId: '', newLeader: (data.get('leaderOther') as string).trim() }
@@ -361,6 +368,7 @@ export class SetlistDetailsForm extends LitElement {
           <label for="leader">${t('details-leader')}</label>
           <select id="leader" name="leader" ${ref(this._leaderField)} @change=${this._leaderChanged}>
             <option value="">${t('details-no-leader')}</option>
+            ${this._leaders.named ? html`<option value=${NAMED_LEADER}>${t('details-leader-named', { name: this._leaders.named })}</option>` : ''}
             ${this._leaders.options.map(
               o =>
                 html`<option value=${o.value}>${o.person.id === this.meId ? t('details-leader-you', { name: o.person.name }) : o.person.name}</option>`

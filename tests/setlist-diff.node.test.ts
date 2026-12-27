@@ -49,6 +49,8 @@ describe('describing what a setlist changed', () => {
       describe_(setlist([song('a')]), setlist([song('a')], { date: '2030-01-01' })),
       ['details changed']
     )
+    const named = setlist([], { leaderName: 'Visiting Vic' })
+    assert.deepEqual(describe_(named, setlist([], { leaderName: null })), ['details changed'])
   })
 
   it('takes a different chart of the same song for the same song: not one added and one removed', () => {

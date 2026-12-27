@@ -1557,15 +1557,18 @@ export class SetlistPage {
     if (!this.currentSetlist) return
     let setlist: Setlist | undefined
     try {
-      const { leaderId, ...fields } = await settleLeader(this._database(), changes)
+      const {
+        leaderId,
+        leaderName: named,
+        ...fields
+      } = await settleLeader(this._database(), changes)
       setlist = await this.editSetlist(stored => {
         Object.assign(stored, fields)
-        // (a leader chosen replaces one named in words: never both, or the server refuses the setlist. With none
-        // chosen the name stays, as the form has no choice for it)
-        if (leaderId) {
-          stored.leaderId = leaderId
-          delete stored.leaderName
-        } else delete stored.leaderId
+        // (a person, a name in words, or no leader: never both of the first two, or the server refuses the setlist)
+        delete stored.leaderId
+        delete stored.leaderName
+        if (leaderId) stored.leaderId = leaderId
+        else if (named) stored.leaderName = named
       })
     } catch (error) {
       console.error('[SetlistInfo] Failed to save setlist details:', error)
