@@ -1181,9 +1181,9 @@ export function placeText(
           ...lines(
             head.filter(r => r === bigHead || (bigHead && Math.abs(r.y - bigHead.y) < 30))
           ).map(l => textEl(l.text, l.x, l.y)),
-          ...lines(head.filter(r => !(bigHead && Math.abs(r.y - bigHead.y) < 30))).map(l =>
-            textEl(l.text, l.x, l.y)
-          ),
+          ...inColumns(head.filter(r => !(bigHead && Math.abs(r.y - bigHead.y) < 30)))
+            .flatMap(lines)
+            .map(l => textEl(l.text, l.x, l.y)),
         ])
       : null
   const footEl = foot.length
@@ -1193,6 +1193,44 @@ export function placeText(
       )
     : null
   return { perStaff, header: headEl, footer: footEl }
+}
+
+/** Two credits on one line are a page's width apart (9,800 or more, on the sheets seen); two words are 150 */
+const COLUMN_GAP = 2000
+
+/**
+ * The words above the music, in reading order: a sheet can have two credits side by side ("Words by" at the left, "Music by" at the
+ * right, and each one's names below it), and then all of the left one comes before the right. What is above them stays above.
+ * `words` are in order down the page
+ */
+export function inColumns<T extends { x0: number; x1: number; y: number }>(words: T[]): T[][] {
+  const above: T[] = []
+  const left: T[] = []
+  const right: T[] = []
+  let divide = 0
+  const rows: T[][] = []
+  for (const word of words) {
+    const row = rows.find(([first]) => Math.abs((first as T).y - word.y) < 30)
+    if (row) row.push(word)
+    else rows.push([word])
+  }
+  for (const row of rows) {
+    const line = row.toSorted((a, b) => a.x0 - b.x0)
+    // (long names at the left can reach over the right's, where no two words of one credit do)
+    const at = line.findIndex((word, i) => {
+      const gap = word.x0 - (line[i - 1]?.x1 ?? word.x0)
+      return gap > COLUMN_GAP || (divide > 0 && gap < 0)
+    })
+    const [first] = line as [T]
+    if (at > 0) {
+      const [before, after] = [line[at - 1], line[at]] as [T, T]
+      divide ||= (before.x1 + after.x0) / 2
+      left.push(...line.slice(0, at))
+      right.push(...line.slice(at))
+    } else if (!divide) above.push(...line)
+    else (first.x0 < divide ? left : right).push(...line)
+  }
+  return [above, left, right]
 }
 
 /** The number a verse's words start with: "1.", or "(2.)" */

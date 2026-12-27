@@ -381,8 +381,7 @@ describe('song-versions', () => {
     await db.saveSetlist(setlist)
     const el = await show()
     all(el, 'li')[1].querySelector<HTMLElement>('.delete')?.click()
-    await new Promise(resolve => setTimeout(resolve, 30))
-    await el.updateComplete
+    await waitUntil(() => $(el, '.confirm'), 'the question, once the setlists have been counted')
     expect(text($(el, '.confirm'))).to.contain('is marked Deleted')
     ;($(el, '.confirm .btn:not(.primary)') as HTMLElement).click()
     await el.updateComplete
@@ -390,10 +389,9 @@ describe('song-versions', () => {
     expect(await db.getSong('variant')).to.not.equal(undefined)
 
     all(el, 'li')[1].querySelector<HTMLElement>('.delete')?.click()
-    await new Promise(resolve => setTimeout(resolve, 30))
-    await el.updateComplete
+    await waitUntil(() => $(el, '.confirm'), 'the question, once the setlists have been counted')
     const done = changed(el)
-    $(el, '.confirm-delete')?.click()
+    must($(el, '.confirm-delete')).click()
     await done
     expect((await db.getSong('variant'))?.deletedAt).to.be.a('string')
     expect(must(await db.getSetlist(setlist.id)).songs[0].songUuid).to.equal('variant')
@@ -404,8 +402,7 @@ describe('song-versions', () => {
     await add('variant', { isDefault: false, variantOf: 'default' })
     const el = await show()
     all(el, 'li')[0].querySelector<HTMLElement>('.delete')?.click()
-    await new Promise(resolve => setTimeout(resolve, 30))
-    await el.updateComplete
+    await waitUntil(() => $(el, '.confirm'), 'the question, once the setlists have been counted')
     expect(text($(el, '.confirm'))).to.contain('restore it from Deleted songs')
   })
 

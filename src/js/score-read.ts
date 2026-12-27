@@ -256,6 +256,8 @@ export function readScoreTrees(roots: El[], stats?: ReadStats): Score {
   let title: string | null = null
   let systemIndex = 0
   for (const root of roots) {
+    // (what every page says is kept once; what one page says twice, "Music by" over two people, is said twice)
+    const earlier = new Set(notice)
     for (const head of byClass(root, 'pgHead')) {
       const t = firstByClass(head, 'text')
       if (t && title === null) title = textOf(t)
@@ -263,7 +265,7 @@ export function readScoreTrees(roots: El[], stats?: ReadStats): Score {
     for (const foot of [...byClass(root, 'pgHead'), ...byClass(root, 'pgFoot')]) {
       for (const t of foot.children.flatMap(x => (x.name === 'text' ? [x] : []))) {
         const s = textOf(t)
-        if (s) notice.push(s)
+        if (s && !earlier.has(s)) notice.push(s)
       }
     }
     for (const sys of byClass(root, 'system')) {
@@ -567,7 +569,7 @@ export function readScoreTrees(roots: El[], stats?: ReadStats): Score {
     warnings,
   }
   if (stats) Object.assign(stats, mm)
-  return { title, measures, notice: [...new Set(notice)] }
+  return { title, measures, notice }
 }
 
 function end(events: ScoreEvent[]): number {
