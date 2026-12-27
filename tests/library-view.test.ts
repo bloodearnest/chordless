@@ -8,8 +8,10 @@ import { expect } from '@open-wc/testing'
 import type { AppHeader } from '../src/components/app-header.ts'
 import { KeyChangeEvent, type KeySelector } from '../src/components/key-selector.ts'
 import type { ScoreView } from '../src/components/score-view.ts'
+import type { SongBar } from '../src/components/song-bar.ts'
 import { type SongInfoDialog, SongRangeChangedEvent } from '../src/components/song-info-dialog.ts'
 import { SectionActionEvent, type SongSection } from '../src/components/song-section.ts'
+import { SongDisplayChangeEvent } from '../src/components/song-settings-popover.ts'
 import { openDefaultSpace } from '../src/js/all-spaces.ts'
 import type { ChordlessDB } from '../src/js/db.ts'
 import { setRouter } from '../src/js/navigation.ts'
@@ -317,9 +319,9 @@ describe('the library view, with a song open', function () {
     })
 
     describe('the melody sheet', () => {
-      const header = () => control<AppHeader>('library-app-header')
-      const toggle = () => header().shadowRoot?.querySelector<HTMLButtonElement>('.melody-toggle')
-      const enabled = () => (toggle()?.disabled === false ? toggle() : null)
+      const bar = () => control<SongBar>('library-song-bar')
+      const show = (display: 'sheet' | 'both') =>
+        bar().dispatchEvent(new SongDisplayChangeEvent(display))
       const sheet = () => view.querySelector<ScoreView>('score-view')
       const lyrics = () => view.querySelector<HTMLElement>('song-display')
       const visited: { url: string; replace?: boolean }[] = []
@@ -338,20 +340,18 @@ describe('the library view, with a song open', function () {
         await db.deleteScore(song.uuid)
       })
 
-      it('has a button for a song with a melody, which shows the sheet in place of the lyrics and back', async () => {
+      it('takes the place of the lyrics when it is chosen, and gives it back', async () => {
         await open()
-        await until(() => enabled(), 'the melody button')
-        expect(toggle()?.getAttribute('aria-pressed')).to.equal('false')
+        await until(() => !bar().sheetUnavailable, 'the lead sheet to be found')
         expect(sheet()).to.equal(null)
 
-        toggle()?.click()
+        show('sheet')
         await until(() => sheet(), 'the melody sheet')
         expect(sheet()?.hidden).to.equal(false)
         expect(lyrics()?.style.display).to.equal('none')
         expect(visited.at(-1)).to.deep.equal({ url: `/songs/${song.uuid}?melody`, replace: true })
-        expect(toggle()?.getAttribute('aria-pressed')).to.equal('true')
 
-        toggle()?.click()
+        show('both')
         await until(() => sheet()?.hidden, 'the sheet to be put away')
         expect(lyrics()?.style.display).to.equal('')
         expect(visited.at(-1)).to.deep.equal({ url: `/songs/${song.uuid}`, replace: true })
@@ -359,8 +359,8 @@ describe('the library view, with a song open', function () {
 
       it('is shown in the key the song is in, and engraved again for a new one', async () => {
         await open()
-        await until(() => enabled(), 'the melody button')
-        toggle()?.click()
+        await until(() => !bar().sheetUnavailable, 'the lead sheet to be found')
+        show('sheet')
         await until(() => sheet(), 'the melody sheet')
         expect(sheet()?.songKey).to.equal('G')
         control<KeySelector>('library-key-selector').dispatchEvent(new KeyChangeEvent('A'))
@@ -370,8 +370,8 @@ describe('the library view, with a song open', function () {
 
       it('is shown at the instrument pitch, and engraved again when the device’s is changed', async () => {
         await open()
-        await until(() => enabled(), 'the melody button')
-        toggle()?.click()
+        await until(() => !bar().sheetUnavailable, 'the lead sheet to be found')
+        show('sheet')
         await until(() => sheet(), 'the melody sheet')
         expect(sheet()?.songKey).to.equal('G')
         try {
@@ -393,8 +393,8 @@ describe('the library view, with a song open', function () {
 
       it('keeps the sheet, and never shows the lyrics, while the song is drawn again for a new key', async () => {
         await open()
-        await until(() => enabled(), 'the melody button')
-        toggle()?.click()
+        await until(() => !bar().sheetUnavailable, 'the lead sheet to be found')
+        show('sheet')
         await until(() => sheet(), 'the melody sheet')
         const before = sheet()
         // (looked at every frame, from the key change until the new key is shown)
@@ -421,23 +421,24 @@ describe('the library view, with a song open', function () {
         view.route = { name: 'songs', songUuid: song.uuid, melody: true }
         outlet.append(view)
         await until(() => sheet(), 'the song to open as its sheet')
-        expect(toggle()?.getAttribute('aria-pressed')).to.equal('true')
+        await until(() => bar().display === 'sheet', 'the bar to say so')
         view.route = { name: 'songs', songUuid: song.uuid }
         await until(() => sheet()?.hidden, 'the lyrics to come back')
         view.route = { name: 'songs', songUuid: song.uuid, melody: true }
         await until(() => sheet() && !sheet()?.hidden, 'the sheet to come back')
       })
 
-      it('has the button greyed out for a song with no melody, and none once the song is closed', async () => {
+      it('cannot be chosen for a song with none, and is not shown for one though the URL asks', async () => {
         await db.deleteScore(song.uuid)
-        await open()
-        await until(() => toggle(), 'the melody button')
+        view = document.createElement('library-view')
+        view.route = { name: 'songs', songUuid: song.uuid, melody: true }
+        outlet.append(view)
+        await until(() => sections().length === 3, 'the song to be shown')
         await nothingFor()
-        expect(toggle()?.disabled).to.equal(true)
-        await db.saveScore(sampleRecord(song.uuid, 'G'))
-        view.route = { name: 'songs' }
-        await nothingFor()
-        expect(toggle() ?? null).to.equal(null)
+        expect(bar().sheetUnavailable).to.equal(true)
+        expect(bar().display).to.equal('both')
+        expect(sheet()).to.equal(null)
+        expect(lyrics()?.style.display).to.equal('')
       })
     })
 

@@ -603,8 +603,6 @@ account-signed-out-text =
 # The button over a song that switches between its words and its lead sheet. The first is the label
 # when the song has no lead sheet.
 leadsheet-none = No lead sheet for this song
-leadsheet-show-lyrics = Show the lyrics
-leadsheet-show = Show the lead sheet
 
 pad-error-load = Could not load pad sound for this key
 pad-error-none = No pad set yet: upload one in Storage

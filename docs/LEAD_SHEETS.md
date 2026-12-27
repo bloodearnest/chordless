@@ -169,9 +169,8 @@ CCLI's terms for keeping and transposing a lead sheet are in [CCLI.md](CCLI.md),
 - **Key picker**: per key, the time-weighted position of the notes, the longest held high note,
   and where a section starts to climb; the colours stay (green, yellow, red) but say why.
 - **A voice preference**: choose the voices the band has and the picker rates keys for them.
-- **View (built for a setlist's songs and the library's song page)**: a lead sheet button (on a setlist's song, "Lead sheet" in the Show list of the bar under the song's header in edit mode, with Lyrics,
-  Chords and Lyrics and chords for the whole song; on the library's song page, the `music` icon in the header, beside edit and info; only for a
-  song that has a lead sheet) switches *that song* between its lyrics and its sheet, in the section the song already has, so
+- **View (built for a setlist's songs and the library's song page)**: "Lead sheet" in the Show list of the bar under the song's header in edit mode, with Lyrics,
+  Chords and Lyrics and chords for the whole song (it cannot be chosen for a song with none; the library had a button of its own in its header until 2026-12-27), switches *that song* between its lyrics and its sheet, in the section the song already has, so
   swiping or the arrow keys still move to the next song (which is in its own mode: the choice is per song, not carried over),
   and up and down scroll the sheet. The mode is in the URL as `?melody` (`docs/ROUTING.md`), a replace and not a new history
   entry, so a reload or a link keeps it; the sheet is `<score-view>` (`src/components/score-view.ts`), engraved in the key

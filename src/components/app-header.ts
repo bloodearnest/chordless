@@ -1,5 +1,5 @@
 import type { PropertyValues } from 'lit'
-import { css, html, LitElement, nothing } from 'lit'
+import { css, html, LitElement } from 'lit'
 import { createRef, type Ref, ref } from 'lit/directives/ref.js'
 import { AppUpdateChangeEvent, appUpdate } from '../js/app-update.ts'
 import { t } from '../js/text.ts'
@@ -22,14 +22,6 @@ export class EditModeToggleEvent extends Event {
   static readonly type = 'app-header:edit-mode-toggle'
   constructor() {
     super(EditModeToggleEvent.type, { bubbles: true, composed: true })
-  }
-}
-
-/** The melody button was pressed: show the song's melody sheet, or its lyrics again */
-export class MelodyToggleEvent extends Event {
-  static readonly type = 'app-header:melody-toggle'
-  constructor() {
-    super(MelodyToggleEvent.type, { bubbles: true, composed: true })
   }
 }
 
@@ -58,9 +50,7 @@ export class HeaderInfoClickEvent extends Event {
  * @property {String} title - The main title text to display
  * @property {Boolean} showEditToggle - Whether to show the edit mode toggle button
  * @property {Boolean} showInfoButton - Whether to show the info button
- * @property {Boolean} showMelodyToggle - Whether to show the button that switches the song between its lyrics and its melody sheet
- * @property {Boolean} melodyUnavailable - The song has no melody sheet: the button stays, greyed out, rather than disappearing
- * @property {Boolean} melodyMode - Whether the song is shown as its melody sheet (the button is pressed)
+ * @property {Boolean} melodyMode - Whether the song is shown as its melody sheet: the page beside it takes the sheet's colour (style.css)
  * @property {String} shareAction - The button left of the live icon, for a setlist's overview: 'share' (to share or print it), 'print'
  *   (a printer, where all that can be done is to print), or '' for none
  * @property {Boolean} shared - Whether the setlist is shared now: the share button has a dot
@@ -94,10 +84,8 @@ export class AppHeader extends LitElement {
     heading: { type: String, attribute: 'heading' },
     showEditToggle: { type: Boolean, attribute: 'show-edit-toggle' },
     showInfoButton: { type: Boolean, attribute: 'show-info-button' },
-    showMelodyToggle: { type: Boolean, attribute: 'show-melody-toggle' },
     // (reflected: the page below the header takes the sheet's colours while one is shown, style.css)
     melodyMode: { type: Boolean, reflect: true, attribute: 'melody-mode' },
-    melodyUnavailable: { type: Boolean, attribute: 'melody-unavailable' },
     shareAction: { attribute: false },
     shared: { type: Boolean },
     showLogo: { type: Boolean, attribute: 'show-logo' },
@@ -115,9 +103,7 @@ export class AppHeader extends LitElement {
   declare heading: string
   declare showEditToggle: boolean
   declare showInfoButton: boolean
-  declare showMelodyToggle: boolean
   declare melodyMode: boolean
-  declare melodyUnavailable: boolean
   declare shareAction: '' | 'share' | 'print'
   declare shared: boolean
   declare showLogo: boolean
@@ -454,8 +440,7 @@ export class AppHeader extends LitElement {
     }
 
     /* A mode that is on: filled white (blue is the live icon's alone) */
-    .edit-toggle.active,
-    .melody-toggle.active {
+    .edit-toggle.active {
       background-color: var(--header-text, white);
       border-color: var(--header-text, white);
       color: var(--header-bg, #2c3e50);
@@ -478,19 +463,7 @@ export class AppHeader extends LitElement {
       box-sizing: content-box;
     }
 
-    /* A song with no lead sheet: the button stays, greyed out */
-    .icon-button:disabled {
-      opacity: 0.35;
-      cursor: not-allowed;
-    }
-
-    .icon-button:disabled:hover {
-      background-color: transparent;
-      transform: none;
-    }
-
-    .edit-toggle.active:hover,
-    .melody-toggle.active:hover {
+    .edit-toggle.active:hover {
       background-color: white;
       border-color: white;
       transform: scale(1.05);
@@ -503,9 +476,7 @@ export class AppHeader extends LitElement {
     this.heading = ''
     this.showEditToggle = false
     this.showInfoButton = false
-    this.showMelodyToggle = false
     this.melodyMode = false
-    this.melodyUnavailable = false
     this.shareAction = ''
     this.shared = false
     this.showLogo = false
@@ -659,29 +630,6 @@ export class AppHeader extends LitElement {
           </div>
           <div class="header-icons">
             ${
-              this.showMelodyToggle
-                ? html`
-                  <button
-                    class="icon-button melody-toggle ${this.melodyMode ? 'active' : ''}"
-                    part="melody-toggle"
-                    @click=${this._handleMelodyToggle}
-                    aria-label=${
-                      this.melodyUnavailable
-                        ? t('leadsheet-none')
-                        : this.melodyMode
-                          ? t('leadsheet-show-lyrics')
-                          : t('leadsheet-show')
-                    }
-                    title=${this.melodyUnavailable ? t('leadsheet-none') : nothing}
-                    aria-pressed=${this.melodyMode ? 'true' : 'false'}
-                    ?disabled=${this.melodyUnavailable}
-                  >
-                    <app-icon name="treble-clef"></app-icon>
-                  </button>
-                `
-                : ''
-            }
-            ${
               // (left of the live icon, so that nothing moves when it goes, on a song)
               this.shareAction
                 ? html`
@@ -755,10 +703,6 @@ export class AppHeader extends LitElement {
     this.dispatchEvent(new EditModeToggleEvent())
   }
 
-  _handleMelodyToggle() {
-    this.dispatchEvent(new MelodyToggleEvent())
-  }
-
   /** What the share button says: whether it is shared too, which is only a dot to see */
   _shareLabel(): string {
     if (this.shareAction === 'print') return t('setlist-print')
@@ -787,7 +731,6 @@ declare global {
   interface GlobalEventHandlersEventMap {
     [HeaderMenuClickEvent.type]: HeaderMenuClickEvent
     [EditModeToggleEvent.type]: EditModeToggleEvent
-    [MelodyToggleEvent.type]: MelodyToggleEvent
     [HeaderShareClickEvent.type]: HeaderShareClickEvent
     [HeaderInfoClickEvent.type]: HeaderInfoClickEvent
   }

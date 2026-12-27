@@ -136,8 +136,8 @@ export class LibraryView extends PageView {
   declare _parsed: ParsedChart | null
   /** How each section is shown that was changed, for as long as the song is open: the rest are as they start (`startsAs`) */
   declare _states: (SectionState | undefined)[]
-  /** The open song's lead sheet and the key it is written in, null where it has none, and undefined while it is looked for */
-  declare _score: { melody: Score; key: string } | null | undefined
+  /** The open song's lead sheet and the key it is written in, null where it has none (or it is looked for) */
+  declare _score: { melody: Score; key: string } | null
   /** The open song is shown as its lead sheet and not its chart, if it has one: `?melody` in the URL */
   declare _asSheet: boolean
   /** The open song is changed in two places and waits for a choice: its uuid, for the banner over it (docs/SONG_CLASH.md) */
@@ -298,7 +298,7 @@ export class LibraryView extends PageView {
 
   // ==================== Melody ====================
 
-  /** A route that asks for the other mode (the button, a link, back) changes it, for the song that is open */
+  /** A route that asks for the other mode (a link, back) changes it, for the song that is open */
   #melodyFromRoute(): void {
     if (this.#route.songUuid && this.#song) this._asSheet = Boolean(this.#route.melody)
   }
@@ -489,7 +489,7 @@ export class LibraryView extends PageView {
     this.#stored = parsed
     this._parsed = parsed
     this._states = []
-    this._score = undefined
+    this._score = null
     this._asSheet = Boolean(this.#route.melody)
     this._heading = parsed.metadata.title || 'Untitled'
 
@@ -700,13 +700,9 @@ export class LibraryView extends PageView {
         id="library-app-header"
         .heading=${this._heading}
         .editMode=${this._editing}
-        .showMelodyToggle=${this._songOpen && this._score !== undefined}
-        .melodyUnavailable=${!this._score}
-        .melodyMode=${this._songOpen && asSheet}
         show-edit-toggle
         show-info-button
         @app-header:edit-mode-toggle=${() => this.#toggleEditMode()}
-        @app-header:melody-toggle=${() => this.#showSheet(!this._asSheet)}
         @app-header:info-click=${() => this.#showInfo()}
       >
         <div slot="controls" class="header-controls-slot">
@@ -823,7 +819,7 @@ export class LibraryView extends PageView {
                         .states=${states}
                         .editMode=${this._editing}
                         .entries=${this.#entries(parsed)}
-                        .score=${this._score ?? null}
+                        .score=${this._score}
                         .sheetKey=${transposeKeyName(parsed.metadata.key || this._score?.key || '', getDevicePitchUp())}
                         .asSheet=${this._asSheet}
                       ></song-content>`
