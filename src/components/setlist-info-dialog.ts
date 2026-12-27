@@ -62,8 +62,7 @@ export class SetlistInfoDeleteEvent extends Event {
  *
  * Events:
  * @fires SetlistInfoSaveEvent - setlistId, and changes: {date, time, type, name, leaderId, newLeader, leaderName}
- * @fires SetlistInfoDeleteEvent - setlistId; only offered, while editing, unless `deleteBlocked`
- *   says why not
+ * @fires SetlistInfoDeleteEvent - setlistId; offered while editing
  * @fires SetlistInfoMoveEvent - setlistId and spaceId; offered, while editing, when there is a
  *   space (`moveTargets`) to move it to, to put right a setlist added to the wrong space
  */
@@ -81,8 +80,6 @@ export class SetlistInfoDialog extends LitElement {
     readonlyReason: { attribute: false },
     /** Asked when the pencil is pressed, if given: editing starts only if it says so */
     beforeEdit: { attribute: false },
-    /** Why this setlist cannot be deleted (or moved, which deletes it from here), if it cannot */
-    deleteBlocked: { attribute: false },
     /** The other spaces on this device the setlist could be moved to */
     moveTargets: { attribute: false },
     _setlist: { state: true },
@@ -104,11 +101,6 @@ export class SetlistInfoDialog extends LitElement {
         padding: 0.5rem;
       }
 
-      .delete-setlist p {
-        margin: 0;
-        font-size: var(--font-ui-small);
-        opacity: 0.7;
-      }
     `,
   ]
 
@@ -119,7 +111,6 @@ export class SetlistInfoDialog extends LitElement {
   declare readonly: boolean
   declare readonlyReason: string
   declare beforeEdit: (() => Promise<boolean>) | null
-  declare deleteBlocked: string | null
   declare moveTargets: { id: string; name: string }[]
   declare _setlist: Setlist | null
   declare _editing: boolean
@@ -136,7 +127,6 @@ export class SetlistInfoDialog extends LitElement {
     this.readonly = false
     this.readonlyReason = ''
     this.beforeEdit = null
-    this.deleteBlocked = null
     this.moveTargets = []
     this._setlist = null
     this._editing = false
@@ -177,19 +167,15 @@ export class SetlistInfoDialog extends LitElement {
     }
   }
 
-  _deletable(): boolean {
-    return Boolean(this._setlist && !this.deleteBlocked)
-  }
-
   _delete(): void {
-    if (this._setlist && this._deletable()) {
+    if (this._setlist) {
       this.dispatchEvent(new SetlistInfoDeleteEvent(this._setlist.id))
     }
   }
 
   _move(): void {
     const select = this.renderRoot.querySelector<HTMLSelectElement>('#move-setlist-space')
-    if (this._setlist && this._deletable() && select?.value) {
+    if (this._setlist && select?.value) {
       this.dispatchEvent(new SetlistInfoMoveEvent(this._setlist.id, select.value))
     }
   }
@@ -238,7 +224,7 @@ export class SetlistInfoDialog extends LitElement {
                 @setlist-details-form:cancel=${this._cancel}
               ></setlist-details-form>
               ${
-                this._deletable() && this.moveTargets.length > 0
+                this.moveTargets.length > 0
                   ? html`
                     <div class="delete-setlist">
                       <label for="move-setlist-space">${t('setlist-info-wrong-space')}</label>
@@ -253,11 +239,7 @@ export class SetlistInfoDialog extends LitElement {
                   : ''
               }
               <div class="delete-setlist">
-                ${
-                  this._deletable()
-                    ? html`<button class="btn danger" @click=${this._delete}>${t('setlist-info-delete')}</button>`
-                    : html`<p>${this.deleteBlocked}</p>`
-                }
+                <button class="btn danger" @click=${this._delete}>${t('setlist-info-delete')}</button>
               </div>
             `
             : html`
