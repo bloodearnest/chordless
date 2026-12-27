@@ -62,7 +62,6 @@ import type {
 import { type ChordlessDB, NO_CHANGE, openSpace, type RemovedSetlist } from './db.ts'
 import { goToSection } from './go-to-section.ts'
 import { runningAsIosApp } from './install.ts'
-import { type PitchId, pitchSemitones } from './instrument-pitch.ts'
 import { leaderName, normalizeEmail, resolvePerson } from './leaders.ts'
 import { goLive, leaveLive } from './live.ts'
 import { getLiveSyncCanLead, LiveFollowEvent, LiveSyncStatusEvent } from './live-sync-status.ts'
@@ -71,22 +70,14 @@ import { preloadPadKey, preloadPadKeysForSongs } from './pad-set-service.ts'
 import { ChordProParser } from './parser.ts'
 import { getSignedInUser, getSpacePeople, identifyMe, settleLeader, whoIsHere } from './people.ts'
 import {
-  CapoPreferenceEvent,
-  getCapoPreference,
   getLearnedWindowLevel,
-  getPitchControlsPreference,
-  getPitchPreference,
   getScrollToTopOnSwipe,
   getStructureViewer,
   getTelemetryPreference,
-  getTuningPreference,
   getWindowSetting,
-  PitchControlsEvent,
-  PitchPreferenceEvent,
   SectionDefaultsEvent,
   StructureViewerEvent,
   setLearnedWindowLevel,
-  TuningPreferenceEvent,
 } from './preferences.ts'
 import { buildUrl, type Route } from './router.ts'
 import type { Score } from './score.ts'
@@ -95,6 +86,7 @@ import { AddSongModal } from './setlist/add-song-modal.ts'
 import { AnnotationsController } from './setlist/annotations-controller.ts'
 import { enterEditMode, isEditMode, leaveEditMode } from './setlist/edit-mode-ui.ts'
 import { autohideHeader } from './setlist/header-autohide.ts'
+import { InstrumentController } from './setlist/instrument-controller.ts'
 import { listenForNavigationKeys } from './setlist/keyboard-navigation.ts'
 import { type LayoutWatcher, watchLayout } from './setlist/layout-check.ts'
 import {
@@ -102,16 +94,10 @@ import {
   carryToVersions,
   clearSetlistLocalState,
   loadSetlistLocalState,
-  loadSetlistPitch,
-  loadSetlistTuning,
-  loadSongPitches,
   renumberSongs,
   SetlistStateTakenEvent,
   sameSong,
   saveSetlistLocalState,
-  saveSetlistPitch,
-  saveSetlistTuning,
-  saveSongPitch,
 } from './setlist/local-state.ts'
 import { OverviewController } from './setlist/overview-controller.ts'
 import {
@@ -167,7 +153,6 @@ import {
 import { t } from './text.ts'
 import { toast } from './toast.ts'
 import { transposeKeyName } from './transpose.ts'
-import type { Tuning } from './tuning.ts'
 import { normalizeCapo } from './utils/capo.ts'
 import { formatSetlistDate, setlistTitle } from './utils/date-utils.ts'
 import { errorMessage } from './utils/errors.ts'
@@ -229,15 +214,14 @@ export class SetlistPage {
   currentSetlistId: string | null
   currentSetlist: Setlist | undefined
   sections: SectionController
+  /** The capo, tuning and instrument pitch the person plays it with */
+  instrument: InstrumentController
   annotations: AnnotationsController
   /** What the header shows */
   header: SetlistHeader
   sectionObserver: IntersectionObserver | null
   /** The overview, and its edit mode */
   overview: OverviewController
-  _capoEnabled: boolean
-  /** How the guitar is tuned for this setlist, or null for the device's (docs/PERSONAL_LAYER.md) */
-  _tuning: Tuning | null = null
   /**
    * Whether the person using the device may change the setlist for everyone (docs/PERSONAL_LAYER.md): what the page offers. A
    * change to what everyone has is asked about first if the setlist is someone else's (`_agreeToChange`)
@@ -247,10 +231,6 @@ export class SetlistPage {
   _controls = true
   /** The setlist, someone else's, that they said they mean to change for everyone: asked once, while the page is open */
   _agreedFor: string | null = null
-  /** Whether the instrument pitch controls are on (docs/PERSONAL_LAYER.md) */
-  _pitchEnabled: boolean = getPitchControlsPreference()
-  /** The instrument pitch for this setlist, or null for the device's */
-  _pitch: PitchId | null = null
   _setlistDetailsSaveHandler?: (event: SetlistInfoSaveEvent) => void
   _rangeChangedHandler?: (event: SongRangeChangedEvent) => void
   _setlistDeleteHandler?: (event: SetlistInfoDeleteEvent) => void
@@ -280,7 +260,6 @@ export class SetlistPage {
   _isProgrammaticScroll?: boolean
   _programmaticScrollTimeout?: ReturnType<typeof setTimeout>
   _onSectionDefaultsChanged: () => void
-  _onCapoPreferenceChange: () => void
   _onLiveChange: () => void
   _addSongModal: AddSongModal
 
@@ -338,13 +317,12 @@ export class SetlistPage {
     this.currentSetlist = undefined
     // Track section visibility state: { songIndex: { sectionIndex: { hideMode: 'none'|'section'|'chords'|'lyrics' } } }
     this.sections = new SectionController(this)
+    this.instrument = new InstrumentController(this)
     this.annotations = new AnnotationsController(this)
     this.header = new SetlistHeader(this)
     this.sectionObserver = null
     this.overview = new OverviewController(this)
-    this._capoEnabled = getCapoPreference()
     this._onSectionDefaultsChanged = this._handleSectionDefaultsChanged.bind(this)
-    this._onCapoPreferenceChange = this._handleCapoPreferenceChange.bind(this)
 
     this._onLiveChange = () => this.header.refreshLive()
 
@@ -422,16 +400,10 @@ export class SetlistPage {
     })
     window.addEventListener('storage', this._onSectionDefaultsChanged, { signal })
     window.addEventListener(SectionDefaultsEvent.type, this._onSectionDefaultsChanged, { signal })
-    window.addEventListener('storage', this._onCapoPreferenceChange, { signal })
-    window.addEventListener(CapoPreferenceEvent.type, this._onCapoPreferenceChange, { signal })
-    window.addEventListener(StructureViewerEvent.type, () => this.#refreshSongs(), {
+    this.instrument.listen(signal)
+    window.addEventListener(StructureViewerEvent.type, () => this.refreshSongs(), {
       signal,
     })
-    window.addEventListener(TuningPreferenceEvent.type, () => this._applyTuning(), { signal })
-    window.addEventListener(PitchControlsEvent.type, () => this._handlePitchControlsChange(), {
-      signal,
-    })
-    window.addEventListener(PitchPreferenceEvent.type, () => this._applyPitch(), { signal })
     window.addEventListener(LiveSyncStatusEvent.type, this._onLiveChange, { signal })
     // (a leader sent everyone to a song of this setlist)
     window.addEventListener(
@@ -808,9 +780,7 @@ export class SetlistPage {
     content.editMode = isEditMode()
     content.annotatable = true
     content.annotations = this.annotations.chartAnnotations(index)
-    content.capo = this._capoEnabled ? song.currentCapo || 0 : 0
-    content.tuning = this._tuningForDisplay()
-    content.pitch = this._pitchForDisplay(song)
+    Object.assign(content, this.instrument.chordsFor(song))
     this.#giveSheet(content, song, index)
     this.#showDeleted(song, index)
   }
@@ -823,7 +793,7 @@ export class SetlistPage {
     content.asSheet = asSheet
     // (a horn player reads the notes at their pitch too: docs/PERSONAL_LAYER.md)
     content.sheetKey = score
-      ? transposeKeyName(song.currentKey ?? score.key, this._pitchUpFor(song))
+      ? transposeKeyName(song.currentKey ?? score.key, this.instrument.pitchUpFor(song))
       : ''
     // (over a lead sheet there is nothing in it to go to)
     const entries = this.structureOf(song, asSheet)
@@ -840,7 +810,7 @@ export class SetlistPage {
   }
 
   /** The same, of every song that is drawn */
-  #refreshSongs(): void {
+  refreshSongs(): void {
     for (const index of this.songs.keys()) void this.refreshSong(index)
   }
 
@@ -1049,8 +1019,7 @@ export class SetlistPage {
     place.className = 'song-place'
 
     place.appendChild(this.overview.create(songs))
-    this._showSetlistTuning()
-    this._showSetlistPitch()
+    this.instrument.showOnOverview()
     this.header.refreshSubheader()
     overview.appendChild(place)
     fragment.appendChild(overview)
@@ -1146,10 +1115,10 @@ export class SetlistPage {
       structureOf: (song, asSheet) => this.structureOf(song, asSheet),
       shownAsSheet: song => this.isMelodyOn(song),
       sheetKey: (song, written) =>
-        transposeKeyName(song.currentKey ?? written, this._pitchUpFor(song)),
-      capo: song => (this._capoEnabled ? song.currentCapo || 0 : 0),
-      tuning: () => this._tuningForDisplay(),
-      pitch: song => this._pitchForDisplay(song),
+        transposeKeyName(song.currentKey ?? written, this.instrument.pitchUpFor(song)),
+      capo: song => this.instrument.chordsFor(song).capo,
+      tuning: () => this.instrument.setlistTuning(),
+      pitch: song => this.instrument.chordsFor(song).pitch,
       annotations: index => this.annotations.chartAnnotations(index),
       licence: async () => (await this._space()).ccliLicence ?? '',
       resolve: (songIndex, sectionIndex) => this.sections.choiceFor(songIndex, sectionIndex),
@@ -1306,19 +1275,19 @@ export class SetlistPage {
     )
     $<PitchSelector>('#pitch-selector')?.addEventListener(
       PitchChangeEvent.type,
-      event => this.handlePitchChange(event.pitch),
+      event => this.instrument.changeSongPitch(event.pitch),
       { signal }
     )
     // (the overview's bar, in edit mode)
     const setlistBar = $<SetlistBar>('#setlist-bar')
     setlistBar?.addEventListener(
       SetlistBarTuningEvent.type,
-      event => this.changeSetlistTuning(event.tuning),
+      event => this.instrument.changeTuning(event.tuning),
       { signal }
     )
     setlistBar?.addEventListener(
       SetlistBarPitchEvent.type,
-      event => this.changeSetlistPitch(event.pitch),
+      event => this.instrument.changePitch(event.pitch),
       { signal }
     )
   }
@@ -1759,142 +1728,16 @@ export class SetlistPage {
       this.songs.map(song => song._setlistEntry)
     )
     this.sections.states = sectionState
-    this._tuning = loadSetlistTuning(this.currentSetlistId)
-    this._pitch = loadSetlistPitch(this.currentSetlistId)
-    const pitches = loadSongPitches(
-      this.currentSetlistId,
-      this.songs.map(song => song._setlistEntry)
-    )
-    this.songs.forEach((song, index) => {
-      song.currentPitch = pitches[index] ?? null
-    })
-    if (this._capoEnabled) {
-      for (const [songIndex, capo] of Object.entries(capoValues)) {
-        const song = this.songs[Number(songIndex)]
-        if (song) song.currentCapo = normalizeCapo(capo)
-      }
-    }
-  }
-
-  /** How the guitar is tuned now: the setlist's, or the device's, when the capo and tuning controls are on */
-  effectiveTuning(): Tuning {
-    return this._capoEnabled ? (this._tuning ?? getTuningPreference()) : 0
-  }
-
-  /** A tuning was chosen for this setlist (null: the device's again): kept on this device */
-  changeSetlistTuning(tuning: Tuning | null) {
-    this._tuning = tuning
-    saveSetlistTuning(
-      this.currentSetlistId,
-      tuning,
-      this.songs.map(song => song._setlistEntry)
-    )
-    this._applyTuning()
-  }
-
-  /** Show the tuning: on the overview and in its bar, in each song's chords, and in the song's header */
-  _applyTuning() {
-    this._showSetlistTuning()
-    this.#refreshSongs()
-    this.header.showTuning()
-  }
-
-  /** The instrument pitch a song has now, and the one it follows (the setlist's, or the device's), as the header shows them */
-  pitchOf(song: RuntimeSong | null): { own: PitchId | null; followed: PitchId; shown: PitchId } {
-    const followed = this._pitch ?? getPitchPreference()
-    const own = song?.currentPitch ?? null
-    return { own, followed, shown: own ?? followed }
-  }
-
-  /** What a song's chords are given for the instrument pitch: the song's or the setlist's, nothing for the device's, concert pitch with the controls off */
-  _pitchForDisplay(song: RuntimeSong | undefined): PitchId | null {
-    return this._pitchEnabled ? (song?.currentPitch ?? this._pitch) : 'concert'
-  }
-
-  /** An instrument pitch was chosen for this setlist (null: the device's again): kept on this device */
-  changeSetlistPitch(pitch: PitchId | null) {
-    this._pitch = pitch
-    saveSetlistPitch(
-      this.currentSetlistId,
-      pitch,
-      this.songs.map(song => song._setlistEntry)
-    )
-    this._applyPitch()
-  }
-
-  /** An instrument pitch was chosen for the song being viewed (null: its setlist's again): kept on this device */
-  handlePitchChange(pitch: PitchId | null) {
-    if (!this._pitchEnabled || this.currentSongIndex < 0) return
-    const song = this.songs[this.currentSongIndex]
-    if (!song || song.currentPitch === pitch) return
-    song.currentPitch = pitch
-    saveSongPitch(
-      this.currentSetlistId,
-      song._setlistEntry,
-      pitch,
-      this.songs.map(each => each._setlistEntry)
-    )
-    this._applyPitch()
-  }
-
-  /** The pitch controls were turned on or off */
-  _handlePitchControlsChange() {
-    this._pitchEnabled = getPitchControlsPreference()
-    this._applyPitch()
-  }
-
-  /** Show the instrument pitch: in the overview's row, in each song's chords, and in the song's header */
-  _applyPitch() {
-    this._showSetlistPitch()
-    // (a song shown as its lead sheet is engraved again at the new pitch; one that is not drawn is when it is)
-    this.#refreshSongs()
-    this.header.showPitch()
-  }
-
-  /** Tell the overview (which says a pitch that is not the usual) and its bar (where it is changed) the setlist's instrument pitch */
-  _showSetlistPitch() {
-    const shown = {
-      showPitch: this._pitchEnabled,
-      pitch: this._pitch,
-      devicePitch: getPitchPreference(),
-    }
-    if (this.overview.component) Object.assign(this.overview.component, shown)
-    const bar = this.root.querySelector<SetlistBar>('#setlist-bar')
-    if (bar) Object.assign(bar, shown)
-  }
-
-  /** The same for the guitar's tuning, where the capo and tuning controls are on */
-  _showSetlistTuning() {
-    const shown = {
-      showTuning: this._capoEnabled,
-      tuning: this._tuning,
-      deviceTuning: getTuningPreference(),
-    }
-    if (this.overview.component) Object.assign(this.overview.component, shown)
-    const bar = this.root.querySelector<SetlistBar>('#setlist-bar')
-    if (bar) Object.assign(bar, shown)
-  }
-
-  /** What a song's chords are given for the tuning: the setlist's, nothing for the device's, standard with no guitar controls */
-  _tuningForDisplay(): Tuning | null {
-    return this._capoEnabled ? this._tuning : 0
+    this.instrument.load(capoValues)
   }
 
   /** Keep the section states and capos on this device (see loadState) */
   saveState() {
     // (a section shown another way may change how the whole song is: the bar says so)
     this.header.showDisplay()
-    const capoValues: Record<number, number> = {}
-    if (this._capoEnabled) {
-      this.songs.forEach((song, index) => {
-        if (song.currentCapo !== undefined && song.currentCapo !== 0) {
-          capoValues[index] = song.currentCapo
-        }
-      })
-    }
     saveSetlistLocalState(
       this.currentSetlistId,
-      { sectionState: this.sections.states, capoValues },
+      { sectionState: this.sections.states, capoValues: this.instrument.capos() },
       this.songs.map(song => song._setlistEntry)
     )
   }
@@ -1935,8 +1778,8 @@ export class SetlistPage {
         if (!isEditMode()) {
           editModeEntered()
           enterEditMode(this.root, appHeader, {
-            capoEnabled: this._capoEnabled,
-            pitchEnabled: this._pitchEnabled,
+            capoEnabled: this.instrument.capoEnabled,
+            pitchEnabled: this.instrument.pitchEnabled,
             keyEditable: this.mayChangeSong(this.songs[this.currentSongIndex]),
           })
           // Update all sections based on edit mode
@@ -2090,7 +1933,7 @@ export class SetlistPage {
   }
 
   async handleCapoChange(newValue: unknown) {
-    if (!this._capoEnabled || this.currentSongIndex < 0) return
+    if (!this.instrument.capoEnabled || this.currentSongIndex < 0) return
     const normalized = normalizeCapo(newValue)
     const song = this.songs[this.currentSongIndex]
     if (!song || song.currentCapo === normalized) return
@@ -2147,7 +1990,7 @@ export class SetlistPage {
     if (shared && originalBPM) await this.handleBPMChange(originalBPM)
 
     // Reset capo to 0 (using handleCapoChange to update all displays)
-    if (this._capoEnabled && song.currentCapo !== 0) {
+    if (this.instrument.capoEnabled && song.currentCapo !== 0) {
       await this.handleCapoChange(0)
     }
 
@@ -2160,7 +2003,7 @@ export class SetlistPage {
     this.sections.applyAll()
 
     // The song's own instrument pitch goes too (back to the setlist's)
-    if (song.currentPitch !== null) this.handlePitchChange(null)
+    if (song.currentPitch !== null) this.instrument.changeSongPitch(null)
 
     // Reset key last - this will handle re-rendering and updating all displays (the key is for those
     // who control the setlist to change)
@@ -2351,11 +2194,6 @@ export class SetlistPage {
     if (!content) return
     this.#giveSheet(content, song, place)
     await content.updateComplete
-  }
-
-  /** How far up the instrument pitch moves the notes of a song's lead sheet: the song's, the setlist's or the device's, none with the controls off */
-  _pitchUpFor(song: RuntimeSong): number {
-    return this._pitchEnabled ? pitchSemitones(this.pitchOf(song).shown) : 0
   }
 
   /** A write to this page's setlist that it did not make (a sync's, or another tab's) is followed (see applyChangedSetlist) */
@@ -2978,21 +2816,6 @@ export class SetlistPage {
       return
     }
     this.sections.applyAll()
-  }
-
-  _handleCapoPreferenceChange() {
-    const previous = this._capoEnabled
-    this._capoEnabled = getCapoPreference()
-    if (previous === this._capoEnabled) {
-      return
-    }
-    this._applyCapoPreferenceToDisplays()
-  }
-
-  _applyCapoPreferenceToDisplays() {
-    this.header.showCapoPreference()
-
-    this._applyTuning()
   }
 }
 

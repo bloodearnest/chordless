@@ -73,7 +73,7 @@ describe('the setlist page: a setlist someone else leads', () => {
     expect(must($<KeySelector>('#key-selector')).editMode).to.equal(true)
     await waitUntil(() => must($<SongBar>('#song-bar')).leader, 'the bar to offer the structure')
     // What is one's own is changed without a question
-    rig.page._capoEnabled = true
+    rig.page.instrument.capoEnabled = true
     await rig.page.handleCapoChange(2)
     expect(rig.page.songs[0].currentCapo).to.equal(2)
     expect(asking()).to.equal(false)
@@ -157,7 +157,7 @@ describe('the setlist page: a setlist someone else leads', () => {
   it('puts back only what is one’s own when a song is reset “just for me”, and nothing if the question is closed', async () => {
     const setlist = await open()
     rig.page.showSong(0, true)
-    rig.page._capoEnabled = true
+    rig.page.instrument.capoEnabled = true
     await rig.page.handleCapoChange(2)
     await rig.db.updateSetlist(setlist.id, stored => {
       stored.songs[0].key = 'F'

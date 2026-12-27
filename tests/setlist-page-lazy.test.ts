@@ -125,8 +125,8 @@ describe('the setlist page draws the songs near the one in view', () => {
     setCapoPreference(true)
     await rig.open(4, {}, windowed)
     await waitUntil(() => drawn().length === 2)
-    rig.page.changeSetlistTuning(2)
-    await waitUntil(() => rig.page.effectiveTuning() === 2)
+    rig.page.instrument.changeTuning(2)
+    await waitUntil(() => rig.page.instrument.tuning() === 2)
     rig.page.sections.states = {
       3: { 0: { hideMode: 'chords', isCollapsed: false, isHidden: false } },
     }

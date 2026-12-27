@@ -603,7 +603,7 @@ describe('the setlist page: sections, key, tempo and capo', () => {
     it('is not changed while it is off, or on the overview, or for a song that is not there', async () => {
       await rig.open()
       await rig.page.handleCapoChange(3)
-      rig.page._capoEnabled = true
+      rig.page.instrument.capoEnabled = true
       await rig.page.handleCapoChange(3)
       rig.page.showSong(0, true)
       rig.page.songs[0] = undefined as never
@@ -648,7 +648,9 @@ describe('the setlist page: sections, key, tempo and capo', () => {
       rig.root.querySelector('#capo-selector')?.remove()
       rig.page.header.showCapo(2)
       rig.page.header.showCurrentCapo()
-      rig.page._applyCapoPreferenceToDisplays()
+      setCapoPreference(false)
+      setCapoPreference(true)
+      expect(rig.errors).to.deep.equal([])
     })
   })
 

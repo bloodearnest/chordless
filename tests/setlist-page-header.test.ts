@@ -562,7 +562,6 @@ describe('the setlist page: header, menu and keys', () => {
         expect(metadata.instrument).to.equal('')
         // (with the controls off it is hidden, and says nothing)
         setPitchControlsPreference(false)
-        rig.page._handlePitchControlsChange()
         expect(bar.pitch).to.equal(false)
         expect(rig.page.header.instrumentSaid(rig.page.songs[0])).to.equal('')
       } finally {
@@ -923,14 +922,14 @@ describe('the setlist page: header, menu and keys', () => {
           const key = () => (sheetOf(0) as unknown as { songKey: string } | null)?.songKey
           expect(key()).to.equal('G')
           // (a B♭ instrument reads up a whole step, an E♭ up a sixth, the song's own over the setlist's)
-          rig.page.changeSetlistPitch('bb')
+          rig.page.instrument.changePitch('bb')
           await until(() => key() === 'A')
-          rig.page.changeSetlistPitch('eb')
+          rig.page.instrument.changePitch('eb')
           await until(() => key() === 'E')
-          rig.page.handlePitchChange('f')
+          rig.page.instrument.changeSongPitch('f')
           await until(() => key() === 'D')
-          rig.page.handlePitchChange(null)
-          rig.page.changeSetlistPitch(null)
+          rig.page.instrument.changeSongPitch(null)
+          rig.page.instrument.changePitch(null)
           await until(() => key() === 'G')
         } finally {
           setPitchControlsPreference(false)

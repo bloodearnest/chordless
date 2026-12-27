@@ -108,9 +108,9 @@ describe('the setlist page: printing', () => {
     expect(host.sheetKey({ ...song, currentKey: undefined }, 'D')).to.equal('D')
     expect(host.sheetKey(song, 'D')).to.equal('G')
     expect(host.capo({ ...song, currentCapo: 0 })).to.equal(0)
-    rig.page._capoEnabled = false
+    rig.page.instrument.capoEnabled = false
     expect(host.capo({ ...song, currentCapo: 3 })).to.equal(0)
-    rig.page._capoEnabled = true
+    rig.page.instrument.capoEnabled = true
     expect(host.capo({ ...song, currentCapo: 3 })).to.equal(3)
   })
 
