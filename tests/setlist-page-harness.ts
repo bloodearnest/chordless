@@ -45,6 +45,8 @@ export function useSetlistPage() {
     errors: [] as unknown[][],
     /** Save a song (and its chart) to the library */
     saveSong,
+    giveChart,
+    addedForOneself,
     open,
     drawAll,
     $,
@@ -77,6 +79,26 @@ export function useSetlistPage() {
       })
     )
     return song
+  }
+
+  /** Have the library's song that the page shows at `index` be this chart, with a tempo and time only as the chart says them */
+  function giveChart(index: number, chordpro: string) {
+    const song = must(rig.page.songs[index])
+    song._canonicalSong = {
+      ...must(song._canonicalSong),
+      chordpro,
+      tempo: null,
+      metadata: { key: null, tempo: null, timeSignature: null },
+    }
+    song.sourceText = chordpro
+  }
+
+  /** Have the song at `index` be one the person added for themselves: in what is stored, and as the page has it */
+  async function addedForOneself(index: number) {
+    await rig.db.updateSetlist(must(rig.page.currentSetlistId), stored => {
+      must(stored.songs[index]).local = true
+    })
+    must(rig.page.songs[index])._setlistEntry.local = true
   }
 
   /** Save a setlist of the first `count` songs, and start the page on it */

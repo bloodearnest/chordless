@@ -10,6 +10,7 @@
  */
 
 import type { Attributes } from '@opentelemetry/api'
+import { readSharedAnnotations } from './annotations/validate.ts'
 import type { DataOrigin } from './data-changes.ts'
 import type { ReceivedShare, Setlist, SetlistEntry } from './data-types.ts'
 import { ChordlessDB } from './db.ts'
@@ -268,6 +269,8 @@ async function openServerShare(
   const songs = body.setlist.songs.flatMap(entry => {
     const chart = charts.get(entry.songUuid)
     const chordpro = chart?.bundle?.chordpro
+    // (one that is not well formed is left out, not a reason to refuse the share: docs/ANNOTATIONS.md)
+    const annotations = readSharedAnnotations(entry.annotations)
     return chordpro
       ? [
           {
@@ -277,7 +280,7 @@ async function openServerShare(
             notes: entry.notes,
             chordpro,
             ...(chart?.deletedChart ? { deletedChart: true } : {}),
-            ...(entry.annotations?.length && { annotations: entry.annotations }),
+            ...(annotations.length && { annotations }),
           } as ShareBundle['setlist']['songs'][number],
         ]
       : []

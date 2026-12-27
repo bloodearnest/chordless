@@ -82,7 +82,7 @@ export interface SongModel {
   /**
    * Save all changes to persistent storage
    */
-  save(): Promise<void>
+  save(): Promise<unknown>
 
   /**
    * Reset song to default/original state

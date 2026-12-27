@@ -32,6 +32,7 @@ import {
 } from '../src/js/preferences.ts'
 import { loadSetlistLocalState } from '../src/js/setlist/local-state.ts'
 import { getSongUserPrefs, saveSongUserPrefs } from '../src/js/song-user-prefs.ts'
+import { songNotHere } from '../src/js/song-utils.ts'
 import { setSpaceReadOnly } from '../src/js/space.ts'
 import { sampleRecord } from './score-sample.ts'
 import { chartOf, must, useSetlistPage } from './setlist-page-harness.ts'
@@ -504,7 +505,7 @@ describe('the setlist page: sections, key, tempo and capo', () => {
       expect(($('#key-selector') as unknown as { editMode: boolean }).editMode).to.equal(false)
 
       // (their own song is theirs to change)
-      rig.page.songs[0]._setlistEntry.local = true
+      await rig.addedForOneself(0)
       await rig.page.handleKeyChange('B')
       expect(rig.page.songs[0].currentKey).to.equal('B')
       rig.page.header.showKey('D')
@@ -766,7 +767,7 @@ describe('the setlist page: sections, key, tempo and capo', () => {
       await rig.open()
       const setlist = must(rig.page.currentSetlist)
       setlist.songs[0].tempo = 110
-      rig.page.songs[0].sourceText = chartOf('Alpha', 'G', 90).replace('{time: 4/4}', '{time: 6/8}')
+      rig.giveChart(0, chartOf('Alpha', 'G', 90).replace('{time: 4/4}', '{time: 6/8}'))
       await rig.page.reRenderSong(0)
       expect(rig.page.songs[0].currentBPM).to.equal(110)
       expect(rig.page.songs[0].metadata.tempoNote).to.equal('1/8')
@@ -776,7 +777,7 @@ describe('the setlist page: sections, key, tempo and capo', () => {
     it('takes a quarter note when there is no time, and the chart’s tempo when the setlist has none', async () => {
       await rig.open()
       must(rig.page.currentSetlist).songs[0].tempo = null
-      rig.page.songs[0].sourceText = '{title: Alpha}\n{key: G}\n{tempo: 70 (1/2)}\n\n[G]Words'
+      rig.giveChart(0, '{title: Alpha}\n{key: G}\n{tempo: 70 (1/2)}\n\n[G]Words')
       await rig.page.reRenderSong(0)
       expect(rig.page.songs[0].metadata.tempoNote).to.equal('1/2')
       expect(rig.page.songs[0].currentBPM).to.equal(70)
@@ -1099,8 +1100,8 @@ describe('the setlist page: sections, key, tempo and capo', () => {
         await rig.page.chooseSongVersion(0)
         expect(rig.page.songs[0]).to.equal(song)
         // (and what plays now can be gone itself: the entry is all there is to say which it was)
-        song._canonicalSong = null
         song._setlistEntry = { ...song._setlistEntry, songUuid: 'gone' }
+        song._canonicalSong = songNotHere(song._setlistEntry)
         const asked = choose(made)
         await rig.page.chooseSongVersion(0)
         expect(asked).to.deep.equal([{ playing: 'gone' }])

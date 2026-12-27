@@ -43,13 +43,7 @@ async function defaultDB(): Promise<ChordlessDB> {
   return (await import('./all-spaces.ts')).openDefaultSpace()
 }
 
-/**
- * Get full song with parsed metadata from chordpro
- *
- * @param songUuid - Song UUID (specific variant)
- * @param db - Optional database instance (uses the default space's if not provided)
- * @returns Song with parsed content and metadata
- */
+/** A song whose chart is not on this device: what the library's index says of it, with nothing to read */
 function songWithoutChart(song: SongIndexRecord, local?: SongRecord): SongWithContent {
   return {
     uuid: song.songUuid,
@@ -82,6 +76,31 @@ function songWithoutChart(song: SongIndexRecord, local?: SongRecord): SongWithCo
   }
 }
 
+/** A song that nothing here knows of (its setlist came before it did): what the setlist's entry says of it */
+export function songNotHere(entry: SetlistEntry): SongWithContent {
+  return songWithoutChart({
+    songUuid: entry.songUuid,
+    songId: entry.songId,
+    title: entry.title ?? '',
+    ccli: entry.ccli ?? null,
+    key: entry.key,
+    licence: null,
+    isDefault: true,
+    variantOf: null,
+    variantLabel: '',
+    contentHash: null,
+    version: null,
+    modifiedAt: '',
+  })
+}
+
+/**
+ * Get full song with parsed metadata from chordpro
+ *
+ * @param songUuid - Song UUID (specific variant)
+ * @param db - Optional database instance (uses the default space's if not provided)
+ * @returns Song with parsed content and metadata
+ */
 export async function getSongWithContent(
   songUuid: string,
   db: ChordlessDB | null = null

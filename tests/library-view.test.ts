@@ -25,7 +25,7 @@ import '../src/js/views/library-view.ts'
 import type { LibraryView } from '../src/js/views/library-view.ts'
 import { makeSong } from './builders.ts'
 import { must } from './must.ts'
-import { nothingFor, settle, suppressConsoleLogs, waitUntil } from './test-helpers.ts'
+import { clearToasts, nothingFor, settle, suppressConsoleLogs, waitUntil } from './test-helpers.ts'
 
 const { describe, it, before, beforeEach, afterEach } = window
 
@@ -586,6 +586,22 @@ describe('the library view, with a song open', function () {
       })
     })
 
+    it('keeps a section that was hidden, and is shown again', async () => {
+      const act = (action: string) => section(1).dispatchEvent(new SectionActionEvent(0, 1, action))
+      await open()
+      toggleEditMode()
+      act('show-none')
+      toggleEditMode()
+      await until(() => prefs()?.sectionDefaults?.['1']?.isHidden, 'the section to be hidden')
+      toggleEditMode()
+      act('show-all')
+      toggleEditMode()
+      await until(
+        () => prefs()?.sectionDefaults?.['1']?.isHidden === false,
+        'the section to be shown again'
+      )
+    })
+
     it('shows the sections it saved the next time the song is opened', async () => {
       await open()
       toggleEditMode()
@@ -776,6 +792,15 @@ describe('the library view, with a song open', function () {
         db.constructor.prototype.updateSong = real
       }
       expect(document.body.classList.contains('edit-mode')).to.equal(false)
+      // (and the person is told)
+      await until(
+        () =>
+          document
+            .querySelector('app-toast')
+            ?.shadowRoot?.textContent?.includes("Couldn't save the song's key and sections."),
+        'the message that it was not saved'
+      )
+      clearToasts()
     })
 
     it('shows and resets a song with no key', async () => {

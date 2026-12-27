@@ -618,11 +618,12 @@ describe('the setlist page', () => {
 
     it('takes the tempo note from the time signature', async () => {
       await open()
-      page.songs[0].metadata = { ...page.songs[0].metadata, timeSignature: '6/8' }
-      page.songs[0].sourceText = page.songs[0].sourceText.replace(
-        '{tempo: 90}',
-        '{tempo: 90}\n{time: 6/8}'
-      )
+      const canonical = must(page.songs[0]._canonicalSong)
+      page.songs[0]._canonicalSong = {
+        ...canonical,
+        chordpro: canonical.chordpro.replace('{tempo: 90}', '{tempo: 90}\n{time: 6/8}'),
+        metadata: { ...canonical.metadata, timeSignature: '6/8' },
+      }
 
       await page.reRenderSong(0)
 

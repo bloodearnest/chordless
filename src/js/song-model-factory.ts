@@ -23,7 +23,8 @@ function editedSongStandIn(runtimeSong: RuntimeSong, setlistEntry: SetlistEntry)
 }
 
 /**
- * Create a SetlistSong model for a song in a setlist
+ * Create a SetlistSong model for a song in a setlist. It starts with nothing to save: whoever makes it says what changed, so that a
+ * change to one thing (a capo, which is one person's) never writes another (the key, which is everyone's)
  *
  * @param runtimeSong - Runtime song object from this.songs[]
  * @param setlistEntry - Entry from setlist.songs[]
@@ -41,34 +42,14 @@ export function createSetlistSongModel(
   db: ChordlessDB,
   spaceId: string
 ): SetlistSong {
-  const songIndex = runtimeSong.songIndex
-
-  // Create SetlistSong model
-  const model = new SetlistSong(
+  return new SetlistSong(
     setlistEntry,
     canonicalSong ?? editedSongStandIn(runtimeSong, setlistEntry),
     setlistId,
     db,
     spaceId,
-    songIndex
+    runtimeSong.songIndex
   )
-
-  // Sync current runtime state into model (if changed from defaults)
-  if (runtimeSong.currentKey && runtimeSong.currentKey !== setlistEntry.key) {
-    model.setKey(runtimeSong.currentKey)
-  }
-
-  // (the tempo it is played at: metadata.tempo is the one it was last drawn with, which a
-  // tempo changed since would put back)
-  if (runtimeSong.currentBPM && runtimeSong.currentBPM !== setlistEntry.tempo) {
-    model.setTempo(runtimeSong.currentBPM)
-  }
-
-  if (runtimeSong.currentCapo !== undefined && runtimeSong.currentCapo !== 0) {
-    model.setCapo(runtimeSong.currentCapo)
-  }
-
-  return model
 }
 
 /**

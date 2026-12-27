@@ -1,4 +1,4 @@
-import type { LoadedSong, ParsedChart, SetlistEntry } from '../data-types.ts'
+import type { LoadedSong, ParsedChart, Setlist, SetlistEntry } from '../data-types.ts'
 import { type ChordlessDB, NO_CHANGE } from '../db.ts'
 import {
   loadSetlistLocalState,
@@ -152,12 +152,14 @@ export class SetlistSong implements SongModel {
     saveSetlistLocalState(this._setlistId, state, songs)
   }
 
-  async save(): Promise<void> {
+  /** @returns the setlist as it is stored now, if this changed it (a capo is kept beside it, on this device) */
+  async save(): Promise<Setlist | undefined> {
+    let saved: Setlist | undefined
     // Save key and tempo to setlist entry in IndexedDB
     if (this._pendingChanges.key !== null || this._pendingChanges.tempo !== null) {
       const { key, tempo } = this._pendingChanges
       // (the setlist as it is stored now: a sync may have saved it since this song was loaded)
-      const saved = await this._db.updateSetlist(this._setlistId, setlist => {
+      saved = await this._db.updateSetlist(this._setlistId, setlist => {
         const entry = setlist.songs[this._songIndex]
         if (!sameSong(entry, this._songEntry)) return NO_CHANGE
         if (key !== null) entry.key = key
@@ -183,6 +185,7 @@ export class SetlistSong implements SongModel {
       tempo: null,
       capo: null,
     }
+    return saved
   }
 
   async reset(): Promise<void> {

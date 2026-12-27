@@ -16,7 +16,7 @@ import type { ChordlessDB } from '../db.ts'
 import type { PitchId } from '../instrument-pitch.ts'
 import { getNashvilleMinor } from '../preferences.ts'
 import { isSongSelects } from '../song-source.ts'
-import { songOfEntry } from '../song-utils.ts'
+import { songNotHere, songOfEntry } from '../song-utils.ts'
 import { t } from '../text.ts'
 import { type NashvilleMinor, transposeSong } from '../transpose.ts'
 import { badgeOf } from '../version-views.ts'
@@ -61,7 +61,7 @@ export interface RuntimeSong {
   sourceText: string
   /** Kept to make the song's model */
   _setlistEntry: SetlistEntry
-  _canonicalSong: SongWithContent | null
+  _canonicalSong: SongWithContent
 }
 
 /**
@@ -102,10 +102,68 @@ async function badgeOfSong(song: SongWithContent, db: ChordlessDB): Promise<Badg
   return badgeOf(song, false, all)
 }
 
+/** What a song sounds like in a setlist: its chart in the key it has there, and its tempo, time and note value */
+type PlayedSong = Pick<
+  RuntimeSong,
+  'parsed' | 'metadata' | 'originalKey' | 'currentKey' | 'currentBPM'
+>
+
+interface ChartParser {
+  parse: (text: string, minor?: NashvilleMinor) => ParsedChart
+}
+
 /**
- * Parse each of a setlist's songs: its own edited chart if it has one, otherwise the
- * library's, transposed to the setlist's key and given the setlist's tempo. A song
- * missing from the library is left out.
+ * A song as its entry in a setlist has it: the library's chart transposed to the setlist's key, at the setlist's tempo. The one place
+ * that works this out, for a setlist being opened and for a song drawn again after its key or tempo changed.
+ */
+export function songAsPlayed(
+  song: SongWithContent,
+  entry: SetlistEntry,
+  parser: ChartParser
+): PlayedSong {
+  const minor = getNashvilleMinor()
+  const parsed = song.missing ? structuredClone(song.parsed) : parser.parse(song.chordpro, minor)
+
+  // Capture original key from ChordPro file (for transposition reference)
+  const originalKey = parsed.metadata.key || null
+
+  // Get target key from setlist (explicit snapshot); an old setlist with none uses the
+  // library song's key
+  const targetKey = entry.key ?? song.key ?? null
+  if (targetKey && targetKey !== originalKey) {
+    // (with no key of its own to transpose from, the chart only says the key that was asked for)
+    if (originalKey) transposeSong(parsed, originalKey, targetKey, minor)
+    parsed.metadata.key = targetKey
+  }
+
+  // Get target tempo from setlist (explicit snapshot); same fallback as the key
+  const targetTempo = entry.tempo ?? song.tempo ?? null
+  if (targetTempo) parsed.metadata.tempo = targetTempo
+
+  // The library song's tempo and time are used where there are any (already parsed), otherwise the chart's
+  const inChart = parseTempoMetadata(parsed.metadata.tempo)
+  const inLibrary = parseTempoMetadata(song.metadata.tempo)
+  // (the setlist's own tempo, if it has one, wins over the library song's)
+  const currentBPM = targetTempo ? inChart.bpm : (inLibrary.bpm ?? inChart.bpm)
+  const timeSignature = song.metadata.timeSignature || parsed.metadata.time
+  let tempoNote = inLibrary.tempoNote || inChart.tempoNote || '1/4'
+  // (a quarter note, or none said: the time signature's lower number says what is counted)
+  const denominator = tempoNote === '1/4' && timeSignature?.split('/')[1]?.trim()
+  if (denominator) tempoNote = `1/${denominator}`
+
+  return {
+    parsed,
+    metadata: { ...parsed.metadata, tempo: currentBPM, tempoNote, timeSignature },
+    originalKey,
+    currentKey: parsed.metadata.key,
+    currentBPM,
+  }
+}
+
+/**
+ * Each of a setlist's songs as it is played there. There is one for every entry, in the same place: a song that is not on this
+ * device is shown by what its entry says of it (its title and CCLI number are kept there for this: docs/DATA_MODEL.md), as the page
+ * finds a song's entry by its place, and leaving one out would have an edit change the song next to it.
  *
  * @param options.db the space's database
  * @param options.parser a ChordProParser
@@ -113,123 +171,43 @@ async function badgeOfSong(song: SongWithContent, db: ChordlessDB): Promise<Badg
  */
 export async function buildRuntimeSongs(
   setlist: Setlist,
-  {
-    db,
-    parser,
-  }: { db: ChordlessDB; parser: { parse: (text: string, minor?: NashvilleMinor) => ParsedChart } }
+  { db, parser }: { db: ChordlessDB; parser: ChartParser }
 ): Promise<RuntimeSong[]> {
-  const songs: RuntimeSong[] = []
-
   // Independent reads can overlap. Keep the setlist order even if they finish out of order.
-  const charts = await Promise.all(
-    setlist.songs.map(async songEntry => {
+  return Promise.all(
+    setlist.songs.map(async entry => {
+      let song: SongWithContent
       try {
-        return await songOfEntry(songEntry, db)
+        song = await songOfEntry(entry, db)
       } catch (error) {
         console.error(
           '[ERROR] Song not found in the local IndexedDB database:',
-          songEntry.songId,
+          entry.songId,
           error
         )
-        return null
+        song = songNotHere(entry)
+      }
+      const played = songAsPlayed(song, entry, parser)
+      const title = played.parsed.metadata.title || `Song ${entry.order + 1}`
+
+      return {
+        ...played,
+        ...(song.missing ? { missing: true, ccliNumber: song.ccliNumber } : {}),
+        ...(song.detection ? { detection: song.detection } : {}),
+        ...(song.form ? { form: song.form } : {}),
+        title: song.deletedAt || entry.deletedChart ? t('setlist-deleted-song', { title }) : title,
+        songIndex: entry.order,
+        currentCapo: 0, // Capo is loaded from localStorage in loadState()
+        currentPitch: null, // and so is the song's own pitch
+        songId: entry.songId,
+        variantLabel: song.variantLabel ?? null,
+        importSource: song.importSource,
+        badge: await badgeOfSong(song, db),
+        sourceText: song.chordpro,
+        // Store references needed for model creation
+        _setlistEntry: entry,
+        _canonicalSong: song,
       }
     })
   )
-  for (const [index, songEntry] of setlist.songs.entries()) {
-    const canonicalSong = charts[index]
-    if (!canonicalSong) continue
-    const sourceText = canonicalSong.chordpro
-
-    // Parse the chordpro
-    const minor = getNashvilleMinor()
-    const parsed = canonicalSong.missing
-      ? structuredClone(canonicalSong.parsed)
-      : parser.parse(sourceText, minor)
-
-    // Capture original key from ChordPro file (for transposition reference)
-    const originalKey = parsed.metadata.key || null
-
-    // Get target key from setlist (explicit snapshot); an old setlist with none uses the
-    // library song's key
-    const targetKey = songEntry.key ?? canonicalSong.key ?? null
-
-    // Apply transposition if requested and we have a reference key
-    if (targetKey && originalKey && targetKey !== originalKey) {
-      transposeSong(parsed, originalKey, targetKey, minor)
-      parsed.metadata.key = targetKey
-    } else if (targetKey && !originalKey) {
-      // Still reflect the requested key in metadata even if we can't transpose
-      parsed.metadata.key = targetKey
-    }
-
-    // Get target tempo from setlist (explicit snapshot); same fallback as the key
-    const targetTempo = songEntry.tempo ?? canonicalSong?.tempo ?? null
-
-    // Apply tempo override
-    if (targetTempo) {
-      parsed.metadata.tempo = targetTempo
-    }
-
-    // Use tempo and time signature from database if available (already parsed), otherwise use ChordPro
-    const parsedTempoInfo = parseTempoMetadata(parsed.metadata.tempo)
-    let currentBPM = parsedTempoInfo.bpm
-    let timeSignature: string | null | undefined = parsed.metadata.time // ChordPro uses 'time'
-    let tempoNote = parsedTempoInfo.tempoNote || null
-    if (canonicalSong?.metadata) {
-      const canonicalTempoInfo = parseTempoMetadata(canonicalSong.metadata.tempo)
-      // The setlist's own tempo, if it has one, wins over the library song's
-      if (canonicalTempoInfo.bpm !== null && !targetTempo) {
-        currentBPM = canonicalTempoInfo.bpm
-      }
-      timeSignature = canonicalSong.metadata.timeSignature || parsed.metadata.time
-      tempoNote = canonicalTempoInfo.tempoNote || tempoNote
-    }
-
-    // Derive default tempoNote from time signature denominator if not explicitly set
-    if (!tempoNote) {
-      tempoNote = '1/4' // Default to quarter notes
-    }
-    if (timeSignature && (!tempoNote || tempoNote === '1/4')) {
-      const [, denominator] = timeSignature.split('/').map(s => s.trim())
-      if (denominator) {
-        tempoNote = `1/${denominator}`
-      }
-    }
-
-    const title = parsed.metadata.title || `Song ${songEntry.order + 1}`
-
-    // Create song object for runtime
-    songs.push({
-      ...(canonicalSong.missing ? { missing: true, ccliNumber: canonicalSong.ccliNumber } : {}),
-      ...(canonicalSong.detection ? { detection: canonicalSong.detection } : {}),
-      ...(canonicalSong.form ? { form: canonicalSong.form } : {}),
-      title:
-        canonicalSong.deletedAt || songEntry.deletedChart
-          ? t('setlist-deleted-song', { title })
-          : title,
-      parsed: parsed,
-      songIndex: songEntry.order,
-      metadata: {
-        ...parsed.metadata,
-        tempo: currentBPM,
-        tempoNote: tempoNote,
-        timeSignature: timeSignature,
-      },
-      originalKey: originalKey, // Immutable original
-      currentKey: parsed.metadata.key,
-      currentBPM: currentBPM,
-      currentCapo: 0, // Capo is loaded from localStorage in loadState()
-      currentPitch: null, // and so is the song's own pitch
-      songId: songEntry.songId,
-      variantLabel: canonicalSong.variantLabel ?? null,
-      importSource: canonicalSong.importSource,
-      badge: await badgeOfSong(canonicalSong, db),
-      sourceText: sourceText,
-      // Store references needed for model creation
-      _setlistEntry: songEntry,
-      _canonicalSong: canonicalSong,
-    })
-  }
-
-  return songs
 }

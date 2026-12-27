@@ -294,6 +294,20 @@ describe('Receiving a link to a share the Worker keeps', () => {
     if (result.state === 'ready') result.db.db?.close()
     return result
   }
+  it('keeps the annotations that are well formed, and leaves the rest out', async () => {
+    const data = body()
+    const good = {
+      id: 'a',
+      anchor: { kind: 'song' },
+      body: { kind: 'text', text: 'Slowly' },
+      modified: '2026-12-27',
+    }
+    const [song] = data.setlist.songs as { annotations: unknown[] }[]
+    if (song) song.annotations = [good, { id: 'no-body' }, 'junk']
+    const opened = await open(worker(data).fetchFile)
+    expect(opened.state === 'ready' && opened.setlist.songs[0]?.annotations).to.deep.equal([good])
+  })
+
   const inside = async () => {
     const db = new ChordlessDB(SHARED_DB_ID)
     await db.init()
