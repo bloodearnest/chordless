@@ -257,6 +257,28 @@ export class SongSection extends LitElement {
       width: 100%;
     }
 
+    /* Outside edit mode a heading is as tall as its words, whatever their size: a row with room for edit mode's
+       buttons, in rem, was twice the height of a phone's text, and a song of collapsed parts was mostly gaps.
+       The room is under the words of an open part instead, so the next heading still stands apart from them.
+       (Paper keeps its own spacing: docs/PRINTING.md) */
+    @media screen {
+      :host(:not([edit-mode])) .song-section-wrapper details.song-section summary.section-label {
+        line-height: calc(var(--font-lyrics) * 1.2);
+        padding: 0;
+      }
+
+      :host(:not([edit-mode])) .song-section-wrapper .section-header {
+        min-height: 0;
+      }
+
+      /* (not padding: opening and closing a part animates its content's height, which padding would stop short of 0) */
+      :host(:not([edit-mode])) .song-section-wrapper details.song-section .section-content::after {
+        content: '';
+        flex: none;
+        height: calc(var(--font-lyrics) * 0.3);
+      }
+    }
+
     .song-section-wrapper details.song-section summary.section-label::-webkit-details-marker {
       display: none;
     }
