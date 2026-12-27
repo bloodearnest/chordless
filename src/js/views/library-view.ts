@@ -597,8 +597,7 @@ export class LibraryView extends PageView {
   #act(sectionIndex: number, action: string): void {
     const section = this.#section(sectionIndex)
     if (!section) return
-    const { hideMode, isCollapsed, isHidden } = section
-    const openMode = section.chordsOnly ? section.getRecommendedHideMode() : 'none'
+    const { hideMode, isCollapsed, isHidden, openMode } = section
     Object.assign(section, afterAction({ hideMode, isCollapsed, isHidden }, action, { openMode }))
   }
 

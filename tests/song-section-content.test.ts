@@ -341,6 +341,13 @@ describe('song-section content', () => {
       expect([seen[0].songIndex, seen[0].sectionIndex]).to.deep.equal([1, 2])
     })
 
+    it('opens to all of it, or to its chords where its words are not the song’s', async () => {
+      const el = await show([sung('G', 'Words')], { label: 'Instrumental' })
+      expect(el.openMode).to.equal('none')
+      el.chordsOnly = true
+      expect(el.openMode).to.equal('lyrics')
+    })
+
     it('has its details open in edit mode, or unless it is collapsed', async () => {
       const el = await show([sung('G', 'Words')], { label: 'Verse' })
       expect(el._shouldDetailsBeOpen()).to.equal(true)

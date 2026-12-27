@@ -233,11 +233,6 @@ export class SectionController {
     this.host.saveState()
   }
 
-  /** What a part is shown as when it is opened, if it was never shown in another way: all of it, but for one whose words are not the song's (`ChartSection.chordsOnly`) */
-  #openMode(section: SongSection | null | undefined): HideMode {
-    return section?.chordsOnly ? section.getRecommendedHideMode() : 'none'
-  }
-
   /** One of a section's controls was used: what it does is the same in the library (section-rules.ts); here it is kept */
   async act(songIndex: number, sectionIndex: number, action: string) {
     const component = this.find(songIndex, sectionIndex)
@@ -258,7 +253,7 @@ export class SectionController {
     component: SongSection | null
   ): SectionState {
     const state = afterAction(this.ensureOverride(songIndex, sectionIndex, component), action, {
-      openMode: this.#openMode(component),
+      openMode: component?.openMode ?? 'none',
       notSung: this.#notSung(songIndex, sectionIndex),
     })
     this.states[songIndex][this.#place(songIndex, sectionIndex)] = state

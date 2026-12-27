@@ -817,6 +817,11 @@ export class SongSection extends LitElement {
     return 'none'
   }
 
+  /** What it is shown as when it is opened, if it was never shown in another way: all of it, or its chords where its words are not the song's */
+  get openMode(): HideMode {
+    return this.chordsOnly ? this.getRecommendedHideMode() : 'none'
+  }
+
   /** In edit mode: a long press on a word or the title, or a tap on an annotation, asks for the annotation editor */
   override firstUpdated() {
     const root = this.renderRoot
