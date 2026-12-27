@@ -19,6 +19,7 @@ import {
   removeAnnotation,
   sharedAnnotations,
 } from '../annotations/store.ts'
+import { isAnnotation } from '../annotations/validate.ts'
 import type { ChartAnnotation, Setlist, SharedChartAnnotation } from '../data-types.ts'
 import { reportError } from '../telemetry/telemetry.ts'
 import { t } from '../text.ts'
@@ -54,6 +55,8 @@ export class AnnotationsController {
    */
   #sources = new Map<RuntimeSong, AnnotationSources>()
   #editor: AnnotationEditor | null = null
+  /** Annotations that cannot be read were reported, for as long as the page is open */
+  #told = false
 
   constructor(host: AnnotationsHost) {
     this.#host = host
@@ -82,6 +85,18 @@ export class AnnotationsController {
       ])
     )
     this.#healPrivate()
+    this.#tellUnreadable()
+  }
+
+  /** Something wrote an annotation that cannot be read: it is not shown, which nobody would know to say, so it is reported (how many, and nothing of them) */
+  #tellUnreadable() {
+    const lists = [...this.#sources.values()].flatMap(({ shared, private: own }) => [shared, own])
+    const count = lists.flat().filter(each => !isAnnotation(each)).length
+    if (!count || this.#told) return
+    this.#told = true
+    reportError(new Error(`${count} annotations of a setlist cannot be read`), {
+      'chordless.error.where': 'annotations.unreadable',
+    })
   }
 
   /** The sources with where their annotations are kept brought up to the chart */

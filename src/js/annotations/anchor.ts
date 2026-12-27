@@ -303,6 +303,8 @@ export function resolveAnchor(sections: ChartSection[], anchor: AnnotationAnchor
       ? { place: 'section', section: found.index, sure: found.sure }
       : { place: 'orphan', sure: false }
   }
+  // (of a kind a newer version made: its text is shown with the song's, and what is kept is left alone)
+  if (anchor.kind !== 'text') return { place: 'orphan', sure: false }
 
   const own = sectionFor(sections, anchor)
   const ownIndex = own?.index ?? -1

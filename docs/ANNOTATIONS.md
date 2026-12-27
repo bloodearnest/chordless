@@ -105,6 +105,15 @@ each, `docs/THEME_SYSTEM.md`): a shared one is heavier (600), underlined and has
 lighter (400) and a little spaced. Italic is not used for either: it means an orphan. A tint the reader
 chooses goes behind both, as the chord highlight does (`annotationStyles` in `chart-annotation.ts`).
 
+## One that cannot be read
+
+A setlist can hold an annotation that this version of the app did not make (decided 2026-12-27; `isAnnotation`, `annotations/validate.ts`):
+
+- **Of a kind it does not know**, in a newer version's: it is an annotation, and is kept and sent back as it came. A body it does not know is not shown. A place it does not know is
+  shown as one that is gone: the text, with the song's.
+- **Broken** (a part of it missing, or something else in its place, which is a bug somewhere): it is passed over by all that uses annotations, so that the song and its other
+  annotations are there, and it stays in its list. That there are any is reported, by how many, once for each time the setlist is opened.
+
 ## Making annotations
 
 Annotations are made and edited in **edit mode** only, with no separate mode. Long-press (about half a

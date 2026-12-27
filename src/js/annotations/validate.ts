@@ -1,9 +1,8 @@
 /**
- * Annotations that arrive from outside (a share link): kept only if they are what a shared annotation is, text
- * with an anchor this version knows. A bad one is left out, not a reason to refuse the whole
- * share; a drawing never arrives this way (docs/ANNOTATIONS.md).
+ * What an annotation is, for those that this version of the app did not make (docs/ANNOTATIONS.md, "One that cannot be read"): in a setlist
+ * that another version wrote (`isAnnotation`), or in a share link (`readSharedAnnotations`). Pure.
  */
-import type { AnnotationAnchor, SharedChartAnnotation } from '../data-types.ts'
+import type { AnnotationAnchor, ChartAnnotation, SharedChartAnnotation } from '../data-types.ts'
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null
@@ -50,7 +49,34 @@ function readAnchor(value: unknown): AnnotationAnchor | null {
   return null
 }
 
-/** The shared annotations in `value`, if it is a list of them; those that are not well formed are left out */
+/** The parts of a line an anchor may keep, to find its place again: text, where they are there */
+const SNAPSHOT = ['sectionHead', 'lineText', 'prevLine', 'nextLine']
+
+/** An anchor of a kind this version knows has all of it; of one it does not, there is only its kind to ask of */
+function isAnchor(value: unknown): value is AnnotationAnchor {
+  if (!isRecord(value) || typeof value.kind !== 'string') return false
+  if (!['song', 'section', 'text'].includes(value.kind)) return true
+  return (
+    readAnchor(value) !== null &&
+    SNAPSHOT.every(name => value[name] === undefined || typeof value[name] === 'string')
+  )
+}
+
+/**
+ * Whether this is an annotation, and so can be shown, moved with its chart and edited without a second look. One of a kind this version
+ * does not know (a newer one's) is: it is told by its `kind`, and passed over by what does not know it. One with a part missing, or
+ * something else in its place, is not: whoever has a list with one in it leaves it be, and sends it back as it came
+ */
+export function isAnnotation(value: unknown): value is ChartAnnotation {
+  if (!isRecord(value) || typeof value.id !== 'string' || !value.id) return false
+  const { anchor, body } = value
+  if (!isAnchor(anchor) || !isRecord(body) || typeof body.kind !== 'string') return false
+  return body.kind !== 'text' || typeof body.text === 'string'
+}
+
+/**
+ * The shared annotations in `value` that came with a share link: text, with an anchor this version knows. Any other is left out, which is not
+ * a reason to refuse the whole share; a drawing never arrives this way. */
 export function readSharedAnnotations(value: unknown): SharedChartAnnotation[] {
   if (!Array.isArray(value)) return []
   const annotations: SharedChartAnnotation[] = []

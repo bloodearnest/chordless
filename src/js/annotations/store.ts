@@ -5,10 +5,13 @@
  *
  *   shared   the setlist's entry for the song (`annotations`; synced): everyone who has the setlist
  *   private  this device, in the setlist's local state: just the user
+ *
+ * One that cannot be read (`isAnnotation`) is in neither what is shown nor what is edited, and stays in its list, to be sent back as it came.
  */
 import type { ChartAnnotation, SetlistEntry, SharedChartAnnotation } from '../data-types.ts'
 import { atLeast, type TeamRole } from '../team-roles.ts'
 import { ulid } from '../ulid.ts'
+import { isAnnotation } from './validate.ts'
 
 /** Who sees an annotation: just the user, or everyone who has the setlist */
 export type AnnotationKind = 'private' | 'shared'
@@ -42,7 +45,7 @@ export function kindAllowed(
   return kind === 'private' || (mayShare && annotation.body.kind === 'text')
 }
 
-/** Every annotation, with the kind it is kept as (one id shows once: the shared one if there are two) */
+/** Every annotation that can be read, with the kind it is kept as (one id shows once: the shared one if there are two) */
 export function allAnnotations(
   sources: AnnotationSources
 ): { annotation: ChartAnnotation; kind: AnnotationKind }[] {
@@ -54,7 +57,7 @@ export function allAnnotations(
   ]
   for (const [annotations, kind] of kinds) {
     for (const annotation of annotations) {
-      if (seen.has(annotation.id)) continue
+      if (!isAnnotation(annotation) || seen.has(annotation.id)) continue
       seen.add(annotation.id)
       out.push({ annotation, kind })
     }
@@ -77,10 +80,9 @@ export function hasSongAnnotation(sources: AnnotationSources, mayShare: boolean)
 
 /** The sources without this annotation */
 export function removeAnnotation(sources: AnnotationSources, id: string): AnnotationSources {
+  const isIt = (each: ChartAnnotation) => isAnnotation(each) && each.id === id
   const keep = <T extends ChartAnnotation>(annotations: T[]) =>
-    annotations.some(each => each.id === id)
-      ? annotations.filter(each => each.id !== id)
-      : annotations
+    annotations.some(isIt) ? annotations.filter(each => !isIt(each)) : annotations
   return { shared: keep(sources.shared), private: keep(sources.private) }
 }
 
@@ -126,7 +128,8 @@ export function sharedAnnotations(
 ): SharedChartAnnotation[] {
   const annotations = entry?.annotations ?? []
   const text = entry?.notes?.trim()
-  if (!text || annotations.some(({ body }) => body.text === text)) return annotations
+  if (!text || annotations.some(each => isAnnotation(each) && each.body.text === text))
+    return annotations
   const note: SharedChartAnnotation = {
     id: NOTE_ID,
     anchor: { kind: 'song' },
@@ -144,7 +147,7 @@ export function withAnnotations(entry: SetlistEntry, annotations: SharedChartAnn
   if (entry.notes) entry.notes = ''
   if (annotations.length)
     entry.annotations = annotations.map(each =>
-      each.id === NOTE_ID ? { ...each, id: ulid() } : each
+      isAnnotation(each) && each.id === NOTE_ID ? { ...each, id: ulid() } : each
     )
   else delete entry.annotations
 }
