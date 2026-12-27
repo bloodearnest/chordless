@@ -76,7 +76,14 @@ test('church setlists enforce membership, library ownership and versions', async
     key: 'D',
     tempo: 100,
     notes: 'repeat',
-    annotations: [{ kind: 'note' }],
+    annotations: [
+      {
+        id: 'a',
+        anchor: { kind: 'song' },
+        body: { kind: 'text', text: 'Slowly' },
+        modified: '2026-11-20T00:00:00Z',
+      },
+    ],
     extra: { custom: true },
   }
   const record = {

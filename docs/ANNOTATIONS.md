@@ -113,6 +113,9 @@ A setlist can hold an annotation that this version of the app did not make (deci
   shown as one that is gone: the text, with the song's.
 - **Broken** (a part of it missing, or something else in its place, which is a bug somewhere): it is passed over by all that uses annotations, so that the song and its other
   annotations are there, and it stays in its list. That there are any is reported, by how many, once for each time the setlist is opened.
+- **The Worker goes by the same rule** (`parseSetlist`, `worker/src/space-data.ts`), so that a broken one gets no further than the device it was made on: it refuses the setlist,
+  naming the song and the way out (take it out and add it again, as its annotations go with its place in the setlist). One of a kind it does not know it keeps as it is. It
+  refuses a drawing, which is never shared.
 
 ## Making annotations
 
@@ -147,7 +150,7 @@ scales with the font on that musician's own devices.
 ## Sync, sharing, export
 
 - Shared annotations are part of the setlist file, so they sync, hash and go over live sync exactly as the
-  rest of the setlist does. The Worker sees nothing new.
+  rest of the setlist does. The Worker checks that each is one ("One that cannot be read", above).
 - A reader whose setlist is reset to the leader's is told "<song>: annotations changed" (`describeSetlistChange`).
 - Share links carry the shared annotations (`ShareSong.annotations`, only when a song has some, so older shares
   keep their hash). A receiver keeps the well formed text annotations (`annotations/validate.ts`) and leaves out
