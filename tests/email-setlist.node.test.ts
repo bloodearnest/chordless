@@ -35,6 +35,114 @@ const chart = (title: string, key: string, ccli: string | null): ChartInfo => ({
 
 const day = (text: string) => sentDay(text)
 
+const said = (body: string, charts: ChartInfo[] = []) =>
+  importFromEmail({
+    subject: 'Sunday 18th October',
+    from: { name: 'Jenny Nelson', email: 'jen@example.com' },
+    date: 'Mon, 12 Oct 2026',
+    body,
+    charts,
+  }).note
+
+test('what the leader wrote beside the songs is the note, without the greeting, the list and the signature', () => {
+  assert.equal(
+    said(
+      [
+        'Hi everyone,',
+        '',
+        'Practice is at 9 on Sunday. The theme is harvest, so we will keep the first half quiet and',
+        'build from the third song.',
+        '',
+        'Here are the songs:',
+        '1. Made Up Song in G (drop out',
+        'at the bridge)',
+        '2. Another Song in Bb',
+        '',
+        'Please learn the new one!',
+        '',
+        'Many thanks,',
+        'Jenny',
+        'Worship Leader',
+        '--',
+        'St Example Church, 1 High Street',
+      ].join('\n')
+    ),
+    'Practice is at 9 on Sunday. The theme is harvest, so we will keep the first half quiet and build from the third song.\n\nPlease learn the new one!'
+  )
+})
+
+test('the note has no links, addresses, phone numbers or pictures, and keeps dates and times', () => {
+  assert.equal(
+    said(
+      [
+        'Ring me on 07700 900123 or +44 (0)20 7946 0958 if you are late.',
+        'https://example.com/listen?x=1',
+        'Reply to Jenny <jen@example.com>, by 2026-10-17 10:30.',
+        '[image: logo.png]',
+        '1. Made Up Song in G',
+      ].join('\n')
+    ),
+    'Ring me on or if you are late.\n\nReply to Jenny, by 2026-10-17 10:30.'
+  )
+})
+
+test('the note is of the message that was forwarded, and of no earlier one', () => {
+  const body = [
+    'FYI, from me',
+    '',
+    '---------- Forwarded message ---------',
+    'From: Ann Smith <ann@example.com>',
+    'Date: Mon, 12 Oct 2026 at 18:11',
+    'Subject: Sunday',
+    'To: Band <band@example.com>',
+    '',
+    'Bring a coat.',
+    '1. Made Up Song in G',
+    '',
+    'On Sun, 11 Oct 2026 at 10:00, Ben <ben@example.com> wrote:',
+    '> Something private',
+  ].join('\n')
+  assert.equal(said(body), 'Bring a coat.')
+  assert.equal(said('> quoted\nBring a coat.\n1. Made Up Song in G'), 'Bring a coat.')
+  assert.equal(said('Bring a coat.\nSent from my iPhone'), 'Bring a coat.')
+})
+
+test('there is no note when the email says nothing else, and bullets that are not songs are part of it', () => {
+  assert.equal(said('Hi all\n1. Made Up Song in G\nThanks\nJenny'), undefined)
+  assert.equal(
+    said('Remember:\n- bring music stands\n- arrive early\n\n1. Made Up Song in G'),
+    'Remember:\n- bring music stands\n- arrive early'
+  )
+  // (with no list the charts are the songs, and the text is all the note's)
+  assert.equal(said('Charts attached.', [chart('Made Up Song', 'G', null)]), 'Charts attached.')
+})
+
+test('a name alone is a signature when it is the leader’s, and OnSong’s own words are not the leader’s', () => {
+  const stock = "We've attached copies of your set as documents you can print or share."
+  assert.equal(
+    said(`Practice at 9.\n\nJenny x\n\n${stock}\n\n1. Made Up Song in G`),
+    'Practice at 9.'
+  )
+  assert.equal(said(`${stock}\n1. Made Up Song in G`), undefined)
+  assert.equal(said('Bring music\nJ\n1. Made Up Song in G'), 'Bring music')
+  assert.equal(said('Bring music\nBen on bass\n1. Made Up Song in G'), 'Bring music\nBen on bass')
+  assert.equal(
+    said('Jenny is away, so Ben leads the second half of it.\n1. Made Up Song in G'),
+    'Jenny is away, so Ben leads the second half of it.'
+  )
+})
+
+test('thanks in the middle of what is said is not a sign-off, and a long note is cut at a word', () => {
+  assert.equal(
+    said(
+      'Thanks for last week\nThis week we meet in the hall next door, as the church is being painted.\n1. Made Up Song in G'
+    ),
+    'Thanks for last week\nThis week we meet in the hall next door, as the church is being painted.'
+  )
+  const long = said(`${'word '.repeat(600)}\n1. Made Up Song in G`) ?? ''
+  assert.ok(long.length <= 2000 && long.endsWith('word…'))
+})
+
 test('a person is read from a header, and is lower case', () => {
   assert.deepEqual(parsePerson('Jenny Nelson <Jen.N@Example.com>'), {
     name: 'Jenny Nelson',

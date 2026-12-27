@@ -169,13 +169,14 @@ export const hasChanges = (changes: SetlistChanges): boolean =>
  * Change a setlist to the reviewed songs, in the email's order. A song it already had keeps what
  * the setlist knows of it (its edits to the chart, its tempo) and takes the email's key and note
  * where the email gives one. Songs only the setlist had are dropped, unless their ids are in
- * `keep`: those go at the end. Its date, name, time and leader are left as they are.
+ * `keep`: those go at the end. Its date, name, time and leader are left as they are, and its note unless one is given.
  */
 export async function updateImportedSetlist(
   db: ChordlessDB,
   existing: Setlist,
   reviewed: ReviewedSong[],
-  keep: ReadonlySet<string> = new Set()
+  keep: ReadonlySet<string> = new Set(),
+  note?: string
 ): Promise<Setlist> {
   const had = new Map(existing.songs.map(entry => [entry.songId, entry]))
   const now = new Set(reviewed.map(each => each.library.id))
@@ -195,6 +196,7 @@ export async function updateImportedSetlist(
     .filter(entry => !now.has(entry.songId) && keep.has(entry.songId))
   const updated: Setlist = {
     ...existing,
+    ...(note ? { note } : {}),
     songs: [...songs, ...kept].map((entry, order) => ({ ...entry, order })),
     modifiedDate: new Date().toISOString(),
   }

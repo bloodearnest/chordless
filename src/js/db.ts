@@ -1428,6 +1428,7 @@ export function createSetlist({
   name,
   leaderId,
   leaderName,
+  note,
   createdBy,
 }: {
   date?: string | Date
@@ -1437,6 +1438,8 @@ export function createSetlist({
   leaderId?: string | null
   /** A leader named in words, who is not a person of the space (a church team's leader with no account); never beside `leaderId` */
   leaderName?: string | null
+  /** The leader's note on the whole setlist */
+  note?: string
   /** Who made it (see Setlist.createdBy) */
   createdBy?: string
 } = {}): Setlist {
@@ -1450,6 +1453,7 @@ export function createSetlist({
     type: type || determineSetlistType(dateString, name),
     name: name || '',
     ...(leaderId ? { leaderId } : leaderName?.trim() ? { leaderName: leaderName.trim() } : {}),
+    ...(note?.trim() ? { note: note.trim() } : {}),
     ...(createdBy ? { createdBy } : {}),
     songs: [],
     createdDate: new Date().toISOString(),

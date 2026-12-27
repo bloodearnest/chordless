@@ -123,3 +123,22 @@ test('the setlist’s details come first, then the songs, with Create below them
   const made = await createButton(page).boundingBox()
   expect(leave?.height).toBeLessThan((made?.height ?? 0) * 0.7)
 })
+
+test.describe('what the leader wrote beside the songs', () => {
+  test.use({ viewport: { width: 320, height: 568 } })
+
+  test('can be trimmed, and is the note above the songs of the setlist it makes', async ({
+    page,
+  }) => {
+    await seedSetlist(page)
+    const body = ['Practice at 9, please.', 'Ann is not well.', '', '1. Alpha Song in G']
+    await openHeldImport(page, email('Sunday 25th October', body, []))
+    const note = page.getByRole('textbox', { name: 'Note on the setlist' })
+    await expect(note).toHaveValue('Practice at 9, please.\nAnn is not well.')
+    await note.scrollIntoViewIfNeeded()
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
+    await note.fill('Practice at 9, please.')
+    await createButton(page).click()
+    await expect(page.locator('.overview-note')).toHaveText('Practice at 9, please.')
+  })
+})

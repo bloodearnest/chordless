@@ -2,8 +2,9 @@
  * The email Worker: a leader's email forwarded to the import address is read, and the setlist found in it is
  * held for the address it came from (email-imports.ts), for a week, until that person opens Chordless and makes it
  * on the Import a Setlist page. The reply says what was found and links to that page. The email is read in
- * memory (the PDFs only for their title, key, tempo and CCLI number) and what is held is those, the songs and the
- * leader's name and email. Never a PDF, never the body, never the To: or Cc: lists of other people. Nothing is
+ * memory (the PDFs only for their title, key, tempo and CCLI number) and what is held is those, the songs, the
+ * leader's name and email, and what they wrote beside the songs (email-note.ts). Never a PDF, the rest of the body, or the
+ * To: or Cc: lists of other people. Nothing is
  * held for an email whose sender Cloudflare could not vouch for (email-sender.ts).
  *
  * The Cloudflare parts (the message, and the class that makes a reply) are passed in, so this can

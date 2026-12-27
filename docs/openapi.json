@@ -905,6 +905,9 @@
             "required": ["name", "email"],
             "additionalProperties": false
           },
+          "note": {
+            "type": "string"
+          },
           "songs": {
             "type": "array",
             "items": {
