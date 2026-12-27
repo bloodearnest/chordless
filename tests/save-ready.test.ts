@@ -103,7 +103,11 @@ describe('saving all the waiting songs', () => {
   it('saves those with nothing to be asked, and says of the others why they are to be looked at', async () => {
     await createSong(chartText('Known', { chord: 'G' }), { importSource: 'file' }, db)
     await createSong(chartText('Same'), { importSource: 'file' }, db)
-    await createSong('{title: Moved}\n{key: D}\n\n[D]Hello [G]there', { importSource: 'file' }, db)
+    await createSong(
+      '{title: Moved}\n{key: D}\n\n{comment: Verse}\n[D]Hello [G]there',
+      { importSource: 'file' },
+      db
+    )
     const clash = chartText('Differs').replace('[C]Holy is the Lord', '[F#]Holy is the [B]Lord')
     // (a 1st ending marked on its first bar alone, with another before its repeat sign: it may be read wrong)
     const sung = (number: number, words: string, over: object = {}) =>
@@ -128,7 +132,8 @@ describe('saving all the waiting songs', () => {
       own('Mine'),
       own('Known'),
       own('Same'),
-      own('Moved', '{title: Moved}\n{key: C}\n\n[C]Hello [F]there'),
+      own('Moved', '{title: Moved}\n{key: C}\n\n{comment: Verse}\n[C]Hello [F]there'),
+      own('Unnamed', '{title: Unnamed}\n{key: C}\n\n[C]Hello [F]there'),
       waiting('Differs', { chordpro: clash }),
       waiting('Doubtful', {
         chordpro:
@@ -141,9 +146,11 @@ describe('saving all the waiting songs', () => {
     const said = await text()
     expect([...left.values()].map(({ import: { title } }) => title)).to.deep.equal([
       'Known',
+      'Unnamed',
       'Differs',
       'Doubtful',
     ])
+    expect(said).to.contain('Its sections have no names')
     expect(await askedAbout()).to.deep.equal(['New C', 'Mine C', 'Same C', 'Moved C'])
     expect(said).to.contain('Its order may be wrong')
     expect(said).to.contain('You already have it, with another chart')

@@ -4,6 +4,7 @@ import type { Space } from '../js/data-types.ts'
 import { type ChordlessDB, openSpace } from '../js/db.ts'
 import { importTargetOf } from '../js/default-space.ts'
 import { keyOfChart } from '../js/library-repair.ts'
+import { markSections, nameStanzas } from '../js/mark-sections.ts'
 import { goTo } from '../js/navigation.ts'
 import { getSignedInUser } from '../js/people.ts'
 import { type ImportPreview, previewImport } from '../js/preview-import.ts'
@@ -42,9 +43,11 @@ import { givenName } from '../js/variant-name.ts'
 import { describeNumber } from '../js/version-views.ts'
 import { needOf } from '../js/waiting-song.ts'
 import { renderImportTarget } from './import-target.ts'
+import type { NameSectionsChangeEvent } from './name-sections.ts'
 import { buttonStyles, fieldStyles, spinnerStyles } from './shared-styles.ts'
 import type { StructureEditorChangeEvent, StructureEditorSaveEvent } from './structure-editor.ts'
 import './chart-diff.ts'
+import './name-sections.ts'
 import './score-view.ts'
 import './song-display.ts'
 import './status-message.ts'
@@ -52,7 +55,7 @@ import './structure-columns.ts'
 import './structure-editor.ts'
 
 /** A step: what to do with a song the library has, how the song looks, the order it is sung in, and saving it */
-type Step = 'known' | 'song' | 'structure' | 'save'
+type Step = 'sections' | 'known' | 'song' | 'structure' | 'save'
 
 /** What to do with a song the library has with another chart */
 type Known = 'both' | 'update' | 'separate' | 'skip'
@@ -79,6 +82,7 @@ export class ImportSteps extends LitElement {
     _spaceId: { state: true },
     _step: { state: true },
     _tab: { state: true },
+    _named: { state: true },
     _known: { state: true },
     _newIsDefault: { state: true },
     _name: { state: true },
@@ -97,6 +101,8 @@ export class ImportSteps extends LitElement {
   declare _spaceId: string
   declare _step: number
   declare _tab: Tab
+  /** What the person called the stanzas of a chart with no sections: null until each is called something */
+  declare _named: (string | null)[] | null
   declare _known: Known | null
   /** Of two that are both kept, whether the one that has come is the default */
   declare _newIsDefault: boolean
@@ -373,6 +379,7 @@ export class ImportSteps extends LitElement {
   #start(): void {
     this._step = 0
     this._tab = 'sheet'
+    this._named = null
     this._known = null
     this._newIsDefault = false
     this._name = ''
@@ -449,6 +456,8 @@ export class ImportSteps extends LitElement {
   }
 
   get #steps(): Step[] {
+    // (first, and by itself: the others are worked out again once the chart has its sections)
+    if (this._preview?.unnamed) return ['sections']
     if (this.#isSame) return ['save']
     if (this._known === 'skip') return ['known']
     return [
@@ -617,12 +626,13 @@ export class ImportSteps extends LitElement {
             : nothing
         }
         ${{
+          sections: () => this.#renderSections(),
           known: () => this.#renderKnown(),
           song: () => this.#renderSong(),
           structure: () => this.#renderStructure(),
           save: () => this.#renderSave(),
         }[step]()}
-        ${step !== 'save' && step !== 'known' && this.#isLast(step) && !this._editing ? this.#renderKey() : nothing}
+        ${step !== 'save' && step !== 'known' && step !== 'sections' && this.#isLast(step) && !this._editing ? this.#renderKey() : nothing}
         ${this.#renderSkip(step)}
       </div>
       ${this._editing ? nothing : this.#renderFooter(step, at)}
@@ -654,6 +664,8 @@ export class ImportSteps extends LitElement {
         ${this._saving ? this.#renderSaving() : this.#isLast(step) ? t('check-save') : t('check-right')}
       </button>`
     const forward = {
+      sections: () =>
+        html`<button class="btn primary next" ?disabled=${!this._named} @click=${this.#nameSections}>${t('check-next')}</button>`,
       known: () =>
         this._known === 'skip'
           ? html`<button class="btn danger next" ?disabled=${this._saving} @click=${this.#discard}>${t('check-discard')}</button>`
@@ -666,6 +678,30 @@ export class ImportSteps extends LitElement {
         </button>`,
     }[step]
     return html`<footer>${back}${forward()}</footer>`
+  }
+
+  // -- a chart with no sections --
+
+  #renderSections() {
+    const { read, unnamed } = this._preview as ImportPreview
+    return html`
+      <h2>${t('check-sections', { title: read.title })}</h2>
+      <p class="quiet">${t('check-sections-help')}</p>
+      <name-sections
+        .stanzas=${unnamed as string[][]}
+        @name-sections:change=${(event: NameSectionsChangeEvent) => (this._named = event.names)}
+      ></name-sections>
+    `
+  }
+
+  /** Write the names in the chart, and go on with it as if it had come with them */
+  async #nameSections(): Promise<void> {
+    const whole = this.#whole as WaitingImport & { chordpro: string }
+    // (the parts are of the text as it was previewed)
+    const chordpro = nameStanzas(markSections(whole.chordpro), this._named as (string | null)[])
+    this.#whole = { ...whole, chordpro }
+    await this.#preview(this._spaceId)
+    this.#toTop()
   }
 
   // -- a song the library has --

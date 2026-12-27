@@ -61,11 +61,12 @@ export function asksKnown(preview: ImportPreview): boolean {
   return !updatesWithoutAsking({ ...existing, source: origin, ccliNumber: preview.read.ccliNumber })
 }
 
-/** Why a song is for a person to look at before it is saved: the library's own copy, a lead sheet that differs, or an order that may be wrong */
-export type Look = 'known' | 'differ' | 'order'
+/** Why a song is for a person to look at before it is saved: a chart with no sections, the library's own copy, a lead sheet that differs, or an order that may be wrong */
+export type Look = 'sections' | 'known' | 'differ' | 'order'
 
 /** Why a song should be looked at, or null for one that can be saved as it is */
 export function lookAt(preview: ImportPreview): Look | null {
+  if (preview.unnamed) return 'sections'
   if (isSameSong(preview)) return null
   if (asksKnown(preview)) return 'known'
   if (preview.differ) return 'differ'
@@ -155,6 +156,8 @@ export async function saveWaiting(
   choices: ImportChoices,
   importUser: string | undefined
 ): Promise<SavedWaiting> {
+  // (the page asks for them first: this is so that no way to save a song can leave it out)
+  if (preview.unnamed) throw new Error('This chart has no sections')
   const saved = await saveTogether(library, draft => saveIn(draft, preview, choices, importUser))
   // (it is saved: that this could not be noted does not make it not so)
   await noteLicenceOf(preview, library.spaceId).catch(error =>

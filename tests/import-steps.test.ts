@@ -5,6 +5,7 @@
 import { expect, fixture, html } from '@open-wc/testing'
 import type { ImportSteps } from '../src/components/import-steps.ts'
 import '../src/components/import-steps.ts'
+import type { NameSections } from '../src/components/name-sections.ts'
 import type { SongDisplay } from '../src/components/song-display.ts'
 import {
   type StructureEditor,
@@ -13,7 +14,7 @@ import {
 import { type ChordlessDB, openSpace } from '../src/js/db.ts'
 import { getDefaultSpaceId, setDefaultSpaceId } from '../src/js/default-space.ts'
 import { setRouter } from '../src/js/navigation.ts'
-import { stepsIn } from '../src/js/save-waiting.ts'
+import { nothingAsked, saveWaiting, stepsIn } from '../src/js/save-waiting.ts'
 import { savedSongsUrl } from '../src/js/saved-songs.ts'
 import { formDocument } from '../src/js/song-form-document.ts'
 import type { WaitingImport } from '../src/js/song-imports.ts'
@@ -157,6 +158,68 @@ describe('import-steps', () => {
     // ...and so is the ChordPro's with its own, which knows nothing of the lead sheet
     expect(structureOf(must(chart))).to.contain('chart: Verse 1 · Chorus')
     expect(formOf(must(chart).form)?.made.sheet).to.equal(null)
+  })
+
+  it('has the sections of a chart named before anything else, where it names none', async () => {
+    const plain = `{title: Unnamed}\n{key: C}\n\n[C]${VERSE}\n\n[C]${CHORUS}\n\n[F]And more\n\n[C]Another verse\n`
+    const { element, step, press, $, text, save, has } = await steps(own('Unnamed', plain))
+    expect(step()).to.equal('sections')
+    expect(text()).to.contain('Name the sections of Unnamed')
+    expect(has('.skip'), 'it cannot be skipped').to.equal(false)
+    const parts = $('name-sections') as NameSections
+    const choices = [...must(parts.shadowRoot).querySelectorAll('select')]
+    expect(must(parts.shadowRoot).textContent).to.contain('And more')
+    expect(choices).to.have.length(4)
+    for (const [i, name] of ['Verse', 'Chorus', '+', 'Verse'].entries()) {
+      expect($('.next').hasAttribute('disabled')).to.equal(true)
+      const choice = must(choices[i])
+      choice.value = name
+      choice.dispatchEvent(new Event('change'))
+      await element.updateComplete
+    }
+    await press('.next')
+    await waitUntil(() => step() === 'song', 'It did not go on')
+    expect(await songs()).to.have.length(0)
+    await press('.next')
+    await save()
+    const [song] = await songs()
+    const { content } = must(await db.getChordPro(must(song).chordproFileId))
+    expect(content.match(/\{comment: .*\}/g)).to.deep.equal([
+      '{comment: Verse 1}',
+      '{comment: Chorus}',
+      '{comment: Verse 2}',
+    ])
+    expect(structureOf(must(song))).to.contain('Verse 1 · Chorus · Verse 2')
+  })
+
+  it('cannot be saved by any way in while its sections have no names', async () => {
+    const { element } = await steps(own('Refused', `{title: Refused}\n{key: C}\n\n[C]${VERSE}`))
+    const preview = must(element._preview)
+    let refused = ''
+    await saveWaiting(db, preview, nothingAsked(preview), undefined).catch(
+      error => (refused = error.message)
+    )
+    expect(refused).to.equal('This chart has no sections')
+    expect(await songs()).to.have.length(0)
+  })
+
+  it('puts right a song of the library with no sections, when it is imported again', async () => {
+    // (as long as a song is: in two lines, the names would be too many of its words for it to be the same)
+    const lines = (words: string) => `[C]${words}\n`.repeat(4)
+    const plain = `{title: Typed}\n{key: C}\n\nVerse 1\n${lines(VERSE)}\nChorus\n${lines(CHORUS)}`
+    const before = await createSong(plain, { importSource: 'paste' }, db)
+    const { step, press, text, save } = await steps(own('Typed', plain))
+    expect(step()).to.equal('song')
+    expect(text()).to.contain('Saving brings it up to date')
+    await press('.next')
+    await save()
+    const [song, ...others] = await songs()
+    expect(others).to.have.length(0)
+    expect(must(song).uuid).to.equal(before.uuid)
+    expect(must(await db.getChordPro(must(song).chordproFileId)).content).to.equal(
+      plain.replace('Verse 1', '{comment: Verse 1}').replace('Chorus', '{comment: Chorus}')
+    )
+    expect(structureOf(must(song))).to.contain('Verse 1 · Chorus')
   })
 
   it('keeps the order a person set', async () => {
@@ -577,12 +640,12 @@ describe('import-steps', () => {
 
     it('that is the same song in another key is brought up to date with nothing asked', async () => {
       await createSong(
-        '{title: Moved}\n{key: D}\n\n[D]Hello [G]there',
+        '{title: Moved}\n{key: D}\n\n{comment: Verse}\n[D]Hello [G]there',
         { importSource: 'file' },
         db
       )
       const { text, step, save } = await steps(
-        own('Moved', '{title: Moved}\n{key: C}\n\n[C]Hello [F]there')
+        own('Moved', '{title: Moved}\n{key: C}\n\n{comment: Verse}\n[C]Hello [F]there')
       )
       expect(step()).to.equal('song')
       expect(text()).to.contain('Its chart goes from D to C. Setlists keep their keys.')

@@ -225,7 +225,10 @@ async function readChart(bytes: ArrayBuffer, said: Said): Promise<Arrival> {
     throw new Refusal(422, 'SongSelect has no ChordPro for this song')
   // (loaded only now, as the reader of PDFs is: most of what the Worker does needs neither)
   const { ChordProParser } = await import('../../src/js/parser.ts')
-  const { metadata } = new ChordProParser().parse(text)
+  const { metadata, sections } = new ChordProParser().parse(text)
+  // (a title and no song. One whose sections have no names is taken: they are named in the steps)
+  if (!sections.some(section => section.lines.length))
+    throw new Refusal(422, 'That chart has no words or chords in it')
   return {
     part: 'chart',
     bytes,

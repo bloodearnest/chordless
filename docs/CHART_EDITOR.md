@@ -83,7 +83,8 @@ range it opens on:
 
 A **"Show whole chart"** button widens the range, so the three text editors are one component. Saving **splices** the
 fragment back into the source text (a pure function, tested alone), then saves the whole text as below. Cancelling a
-changed edit asks first. An empty or unparseable result is refused (an empty text area must not wipe a song).
+changed edit asks first. An empty or unparseable result is refused (an empty text area must not wipe a song). Names typed as plain lines are
+marked as sections, and a chart is not left with none, as at import (`src/js/mark-sections.ts`; IMPORT_WIZARD.md, "A chart with no sections").
 
 **Long press** is the annotation press (`docs/ANNOTATIONS.md`, "Making annotations": about half a second, right-click,
 Enter or the context-menu key; the same targets, and `snapOffset` to find the word). Its menu becomes: *Annotate*, *Edit

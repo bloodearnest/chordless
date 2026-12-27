@@ -125,6 +125,44 @@ for (const { width, height } of MOBILE_VIEWPORTS) {
 }
 
 for (const { width, height } of MOBILE_VIEWPORTS) {
+  test(`naming the sections of a chart that has none fits a phone of ${width} x ${height}`, async ({
+    page,
+  }) => {
+    const words = '[C]Praise to the Lord, the Almighty, the King of creation, for he is thy health'
+    const whole = {
+      ...WHOLE,
+      import: { ...WHOLE.import, songSelect: false, sheet: null },
+      chordpro: `{title: ${TITLE}}\n{key: C}\n\n${words}\n${words}\n\n[F]${'O'.repeat(60)}\n`,
+      musicxml: null,
+    } as unknown as typeof WHOLE
+    await page.setViewportSize({ width, height })
+    await openApp(page)
+    // (in this page too: its own check of the session would sign it out again)
+    await page.evaluate(answers, whole)
+    await page.addInitScript(answers, whole)
+    await keepSignIn(page)
+    await page.goto(`/import-song/${ID}`)
+
+    const steps = page.locator('import-steps')
+    const next = steps.locator('footer .next')
+    await expect(steps.getByText('Name the sections of')).toBeVisible()
+    await expect(next).toBeInViewport({ ratio: 1 })
+    await expect(next).toBeDisabled()
+    expect(
+      await steps.evaluate(host => {
+        const body = host.shadowRoot?.querySelector('.body') as HTMLElement
+        return body.scrollWidth - body.clientWidth
+      })
+    ).toBeLessThanOrEqual(0)
+    await steps.getByRole('combobox', { name: 'Part 1' }).selectOption('Verse')
+    await steps.getByRole('combobox', { name: 'Part 2' }).selectOption('Chorus')
+    await next.click()
+    await expect(steps.getByText(/look right\?/)).toBeVisible()
+    await expect(steps.locator('song-display').getByText('Chorus')).toBeVisible()
+  })
+}
+
+for (const { width, height } of MOBILE_VIEWPORTS) {
   test(`a song of the same title and another number is asked about on ${width} x ${height}`, async ({
     page,
   }) => {

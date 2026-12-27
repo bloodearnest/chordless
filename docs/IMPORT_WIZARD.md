@@ -52,7 +52,7 @@ Each song in it is one of these:
 | | What it says | What the person can do |
 |---|---|---|
 | incomplete | "Needs its lead sheet", "Needs its ChordPro", or "The lead sheet is in A, and the ChordPro in G" | open its SongSelect page, add or replace a file |
-| needs a decision | "You have it, with other chords", "The two differ", "Is this order right?" | go through the steps |
+| needs a decision | "Its sections have no names", "You have it, with other chords", "The two differ", "Is this order right?" | go through the steps |
 | ready | new, the two agree, and the structure is sure | save it, alone or with every other that is ready, or look first |
 | nothing to do | "The same as yours" | nothing: it leaves the list |
 
@@ -64,6 +64,7 @@ Only those that apply are shown. A new song from the bookmarklet has two: how it
 
 1. **What came.** This is on the list and not a step: the files, each with its key, and what the song still needs. A chart that names no key, or is written in numbers, is given one in step 3.
    The last step says the key a SongSelect song is saved in, and to get both files again if that is not its original one, since two that match can both be in a key somebody picked.
+   A chart that names no section has them named next, before any other step ("A chart with no sections", below).
 2. **You already have this song.** Shown where the library has it with other words or chords (`compareCharts`). The two side by side, and three choices: **keep both** (which is the default, and a name for the other), **replace yours**, or **don't import it**. These do what the four choices of today do.
    One with another CCLI number has a fourth, **it's a different song** (SONG_VERSIONS.md, "Two songs of one title"), though keeping both is still what is suggested.
    A song it has with the same words and chords is not asked about, and is brought up to date. The next step says so first: that they have it already, whether it lacked its lead
@@ -94,6 +95,23 @@ add them to a setlist?"** (`<saved-songs>`), after one song's steps and after "S
 somebody made from one can still have that wording. So a song that waits for its lead sheet has **"It's our own arrangement"** on the list, which records it as not SongSelect's (`own`), and it then needs none.
 
 **What cannot be put right here** is a wrong word or chord: the chart editor is not built (CHART_EDITOR.md). The person can replace the file, or save the song and correct it when there is an editor.
+
+## A chart with no sections
+
+A section is `{comment: Verse 1}` and the lines after it. A chart that marks its sections any other way was read as one section with no name: nothing in it could be hidden or
+folded, and it had no order. Four of the library's songs were so (found 2026-12-27): one pasted with "Verse 1" as a line of words, one with no names at all, and two short ones that SongSelect itself
+gives no names. So **a song is saved only with at least one section that has a name**, and the names it has are marked (`src/js/mark-sections.ts`, before a song is previewed):
+
+- **A line that is the name of a section and nothing more** ("Verse 1", "CHORUS:", "[Bridge 2]", "Chorus x2") is made a section (`titleOf`). It is strict: a line that could be sung stays words. Chords
+  on the same line ("Intro: [G] [D]") go to the line after it.
+- **ChordPro's own** `{start_of_verse}`, `{soc}`, `{start_of_bridge: Bridge 2}` and `{c: Verse 1}` are made sections too: a chart from another program is right, only not as this app reads it.
+- **A chart with no names, whose lead sheet has one section** with words, is that section: by the sheet's name, or "Verse" where the sheet has none either, as the lead sheet's own chart says.
+- **Any other is named by the person**, in a step before all the others that cannot be skipped (`<name-sections>`): each part between blank lines is a verse, a chorus and so on, or more of the one above. Nothing is chosen to
+  begin with, since which part is the chorus is not in the chart. "Save them all" leaves such a song on the list, and says why. It is asked and not refused, as such a chart can be SongSelect's own.
+- **A chart with no words or chords at all** is refused by the Worker.
+
+Tried on the 453 charts of the library and the export: only those that lacked sections are changed. The songs saved before this are put right with `scripts/mark-chart-sections.ts`: importing them again
+does so only for a song's default variant, as that is what an import is compared with.
 
 ## The chord sheet's PDF
 
