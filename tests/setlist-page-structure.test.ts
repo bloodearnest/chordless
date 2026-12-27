@@ -130,6 +130,11 @@ describe('the setlist page: the order a song is sung in', () => {
     ) ?? []),
   ]
   const labels = () => parts().map(each => each.label)
+  /** The sections that are not hidden */
+  const shown = () =>
+    parts()
+      .filter(each => !each.isHidden)
+      .map(each => each.label)
   const WRITTEN = ['Intro', 'Verse 1', 'Chorus']
   const viewer = () => rig.$<StructureViewer>('#song-0 structure-viewer')
   const codes = () => viewer()?.entries.map(codeWithTimes).join(' ')
@@ -146,11 +151,84 @@ describe('the setlist page: the order a song is sung in', () => {
     expect(rig.page.songs[0]?._setlistEntry.structure).to.equal(undefined)
   })
 
-  it('is the leader’s where they set one, with the song still as its chart is written', async () => {
+  it('is the leader’s where they set one, with the song drawn in it: each section once, those not sung last', async () => {
     await open('CHORUS', 'VERSE 1', 'CHORUS', 'CHORUS')
     expect(codes()).to.equal('C V1 C×2')
     expect(places()).to.deep.equal([2, 1, 2])
-    expect(labels()).to.deep.equal(WRITTEN)
+    expect(labels()).to.deep.equal(['Chorus', 'Verse 1', 'Intro'])
+    expect(shown()).to.deep.equal(['Chorus', 'Verse 1'])
+  })
+
+  it('leaves the song as its chart is written where the leader’s is a copy they have not edited', async () => {
+    await open('CHORUS')
+    const song = must(rig.page.songs[0])
+    must(song._setlistEntry.structure).edited = false
+    await rig.page.reRenderSong(0)
+    expect(shown()).to.deep.equal(WRITTEN)
+  })
+
+  describe('and the sections that are not sung', () => {
+    const press = async (label: string, action: string) => {
+      await rig.page.sections.setHideMode(0, WRITTEN.indexOf(label), action)
+    }
+    const kept = (label: string) => rig.page.sections.states[0]?.[WRITTEN.indexOf(label)]
+
+    it('are struck through in edit mode, where a person shows one for themselves, and hides it again', async () => {
+      await open('CHORUS')
+      expect(shown()).to.deep.equal(['Chorus'])
+      await press('Verse 1', 'show-lyrics')
+      expect(shown()).to.deep.equal(['Chorus', 'Verse 1'])
+      expect(kept('Verse 1')).to.deep.include({ hideMode: 'chords', showsNotSung: true })
+      await press('Verse 1', 'show-none')
+      expect(shown()).to.deep.equal(['Chorus'])
+      // (not hidden by the person: it is there again when it is sung)
+      expect(kept('Verse 1')).to.deep.equal({
+        hideMode: 'chords',
+        isCollapsed: false,
+        isHidden: false,
+      })
+      await press('Verse 1', 'show-none')
+      expect(shown()).to.deep.equal(['Chorus'])
+      await press('Verse 1', 'hide')
+      expect(shown()).to.deep.equal(['Chorus', 'Verse 1'])
+      await press('Verse 1', 'hide')
+      await change('VERSE 1')
+      expect(shown()).to.deep.equal(['Verse 1'])
+    })
+
+    it('are shown by “hide” pressed again where the person had hidden it too', async () => {
+      await open()
+      await press('Verse 1', 'show-none')
+      await change('CHORUS')
+      await press('Verse 1', 'hide')
+      expect(shown()).to.deep.equal(['Chorus', 'Verse 1'])
+      expect(kept('Verse 1')?.hideMode).to.equal('none')
+    })
+
+    it('are hidden though the person had chosen how the whole song is shown, and come back as they had it', async () => {
+      await open()
+      rig.page.sections.setSongDisplay(0, 'lyrics')
+      await change('CHORUS')
+      expect(shown()).to.deep.equal(['Chorus'])
+      await change()
+      expect(labels()).to.deep.equal(WRITTEN)
+      expect(shown()).to.deep.equal(WRITTEN)
+      expect(must(parts()[1]).hideMode).to.equal('chords')
+    })
+
+    it('are offered for the paper, and printed as the person has them, not as hidden', async () => {
+      await open('CHORUS')
+      const host = rig.page._printHost()
+      expect((await printChoices(host))[0]?.notSung).to.equal(true)
+      const [song] = await buildPrintSongs(host, 'as-set', {})
+      expect(song?.order).to.deep.equal({ sung: [2], notSung: [0, 1] })
+      expect(song?.notSung).to.equal(true)
+      expect(host.resolve(0, 1, must(parts()[2])).isHidden).to.equal(false)
+      const [without] = await buildPrintSongs(host, 'as-set', {}, { notSung: false })
+      expect(without?.notSung).to.equal(false)
+      await change()
+      expect((await printChoices(rig.page._printHost()))[0]?.notSung).to.equal(false)
+    })
   })
 
   it('changes with the leader’s, and goes back to the library’s without it, in the same place', async () => {
@@ -172,7 +250,8 @@ describe('the setlist page: the order a song is sung in', () => {
     await rig.page.handleKeyChange('D')
     expect(codes()).to.equal('V1 C')
     expect(rig.$$('#song-0 structure-viewer')).to.have.length(1)
-    expect(labels()).to.deep.equal(WRITTEN)
+    expect(labels()).to.deep.equal(['Verse 1', 'Chorus', 'Intro'])
+    expect(shown()).to.deep.equal(['Verse 1', 'Chorus'])
   })
 
   it('is turned off, and on again, in the page that is open and on paper', async () => {

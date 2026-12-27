@@ -1,4 +1,5 @@
 import { css, html, LitElement, nothing } from 'lit'
+import { repeat } from 'lit/directives/repeat.js'
 import './song-section.ts'
 import { ContextConsumer } from '@lit/context'
 import { attachAnnotations, type ChartAnnotations } from '../js/annotations/shown.ts'
@@ -7,6 +8,8 @@ import { displayPreferencesContext } from '../js/display-preferences.ts'
 import { type PitchId, pitchSemitones } from '../js/instrument-pitch.ts'
 import type { SongCues } from '../js/score-section.ts'
 import { isEditMode } from '../js/setlist/edit-mode-ui.ts'
+import type { SungOrder } from '../js/sung-order.ts'
+import { t } from '../js/text.ts'
 import { DEFAULT_NASHVILLE_MINOR, transposeKeyName } from '../js/transpose.ts'
 import { shapesFor, type Tuning } from '../js/tuning.ts'
 import { annotationStyles, renderAnnotations } from './chart-annotation.ts'
@@ -48,6 +51,10 @@ export class SongDisplay extends LitElement {
     cues: { attribute: false },
     /** Whether edit mode (which is <body>'s) shows its controls here: not on paper, which is printed from edit mode too (docs/PRINTING.md) */
     editable: { type: Boolean, attribute: false },
+    /** The order its sections are drawn in, those not sung last; null: as the chart is written (docs/RECONCILE.md) */
+    order: { attribute: false },
+    /** On paper: the sections that are not sung come under a heading that says so, and look it (docs/PRINTING.md) */
+    marksNotSung: { type: Boolean, attribute: false },
   }
 
   declare parsed: ParsedChart | null
@@ -58,6 +65,8 @@ export class SongDisplay extends LitElement {
   declare annotations: ChartAnnotations | null
   declare cues: SongCues | null
   declare editable: boolean
+  declare order: SungOrder | null
+  declare marksNotSung: boolean
 
   _display: ContextConsumer<typeof displayPreferencesContext, SongDisplay>
 
@@ -85,6 +94,23 @@ export class SongDisplay extends LitElement {
         cursor: pointer;
       }
 
+      /* Not sung, on paper: in italics, and grey where there is colour (in black and white the grey is black, and the italics say it) */
+      .not-sung {
+        font-style: italic;
+        --lyrics-color: var(--text-tertiary);
+        --chord-color: var(--text-tertiary);
+        --text-secondary: var(--text-tertiary);
+      }
+
+      /* (in line with the titles of the sections: the margin, border and padding of a song-section on a page this wide) */
+      h2.not-sung {
+        margin: 0.6em calc(1rem + 2px) 0.3em;
+        padding-top: 0.3em;
+        border-top: 1px solid var(--border-color);
+        font-size: var(--font-ui);
+        color: var(--text-tertiary);
+        break-after: avoid;
+      }
     `,
   ]
 
@@ -98,6 +124,8 @@ export class SongDisplay extends LitElement {
     this.annotations = null
     this.cues = null
     this.editable = true
+    this.order = null
+    this.marksNotSung = false
     // How chords are shown (Nashville numbers, unicode accidentals), passed
     // down to the sections; re-renders when a preference changes
     this._display = new ContextConsumer(this, {
@@ -111,9 +139,16 @@ export class SongDisplay extends LitElement {
       return nothing
     }
 
-    const sections = this.parsed.sections.map((section, index, all) =>
-      this._renderSection(section, index, all[index - 1])
-    )
+    const all = this.parsed.sections
+    const { sung, notSung } = this.order ?? { sung: [...all.keys()], notSung: [] }
+    const order = [...sung, ...notSung]
+    const drawn = (places: number[], from: number) =>
+      // (each keeps its element as the order changes, and with it how it is shown)
+      repeat(
+        places,
+        index => index,
+        (index, k) => this._renderSection(all[index], index, all[order[from + k - 1]])
+      )
 
     // (a new one is added from the bar under the header, in edit mode: nothing is added here, so the song does not move)
     const song = this.annotations?.song ?? []
@@ -124,7 +159,11 @@ export class SongDisplay extends LitElement {
               ${song.map(annotation => renderAnnotations([annotation], annotation.orphan))}
             </div>`
         : nothing
-    }${sections}`
+    }${
+      this.marksNotSung
+        ? html`${drawn(sung, 0)}<h2 class="not-sung">${t('print-not-sung')}</h2>${drawn(notSung, sung.length)}`
+        : drawn(order, 0)
+    }`
   }
 
   /**
@@ -195,6 +234,7 @@ export class SongDisplay extends LitElement {
         song-index=${this.songIndex}
         section-index=${index}
         data-label=${section.label || ''}
+        class=${this.marksNotSung && this.order?.notSung.includes(index) ? 'not-sung' : ''}
       >
       </song-section>
     `

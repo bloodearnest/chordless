@@ -162,6 +162,64 @@ describe('setlist-print', () => {
     expect(sections(paper, 0).every(section => !section.editMode)).to.equal(true)
   })
 
+  describe('the sections a leader’s structure does not sing', () => {
+    const order = { sung: [1], notSung: [0] }
+    const heading = (paper: SetlistPrint) =>
+      paper.renderRoot.querySelector('song-display')?.shadowRoot?.querySelector('h2')
+    const printed = (paper: SetlistPrint) =>
+      sections(paper, 0)
+        .filter(section => !section.isHidden)
+        .map(section => section.label)
+
+    it('come after the others, under a heading that says so, in italics and lighter', async () => {
+      const paper = await show({ songs: [song(0, { order })] })
+      expect(printed(paper)).to.deep.equal(['Chorus', 'Verse'])
+      expect(heading(paper)?.textContent).to.equal('Not sung')
+      expect(heading(paper)?.previousElementSibling).to.equal(sections(paper, 0)[0])
+      expect(sections(paper, 0).map(each => each.classList.contains('not-sung'))).to.deep.equal([
+        false,
+        true,
+      ])
+      expect(sections(paper, 0).map(each => getComputedStyle(each).fontStyle)).to.deep.equal([
+        'normal',
+        'italic',
+      ])
+    })
+
+    it('are left out, and the heading with them, where that is chosen', async () => {
+      const paper = await show({ songs: [song(0, { order, notSung: false })] })
+      expect(printed(paper)).to.deep.equal(['Chorus'])
+      expect(heading(paper)).to.equal(null)
+    })
+
+    it('as shown now: without one the person hid, and always with one they have shown', async () => {
+      const state = { hideMode: 'none' as const, isCollapsed: false, isHidden: false }
+      const hidden = await show({
+        mode: 'as-set',
+        songs: [song(0, { order })],
+        resolve: (_, index) => ({ ...state, isHidden: index === 0 }),
+      })
+      expect(printed(hidden)).to.deep.equal(['Chorus'])
+      expect(heading(hidden)).to.equal(null)
+      const kept = await show({
+        mode: 'as-set',
+        songs: [song(0, { order, notSung: false })],
+        resolve: (_, index) => (index === 0 ? { ...state, showsNotSung: true } : state),
+      })
+      expect(printed(kept)).to.deep.equal(['Chorus', 'Verse'])
+      expect(heading(kept)?.textContent).to.equal('Not sung')
+    })
+
+    it('are drawn the same from the states the Worker is sent, which are in the chart’s order', async () => {
+      const first = await show({ songs: [song(0, { order, notSung: false })] })
+      const states = first.collectStates()[0]
+      expect(states.map(state => state.isHidden)).to.deep.equal([true, false])
+      const again = await show({ songs: [song(0, { order, notSung: false, states })] })
+      expect(printed(again)).to.deep.equal(['Chorus'])
+      expect(heading(again)).to.equal(null)
+    })
+  })
+
   it('everything: prints each song as lyrics only, or chords only, as chosen', async () => {
     const paper = await show({
       mode: 'everything',

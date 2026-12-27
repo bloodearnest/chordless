@@ -13,6 +13,7 @@ import type { PitchId } from '../instrument-pitch.ts'
 import type { Score } from '../score.ts'
 import { songCues } from '../score-section.ts'
 import { codeWithTimes, type ViewerEntry } from '../structure-viewer.ts'
+import { sungOrderOf } from '../sung-order.ts'
 import { traced } from '../telemetry/telemetry.ts'
 import type { Tuning } from '../tuning.ts'
 import { callWorker } from '../worker-call.ts'
@@ -48,7 +49,7 @@ export interface PrintHost {
   annotations(songIndex: number): ChartAnnotations | null
   /** The church's CCLI licence number, or '' */
   licence(): Promise<string>
-  /** How the page shows a part of a song now */
+  /** How the person has a part of a song on the page now, whether or not the leader's structure sings it */
   resolve(songIndex: number, sectionIndex: number, section: SongSection): SectionState
 }
 
@@ -59,6 +60,8 @@ export interface PrintChoice {
   hasSheet: boolean
   /** The capo the page shows the song with (0 with the capo controls off): where it is above 0 the dialog offers chords with and without it */
   capo: number
+  /** The leader's structure leaves out some of its sections: the dialog offers to leave them off the paper */
+  notSung?: boolean
 }
 
 export async function printChoices(host: PrintHost): Promise<PrintChoice[]> {
@@ -69,6 +72,7 @@ export async function printChoices(host: PrintHost): Promise<PrintChoice[]> {
         title: song.title,
         hasSheet: Boolean(await host.melodyOf(song)),
         capo: host.capo(song),
+        notSung: Boolean(sungOrderOf(song)?.notSung.length),
       }
     })
   )
@@ -85,11 +89,14 @@ export async function buildPrintSongs(
   {
     songs = null,
     useCapo = true,
+    notSung = true,
   }: {
     /** Only these songs (by their place in the setlist); null: every song */
     songs?: number[] | null
     /** The chords as they are played with the capo, as on screen; off, the chords of the key, as written */
     useCapo?: boolean
+    /** The sections the leader's structure does not sing are printed too, after the others, in case they are */
+    notSung?: boolean
   } = {}
 ): Promise<PrintSong[]> {
   const licence = await host.licence()
@@ -118,6 +125,8 @@ export async function buildPrintSongs(
           capo,
         }),
         parsed: song.parsed,
+        order: sungOrderOf(song),
+        notSung,
         structure: host
           .structureOf(song, Boolean(asSheet && found))
           .map(codeWithTimes)

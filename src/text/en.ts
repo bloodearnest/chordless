@@ -344,7 +344,7 @@ help-song-edit-mode-the-bar-show-text = Show the whole song as lyrics, chords, b
 help-song-edit-mode-the-bar-annotation-label = Annotation
 help-song-edit-mode-the-bar-annotation-text = Write an annotation on the whole song. Annotations are described below.
 help-song-edit-mode-the-bar-structure-label = Structure
-help-song-edit-mode-the-bar-structure-text = For whoever leads the setlist: the order the song’s sections are sung in, in this setlist only.
+help-song-edit-mode-the-bar-structure-text = For whoever leads the setlist: the order the song’s sections are sung in, in this setlist only. The song is shown in that order, and a section you leave out is hidden. Anyone can show it again for themselves in edit mode.
 help-song-edit-mode-the-bar-version-label = Variant
 help-song-edit-mode-the-bar-version-text = When your library has more than one variant of the song, choose which of them this setlist plays.
 help-song-edit-mode-the-bar-capo-label = Capo
@@ -1999,6 +1999,10 @@ print-songs-all = All
 print-songs-none = None
 # A checkbox, shown only where a song has a capo set: the chords as played with the capo (as on the screen), or as written in the key
 print-use-capo = Chords for the capo
+# A checkbox, on to start with, where a leader's structure for a song leaves some of its sections out: they are printed after the others, in case they are sung
+print-include-not-sung = Include sections that are not sung
+# On the paper, the heading over those sections
+print-not-sung = Not sung
 # A checkbox: every colour on the page is printed black, for a black and white printer or to copy the page
 print-black-and-white = Black and white (all in black)
 # The choices for one song. Lyrics and chords is the default.
@@ -2309,7 +2313,7 @@ song-structure = Song structure
 song-structure-heading = Song structure: { $title }
 # On a song in a setlist's edit mode, where it has one, for a screen reader: { $summary } is its sections in order ("Verse 1, Chorus ×2").
 song-structure-label = Song structure: { $summary }
-song-structure-intro = The order this song's sections are sung in, in this setlist only. Start from one of these, then change it as you need.
+song-structure-intro = The order this song's sections are sung in, in this setlist only. Start from one of these, then change it as you need. Sections you leave out are hidden.
 song-structure-start = Start from this
 song-structure-again = Start again from the song's structures
 song-structure-remove = Remove the song structure

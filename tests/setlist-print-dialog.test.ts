@@ -90,6 +90,33 @@ describe('setlist-print-dialog', () => {
     expect(asked?.blackAndWhite).to.equal(false)
   })
 
+  it('offers to leave out what is not sung only where a song printed has a section that is not, ticked each time it is opened', async () => {
+    const cut = [CHOICES[0], { ...CHOICES[1], notSung: true }]
+    const dialog = await show({ choices: cut })
+    const box = () =>
+      Array.from(dialog.shadowRoot?.querySelectorAll('label.check') ?? [])
+        .find(label => label.textContent?.includes('not sung'))
+        ?.querySelector('input')
+    expect(box()?.checked).to.equal(true)
+    dialog.pdfReady = true
+    box()?.click()
+    // (a PDF made with them is not the one asked for now)
+    expect(dialog.pdfReady).to.equal(false)
+    let asked: PrintRequestEvent | undefined
+    dialog.addEventListener(PrintRequestEvent.type, event => {
+      asked = event as PrintRequestEvent
+    })
+    button(dialog).click()
+    expect(asked?.notSung).to.equal(false)
+    dialog.close()
+    dialog.show()
+    await dialog.updateComplete
+    expect(box()?.checked).to.equal(true)
+    dialog._leave(1, true)
+    await dialog.updateComplete
+    expect(box()).to.equal(undefined)
+  })
+
   it('as shown now: no choices for each song, and asks for it', async () => {
     const dialog = await show()
     const asShown = dialog.shadowRoot?.querySelectorAll<HTMLInputElement>('input[type=radio]')[1]

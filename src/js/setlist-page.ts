@@ -143,6 +143,7 @@ import { hasUnsentChanges } from './space-data-runtime.ts'
 import { spaceTitle } from './space-label.ts'
 import { transferSetlists } from './space-transfer.ts'
 import { libraryStructure, type ViewerEntry, viewerEntries } from './structure-viewer.ts'
+import { sungOrderOf } from './sung-order.ts'
 import { describeSetlistChange } from './sync/setlist-diff.ts'
 import { setlistContentHash } from './sync/setlist-hash.ts'
 import { mayChangeSetlist } from './team-roles.ts'
@@ -791,6 +792,7 @@ export class SetlistPage {
   _makeSongDisplay(song: RuntimeSong, index: number): SongDisplay {
     const display = document.createElement('song-display')
     display.parsed = song.parsed
+    display.order = sungOrderOf(song)
     display.annotations = this.annotations.chartAnnotations(index)
     this.#showStructure(index)
     this.#showDeleted(song, index)
@@ -1141,7 +1143,7 @@ export class SetlistPage {
       annotations: index => this.annotations.chartAnnotations(index),
       licence: async () => (await this._space()).ccliLicence ?? '',
       resolve: (songIndex, sectionIndex, section) =>
-        this.sections.resolve(songIndex, sectionIndex, section),
+        this.sections.choiceFor(songIndex, sectionIndex, section),
     }
   }
 
@@ -1170,7 +1172,7 @@ export class SetlistPage {
     dialog.addEventListener(
       PrintRequestEvent.type,
       event => {
-        const { mode, contents, blackAndWhite, share, songs, useCapo, layout } =
+        const { mode, contents, blackAndWhite, share, songs, useCapo, notSung, layout } =
           event as PrintRequestEvent
         const host = this._printHost()
         const options = {
@@ -1189,7 +1191,7 @@ export class SetlistPage {
           return
         }
         dialog.busy = true
-        void buildPrintSongs(host, mode, contents, { songs, useCapo })
+        void buildPrintSongs(host, mode, contents, { songs, useCapo, notSung })
           .then(async songs => {
             if (!dialog.pdfApp) {
               await printSongs(songs, options)
@@ -2779,7 +2781,7 @@ export class SetlistPage {
     const index = await this._agreeToChange(this.#placeOf(shown._setlistEntry))
     const song = this.songs[index]
     if (!song) return
-    // (nothing of the chart changes: the setlist is not drawn again, so edit mode, and the song in view, stay)
+    // (the setlist is not drawn again, so edit mode, and the song in view, stay: only the song's sections move)
     await this.#changeEntry(
       index,
       entry => {
@@ -2792,8 +2794,16 @@ export class SetlistPage {
     if (!saved || !sameSong(saved, song._setlistEntry)) return
     song._setlistEntry = saved
     this.overview.refreshSongs()
-    if (this.currentSongIndex === index) this.header.showBar(song)
     this.#showStructure(index)
+    const section = this.root.querySelector<HTMLElement>(`#song-${index}`)
+    const display = section?.querySelector('song-display')
+    if (section && display) {
+      display.order = sungOrderOf(song)
+      await display.updateComplete
+      this.sections.applyAll(section)
+    }
+    // (after its sections: the bar says whether they are all lyrics, or chords)
+    if (this.currentSongIndex === index) this.header.showBar(song)
   }
 
   /**

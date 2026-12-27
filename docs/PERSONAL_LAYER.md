@@ -80,7 +80,7 @@ Synced only through the person's own account (`overlay-sync.ts`), never to anyon
   what they added: the shared songs are not theirs to remove.
 - **Private annotations** ("Just me"), as now (`annotations/store.ts`). Only the people who control a
   setlist can make one "Everyone".
-- **Section display**, as now: which sections show chords or lyrics, which are hidden or collapsed.
+- **Section display**, as now: which sections show chords or lyrics, which are hidden or collapsed, and which of those a leader's structure leaves out are shown anyway.
 - **The device's own preferences**: pads, the click, the theme.
 
 ## What syncs between a person's devices, and what does not

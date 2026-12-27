@@ -10,7 +10,7 @@ setlist. There is no PDF library: the page is laid out by the browser and a prin
 
 Each song starts on a page of its own and runs onto more pages if it needs them. A song has its title, its writers, a line of
 "Key - G | Tempo - 72 | Time - 4/4" (and "Capo - 3"), its parts, and under them the notice SongSelect's own charts have.
-The parts are in the order the chart is written. The order they are sung in is a line of codes under the title ("V1 C V2 C×2", `PrintSong.structure`), wherever the page
+The parts are in the order the chart is written, or in the leader's where they edited the song's structure for this setlist (docs/RECONCILE.md, "Drawn as the leader has it"). The order they are sung in is a line of codes under the title ("V1 C V2 C×2", `PrintSong.structure`), wherever the page
 lists it (docs/RECONCILE.md, "The structure viewer"): the leader's, or the library's. A song printed as its lead sheet has the line only where the leader set an order.
 An instrumental part with a singer's ad-libs is printed as its chords.
 
@@ -31,7 +31,11 @@ Two choices (`PrintMode`, `print-plan.ts`):
 - **Chords for the capo.** On by default: the chords as played with the capo, as on screen, and "Capo - 3" in the line under the title.
   It is offered only where the capo controls are on (a song has a capo above 0 only then, `PrintHost.capo`) and at least one of the songs
   that are printed has one. Off, the chords are those of the key as written (capo 0). The capo is each person's own (docs/PERSONAL_LAYER.md).
-- Both are asked again each time the dialog opens: all songs, with the capo.
+- **Include sections that are not sung.** Offered only where a leader's edited structure leaves something out of a song that is printed, and on by default (the
+  owner, 2026-12-27): paper cannot be tapped, so a section that is not on it is not there if it is sung after all. They come after the sung ones, under "Not sung",
+  in italics and grey, at the same size (in black and white, italics alone). In "As shown now" a part the person hid themselves is still left out,
+  and one of these that they have shown on screen is printed whether this is on or off.
+- All are asked again each time the dialog opens: all songs, with the capo and what is not sung.
 
 The key, capo, tuning and instrument pitch are the ones on screen (the capo unless it is turned off, above).
 
