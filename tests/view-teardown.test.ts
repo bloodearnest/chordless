@@ -39,7 +39,7 @@ async function loaded(view) {
     'home-view': () => view.querySelector('setlist-group, status-message:not([state="loading"])'),
     'library-view': () =>
       view.querySelector('song-list, status-message:not([state="loading"])') &&
-      (!view.route.songUuid || view.querySelector('.song-content')),
+      (!view.route.songUuid || view.querySelector('song-content')),
     'setlist-view': () => view.querySelector('setlist-overview'),
   }[view.localName]
   if (ready) await waitUntil(ready, `${view.localName} to load`, { timeout: 2000 })

@@ -40,4 +40,5 @@ export const MOBILE_PAGES: Record<string, string | { exempt: string }> = {
   // (more than the routes: a page that is one route in different states)
   'import-song, for a song of the library': '/import-song?song=song-alphasong',
   'setlist, a song': '/setlist/seeded-setlist/song/0',
+  'songs, a song': '/songs/song-alphasong',
 }

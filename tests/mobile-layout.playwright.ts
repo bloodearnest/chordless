@@ -2,11 +2,18 @@
 // narrowest we hold to, and never scrolls sideways. A page that is added is in tests/mobile-pages.ts, and a dialog on it
 // (an <app-modal>, found wherever it is in the page) is opened and measured with no more said.
 import type { SetlistShare } from '../src/components/setlist-share.ts'
-import { expect, openApp, seedSetlist, test } from './fixtures.ts'
+import { enterEditMode, expect, openApp, seedSetlist, test } from './fixtures.ts'
 import { MOBILE_PAGES, MOBILE_VIEWPORTS } from './mobile-pages.ts'
 
 // Only these layouts need local songs or a setlist. Open other routes directly.
-const seededPages = new Set(['home', 'songs', 'setlist', 'setlist, a song', 'song-clash'])
+const seededPages = new Set([
+  'home',
+  'songs',
+  'songs, a song',
+  'setlist',
+  'setlist, a song',
+  'song-clash',
+])
 
 /** Measure the page and each dialog in turn, naming the component and its heading. */
 async function overflows(page: import('@playwright/test').Page): Promise<string[]> {
@@ -127,6 +134,11 @@ for (const viewport of MOBILE_VIEWPORTS) {
           await expect(page.locator('setlist-overview song-card').first()).toBeVisible()
         if (name === 'setlist, a song')
           await expect(page.locator('song-section').first()).toBeVisible()
+        // (with its bar and its sections' controls, which need the most room)
+        if (name === 'songs, a song') {
+          await expect(page.locator('song-section').first()).toBeVisible()
+          await enterEditMode(page, '#library-app-header')
+        }
         await expect(
           page.locator('#view-outlet status-message[state="loading"]:visible')
         ).toHaveCount(0)

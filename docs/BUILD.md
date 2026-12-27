@@ -156,7 +156,7 @@ Tightening it further (raised 2026-11-07, after the Verovio worker took `'wasm-u
   translate) move to that; a `style="...${x}"` binding sets an attribute and is blocked. Check that
   Google's sign-in button works without it
 - Trusted Types: `require-trusted-types-for 'script'`, so a string cannot reach `innerHTML` and the like.
-  The app has one `innerHTML = ''` (song-view-manager.ts) and Lit has its own policy (`lit-html`); the risk is
+  The app writes to no `innerHTML` (the copy editor, a tool of development's, does) and Lit has its own policy (`lit-html`); the risk is
   Google's sign-in script, which may need a policy of its own. Try it as
   `Content-Security-Policy-Report-Only` first and see what is reported
 - a `report-to`, so a violation on a device is heard of (it would go through the Worker's telemetry route; the

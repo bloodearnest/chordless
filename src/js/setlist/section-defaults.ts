@@ -3,8 +3,10 @@
  * the defaults in their preferences (see getSectionDefaults), which are for every part ('all')
  * or for a part by its name, and from what the part has in it.
  */
-import type { HideMode } from '../data-types.ts'
-import type { SectionDefaults } from '../preferences.ts'
+import type { ChartSection, HideMode, SectionState } from '../data-types.ts'
+import { getSectionDefaults, type SectionDefaults } from '../preferences.ts'
+import { suits } from '../section-content.ts'
+import { SHOWN } from '../section-rules.ts'
 
 /** The hide mode a choice in the preferences stands for ('lyrics' hides the chords, and so on) */
 export function hideModeForChoice(choice: unknown): HideMode {
@@ -42,3 +44,9 @@ export function defaultHideMode(
   if (wanted === 'lyrics' && recommended === 'chords') return 'collapse'
   return wanted
 }
+
+/** How a section is shown to begin with, in a setlist and in the library: as the person has it for every song */
+export const startsAs = (section: ChartSection): SectionState => ({
+  ...SHOWN,
+  hideMode: defaultHideMode(section.label ?? '', suits(section), getSectionDefaults()),
+})

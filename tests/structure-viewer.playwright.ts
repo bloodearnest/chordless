@@ -243,3 +243,35 @@ test('a leader’s own order moves the song’s sections and hides the rest, whi
     ['Verse 3', 'italic', 'rgb(85, 85, 85)'],
   ])
 })
+
+for (const [device, viewport] of [
+  ['tablet', { width: 768, height: 500 }],
+  ['phone', { width: 320, height: 568 }],
+] as const)
+  test(`in the library, on a ${device}, the order is beside the song too, and goes to a section`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(viewport)
+    await openHymn(page)
+    await page.goto('/songs/song-alphasong')
+    const song = page.locator('#library-song-content')
+    const viewer = song.locator('structure-viewer')
+    const open = viewer.getByRole('button', { name: 'Song structure' })
+    if (device === 'phone') await open.click()
+    else await expect(open).toBeHidden()
+    await expect(viewer.getByRole('listitem')).toHaveText(['V1', 'C', 'V2', 'C', 'V3', 'C×2'])
+
+    const list = viewer.getByRole('list')
+    const at = await top(list)
+    await viewer.getByRole('button', { name: 'Verse 2' }).click()
+    const verse = song.locator('song-section[data-label="Verse 2"]')
+    await expect
+      .poll(async () => Math.abs((await top(verse)) - (await top(song))))
+      .toBeLessThanOrEqual(2)
+    expect(Math.abs((await top(list)) - at)).toBeLessThanOrEqual(1)
+    // (it is over the song, and makes nothing scroll sideways)
+    expect(await song.evaluate(each => each.scrollWidth - each.clientWidth)).toBe(0)
+
+    await enterEditMode(page, '#library-app-header')
+    await expect(viewer).toBeHidden()
+  })

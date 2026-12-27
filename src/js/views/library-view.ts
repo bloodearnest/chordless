@@ -4,14 +4,15 @@
  * song scrolls to it, and swiping back to the list closes it.
  *
  * Which song is open comes from the route (/songs/<uuid>): choosing a song
- * navigates there, and the view shows what the route says. Uses song-view-manager
- * for rendering, and the LibrarySong model for saving.
+ * navigates there, and the view shows what the route says. The song is a <song-content>, which is given all that
+ * is tried on it here and keeps none of it.
  */
 
 import { Task } from '@lit/task'
 import type { PropertyValues } from 'lit'
 import { html, nothing } from 'lit'
 import { classMap } from 'lit/directives/class-map.js'
+import { keyed } from 'lit/directives/keyed.js'
 import { createRef, ref } from 'lit/directives/ref.js'
 import { styleMap } from 'lit/directives/style-map.js'
 import { spaceTitle } from '../space-label.ts'
@@ -28,7 +29,8 @@ import type {
 import '../../components/library-space-filter.ts'
 import '../../components/sheetless-songs.ts'
 import '../../components/song-card.ts'
-import '../../components/song-display.ts'
+import '../../components/song-bar.ts'
+import '../../components/song-content.ts'
 import type { SongInfoDialog, SongRangeChangedEvent } from '../../components/song-info-dialog.ts'
 import type { SongVersionDialog } from '../../components/song-version-dialog.ts'
 import '../../components/song-version-dialog.ts'
@@ -39,13 +41,15 @@ import type {
 import '../../components/song-info-dialog.ts'
 import type { SongSelectEvent } from '../../components/song-list.ts'
 import '../../components/song-list.ts'
-import type { SongDisplay } from '../../components/song-display.ts'
 import type { SectionActionEvent } from '../../components/song-section.ts'
+import type { SongDisplayChangeEvent } from '../../components/song-settings-popover.ts'
+import type { StructureJumpEvent } from '../../components/structure-viewer.ts'
 import '../../components/status-message.ts'
 import { findSong, withSpace } from '../all-spaces.ts'
 import type { ParsedChart, SectionState, SongWithContent } from '../data-types.ts'
 import { watchData } from '../data-watcher.ts'
 import { type ChordlessDB, openSpace } from '../db.ts'
+import { goToSection } from '../go-to-section.ts'
 import {
   filterByPlace,
   type LibraryPlace,
@@ -59,19 +63,25 @@ import { withSongsFromElsewhere, withSpaceName } from '../other-songs.ts'
 import {
   getDevicePitchUp,
   getNashvilleMinor,
+  getStructureViewer,
   PitchControlsEvent,
   PitchPreferenceEvent,
+  SectionDefaultsEvent,
+  StructureViewerEvent,
 } from '../preferences.ts'
 import { buildUrl, type Route } from '../router.ts'
-import { attachCues, scoreWithKey, shownSheet, showScore } from '../score-shown.ts'
+import type { Score } from '../score.ts'
+import { scoreWithKey } from '../score-shown.ts'
 import { openModeOf } from '../section-content.ts'
-import { afterAction, SHOWN } from '../section-rules.ts'
+import { afterAction } from '../section-rules.ts'
 import { isEditMode, setBodyEditMode } from '../setlist/edit-mode-ui.ts'
+import { startsAs } from '../setlist/section-defaults.ts'
 import { findSongs, lacksLeadSheet, onlyVersion } from '../song-choice.ts'
+import { showSongAs, songShownAs } from '../song-shown.ts'
 import { getLibrarySongs } from '../song-utils.ts'
-import { renderSongView } from '../song-view-manager.ts'
 import { listSpaces } from '../space.ts'
 import { importRoot } from '../stage-pdf.ts'
+import { libraryStructure, type ViewerEntry, viewerEntries } from '../structure-viewer.ts'
 import { mayDeleteSong } from '../team-roles.ts'
 import { reportError } from '../telemetry/telemetry.ts'
 import { toast } from '../toast.ts'
@@ -80,6 +90,14 @@ import { errorMessage } from '../utils/errors.ts'
 import { warmSearch } from '../utils/song-filter.ts'
 import { givenName, kindOf } from '../variant-name.ts'
 import { PageView, type ViewState } from './page-view.ts'
+
+/** The preferences the open song is drawn with here: an instrument's pitch (its lead sheet), what sections show, and the order beside it */
+const PREFERENCES = [
+  PitchPreferenceEvent,
+  PitchControlsEvent,
+  SectionDefaultsEvent,
+  StructureViewerEvent,
+]
 
 export class LibraryView extends PageView {
   /** The pause in typing before the search goes in the URL (a property for tests to shorten) */
@@ -94,7 +112,10 @@ export class LibraryView extends PageView {
     _songOpen: { state: true },
     _meta: { state: true },
     _editing: { state: true },
-    _melody: { state: true },
+    _parsed: { state: true },
+    _states: { state: true },
+    _score: { state: true },
+    _asSheet: { state: true },
     _clash: { state: true },
   }
 
@@ -111,8 +132,14 @@ export class LibraryView extends PageView {
   declare _meta: string
   /** Edit mode is on */
   declare _editing: boolean
-  /** The header's melody button: shown (for an open song), whether the song has a melody, and whether the sheet is shown */
-  declare _melody: { shown: boolean; unavailable: boolean; on: boolean }
+  /** The open song's chart, in the key it is shown in; still the last one's while the list is come back to */
+  declare _parsed: ParsedChart | null
+  /** How each section is shown that was changed, for as long as the song is open: the rest are as they start (`startsAs`) */
+  declare _states: (SectionState | undefined)[]
+  /** The open song's lead sheet and the key it is written in, null where it has none (or it is looked for) */
+  declare _score: { melody: Score; key: string } | null
+  /** The open song is shown as its lead sheet and not its chart, if it has one: `?melody` in the URL */
+  declare _asSheet: boolean
   /** The open song is changed in two places and waits for a choice: its uuid, for the banner over it (docs/SONG_CLASH.md) */
   declare _clash: string | null
 
@@ -126,10 +153,8 @@ export class LibraryView extends PageView {
   // The open song
   #openUuid: string | null = null
   #song: SongWithContent | null = null
-  #parsed: ParsedChart | null = null
-  #key: string | undefined = undefined
-  /** How each section is shown, for as long as the song is open: as sections start, until one is changed */
-  #states: SectionState[] = []
+  /** Its chart as it is stored, in its own key */
+  #stored: ParsedChart | null = null
   #syncing = 0
 
   constructor() {
@@ -141,13 +166,17 @@ export class LibraryView extends PageView {
     this._songOpen = false
     this._meta = ''
     this._editing = isEditMode()
-    this._melody = { shown: false, unavailable: false, on: false }
+    this._parsed = null
+    this._states = []
+    this._score = null
+    this._asSheet = false
     this._clash = null
     // Songs, their charts and lead sheets, or the setlists using them were written (by the page, a sync, another
     // tab): the list is as it is now (the old one stays until then)
     watchData(this, ['song', 'chart', 'score', 'setlist'], () => {
       void this.#songs.run()
       if (this._editing) void this.#deleted.run()
+      void this.#refreshSong()
     })
   }
 
@@ -269,65 +298,50 @@ export class LibraryView extends PageView {
 
   // ==================== Melody ====================
 
-  /** The open song is shown as its melody sheet and not its lyrics: `?melody` in the URL */
-  #melodyOn = false
-
-  /** A route that asks for the other mode (the button, a link, back) changes it, for the song that is open */
+  /** A route that asks for the other mode (a link, back) changes it, for the song that is open */
   #melodyFromRoute(): void {
-    const on = Boolean(this.#route.melody)
-    if (!this.#route.songUuid || on === this.#melodyOn || !this.#song) return
-    this.#melodyOn = on
-    void this.#applyMelody()
+    if (this.#route.songUuid && this.#song) this._asSheet = Boolean(this.#route.melody)
   }
 
-  #toggleMelody(): void {
-    const route = this.#route
-    if (!route.songUuid) return
-    this.#melodyOn = !this.#melodyOn
-    void this.#applyMelody()
-    const { melody: _was, ...rest } = route
-    goTo(buildUrl(this.#melodyOn ? { ...rest, melody: true } : rest), { replace: true })
+  /** Show the open song as its lead sheet or its chart, and say so in the URL */
+  #showSheet(on: boolean): void {
+    const { melody: _was, ...route } = this.#route
+    if (!route.songUuid || on === this._asSheet) return
+    this._asSheet = on
+    goTo(buildUrl(on ? { ...route, melody: true } : route), { replace: true })
   }
 
-  /** Show the open song as what its mode says: the lyrics, or the melody sheet in the key it is shown in; and the button for it */
-  async #applyMelody(): Promise<void> {
-    const song = this.#song
-    const content = this.#content.value?.querySelector<HTMLElement>('.song-content')
-    if (!song) return
-    const found = scoreWithKey(
-      await (await this.#dbFor(song)).getScore(song.uuid),
-      song.originalKey
-    )
+  /** Look for the open song's lead sheet: a song with none is shown as its chart, whatever was asked */
+  async #findScore(song: SongWithContent): Promise<void> {
+    const record = await (await this.#dbFor(song)).getScore(song.uuid)
     // (the song may have changed while this was read)
     if (this.#song !== song) return
-    if (this.#content.value) attachCues(this.#content.value, found)
-    if (!found) this.#melodyOn = false
-    this._melody = { shown: true, unavailable: !found, on: this.#melodyOn }
-    if (!content) return
-    // (a horn player reads the notes at their pitch: the device's, docs/PERSONAL_LAYER.md)
-    await showScore(
-      content,
-      this.#melodyOn && found
-        ? { ...found, songKey: transposeKeyName(this.#key || found.key, getDevicePitchUp()) }
-        : null
-    )
+    this._score = scoreWithKey(record, song.originalKey)
+    if (!this._score) this._asSheet = false
+  }
+
+  /** The song that is open was changed, perhaps in its details over it: its lead sheet, and the order it is sung in, are as they are now */
+  async #refreshSong(): Promise<void> {
+    const song = this.#song
+    if (!song) return
+    const form = (await (await this.#dbFor(song)).getSong(song.uuid))?.form ?? null
+    if (this.#song !== song) return
+    song.form = form
+    this.requestUpdate()
+    await this.#findScore(song)
   }
 
   override connectedCallback(): void {
     super.connectedCallback()
-    // The device's instrument pitch changed: a lead sheet that is shown is engraved again at it
-    window.addEventListener(PitchPreferenceEvent.type, this.#onPitch)
-    window.addEventListener(PitchControlsEvent.type, this.#onPitch)
+    // What a song is drawn with was changed in the preferences, over the page
+    for (const { type } of PREFERENCES) window.addEventListener(type, this.#preferenceChanged)
   }
 
-  #onPitch = (): void => {
-    if (this.#melodyOn) void this.#applyMelody()
-  }
+  #preferenceChanged = (): void => this.requestUpdate()
 
   override disconnectedCallback(): void {
     super.disconnectedCallback()
-    window.removeEventListener(PitchPreferenceEvent.type, this.#onPitch)
-    window.removeEventListener(PitchControlsEvent.type, this.#onPitch)
+    for (const { type } of PREFERENCES) window.removeEventListener(type, this.#preferenceChanged)
     clearTimeout(this.#searchTimeout)
     this.#syncing++
     // Edit mode is on <body>, which outlives this view
@@ -466,16 +480,17 @@ export class LibraryView extends PageView {
   async #viewSong(song: SongWithContent): Promise<void> {
     this.#song = song
     this._clash = song.libraryClash ? song.uuid : null
-    this.#melodyOn = Boolean(this.#route.melody)
     if (!song.chordpro) {
       console.error('Song has no ChordPro content!', song)
       throw new Error('Song has no ChordPro content')
     }
 
     const { parsed } = song
-    this.#parsed = parsed
-    this.#key = parsed.metadata.key
-    this.#states = []
+    this.#stored = parsed
+    this._parsed = parsed
+    this._states = []
+    this._score = null
+    this._asSheet = Boolean(this.#route.melody)
     this._heading = parsed.metadata.title || 'Untitled'
 
     this._songOpen = true
@@ -485,9 +500,12 @@ export class LibraryView extends PageView {
     this._meta = meta.join(' • ')
     if (parsed.metadata.key) this.#updateKeySelector(parsed.metadata.key)
 
-    await this.#renderSong(parsed)
-
+    await this.updateComplete
+    await this.#content.value?.querySelector('song-content')?.updateComplete
+    // (from its top, wherever the last one was left)
+    this.#content.value?.scrollTo({ top: 0, behavior: 'instant' })
     this.#scrollTo(this.#songView.value)
+    await this.#findScore(song)
   }
 
   #closeSong(): void {
@@ -498,18 +516,6 @@ export class LibraryView extends PageView {
     this.#setEditMode(false)
     this.#song = null
     this._clash = null
-    this.#melodyOn = false
-    this._melody = { shown: false, unavailable: false, on: false }
-  }
-
-  /** Render a (possibly transposed) chart into the song view, its sections as they are set now */
-  async #renderSong(parsed: ParsedChart): Promise<void> {
-    const content = this.#content.value as HTMLElement
-    // (a song shown as its lead sheet keeps it through being drawn again: its lyrics are not seen meanwhile)
-    const sheet = this.#melodyOn ? shownSheet(content) : null
-    await renderSongView(parsed, content, { states: this.#states, editMode: this.#editMode, sheet })
-    // (a song the library holds of another space has none of its melodies here, so none is shown)
-    await this.#applyMelody()
   }
 
   // ==================== Edit mode ====================
@@ -524,82 +530,89 @@ export class LibraryView extends PageView {
   #setEditMode(on: boolean): void {
     setBodyEditMode(on)
     this._editing = on
-    if (this.#display) this.#display.editMode = on
   }
 
   #toggleEditMode(): void {
     this.#setEditMode(!this.#editMode)
   }
 
-  get #display(): SongDisplay | null {
-    return this.#content.value?.querySelector('song-display') ?? null
-  }
-
   // ==================== Key ====================
 
   #updateKeySelector(selectedKey: string): void {
-    // (none once the page has been left, which can be while the song is drawn again)
-    const keySelector = this.#keySelector.value
-    if (!keySelector) return
+    const keySelector = this.#keySelector.value as KeySelector
     keySelector.value = selectedKey
     keySelector.keys = getAvailableKeys(selectedKey)
-    keySelector.originalKey = (this.#song?.originalKey || this.#parsed?.metadata?.key) as string
+    keySelector.originalKey = (this.#song?.originalKey || this.#stored?.metadata?.key) as string
     // (the chart's range, in its own key, or the melody's when it has none)
     // (a key is only shown for the song that is open)
     const song = this.#song as SongWithContent
-    const metadata = this.#parsed?.metadata
+    const metadata = this.#stored?.metadata
     keySelector.showRangeOf(metadata, metadata?.key as string, async () =>
       (await this.#dbFor(song)).getScore(song.uuid)
     )
   }
 
-  async #changeKey(newKey: string): Promise<void> {
+  #changeKey(newKey: string): void {
     if (!newKey) return
-    await this.#renderInKey(newKey)
-    // (the song may have been closed while it was drawn again: someone changed the key and went back to the list)
-    if (!this.#song) return
+    this.#showInKey(newKey)
     this.#updateKeySelector(newKey)
   }
 
-  async #renderInKey(targetKey: string | undefined): Promise<void> {
+  #showInKey(targetKey: string | undefined): void {
     // Transpose a copy from the song's own key: transposeSong changes the chart
     // in place, and the stored one (shared with the parse cache) must stay as is
-    const parsed = structuredClone(this.#parsed as ParsedChart)
+    const parsed = structuredClone(this.#stored as ParsedChart)
     const originalKey = parsed.metadata.key
     if (originalKey && targetKey && targetKey !== originalKey) {
       transposeSong(parsed, originalKey, targetKey, getNashvilleMinor())
     }
     parsed.metadata.key = targetKey
-    this.#key = targetKey
-
-    await this.#renderSong(parsed)
+    this._parsed = parsed
   }
 
-  // ==================== Sections ====================
+  // ==================== How it is shown ====================
+
+  /** How each section of the open song is shown: as it was set here, or as the person has it for every song */
+  #statesOf({ sections }: ParsedChart): SectionState[] {
+    return sections.map((section, index) => this._states[index] ?? startsAs(section))
+  }
 
   /** One of a section's controls was used: it does what it does in a setlist (section-rules.ts), for as long as the song is open */
-  #act(sectionIndex: number, action: string): void {
+  #act({ sectionIndex, action }: SectionActionEvent): void {
     // (it was pressed in the song that is open)
-    const { sections } = this.#parsed as ParsedChart
-    this.#states = sections.map((section, index) => {
-      const state = this.#states[index] ?? SHOWN
-      return index === sectionIndex
-        ? afterAction(state, action, { openMode: openModeOf(section) })
-        : state
-    })
-    if (this.#display) this.#display.sectionStates = this.#states
+    const parsed = this._parsed as ParsedChart
+    const section = parsed.sections[sectionIndex]
+    const state = this.#statesOf(parsed)[sectionIndex]
+    if (!section || !state) return
+    const changed = [...this._states]
+    changed[sectionIndex] = afterAction(state, action, { openMode: openModeOf(section) })
+    this._states = changed
+  }
+
+  /** The whole song shown another way, from the bar: as in a setlist, and tried as everything here is */
+  #showAs({ display }: SongDisplayChangeEvent): void {
+    this.#showSheet(display === 'sheet')
+    if (display === 'sheet') return
+    const parsed = this._parsed as ParsedChart
+    this._states = showSongAs(parsed.sections, this.#statesOf(parsed), display)
+  }
+
+  /** The order the open song is sung in, to list beside it: the library's, which is of its chart and not its lead sheet */
+  #entries({ sections }: ParsedChart): ViewerEntry[] {
+    const form = this.#song?.form
+    if (!getStructureViewer() || (this._asSheet && this._score)) return []
+    return viewerEntries(libraryStructure(form), form, sections)
   }
 
   // ==================== Reset, and info ====================
 
   /** Back to how the song opened: its own key, and its sections as they start (nothing to ask: nothing is lost) */
-  async #reset(): Promise<void> {
-    if (!this.#parsed) return
-    const { key } = this.#parsed.metadata
-    this.#states = []
-    await this.#renderInKey(key)
-    // (not once the song has been closed while it was drawn again)
-    if (key && this.#song) this.#updateKeySelector(key)
+  #reset(): void {
+    if (!this.#stored) return
+    const { key } = this.#stored.metadata
+    this._states = []
+    this.#showInKey(key)
+    if (key) this.#updateKeySelector(key)
   }
 
   /** The versions of a song changed (the list follows the writes): and the song may be gone, so back to the list */
@@ -609,7 +622,7 @@ export class LibraryView extends PageView {
 
   /** The song's melody range was set in the info dialog: the key picker is given the new one */
   #rangeChanged(event: SongRangeChangedEvent): void {
-    const metadata = this.#parsed?.metadata
+    const metadata = this.#stored?.metadata
     if (!metadata || this.#song?.id !== event.songId) return
     if (event.value) metadata.x_chordless_range = event.value
     else delete metadata.x_chordless_range
@@ -618,11 +631,11 @@ export class LibraryView extends PageView {
   }
 
   async #showInfo({ versions = false } = {}): Promise<void> {
-    if (!this.#parsed || !this.#song) return
+    if (!this.#stored || !this.#song) return
     const dialog = this.#infoDialog.value as SongInfoDialog
     dialog.db = await this.#dbFor(this.#song)
     await dialog.show(this.#song.id, {
-      title: this.#parsed.metadata.title,
+      title: this.#stored.metadata.title,
       open: this.#song.uuid,
       versions,
     })
@@ -679,18 +692,17 @@ export class LibraryView extends PageView {
 
   override render() {
     const resetShown = this._songOpen && this._editing
+    const parsed = this._parsed
+    const states = parsed ? this.#statesOf(parsed) : []
+    const asSheet = this._asSheet && Boolean(this._score)
     return html`
       <app-header
         id="library-app-header"
         .heading=${this._heading}
         .editMode=${this._editing}
-        .showMelodyToggle=${this._melody.shown}
-        .melodyUnavailable=${this._melody.unavailable}
-        .melodyMode=${this._melody.on}
         show-edit-toggle
         show-info-button
         @app-header:edit-mode-toggle=${() => this.#toggleEditMode()}
-        @app-header:melody-toggle=${() => this.#toggleMelody()}
         @app-header:info-click=${() => this.#showInfo()}
       >
         <div slot="controls" class="header-controls-slot">
@@ -717,6 +729,17 @@ export class LibraryView extends PageView {
             style=${styleMap({ display: this._songOpen ? 'flex' : 'none' })}
           >${this._meta}</div>
         </div>
+        <!-- The bar under the header, in edit mode, as a setlist's song has: how the whole song is shown -->
+        <song-bar
+          id="library-song-bar"
+          slot="bar"
+          ?hidden=${!this._songOpen}
+          .editMode=${this._editing}
+          .annotatable=${false}
+          .display=${asSheet ? 'sheet' : songShownAs(parsed?.sections ?? [], states)}
+          .sheetUnavailable=${!this._score}
+          @song-settings:display-change=${(event: SongDisplayChangeEvent) => this.#showAs(event)}
+        ></song-bar>
       </app-header>
 
       <main class="songs-main">
@@ -783,9 +806,26 @@ export class LibraryView extends PageView {
               id="library-song-content"
               class="library-song-content"
               ${ref(this.#content)}
-              @song-section:action=${(event: SectionActionEvent) => this.#act(event.sectionIndex, event.action)}
+              @song-section:action=${(event: SectionActionEvent) => this.#act(event)}
+              @structure-viewer:jump=${(event: StructureJumpEvent) =>
+                goToSection(event.currentTarget as HTMLElement, event.sectionIndex)}
             >
-              <p>${t('library-select')}</p>
+              ${
+                parsed
+                  ? keyed(
+                      this.#stored,
+                      html`<song-content
+                        .parsed=${parsed}
+                        .states=${states}
+                        .editMode=${this._editing}
+                        .entries=${this.#entries(parsed)}
+                        .score=${this._score}
+                        .sheetKey=${transposeKeyName(parsed.metadata.key || this._score?.key || '', getDevicePitchUp())}
+                        .asSheet=${this._asSheet}
+                      ></song-content>`
+                    )
+                  : html`<p>${t('library-select')}</p>`
+              }
             </div>
           </div>
         </div>

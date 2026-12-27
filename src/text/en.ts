@@ -383,7 +383,7 @@ help-library-finding-a-song-heading = Finding a song
 help-library-finding-a-song-search-label = Search
 help-library-finding-a-song-search-text = Type part of a title, an artist or some of the lyrics. The search is kept in the address, so a link to it works too.
 help-library-finding-a-song-tap-a-song-label = Tap a song
-help-library-finding-a-song-tap-a-song-text = Opens it, to read its lyrics and chords.
+help-library-finding-a-song-tap-a-song-text = Opens it, to read its lyrics and chords, shown the way you have songs shown in [Preferences](/preferences). The order its sections are sung in is at the top right, if it is known: tap a section to go to it.
 help-library-getting-around-heading = Getting around
 help-library-getting-around-swipe-label = Swipe
 help-library-getting-around-swipe-text = Swipe left from the list to the song, and right to come back to the list.
@@ -394,12 +394,14 @@ help-library-getting-around-menu-text = Your setlists, [preferences](/preference
 help-library-getting-around-information-label = Information
 help-library-getting-around-information-text = More about the song, such as who wrote it.
 help-library-edit-mode-heading = Edit mode
-help-library-edit-mode-intro = The pencil turns edit mode on, so you can try a song in another key, and choose what each section of it shows. Nothing you try here is saved: the song is as it was the next time you open it.
+help-library-edit-mode-intro = The pencil turns edit mode on, so you can try a song in another key, and choose how it is shown. Nothing you try here is saved: the song is as it was the next time you open it.
 help-library-edit-mode-edit-label = Edit
 help-library-edit-mode-edit-text = Turns edit mode on and off.
-help-library-edit-mode-the-key-heading = Edit mode: the key
+help-library-edit-mode-the-song-heading = Edit mode: the whole song
 help-library-edit-mode-the-key-key-label = Key
 help-library-edit-mode-the-key-key-text = Change the key the song is shown in.
+help-library-edit-mode-the-song-show-label = Show
+help-library-edit-mode-the-song-show-text = Show the whole song as lyrics, chords, both, or its lead sheet if it has one. Sections with no words are folded up when you choose lyrics.
 help-library-edit-mode-each-section-of-the-heading = Edit mode: each section of the song
 help-library-edit-mode-each-section-of-the-intro = Every section of the song (a verse, the chorus, a bridge) gets its own controls.
 help-library-edit-mode-each-section-of-the-show-label = Show
@@ -601,8 +603,6 @@ account-signed-out-text =
 # The button over a song that switches between its words and its lead sheet. The first is the label
 # when the song has no lead sheet.
 leadsheet-none = No lead sheet for this song
-leadsheet-show-lyrics = Show the lyrics
-leadsheet-show = Show the lead sheet
 
 pad-error-load = Could not load pad sound for this key
 pad-error-none = No pad set yet: upload one in Storage

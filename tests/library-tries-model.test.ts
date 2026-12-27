@@ -12,6 +12,7 @@ import fc from 'fast-check'
 import type { AppHeader } from '../src/components/app-header.ts'
 import { KeyChangeEvent, type KeySelector } from '../src/components/key-selector.ts'
 import { SectionActionEvent, type SongSection } from '../src/components/song-section.ts'
+import { SongDisplayChangeEvent } from '../src/components/song-settings-popover.ts'
 import { openDefaultSpace } from '../src/js/all-spaces.ts'
 import type { ChordlessDB } from '../src/js/db.ts'
 import { afterPaint } from '../src/js/telemetry/frames.ts'
@@ -41,6 +42,7 @@ const CHART = `{title: Sections}
 
 type Action =
   | { do: 'section'; at: number; action: string }
+  | { do: 'song'; as: 'lyrics' | 'chords' | 'both' }
   | { do: 'key'; key: string }
   | { do: 'edit' }
   | { do: 'reset' }
@@ -54,6 +56,7 @@ const actionArb: fc.Arbitrary<Action> = fc.oneof(
       action: fc.constantFrom('show-all', 'show-lyrics', 'show-chords', 'show-none', 'collapse'),
     }),
   },
+  { weight: 2, arbitrary: fc.record({ do: fc.constant('song' as const), as: fc.constantFrom('lyrics' as const, 'chords' as const, 'both' as const) }) }, // biome-ignore format: one line
   { weight: 1, arbitrary: fc.record({ do: fc.constant('key' as const), key: fc.constantFrom('G', 'A') }) }, // biome-ignore format: one line
   { weight: 2, arbitrary: fc.record({ do: fc.constant('edit' as const) }) },
   { weight: 1, arbitrary: fc.record({ do: fc.constant('reset' as const) }) }
@@ -145,6 +148,12 @@ describe('a song looked at in the library', () => {
             )
             await afterPaint()
             // (what each action does is the library view's own tests': here, that it is not undone)
+            wanted = states()
+          } else if (action.do === 'song') {
+            must(view.querySelector('song-bar')).dispatchEvent(
+              new SongDisplayChangeEvent(action.as)
+            )
+            await afterPaint()
             wanted = states()
           } else if (action.do === 'key') {
             key = action.key

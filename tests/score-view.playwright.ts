@@ -23,8 +23,8 @@ const ENGRAVE_MS = 20_000
 
 /** The lead sheet choice is in the song's settings: edit mode, then the key and capo (in the header), open them */
 /** Open the ways to show the song: in the bar under the header, in edit mode */
-async function openSongSettings(page: Page) {
-  await enterEditMode(page)
+async function openSongSettings(page: Page, header?: string) {
+  await enterEditMode(page, header)
   await page
     .locator('song-bar')
     .getByRole('button', { name: /^Show:/ })
@@ -39,8 +39,8 @@ async function closeSongSettings(page: Page) {
 }
 
 /** Choose how the song is shown, in the bar, and see it chosen */
-async function pressMelodyButton(page: Page, name: string) {
-  await openSongSettings(page)
+async function pressMelodyButton(page: Page, name: string, header?: string) {
+  await openSongSettings(page, header)
   await page.getByRole('option', { name, exact: true }).click()
   // Applying the display choice can load a score and change the route.
   await expect(page.locator('song-bar').getByRole('button', { name: `Show: ${name}` })).toBeVisible(
@@ -129,12 +129,13 @@ test('the library shows a song as its sheet too, in its own key', async ({ page 
     await (await openDefaultSpace()).saveScore(scoreRecord('info-test-song', xml, 'G'))
   }, MUSIC_XML)
   await openApp(page, '/songs/info-test-song')
-  await page.getByRole('button', { name: 'Show the lead sheet' }).click()
+  const header = '#library-app-header'
+  await pressMelodyButton(page, 'Lead sheet', header)
   await expect(page.locator('score-view .notehead')).toHaveCount(4, { timeout: ENGRAVE_MS })
   await expect(page).toHaveURL(/\/songs\/info-test-song\?melody$/)
   await page.reload()
   await expect(page.locator('score-view .notehead')).toHaveCount(4, { timeout: ENGRAVE_MS })
-  await page.getByRole('button', { name: 'Show the lyrics' }).click()
+  await pressMelodyButton(page, 'Lyrics and chords', header)
   await expect(page.locator('score-view')).toBeHidden()
   await expect(page.locator('#library-song-content song-display')).toBeVisible()
 })

@@ -9,14 +9,14 @@
 import type { SongDisplay } from '../../components/song-display.ts'
 import { SectionActionEvent } from '../../components/song-section.ts'
 import type { ChartSection, SectionState } from '../data-types.ts'
-import { getSectionDefaults } from '../preferences.ts'
-import { openModeOf, suits } from '../section-content.ts'
-import { afterAction, asSongShown, isFolded, SHOWN, type SongShown } from '../section-rules.ts'
+import { openModeOf } from '../section-content.ts'
+import { afterAction, SHOWN, type SongShown } from '../section-rules.ts'
+import { showSongAs, songShownAs } from '../song-shown.ts'
 import { sungOrderOf } from '../sung-order.ts'
 import { isEditMode } from './edit-mode-ui.ts'
 import type { SectionStates } from './local-state.ts'
 import type { RuntimeSong } from './runtime-songs.ts'
-import { defaultHideMode } from './section-defaults.ts'
+import { startsAs } from './section-defaults.ts'
 
 /** What the controller asks of the page it is in */
 export interface SectionHost {
@@ -65,10 +65,7 @@ export class SectionController {
     const section = this.#sectionsOf(songIndex)[sectionIndex]
     // Their choice in this setlist, field by field, over what they have for every section
     return {
-      ...SHOWN,
-      ...(section && {
-        hideMode: defaultHideMode(section.label ?? '', suits(section), getSectionDefaults()),
-      }),
+      ...(section ? startsAs(section) : SHOWN),
       ...this.states[songIndex]?.[this.#place(songIndex, sectionIndex)],
     }
   }
@@ -78,30 +75,9 @@ export class SectionController {
     return this.#sectionsOf(songIndex).map((_, index) => this.resolve(songIndex, index))
   }
 
-  /**
-   * How the whole song is shown, if its parts agree: with the chords hidden (its lyrics), with the lyrics
-   * hidden (its chords) or with both; '' when they differ. Parts that are hidden, collapsed or have only
-   * chords or only words are not asked: they have no choice to make.
-   */
+  /** How the whole song is shown, if its parts agree ('' when they differ) */
   songDisplay(songIndex: number): SongShown | '' {
-    const states = this.statesOf(songIndex)
-    const modes = new Set(
-      this.#sectionsOf(songIndex).flatMap((section, index) => {
-        const state = states[index] as SectionState
-        return suits(section) !== 'none' || state.isHidden || isFolded(state)
-          ? []
-          : [state.hideMode]
-      })
-    )
-    if (modes.size !== 1) return ''
-    const [mode] = modes
-    return mode === 'chords'
-      ? 'lyrics'
-      : mode === 'lyrics'
-        ? 'chords'
-        : mode === 'none'
-          ? 'both'
-          : ''
+    return songShownAs(this.#sectionsOf(songIndex), this.statesOf(songIndex))
   }
 
   // ==================== Showing them ====================
@@ -122,13 +98,12 @@ export class SectionController {
 
   // ==================== Changing them ====================
 
-  /** Show the whole song as its lyrics, its chords, or both (`asSongShown`), but for the parts that are hidden */
+  /** Show the whole song as its lyrics, its chords, or both, but for the parts that are hidden */
   async setSongDisplay(songIndex: number, display: SongShown): Promise<void> {
-    for (const [index, section] of this.#sectionsOf(songIndex).entries()) {
-      const before = this.resolve(songIndex, index)
-      const state = asSongShown(before, display, suits(section))
-      if (state !== before) this.#keep(songIndex, index, state)
-    }
+    const before = this.statesOf(songIndex)
+    const after = showSongAs(this.#sectionsOf(songIndex), before, display)
+    for (const [index, state] of after.entries())
+      if (state !== before[index]) this.#keep(songIndex, index, state)
     this.host.saveState()
     await this.show(songIndex)
   }

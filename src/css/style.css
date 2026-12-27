@@ -344,6 +344,13 @@ body:not([data-view='setlist']) media-player:not([active]) {
   flex: 1;
   overflow-y: auto;
   padding: 0;
+  /* (the song goes to its edges, and so does the order beside it: structure-viewer.ts) */
+  --song-margin: 0px;
+}
+
+/* (its first section's margin is inside it, so that the order beside it starts at its top) */
+song-content {
+  display: flow-root;
 }
 
 /* A song shown as its lead sheet gives the whole page below the header to the sheet's colours, edge
