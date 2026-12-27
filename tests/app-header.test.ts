@@ -2,6 +2,7 @@ import { expect, fixture, html } from '@open-wc/testing'
 import {
   type AppHeader,
   EditModeToggleEvent,
+  HeaderAddClickEvent,
   HeaderInfoClickEvent,
   HeaderMenuClickEvent,
   HeaderShareClickEvent,
@@ -109,6 +110,19 @@ describe('app-header', () => {
       button(header, '.edit-toggle')?.click()
       button(header, '.info-button')?.click()
       expect(seen).to.deep.equal(['edit', 'info'])
+    })
+
+    it('has an add button only when it is said what it adds, and tells of it being pressed', async () => {
+      const header = await fixture<AppHeader>(html`<app-header heading="Page"></app-header>`)
+      expect(button(header, '.add-button') === null).to.equal(true)
+      header.addLabel = 'Add to Setlist'
+      await header.updateComplete
+      const add = must(button(header, '.add-button'))
+      expect(add.getAttribute('aria-label')).to.equal('Add to Setlist')
+      let pressed = 0
+      header.addEventListener(HeaderAddClickEvent.type, () => pressed++)
+      add.click()
+      expect(pressed).to.equal(1)
     })
 
     it('has a share button, or a printer in its place, only when asked: with a dot while shared, and left of the live icon', async () => {

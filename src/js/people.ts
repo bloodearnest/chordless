@@ -16,6 +16,7 @@ import {
   normalizeEmail,
   resolvePerson,
 } from './leaders.ts'
+import type { Me } from './setlist-control.ts'
 import { getSpaceById } from './space.ts'
 import { ulid } from './ulid.ts'
 
@@ -113,6 +114,14 @@ export function chosenMeId(spaceId: string): string | null {
     // (storage may be unavailable: then it is worked out from the signed-in account as before)
     return null
   }
+}
+
+/** Who is using the device in a space, as far as who leads a setlist can be told from the people */
+export async function whoIsHere(spaceId: string): Promise<Me> {
+  const user = await getSignedInUser()
+  /* v8 ignore next -- signed in or not is one expression: the rule's own tests cover both (setlist-control) */
+  const email = user ? user.email : null
+  return { email, chosenPersonId: chosenMeId(spaceId) }
 }
 
 /**

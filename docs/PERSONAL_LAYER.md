@@ -31,6 +31,11 @@ A song in the library is there to be looked at, mostly by a leader choosing song
   person's own for the song, which every setlist started from. Sections saved then are ignored, and dropped from the device and the account at the next save or
   sync, as a song's own capo was: `withoutRetired`, `song-user-prefs.ts`.) `tests/library-tries-model.test.ts` holds this through random edits.
 - **A section's controls do what they do in a setlist** (`section-rules.ts`), and there are no annotations: they are kept with a song in a setlist.
+- **"Add to setlist" takes it as it was tried** (`add-to-setlist-dialog.ts`, `add-library-song.ts`; the plus in the header, in edit mode or not, as adding a song
+  is never behind edit mode). It goes at the end, in the key it is in, which everyone has. The sections the person changed are kept as their own in that setlist, as they are
+  when set there; the rest start there as they do here. Every setlist that reads the same library is offered, so any of a church's teams', with the next to come
+  chosen, and a new one. Who it is for is asked, or not, as when a song is added in the setlist ("Who controls a setlist", below). The library stays open, for the next song.
+  The lead sheet is not carried: a setlist does not keep which songs are shown as one.
 - **What is wrong is put right in the song's details**, and that is saved, for everyone with the library. Its structure says so before it is changed, saves with
   "Save to library", and has Undo while the details are open (`song-structures.ts`).
 
@@ -54,7 +59,7 @@ the tuning, which sections show), and it offers the rest as it does to the leade
 
 - moving or removing a song, and changing its key, tempo, structure or version, and the setlist's details: these have no personal
   form, so the answer is **Change it for everyone** or to close the question, which changes nothing;
-- adding a song, and putting a song back to its defaults: **Just for me** (the song is added for oneself; the key and tempo are
+- adding a song (in the setlist, or to it from the library), and putting a song back to its defaults: **Just for me** (the song is added for oneself; the key and tempo are
   left as they are) or **Change it for everyone**.
 
 "Everyone" holds while the page is open; anything else is asked again the next time. The one who leads it is asked nothing, and

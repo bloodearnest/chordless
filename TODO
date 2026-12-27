@@ -77,9 +77,6 @@ ui (Lit components: CLAUDE.md, "UI is Lit components"; each hand-built place is 
   app-header's parts: make them app-header properties), the missing-song note in _drawSong, the
   #overview and #song-N wrappers of renderFullSetlist (render them from setlist-view's template), then
   the section and edit-mode state. Plan it first: this is the live page, keep swipe/scroll behaviour
-- a song is one component in a setlist and in the library, <song-content>: a page gives it everything, and hears what is pressed in it
-  (docs/PERSONAL_LAYER.md, "Looking through the library"; docs/LAZY_SONGS.md, "One way to draw a song"). What is left of the plan of
-  2026-12-27 is its last step, "Add to setlist" ("library", below)
 - the grit rule cannot see a component's parts being changed from outside (querySelector then hidden,
   textContent, classList): consider a second rule for that once the setlist page is moved
 - the installed Android app has a navy strip behind the system's bar at the bottom: Chrome paints it in the
@@ -229,9 +226,6 @@ sharing
   device apart from the set, so an update of the set does not lose them (docs/SHARING.md)
 
 library
-- "Add to setlist" on an open song (decided 2026-12-27): it goes into the setlist as the leader has it then, with the key they tried and
-  the sections as they show them. The key is the setlist's, for everyone; the sections are the person's own in that setlist, as they are when
-  set there (docs/PERSONAL_LAYER.md). To design: which setlists are offered, and what is said of one led by someone else
 - say in the rest of a song's details, as its structure does, that a change is to the song in the library, for the whole church (its
   range, a variant's name and CCLI number, which is the default)
 - track prepared vs played (in the README as "Coming soon"; no design yet): a team often prepares more songs than it plays.

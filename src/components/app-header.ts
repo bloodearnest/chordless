@@ -33,6 +33,14 @@ export class HeaderShareClickEvent extends Event {
   }
 }
 
+/** The add button was pressed (what it adds, the page says: `addLabel`) */
+export class HeaderAddClickEvent extends Event {
+  static readonly type = 'app-header:add-click'
+  constructor() {
+    super(HeaderAddClickEvent.type, { bubbles: true, composed: true })
+  }
+}
+
 /** The info button was pressed */
 export class HeaderInfoClickEvent extends Event {
   static readonly type = 'app-header:info-click'
@@ -50,6 +58,7 @@ export class HeaderInfoClickEvent extends Event {
  * @property {String} title - The main title text to display
  * @property {Boolean} showEditToggle - Whether to show the edit mode toggle button
  * @property {Boolean} showInfoButton - Whether to show the info button
+ * @property {String} addLabel - What an add button, left of the edit button, does ("Add to Setlist"), or '' for none
  * @property {Boolean} melodyMode - Whether the song is shown as its melody sheet: the page beside it takes the sheet's colour (style.css)
  * @property {String} shareAction - The button left of the live icon, for a setlist's overview: 'share' (to share or print it), 'print'
  *   (a printer, where all that can be done is to print), or '' for none
@@ -69,6 +78,7 @@ export class HeaderInfoClickEvent extends Event {
  * @fires EditModeToggleEvent - When the edit mode button is pressed
  * @fires HeaderShareClickEvent - When the share (or print) button is pressed
  * @fires HeaderInfoClickEvent - When the info button is pressed
+ * @fires HeaderAddClickEvent - When the add button is pressed
  * @fires HeaderMenuClickEvent - When the menu button is pressed (trigger: the button)
  *
  * CSS Parts:
@@ -78,12 +88,14 @@ export class HeaderInfoClickEvent extends Event {
  * @csspart edit-toggle - The edit mode toggle button
  * @csspart share-button - The share (or print) button
  * @csspart info-button - The info button
+ * @csspart add-button - The add button
  */
 export class AppHeader extends LitElement {
   static override properties = {
     heading: { type: String, attribute: 'heading' },
     showEditToggle: { type: Boolean, attribute: 'show-edit-toggle' },
     showInfoButton: { type: Boolean, attribute: 'show-info-button' },
+    addLabel: { attribute: false },
     // (reflected: the page below the header takes the sheet's colours while one is shown, style.css)
     melodyMode: { type: Boolean, reflect: true, attribute: 'melody-mode' },
     shareAction: { attribute: false },
@@ -103,6 +115,7 @@ export class AppHeader extends LitElement {
   declare heading: string
   declare showEditToggle: boolean
   declare showInfoButton: boolean
+  declare addLabel: string
   declare melodyMode: boolean
   declare shareAction: '' | 'share' | 'print'
   declare shared: boolean
@@ -476,6 +489,7 @@ export class AppHeader extends LitElement {
     this.heading = ''
     this.showEditToggle = false
     this.showInfoButton = false
+    this.addLabel = ''
     this.melodyMode = false
     this.shareAction = ''
     this.shared = false
@@ -649,6 +663,21 @@ export class AppHeader extends LitElement {
             }
             <slot name="live"></slot>
             ${
+              this.addLabel
+                ? html`
+                  <button
+                    class="icon-button add-button"
+                    part="add-button"
+                    @click=${this._handleAddClick}
+                    aria-label=${this.addLabel}
+                    title=${this.addLabel}
+                  >
+                    <app-icon name="add"></app-icon>
+                  </button>
+                `
+                : ''
+            }
+            ${
               this.showEditToggle
                 ? html`
                   <button
@@ -713,6 +742,10 @@ export class AppHeader extends LitElement {
     this.dispatchEvent(new HeaderShareClickEvent())
   }
 
+  _handleAddClick() {
+    this.dispatchEvent(new HeaderAddClickEvent())
+  }
+
   _handleInfoClick() {
     this.dispatchEvent(new HeaderInfoClickEvent())
   }
@@ -733,5 +766,6 @@ declare global {
     [EditModeToggleEvent.type]: EditModeToggleEvent
     [HeaderShareClickEvent.type]: HeaderShareClickEvent
     [HeaderInfoClickEvent.type]: HeaderInfoClickEvent
+    [HeaderAddClickEvent.type]: HeaderAddClickEvent
   }
 }

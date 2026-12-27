@@ -1,7 +1,12 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import type { Person, Setlist, SetlistEntry } from '../src/js/data-types.ts'
-import { controlsSetlist, isSomeoneElses, leadsSetlist } from '../src/js/setlist-control.ts'
+import {
+  changeIsFor,
+  controlsSetlist,
+  isSomeoneElses,
+  leadsSetlist,
+} from '../src/js/setlist-control.ts'
 import { setlistContent, setlistContentHash, withLocalSongs } from '../src/js/sync/setlist-hash.ts'
 import { mayChangeSetlist } from '../src/js/team-roles.ts'
 
@@ -18,6 +23,24 @@ const setlist = (over: Partial<Setlist> = {}) => ({
 const team = (role: 'owner' | 'admin' | 'writer' | 'reader') =>
   ({ team: { role } }) as Parameters<typeof controlsSetlist>[1]
 const me = { email: 'ann@example.com', chosenPersonId: null }
+
+describe('who a change is for', () => {
+  const church = (role: 'writer' | 'reader', more = {}) =>
+    ({ team: { role, churchId: 'c', followed: true }, ...more }) as Parameters<
+      typeof changeIsFor
+    >[1]
+  it('is everyone’s in one’s own space and in a setlist one leads, asked about in another’s, and one’s own without the say', () => {
+    assert.equal(changeIsFor(setlist(), {}, people, me), 'everyone')
+    assert.equal(
+      changeIsFor(setlist({ leaderId: 'ann' }), church('writer'), people, me),
+      'everyone'
+    )
+    assert.equal(changeIsFor(setlist(), church('writer'), people, me), 'ask')
+    assert.equal(changeIsFor(setlist(), church('reader'), people, me), 'me')
+    // (nothing changed in a space that does not sync back would reach anyone)
+    assert.equal(changeIsFor(setlist({ leaderId: 'ann' }), church('writer', { readOnly: true }), people, me), 'me') // biome-ignore format: one line
+  })
+})
 
 describe('mayChangeSetlist', () => {
   it('is for everyone in a personal space, and admins and owners in a team', () => {

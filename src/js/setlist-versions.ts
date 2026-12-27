@@ -5,7 +5,7 @@
 import type { Setlist, SetlistEntry, SongRecord, Space } from './data-types.ts'
 import type { ChordlessDB } from './db.ts'
 import { isLeadSheetVersion } from './derived-rows.ts'
-import { chosenMeId, getSignedInUser } from './people.ts'
+import { whoIsHere } from './people.ts'
 import { controlsSetlist } from './setlist-control.ts'
 import { listVersions } from './song-choice.ts'
 import { findExistingSong, versionForEntry } from './song-utils.ts'
@@ -55,11 +55,7 @@ async function mayChange(db: ChordlessDB): Promise<(setlist: Setlist) => boolean
   if (own?.team?.churchId)
     for (const space of await listSpaces()) if (space.team) teams.set(space.team.id, space)
   const people = await db.getAllPeople()
-  /* v8 ignore next 4 -- signed in or not is one expression: the rule's own tests cover both (setlist-control) */
-  const me = {
-    email: (await getSignedInUser())?.email ?? null,
-    chosenPersonId: chosenMeId(db.spaceId),
-  }
+  const me = await whoIsHere(db.spaceId)
   return setlist => {
     const space = (setlist.teamId && teams.get(setlist.teamId)) || own
     return Boolean(space && syncsBack(space)) && controlsSetlist(setlist, space, people, me)

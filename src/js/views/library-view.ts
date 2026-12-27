@@ -18,6 +18,8 @@ import { styleMap } from 'lit/directives/style-map.js'
 import { spaceTitle } from '../space-label.ts'
 import { t } from '../text.ts'
 import '../../components/app-header.ts'
+import type { AddToSetlistDialog } from '../../components/add-to-setlist-dialog.ts'
+import '../../components/add-to-setlist-dialog.ts'
 import '../../components/song-sync-progress.ts'
 import type { KeyChangeEvent, KeySelector } from '../../components/key-selector.ts'
 import '../../components/key-selector.ts'
@@ -148,6 +150,7 @@ export class LibraryView extends PageView {
   #content = createRef<HTMLElement>()
   #infoDialog = createRef<SongInfoDialog>()
   #versionDialog = createRef<SongVersionDialog>()
+  #addDialog = createRef<AddToSetlistDialog>()
   #keySelector = createRef<KeySelector>()
 
   // The open song
@@ -597,6 +600,24 @@ export class LibraryView extends PageView {
     this._states = showSongAs(parsed.sections, this.#statesOf(parsed), display)
   }
 
+  /** Put the open song in a setlist, as it is here now: the key it is in, and the sections that were changed (the rest start there as they do here) */
+  async #addToSetlist(): Promise<void> {
+    const song = this.#song as SongWithContent
+    const { sections, metadata } = this._parsed as ParsedChart
+    await (this.#addDialog.value as AddToSetlistDialog).open({
+      song,
+      spaceId: song.spaceId as string,
+      key: metadata.key || null,
+      tempo: (song.metadata?.tempo || null) as number | null,
+      sections: Object.fromEntries(
+        sections.flatMap(({ place }, index) => {
+          const state = this._states[index]
+          return state ? [[place ?? index, state]] : []
+        })
+      ),
+    })
+  }
+
   /** The order the open song is sung in, to list beside it: the library's, which is of its chart and not its lead sheet */
   #entries({ sections }: ParsedChart): ViewerEntry[] {
     const form = this.#song?.form
@@ -700,10 +721,12 @@ export class LibraryView extends PageView {
         id="library-app-header"
         .heading=${this._heading}
         .editMode=${this._editing}
+        .addLabel=${this._songOpen ? t('import-add-to-setlist') : ''}
         show-edit-toggle
         show-info-button
         @app-header:edit-mode-toggle=${() => this.#toggleEditMode()}
         @app-header:info-click=${() => this.#showInfo()}
+        @app-header:add-click=${() => this.#addToSetlist()}
       >
         <div slot="controls" class="header-controls-slot">
           <button
@@ -840,6 +863,7 @@ export class LibraryView extends PageView {
         @song-info-dialog:range-changed=${(event: SongRangeChangedEvent) => this.#rangeChanged(event)}
       ></song-info-dialog>
       <song-version-dialog ${ref(this.#versionDialog)}></song-version-dialog>
+      <add-to-setlist-dialog ${ref(this.#addDialog)}></add-to-setlist-dialog>
     `
   }
 }
