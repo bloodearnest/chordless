@@ -3,6 +3,7 @@
  * removed, a different order, and a song's version, key, tempo, notes, annotations or structure. Pure, so a setlist that arrives some
  * other way (a future live push from the leader) can be described the same way.
  */
+import { isAnnotation } from '../annotations/validate.ts'
 import type { Setlist, SetlistEntry } from '../data-types.ts'
 import { setlistNote } from '../setlist-note.ts'
 
@@ -10,7 +11,11 @@ import { setlistNote } from '../setlist-note.ts'
 const annotationsOf = (entry: SetlistEntry) =>
   JSON.stringify(
     (entry.annotations ?? [])
-      .map(annotation => [annotation.id, JSON.stringify(annotation.anchor), annotation.body.text])
+      .map(each =>
+        isAnnotation(each)
+          ? [each.id, JSON.stringify(each.anchor), JSON.stringify(each.body)]
+          : JSON.stringify(each)
+      )
       .sort()
   )
 

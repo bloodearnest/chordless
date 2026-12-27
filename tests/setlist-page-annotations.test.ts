@@ -113,6 +113,40 @@ describe('the setlist page: annotations', () => {
     await rig.flush()
   }
 
+  it('shows the rest where one cannot be read, and leaves that one in the setlist when another is changed', async () => {
+    const broken = [
+      null,
+      { id: 'half', anchor: { kind: 'song' } },
+    ] as unknown as SharedChartAnnotation[]
+    const setlist = await rig.open(1, {
+      songs: [
+        makeEntry({
+          order: 0,
+          songId: rig.songs[0].id,
+          songUuid: rig.songs[0].uuid,
+          key: 'G',
+          annotations: [
+            ...broken,
+            makeAnnotation('good', { kind: 'song' }) as SharedChartAnnotation,
+          ],
+        }),
+      ],
+    })
+    expect(shown()).to.have.length(1)
+    expect(section().lines).to.have.length(1)
+
+    ask({ place: 'song', annotationId: 'good' })
+    await inEditor(root => {
+      write(root, 'changed')
+      press(root, 'Done')
+    })
+    await waitUntil(() => shown()[0]?.text === 'changed', 'the change to be drawn')
+    const kept = async () =>
+      must(must(await rig.db.getSetlist(setlist.id)).songs[0]).annotations as unknown[]
+    await waitUntil(async () => (await kept()).length === 3 && JSON.stringify(await kept()).includes('changed'), 'it to be kept') // biome-ignore format: one line
+    expect((await kept()).slice(0, 2)).to.deep.equal(broken)
+  })
+
   it('opens the editor on a word, and keeps an annotation as the user’s own, for this setlist, where it is drawn', async () => {
     const setlist = await rig.open(2)
     ask(word)
