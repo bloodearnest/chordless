@@ -1,6 +1,7 @@
 /** Two devices use the real church-team API and offline sync. */
 import { expect } from '@open-wc/testing'
 import { ChordlessDB } from '../src/js/db.ts'
+import { appendSong } from '../src/js/setlist-entry.ts'
 import { SpaceDataSync, spaceDataTransport } from '../src/js/space-data.ts'
 import { SpaceDataStore } from '../src/js/space-data-store.ts'
 import { routeApi } from '../worker/src/api.ts'
@@ -116,6 +117,46 @@ it('syncs a church team between devices, preserving offline edits and local song
         version: 3,
       })
     expect(await storeB.pending()).to.deep.equal([])
+
+    // A broken annotation gets no further than the device it is on, and the way out that the refusal says is one
+    await d1
+      .prepare(
+        `INSERT INTO library_songs (library_id, song_uuid, song_id, title, is_default, modified_at)
+          SELECT library_id, ?, ?, 'Local chart', 1, ? FROM libraries WHERE church_id = ?`
+      )
+      .bind(localSong.uuid, localSong.id, now, id)
+      .run()
+    const good = {
+      id: 'good',
+      anchor: { kind: 'song' as const },
+      body: { kind: 'text' as const, text: 'Slowly' },
+      modified: now,
+    }
+    await a.updateSetlist('service', setlist => {
+      appendSong(setlist, localSong, { key: 'G' })
+      must(setlist.songs[0]).annotations = [good, { id: 'half' } as never]
+    })
+    await syncA.sync()
+    await syncB.sync()
+    const [refused] = await storeA.pending()
+    expect(refused.refusal).to.deep.equal({
+      status: 'invalid',
+      reason: 'An annotation on “Local chart” is broken: take the song out of the setlist and add it again', // biome-ignore format: one line
+    })
+    expect(must(await b.getSetlist('service')).songs).to.deep.equal([])
+    await a.updateSetlist('service', setlist => {
+      setlist.songs = []
+      appendSong(setlist, localSong, { key: 'G' })
+    })
+    await syncA.sync()
+    await a.updateSetlist('service', setlist => {
+      must(setlist.songs[0]).annotations = [good]
+    })
+    await syncA.sync()
+    await syncB.sync()
+    expect(await storeA.pending()).to.deep.equal([])
+    expect(must(must(await b.getSetlist('service')).songs[0]).annotations).to.deep.equal([good])
+
     await d1
       .prepare(
         "UPDATE church_members SET role = 'reader' WHERE church_id = ? AND account_id = 'admin'"

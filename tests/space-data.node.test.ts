@@ -57,10 +57,44 @@ test('refuses what is not this setlist, has no date, or has songs that are not s
   refused(setlist({ songs: [song({ title: '   ' })] }), /cannot be empty/)
 })
 
+const SLOWLY = {
+  id: 'a',
+  anchor: { kind: 'song' },
+  body: { kind: 'text', text: 'Slowly' },
+  modified: '2026-12-01T00:00:00Z',
+}
+
+test('keeps an annotation of a kind it does not know as it is, for the newer version that made it', () => {
+  const annotations = [
+    SLOWLY,
+    { ...SLOWLY, id: 'b', anchor: { kind: 'bar', bar: 4 }, colour: 'red' },
+    { ...SLOWLY, id: 'c', body: { kind: 'picture', of: 'a hand' } },
+  ]
+  const parsed = parseSetlist(setlist({ songs: [song({ annotations })] }), 'sl-1')
+  assert.deepEqual(parsed.songs[0].annotations, annotations)
+})
+
+test('refuses a broken annotation, saying which song it is on and the way out, and a drawing', () => {
+  for (const broken of [
+    null,
+    { a: 1 },
+    { ...SLOWLY, id: '' },
+    { ...SLOWLY, anchor: undefined },
+    { ...SLOWLY, anchor: { kind: 'section', label: 'Verse' } },
+    { ...SLOWLY, body: { kind: 'text' } },
+  ])
+    refused(
+      setlist({ songs: [song({ annotations: [SLOWLY, broken] })] }),
+      /An annotation on “A” is broken: take the song out/
+    )
+  const ink = { ...SLOWLY, body: { kind: 'ink', strokes: [], w: 1, h: 1 } }
+  refused(setlist({ songs: [song({ annotations: [ink] })] }), /drawing on “A” cannot be shared/)
+})
+
 test('takes tempo, notes, annotations and extra when they are right', () => {
   const parsed = parseSetlist(
     setlist({
-      songs: [song({ tempo: 72, notes: 'slow\nbuild', annotations: [{ a: 1 }], extra: { x: 1 } })],
+      songs: [song({ tempo: 72, notes: 'slow\nbuild', annotations: [SLOWLY], extra: { x: 1 } })],
     }),
     'sl-1'
   )
