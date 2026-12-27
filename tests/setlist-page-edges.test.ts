@@ -337,7 +337,7 @@ describe('the setlist page: corners', () => {
     await rig.open()
     rig.page.showSong(0, true)
     const song = rig.page.songs[0]
-    song.sourceText = '{title: Waltz}\n{time: 6/8}\n\n{comment: Verse}\n[G]La la'
+    rig.giveChart(0, '{title: Waltz}\n{time: 6/8}\n\n{comment: Verse}\n[G]La la')
     song.metadata = {} as never
     must(rig.page.currentSetlist).songs[0].tempo = null
     song.currentBPM = null

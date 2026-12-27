@@ -210,14 +210,20 @@ describe('buildRuntimeSongs', () => {
     expect(song.currentBPM).to.equal(100)
   })
 
-  it('leaves out a song that is not in the library, and goes on with the rest', async () => {
+  it('keeps the place of a song that is not in the library, with what its entry says of it', async () => {
     const songId = await addSong(chart())
     const songs = await build([
-      { songId: 'title-gone-missing', order: 0 },
-      { songId, order: 1 },
+      { songId: 'ccli-1', order: 0, title: 'Gone Missing', ccli: '1', key: 'D', tempo: 72 },
+      { songId: 'title-older', order: 1 },
+      { songId, order: 2 },
     ])
-    expect(songs).to.have.length(1)
-    expect(songs[0].songId).to.equal(songId)
+    expect(songs.map(({ title, missing = false }) => [title, missing])).to.deep.equal([
+      ['Gone Missing', true],
+      ['Song 2', true],
+      ['Grace', false],
+    ])
+    expect(songs[0]).to.include({ ccliNumber: '1', currentKey: 'D', currentBPM: 72 })
+    expect(songs[2].songId).to.equal(songId)
   })
 
   it('names a song with no title after its place in the setlist', async () => {
@@ -301,11 +307,11 @@ describe('createSetlistSongModel', () => {
     expect(model.title).to.equal('Edited')
     expect(model.parsed).to.equal(parsed)
     expect(model.getOriginalKey()).to.equal('D')
-    expect(model.getKey()).to.equal('E')
+    expect(model.getKey()).to.equal('D')
     expect(model.getCapo()).to.equal(0)
   })
 
-  it('takes the tempo and capo the page has set on the song, when they differ from the setlist’s', () => {
+  it('starts with nothing to save, whatever the page shows: a change to one thing writes no other', () => {
     const parsed = new ChordProParser().parse('{title: A}\n{key: G}\n\n[G]One')
     const entry = makeEntry({ songId: 'title-a', songUuid: 'uuid-a', key: 'G', tempo: 80 })
     const runtimeSong = {
@@ -316,7 +322,6 @@ describe('createSetlistSongModel', () => {
       currentKey: 'G',
       currentCapo: 3,
       currentBPM: 100,
-      // (the tempo it was last drawn with, which a tempo changed since does not go back to)
       metadata: { tempo: 80 },
     } as unknown as RuntimeSong
     const model = createSetlistSongModel(
@@ -327,7 +332,7 @@ describe('createSetlistSongModel', () => {
       new ChordlessDB('unused'),
       'org-1'
     )
-    expect(model.getTempo()).to.equal(100)
-    expect(model.getCapo()).to.equal(3)
+    expect(model.getTempo()).to.equal(80)
+    expect(model.getCapo()).to.equal(0)
   })
 })

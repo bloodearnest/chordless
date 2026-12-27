@@ -183,7 +183,7 @@ describe('the setlist page: a setlist someone else leads', () => {
 
   it('does not ask about a song they added for themselves, nor about an annotation for everyone', async () => {
     const setlist = await open()
-    rig.page.songs[1]._setlistEntry.local = true
+    await rig.addedForOneself(1)
     rig.page.showSong(1, true)
     await rig.page.handleKeyChange('F')
     expect((await songsOf(setlist.id))[1].key).to.equal('F')

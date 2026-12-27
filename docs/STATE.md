@@ -67,6 +67,9 @@ already does this for a changed setlist, `applyChangedSetlist`), whatever the or
   The library's own maintenance (`song-versions.ts`, `library-repair.ts`), imports, copies and the sync write whole records on purpose.
 - **The setlist page** holds a copy of its setlist for showing (`currentSetlist`), and never writes it back. It follows a write by a sync or another tab (`applyChangedSetlist`, which compares
   content hashes, keeps the song being viewed and says what changed). It does not follow a write made in the same tab by something else.
+  Each song it shows holds its own entry of that copy, in the same place, so one method takes a stored setlist as the copy (`#takeStored`) and gives every song its entry again:
+  when the two were changed apart, a key chosen after edit mode had been left was stored and not drawn, and a capo then wrote the old key back. There is a song for every entry, one that is not on
+  this device too (`buildRuntimeSongs`): with one left out, an edit went to the song beside it. `tests/setlist-page-model.test.ts` holds this through random edits.
 - **What a person keeps for a song in a setlist is kept by the song**, not by its place, so a setlist that someone else reorders leaves it with the right one. A song that is in a setlist twice shares it. There is no event for
   a change to it: the one other writer is a second tab, and the last write winning on a capo is harmless.
 

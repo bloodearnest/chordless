@@ -71,7 +71,6 @@ import {
   CapoPreferenceEvent,
   getCapoPreference,
   getLearnedWindowLevel,
-  getNashvilleMinor,
   getPitchControlsPreference,
   getPitchPreference,
   getScrollToTopOnSwipe,
@@ -120,7 +119,12 @@ import {
   printSongs,
   sharePdf,
 } from './setlist/print-controller.ts'
-import { buildRuntimeSongs, parseTempoMetadata, type RuntimeSong } from './setlist/runtime-songs.ts'
+import {
+  buildRuntimeSongs,
+  parseTempoMetadata,
+  type RuntimeSong,
+  songAsPlayed,
+} from './setlist/runtime-songs.ts'
 import { isJump } from './setlist/scroll-distance.ts'
 import { SectionController } from './setlist/section-controller.ts'
 import { SetlistHeader } from './setlist/setlist-header.ts'
@@ -157,7 +161,7 @@ import {
 } from './telemetry/setlist-session.ts'
 import { t } from './text.ts'
 import { toast } from './toast.ts'
-import { transposeKeyName, transposeSong } from './transpose.ts'
+import { transposeKeyName } from './transpose.ts'
 import type { Tuning } from './tuning.ts'
 import { normalizeCapo } from './utils/capo.ts'
 import { formatSetlistDate, setlistTitle } from './utils/date-utils.ts'
@@ -1533,8 +1537,21 @@ export class SetlistPage {
       if (change(draft) === NO_CHANGE) return NO_CHANGE
       draft.modifiedDate = new Date().toISOString()
     })
-    if (stored && !this._disposed) this.currentSetlist = stored
+    if (stored && !this._disposed) this.#takeStored(stored)
     return stored
+  }
+
+  /**
+   * The setlist as it is stored now is the page's copy of it, and each song's entry is the one in it: a song that kept an older
+   * entry, or a setlist that kept an older song, is where a key that was changed came back. A change that moves songs, or takes them in or
+   * out, draws them again or puts them in order itself (`moveSong`), and calls this when it has
+   */
+  #takeStored(stored: Setlist): void {
+    this.currentSetlist = stored
+    if (stored.songs.length !== this.songs.length) return
+    if (!this.songs.every((song, index) => sameSong(stored.songs[index], song._setlistEntry)))
+      return
+    for (const [index, song] of this.songs.entries()) song._setlistEntry = stored.songs[index]
   }
 
   /**
@@ -2022,7 +2039,8 @@ export class SetlistPage {
   ) {
     const model = await this._songModel(song)
     change(model)
-    await model.save()
+    const stored = await model.save()
+    if (stored && !this._disposed) this.#takeStored(stored)
     this.header.showMetadata(shown)
     this.header.showSongSettings()
   }
@@ -2040,6 +2058,7 @@ export class SetlistPage {
 
     const song = this.songs[this.currentSongIndex]
     song.currentBPM = newValue
+    song.metadata = { ...song.metadata, tempo: newValue }
     await this._saveSongSetting(song, model => model.setTempo(newValue), { bpm: newValue })
     this.overview.refreshSongs()
     this._tellMediaPlayer()
@@ -2165,6 +2184,7 @@ export class SetlistPage {
     // Reorder runtime songs array
     const movedRuntimeSong = this.songs.splice(startIndex, 1)[0]
     this.songs.splice(newIndex, 0, movedRuntimeSong)
+    this.#takeStored(saved)
     // (a song shown as its melody sheet is still that song where it now is)
     this._melodyOn = new Set([...this._melodyOn].map(afterMove(startIndex, newIndex)))
 
@@ -2233,50 +2253,10 @@ export class SetlistPage {
     if (songIndex < 0 || songIndex >= this.songs.length) return
 
     const song = this.songs[songIndex]
-    const songEntry = this.currentSetlist?.songs[songIndex]
-    if (!songEntry) return
-
-    // Re-parse from source
-    const minor = getNashvilleMinor()
-    const parsed = this.parser.parse(song.sourceText, minor)
-
-    // Apply transposition if targetKey is set
-    const targetKey = songEntry.key
-    if (targetKey && targetKey !== song.originalKey) {
-      transposeSong(parsed, song.originalKey, targetKey, minor)
-      parsed.metadata.key = targetKey
-    }
-
-    // Apply BPM override
-    const bpmOverride = songEntry.tempo
-    if (bpmOverride) {
-      parsed.metadata.tempo = bpmOverride
-    }
-
-    // Normalize tempo + signature so media player gets consistent payloads
-    const parsedTempoInfo = parseTempoMetadata(parsed.metadata.tempo ?? song.metadata?.tempo)
-    const currentBPM = parsedTempoInfo.bpm ?? song.currentBPM ?? null
-    let tempoNote = parsedTempoInfo.tempoNote ?? song.metadata?.tempoNote ?? '1/4'
-    const timeSignature = parsed.metadata.time || song.metadata?.timeSignature || null
-
-    if (timeSignature && tempoNote === '1/4') {
-      const [, denominator] = timeSignature.split('/').map(s => s.trim())
-      if (denominator) {
-        tempoNote = `1/${denominator}`
-      }
-    }
-
-    // Update runtime song object
-    song.parsed = parsed
-    song.songIndex = songIndex
-    song.metadata = {
-      ...parsed.metadata,
-      tempo: currentBPM,
-      tempoNote,
-      timeSignature,
-    }
-    song.currentKey = parsed.metadata.key
-    song.currentBPM = currentBPM
+    if (!song._canonicalSong) return
+    Object.assign(song, songAsPlayed(song._canonicalSong, song._setlistEntry, this.parser), {
+      songIndex,
+    })
     this.overview.refreshSongs()
 
     // Update DOM (a song not drawn yet is drawn with the new text when it is: nothing to draw again)
@@ -2322,11 +2302,12 @@ export class SetlistPage {
     else this._melodyOn.delete(index)
   }
 
-  /** Whether a song is shown as its melody sheet */
+  /** How the parts of a song are shown, if they agree */
   songDisplay(songIndex: number) {
     return this.sections.songDisplay(songIndex)
   }
 
+  /** Whether a song is shown as its melody sheet */
   isMelodyOn(song: RuntimeSong): boolean {
     return this._melodyOn.has(this.songs.indexOf(song))
   }
@@ -2435,10 +2416,7 @@ export class SetlistPage {
 
   /**
    * A sync saved this page's setlist: show the new version, staying on the song being viewed and
-   * saying what changed. The page works on its own copy of the setlist and saves that whole copy
-   * when something changes, so a copy left as it was would overwrite what came in with the next
-   * edit. Where this device's own edits and the server's were both made, the server's version won, as in any
-   * pull. A late song is never held back, live or not.
+   * saying what changed (docs/STATE.md). A late song is never held back, live or not.
    */
   async applyChangedSetlist() {
     const before = this.currentSetlist
@@ -2451,8 +2429,8 @@ export class SetlistPage {
     await this._settleControls(latest)
     const previousHash = setlistContentHash(before)
     if (setlistContentHash(latest) === previousHash) {
-      // Nothing to show: only what sync keeps of the file changed, which later saves must carry
-      this.currentSetlist = latest
+      // Nothing to show: only what sync keeps of the setlist changed
+      this.#takeStored(latest)
       return
     }
 
@@ -2474,10 +2452,7 @@ export class SetlistPage {
         songs: latest.songs.map((entry, i) => ({ ...entry, key: before.songs[i]?.key })),
       }) === previousHash
     ) {
-      this.currentSetlist = latest
-      this.songs.forEach((song, i) => {
-        song._setlistEntry = latest.songs[i]
-      })
+      this.#takeStored(latest)
       await Promise.all(keys.map(i => this.reRenderSong(i)))
       if (this._disposed) return
       if (keys.includes(this.currentSongIndex)) this._tellMediaPlayer()
@@ -3011,7 +2986,7 @@ export class SetlistPage {
       if (!this.mayChangeSong(this.songs[index])) return
 
       // Remove the song from the setlist as it is stored
-      await this.editSetlist(stored => {
+      const saved = await this.editSetlist(stored => {
         if (!sameSong(stored.songs[index], shown)) return NO_CHANGE
         stored.songs.splice(index, 1)
         stored.songs.forEach((entry, i) => {
@@ -3022,7 +2997,7 @@ export class SetlistPage {
       // (what this device set for the songs after it is kept by song, so it moves up with them)
       const without = (songs: Set<number>) =>
         new Set([...songs].flatMap(at => (at === index ? [] : [at > index ? at - 1 : at])))
-      this._melodyOn = without(this._melodyOn)
+      if (saved) this._melodyOn = without(this._melodyOn)
       // Reload the setlist
       await this.renderSetlist(id)
     } catch (error) {
