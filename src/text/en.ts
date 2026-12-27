@@ -1369,6 +1369,8 @@ queue-saving = Saving song { $n } of { $total }…
 # None could be saved with the others.
 queue-none-saved = No songs were saved: look at each of these first.
 # Why a song was not saved with the others: open it to look at it.
+# Its chart does not say which part is a verse, and which a chorus.
+queue-look-sections = Its sections have no names
 queue-look-known = You already have it, with another chart
 queue-look-differ = Its lead sheet and its ChordPro differ
 queue-look-order = Its order may be wrong
@@ -1407,6 +1409,14 @@ check-skip = Skip the checks
 check-skip-save = Save without checking
 # Said by a screen reader for the bar at the top.
 check-step = Step { $n } of { $total }
+# A chart that does not say where its verses and choruses are. { $title } is the song.
+check-sections = Name the sections of { $title }
+check-sections-help = This chart does not say which part is a verse and which is a chorus. Sections are needed to hide or fold a part, and to show the order.
+# The label of the choice beside each part, for a screen reader. { $n } counts the parts from 1.
+check-sections-part = Part { $n }
+check-sections-choose = What is this?
+# A part that is not a section of its own, but more of the one before it.
+check-sections-same = More of the one above
 # The library has the song, with another chart. { $title } is the song.
 check-known = You already have { $title }
 check-known-both = Keep both

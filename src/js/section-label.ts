@@ -104,6 +104,10 @@ function kindOf(name: string): SectionKind {
   return begun.length === 1 ? (begun[0]?.[1] as SectionKind) : 'other'
 }
 
+/** Whether a name is a kind's whole name (`Pre Chorus`, `REFRAIN`), not one cut short, nor any other word */
+const isKindName = (name: string): boolean =>
+  KINDS.some(([pattern]) => pattern.test(name.toLowerCase().replace(/\s+/g, ' ')))
+
 /** One part of a label: a name, then perhaps a number, a variant letter, or both (`Chorus 1b`, `Bridge A`, `1b`) */
 function parsePart(text: string, before: LabelPart | undefined): LabelPart {
   const words = text.split(/\s+/).filter(Boolean)
@@ -165,6 +169,25 @@ export function parseLabel(text: string, after: string | null = null): Label {
     together: /\btogether\b/i.test(note ?? ''),
     continues: false,
   }
+}
+
+/**
+ * The label a line of text is, where it is the name of a section and nothing more: `Verse 1`, `CHORUS:`, `[Bridge 2]`, `Chorus x2`
+ * ("Chorus (x2)"), `Intro / Turnaround`. Null for any other line. For a chart whose sections were typed as words (`mark-sections.ts`), so
+ * it is strict: a name cut short, or a note after a dash, could as well be sung
+ */
+export function titleOf(line: string): string | null {
+  const plain = line
+    .trim()
+    .replace(/\s*:$/, '')
+    .replace(/^\[([^[\]]*)\]$/, '$1')
+    .replace(/\s*:$/, '')
+    .trim()
+  const times = /^(.*\S)\s+[x×]\s?(\d+)$/i.exec(plain)
+  const text = times ? `${times[1]} (x${times[2]})` : plain
+  const { parts, time } = parseLabel(text)
+  if (!parts.length || !parts.every(({ name }) => isKindName(name))) return null
+  return /\s-\s/.test(text) && !time ? null : text
 }
 
 /** A sheet's box name read as a label: ranges (`1 - 4`) and lists (`1, 2 & 3`) are each of their numbers */

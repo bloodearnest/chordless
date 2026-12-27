@@ -493,9 +493,9 @@ test.describe('Song import', () => {
     const list = page.locator('import-queue')
     await list.getByText('Other ChordPro').click()
     await list.locator('.other .files input').setInputFiles([
-      chordproFile('First.cho', '{title: First Song}\n\n[C]One'),
+      chordproFile('First.cho', '{title: First Song}\n\n{comment: Verse}\n[C]One'),
       // No title in the chart: named after the file
-      chordproFile('Second Song.chordpro', '[D]Two'),
+      chordproFile('Second Song.chordpro', '{comment: Verse}\n[D]Two'),
       chordproFile('photo.png', 'not a song', 'image/png'),
     ])
 
@@ -518,11 +518,15 @@ test.describe('Song import', () => {
     await withWaitingSongs(page)
     await page.goto('/import-song')
     await page.getByText('Other ChordPro').click()
-    await page.getByLabel('Paste ChordPro').fill('{title: Pasted Song}\n{key: E}\n\n[E]Pasted')
+    // (its section's name typed as words, which is made a section)
+    await page
+      .getByLabel('Paste ChordPro')
+      .fill('{title: Pasted Song}\n{key: E}\n\nVerse 1\n[E]Pasted')
     await page.getByRole('button', { name: 'Add', exact: true }).click()
     await page.getByRole('link', { name: 'Pasted Song' }).click()
 
     await expect(page.getByRole('heading', { name: 'Does Pasted Song look right?' })).toBeVisible()
+    await expect(page.locator('song-section').getByText('Verse 1')).toBeVisible()
     await page.getByRole('button', { name: 'Save without checking' }).click()
     await expect(page.getByText('Pasted Song is in your library.')).toBeVisible()
     await page.locator('saved-songs select').selectOption('paste-test-setlist')

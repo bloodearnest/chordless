@@ -8,6 +8,7 @@ import type { ChordlessDB } from './db.ts'
 import { deriveFromLeadSheet } from './derived-chart.ts'
 import { sheetText } from './derived-rows.ts'
 import { readOfMelody } from './lead-sheet.ts'
+import { hasSections, stanzasOf, withSections } from './mark-sections.ts'
 import { ChordProParser } from './parser.ts'
 import { type ReadSong, readSong } from './read-import.ts'
 import type { Score } from './score.ts'
@@ -37,6 +38,8 @@ export interface ImportPreview {
   /** What was read, for saving it (`save-import.ts`) */
   read: ReadSong
   chart: PreviewVersion
+  /** The stanzas of a chart that names no section, for a person to name before it is saved: null for one that has sections */
+  unnamed: string[][] | null
   /** Null for a song with no lead sheet that can be sung from */
   sheet: PreviewSheet | null
   /** Whether the two say different things, so that both are listed and one has to be the default */
@@ -53,7 +56,8 @@ export async function previewImport(
   const score = musicxml === null ? null : readMusicXml(musicxml)
   const read = await readSong(
     {
-      chordproText: chordpro,
+      // (its sections marked before anything is read from it, so that what is shown, compared and saved is one text)
+      chordproText: withSections(chordpro, score),
       title: song.title,
       ccliNumber: song.ccli,
       // (a chart with CCLI's wording in it that is not SongSelect's is somebody's own arrangement: they said so. As a file it would be
@@ -69,7 +73,10 @@ export async function previewImport(
     parsed: parser.parse(text),
     form: await formDocument(text, null),
   }
-  if (!read.sheet) return { read, chart, sheet: null, differ: false, differing: [] }
+  // (a chart with nothing in it, which the Worker does not take now, has nothing to name)
+  const stanzas = hasSections(text) ? [] : stanzasOf(text)
+  const unnamed = stanzas.length ? stanzas : null
+  if (!read.sheet) return { read, chart, unnamed, sheet: null, differ: false, differing: [] }
 
   const xml = writeMusicXml(read.sheet)
   const derived = await deriveFromLeadSheet(read.sheet, xml, text)
@@ -85,6 +92,7 @@ export async function previewImport(
   return {
     read,
     chart,
+    unnamed,
     sheet: {
       text: made,
       parsed: parser.parse(made),
