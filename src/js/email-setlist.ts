@@ -17,7 +17,7 @@
  * - what is left of the body, beside the songs, is offered as the setlist's note (email-note.ts).
  */
 
-import { noteFromText } from './email-note.ts'
+import { isOfSong, noteFromText, noteOfLines } from './email-note.ts'
 
 /** A person named in an email */
 export interface EmailPerson {
@@ -454,17 +454,22 @@ function tidyNote(text: string): string {
 /**
  * The songs listed in a body: numbered ("1. None like Jehovah in Bb") or bulleted, as OnSong
  * writes them ("• Living Hope by Phil Wickham in Bb at 72 BPM in 4/4"). A line may go on over the
- * next ones while a bracket is open. `lines` is given the numbers of the lines each song is on.
+ * next ones while a bracket is open. What is written directly under a song, with no empty line between, is its note too
+ * (its structure, say); an empty line ends it, as what comes after one is a heading or the end of the email. `lines` is given the numbers of the lines each song is on.
  */
 export function parseSongList(body: string, lines?: Map<ListedSong, number[]>): ListedSong[] {
   const songs: ListedSong[] = []
   let open: ListedSong | null = null
+  const under = new Map<ListedSong, string[]>()
   for (const [number, line] of body.split(/\r?\n/).entries()) {
     const item = LIST_MARKER.exec(line)
     if (!item) {
       // A note that goes on to another line: only while its bracket is open
       if (open && line.trim() && bracketDepth(open.notes, open.notes.length) > 0) {
         open.notes = `${open.notes} ${line.trim()}`
+        lines?.get(open)?.push(number)
+      } else if (open && isOfSong(line)) {
+        under.set(open, [...(under.get(open) ?? []), line])
         lines?.get(open)?.push(number)
       } else {
         open = null
@@ -557,7 +562,16 @@ export function parseSongList(body: string, lines?: Map<ListedSong, number[]>): 
     lines?.set(song, [number])
     open = song
   }
-  for (const song of songs) song.notes = tidyNote(song.notes)
+  for (const song of songs) {
+    let said = under.get(song) ?? []
+    // ("And then I'm thinking:" is of the songs after it)
+    if (said.at(-1)?.trimEnd().endsWith(':')) {
+      lines?.get(song)?.splice(-said.length)
+      said = []
+    }
+    const below = noteOfLines(said).replace(/^\(([^()]*)\)$/, '$1')
+    song.notes = [tidyNote(song.notes), below].filter(Boolean).join('\n')
+  }
   return songs
 }
 
