@@ -20,11 +20,7 @@ async function storedOrder(page, setlistId = 'seeded-setlist') {
   return setlist.songs.map(entry => entry.songUuid)
 }
 
-/**
- * Seed the setlist, and open its first song from the overview with the right
- * arrow. (Loading a song's URL directly briefly reports the overview as
- * showing, so a key or click straight away goes to the overview: in the TODO.)
- */
+/** Seed the setlist, and open its first song from the overview with the right arrow */
 async function openFirstSong(page) {
   await page.goto(await seedSetlist(page))
   await expect(page.locator('#app-header')).toContainText(/Sun,? 11 Oct/)
@@ -58,6 +54,34 @@ test.describe('Moving through a setlist', () => {
     await page.keyboard.press('ArrowLeft')
     await expect(page).toHaveURL(/\/setlist\/[^/]+$/)
     await expect(header).toContainText(/Sun,? 11 Oct/)
+  })
+
+  test('a setlist opened or reloaded at a song says it is at that song, and at nothing else first', async ({
+    page,
+  }) => {
+    const setlist = await seedSetlist(page)
+    // (what the media player is told: `null` is the overview, with no song to play for)
+    await page.addInitScript(() => {
+      const told: (string | null)[] = []
+      Object.assign(window, { told })
+      window.addEventListener(
+        'setlist:song-change',
+        event =>
+          told.push((event as Event & { song: { title: string } | null }).song?.title ?? null),
+        true
+      )
+    })
+    const told = () => page.evaluate(() => (window as unknown as { told: string[] }).told)
+    for (const open of [() => page.goto(`${setlist}/song/1`), () => page.reload()]) {
+      await open()
+      await expect(page.locator('#song-1 song-section').first()).toBeInViewport()
+      // (the observer of which song is in view has had its say)
+      await page.waitForTimeout(500)
+      expect(await told()).toEqual([BRAVO])
+      await expect(page).toHaveURL(/\/song\/1$/)
+    }
+    await page.keyboard.press('ArrowRight')
+    await expect(page.locator('#app-header')).toContainText(CHARLIE)
   })
 
   test('the up and down arrows scroll the song', async ({ page }) => {
