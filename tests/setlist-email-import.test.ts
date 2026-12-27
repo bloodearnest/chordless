@@ -1208,6 +1208,14 @@ describe('setlist-email-import', () => {
       )
       await review(email({ songs: [makeImportedSong('Alpha Song', { ccli: '111', key: 'G' })] }))
       expect(text()).to.contain('nothing changes')
+      // (a note to add is a change)
+      await review(
+        email({
+          note: 'Practice at 9',
+          songs: [makeImportedSong('Alpha Song', { ccli: '111', key: 'G' })],
+        })
+      )
+      expect(text()).to.not.contain('nothing changes')
     })
 
     it('is changed, in the email’s order', async () => {

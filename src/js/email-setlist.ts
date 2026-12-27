@@ -796,10 +796,10 @@ export function importFromEmail(email: EmailText): ImportedSetlist {
   const items: { song: ListedSong; chart: ChartInfo | null; guessed?: boolean }[] = list
     .map((song, i) => ({ song, chart: matched[i] }))
     .filter(({ song, chart }) => song.numbered || song.key || chart)
-  // (bullets that are not songs are what the leader has to say)
+  // (bullets that are not songs are what the leader has to say; every song listed has its lines)
   const said = noteFromText(
     text,
-    new Set(items.flatMap(({ song }) => lines.get(song) ?? [])),
+    new Set(items.flatMap(({ song }) => lines.get(song) as number[])),
     leader.name
   )
   const note = said ? { note: said } : {}
