@@ -123,14 +123,23 @@ const scoreOf = (musicxml: string) => {
   if (!score) throw new Error('a stored lead sheet that cannot be read')
   return score
 }
-/** The song's lead sheet as its newest source PDF reads today, as MusicXML: null where it has none, or it cannot be read */
-async function readAgain(songId: string): Promise<string | null> {
-  const folder = join(backup, 'r2', 'library', library as string, 'song-pdfs', songId)
+/** The CCLI number a lead sheet says it is of */
+const numberIn = (notice: string[]) =>
+  notice.map(line => /^CCLI Song #\s*(\d+)/i.exec(line)?.[1]).find(Boolean)
+/**
+ * A lead sheet as its newest source PDF reads today, as MusicXML: null where it has none, or it cannot be read. A song's variants can be
+ * other arrangements, each with a PDF and a CCLI number of its own, and all in the song's folder: so it is the newest with this sheet's number
+ */
+async function readAgain(row: Row, stored: string): Promise<string | null> {
+  const folder = join(backup, 'r2', 'library', library as string, 'song-pdfs', row.song_id)
+  if (!existsSync(folder)) return null
+  const number = numberIn(scoreOf(stored).notice)
   // (the newest sorts first: `library-pdf.ts`)
-  const newest = existsSync(folder) && readdirSync(folder).sort()[0]
-  if (!newest) return null
-  const score = await readScorePdf(new Uint8Array(readFileSync(join(folder, newest))).buffer)
-  return score && writeMusicXml(score)
+  for (const file of readdirSync(folder).sort()) {
+    const score = await readScorePdf(new Uint8Array(readFileSync(join(folder, file))).buffer)
+    if (score && numberIn(score.notice) === number) return writeMusicXml(score)
+  }
+  return null
 }
 const sha256 = (text: string) => createHash('sha256').update(text).digest('hex')
 const sql = (value: string | number | null) =>
@@ -405,97 +414,100 @@ const differencesOf = (derived: Derived) =>
 const songIds = [...new Set(rows.map(row => row.song_id))]
 for (const songId of songIds) {
   const versions = rows.filter(row => row.song_id === songId)
-  const scored = versions.find(row => bundleOf(row).musicxml !== null)
-  const sheetRow = versions.find(row => row.import_source === LEAD_SHEET_SOURCE)
-  // (either may be the variant of the other: by the app's own rule)
-  const chart =
-    sheetRow &&
-    chartOf(
-      recordOf(sheetRow, sheetRow.import_source),
-      versions.map(row => recordOf(row, row.import_source))
-    )
-  const chartRow = sheetRow ? versions.find(row => row.song_uuid === chart?.uuid) : scored
   /** The rows the move writes, which have their forms with it */
   const written = new Set<string>()
-  if (sheetRow && !chartRow) report.noChart.push(sheetRow.title)
-  if (scored && chartRow && (sheetRow || !remake)) {
-    const before = bundleOf(scored).musicxml as string
-    const again = readPdfs ? await readAgain(songId) : null
-    if (again && again !== before) report.readAgain.push(chartRow.title)
-    if (readPdfs && !again) report.noPdf.push(chartRow.title)
-    const musicxml = again ?? before
-    const score = scoreOf(musicxml)
-    const chartText = bundleOf(chartRow).chordpro
-    const derived = await deriveFromLeadSheet(score, musicxml, chartText)
-    const official = isSongSelects(chartRow)
-    if (!official && !sheetRow)
-      report.notSongSelects.push(
-        `${chartRow.title}: ${derived.proposal === 'two-rows' ? `they differ (${differencesOf(derived)})` : 'they agree'}`
+  // (a song has a lead sheet for each arrangement of it, and each has its own chart)
+  const sheets = versions.filter(row => row.import_source === LEAD_SHEET_SOURCE)
+  for (const sheetRow of sheets.length ? sheets : [undefined]) {
+    const scored = sheetRow ?? versions.find(row => bundleOf(row).musicxml !== null)
+    // (either may be the variant of the other: by the app's own rule)
+    const chart =
+      sheetRow &&
+      chartOf(
+        recordOf(sheetRow, sheetRow.import_source),
+        versions.map(row => recordOf(row, row.import_source))
       )
-    else if (derived.proposal === 'two-rows' && !sheetRow)
-      report.differ.push(`${chartRow.title}: ${differencesOf(derived)}`)
-    else {
-      const songs = versions.map(row =>
-        recordOf(row, row === chartRow && official ? SONGSELECT : row.import_source)
-      )
-      // (a song with one row is as one whose lead sheet has just come: its row has the chart alone)
-      const local = memory(songs, new Map(sheetRow ? [[sheetRow.song_uuid, musicxml]] : []))
-      const melody = readOfMelody(score)
-      await attachLeadSheet(local.device, local.songs.get(chartRow.song_uuid) as SongRecord, {
-        musicxml,
-        derived,
-        range: melody && { low: melody.low, high: melody.high },
-      })
-      // (as a new import's is: the owner, 2026-12-23. A setlist that plays the chart goes on playing it)
-      if (sheetRow && chartRow.is_default === 1 && !remake) {
-        await setDefaultVariant(sheetRow.song_uuid, local.device)
-        report.defaults.push(sheetRow.title)
-      }
-      for (const [uuid, song] of [...local.songs].reverse()) {
-        const row = versions.find(each => each.song_uuid === uuid)
-        // (the song's other versions, a person's own: not of the pair)
-        if (row && row !== chartRow && row !== sheetRow) continue
-        // (made before the name was settled, and nobody has given it another)
-        if (row === sheetRow && song.variantLabel === 'SongSelect Lead Sheet')
-          song.variantLabel = UNNAMED
-        const bundle = local.bundle(song)
-        const kept = row?.form ? (JSON.parse(row.form) as FormDocument) : null
-        const form =
-          (await isCurrent(kept, bundle.chordpro, bundle.musicxml)) && kept
-            ? kept
-            : await formDocument(
-                bundle.chordpro,
-                bundle.musicxml
-                  ? { score: scoreOf(bundle.musicxml), musicxml: bundle.musicxml }
-                  : null,
-                { detection: song.detection as never, previous: kept }
-              )
-        if (!row) add(chartRow, song, bundle, form)
-        else {
-          written.add(uuid)
-          change(row, song, bundle, form)
-          if (bundle.chordpro !== bundleOf(row).chordpro)
-            moved.set(uuid, {
-              title: row.title,
-              was: {
-                sections: parse(bundleOf(row).chordpro).sections,
-                form: await formDocument(
-                  bundleOf(row).chordpro,
-                  { score: scoreOf(before), musicxml: before },
-                  {
-                    detection: derived.detection as never,
-                  }
-                ),
-              },
-              now: { sections: parse(bundle.chordpro).sections, form },
-            })
-        }
-      }
-      if (sheetRow)
-        report.remade.push(
-          `${sheetRow.title}: ${derived.proposal === 'two-rows' ? `they differ (${differencesOf(derived)})` : 'they agree'}`
+    const chartRow = sheetRow ? versions.find(row => row.song_uuid === chart?.uuid) : scored
+    if (sheetRow && !chartRow) report.noChart.push(sheetRow.title)
+    if (scored && chartRow && (sheetRow || !remake)) {
+      const before = bundleOf(scored).musicxml as string
+      const again = readPdfs ? await readAgain(scored, before) : null
+      if (again && again !== before) report.readAgain.push(chartRow.title)
+      if (readPdfs && !again) report.noPdf.push(chartRow.title)
+      const musicxml = again ?? before
+      const score = scoreOf(musicxml)
+      const chartText = bundleOf(chartRow).chordpro
+      const derived = await deriveFromLeadSheet(score, musicxml, chartText)
+      const official = isSongSelects(chartRow)
+      if (!official && !sheetRow)
+        report.notSongSelects.push(
+          `${chartRow.title}: ${derived.proposal === 'two-rows' ? `they differ (${differencesOf(derived)})` : 'they agree'}`
         )
-      else report.moved.push(chartRow.title)
+      else if (derived.proposal === 'two-rows' && !sheetRow)
+        report.differ.push(`${chartRow.title}: ${differencesOf(derived)}`)
+      else {
+        const songs = versions.map(row =>
+          recordOf(row, row === chartRow && official ? SONGSELECT : row.import_source)
+        )
+        // (a song with one row is as one whose lead sheet has just come: its row has the chart alone)
+        const local = memory(songs, new Map(sheetRow ? [[sheetRow.song_uuid, musicxml]] : []))
+        const melody = readOfMelody(score)
+        await attachLeadSheet(local.device, local.songs.get(chartRow.song_uuid) as SongRecord, {
+          musicxml,
+          derived,
+          range: melody && { low: melody.low, high: melody.high },
+        })
+        // (as a new import's is: the owner, 2026-12-23. A setlist that plays the chart goes on playing it)
+        if (sheetRow && chartRow.is_default === 1 && !remake) {
+          await setDefaultVariant(sheetRow.song_uuid, local.device)
+          report.defaults.push(sheetRow.title)
+        }
+        for (const [uuid, song] of [...local.songs].reverse()) {
+          const row = versions.find(each => each.song_uuid === uuid)
+          // (the song's other versions, a person's own: not of the pair)
+          if (row && row !== chartRow && row !== sheetRow) continue
+          // (made before the name was settled, and nobody has given it another)
+          if (row === sheetRow && song.variantLabel === 'SongSelect Lead Sheet')
+            song.variantLabel = UNNAMED
+          const bundle = local.bundle(song)
+          const kept = row?.form ? (JSON.parse(row.form) as FormDocument) : null
+          const form =
+            (await isCurrent(kept, bundle.chordpro, bundle.musicxml)) && kept
+              ? kept
+              : await formDocument(
+                  bundle.chordpro,
+                  bundle.musicxml
+                    ? { score: scoreOf(bundle.musicxml), musicxml: bundle.musicxml }
+                    : null,
+                  { detection: song.detection as never, previous: kept }
+                )
+          if (!row) add(chartRow, song, bundle, form)
+          else {
+            written.add(uuid)
+            change(row, song, bundle, form)
+            if (bundle.chordpro !== bundleOf(row).chordpro)
+              moved.set(uuid, {
+                title: row.title,
+                was: {
+                  sections: parse(bundleOf(row).chordpro).sections,
+                  form: await formDocument(
+                    bundleOf(row).chordpro,
+                    { score: scoreOf(before), musicxml: before },
+                    {
+                      detection: derived.detection as never,
+                    }
+                  ),
+                },
+                now: { sections: parse(bundle.chordpro).sections, form },
+              })
+          }
+        }
+        if (sheetRow)
+          report.remade.push(
+            `${sheetRow.title}: ${derived.proposal === 'two-rows' ? `they differ (${differencesOf(derived)})` : 'they agree'}`
+          )
+        else report.moved.push(chartRow.title)
+      }
     }
   }
   for (const row of versions) {
@@ -653,13 +665,20 @@ if (once !== everything()) problems.push('running it a second time changes somet
 const after = db
   .prepare('SELECT * FROM library_songs WHERE library_id = ? AND deleted_at IS NULL')
   .all(library) as unknown as Row[]
+const everyRow = new Set(
+  db
+    .prepare('SELECT song_uuid FROM library_songs WHERE library_id = ?')
+    .all(library)
+    .map(row => row.song_uuid)
+)
 for (const songId of songIds) {
   const versions = after.filter(row => row.song_id === songId)
   const title = versions[0]?.title
   if (versions.filter(row => row.is_default === 1).length !== 1)
     problems.push(`${title}: not one default`)
+  // (what it is a variant of can have been deleted since: it is there still, to be restored)
   for (const row of versions)
-    if (row.variant_of && !after.some(each => each.song_uuid === row.variant_of))
+    if (row.variant_of && !everyRow.has(row.variant_of))
       problems.push(`${title}: a version of a song that is not there`)
 }
 for (const row of after) {

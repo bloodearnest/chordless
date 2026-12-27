@@ -197,7 +197,7 @@ all name it, and the SongSelect chart got a new row. The library's history has t
 The script is still of use when the generator or the reading of a PDF improves. Each is a dry run unless told `--apply`:
 
 - **`--remake`** makes every lead sheet version again, in place, with its form. An order a person edited is kept.
-- **`--remake --read-pdfs`** first reads each lead sheet again from the song's newest PDF, in the backup's copy of the bucket. A song with no PDF, or one that cannot be read, is listed and left. Hidden sections are followed from the old reading to the new.
+- **`--remake --read-pdfs`** first reads each lead sheet again from its newest PDF, in the backup's copy of the bucket: the newest **with its CCLI number**, as a song's variants can be other arrangements, whose PDFs are in the same folder. A song with no PDF, or one that cannot be read, is listed and left. Hidden sections are followed from the old reading to the new.
 
 ## Slices
 
