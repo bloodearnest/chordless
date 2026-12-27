@@ -271,7 +271,7 @@ export class SongSection extends LitElement {
         min-height: 0;
       }
 
-      /* (not padding: opening and closing a part animates its content's height, which padding would stop short of 0) */
+      /* (not padding: opening and closing a part takes its content's height to 0, which padding would stop short of) */
       :host(:not([edit-mode])) .song-section-wrapper details.song-section .section-content::after {
         content: '';
         flex: none;
@@ -371,6 +371,12 @@ export class SongSection extends LitElement {
 
     .song-section-wrapper.section-collapsed .section-collapse-toggle .collapse-icon {
       transform: rotate(-90deg);
+    }
+
+    /* One row, as tall as the content: opening and closing a section moves it between 0fr and 1fr (section-controller.ts) */
+    .song-section-wrapper .section-body {
+      display: grid;
+      grid-template: 1fr / minmax(0, 1fr);
     }
 
     .song-section-wrapper .section-content {
@@ -993,7 +999,9 @@ export class SongSection extends LitElement {
             ${this._renderControls()}
           </div>
         </summary>
-        <div class="section-content">${this._renderContent()}</div>
+        <div class="section-body">
+          <div class="section-content">${this._renderContent()}</div>
+        </div>
       </details>
     `
   }
