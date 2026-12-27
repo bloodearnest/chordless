@@ -49,3 +49,58 @@ test('a song that is swiped to has the bars of its lead sheet, as one that is op
     await expect(bars(song)).toHaveCount(2)
   }
 })
+
+test('a section of bars opens smoothly to its full height, with no jump at the end', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const bars = Array.from({ length: 16 }, (_, at) =>
+    measure(at + 1, ['C4:4'], {
+      ...(at === 0 ? { section: 'INTRO' } : {}),
+      chords: [
+        [0, 'C'],
+        [2, 'F'],
+      ],
+    })
+  )
+  const url = await seedSetlist(page)
+  await page.evaluate(
+    async sheet => {
+      const { openDefaultSpace } = await import('/js/all-spaces.ts')
+      const { scoreRecord } = await import('/js/score-record.ts')
+      const db = await openDefaultSpace()
+      for (const song of await db.getAllSongs()) {
+        const chart = await db.getChordPro(song.chordproFileId)
+        if (!chart) continue
+        const content = `{title: ${song.title}}\n{key: C}\n\n{comment: INTRO}\n{x_chordless_part: 1/1}\n${'[C] [F] '.repeat(16)}\n`
+        await db.saveChordPro({ ...chart, content })
+        await db.saveScore(scoreRecord(song.uuid, sheet, 'C'))
+      }
+    },
+    writeMusicXml(melodyOf('Song', bars))
+  )
+  await openApp(page, `${url}/song/0`)
+  const intro = page.locator('#song-0 song-section[data-label="INTRO"]')
+  await expect(intro.locator('.bar')).toHaveCount(16)
+  const summary = intro.locator('summary')
+  await summary.click()
+  await expect(intro.locator('details')).not.toHaveAttribute('open', '')
+
+  const heights = await intro.evaluate(async section => {
+    const root = section.shadowRoot as ShadowRoot
+    const details = root.querySelector('details') as HTMLElement
+    const seen: number[] = []
+    ;(root.querySelector('summary') as HTMLElement).click()
+    const start = performance.now()
+    while (performance.now() - start < 700) {
+      await new Promise(requestAnimationFrame)
+      seen.push(details.getBoundingClientRect().height)
+    }
+    return seen
+  })
+  const full = heights.at(-1) as number
+  expect(full).toBeGreaterThan(150)
+  // (it slows to a stop: the last step to the full height is a small one)
+  const last = heights.filter(height => height < full - 0.5).at(-1) as number
+  expect(full - last).toBeLessThan(full * 0.1)
+})

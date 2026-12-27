@@ -357,82 +357,42 @@ export class SectionController {
       }
     }
     const content = details.querySelector<HTMLElement>('.section-content')
+    const body = content?.parentElement
     const wrapper = details.closest<HTMLElement>('.song-section-wrapper') || details
-    if (!content) return
+    if (!content || !body) return
 
     const editing = isEditMode()
+    // The row the content is in goes between none and all of its height, whatever that is on each frame: a grid of
+    // bars is laid out over the first few, and going to a height measured before them ended in a jump
+    const slide = async (from: string, to: string) => {
+      content.style.overflow = 'hidden'
+      await body.animate([{ gridTemplateRows: from }, { gridTemplateRows: to }], {
+        duration: 350,
+        easing: 'cubic-bezier(0.4, 0, 0.2, 1)',
+      }).finished
+      content.style.overflow = ''
+    }
 
-    // Determine if we're opening or closing based on current state
-    const isCurrentlyCollapsed = state.isCollapsed
-    const isOpening = isCurrentlyCollapsed
-
-    if (isOpening) {
+    if (state.isCollapsed) {
       // Opening: update state first
       state.isCollapsed = false
       state.hideMode = this.#openMode(this.find(songIndex, sectionIndex))
       this.host.saveState()
       follow()
-
-      // Update wrapper classes
       wrapper.classList.remove('section-collapsed')
-
       // In normal mode, open details; in edit mode it's always open
-      if (!editing) {
-        details.open = true
-      }
-
-      // Get the natural height
-      const startHeight = 0
-      const endHeight = content.scrollHeight
-
-      // Animate from 0 to full height
-      content.style.height = `${startHeight}px`
-      content.style.overflow = 'hidden'
-
-      requestAnimationFrame(() => {
-        content.style.transition = 'height 0.35s cubic-bezier(0.4, 0, 0.2, 1)'
-        content.style.height = `${endHeight}px`
-
-        // Clean up after animation
-        setTimeout(() => {
-          content.style.height = ''
-          content.style.overflow = ''
-          content.style.transition = ''
-        }, 350)
-      })
+      if (!editing) details.open = true
+      await slide('0fr', '1fr')
     } else {
       // Closing: animate first, then update state
-      const startHeight = content.scrollHeight
-      const endHeight = 0
-
-      // Set explicit height
-      content.style.height = `${startHeight}px`
-      content.style.overflow = 'hidden'
-
-      requestAnimationFrame(() => {
-        content.style.transition = 'height 0.35s cubic-bezier(0.4, 0, 0.2, 1)'
-        content.style.height = `${endHeight}px`
-
-        // After animation completes, update state
-        setTimeout(async () => {
-          state.isCollapsed = true
-          state.hideMode = 'collapse'
-          this.host.saveState()
-          follow()
-
-          // Update wrapper classes (adds section-collapsed)
-          wrapper.classList.add('section-collapsed')
-
-          // In normal mode, close details; in edit mode keep it open
-          if (!editing) {
-            details.open = false
-          }
-
-          content.style.height = ''
-          content.style.overflow = ''
-          content.style.transition = ''
-        }, 350)
-      })
+      await slide('1fr', '0fr')
+      state.isCollapsed = true
+      state.hideMode = 'collapse'
+      this.host.saveState()
+      follow()
+      wrapper.classList.add('section-collapsed')
+      // In normal mode, close details; in edit mode keep it open
+      if (!editing) details.open = false
     }
   }
 

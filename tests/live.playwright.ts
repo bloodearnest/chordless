@@ -109,6 +109,31 @@ test.describe('Sections', () => {
     await expect(details).toHaveAttribute('open', '')
   })
 
+  for (const [device, size] of Object.entries({
+    phone: { width: 390, height: 844 },
+    tablet: { width: 1024, height: 1366 },
+  })) {
+    test(`collapsed sections are a list of headings, not mostly gaps, on a ${device}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(size)
+      await openFirstSong(page)
+      const summaries = page.locator('#song-0 song-section summary.section-label')
+      for (const summary of await summaries.all()) {
+        await summary.click()
+        await expect(summary.locator('..')).not.toHaveAttribute('open', '')
+      }
+      // From one heading to the next, in heights of its own text: 2.06 on a phone when the row was sized in rem
+      const spacing = await summaries.evaluateAll(([first, second]) => {
+        const title = first.querySelector('.section-title') as HTMLElement
+        const apart = second.getBoundingClientRect().top - first.getBoundingClientRect().top
+        return apart / Number.parseFloat(getComputedStyle(title).fontSize)
+      })
+      expect(spacing).toBeLessThan(1.6)
+      expect(spacing).toBeGreaterThan(1.2)
+    })
+  }
+
   test('showing a section as none or lyrics only applies in the setlist, and after a reload', {
     tag: '@logic',
   }, async ({ page }) => {
