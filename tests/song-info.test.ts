@@ -14,7 +14,9 @@ const song = (over: Record<string, unknown> = {}) =>
   ({ title: 'Amazing Grace', metadata: {}, ...over }) as unknown as Song
 
 describe('song-info', () => {
-  async function show(set: Partial<Pick<SongInfo, 'song' | 'appearances' | 'loading' | 'melody'>>) {
+  async function show(
+    set: Partial<Pick<SongInfo, 'song' | 'appearances' | 'songPlays' | 'loading' | 'melody'>>
+  ) {
     const info = await fixture<SongInfo>(html`<song-info></song-info>`)
     Object.assign(info, set)
     await info.updateComplete
@@ -346,12 +348,31 @@ describe('song-info', () => {
       setlistName: '',
     }))
     const info = await show({ song: song({ metadata: { key: 'G' } }), appearances })
-    expect(text(info)).to.contain('Times Played (Total) 8')
+    expect(text(info)).to.contain('Times Played 8')
     const items = info.shadowRoot?.querySelectorAll('.modal-appearance-item') as NodeListOf<Element>
     expect(items).to.have.length(3)
     // The newest has no leader; the one before was played in no key, so the song's own is shown
     expect(items[0].querySelector('.appearance-meta')?.textContent).to.equal('Key: A')
     expect(items[1].querySelector('.appearance-meta')?.textContent).to.equal('Ann • Key: G')
+  })
+
+  it('says how often the song was played in any variant, and that this one never was', async () => {
+    const play = {
+      setlistId: 's',
+      date: '2026-01-01',
+      playedInKey: 'A',
+      leader: '',
+      setlistName: '',
+    }
+    const all = (info: SongInfo) => info.shadowRoot?.querySelector('.all-plays')
+    const only = await show({ song: song(), appearances: [play], songPlays: 1 })
+    expect(all(only)).to.equal(null)
+    const some = text(await show({ song: song(), appearances: [play], songPlays: 9 }))
+    expect(some).to.contain('Times Played 1 The song, in any variant: 9 times')
+    expect(some).to.not.contain("hasn't been played")
+    const never = text(await show({ song: song(), appearances: [], songPlays: 1 }))
+    expect(never).to.contain('Times Played 0 The song, in any variant: once')
+    expect(never).to.contain("Recent Plays This variant hasn't been played yet.")
   })
 
   it('shows a play with nothing to say of leader or key without a meta line', async () => {

@@ -63,6 +63,7 @@ The library and Add Song list **songs, not versions**: one card a song.
 - **A song that lists several** says how many on its card. Choosing it shows them, **the default first (and marked), then the most
   recently used**, those never used last. Each says what it offers, who added it and when, and when it was last used.
 - A version found by its own name, or by words only it has, is marked in that step, and the card says what was found.
+- A song's details say when **the version shown** was played, and how many times, with how often the song was in any version (`usageOfShown`). A chart that is not listed, as its lead sheet says the same, counts as its lead sheet.
 - A song was last played when any of its versions was. A version was last used in the newest setlist up to today that plays
   it; one that is only in setlists to come says when it is to be used, and one in none that it is not used yet.
 - **Who added a version, and when,** is the first entry of its history in the library (`docs/LIBRARY_HISTORY.md`), which the Worker gives at
