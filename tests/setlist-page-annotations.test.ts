@@ -436,7 +436,7 @@ describe('the setlist page: annotations', () => {
     await rig.page.moveSong(0, 1)
     await drawAll()
     // (as when edit mode ends: each display is given its song's annotations again)
-    rig.page.annotations.refreshAll()
+    await rig.page.sections.applyAll()
     await Promise.all([display(0).updateComplete, display(1).updateComplete])
     expect(shown(0)).to.deep.equal([])
     expect(shown(1).map(annotation => annotation.text)).to.have.members(['team', 'mine'])

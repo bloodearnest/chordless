@@ -1,19 +1,17 @@
 /**
  * How each part of each song of a setlist is shown (hidden, collapsed, chords only...): the
  * user's own choices in this setlist, then their defaults. A section
- * the leader's structure does not sing is hidden, until the person shows it. Gives each
- * <song-display> the states of its sections, hears what is pressed in them, and keeps what is changed (through
- * the page, which saves it with the setlist's capos: see local-state.ts).
+ * the leader's structure does not sing is hidden, until the person shows it. Says the
+ * states of a song's sections, hears what is pressed in them, and keeps what is changed (through the page, which shows the song so, and
+ which saves it with the setlist's capos: see local-state.ts).
  */
 
-import type { SongDisplay } from '../../components/song-display.ts'
 import { SectionActionEvent } from '../../components/song-section.ts'
 import type { ChartSection, SectionState } from '../data-types.ts'
 import { openModeOf } from '../section-content.ts'
 import { afterAction, SHOWN, type SongShown } from '../section-rules.ts'
 import { showSongAs, songShownAs } from '../song-shown.ts'
 import { sungOrderOf } from '../sung-order.ts'
-import { isEditMode } from './edit-mode-ui.ts'
 import type { SectionStates } from './local-state.ts'
 import type { RuntimeSong } from './runtime-songs.ts'
 import { startsAs } from './section-defaults.ts'
@@ -22,6 +20,8 @@ import { startsAs } from './section-defaults.ts'
 export interface SectionHost {
   readonly root: HTMLElement
   readonly songs: RuntimeSong[]
+  /** Have a song shown as everything is for it now, if it is drawn: resolves once it is */
+  refreshSong(index: number): Promise<void>
   /** Keep the section states (and the capos) on this device */
   saveState(): void
 }
@@ -70,7 +70,7 @@ export class SectionController {
     }
   }
 
-  /** How each section of a song is shown, for its <song-display> */
+  /** How each section of a song is shown, for its <song-content> */
   statesOf(songIndex: number): SectionState[] {
     return this.#sectionsOf(songIndex).map((_, index) => this.resolve(songIndex, index))
   }
@@ -82,18 +82,9 @@ export class SectionController {
 
   // ==================== Showing them ====================
 
-  /** Have a song shown as its states say, and in edit mode or not, if it is drawn: resolves once it is */
-  async show(songIndex: number): Promise<void> {
-    const display = this.host.root.querySelector<SongDisplay>(`#song-${songIndex} song-display`)
-    if (!display) return
-    display.sectionStates = this.statesOf(songIndex)
-    display.editMode = isEditMode()
-    await display.updateComplete
-  }
-
-  /** The same, of every song that is drawn */
+  /** Have every song that is drawn shown as its states say, and in edit mode or not: resolves once they are */
   async applyAll(): Promise<void> {
-    await Promise.all(this.host.songs.map((_, index) => this.show(index)))
+    await Promise.all(this.host.songs.map((_, index) => this.host.refreshSong(index)))
   }
 
   // ==================== Changing them ====================
@@ -105,7 +96,7 @@ export class SectionController {
     for (const [index, state] of after.entries())
       if (state !== before[index]) this.#keep(songIndex, index, state)
     this.host.saveState()
-    await this.show(songIndex)
+    await this.host.refreshSong(songIndex)
   }
 
   /** One of a section's controls was used: what it does is the same in the library (section-rules.ts); here it is kept */
@@ -119,7 +110,7 @@ export class SectionController {
       afterAction(this.choiceFor(songIndex, sectionIndex), action, facts)
     )
     this.host.saveState()
-    await this.show(songIndex)
+    await this.host.refreshSong(songIndex)
   }
 
   #keep(songIndex: number, sectionIndex: number, state: SectionState) {

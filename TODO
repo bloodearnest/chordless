@@ -77,16 +77,9 @@ ui (Lit components: CLAUDE.md, "UI is Lit components"; each hand-built place is 
   app-header's parts: make them app-header properties), the missing-song note in _drawSong, the
   #overview and #song-N wrappers of renderFullSetlist (render them from setlist-view's template), then
   the section and edit-mode state. Plan it first: this is the live page, keep swipe/scroll behaviour
-- a song's content (song-display, and the score-view of its lead sheet beside it) is put together by hand in
-  the setlist: a .song-content div, score-shown.ts (lyrics or sheet switched with style.display and hidden),
-  structure-viewer. The library has it as one <song-content>
-  component (chart, key, sheet, section states and edit mode in; section changes out as events), used
-  by both pages in the end: the first step of moving the setlist page
-  Decided 2026-12-27: a song is viewed the same way in both, and edit mode differs a little: in the library nothing is saved
-  (docs/PERSONAL_LAYER.md, "Looking through the library"), so the component says what changed and the page decides what becomes of it.
-  The plan (2026-12-27), a pull request each: (1) one set of rules for a section's controls (section-rules.ts: done); (2) the states of
-  the sections given to song-display, and what is pressed sent as events, so that neither page reaches into it (done); (3) <song-content> in the library (done); (4) in
-  the setlist, tried on a real iPad before it is merged, with the speed test before and after 2 and 4; (5) "Add to setlist" ("library", below).
+- a song is one component in a setlist and in the library, <song-content>: a page gives it everything, and hears what is pressed in it
+  (docs/PERSONAL_LAYER.md, "Looking through the library"; docs/LAZY_SONGS.md, "One way to draw a song"). What is left of the plan of
+  2026-12-27 is its last step, "Add to setlist" ("library", below)
 - the grit rule cannot see a component's parts being changed from outside (querySelector then hidden,
   textContent, classList): consider a second rule for that once the setlist page is moved
 - the installed Android app has a navy strip behind the system's bar at the bottom: Chrome paints it in the

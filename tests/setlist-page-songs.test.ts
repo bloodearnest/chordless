@@ -337,7 +337,7 @@ describe('the setlist page: sections, key, tempo and capo', () => {
       await rig.open()
       act(0, 9, 'show-lyrics')
       $('.song-container')?.dispatchEvent(new SectionActionEvent(0, 9, 'collapse'))
-      await rig.page.sections.show(9)
+      await rig.page.refreshSong(9)
       $('.song-container')?.dispatchEvent(new CustomEvent(SectionActionEvent.type, { detail: {} }))
     })
 
@@ -608,8 +608,6 @@ describe('the setlist page: sections, key, tempo and capo', () => {
       rig.page.showSong(0, true)
       rig.page.songs[0] = undefined as never
       await rig.page.handleCapoChange(3)
-      rig.page._updateSongDisplayCapo(-1, 2)
-      rig.page._updateSongDisplayCapo(7, 2)
     })
 
     it('is hidden when it is off, and the selector is set up once when it is on', async () => {

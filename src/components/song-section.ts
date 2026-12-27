@@ -757,12 +757,12 @@ export class SongSection extends LitElement {
   set lines(value: ChartLine[] | undefined) {
     const oldValue = this._lines
     this._lines = value
-    if (value && value.length > 0) {
-      this._contentBlocks = this._buildContentBlocks(value)
-      const { chords, words } = chordsAndWords(value)
-      this._hasAnyChords = chords
-      this._hasAnyLyrics = words
-    }
+    // (none too: a section is given another text when its song is, and keeps nothing of the one before)
+    const lines = value ?? []
+    this._contentBlocks = this._buildContentBlocks(lines)
+    const { chords, words } = chordsAndWords(lines)
+    this._hasAnyChords = chords
+    this._hasAnyLyrics = words
     this.requestUpdate('lines', oldValue)
   }
 

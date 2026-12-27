@@ -80,7 +80,7 @@ export function autohideHeader({ header, root, songShown, signal }: HeaderAutohi
     // (never further away than the page is scrolled: at its top the header is all there)
     const limit = Math.min(top, height())
     place(Math.min(offset + top - last, limit))
-    const viewer = target.querySelector<StructureViewer>(':scope > structure-viewer')
+    const viewer = target.querySelector<StructureViewer>('structure-viewer')
     if (!viewer) return
     slide(viewer)
     structures.add(viewer)

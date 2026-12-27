@@ -54,7 +54,7 @@ export function fakeSetlistPage(songs: number, { missing = [] as number[], late 
     const section = place(`song-${index}`)
     if (missing.includes(index)) continue
     const content = document.createElement('div')
-    content.className = 'song-content'
+    content.className = 'song-place'
     section.append(content)
   }
   root.append(row)
@@ -68,7 +68,7 @@ export function fakeSetlistPage(songs: number, { missing = [] as number[], late 
         const section = root.querySelector<HTMLElement>(index < 0 ? '#overview' : `#song-${index}`)
         if (!section) return
         const draw = () => {
-          const content = section.querySelector('.song-content')
+          const content = section.querySelector('.song-place')
           if (content && !content.querySelector('song-display')) {
             const display = document.createElement('song-display')
             display.parsed = chart(`Song ${index + 1}`)

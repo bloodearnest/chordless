@@ -277,7 +277,6 @@ describe('the setlist page: corners', () => {
     await rig.open()
     rig.page.showSong(0, true)
     rig.page.header.showCapo(2)
-    rig.page._updateSongDisplayCapo(0, 3)
     setCapoPreference(true)
     rig.page._capoEnabled = true
     rig.page.songs[0].currentCapo = undefined as never

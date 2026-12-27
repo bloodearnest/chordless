@@ -92,7 +92,7 @@ its own (`<score-view>`), and the setlist's name and the song's place are at the
 The annotations a person has on a song (docs/ANNOTATIONS.md: the setlist's for everyone, and their own) are printed with the chart: the
 page gives `PrintSong.annotations` (`AnnotationsController.chartAnnotations`), which the Worker is sent too, and in "Black and white" they
 are black like everything else. Edit mode is `<body>`'s, so a page printed while editing would print the editor's controls ("+ Annotation on
-the whole song"): `<song-display>` has `editable`, which `<setlist-print>` turns off, so the paper has none whatever the page was doing.
+the whole song"): `<song-display>` has none until it is given `editMode`, which `<setlist-print>` never gives it, so the paper has none whatever the page was doing.
 `tests/setlist-print.test.ts` and `tests/setlist-print.playwright.ts` cover both.
 
 ## Every page says which song it is

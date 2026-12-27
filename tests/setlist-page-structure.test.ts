@@ -4,6 +4,7 @@
  */
 import { expect } from '@open-wc/testing'
 import type { SongBar } from '../src/components/song-bar.ts'
+import type { SongContent } from '../src/components/song-content.ts'
 import type { SongDisplay } from '../src/components/song-display.ts'
 import type { SongSection } from '../src/components/song-section.ts'
 import type { StructureViewer } from '../src/components/structure-viewer.ts'
@@ -66,6 +67,7 @@ describe('the setlist page: the order a song is sung in', () => {
       .map(each => each.label)
   const WRITTEN = ['Intro', 'Verse 1', 'Chorus']
   const viewer = () => rig.$<StructureViewer>('#song-0 structure-viewer')
+  const listed = () => viewer() !== null
   const codes = () => viewer()?.entries.map(codeWithTimes).join(' ')
   const places = () => viewer()?.entries.map(each => each.index)
 
@@ -168,10 +170,11 @@ describe('the setlist page: the order a song is sung in', () => {
     expect(codes()).to.equal('C')
     await change()
     expect(codes()).to.equal('Intro V1 C')
-    // (one viewer, the same one, before the song; and the song is not drawn again)
-    expect(rig.$$('#song-0 structure-viewer')).to.deep.equal([first])
-    expect(rig.$('#song-0')?.firstElementChild).to.equal(first)
-    expect(rig.$('#song-0 song-display')).to.equal(display)
+    // (one viewer, the same one, before the song; and the song is not made again)
+    expect(rig.$$('#song-0 structure-viewer')).to.have.length(1)
+    expect(viewer() === first).to.equal(true)
+    expect(viewer()?.nextElementSibling === display).to.equal(true)
+    expect(rig.$('#song-0 song-display') === display).to.equal(true)
   })
 
   it('stays when the song’s key changes', async () => {
@@ -187,27 +190,32 @@ describe('the setlist page: the order a song is sung in', () => {
     await open('VERSE 1', 'CHORUS')
     const printed = async () =>
       (await buildPrintSongs(rig.page._printHost(), 'everything', {}))[0]?.structure
+    const drawn = () => must(rig.$<SongContent>('#song-0 song-content')).updateComplete
     expect(await printed()).to.equal('V1 C')
     setStructureViewer(false)
-    expect(viewer()).to.equal(null)
+    await drawn()
+    expect(listed()).to.equal(false)
     expect(await printed()).to.equal('')
     setStructureViewer(true)
+    await drawn()
     expect(codes()).to.equal('V1 C')
   })
 
-  it('waits for a song that is not drawn yet', async () => {
+  it('is as it was last turned, on or off, for a song that is drawn since', async () => {
     await open()
-    must(rig.$('#song-0 song-display')).remove()
+    rig.page._undrawSong(0)
     setStructureViewer(false)
-    // (left as it was: it is put right when the song is drawn)
-    expect(viewer()).to.not.equal(null)
     await rig.page._drawSong(0)
-    expect(viewer()).to.equal(null)
+    expect(listed()).to.equal(false)
+    rig.page._undrawSong(0)
+    setStructureViewer(true)
+    await rig.page._drawSong(0)
+    expect(codes()).to.equal('Intro V1 C')
   })
 
   it('is not there for a song with no structure but the one suggested from its chart', async () => {
     await rig.open(1)
-    expect(viewer()).to.equal(null)
+    expect(listed()).to.equal(false)
   })
 
   it('scrolls the song to the section tapped, or to the next one shown where that is hidden', async () => {
@@ -248,8 +256,8 @@ describe('the setlist page: the order a song is sung in', () => {
     it('has no list over the sheet, which says the order itself, and has it again over the chart', async () => {
       await open()
       await rig.page.setMelodyMode(0, true)
-      expect(sheet()).to.not.equal(null)
-      expect(viewer()).to.equal(null)
+      expect(sheet() === null).to.equal(false)
+      expect(listed()).to.equal(false)
       expect(await printed()).to.deep.equal([true, true, ''])
       await rig.page.setMelodyMode(0, false)
       expect(codes()).to.equal('Intro V1 C')
@@ -268,7 +276,7 @@ describe('the setlist page: the order a song is sung in', () => {
       expect(sheet()).to.not.equal(null)
       expect(codes()).to.equal('V1')
       await change()
-      expect(viewer()).to.equal(null)
+      expect(listed()).to.equal(false)
     })
   })
 })

@@ -974,6 +974,7 @@ describe('the setlist page', () => {
         // (the same again changes nothing; none follows the setlist's again)
         page.handlePitchChange('f')
         page.handlePitchChange(null)
+        await settle()
         expect(pitchOfDisplay(1)).to.equal('bb')
         expect('pitches' in stored()).to.equal(false)
       })

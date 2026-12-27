@@ -74,9 +74,7 @@ test.describe('The header on a phone', () => {
     // (the song's offset follows the header's height after a layout pass, which a busy machine
     // can be late with: wait for it, not for a fixed time)
     await expect
-      .poll(
-        async () => (await box('#song-0 .song-content')).top - (await box('#app-header')).bottom
-      )
+      .poll(async () => (await box('#song-0 .song-place')).top - (await box('#app-header')).bottom)
       .toBeGreaterThanOrEqual(-1)
     // Scrolled until the header is away, the text is at the top of the screen
     await scrollTo(page, 150)

@@ -29,8 +29,13 @@ describe('song-section content', () => {
     })
 
     it('shows no content for no lines', async () => {
-      const el = await show([])
-      expect(el.shadowRoot?.querySelector('.chord-line')).to.equal(null)
+      // (nor any of the lines it had before)
+      const el = await show([sung('G', 'Words')])
+      expect(el.shadowRoot?.querySelectorAll('.chord-line')).to.have.length(1)
+      el.lines = []
+      await el.updateComplete
+      expect(el.shadowRoot?.querySelectorAll('.chord-line')).to.have.length(0)
+      expect([el._hasAnyChords, el._hasAnyLyrics]).to.deep.equal([false, false])
       el.lines = undefined
       await el.updateComplete
       expect(el.lines).to.equal(undefined)

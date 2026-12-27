@@ -120,7 +120,7 @@ async function arrived(
     const row = section?.parentElement
     if (!section || !row || Math.abs(row.scrollLeft - section.offsetLeft) > ARRIVED_PX) return null
     // (a song with a chart is there once the chart is: it is drawn as it comes near)
-    const content = section.querySelector('.song-content')
+    const content = section.querySelector('.song-place')
     if (content && !content.querySelector('song-display')) return null
     return section
   }, timeoutMs)

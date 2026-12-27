@@ -5,7 +5,6 @@
  */
 import '../../components/annotation-editor.ts'
 import type { AnnotationEditor } from '../../components/annotation-editor.ts'
-import type { SongDisplay } from '../../components/song-display.ts'
 import { AnnotationRequestEvent } from '../../components/song-section.ts'
 import { sectionAnchor, snapOffset, textAnchor } from '../annotations/anchor.ts'
 import { healSources } from '../annotations/heal.ts'
@@ -40,6 +39,8 @@ export interface AnnotationsHost {
   canShare(): Promise<boolean>
   /** Whether the user may change the setlist for everyone, its shared annotations too */
   readonly _mayControl: boolean
+  /** Have a song shown as everything is for it now, if it is drawn */
+  refreshSong(index: number): Promise<void>
   /** The annotations drawn have changed: the bar under the header says whether the song has one */
   annotationsShown(): void
 }
@@ -143,16 +144,8 @@ export class AnnotationsController {
     return Boolean(sources && hasSongAnnotation(sources, this.#host._mayControl))
   }
 
-  /** Give every song's display its annotations again (after editing starts or ends) */
-  refreshAll(): void {
-    this.#host.songs.forEach((_, index) => {
-      this.#refresh(index)
-    })
-  }
-
   #refresh(index: number) {
-    const display = this.#host.root.querySelector<SongDisplay>(`#song-${index} song-display`)
-    if (display) display.annotations = this.chartAnnotations(index)
+    void this.#host.refreshSong(index)
     this.#host.annotationsShown()
   }
 

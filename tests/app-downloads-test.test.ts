@@ -13,7 +13,7 @@ import {
   pickDownloads,
 } from '../src/js/downloads-test.ts'
 import { must } from './must.ts'
-import { waitUntil } from './test-helpers.ts'
+import { nothingFor, waitUntil } from './test-helpers.ts'
 
 const { describe, it, beforeEach, afterEach } = window
 
@@ -125,6 +125,27 @@ describe('the Downloads test', () => {
 
     $('clear').click()
     await waitUntil(() => report() === '', 'it is empty')
+    expect(await getKept()).to.equal(undefined)
+  })
+
+  it('is empty when it is started again in the middle of a look, whatever that finds', async () => {
+    await keep({ folder: folder as unknown as Folder, names: [], seen: [], since: null })
+    let found = (_: string) => {}
+    let asked = false
+    replace(FileSystemHandle.prototype, 'queryPermission', () => {
+      asked = true
+      return new Promise<string>(resolve => {
+        found = resolve
+      })
+    })
+    await open()
+    await waitUntil(() => asked, 'the look to have begun')
+    $('clear').click()
+    await nothingFor()
+    found('granted')
+    await waitUntil(() => report() === '', 'it is empty')
+    await nothingFor()
+    expect(report()).to.equal('')
     expect(await getKept()).to.equal(undefined)
   })
 
