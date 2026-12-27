@@ -112,10 +112,20 @@ The `.eml` needs a `Message-ID` header, and, to be held, a first header
 `Authentication-Results: mx.cloudflare.net; dmarc=pass` (which local `wrangler dev` does not add) and a
 `From:` with an address signed in to the local app. The reply is written under `dist/chordless/.wrangler/`.
 
+## The note
+
+What the leader wrote beside the songs ("Practice at 9, and keep it simple") is offered as the setlist's note (ANNOTATIONS.md, "A note on the
+whole setlist"). `noteFromText` (`src/js/email-note.ts`) takes the text of the innermost message and leaves out the lines of the song list, links,
+addresses, phone numbers, the greeting, the sign-off and the signature, and anything quoted from an earlier message. It is cut at 2,000 characters.
+It is a guess, and nobody but the person importing sees it until they save: the page shows it in a box to trim or clear, and says who will see it.
+
+A new setlist gets it. An update puts it in place of the setlist's own note only if the person ticks that; a setlist with no note is given it unless they
+untick it.
+
 ## Privacy
 
 What is held (for a week, or until made or dismissed) is titles, keys, CCLI numbers, the date, the
-leader's name and email, and the address it came from: never a PDF, the body, or the `To:`/`Cc:` lists.
+leader's name and email, the address it came from, and the note above (decided 2026-12-27): never a PDF, the rest of the body, or the `To:`/`Cc:` lists.
 `src/privacy.html` says so.
 
 ## A PDF shared to the app

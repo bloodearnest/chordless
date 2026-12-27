@@ -1523,7 +1523,7 @@ email-import-text =
     Forward the email a worship leader sent, with the songs attached as PDFs, to <mail>{ $address }</mail>. Chordless will read the email and PDFs, attempt to determine the songs.
 
     It will reply to say what it found, and the setlist waits here for you to check and import, on any device you are signed in to with the address you forwarded it from.
-email-import-privacy = Chordless doesn't import the PDFs from the email, just uses them to identify the songs. If you do not have the song imported, you will need to import it properly. The email and its charts are not kept: only the titles, keys, date and leader, for a week or until you make the setlist.
+email-import-privacy = Chordless doesn't import the PDFs from the email, just uses them to identify the songs. If you do not have the song imported, you will need to import it properly. The email and its charts are not kept: only the titles, keys, date and leader, and what the leader wrote beside the songs, for a week or until you make the setlist.
 # Asked first when the page opens in a browser on an iPhone, an iPad, or Safari on a Mac, where an app installed from the Home Screen or Dock keeps its own data apart from the browser's.
 email-import-choose = If you use Chordless as an app from your Home Screen or Dock, open the app and go to Import a Setlist: the setlist is waiting for you there. The app keeps its own sign-in and setlists, apart from this browser's.
 email-import-here = Carry on in this browser
@@ -1553,6 +1553,11 @@ email-import-date-warning = { $warning }. Check the date below.
 email-import-no-date = The email gave no date: check the one below (the nearest Sunday).
 email-import-setlist = Setlist
 email-import-songs = Songs
+# What the leader's email says beside its songs, for the setlist's note; and, when a setlist is updated, whether it takes it.
+email-import-setlist-note = Note on the setlist
+email-import-setlist-note-hint = What the email says beside the songs. Everyone who has the setlist will see it, and so will anyone with its share link: take out what is not for them.
+email-import-give-note = Add this note to the setlist
+email-import-replace-note = Put this in place of the setlist’s own note: “{ $note }”
 email-import-no-list = The email had no list of songs, so they are in the order the charts were attached. Check the order.
 
 # Songs the email has that the library does not. <bookmarklet> is a link to the SongSelect bookmarklet. { $count } is how many.

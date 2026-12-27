@@ -37,6 +37,7 @@ const setlist = z
     sentDate: text,
     orderFromList: z.boolean(),
     leader: z.strictObject({ name: text, email: text }),
+    note: text.optional(),
     songs: z.array(song),
     unlisted: z.array(song),
     messageKey: text.optional(),

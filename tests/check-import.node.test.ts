@@ -38,6 +38,13 @@ test('a setlist read from an email is read as it is', () => {
   assert.deepEqual(checkImport(JSON.parse(JSON.stringify(setlist))), setlist)
 })
 
+test('its note keeps its lines, is cut down, and is left out when there is none', () => {
+  const noted = (note: unknown) => checkImport({ ...setlist, note })
+  assert.equal(noted('Practice at 9\nBring\ta\u0007 coat ').note, 'Practice at 9\nBring a  coat')
+  assert.equal(noted('x'.repeat(5000)).note?.length, 2000)
+  for (const none of ['', '  ', 4, { a: 1 }, null]) assert.equal('note' in noted(none), false)
+})
+
 test('what is not a setlist is refused', () => {
   for (const value of [null, 'a setlist', {}, { songs: 'no' }])
     assert.throws(() => checkImport(value), /That email does not hold a setlist/)

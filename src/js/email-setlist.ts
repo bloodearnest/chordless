@@ -14,7 +14,10 @@
  *   there is one; otherwise the attachments' order. Titles in the list are often not the charts'.
  * - the date is "Sunday 18th" or "18 October" in the subject or body, with the year worked out
  *   from when the email was sent.
+ * - what is left of the body, beside the songs, is offered as the setlist's note (email-note.ts).
  */
+
+import { noteFromText } from './email-note.ts'
 
 /** A person named in an email */
 export interface EmailPerson {
@@ -87,6 +90,8 @@ export interface ImportedSetlist {
   /** False when the email had no list, so the songs are in the attachments' order: a guess */
   orderFromList: boolean
   leader: EmailPerson
+  /** What the email said beside its songs (email-note.ts), for the setlist's note; left out when there is nothing */
+  note?: string
   /** In order */
   songs: ImportedSong[]
   /** Charts attached but not in the email's list (so the user can add them) */
@@ -449,17 +454,18 @@ function tidyNote(text: string): string {
 /**
  * The songs listed in a body: numbered ("1. None like Jehovah in Bb") or bulleted, as OnSong
  * writes them ("• Living Hope by Phil Wickham in Bb at 72 BPM in 4/4"). A line may go on over the
- * next ones while a bracket is open.
+ * next ones while a bracket is open. `lines` is given the numbers of the lines each song is on.
  */
-export function parseSongList(body: string): ListedSong[] {
+export function parseSongList(body: string, lines?: Map<ListedSong, number[]>): ListedSong[] {
   const songs: ListedSong[] = []
   let open: ListedSong | null = null
-  for (const line of body.split(/\r?\n/)) {
+  for (const [number, line] of body.split(/\r?\n/).entries()) {
     const item = LIST_MARKER.exec(line)
     if (!item) {
       // A note that goes on to another line: only while its bracket is open
       if (open && line.trim() && bracketDepth(open.notes, open.notes.length) > 0) {
         open.notes = `${open.notes} ${line.trim()}`
+        lines?.get(open)?.push(number)
       } else {
         open = null
       }
@@ -548,6 +554,7 @@ export function parseSongList(body: string): ListedSong[] {
       numbered,
     }
     songs.push(song)
+    lines?.set(song, [number])
     open = song
   }
   for (const song of songs) song.notes = tidyNote(song.notes)
@@ -782,12 +789,20 @@ export function importFromEmail(email: EmailText): ImportedSetlist {
   const sentDate = sent ? isoDay(sent) : ''
   const { charts, otherKeys } = oneChartPerSong(email.charts)
 
-  const list = parseSongList(text)
+  const lines = new Map<ListedSong, number[]>()
+  const list = parseSongList(text, lines)
   const matched = matchCharts(list, charts)
   // Bullets are only a list of songs if they look like it: a key given, or a chart they match
   const items: { song: ListedSong; chart: ChartInfo | null; guessed?: boolean }[] = list
     .map((song, i) => ({ song, chart: matched[i] }))
     .filter(({ song, chart }) => song.numbered || song.key || chart)
+  // (bullets that are not songs are what the leader has to say; every song listed has its lines)
+  const said = noteFromText(
+    text,
+    new Set(items.flatMap(({ song }) => lines.get(song) as number[])),
+    leader.name
+  )
+  const note = said ? { note: said } : {}
   if (!items.length) {
     // No list: the attachments' order, unless the leader numbered the files
     const orders = charts.map(chart => chartFilenameParts(chart.filename).order)
@@ -804,6 +819,7 @@ export function importFromEmail(email: EmailText): ImportedSetlist {
       dateWarning,
       sentDate,
       leader,
+      ...note,
       orderFromList: numbered,
       songs: ordered.map(c => fromChart(c, null, otherKeys.get(c))),
       unlisted: [],
@@ -826,6 +842,7 @@ export function importFromEmail(email: EmailText): ImportedSetlist {
     dateWarning,
     sentDate,
     leader,
+    ...note,
     orderFromList: true,
     songs,
     unlisted: charts

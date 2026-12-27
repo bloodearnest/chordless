@@ -1,4 +1,5 @@
 import { css, html, LitElement, nothing } from 'lit'
+import { live } from 'lit/directives/live.js'
 import { openDefaultSpace } from '../js/all-spaces.ts'
 import type { Person, Setlist, SongWithContent, Space } from '../js/data-types.ts'
 import { type ChordlessDB, determineSetlistType, openSpace } from '../js/db.ts'
@@ -35,6 +36,7 @@ import {
 } from '../js/people.ts'
 import { rich } from '../js/rich-text.ts'
 import type { Route } from '../js/router.ts'
+import { LONGEST_SETLIST_NOTE, setlistNote } from '../js/setlist-note.ts'
 import { isCcliNumber, songSelectLink } from '../js/songselect-link.ts'
 import { isOneOfMine, listSpaces } from '../js/space.ts'
 import { t } from '../js/text.ts'
@@ -84,6 +86,8 @@ interface Kept {
   id: string | null
   /** The space it goes into, if the person chose */
   spaceId?: string
+  /** The note as the person left it */
+  note?: string
   email: ImportedSetlist
   rows: Decisions[]
   unlisted: Decisions[]
@@ -133,6 +137,8 @@ export class SetlistEmailImport extends LitElement {
     _sameDate: { state: true },
     _target: { state: true },
     _keepIds: { state: true },
+    _note: { state: true },
+    _useNote: { state: true },
     _spaces: { state: true },
     _spaceId: { state: true },
   }
@@ -162,6 +168,10 @@ export class SetlistEmailImport extends LitElement {
   declare _target: string
   /** Songs only the setlist has that the person keeps in an update */
   declare _keepIds: Set<string>
+  /** The note for the setlist: what the email said beside its songs, as the person has it */
+  declare _note: string
+  /** Whether an update gives the setlist this note; null until they say, when only a setlist with none of its own is given it */
+  declare _useNote: boolean | null
 
   /** The device, and whether this is the installed app itself (a test gives its own) */
   device: JoinDevice = joinDevice()
@@ -286,6 +296,23 @@ export class SetlistEmailImport extends LitElement {
       font-size: 0.85em;
       cursor: pointer;
     }
+    .setlist-note h3 { margin-bottom: 0.5rem; }
+    .setlist-note textarea {
+      display: block;
+      box-sizing: border-box;
+      width: 100%;
+      padding: 0.4rem 0.6rem;
+      border: 2px solid var(--border-light, #e0e0e0);
+      border-radius: 6px;
+      font: inherit;
+      line-height: 1.4;
+      resize: vertical;
+      background-color: var(--bg-tertiary, white);
+      color: var(--text-color);
+    }
+    .setlist-note textarea:focus { outline: none; border-color: var(--button-bg, #2477ad); }
+    .setlist-note .hint { margin: 0.35rem 0; }
+    .setlist-note label { overflow-wrap: anywhere; }
     .create { display: flex; gap: 0.75rem; justify-content: flex-end; margin-top: 1.5rem; }
     `,
   ]
@@ -306,6 +333,8 @@ export class SetlistEmailImport extends LitElement {
     this._sameDate = []
     this._target = 'new'
     this._keepIds = new Set()
+    this._note = ''
+    this._useNote = null
   }
 
   override connectedCallback(): void {
@@ -372,7 +401,7 @@ export class SetlistEmailImport extends LitElement {
       const email = await this.imports.get(id)
       const kept = this._readKept(id)
       this._spaceId = kept?.spaceId ?? ''
-      await this._review(email, kept?.rows, kept?.unlisted)
+      await this._review(email, kept?.rows, kept?.unlisted, kept?.note)
     } catch (error) {
       console.error('[EmailImport] Could not open a setlist from email:', error)
       this._shownId = null
@@ -462,6 +491,7 @@ export class SetlistEmailImport extends LitElement {
         JSON.stringify({
           id: this._shownId,
           spaceId: this._spaceId,
+          note: this._note,
           email: this._email,
           rows: this._rows.map(decisionsOf),
           unlisted: this._unlisted.map(decisionsOf),
@@ -507,7 +537,12 @@ export class SetlistEmailImport extends LitElement {
   async _chooseSpace(spaceId: string): Promise<void> {
     if (spaceId === this._spaceId || !this._email) return
     this._spaceId = spaceId
-    await this._review(this._email, this._rows.map(decisionsOf), this._unlisted.map(decisionsOf))
+    await this._review(
+      this._email,
+      this._rows.map(decisionsOf),
+      this._unlisted.map(decisionsOf),
+      this._note
+    )
   }
 
   /** Show an email for review, with what the person had decided about it, if they had */
@@ -521,12 +556,19 @@ export class SetlistEmailImport extends LitElement {
     return this._spaceId || db.dbName
   }
 
-  async _review(email: ImportedSetlist, rows?: Decisions[], unlisted?: Decisions[]): Promise<void> {
+  async _review(
+    email: ImportedSetlist,
+    rows?: Decisions[],
+    unlisted?: Decisions[],
+    note = email.note ?? ''
+  ): Promise<void> {
     const db = await this._openTarget()
     this._db = db
     this._elsewhere = await getSongsElsewhere(this._elsewhereOf(db))
     this._library = await libraryForMatching(db, this._lyrics, this._elsewhere)
     this._email = email
+    this._note = note
+    this._useNote = null
     const make = (songs: ImportedSong[], include: boolean, kept?: Decisions[]) =>
       songs.map((song, i) => {
         const row = this._rowFor(song, include)
@@ -631,6 +673,12 @@ export class SetlistEmailImport extends LitElement {
     return this._sameDate.find(have => have.id === this._target)
   }
 
+  /** The note an update gives the setlist, if it does */
+  _noteFor(existing: Setlist): string | undefined {
+    const note = this._note.trim()
+    return note && (this._useNote ?? !setlistNote(existing)) ? note : undefined
+  }
+
   /** The songs to go in the setlist, as the person has settled them (those in the library) */
   _chosen(): ReviewedSong[] {
     return [...this._rows, ...this._unlisted]
@@ -723,7 +771,13 @@ export class SetlistEmailImport extends LitElement {
       const existing = this._updating()
       let setlist: Setlist
       if (existing) {
-        setlist = await updateImportedSetlist(this._db, existing, reviewed, this._keepIds)
+        setlist = await updateImportedSetlist(
+          this._db,
+          existing,
+          reviewed,
+          this._keepIds,
+          this._noteFor(existing)
+        )
       } else {
         const fields = await settleLeader(this._db, {
           ...(details ?? this._setlist),
@@ -738,6 +792,7 @@ export class SetlistEmailImport extends LitElement {
           {
             ...fields,
             ...(byName ? { leaderId: '', leaderName: this._newLeader?.name } : {}),
+            note: this._note,
             createdBy: (await getSignedInUser())?.email,
           },
           reviewed
@@ -858,6 +913,7 @@ export class SetlistEmailImport extends LitElement {
           @setlist-details-form:save=${this._create}
         ></setlist-details-form>
       </div>
+      ${this._renderNote(updating)}
       <h3>${t('email-import-songs')}</h3>
       ${email.orderFromList ? nothing : html`<p class="notice" role="note">${t('email-import-no-list')}</p>`}
       <ol class="songs" aria-label=${t('email-import-songs')}>${this._rows.map((row, i) => this._renderRow(row, i + 1))}</ol>
@@ -924,6 +980,43 @@ export class SetlistEmailImport extends LitElement {
     `
   }
 
+  /** What the email said beside its songs, to trim: the note of the setlist it makes, or of the one it updates if that is wanted */
+  _renderNote(updating: Setlist | undefined) {
+    const has = updating ? setlistNote(updating) : ''
+    return html`
+      <div class="setlist-note">
+        <h3><label for="setlist-note">${t('email-import-setlist-note')}</label></h3>
+        <textarea
+          id="setlist-note"
+          rows="4"
+          maxlength=${LONGEST_SETLIST_NOTE}
+          aria-describedby="setlist-note-hint"
+          .value=${live(this._note)}
+          @input=${(event: Event) => {
+            this._note = (event.target as HTMLTextAreaElement).value
+            this._keep()
+          }}
+        ></textarea>
+        <p class="hint" id="setlist-note-hint">${t('email-import-setlist-note-hint')}</p>
+        ${
+          updating && this._note.trim()
+            ? html`<label>
+                <input
+                  type="checkbox"
+                  id="use-note"
+                  .checked=${live(this._noteFor(updating) !== undefined)}
+                  @change=${(event: Event) => {
+                    this._useNote = (event.target as HTMLInputElement).checked
+                  }}
+                />
+                ${has ? t('email-import-replace-note', { note: has }) : t('email-import-give-note')}
+              </label>`
+            : nothing
+        }
+      </div>
+    `
+  }
+
   _renderSameDate() {
     return html`
       <fieldset class="notice" role="group" aria-label=${t('email-import-same-date-label')}>
@@ -948,6 +1041,7 @@ export class SetlistEmailImport extends LitElement {
   _chooseTarget(target: string): void {
     this._target = target
     this._keepIds = new Set()
+    this._useNote = null
   }
 
   /** What updating would change in the setlist, for the person to look over */
@@ -976,7 +1070,9 @@ export class SetlistEmailImport extends LitElement {
               ${changes.keys.map(({ title, from, to }) => html`<li>${t('email-import-key-change', { title, from: from ?? t('email-import-no-key'), to })}</li>`)}
               ${changes.reordered ? html`<li>${t('email-import-reordered')}</li>` : nothing}
             </ul>`
-            : html`<p>${t('email-import-nothing')}</p>`
+            : this._noteFor(setlist)
+              ? nothing
+              : html`<p>${t('email-import-nothing')}</p>`
         }
         <p class="hint">${t('email-import-left-as-is')}</p>
       </section>

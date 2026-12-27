@@ -1,8 +1,9 @@
 /**
  * A setlist read from an email (worker/src/email-imports.ts), checked as untrusted input: the Worker keeps what the
- * email said (titles, keys, CCLI numbers, the leader's name and email), and anyone can write an email.
+ * email said (titles, keys, CCLI numbers, the leader's name and email, and what they wrote beside the songs), and anyone can write an email.
  */
 import type { EmailPerson, ImportedSetlist, ImportedSong } from './email-setlist.ts'
+import { LONGEST_SETLIST_NOTE } from './setlist-note.ts'
 
 const MAX_SONGS = 100
 const MAX_TEXT = 500
@@ -10,6 +11,14 @@ const MAX_TEXT = 500
 const text = (value: unknown): string =>
   typeof value === 'string' ? value.slice(0, MAX_TEXT).replace(/\p{Cc}/gu, ' ') : ''
 const maybe = (value: unknown): string | null => text(value) || null
+/** The note keeps its lines, and nothing else that is not text */
+const note = (value: unknown): string =>
+  typeof value === 'string'
+    ? value
+        .slice(0, LONGEST_SETLIST_NOTE)
+        .replace(/(?!\n)\p{Cc}/gu, ' ')
+        .trim()
+    : ''
 const date = (value: unknown): string =>
   /^\d{4}-\d{2}-\d{2}$/.test(String(value)) ? String(value) : ''
 
@@ -66,6 +75,7 @@ export function checkImport(value: unknown): ImportedSetlist {
     sentDate: date(have.sentDate),
     orderFromList: have.orderFromList !== false,
     leader: person(have.leader),
+    ...(note(have.note) ? { note: note(have.note) } : {}),
     songs,
     unlisted,
   }

@@ -1039,6 +1039,21 @@ describe('setlist-email-import', () => {
       )
     }
 
+    it('has the note as the person left it, which a reload does not lose', async () => {
+      await createSong(chart('Alpha Song', '111'), {})
+      const song = makeImportedSong('Alpha Song', { ccli: '111' })
+      await review(email({ note: 'Practice at 9\nBring a coat', songs: [song] }))
+      await change($('#setlist-note'), el => {
+        expect(el.value).to.equal('Practice at 9\nBring a coat')
+        el.value = 'Practice at 9 '
+      })
+      expect(JSON.parse(sessionStorage.getItem(KEPT) ?? '{}').note).to.equal('Practice at 9 ')
+      expect($('#use-note'), 'nothing to choose: it is a new setlist').to.equal(null)
+      button(/Create setlist/)?.click()
+      await waitUntil(() => visited.length === 1, 'the page to go to the setlist')
+      expect(must((await db.getAllSetlists())[0]).note).to.equal('Practice at 9')
+    })
+
     it('is made with the songs in order, and the page goes to it', async () => {
       await ready()
       const seen: string[] = []
@@ -1193,6 +1208,14 @@ describe('setlist-email-import', () => {
       )
       await review(email({ songs: [makeImportedSong('Alpha Song', { ccli: '111', key: 'G' })] }))
       expect(text()).to.contain('nothing changes')
+      // (a note to add is a change)
+      await review(
+        email({
+          note: 'Practice at 9',
+          songs: [makeImportedSong('Alpha Song', { ccli: '111', key: 'G' })],
+        })
+      )
+      expect(text()).to.not.contain('nothing changes')
     })
 
     it('is changed, in the email’s order', async () => {
@@ -1207,6 +1230,56 @@ describe('setlist-email-import', () => {
       expect(updated.name).to.equal('Mine')
       expect(updated.songs).to.have.length(2)
       expect(updated.songs[0].key).to.equal('A')
+    })
+
+    describe('and the note', () => {
+      const alphaIn = { songs: [makeImportedSong('Alpha Song', { ccli: '111', key: 'A' })] }
+      const use = () => $('#use-note') as HTMLInputElement | null
+      const update = async () => {
+        button(/Update setlist/)?.click()
+        await waitUntil(() => visited.length === 1, 'the page to go to the setlist')
+        return must(await db.getSetlist('have')).note
+      }
+      const again = async (own: string | undefined, note: string | undefined) => {
+        await withSetlist()
+        await db.saveSetlist({ ...must(await db.getSetlist('have')), note: own })
+        await review(email({ ...alphaIn, note }))
+      }
+
+      it('is given to a setlist with none, unless that is unticked', async () => {
+        await again(undefined, 'Practice at 9')
+        expect(use()?.checked).to.equal(true)
+        expect(await update()).to.equal('Practice at 9')
+      })
+
+      it('is not given when it is unticked', async () => {
+        await again(undefined, 'Practice at 9')
+        await change(use(), el => {
+          el.checked = false
+        })
+        expect(await update()).to.equal(undefined)
+      })
+
+      it('leaves the setlist’s own note, which is shown, unless it is ticked', async () => {
+        await again('Bring a coat', 'Practice at 9')
+        expect(use()?.checked).to.equal(false)
+        expect(text()).to.contain('Bring a coat')
+        expect(await update()).to.equal('Bring a coat')
+      })
+
+      it('takes the place of the setlist’s own when it is ticked', async () => {
+        await again('Bring a coat', 'Practice at 9')
+        await change(use(), el => {
+          el.checked = true
+        })
+        expect(await update()).to.equal('Practice at 9')
+      })
+
+      it('has nothing to tick when the email says nothing', async () => {
+        await again('Bring a coat', undefined)
+        expect(use()).to.equal(null)
+        expect(await update()).to.equal('Bring a coat')
+      })
     })
 
     it('can be turned down for a new setlist, whose details are then asked for', async () => {
