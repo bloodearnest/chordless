@@ -19,6 +19,7 @@ import type { BarGroupData, Measure } from './bar-group.ts'
 import './bar-group.ts'
 import './bar-grid.ts'
 import type { Placement } from '../js/section-bars.ts'
+import { isFolded } from '../js/section-rules.ts'
 import { annotationStyles, renderAnnotations } from './chart-annotation.ts'
 import './chord-display.ts'
 import './icon.ts'
@@ -114,6 +115,8 @@ export class SongSection extends LitElement {
     chordsOnly: { type: Boolean, attribute: false },
     /** @type {boolean} Whether edit mode is active */
     editMode: { type: Boolean, reflect: true, attribute: 'edit-mode' },
+    /** In edit mode, whether a word or the title can be pressed for an annotation: where the song is one of a setlist */
+    annotatable: { type: Boolean, reflect: true },
     /** @type {string} Hide mode: 'none', 'collapse', 'chords', or 'lyrics' */
     hideMode: { type: String, attribute: 'hide-mode' },
     /** @type {boolean} Whether the section is collapsed */
@@ -158,6 +161,7 @@ export class SongSection extends LitElement {
   declare sectionIndex: number
   declare chordsOnly: boolean
   declare editMode: boolean
+  declare annotatable: boolean
   declare hideMode: HideMode
   declare isCollapsed: boolean
   declare isHidden: boolean
@@ -578,7 +582,7 @@ export class SongSection extends LitElement {
     }
 
     /* In edit mode a word or a title can be long-pressed for an annotation, and an annotation tapped to change it */
-    :host([edit-mode]) [data-annotation-target],
+    :host([edit-mode][annotatable]) [data-annotation-target],
     :host([edit-mode]) .annotation {
       -webkit-touch-callout: none;
       -webkit-user-select: none;
@@ -593,9 +597,9 @@ export class SongSection extends LitElement {
       pointer-events: auto;
     }
 
-    :host([edit-mode]) .chord-segment[data-annotation-target]:hover,
-    :host([edit-mode]) .chord-segment[data-annotation-target]:focus-visible,
-    :host([edit-mode]) .section-title:hover {
+    :host([edit-mode][annotatable]) .chord-segment[data-annotation-target]:hover,
+    :host([edit-mode][annotatable]) .chord-segment[data-annotation-target]:focus-visible,
+    :host([edit-mode][annotatable]) .section-title:hover {
       outline: 1px dashed var(--annotation-private-color);
       outline-offset: 2px;
       border-radius: 3px;
@@ -717,6 +721,7 @@ export class SongSection extends LitElement {
     this.sectionIndex = 0
     this.chordsOnly = false
     this.editMode = false
+    this.annotatable = true
     this.hideMode = 'none'
     this.isCollapsed = false
     this.isHidden = false
@@ -812,6 +817,11 @@ export class SongSection extends LitElement {
     return 'none'
   }
 
+  /** What it is shown as when it is opened, if it was never shown in another way: all of it, or its chords where its words are not the song's */
+  get openMode(): HideMode {
+    return this.chordsOnly ? this.getRecommendedHideMode() : 'none'
+  }
+
   /** In edit mode: a long press on a word or the title, or a tap on an annotation, asks for the annotation editor */
   override firstUpdated() {
     const root = this.renderRoot
@@ -831,7 +841,7 @@ export class SongSection extends LitElement {
       )
     }
     listenForLongPress(root, {
-      enabled: () => this.editMode,
+      enabled: () => this.editMode && this.annotatable,
       targetOf: where,
       onPress: element => {
         const place = element.dataset.annotationTarget === 'title' ? 'title' : 'text'
@@ -959,7 +969,7 @@ export class SongSection extends LitElement {
     const classes = {
       'song-section-wrapper': true,
       'section-hidden': !!this.isHidden,
-      'section-collapsed': this.hideMode === 'collapse',
+      'section-collapsed': isFolded(this),
       'chords-hidden': this.hideMode === 'chords',
       'lyrics-hidden': this.hideMode === 'lyrics',
       'melody-shown': this._showsMelody(),
@@ -1088,7 +1098,7 @@ export class SongSection extends LitElement {
   }
 
   _renderCollapseToggle() {
-    const isCollapsed = this.hideMode === 'collapse' || this.isCollapsed
+    const isCollapsed = isFolded(this)
     const ariaLabel = t(isCollapsed ? 'section-expand' : 'section-collapse')
     const classes = classMap({
       'section-collapse-toggle': true,
@@ -1251,7 +1261,7 @@ export class SongSection extends LitElement {
         class=${classes}
         data-annotation-target="text"
         data-offset=${segment.offset}
-        tabindex=${this.editMode && hasLyrics ? '0' : nothing}
+        tabindex=${this.editMode && this.annotatable && hasLyrics ? '0' : nothing}
       >
         ${
           segment.annotations?.length
@@ -1307,7 +1317,7 @@ export class SongSection extends LitElement {
 
   _shouldDetailsBeOpen(): boolean {
     if (this.editMode) return true
-    return !(this.isCollapsed || this.hideMode === 'collapse')
+    return !isFolded(this)
   }
 
   getDetailsElement(): HTMLDetailsElement | null {

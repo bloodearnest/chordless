@@ -47,7 +47,7 @@ import type {
 import '../../components/song-section.ts'
 import '../../components/status-message.ts'
 import { findSong, withSpace } from '../all-spaces.ts'
-import type { HideMode, ParsedChart, SectionState, SongWithContent } from '../data-types.ts'
+import type { ParsedChart, SectionState, SongWithContent } from '../data-types.ts'
 import { watchData } from '../data-watcher.ts'
 import { type ChordlessDB, openSpace } from '../db.ts'
 import {
@@ -68,6 +68,7 @@ import {
 } from '../preferences.ts'
 import { buildUrl, type Route } from '../router.ts'
 import { attachCues, scoreWithKey, shownSheet, showScore } from '../score-shown.ts'
+import { afterAction } from '../section-rules.ts'
 import { isEditMode, setBodyEditMode } from '../setlist/edit-mode-ui.ts'
 import { findSongs, lacksLeadSheet, onlyVersion } from '../song-choice.ts'
 import { getLibrarySongs } from '../song-utils.ts'
@@ -592,58 +593,12 @@ export class LibraryView extends PageView {
 
   // ==================== Sections ====================
 
-  #onSectionAction(event: SectionActionEvent): void {
-    this.#setSectionHideMode(event.sectionIndex, event.action)
-  }
-
-  #onSectionToggle(event: SectionToggleEvent): void {
-    const section = this.#section(event.sectionIndex)
-    const details = section?.getDetailsElement()
-    if (section && details) this.#toggleSection(section, details)
-  }
-
-  #setSectionHideMode(sectionIndex: number, mode: string): void {
-    const component = this.#section(sectionIndex)
-    if (!component) return
-
-    if (mode === 'collapse') {
-      const details = component.getDetailsElement()
-      if (details) this.#toggleSection(component, details)
-      return
-    }
-
-    const explicitShowMap: Record<string, HideMode> = {
-      'show-all': 'none',
-      'show-lyrics': 'chords',
-      'show-chords': 'lyrics',
-      'show-melody': 'melody',
-      'show-none': 'hide',
-    }
-    const mappedMode = explicitShowMap[mode] || (mode as HideMode)
-    const isExplicit = Boolean(explicitShowMap[mode])
-
-    if (mappedMode === 'hide') {
-      if (isExplicit) {
-        component.isHidden = true
-        component.hideMode = 'hide'
-        component.isCollapsed = false
-      } else {
-        component.isHidden = !component.isHidden
-        if (component.isHidden) {
-          component.hideMode = 'hide'
-          component.isCollapsed = false
-        }
-      }
-    } else {
-      component.isHidden = false
-      component.hideMode = mappedMode
-    }
-  }
-
-  #toggleSection(component: SongSection, detailsElement: HTMLDetailsElement): void {
-    const closing = detailsElement.open
-    component.isCollapsed = closing
-    detailsElement.open = !closing
+  /** One of a section's controls was used: it does what it does in a setlist (section-rules.ts), for as long as the song is open */
+  #act(sectionIndex: number, action: string): void {
+    const section = this.#section(sectionIndex)
+    if (!section) return
+    const { hideMode, isCollapsed, isHidden, openMode } = section
+    Object.assign(section, afterAction({ hideMode, isCollapsed, isHidden }, action, { openMode }))
   }
 
   // ==================== Reset, and info ====================
@@ -838,8 +793,8 @@ export class LibraryView extends PageView {
               id="library-song-content"
               class="library-song-content"
               ${ref(this.#content)}
-              @song-section:action=${(event: SectionActionEvent) => this.#onSectionAction(event)}
-              @song-section:toggle=${(event: SectionToggleEvent) => this.#onSectionToggle(event)}
+              @song-section:action=${(event: SectionActionEvent) => this.#act(event.sectionIndex, event.action)}
+              @song-section:toggle=${(event: SectionToggleEvent) => this.#act(event.sectionIndex, 'collapse')}
             >
               <p>${t('library-select')}</p>
             </div>

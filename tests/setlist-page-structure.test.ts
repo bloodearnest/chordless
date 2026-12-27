@@ -169,7 +169,7 @@ describe('the setlist page: the order a song is sung in', () => {
 
   describe('and the sections that are not sung', () => {
     const press = async (label: string, action: string) => {
-      await rig.page.sections.setHideMode(0, WRITTEN.indexOf(label), action)
+      await rig.page.sections.act(0, WRITTEN.indexOf(label), action)
     }
     const kept = (label: string) => rig.page.sections.states[0]?.[WRITTEN.indexOf(label)]
 
@@ -189,18 +189,18 @@ describe('the setlist page: the order a song is sung in', () => {
       })
       await press('Verse 1', 'show-none')
       expect(shown()).to.deep.equal(['Chorus'])
-      await press('Verse 1', 'hide')
+      await press('Verse 1', 'show-all')
       expect(shown()).to.deep.equal(['Chorus', 'Verse 1'])
-      await press('Verse 1', 'hide')
+      await press('Verse 1', 'show-none')
       await change('VERSE 1')
       expect(shown()).to.deep.equal(['Verse 1'])
     })
 
-    it('are shown by “hide” pressed again where the person had hidden it too', async () => {
+    it('are shown, when they are asked for, where the person had hidden it too', async () => {
       await open()
       await press('Verse 1', 'show-none')
       await change('CHORUS')
-      await press('Verse 1', 'hide')
+      await press('Verse 1', 'show-all')
       expect(shown()).to.deep.equal(['Chorus', 'Verse 1'])
       expect(kept('Verse 1')?.hideMode).to.equal('none')
     })

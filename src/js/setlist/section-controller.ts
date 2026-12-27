@@ -14,6 +14,7 @@ import {
 } from '../../components/song-section.ts'
 import type { HideMode, SectionState } from '../data-types.ts'
 import { getSectionDefaults } from '../preferences.ts'
+import { afterAction, asSongShown, isFolded, type SongShown } from '../section-rules.ts'
 import { sungOrderOf } from '../sung-order.ts'
 import { isEditMode } from './edit-mode-ui.ts'
 import type { SectionStates } from './local-state.ts'
@@ -185,17 +186,15 @@ export class SectionController {
     return found
   }
 
-  /** The parts of a song that are drawn, with their places in it. A part with only chords or only words has no choice to make */
+  /** The open parts of a song, with their places in it. A part with only chords or only words has no choice to make */
   #choosable(songIndex: number): { section: SongSection; sectionIndex: number }[] {
     return this.#songSections(songIndex)
-      .map(section => ({ section, sectionIndex: Number(section.getAttribute('section-index')) }))
-      .filter(
-        ({ section, sectionIndex }) =>
-          !Number.isNaN(sectionIndex) &&
-          section.getRecommendedHideMode() === 'none' &&
-          !this.resolve(songIndex, sectionIndex, section).isHidden &&
-          !this.resolve(songIndex, sectionIndex, section).isCollapsed
-      )
+      .map(section => ({ section, sectionIndex: section.sectionIndex }))
+      .filter(({ section, sectionIndex }) => {
+        if (section.getRecommendedHideMode() !== 'none') return false
+        const state = this.resolve(songIndex, sectionIndex, section)
+        return !state.isHidden && !isFolded(state)
+      })
   }
 
   /**
@@ -203,7 +202,7 @@ export class SectionController {
    * hidden (its chords) or with both; '' when they differ. Parts that are hidden, collapsed or have only
    * chords or only words are not asked.
    */
-  songDisplay(songIndex: number): 'lyrics' | 'chords' | 'both' | '' {
+  songDisplay(songIndex: number): SongShown | '' {
     const modes = new Set(
       this.#choosable(songIndex).map(
         ({ section, sectionIndex }) => this.resolve(songIndex, sectionIndex, section).hideMode
@@ -220,118 +219,52 @@ export class SectionController {
           : ''
   }
 
-  /** The parts of a song that are only chords (an instrumental, an intro) and are not hidden, with their places in it */
-  #instrumental(songIndex: number): { section: SongSection; sectionIndex: number }[] {
-    return this.#songSections(songIndex)
-      .map(section => ({ section, sectionIndex: Number(section.getAttribute('section-index')) }))
-      .filter(
-        ({ section, sectionIndex }) =>
-          !Number.isNaN(sectionIndex) &&
-          section.getRecommendedHideMode() === 'lyrics' &&
-          !this.resolve(songIndex, sectionIndex, section).isHidden
-      )
-  }
-
-  /**
-   * Show every part of the song (but those hidden, collapsed, or with only words) as its lyrics, its chords, or both.
-   * A part with only chords has nothing to show as lyrics, so it is collapsed (as the lyrics-only preference does:
-   * `defaultHideMode`), and is opened again, to its chords, for the other two.
-   */
-  setSongDisplay(songIndex: number, display: 'lyrics' | 'chords' | 'both') {
-    const mode: HideMode =
-      display === 'lyrics' ? 'chords' : display === 'chords' ? 'lyrics' : 'none'
-    for (const { section, sectionIndex } of this.#choosable(songIndex)) {
-      this.ensureOverride(songIndex, sectionIndex, section).hideMode = mode
-      this.updateDOM(songIndex, sectionIndex)
-    }
-    const collapse = display === 'lyrics'
-    for (const { section, sectionIndex } of this.#instrumental(songIndex)) {
-      const state = this.ensureOverride(songIndex, sectionIndex, section)
-      state.isCollapsed = collapse
-      state.hideMode = collapse ? 'collapse' : 'lyrics'
+  /** Show the whole song as its lyrics, its chords, or both (`asSongShown`), but for the parts that are hidden */
+  setSongDisplay(songIndex: number, display: SongShown) {
+    for (const section of this.#songSections(songIndex)) {
+      const { sectionIndex } = section
+      const before = this.resolve(songIndex, sectionIndex, section)
+      const state = asSongShown(before, display, section.getRecommendedHideMode())
+      if (state === before) continue
+      this.states[songIndex] ??= {}
+      this.states[songIndex][this.#place(songIndex, sectionIndex)] = state
       this.updateDOM(songIndex, sectionIndex)
     }
     this.host.saveState()
   }
 
-  /** What a part is shown as when it is opened again: all of it, but for one whose words are not the song's (`ChartSection.chordsOnly`) */
-  #openMode(section: SongSection | null | undefined): HideMode {
-    return section?.chordsOnly ? section.getRecommendedHideMode() : 'none'
-  }
-
-  async setHideMode(songIndex: number, sectionIndex: number, mode: string) {
+  /** One of a section's controls was used: what it does is the same in the library (section-rules.ts); here it is kept */
+  async act(songIndex: number, sectionIndex: number, action: string) {
     const component = this.find(songIndex, sectionIndex)
-    const state = this.ensureOverride(songIndex, sectionIndex, component)
-
-    if (mode === 'collapse') {
+    if (action === 'collapse') {
       const details = component?.getDetailsElement()
-      if (details) {
-        this.animateToggle(songIndex, sectionIndex, details)
-      }
+      if (details) await this.animateToggle(songIndex, sectionIndex, details)
       return
     }
-
-    const explicitShowMap: Record<string, HideMode> = {
-      'show-all': 'none',
-      'show-lyrics': 'chords',
-      'show-chords': 'lyrics',
-      'show-melody': 'melody',
-      'show-none': 'hide',
-    }
-    const mappedMode = (explicitShowMap[mode] || mode) as HideMode
-    const isExplicit = Boolean(explicitShowMap[mode])
-    const notSung = this.#notSung(songIndex, sectionIndex)
-    const wasHidden = this.resolve(songIndex, sectionIndex, component).isHidden
-
-    if (mappedMode === 'hide') {
-      if (notSung && !wasHidden) {
-        // (hidden as it is not sung, and not by the person: it is there again once the leader has it sung)
-        delete state.showsNotSung
-      } else if (notSung && !isExplicit) {
-        state.showsNotSung = true
-        state.isHidden = false
-        if (state.hideMode === 'hide') state.hideMode = this.#openMode(component)
-      } else if (notSung) {
-        // (hidden already)
-      } else if (isExplicit) {
-        state.isHidden = true
-        state.hideMode = 'hide'
-        state.isCollapsed = false
-      } else {
-        state.isHidden = !state.isHidden
-        if (state.isHidden) {
-          state.hideMode = 'hide'
-          state.isCollapsed = false
-        } else {
-          state.hideMode = this.#openMode(component)
-        }
-      }
-      this.host.saveState()
-      this.updateDOM(songIndex, sectionIndex)
-      return
-    }
-
-    if (notSung) state.showsNotSung = true
-    if (state.isHidden) {
-      state.isHidden = false
-    }
-    if (state.isCollapsed) {
-      state.isCollapsed = false
-    }
-
-    if (isExplicit || mappedMode === 'none') {
-      state.hideMode = mappedMode
-    } else {
-      state.hideMode = state.hideMode === mappedMode ? 'none' : mappedMode
-    }
-    this.host.saveState()
+    this.#keep(songIndex, sectionIndex, action, component)
     this.updateDOM(songIndex, sectionIndex)
   }
 
+  /** The section's state after an action, kept on this device */
+  #keep(
+    songIndex: number,
+    sectionIndex: number,
+    action: string,
+    component: SongSection | null
+  ): SectionState {
+    const state = afterAction(this.ensureOverride(songIndex, sectionIndex, component), action, {
+      openMode: component?.openMode ?? 'none',
+      notSung: this.#notSung(songIndex, sectionIndex),
+    })
+    this.states[songIndex][this.#place(songIndex, sectionIndex)] = state
+    this.host.saveState()
+    return state
+  }
+
   async animateToggle(songIndex: number, sectionIndex: number, details: HTMLDetailsElement) {
-    const state = this.ensureOverride(songIndex, sectionIndex)
+    const component = this.find(songIndex, sectionIndex)
     /** Every place it is drawn, the one that moves too: they show the same whichever was pressed */
-    const follow = () => {
+    const follow = (state: SectionState) => {
       for (const section of this.#songSections(songIndex)) {
         if (section.sectionIndex !== sectionIndex) continue
         section.hideMode = state.hideMode
@@ -355,12 +288,9 @@ export class SectionController {
       content.style.overflow = ''
     }
 
-    if (state.isCollapsed) {
+    if (isFolded(this.choiceFor(songIndex, sectionIndex, component))) {
       // Opening: update state first
-      state.isCollapsed = false
-      state.hideMode = this.#openMode(this.find(songIndex, sectionIndex))
-      this.host.saveState()
-      follow()
+      follow(this.#keep(songIndex, sectionIndex, 'collapse', component))
       wrapper.classList.remove('section-collapsed')
       // In normal mode, open details; in edit mode it's always open
       if (!editing) details.open = true
@@ -368,10 +298,7 @@ export class SectionController {
     } else {
       // Closing: animate first, then update state
       await slide('1fr', '0fr')
-      state.isCollapsed = true
-      state.hideMode = 'collapse'
-      this.host.saveState()
-      follow()
+      follow(this.#keep(songIndex, sectionIndex, 'collapse', component))
       wrapper.classList.add('section-collapsed')
       // In normal mode, close details; in edit mode keep it open
       if (!editing) details.open = false
@@ -406,7 +333,7 @@ export class SectionController {
         if (typeof songIndex !== 'number' || typeof sectionIndex !== 'number' || !action) {
           return
         }
-        this.setHideMode(songIndex, sectionIndex, action)
+        void this.act(songIndex, sectionIndex, action)
       }
       container.addEventListener(SectionActionEvent.type, this.#actionHandler)
     }
