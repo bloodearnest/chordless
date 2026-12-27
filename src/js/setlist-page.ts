@@ -7,7 +7,6 @@ import {
 import type { AppModal } from '../components/app-modal.ts'
 import { CapoChangeEvent, type CapoSelector } from '../components/capo-selector.ts'
 import { ChooseReplacementEvent, ReplaceDeletedSongEvent } from '../components/deleted-song-note.ts'
-import type { EditScope, EditScopeDialog } from '../components/edit-scope-dialog.ts'
 import { KeyChangeEvent, type KeySelector } from '../components/key-selector.ts'
 import {
   type MusicalMetadataDisplay,
@@ -49,7 +48,7 @@ import type { SongStructureDialog } from '../components/song-structure-dialog.ts
 import type { SongVersionDialog } from '../components/song-version-dialog.ts'
 import { StructureJumpEvent } from '../components/structure-viewer.ts'
 import { findSetlistSpace, openDefaultSpace } from './all-spaces.ts'
-import { canShareAnnotations, withAnnotations } from './annotations/store.ts'
+import { withAnnotations } from './annotations/store.ts'
 import { DoubleClickToggleEvent, SongChangeEvent } from './app-events.ts'
 import { DataChangeEvent, touches } from './data-changes.ts'
 import type {
@@ -68,7 +67,7 @@ import { getLiveSyncCanLead, LiveFollowEvent, LiveSyncStatusEvent } from './live
 import { goTo, setPageTitle } from './navigation.ts'
 import { preloadPadKey, preloadPadKeysForSongs } from './pad-set-service.ts'
 import { ChordProParser } from './parser.ts'
-import { getSignedInUser, getSpacePeople, identifyMe, settleLeader, whoIsHere } from './people.ts'
+import { getSignedInUser, getSpacePeople, identifyMe, settleLeader } from './people.ts'
 import {
   getLearnedWindowLevel,
   getScrollToTopOnSwipe,
@@ -82,6 +81,7 @@ import {
 import { buildUrl, type Route } from './router.ts'
 import type { Score } from './score.ts'
 import { scoreWithKey } from './score-shown.ts'
+import { AccessController } from './setlist/access-controller.ts'
 import { AddSongModal } from './setlist/add-song-modal.ts'
 import { AnnotationsController } from './setlist/annotations-controller.ts'
 import { enterEditMode, isEditMode, leaveEditMode } from './setlist/edit-mode-ui.ts'
@@ -125,7 +125,6 @@ import {
   songsToDrop,
 } from './setlist/song-window.ts'
 import { WindowTuner, windowLevel } from './setlist/window-tuner.ts'
-import { controlsSetlist, isSomeoneElses, type Me } from './setlist-control.ts'
 import { appendSong, notInChurchYet } from './setlist-entry.ts'
 import { setlistNote } from './setlist-note.ts'
 import { findSongs } from './song-choice.ts'
@@ -133,7 +132,7 @@ import { getSongUserPrefs, setSongUserPref } from './song-user-prefs.ts'
 import { getLibrarySongs } from './song-utils.ts'
 import { entryPlaying, namesOf } from './song-versions.ts'
 import { songSelectLink } from './songselect-link.ts'
-import { ensureDefaultSpace, getSpaceById, listSpaces, onChordless, syncsBack } from './space.ts'
+import { ensureDefaultSpace, getSpaceById, listSpaces, onChordless } from './space.ts'
 import { hasUnsentChanges } from './space-data-runtime.ts'
 import { spaceTitle } from './space-label.ts'
 import { transferSetlists } from './space-transfer.ts'
@@ -214,6 +213,8 @@ export class SetlistPage {
   currentSetlistId: string | null
   currentSetlist: Setlist | undefined
   sections: SectionController
+  /** Who a change to the setlist is for, and asking */
+  access: AccessController
   /** The capo, tuning and instrument pitch the person plays it with */
   instrument: InstrumentController
   annotations: AnnotationsController
@@ -222,15 +223,6 @@ export class SetlistPage {
   sectionObserver: IntersectionObserver | null
   /** The overview, and its edit mode */
   overview: OverviewController
-  /**
-   * Whether the person using the device may change the setlist for everyone (docs/PERSONAL_LAYER.md): what the page offers. A
-   * change to what everyone has is asked about first if the setlist is someone else's (`_agreeToChange`)
-   */
-  _mayControl = true
-  /** Whether such a change is made without asking: they may, and it is their setlist or they have said that they mean to */
-  _controls = true
-  /** The setlist, someone else's, that they said they mean to change for everyone: asked once, while the page is open */
-  _agreedFor: string | null = null
   _setlistDetailsSaveHandler?: (event: SetlistInfoSaveEvent) => void
   _rangeChangedHandler?: (event: SongRangeChangedEvent) => void
   _setlistDeleteHandler?: (event: SetlistInfoDeleteEvent) => void
@@ -316,6 +308,7 @@ export class SetlistPage {
     this.currentSetlistId = null
     this.currentSetlist = undefined
     // Track section visibility state: { songIndex: { sectionIndex: { hideMode: 'none'|'section'|'chords'|'lyrics' } } }
+    this.access = new AccessController(this)
     this.sections = new SectionController(this)
     this.instrument = new InstrumentController(this)
     this.annotations = new AnnotationsController(this)
@@ -616,7 +609,7 @@ export class SetlistPage {
         return
       }
 
-      await this._settleControls(setlist)
+      await this.access.settle(setlist)
 
       if (setlist.songs.length === 0) {
         console.warn('[WARN] Setlist has no songs')
@@ -837,7 +830,7 @@ export class SetlistPage {
     note.song = stored
     note.db = this._database()
     note.songIndex = index
-    note.editable = this.mayChangeSong(song)
+    note.editable = this.access.mayChangeSong(song)
     note.playsIn = song.currentKey
     if (!shown) section.prepend(note)
   }
@@ -1350,11 +1343,11 @@ export class SetlistPage {
       dialog.addEventListener(SetlistDetailsIdentifyEvent.type, this._identifyHandler)
     }
     // (who leads it, or what role this person has, may have changed since the page was shown)
-    await this._settleControls(this.currentSetlist)
-    dialog.readonly = this._readOnly || !this._mayControl
+    await this.access.settle(this.currentSetlist)
+    dialog.readonly = this._readOnly || !this.access.mayControl
     dialog.readonlyReason =
-      !this._readOnly && !this._mayControl ? await this._whoControlsNote() : ''
-    dialog.beforeEdit = async () => (await this.askScope({ sharedOnly: true })) === 'everyone'
+      !this._readOnly && !this.access.mayControl ? await this.access.whoControls() : ''
+    dialog.beforeEdit = () => this.access.askForEveryone()
     await this._loadDialogPeople(dialog)
     await this._loadDialogActions(dialog, this.currentSetlist)
     await dialog.show(this.currentSetlist)
@@ -1394,8 +1387,9 @@ export class SetlistPage {
     const email = (await getSignedInUser())?.email
     const madeIt =
       !leader && Boolean(email) && normalizeEmail(setlist.createdBy) === normalizeEmail(email)
+    if (space.team?.churchId) await this.access.settle(setlist)
     const allowed = space.team?.churchId
-      ? await this._decideControls(setlist)
+      ? this.access.mayControl
       : mayChangeSetlist(role, leadsIt, madeIt)
     if (!allowed) {
       dialog.deleteBlocked = t('setlist-info-delete-blocked', { space: spaceTitle(space) })
@@ -1577,7 +1571,7 @@ export class SetlistPage {
 
   /** Write the note on the whole setlist, which everyone has: asked about first if the setlist is someone else's */
   async editSetlistNote(): Promise<void> {
-    if (!this._mayControl || (await this.askScope({ sharedOnly: true })) !== 'everyone') return
+    if (!this.access.mayControl || !(await this.access.askForEveryone())) return
     const before = this.setlistNote
     const note = await this.root
       .querySelector<SetlistNoteDialog>('#setlist-note-dialog')
@@ -1765,7 +1759,7 @@ export class SetlistPage {
       EditModeToggleEvent.type,
       () => {
         // Nothing to ask, whoever leads the setlist: much of edit mode is for oneself, and a change to what everyone has
-        // asks as it is made (`_agreeToChange`)
+        // asks as it is made (`access.agreeToChange`)
 
         // Check if we're on overview or song view
         if (this.currentSongIndex < 0) {
@@ -1780,7 +1774,7 @@ export class SetlistPage {
           enterEditMode(this.root, appHeader, {
             capoEnabled: this.instrument.capoEnabled,
             pitchEnabled: this.instrument.pitchEnabled,
-            keyEditable: this.mayChangeSong(this.songs[this.currentSongIndex]),
+            keyEditable: this.access.mayChangeSong(this.songs[this.currentSongIndex]),
           })
           // Update all sections based on edit mode
           this.sections.applyAll()
@@ -1922,7 +1916,7 @@ export class SetlistPage {
   async handleBPMChange(newValue: number) {
     if (this.currentSongIndex < 0) return
     if (this.songs[this.currentSongIndex]?.currentBPM === newValue) return
-    if (!(await this._agreeToChangeShown())) return
+    if (!(await this.access.agreeToChangeShown())) return
 
     const song = this.songs[this.currentSongIndex]
     song.currentBPM = newValue
@@ -1950,7 +1944,7 @@ export class SetlistPage {
   async handleKeyChange(newKey: string) {
     if (!newKey || this.currentSongIndex < 0) return
 
-    if (!(await this._agreeToChangeShown())) return
+    if (!(await this.access.agreeToChangeShown())) return
     const song = this.songs[this.currentSongIndex]
     song.currentKey = newKey
     const index = this.currentSongIndex
@@ -1974,7 +1968,7 @@ export class SetlistPage {
 
     // Its key and tempo are everyone's: someone else's setlist has them put back only if that is meant, and the rest is one's own
     const own = this.songs[this.currentSongIndex]._setlistEntry.local
-    const scope = own ? 'everyone' : await this.askScope()
+    const scope = own ? 'everyone' : await this.access.ask()
     const song = this.songs[this.currentSongIndex]
     if (!scope || !song) return
     const shared = scope === 'everyone'
@@ -2033,7 +2027,7 @@ export class SetlistPage {
    */
   async moveSong(startIndex: number, newIndex: number) {
     const moving = this.currentSetlist?.songs[startIndex]
-    if (!moving || (await this.askScope({ sharedOnly: true })) !== 'everyone') return
+    if (!moving || !(await this.access.askForEveryone())) return
 
     // Reorder songs in the setlist, as it is stored
     const saved = await this.editSetlist(stored => {
@@ -2244,7 +2238,7 @@ export class SetlistPage {
     // (the setlist can be gone, and the view with it)
     if (this._disposed || !latest) return
     // (who leads it may have changed)
-    await this._settleControls(latest)
+    await this.access.settle(latest)
     const previousHash = setlistContentHash(before)
     if (setlistContentHash(latest) === previousHash) {
       // Nothing to show: only what sync keeps of the setlist changed
@@ -2297,108 +2291,6 @@ export class SetlistPage {
         ? t('toast-setlist-updated-with', { title, changes: changes.join(', ') })
         : t('toast-setlist-updated', { title })
     )
-  }
-
-  /** Work out what the person may do to this setlist, and whether they are asked first (`_mayControl`, `_controls`) */
-  async _settleControls(setlist: Setlist): Promise<void> {
-    this._mayControl = await this._decideControls(setlist)
-    this._controls =
-      this._mayControl &&
-      (this._agreedFor === setlist.id ||
-        !isSomeoneElses(
-          setlist,
-          await this._space(),
-          await this._database().getAllPeople(),
-          await this._me()
-        ))
-  }
-
-  /** Who is using the device, as far as who leads the setlist can be told from the people */
-  async _me(): Promise<Me> {
-    return whoIsHere(this._database().spaceId)
-  }
-
-  /** Whether they may change the setlist for everyone, and have not yet said that they mean to */
-  get _mustAsk(): boolean {
-    return this._mayControl && !this._controls
-  }
-
-  /**
-   * Before a change that could be for everyone, to a setlist someone else leads: ask who it is for. It is asked again each time
-   * until the answer is "everyone", which holds for as long as the page is open.
-   * @returns 'me' for anyone who may only change it for themselves, with no question; undefined if they closed the question
-   */
-  async askScope({ sharedOnly = false } = {}): Promise<EditScope | undefined> {
-    const setlist = this.currentSetlist
-    if (this._controls) return 'everyone'
-    if (!this._mustAsk || !setlist) return 'me'
-    const leader = leaderName(
-      await this._database().getAllPeople(),
-      setlist.leaderId,
-      setlist.leaderName
-    )
-    const dialog = this.root.querySelector<EditScopeDialog>('#edit-scope-dialog')
-    const scope = await dialog?.choose({ leader, sharedOnly })
-    if (this._disposed) return undefined
-    if (scope === 'everyone') {
-      this._agreedFor = setlist.id
-      this._controls = true
-    }
-    return scope
-  }
-
-  /**
-   * Before a change that everyone would have to the song at `index` (its key, tempo, structure or version, or taking it out):
-   * ask, if the setlist is someone else's. Nothing to ask of a song they added for themselves
-   * @returns where the song is now (a sync can draw the setlist again while the question is open), or -1 if it is not to be changed
-   */
-  async _agreeToChange(index: number): Promise<number> {
-    const song = this.songs[index]
-    if (!song || !this.mayChangeSong(song)) return -1
-    if (this._controls || song._setlistEntry.local) return index
-    if ((await this.askScope({ sharedOnly: true })) !== 'everyone') return -1
-    return this.#placeOf(song._setlistEntry)
-  }
-
-  /** Where the song of this entry is in the setlist now, or -1: a sync can have moved it, or taken it out, while a dialog was open */
-  #placeOf(entry: SetlistEntry): number {
-    return this.songs.findIndex(song => sameSong(song._setlistEntry, entry))
-  }
-
-  /** The same for the song being viewed, which must still be the one viewed (a leader can move everyone on meanwhile) */
-  async _agreeToChangeShown(): Promise<boolean> {
-    const index = await this._agreeToChange(this.currentSongIndex)
-    return index >= 0 && index === this.currentSongIndex
-  }
-
-  /**
-   * Whether the person using the device may change the setlist for everyone (docs/PERSONAL_LAYER.md, "Who controls a
-   * setlist"): they may change its songs, order, keys, tempos and details for everyone, and share
-   * annotations. Everyone else has what they keep for themselves, and what they added for themselves.
-   * A setlist received by link is nobody's here, and nor is any in a space that does not sync back
-   * (a team member who can only read): what they change would
-   * never reach the leader's copy.
-   */
-  async _decideControls(setlist: Setlist): Promise<boolean> {
-    if (this._readOnly) return false
-    const space = await this._space()
-    if (!syncsBack(space)) return false
-    if (!space.team) return true
-    return controlsSetlist(setlist, space, await this._database().getAllPeople(), await this._me())
-  }
-
-  /** Who can change this setlist, for those who cannot */
-  async _whoControlsNote(): Promise<string> {
-    const leader = resolvePerson(
-      await this._database().getAllPeople(),
-      this.currentSetlist?.leaderId
-    )
-    return leader ? t('setlist-only-leader', { leader: leader.name }) : t('setlist-only-its-leader')
-  }
-
-  /** Whether the person using the device may change this song's key, tempo and the rest: they may change the setlist, or the song is one they added for themselves */
-  mayChangeSong(song: RuntimeSong | null | undefined): boolean {
-    return this._mayControl || Boolean(song?._setlistEntry.local)
   }
 
   /** The media player's speed button remembers the choice for the song being viewed */
@@ -2511,7 +2403,7 @@ export class SetlistPage {
           key: songCurrentKey, // Explicit snapshot of canonical key
           tempo: songCurrentTempo, // Explicit snapshot of canonical tempo
           // (someone who does not control the setlist adds for themselves alone)
-          forMe: !this._controls || localSong,
+          forMe: this.access.isFor !== 'everyone' || localSong,
         })
       })
       if (!saved) return
@@ -2532,12 +2424,12 @@ export class SetlistPage {
 
   /** Offer songs to add to the setlist (someone else's: once they have said who the song is for) */
   async addSong() {
-    if (this._mustAsk && !(await this.askScope())) return
+    if (this.access.isFor === 'ask' && !(await this.access.ask())) return
     this._addSongModal.open()
   }
 
   async showDeleteSongConfirmation(shownAt: number, song: RuntimeSong) {
-    const index = await this._agreeToChange(shownAt)
+    const index = await this.access.agreeToChange(shownAt)
     if (index < 0) return
     const text = this.root.querySelector<HTMLElement>('#delete-song-text')
     if (text) text.textContent = t('confirm-song-remove-message', { title: song.title })
@@ -2562,7 +2454,7 @@ export class SetlistPage {
       ...(shown._setlistEntry.structure ? { structure: shown._setlistEntry.structure } : {}),
     })
     if (chosen === undefined) return
-    const index = await this._agreeToChange(this.#placeOf(shown._setlistEntry))
+    const index = await this.access.agreeToChange(this.access.placeOf(shown._setlistEntry))
     const song = this.songs[index]
     if (!song) return
     // (the setlist is not drawn again, so edit mode, and the song in view, stay: only the song's sections move)
@@ -2591,7 +2483,7 @@ export class SetlistPage {
   async chooseSongVersion(index: number, songId = this.songs[index]?.songId) {
     const song = this.songs[index]
     const dialog = this.root.querySelector<SongVersionDialog>('#song-version-dialog')
-    if (!song || !dialog || !this.mayChangeSong(song)) return
+    if (!song || !dialog || !this.access.mayChangeSong(song)) return
     const db = this._database()
     // (an older entry names the song alone: the version shown for it is the one it plays)
     const playing = song._canonicalSong.uuid
@@ -2614,7 +2506,7 @@ export class SetlistPage {
   /** Play what the library has in place of a song that was deleted from it (docs/SONG_VERSIONS.md) */
   async replaceDeletedSong(index: number, uuid: string) {
     const song = this.songs[index]
-    if (!song || !this.mayChangeSong(song)) return
+    if (!song || !this.access.mayChangeSong(song)) return
     try {
       await this.#playInstead(song, uuid)
     } catch (error) {
@@ -2645,7 +2537,7 @@ export class SetlistPage {
       toast(t('toast-setlist-version-not-in-library', { version }))
       return
     }
-    if ((await this._agreeToChange(this.#placeOf(entry))) < 0) return
+    if ((await this.access.agreeToChange(this.access.placeOf(entry))) < 0) return
     const next = entryPlaying(entry, was ?? now, now)
     const changed = await this.#playVersion(entry, stored => {
       const { songUuid, songId, key, tempo } = next
@@ -2738,7 +2630,7 @@ export class SetlistPage {
   }
 
   async changeSongKeyInSetlist(shownAt: number, newKey: string) {
-    const index = await this._agreeToChange(shownAt)
+    const index = await this.access.agreeToChange(shownAt)
     if (index < 0) return
     await this.#changeEntry(index, entry => {
       entry.key = newKey
@@ -2755,19 +2647,10 @@ export class SetlistPage {
     this.header.showAnnotated()
   }
 
-  /**
-   * Whether the user can share an annotation on this setlist with everyone (docs/ANNOTATIONS.md). It is not asked about on someone
-   * else's setlist: it takes nothing away, and the editor has them choose "Everyone" for it
-   */
-  async canShare(): Promise<boolean> {
-    const space = await getSpaceById(this.spaceId())
-    return this._mayControl && canShareAnnotations(space, this.currentSetlist)
-  }
-
   /** Change the song at `index`, in the setlist as it is stored, and show it so */
   async #changeEntry(index: number, change: (entry: SetlistEntry) => void, rerender = true) {
     const shown = this.currentSetlist?.songs?.[index]
-    if (!shown || !this.mayChangeSong(this.songs[index])) return
+    if (!shown || !this.access.mayChangeSong(this.songs[index])) return
     await this.editSetlist(stored => {
       const entry = stored.songs[index]
       if (!entry || !sameSong(entry, shown)) return NO_CHANGE
@@ -2784,7 +2667,7 @@ export class SetlistPage {
         console.error('No current setlist')
         return
       }
-      if (!this.mayChangeSong(this.songs[index])) return
+      if (!this.access.mayChangeSong(this.songs[index])) return
 
       // Remove the song from the setlist as it is stored
       const saved = await this.editSetlist(stored => {

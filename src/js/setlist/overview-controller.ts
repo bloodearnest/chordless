@@ -14,6 +14,7 @@ import {
   OverviewSongKeyChangeEvent,
   type SetlistOverview,
 } from '../../components/setlist-overview.ts'
+import type { AccessController } from './access-controller.ts'
 import { OverviewReorder } from './overview-reorder.ts'
 import type { RuntimeSong } from './runtime-songs.ts'
 
@@ -22,7 +23,7 @@ export interface OverviewHost {
   readonly root: HTMLElement
   readonly songs: RuntimeSong[]
   /** Whether the person using the device may change the setlist for everyone (and so may reorder it) */
-  readonly _mayControl: boolean
+  readonly access: Pick<AccessController, 'mayControl'>
   /** The space the setlist is in */
   spaceId(): string
   readonly sections: { applyAll(): void }
@@ -53,7 +54,7 @@ export class OverviewController {
     this.host = host
     this.reorder = new OverviewReorder({
       root: host.root,
-      isEnabled: () => this.editMode && host._mayControl,
+      isEnabled: () => this.editMode && host.access.mayControl,
       onMove: (from, to) => host.moveSong(from, to),
     })
   }
@@ -64,7 +65,7 @@ export class OverviewController {
     component.songs = songs
     component.note = this.host.setlistNote
     component.editMode = this.editMode
-    component.controls = this.host._mayControl
+    component.controls = this.host.access.mayControl
     component.spaceId = this.host.spaceId()
     this.attach(component)
     return component

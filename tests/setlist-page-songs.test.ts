@@ -488,8 +488,7 @@ describe('the setlist page: sections, key, tempo and capo', () => {
     it('is the setlist’s to change: someone who does not control it cannot, nor see the picker editable, except on a song they added', async () => {
       const setlist = await rig.open()
       rig.page.showSong(0, true)
-      rig.page._mayControl = false
-      rig.page._controls = false
+      rig.page.access.isFor = 'me'
       await rig.page.handleKeyChange('B')
       expect(rig.page.songs[0].currentKey).to.not.equal('B')
       expect(must(await rig.db.getSetlist(setlist.id)).songs[0].key).to.not.equal('B')
@@ -557,8 +556,7 @@ describe('the setlist page: sections, key, tempo and capo', () => {
     it('is the setlist’s to change: locked in the settings, and not changed, for someone who does not control it', async () => {
       await rig.open()
       rig.page.showSong(0, true)
-      rig.page._mayControl = false
-      rig.page._controls = false
+      rig.page.access.isFor = 'me'
       await rig.page.handleBPMChange(80)
       expect(rig.page.songs[0].currentBPM).to.equal(90)
       rig.page.header.showSongSettings()
@@ -1078,10 +1076,10 @@ describe('the setlist page: sections, key, tempo and capo', () => {
 
       it('for everyone only if they say so, where someone else leads the setlist', async () => {
         await rig.open(2)
-        rig.page._controls = false
+        rig.page.access.isFor = 'ask'
         const answers = [undefined, 'everyone'] as const
         for (const answer of answers) {
-          rig.page.askScope = async () => answer
+          rig.page.access.ask = async () => answer
           choose(made)
           await rig.page.chooseSongVersion(0)
           expect(rig.page.songs[0]?._setlistEntry.songUuid === made).to.equal(answer === 'everyone')

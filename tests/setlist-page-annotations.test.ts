@@ -533,11 +533,11 @@ describe('the setlist page: annotations', () => {
 
   it('lets the user share annotations unless the setlist was received, or they cannot edit the space', async () => {
     await rig.open(1)
-    expect(await rig.page.canShare()).to.equal(true)
+    expect(await rig.page.access.mayShare()).to.equal(true)
     await rig.open(1, {
       received: { fileId: 'f', key: 'k', etag: 'e', expires: '2099-01-01' },
     })
-    expect(await rig.page.canShare()).to.equal(false)
+    expect(await rig.page.access.mayShare()).to.equal(false)
   })
 
   it('keeps a shared annotation on a song with setAnnotations, which a sync then carries', async () => {

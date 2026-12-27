@@ -26,6 +26,7 @@ import { t } from '../text.ts'
 import { toast } from '../toast.ts'
 import { ulid } from '../ulid.ts'
 import { errorMessage } from '../utils/errors.ts'
+import type { AccessController } from './access-controller.ts'
 import { loadSetlistAnnotations, type SongRef, saveSetlistAnnotations } from './local-state.ts'
 import type { RuntimeSong } from './runtime-songs.ts'
 
@@ -37,10 +38,8 @@ export interface AnnotationsHost {
   readonly currentSetlistId: string | null
   /** Keep these as the annotations everyone with the setlist sees on the song at `index` */
   setAnnotations(index: number, annotations: SharedChartAnnotation[]): Promise<void>
-  /** Whether the user can share an annotation with everyone on this setlist */
-  canShare(): Promise<boolean>
-  /** Whether the user may change the setlist for everyone, its shared annotations too */
-  readonly _mayControl: boolean
+  /** Whether the user may change the setlist for everyone, its shared annotations too, and share one with everyone */
+  readonly access: Pick<AccessController, 'mayControl' | 'mayShare'>
   /** Have a song shown as everything is for it now, if it is drawn */
   refreshSong(index: number): Promise<void>
   /** The annotations drawn have changed: the bar under the header says whether the song has one */
@@ -130,7 +129,7 @@ export class AnnotationsController {
    * their place the same way from what is kept, without writing)
    */
   async healShared(): Promise<void> {
-    if (!(await this.#host.canShare())) return
+    if (!(await this.#host.access.mayShare())) return
     for (const [index, song] of this.#host.songs.entries()) {
       const sources = this.#sources.get(song)
       const healed = sources && this.#healed(song, sources, 'shared')
@@ -157,7 +156,7 @@ export class AnnotationsController {
   hasForSong(index: number): boolean {
     const song = this.#host.songs[index]
     const sources = song && this.#sources.get(song)
-    return Boolean(sources && hasSongAnnotation(sources, this.#host._mayControl))
+    return Boolean(sources && hasSongAnnotation(sources, this.#host.access.mayControl))
   }
 
   #refresh(index: number) {
@@ -198,7 +197,7 @@ export class AnnotationsController {
       about: this.#about(event, song),
       text: annotation.body.text,
       kind: existing?.kind ?? DEFAULT_ANNOTATION_KIND,
-      canShare: await this.#host.canShare(),
+      canShare: await this.#host.access.mayShare(),
       isNew: !existing,
     })
     if (!result) return

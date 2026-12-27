@@ -40,8 +40,8 @@ describe('the setlist page: a setlist someone else leads', () => {
         modifiedDate: '',
         team: { id: 'team', churchId: 'church', role: 'writer', followed: true, ...team },
       }) as Space
-    rig.page._me = async () => ({ email: 'ann@example.com', chosenPersonId: null })
-    await rig.page._settleControls(setlist)
+    rig.page.access._me = async () => ({ email: 'ann@example.com', chosenPersonId: null })
+    await rig.page.access.settle(setlist)
     return setlist
   }
   const answer = async (id: 'scope-me' | 'scope-everyone') => {
@@ -98,8 +98,8 @@ describe('the setlist page: a setlist someone else leads', () => {
     await rig.page.changeSongKeyInSetlist(0, 'F')
     expect((await songsOf(setlist.id))[0].key, 'not asked again').to.equal('F')
     // (a sync that brings a new version does not ask again either)
-    await rig.page._settleControls(must(rig.page.currentSetlist))
-    expect(rig.page._controls).to.equal(true)
+    await rig.page.access.settle(must(rig.page.currentSetlist))
+    expect(rig.page.access.isFor).to.equal('everyone')
   })
 
   /** Each change that everyone would have, and what of the setlist it changes */
@@ -189,7 +189,7 @@ describe('the setlist page: a setlist someone else leads', () => {
     expect((await songsOf(setlist.id))[1].key).to.equal('F')
     await rig.page.resetCurrentSong()
     expect((await songsOf(setlist.id))[1].key).to.equal(rig.page.songs[1].originalKey)
-    expect(await rig.page.canShare()).to.equal(true)
+    expect(await rig.page.access.mayShare()).to.equal(true)
     await rig.page.setAnnotations(0, [
       { id: 'a', anchor: { kind: 'song' }, body: { kind: 'text', text: 'Slowly' } } as never,
     ])
@@ -238,21 +238,20 @@ describe('the setlist page: a setlist someone else leads', () => {
 
   it('asks an admin too, but not the leader, nor someone who can only change it for themselves', async () => {
     await open({}, { role: 'admin', followed: false })
-    expect(rig.page._mustAsk).to.equal(true)
+    expect(rig.page.access.isFor).to.equal('ask')
     await open({ leaderId: 'ann' }, { followed: false })
-    expect(rig.page._controls).to.equal(true)
-    expect(await rig.page.askScope()).to.equal('everyone')
+    expect(rig.page.access.isFor).to.equal('everyone')
+    expect(await rig.page.access.ask()).to.equal('everyone')
     for (const team of [{ role: 'reader' }, { followed: false }] as const) {
       await open({}, team)
-      expect(rig.page._mustAsk).to.equal(false)
-      expect(await rig.page.askScope()).to.equal('me')
-      expect(rig.page._controls).to.equal(false)
+      expect(rig.page.access.isFor).to.equal('me')
+      expect(await rig.page.access.ask()).to.equal('me')
     }
   })
 
   it('has no answer if the page was left meanwhile', async () => {
     await open()
-    const asked = rig.page.askScope()
+    const asked = rig.page.access.ask()
     await waitUntil(asking, 'the question')
     rig.page.dispose()
     must(dialog().shadowRoot?.querySelector<HTMLButtonElement>('#scope-everyone')).click()

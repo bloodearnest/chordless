@@ -36,6 +36,7 @@ import { getAvailableKeys, transposeKeyName } from '../transpose.ts'
 import { normalizeCapo } from '../utils/capo.ts'
 import { formatSetlistDate, setlistTitle } from '../utils/date-utils.ts'
 import { sleep } from '../utils/sleep.ts'
+import type { AccessController } from './access-controller.ts'
 import { isEditMode, setBodyEditMode } from './edit-mode-ui.ts'
 import type { InstrumentController } from './instrument-controller.ts'
 import type { RuntimeSong } from './runtime-songs.ts'
@@ -47,10 +48,8 @@ export interface HeaderHost {
   /** The song being viewed, -1 for the overview */
   readonly currentSongIndex: number
   readonly currentSetlist: Setlist | undefined
-  /** Whether the person may change the setlist for everyone: its songs' structures are theirs to set */
-  readonly _mayControl: boolean
-  /** Whether the person using the device may change this song for everyone (key, tempo): they may change the setlist, or added it for themselves */
-  mayChangeSong(song: RuntimeSong | null | undefined): boolean
+  /** Whether the person may change the setlist for everyone (its songs' structures are theirs to set), and a song's key and tempo */
+  readonly access: Pick<AccessController, 'mayControl' | 'mayChangeSong'>
   /** How the person plays it: the capo, tuning and instrument pitch */
   readonly instrument: Pick<
     InstrumentController,
@@ -199,7 +198,7 @@ export class SetlistHeader {
     bar.pitch = this.host.instrument.pitchEnabled
     if (!song) return
     bar.songIndex = this.host.currentSongIndex
-    bar.leader = this.host._mayControl
+    bar.leader = this.host.access.mayControl
     bar.hasForm = Boolean(songStructures(song.form))
     const structure = song._setlistEntry.structure
     bar.structure = structure ? runsFor(structure.steps, song.form) : null
@@ -221,7 +220,7 @@ export class SetlistHeader {
     // (the button stays as it is while the same song is looked at again: it may have the focus)
     if (this.#versionsFor?.songId !== song.songId) bar.hasVersions = false
     this.#versionsFor = song
-    const versions = this.host.mayChangeSong(song)
+    const versions = this.host.access.mayChangeSong(song)
       ? await this.host._database().getSongVariants(song.songId)
       : []
     if (this.#versionsFor !== song) return
@@ -447,7 +446,7 @@ export class SetlistHeader {
     keySelector.showRangeOf(song?.parsed.metadata, song?.originalKey ?? '', async () =>
       song ? this.host._database().getScore(song._setlistEntry.songUuid) : undefined
     )
-    keySelector.editMode = isEditMode() && this.host.mayChangeSong(song)
+    keySelector.editMode = isEditMode() && this.host.access.mayChangeSong(song)
   }
 
   /** Show the song being viewed's key in the key picker */
@@ -496,7 +495,7 @@ export class SetlistHeader {
     if (!popover || !song) return
 
     popover.bpmValue = song.currentBPM || DEFAULT_BPM
-    popover.bpmLocked = !this.host.mayChangeSong(song)
+    popover.bpmLocked = !this.host.access.mayChangeSong(song)
     // This user's pads for the song (theirs alone: not in the setlist, so a user who can only read it can choose them too),
     // in the bar: only where the media player and its pads are on
     const bar = this.#find<SongBar>('#song-bar')
