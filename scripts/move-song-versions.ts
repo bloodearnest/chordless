@@ -128,16 +128,19 @@ const numberIn = (notice: string[]) =>
   notice.map(line => /^CCLI Song #\s*(\d+)/i.exec(line)?.[1]).find(Boolean)
 /**
  * A lead sheet as its newest source PDF reads today, as MusicXML: null where it has none, or it cannot be read. A song's variants can be
- * other arrangements, each with a PDF and a CCLI number of its own, and all in the song's folder: so it is the newest with this sheet's number
+ * other arrangements, each with a PDF and a CCLI number of its own, and all in the song's folder: so it is the newest with this sheet's number.
+ * One that was a song of its own, and was merged into this one, has its PDF in the folder it had then
  */
 async function readAgain(row: Row, stored: string): Promise<string | null> {
-  const folder = join(backup, 'r2', 'library', library as string, 'song-pdfs', row.song_id)
-  if (!existsSync(folder)) return null
   const number = numberIn(scoreOf(stored).notice)
-  // (the newest sorts first: `library-pdf.ts`)
-  for (const file of readdirSync(folder).sort()) {
-    const score = await readScorePdf(new Uint8Array(readFileSync(join(folder, file))).buffer)
-    if (score && numberIn(score.notice) === number) return writeMusicXml(score)
+  for (const song of new Set([row.song_id, `ccli-${number}`])) {
+    const folder = join(backup, 'r2', 'library', library as string, 'song-pdfs', song)
+    if (!existsSync(folder)) continue
+    // (the newest sorts first: `library-pdf.ts`)
+    for (const file of readdirSync(folder).sort()) {
+      const score = await readScorePdf(new Uint8Array(readFileSync(join(folder, file))).buffer)
+      if (score && numberIn(score.notice) === number) return writeMusicXml(score)
+    }
   }
   return null
 }
