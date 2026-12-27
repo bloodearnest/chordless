@@ -61,7 +61,7 @@ export class SetlistInfoDeleteEvent extends Event {
  *   dialog.show(setlist)
  *
  * Events:
- * @fires SetlistInfoSaveEvent - setlistId, and changes: {date, time, type, name, leaderId, newLeader}
+ * @fires SetlistInfoSaveEvent - setlistId, and changes: {date, time, type, name, leaderId, newLeader, leaderName}
  * @fires SetlistInfoDeleteEvent - setlistId; only offered, while editing, unless `deleteBlocked`
  *   says why not
  * @fires SetlistInfoMoveEvent - setlistId and spaceId; offered, while editing, when there is a

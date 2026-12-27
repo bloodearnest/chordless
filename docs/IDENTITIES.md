@@ -11,7 +11,7 @@ are depends on the space.
 | On the server | `setlists.leader_id`, an account | `setlists.leader_name`, words: the list itself stays on the device |
 
 **A name in words** (`leaderName`) is a leader with no account: a visiting leader from an email import, or someone who led before the team moved to
-Chordless. A setlist has `leaderId` or `leaderName`, never both. Choosing a leader replaces the name; changing anything else leaves it. A share link carries the leader's name only.
+Chordless. A setlist has `leaderId` or `leaderName`, never both. The details form offers the name as a choice of its own ("Visiting Vic (name only)"): choosing a person replaces it, "No leader" takes it off, and changing anything else leaves it. A share link carries the leader's name only.
 
 ## A church's people are only read
 

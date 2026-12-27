@@ -1190,12 +1190,19 @@ describe('the setlist page: header, menu and keys', () => {
       expect(dialog.shadowRoot?.querySelector('setlist-info')).to.exist
     })
 
-    it('replace a leader named in words with the one chosen, and keep it when none is', async () => {
+    it('replace a leader named in words with the one chosen, keep it when it is chosen, and take it off for no leader', async () => {
       await rig.open()
       const id = rig.page.currentSetlistId as string
       await rig.db.saveSetlist({ ...must(await rig.db.getSetlist(id)), leaderName: 'Visiting Vic' })
-      await rig.page.saveSetlistDetails({ ...changes('Kept'), leaderId: '' })
+      await rig.page.saveSetlistDetails({
+        ...changes('Kept'),
+        leaderId: '',
+        leaderName: 'Visiting Vic',
+      })
       expect(must(await rig.db.getSetlist(id)).leaderName).to.equal('Visiting Vic')
+      await rig.page.saveSetlistDetails({ ...changes('None'), leaderId: '' })
+      expect('leaderName' in must(await rig.db.getSetlist(id))).to.equal(false)
+      await rig.db.saveSetlist({ ...must(await rig.db.getSetlist(id)), leaderName: 'Visiting Vic' })
       await rig.page.saveSetlistDetails({
         ...changes('Chosen'),
         newLeader: 'Pat Person',

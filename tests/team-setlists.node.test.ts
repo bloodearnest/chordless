@@ -287,7 +287,7 @@ test('church setlists enforce membership, library ownership and versions', async
     'ok'
   )
   // A leader kept as a name, from before there were accounts for them: kept through changes to the rest of the
-  // setlist (whatever the record carries), and replaced when a leader is chosen
+  // setlist, changed or taken off when the record says so, and replaced when a leader is chosen
   sql
     .prepare(`INSERT INTO setlists (setlist_id, space_id, date, time, type, name, leader_id, leader_name, created_at, modified_at)
     VALUES ('old', ?, '2026-11-22', '', '', 'Old', NULL, 'Sam', ?, ?)`)
@@ -311,8 +311,16 @@ test('church setlists enforce membership, library ownership and versions', async
       .status,
     'ok'
   )
-  assert.equal(leaderNameOf(), 'Sam', 'not changed from here')
-  assert.equal((await batch('admin', old(3, { leaderId: 'admin' }))).status, 'ok')
+  assert.equal(leaderNameOf(), 'Someone else', 'changed')
+  assert.equal(
+    (await batch('admin', old(3, { leaderId: null, leaderName: undefined }))).status,
+    'ok'
+  )
+  assert.equal(leaderNameOf(), 'Someone else', 'left alone by a record that says nothing of it')
+  assert.equal((await batch('admin', old(4, { leaderId: null, leaderName: null }))).status, 'ok')
+  assert.equal(leaderNameOf(), null, 'taken off')
+  assert.equal((await batch('admin', old(5, { leaderId: null, leaderName: 'Sam' }))).status, 'ok')
+  assert.equal((await batch('admin', old(6, { leaderId: 'admin' }))).status, 'ok')
   assert.equal(leaderNameOf(), null, 'replaced by the person chosen')
   assert.deepEqual(sql.prepare('PRAGMA foreign_key_check').all(), [])
 })

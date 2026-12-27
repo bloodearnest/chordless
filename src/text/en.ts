@@ -1704,6 +1704,7 @@ details-leader = Leader (optional)
 details-no-leader = No leader
 # { $name } is the person who is using the app.
 details-leader-you = { $name } (you)
+details-leader-named = { $name } (name only)
 details-leader-other = Other…
 details-leader-name = Leader's name
 details-who = Which of these is you?

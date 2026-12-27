@@ -16,7 +16,7 @@ const annotationsOf = (entry: SetlistEntry) =>
 /** A song's structure in the setlist (docs/RECONCILE.md, "Structures") as one string */
 const structureOf = (entry: SetlistEntry) => JSON.stringify(entry.structure ?? null)
 
-const DETAILS = ['date', 'time', 'type', 'name', 'leaderId'] as const
+const DETAILS = ['date', 'time', 'type', 'name', 'leaderId', 'leaderName'] as const
 
 /** A song is the same song whichever chart (variant) the setlist uses of it */
 const keyOf = (entry: SetlistEntry) => entry.songId

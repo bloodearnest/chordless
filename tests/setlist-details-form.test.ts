@@ -199,6 +199,32 @@ describe('setlist-details-form', () => {
     expect(detail.newLeader).to.equal(undefined)
   })
 
+  it('offers the leader a setlist names in words, chosen, and says it is only a name', async () => {
+    await makeForm({ ...setlist, leaderId: '', leaderName: ' Visiting Vic ' })
+    form.allowOtherLeader = false
+    await form.updateComplete
+    expect([...field('leader').options].map(o => o.text)).to.deep.equal([
+      'No leader',
+      'Visiting Vic (name only)',
+      'Ann Smith',
+      'Ben Jones',
+    ])
+    expect(field('leader').selectedOptions[0].text).to.equal('Visiting Vic (name only)')
+    const kept = await save()
+    expect(kept.leaderId).to.equal('')
+    expect(kept.leaderName).to.equal('Visiting Vic')
+  })
+
+  it('saves no name in words once no leader, or a person, is chosen in its place', async () => {
+    await makeForm({ ...setlist, leaderId: '', leaderName: 'Visiting Vic' })
+    await choose('leader', '')
+    expect(await save()).to.not.have.property('leaderName')
+    await choose('leader', leaderValue('Ben Jones'))
+    const chosen = await save()
+    expect(chosen.leaderId).to.equal('ben-id')
+    expect(chosen).to.not.have.property('leaderName')
+  })
+
   it('marks the person using the app in the menu', async () => {
     await makeForm(setlist)
     form.meId = 'ben-id'

@@ -197,10 +197,11 @@ export async function applyTeamSetlist(
     throw error
   }
   // A team's leader is chosen from the church's people, but a name in words can be there: it is what a leader with no account
-  // becomes when an older team moved into its church (docs/CENTRAL_STORAGE.md), and what an update leaves alone
-  // (choosing a leader replaces it). It is never beside a person
+  // becomes when an older team moved into its church (docs/CENTRAL_STORAGE.md), or a visiting one from an email. It is never
+  // beside a person: choosing a leader replaces it. An update that says nothing of it leaves it alone
   if (record.leaderId && record.leaderName)
     return { status: 'invalid', error: 'The leader is a person or a name, not both' }
+  const saysName = (op.record as Record<string, unknown>).leaderName !== undefined
   const songs = JSON.stringify(record.songs)
   const values = [
     record.date,
@@ -246,11 +247,13 @@ export async function applyTeamSetlist(
             )
             .run()
         : await db
-            .prepare(`UPDATE setlists SET date = ?, time = ?, type = ?, name = ?, leader_id = ?, created_by = ?, created_at = ?, body = ?, songs = ?, version = version + 1, modified_at = ?, leader_name = CASE WHEN ? IS NULL THEN leader_name END
+            .prepare(`UPDATE setlists SET date = ?, time = ?, type = ?, name = ?, leader_id = ?, created_by = ?, created_at = ?, body = ?, songs = ?, version = version + 1, modified_at = ?, leader_name = CASE WHEN ? THEN ? WHEN ? IS NULL THEN leader_name END
           WHERE space_id = ? AND setlist_id = ? AND version = ? AND ${eligible} AND ${sameLibrary} AND ${leader}`)
             .bind(
               ...values,
               now,
+              saysName ? 1 : 0,
+              record.leaderName ?? null,
               record.leaderId,
               team,
               op.id,
