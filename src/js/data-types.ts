@@ -241,6 +241,9 @@ export interface ChordProRecord {
   editedFrom?: string
 }
 
+/** What an edited chart keeps of the text before the edit: both, or neither */
+export type ChartEdit = Required<Pick<ChordProRecord, 'base' | 'editedFrom'>>
+
 // ==================== Annotations on a chart (docs/ANNOTATIONS.md) ====================
 
 /**

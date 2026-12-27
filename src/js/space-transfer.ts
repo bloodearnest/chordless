@@ -7,7 +7,14 @@
  * only what is new.
  */
 
-import type { Person, ScoreRecord, Setlist, SetlistEntry, SongRecord } from './data-types.ts'
+import type {
+  ChartEdit,
+  Person,
+  ScoreRecord,
+  Setlist,
+  SetlistEntry,
+  SongRecord,
+} from './data-types.ts'
 import { ChordlessDB } from './db.ts'
 import { findPerson, resolvePerson } from './leaders.ts'
 import { scoreRecord } from './score-record.ts'
@@ -25,7 +32,7 @@ export type TransferMode = 'copy' | 'move' | 'import'
 /** What a transfer reads from: a space's database, or an export file read into memory */
 export interface TransferSource {
   getAllSongs(options?: { includeDeleted?: boolean }): Promise<SongRecord[]>
-  getChordPro(id: string): Promise<{ content: string } | undefined>
+  getChordPro(id: string): Promise<({ content: string } & Partial<ChartEdit>) | undefined>
   getAllSetlists(): Promise<Setlist[]>
   /** The people who lead the setlists */
   getAllPeople(): Promise<Person[]>
@@ -58,6 +65,11 @@ export function emptyReport(): TransferReport {
     entriesWithoutSong: 0,
     scoresAdded: 0,
   }
+}
+
+/** The text before the edit that a chart is, if it is an edited one */
+export function editOf({ base, editedFrom }: Partial<ChartEdit>): ChartEdit | undefined {
+  return base !== undefined && editedFrom !== undefined ? { base, editedFrom } : undefined
 }
 
 /** A song's uuid in the source, and the uuid of the same chart in the destination */
@@ -111,6 +123,10 @@ export async function copySongs(
         deletedAt: song.deletedAt,
         generator: song.generator,
         detection: song.detection,
+        // (what a leader set of the order it is sung in goes with it: its steps are the chart's parts, and the chart is the same)
+        form: song.form,
+        licence: song.licence,
+        edit: editOf(chordpro),
       },
       index
     )

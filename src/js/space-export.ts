@@ -18,14 +18,19 @@
  * so running it twice adds nothing; it deletes nothing.
  */
 
-import type { Person, ScoreRecord, Setlist, SongRecord } from './data-types.ts'
+import type { ChartEdit, Person, ScoreRecord, Setlist, SongRecord } from './data-types.ts'
 import type { ChordlessDB } from './db.ts'
 import { adoptLegacyLeader } from './leaders.ts'
 import { PAD_FILE_KEYS } from './pad-keys.ts'
 import { type PadSet, readPadSetAudio, uploadPadSet } from './pad-set-service.ts'
 import { collectPersonalLayer, type PersonalLayer } from './personal-layer.ts'
 import { scoreRecord } from './score-record.ts'
-import { type TransferReport, type TransferSource, transferSpace } from './space-transfer.ts'
+import {
+  editOf,
+  type TransferReport,
+  type TransferSource,
+  transferSpace,
+} from './space-transfer.ts'
 import { personContent } from './sync/person-hash.ts'
 import { setlistContent } from './sync/setlist-hash.ts'
 import type { MemberRole } from './team-roles.ts'
@@ -97,7 +102,13 @@ type ExportSong = Pick<
   | 'deletedAt'
   | 'generator'
   | 'detection'
-> & { file: string }
+  | 'form'
+  | 'licence'
+> & {
+  file: string
+  /** Of an edited chart: the file of its text before the edit, and that text's hash then (`ChordProRecord`) */
+  edited?: { file: string; from: string }
+}
 
 /** A lead sheet in an export: the song it is of (by the song's uuid in the file), its key, and its file */
 interface ExportScore {
@@ -111,6 +122,8 @@ export interface SpaceExport {
   manifest: ExportManifest
   songs: SongRecord[]
   chordpro: Map<string, string>
+  /** What the edited charts were before the edit, by the same name as the chart in `chordpro` */
+  edits: Map<string, ChartEdit>
   /** The lead sheets, by the uuid of the song each is of in `songs` (none in an export from before there were) */
   scores: ScoreRecord[]
   setlists: Setlist[]
@@ -167,8 +180,12 @@ export async function createExport(
   for (const song of await db.getAllSongs({ includeDeleted: true })) {
     const chordpro = await db.getChordPro(song.chordproFileId)
     if (!chordpro) continue
-    const file = `songs/${slug(song.title)}-${shortId(song.uuid)}.cho`
+    const name = `songs/${slug(song.title)}-${shortId(song.uuid)}`
+    const file = `${name}.cho`
     files.push({ name: file, data: chordpro.content })
+    const edit = editOf(chordpro)
+    const before = `${name}.before-edit.cho`
+    if (edit) files.push({ name: before, data: edit.base })
     songs.push({
       uuid: song.uuid,
       id: song.id,
@@ -193,7 +210,10 @@ export async function createExport(
       ...(song.deletedAt ? { deletedAt: song.deletedAt } : {}),
       generator: song.generator,
       detection: song.detection,
+      form: song.form,
+      licence: song.licence,
       file,
+      ...(edit ? { edited: { file: before, from: edit.editedFrom } } : {}),
     })
   }
 
@@ -302,11 +322,15 @@ export async function readExport(file: Blob): Promise<SpaceExport> {
   }
 
   const chordpro = new Map<string, string>()
+  const edits = new Map<string, ChartEdit>()
   const songs: SongRecord[] = []
   for (const song of JSON.parse(await text('songs.json')) as ExportSong[]) {
     const content = await text(song.file)
     chordpro.set(song.file, content)
-    const { file: chordproFileId, ...record } = song
+    const { file: chordproFileId, edited, ...record } = song
+    // (a file that lists the text before an edit but lacks it is read without it: the chart is what matters)
+    if (edited && byName.has(edited.file))
+      edits.set(song.file, { base: await text(edited.file), editedFrom: edited.from })
     songs.push({
       ...record,
       chordproFileId,
@@ -363,6 +387,7 @@ export async function readExport(file: Blob): Promise<SpaceExport> {
     church,
     songs,
     chordpro,
+    edits,
     scores,
     setlists: adopted,
     people,
@@ -383,7 +408,7 @@ function sourceOf(exported: SpaceExport): TransferSource {
     getAllSongs: async () => exported.songs,
     getChordPro: async id => {
       const content = exported.chordpro.get(id)
-      return content === undefined ? undefined : { content }
+      return content === undefined ? undefined : { content, ...exported.edits.get(id) }
     },
     getAllSetlists: async () => exported.setlists,
     getAllPeople: async () => exported.people,
