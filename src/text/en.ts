@@ -68,6 +68,8 @@ toast-setlist-create-failed = Couldn't create the setlist.
 ## Songs
 
 toast-range-save-failed = Couldn't save the melody range.
+# A song's key, and how its sections are shown, are saved when edit mode is left in the library.
+toast-library-song-save-failed = Couldn't save the song's key and sections.
 # A song waiting to be imported could not be saved on this device. { $title } is the song.
 toast-import-save-failed = Couldn't save { $title }.
 # Some of the songs waiting to be imported could not be saved. Those that were are off the list.

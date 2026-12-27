@@ -506,8 +506,12 @@ export class LibraryView extends PageView {
     this._melody = { shown: false, unavailable: false, on: false }
   }
 
-  /** Render a (possibly transposed) chart into the song view, and set its sections up */
-  async #renderSong(parsed: ParsedChart, song: SongWithContent): Promise<void> {
+  /** Render a (possibly transposed) chart into the song view, and set its sections up: as they are saved, or as `states` has them */
+  async #renderSong(
+    parsed: ParsedChart,
+    song: SongWithContent,
+    states: SectionState[] = []
+  ): Promise<void> {
     const content = this.#content.value as HTMLElement
     // (a song shown as its lead sheet keeps it through being drawn again: its lyrics are not seen meanwhile)
     const sheet = this.#melodyOn ? shownSheet(content) : null
@@ -517,6 +521,8 @@ export class LibraryView extends PageView {
     const model = createLibrarySongModel(song, db, db.spaceId)
     await SongViewManager.renderSongView(parsed, content, { songIndex: 0, sheet })
     SongViewManager.initializeSongSections(content, model, { editMode: this.#editMode })
+    // (before the lead sheet is drawn, which can take a while: a section changed meanwhile is not put back)
+    for (const [index, section] of this.#sections().entries()) Object.assign(section, states[index])
     // (a song the library holds of another space has none of its melodies here, so none is shown)
     await this.#applyMelody()
   }
@@ -563,35 +569,33 @@ export class LibraryView extends PageView {
         model.setKey(this.#key)
       }
 
-      for (const [index, state] of Object.entries(this.#sectionDefaults())) {
-        model.setSectionState(Number(index), state)
+      // (against what is kept, not against how a section starts: one that was hidden and is shown again is a change to keep)
+      for (const section of this.#sections()) {
+        const index = Number(section.getAttribute('section-index'))
+        const { hideMode, isCollapsed, isHidden } = section
+        const kept = model.getSectionState(index)
+        if (
+          hideMode !== kept.hideMode ||
+          isCollapsed !== kept.isCollapsed ||
+          isHidden !== kept.isHidden
+        )
+          model.setSectionState(index, { hideMode, isCollapsed, isHidden })
       }
 
       await model.save()
     } catch (error) {
       console.error('Error saving library song:', error)
       reportError(error, { 'chordless.error.where': 'library.save-song' })
+      toast(t('toast-library-song-save-failed'), { kind: 'error', details: errorMessage(error) })
     }
-  }
-
-  /** The sections not in their default state, by section index */
-  #sectionDefaults(): Record<string, SectionState> {
-    const defaults: Record<string, SectionState> = {}
-    for (const section of this.#sections()) {
-      const index = Number(section.getAttribute('section-index'))
-      const { hideMode, isCollapsed, isHidden } = section
-      if (hideMode !== 'none' || isCollapsed || isHidden) {
-        defaults[index.toString()] = { hideMode, isCollapsed, isHidden }
-      }
-    }
-    return defaults
   }
 
   // ==================== Key ====================
 
   #updateKeySelector(selectedKey: string): void {
-    // (the template always has the key picker)
-    const keySelector = this.#keySelector.value as KeySelector
+    // (none once the page has been left, which can be while the song is drawn again)
+    const keySelector = this.#keySelector.value
+    if (!keySelector) return
     keySelector.value = selectedKey
     keySelector.keys = getAvailableKeys(selectedKey)
     keySelector.originalKey = (this.#song?.originalKey || this.#parsed?.metadata?.key) as string
@@ -612,16 +616,13 @@ export class LibraryView extends PageView {
       isCollapsed,
       isHidden,
     }))
-    await this.#renderInKey(newKey)
+    await this.#renderInKey(newKey, states)
     // (the song may have been closed while it was drawn again: someone changed the key and went back to the list)
     if (!this.#song) return
-    this.#sections().forEach((section, index) => {
-      if (states[index]) Object.assign(section, states[index])
-    })
     this.#updateKeySelector(newKey)
   }
 
-  async #renderInKey(targetKey: string | undefined): Promise<void> {
+  async #renderInKey(targetKey: string | undefined, states?: SectionState[]): Promise<void> {
     // Transpose a copy from the song's own key: transposeSong changes the chart
     // in place, and the stored one (shared with the parse cache) must stay as is
     const parsed = structuredClone(this.#parsed as ParsedChart)
@@ -632,7 +633,7 @@ export class LibraryView extends PageView {
     parsed.metadata.key = targetKey
     this.#key = targetKey
 
-    await this.#renderSong(parsed, this.#song as SongWithContent)
+    await this.#renderSong(parsed, this.#song as SongWithContent, states)
   }
 
   // ==================== Sections ====================
