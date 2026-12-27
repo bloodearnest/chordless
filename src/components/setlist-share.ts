@@ -208,13 +208,14 @@ export class SetlistShare extends LitElement {
 
       @media (max-height: 48rem) {
         section {
-          padding-block: 0.25rem 0;
+          padding-bottom: 0;
           gap: 0.5rem;
         }
 
-        .print {
-          margin-top: 0.5rem;
-          padding-top: 0.5rem;
+        /* (less in the buttons, for room round the words) */
+        .modes .btn,
+        .print .btn {
+          padding-block: 0.5rem;
         }
 
         textarea {
@@ -306,7 +307,7 @@ export class SetlistShare extends LitElement {
   syncFirst: (spaceId: string) => Promise<void> = async spaceId =>
     (await import('../js/space-data-runtime.ts')).syncSpaceDataFor(spaceId)
 
-  /** Whether the setlist is shared by a link (the share button is lit by it) */
+  /** Whether the setlist is shared by a link (the share button has a dot for it) */
   get shared(): boolean {
     return Boolean(this._server)
   }
