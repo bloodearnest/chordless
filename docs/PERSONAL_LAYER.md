@@ -205,7 +205,7 @@ Who controls a setlist is worked out in `src/js/setlist-control.ts`, for the pag
 | What | Kept as | Notes |
 |---|---|---|
 | Start with lyrics only | `section_defaults` | the switch |
-| Capo and tuning controls on | `enable_capo` | the switch |
+| Capo and tuning controls on | `enable_capo` | the switch (off, what was set is kept, and not shown) |
 | Instrument pitch controls on | `enable_pitch` | the switch |
 | The type | `musician_type`: `singer`, `guitarist`, `transposing`, `general` (shown as Other), `custom` | `drummer` is read as `singer`; changing a switch by hand makes it `custom` (or the preset it now matches) |
 | Tuning, device default | `tuning` (semitones the shapes go up) | |

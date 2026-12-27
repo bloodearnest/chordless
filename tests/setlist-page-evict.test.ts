@@ -117,7 +117,8 @@ describe('the setlist page keeps only the songs near the one in view', () => {
         engraved.push(index)
       }
       rig.page._melodyOn.add(3)
-      rig.page._applyPitch()
+      rig.page.instrument.changePitch('bb')
+      rig.page.instrument.changePitch(null)
       expect(engraved).to.deep.equal([])
       expect(rig.page._songDrawn(3)).to.equal(false)
     })

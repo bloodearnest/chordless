@@ -425,13 +425,6 @@ describe('the setlist page: sections, key, tempo and capo', () => {
       expect(stored.capos).to.deep.equal({ [setlist.songs[1].songUuid]: 4 })
     })
 
-    it('saves no capos when the capo is off', async () => {
-      const setlist = await rig.open()
-      rig.page.songs[1].currentCapo = 4
-      rig.page.saveState()
-      expect(loadSetlistLocalState(setlist.id, setlist.songs).capoValues).to.deep.equal({})
-    })
-
     it('puts the sections back when the user’s defaults change, once the setlist is shown', async () => {
       await rig.open()
       window.dispatchEvent(new SectionDefaultsEvent('singer', { all: 'lyrics' }))
@@ -603,7 +596,7 @@ describe('the setlist page: sections, key, tempo and capo', () => {
     it('is not changed while it is off, or on the overview, or for a song that is not there', async () => {
       await rig.open()
       await rig.page.handleCapoChange(3)
-      rig.page._capoEnabled = true
+      rig.page.instrument.capoEnabled = true
       await rig.page.handleCapoChange(3)
       rig.page.showSong(0, true)
       rig.page.songs[0] = undefined as never
@@ -633,6 +626,28 @@ describe('the setlist page: sections, key, tempo and capo', () => {
       expect(($('#song-0 song-display') as unknown as { capo: number }).capo).to.equal(0)
     })
 
+    it('is kept while the controls are off, whatever else is saved, and is there when they are on again', async () => {
+      setCapoPreference(true)
+      const setlist = await rig.open()
+      rig.page.showSong(0, true)
+      await rig.page.handleCapoChange(3)
+      setCapoPreference(false)
+      await rig.page.sections.act(0, 0, 'show-lyrics')
+      const kept = () =>
+        loadSetlistLocalState(
+          setlist.id,
+          rig.page.songs.map(song => song._setlistEntry)
+        ).capoValues
+      expect(kept(), 'after a section was changed').to.deep.equal({ 0: 3 })
+
+      // (and opened with them off, and turned on later)
+      await rig.page.renderSetlist(setlist.id)
+      await rig.page.sections.act(0, 0, 'show-all')
+      expect(kept(), 'after it was opened again').to.deep.equal({ 0: 3 })
+      setCapoPreference(true)
+      expect(must(rig.page.songs[0]).currentCapo).to.equal(3)
+    })
+
     it('is shown on the song being viewed when the preference is turned on', async () => {
       await rig.open()
       rig.page.showSong(1, true)
@@ -648,7 +663,9 @@ describe('the setlist page: sections, key, tempo and capo', () => {
       rig.root.querySelector('#capo-selector')?.remove()
       rig.page.header.showCapo(2)
       rig.page.header.showCurrentCapo()
-      rig.page._applyCapoPreferenceToDisplays()
+      setCapoPreference(false)
+      setCapoPreference(true)
+      expect(rig.errors).to.deep.equal([])
     })
   })
 

@@ -715,7 +715,8 @@ describe('the setlist page', () => {
       await open()
       page.songs[0].currentCapo = 2
 
-      page._applyCapoPreferenceToDisplays()
+      page.refreshSongs()
+      await settle()
 
       expect(capoOf(0)).to.equal(0)
     })
@@ -815,7 +816,7 @@ describe('the setlist page', () => {
       setTuningPreference(1)
       await open()
       expect(bar().showTuning).to.equal(false)
-      expect(page.effectiveTuning()).to.equal(0)
+      expect(page.instrument.tuning()).to.equal(0)
       expect([tuningOf(0), tuningOf(1)]).to.deep.equal([0, 0])
     })
 
@@ -827,7 +828,7 @@ describe('the setlist page', () => {
         await open()
         expect(bar().tuning).to.equal(null)
         expect(bar().deviceTuning).to.equal(1)
-        expect(page.effectiveTuning()).to.equal(1)
+        expect(page.instrument.tuning()).to.equal(1)
         expect([tuningOf(0), tuningOf(1)]).to.deep.equal([null, null])
       })
 
@@ -835,19 +836,19 @@ describe('the setlist page', () => {
         setTuningPreference(1)
         await open()
         const metadata = must(root.querySelector<MusicalMetadataDisplay>('#musical-metadata'))
-        page.changeSetlistTuning(2)
+        page.instrument.changeTuning(2)
         await settle()
         expect(stored().tuning).to.equal(2)
-        expect(page.effectiveTuning()).to.equal(2)
+        expect(page.instrument.tuning()).to.equal(2)
         expect(bar().tuning).to.equal(2)
         expect([tuningOf(0), tuningOf(1)]).to.deep.equal([2, 2])
         expect(metadata.tuning).to.equal(2)
 
         // (and the device's again, when asked for)
-        page.changeSetlistTuning(null)
+        page.instrument.changeTuning(null)
         await settle()
         expect('tuning' in stored()).to.equal(false)
-        expect(page.effectiveTuning()).to.equal(1)
+        expect(page.instrument.tuning()).to.equal(1)
         expect(bar().tuning).to.equal(null)
         expect([tuningOf(0), tuningOf(1)]).to.deep.equal([null, null])
         expect(metadata.tuning).to.equal(1)
@@ -860,28 +861,28 @@ describe('the setlist page', () => {
         expect(bar().editMode).to.equal(true)
         bar().dispatchEvent(new SetlistBarTuningEvent(1))
         await settle()
-        expect(page.effectiveTuning()).to.equal(1)
+        expect(page.instrument.tuning()).to.equal(1)
         page.overview.setEditMode(false)
       })
 
       it('carries on when there is no overview to show it in', async () => {
         await open()
         page.overview.attach(null)
-        expect(() => page.changeSetlistTuning(1)).to.not.throw()
-        expect(page.effectiveTuning()).to.equal(1)
+        expect(() => page.instrument.changeTuning(1)).to.not.throw()
+        expect(page.instrument.tuning()).to.equal(1)
       })
 
       it('follows the device’s tuning when it is changed, unless the setlist has its own', async () => {
         await open()
         setTuningPreference(2)
         await settle()
-        expect(page.effectiveTuning()).to.equal(2)
-        page.changeSetlistTuning(0)
+        expect(page.instrument.tuning()).to.equal(2)
+        page.instrument.changeTuning(0)
         setTuningPreference(1)
         window.dispatchEvent(new TuningPreferenceEvent(1))
         page.overview.setEditMode(true)
         await settle()
-        expect(page.effectiveTuning()).to.equal(0)
+        expect(page.instrument.tuning()).to.equal(0)
         expect(bar().deviceTuning).to.equal(1)
         page.overview.setEditMode(false)
       })
@@ -896,7 +897,7 @@ describe('the setlist page', () => {
         )
         const untuned = selector.referenceKey
         expect(untuned).to.not.equal('')
-        page.changeSetlistTuning(2)
+        page.instrument.changeTuning(2)
         expect(selector.referenceKey).to.not.equal(untuned)
       })
     })
@@ -934,7 +935,7 @@ describe('the setlist page', () => {
         setPitchPreference('eb')
         await open()
         expect([pitchOfDisplay(0), pitchOfDisplay(1)]).to.deep.equal([null, null])
-        expect(page.pitchOf(page.songs[0])).to.deep.equal({
+        expect(page.instrument.pitchOf(page.songs[0])).to.deep.equal({
           own: null,
           followed: 'eb',
           shown: 'eb',
@@ -945,12 +946,12 @@ describe('the setlist page', () => {
         setPitchPreference('eb')
         await open()
         page.overview.setEditMode(true)
-        page.changeSetlistPitch('bb')
+        page.instrument.changePitch('bb')
         await settle()
         expect(stored().pitch).to.equal('bb')
         expect(bar().pitch).to.equal('bb')
         expect([pitchOfDisplay(0), pitchOfDisplay(1)]).to.deep.equal(['bb', 'bb'])
-        page.changeSetlistPitch(null)
+        page.instrument.changePitch(null)
         await settle()
         expect('pitch' in stored()).to.equal(false)
         expect(bar().pitch).to.equal(null)
@@ -963,17 +964,21 @@ describe('the setlist page', () => {
         await open()
         page.sectionObserver?.disconnect()
         page.currentSongIndex = 1
-        page.changeSetlistPitch('bb')
-        page.handlePitchChange('f')
+        page.instrument.changePitch('bb')
+        page.instrument.changeSongPitch('f')
         await settle()
         expect(page.songs[1].currentPitch).to.equal('f')
         expect(pitchOfDisplay(1)).to.equal('f')
         expect(pitchOfDisplay(0)).to.equal('bb')
         expect(Object.values(stored().pitches)).to.deep.equal(['f'])
-        expect(page.pitchOf(page.songs[1])).to.deep.equal({ own: 'f', followed: 'bb', shown: 'f' })
+        expect(page.instrument.pitchOf(page.songs[1])).to.deep.equal({
+          own: 'f',
+          followed: 'bb',
+          shown: 'f',
+        })
         // (the same again changes nothing; none follows the setlist's again)
-        page.handlePitchChange('f')
-        page.handlePitchChange(null)
+        page.instrument.changeSongPitch('f')
+        page.instrument.changeSongPitch(null)
         await settle()
         expect(pitchOfDisplay(1)).to.equal('bb')
         expect('pitches' in stored()).to.equal(false)
@@ -983,7 +988,7 @@ describe('the setlist page', () => {
         await open()
         page.sectionObserver?.disconnect()
         page.currentSongIndex = 1
-        page.handlePitchChange('f')
+        page.instrument.changeSongPitch('f')
         expect(page.songs[1].currentPitch).to.equal('f')
         await page.resetCurrentSong()
         expect(page.songs[1].currentPitch).to.equal(null)
@@ -992,7 +997,7 @@ describe('the setlist page', () => {
       it('does nothing for a song on the overview, where none is shown', async () => {
         await open()
         page.currentSongIndex = -1
-        page.handlePitchChange('bb')
+        page.instrument.changeSongPitch('bb')
         expect(page.songs.every(song => song.currentPitch === null)).to.equal(true)
       })
 
@@ -1012,7 +1017,7 @@ describe('the setlist page', () => {
         )
         expect(selector.value).to.equal('')
         expect(selector.followed).to.equal('eb')
-        page.handlePitchChange('concert')
+        page.instrument.changeSongPitch('concert')
         expect(metadata.instrument).to.equal('')
         expect(selector.value).to.equal('concert')
       })
@@ -1034,7 +1039,7 @@ describe('the setlist page', () => {
       it('takes a pitch chosen in the overview’s bar', async () => {
         await open()
         bar().dispatchEvent(new SetlistBarPitchEvent('f'))
-        expect(page.pitchOf(page.songs[0]).shown).to.equal('f')
+        expect(page.instrument.pitchOf(page.songs[0]).shown).to.equal('f')
         expect(stored().pitch).to.equal('f')
       })
 
@@ -1061,8 +1066,8 @@ describe('the setlist page', () => {
       it('carries on when there is no overview to show it in', async () => {
         await open()
         page.overview.attach(null)
-        expect(() => page.changeSetlistPitch('bb')).to.not.throw()
-        expect(page.pitchOf(page.songs[0]).shown).to.equal('bb')
+        expect(() => page.instrument.changePitch('bb')).to.not.throw()
+        expect(page.instrument.pitchOf(page.songs[0]).shown).to.equal('bb')
       })
     })
   })

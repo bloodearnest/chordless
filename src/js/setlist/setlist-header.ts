@@ -17,7 +17,7 @@ import type { SongBar } from '../../components/song-bar.ts'
 import type { SongSettingsPopover } from '../../components/song-settings-popover.ts'
 import type { Setlist } from '../data-types.ts'
 import { type ChordlessDB, SETLIST_TYPES } from '../db.ts'
-import { type PitchId, pitchShort } from '../instrument-pitch.ts'
+import { pitchShort } from '../instrument-pitch.ts'
 import { leaderName } from '../leaders.ts'
 import {
   getLiveSyncCanLead,
@@ -33,11 +33,11 @@ import { runsFor, songStructures } from '../song-structures.ts'
 import { getSongUserPrefs } from '../song-user-prefs.ts'
 import { t } from '../text.ts'
 import { getAvailableKeys, transposeKeyName } from '../transpose.ts'
-import type { Tuning } from '../tuning.ts'
 import { normalizeCapo } from '../utils/capo.ts'
 import { formatSetlistDate, setlistTitle } from '../utils/date-utils.ts'
 import { sleep } from '../utils/sleep.ts'
 import { isEditMode, setBodyEditMode } from './edit-mode-ui.ts'
+import type { InstrumentController } from './instrument-controller.ts'
 import type { RuntimeSong } from './runtime-songs.ts'
 
 /** What the header asks of the page it is in */
@@ -47,17 +47,15 @@ export interface HeaderHost {
   /** The song being viewed, -1 for the overview */
   readonly currentSongIndex: number
   readonly currentSetlist: Setlist | undefined
-  readonly _capoEnabled: boolean
   /** Whether the person may change the setlist for everyone: its songs' structures are theirs to set */
   readonly _mayControl: boolean
   /** Whether the person using the device may change this song for everyone (key, tempo): they may change the setlist, or added it for themselves */
   mayChangeSong(song: RuntimeSong | null | undefined): boolean
-  /** How the guitar is tuned now: the setlist's, or the device's (docs/PERSONAL_LAYER.md) */
-  effectiveTuning(): Tuning
-  /** The instrument pitch controls are on (docs/PERSONAL_LAYER.md) */
-  readonly _pitchEnabled: boolean
-  /** The pitch a song has, and the one it follows when it has none (the setlist's, or the device's) */
-  pitchOf(song: RuntimeSong | null): { own: PitchId | null; followed: PitchId; shown: PitchId }
+  /** How the person plays it: the capo, tuning and instrument pitch */
+  readonly instrument: Pick<
+    InstrumentController,
+    'capoEnabled' | 'pitchEnabled' | 'tuning' | 'pitchOf'
+  >
   _database(): ChordlessDB
   /** The song's melody and its key, or null when it has none */
   melodyOf(song: RuntimeSong): Promise<unknown>
@@ -197,8 +195,8 @@ export class SetlistHeader {
     if (!bar) return
     bar.hidden = !song
     // (each person's: whatever the song)
-    bar.capo = this.host._capoEnabled
-    bar.pitch = this.host._pitchEnabled
+    bar.capo = this.host.instrument.capoEnabled
+    bar.pitch = this.host.instrument.pitchEnabled
     if (!song) return
     bar.songIndex = this.host.currentSongIndex
     bar.leader = this.host._mayControl
@@ -276,7 +274,7 @@ export class SetlistHeader {
     const musicalMetadata = this.#find<MusicalMetadataDisplay>('#musical-metadata')
     const keySelector = this.#find<KeySelector>('#key-selector')
     const capoSelector = this.#find<CapoSelector>('#capo-selector')
-    const { _capoEnabled: capoEnabled } = this.host
+    const { capoEnabled } = this.host.instrument
 
     if (song) {
       if (song.currentKey) {
@@ -291,7 +289,7 @@ export class SetlistHeader {
       if (musicalMetadata) {
         musicalMetadata.keyValue = song.currentKey || ''
         musicalMetadata.capoValue = capoEnabled ? (song.currentCapo ?? 0) : 0
-        musicalMetadata.tuning = this.host.effectiveTuning()
+        musicalMetadata.tuning = this.host.instrument.tuning()
         musicalMetadata.instrument = this.instrumentSaid(song)
         musicalMetadata.bpm = song.currentBPM || null
         musicalMetadata.timeSignature = song.metadata?.time || song.metadata?.timeSignature || ''
@@ -337,8 +335,8 @@ export class SetlistHeader {
 
   /** The instrument pitch as the metadata says it: "B♭", or nothing for concert pitch */
   instrumentSaid(song: RuntimeSong | null): string {
-    const { shown } = this.host.pitchOf(song)
-    return this.host._pitchEnabled && shown !== 'concert' ? pitchShort(shown) : ''
+    const { shown } = this.host.instrument.pitchOf(song)
+    return this.host.instrument.pitchEnabled && shown !== 'concert' ? pitchShort(shown) : ''
   }
 
   /** The instrument pitch changed: the picker for the song, and what the metadata says */
@@ -348,9 +346,9 @@ export class SetlistHeader {
     const selector = this.#find<PitchSelector>('#pitch-selector')
     if (!selector) return
     const bar = this.#find<SongBar>('#song-bar')
-    if (bar) bar.pitch = this.host._pitchEnabled
-    if (!this.host._pitchEnabled || !song) return
-    const { own, followed } = this.host.pitchOf(song)
+    if (bar) bar.pitch = this.host.instrument.pitchEnabled
+    if (!this.host.instrument.pitchEnabled || !song) return
+    const { own, followed } = this.host.instrument.pitchOf(song)
     selector.value = own ?? ''
     selector.followed = followed
     selector.follows = 'the setlist'
@@ -359,7 +357,7 @@ export class SetlistHeader {
 
   /** The tuning changed: the song's metadata says so, and the capo picker shows the keys from it */
   showTuning() {
-    this.showMetadata({ tuning: this.host.effectiveTuning() })
+    this.showMetadata({ tuning: this.host.instrument.tuning() })
     this.showCurrentCapo()
   }
 
@@ -460,12 +458,12 @@ export class SetlistHeader {
 
   /** Show a capo in the capo picker (when the capo is on), against `key` or the last one shown */
   showCapo(value: unknown, key: string | null | undefined = null) {
-    if (!this.host._capoEnabled) return
+    if (!this.host.instrument.capoEnabled) return
     const capoSelector = this.#find<CapoSelector>('#capo-selector')
     if (!capoSelector) return
     capoSelector.value = normalizeCapo(value)
     // (the key the shapes are in at each capo starts from the tuning: a guitar tuned down plays higher)
-    const tuning = this.host.effectiveTuning()
+    const tuning = this.host.instrument.tuning()
     capoSelector.referenceKey =
       (key && tuning ? transposeKeyName(key, tuning) : key) || this.#capoKey || ''
     this.#capoKey = capoSelector.referenceKey
@@ -475,7 +473,7 @@ export class SetlistHeader {
   /** Show the capo picker if the capo is on, with the song being viewed's capo */
   showCurrentCapo() {
     const capoSelector = this.#find<CapoSelector>('#capo-selector')
-    if (!capoSelector || !this.host._capoEnabled) return
+    if (!capoSelector || !this.host.instrument.capoEnabled) return
     const song = this.#song
     this.showCapo(song?.currentCapo, song?.currentKey)
   }
@@ -485,9 +483,9 @@ export class SetlistHeader {
     const capoSelector = this.#find<CapoSelector>('#capo-selector')
     if (!capoSelector) return
     const bar = this.#find<SongBar>('#song-bar')
-    if (bar) bar.capo = this.host._capoEnabled
+    if (bar) bar.capo = this.host.instrument.capoEnabled
     const song = this.#song
-    if (this.host._capoEnabled && song) this.showCapo(song.currentCapo, song.currentKey)
+    if (this.host.instrument.capoEnabled && song) this.showCapo(song.currentCapo, song.currentKey)
     else capoSelector.referenceKey = ''
   }
 
