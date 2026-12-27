@@ -67,8 +67,10 @@ be undone. A test that every table with an address or an account is on this list
 
 ## Pad sets and the media player
 
-They have a page of their own, `/media` (`media-page.ts`), always in the menu so that the player can be found and turned on. Everything about the player is there
-and nothing in Preferences: the switch, then the settings (pads, metronome, stereo split) and the pad sets. Pads are off the Account page
+Their settings (`media-player-settings.ts`) are a dialog over the page being shown, so that a setlist is not left to change them. The menu opens it, always,
+so that the player can be found and turned on, and so does the player's own settings button. `/media` (`media-page.ts`) is the same settings as a page, for
+an address typed or kept. Everything about the player is there and nothing in Preferences: the switch, then the settings (pads, metronome, stereo split) and
+the pad sets, with uploading one. Pads are off the Account page
 because they are the biggest thing on a device and only matter with the player.
 
 A pad set belongs to a library (`libraries.pad_sets`), so a church's teams share them and a person's own are in their Personal library. **Any member may add

@@ -4,8 +4,8 @@ import './media-player-settings.ts'
 import { panelStyles } from './shared-styles.ts'
 
 /**
- * The media player (docs/ACCOUNT.md, "Pad sets and the media player"): everything about it is here
- * and nowhere in Preferences. Its switch is at the top, then the click track, then the pads, whose
+ * The media player's settings as a page, at /media (docs/ACCOUNT.md, "Pad sets and the media player"):
+ * the menu and the player open the same ones in a dialog, over the page being shown. Its switch is at the top, then the click track, then the pads, whose
  * select is also where a new pad set is uploaded.
  */
 export class MediaPage extends LitElement {
@@ -31,7 +31,7 @@ export class MediaPage extends LitElement {
       <div class="content">
         <div class="panel">
           <p>${t('media-page-text')}</p>
-          <media-player-settings uploads></media-player-settings>
+          <media-player-settings></media-player-settings>
         </div>
       </div>
     `

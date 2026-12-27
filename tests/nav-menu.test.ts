@@ -215,6 +215,29 @@ describe('nav-menu', () => {
     expect(customElements.get('app-preferences')).to.not.equal(undefined)
   })
 
+  it("opens the media player's settings over the page, from the menu and from a link in the help", async () => {
+    const menu = await setUp('<nav-menu></nav-menu>')
+    const modal = () => menu.shadowRoot.querySelector('app-modal[heading="Media Player Settings"]')
+    expect(menu.shadowRoot.querySelector('media-player-settings')).to.equal(null)
+    ;[...menu.shadowRoot.querySelectorAll('button.nav-menu-item')]
+      .find(item => item.textContent.trim() === 'Media Player')
+      .click()
+    await waitUntil(() => modal().open)
+    expect(modal().querySelector('media-player-settings').folds).to.equal(true)
+    modal().close()
+
+    provideRoute({ name: 'songs' })
+    await settle()
+    const link = document.createElement('a')
+    link.href = '/media'
+    menu.shadowRoot.querySelector('app-modal[heading="Song Library"]').append(link)
+    const click = new MouseEvent('click', { bubbles: true, composed: true, cancelable: true })
+    link.dispatchEvent(click)
+    expect(click.defaultPrevented).to.equal(true)
+    await waitUntil(() => modal().open)
+    provideRoute(null)
+  })
+
   it('validates a pasted setlist link and opens it with its guest token', async () => {
     const menu = await setUp('<nav-menu></nav-menu>')
     const button = [...menu.shadowRoot.querySelectorAll('button.nav-menu-item')].find(

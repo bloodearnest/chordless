@@ -2,7 +2,6 @@ import { css, html, LitElement, nothing } from 'lit'
 import { loadMediaSettings, type MediaSettings, saveMediaSettings } from '../js/media-settings.ts'
 import type { PadSet } from '../js/pad-set-service.ts'
 import { PadSetsController } from '../js/pad-sets-controller.ts'
-import { rich } from '../js/rich-text.ts'
 import { t } from '../js/text.ts'
 import './pad-set-upload.ts'
 import { renderCheckboxSetting, renderSetting } from './setting-row.ts'
@@ -51,15 +50,12 @@ export class MediaPlayerSettings extends LitElement {
     autoDoubleClick: { type: Boolean, attribute: false },
     doubleClickBelowBpm: { type: Number, attribute: false },
     maxPadVolume: { type: Number, attribute: false },
-    uploads: { type: Boolean },
     folds: { type: Boolean },
     _uploadOpen: { state: true },
   }
 
   declare mediaPlayerEnabled: boolean
-  /** Offer "Upload a new pad set…" in the pad select (the media player page does; the player's own popover does not) */
-  declare uploads: boolean
-  /** Fold the click's own settings, and the pads', away on a screen too short for them all (the player's dialog, which must not scroll on a phone) */
+  /** Fold the click's own settings, and the pads', away on a screen too short for them all (in a dialog, which must not scroll on a phone) */
   declare folds: boolean
   /** The upload form is open, under the select */
   declare _uploadOpen: boolean
@@ -102,7 +98,6 @@ export class MediaPlayerSettings extends LitElement {
     super()
 
     Object.assign(this, loadMediaSettings())
-    this.uploads = false
     this.folds = false
     this._uploadOpen = false
 
@@ -234,13 +229,9 @@ export class MediaPlayerSettings extends LitElement {
               ? nothing
               : html`<option value="" selected disabled>${t('mps-padset-none-yet')}</option>`
         }
-        ${
-          this.uploads
-            ? html`<option value=${MediaPlayerSettings.UPLOAD} .selected=${this._uploadOpen}>
-              ${t('mps-padset-upload')}
-            </option>`
-            : nothing
-        }
+        <option value=${MediaPlayerSettings.UPLOAD} .selected=${this._uploadOpen}>
+          ${t('mps-padset-upload')}
+        </option>
       </select>
       ${loading || switching ? html`<div class="padset-message">${t('mps-padset-preparing')}</div>` : nothing}
       ${error ? html`<div class="padset-message error">${error}</div>` : nothing}
@@ -255,10 +246,7 @@ export class MediaPlayerSettings extends LitElement {
   /** What the pad select is for, or how to have a pad set when there are none */
   _padSetText() {
     if (this._padSets.list.length || this._padSets.loading) return t('mps-padset-text')
-    if (this.uploads) return t('mps-padset-none-upload')
-    return rich('mps-padset-none', undefined, {
-      media: words => html`<a href="/media">${words}</a>`,
-    })
+    return t('mps-padset-none')
   }
 
   /** The rows under the metronome: how its click sounds */

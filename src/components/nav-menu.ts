@@ -83,6 +83,8 @@ export class NavMenu extends LitElement {
     setlistTitle: { type: String, attribute: 'setlist-title' },
     // Preferences are only rendered once first opened: they load pad sets from Drive
     _preferencesOpened: { state: true },
+    // The same for the media player's settings, which list the pad sets
+    _mediaOpened: { state: true },
     _updateReady: { state: true }, // whether a new version of the app is waiting
     _waiting: { state: true }, // how many setlists from email wait to be made
     _helpPage: { state: true }, // the help for the page being shown, if there is some
@@ -96,12 +98,14 @@ export class NavMenu extends LitElement {
   declare showOverviewLink: boolean
   declare setlistTitle: string
   declare _preferencesOpened: boolean
+  declare _mediaOpened: boolean
   declare _updateReady: boolean
   declare _waiting: number
   declare _helpPage: HelpPage | undefined
 
   _popup: DialogPopup
   _preferencesModal: Ref<AppModal>
+  _mediaModal: Ref<AppModal>
   #setlistLinkModal = createRef<AppModal>()
   _helpModal: Ref<AppModal>
   triggerButton: HTMLElement | null
@@ -218,6 +222,7 @@ export class NavMenu extends LitElement {
     super()
     this._popup = new DialogPopup(this, { position: dialog => this._positionPopover(dialog) })
     this._preferencesModal = createRef()
+    this._mediaModal = createRef()
     this._helpModal = createRef()
     this.showBackButton = false
     this.backLabel = 'Back'
@@ -422,10 +427,10 @@ export class NavMenu extends LitElement {
             <span>${t('menu-account')}</span>
           </a>
 
-          <a href="/media" class="nav-menu-item" part="nav-item">
+          <button class="nav-menu-item" part="nav-item" @click=${this._handleMediaClick}>
             <app-icon name="play" size="20" class="nav-icon"></app-icon>
             <span>${t('menu-media-player')}</span>
-          </a>
+          </button>
 
           <a href="/import-song" class="nav-menu-item" part="nav-item">
                 <app-icon name="upload" size="20" class="nav-icon"></app-icon>
@@ -454,6 +459,10 @@ export class NavMenu extends LitElement {
 
       <app-modal ${ref(this._preferencesModal)} size="fullscreen" heading=${t('menu-preferences')}>
         ${this._preferencesOpened ? html`<app-preferences></app-preferences>` : ''}
+      </app-modal>
+
+      <app-modal ${ref(this._mediaModal)} heading=${t('player-settings-heading')}>
+        ${this._mediaOpened ? html`<media-player-settings folds></media-player-settings>` : ''}
       </app-modal>
 
       <app-modal ${ref(this.#setlistLinkModal)} heading=${t('setlist-link-open')}>
@@ -517,8 +526,8 @@ export class NavMenu extends LitElement {
   }
 
   /**
-   * A link in the help: leave the help for where it goes. Preferences is a modal, not a page, so
-   * that a setlist is not left to read them: open it over the page.
+   * A link in the help: leave the help for where it goes. Preferences and the media player's
+   * settings are modals, so that a setlist is not left to change them: open them over the page.
    */
   _onHelpClick(event: MouseEvent): void {
     const link = event
@@ -526,10 +535,11 @@ export class NavMenu extends LitElement {
       .find((node): node is HTMLAnchorElement => node instanceof HTMLAnchorElement)
     if (!link) return
     this._helpModal.value?.close()
-    if (new URL(link.href).pathname === '/preferences') {
-      event.preventDefault()
-      this._handlePreferencesClick()
-    }
+    const path = new URL(link.href).pathname
+    if (path !== '/preferences' && path !== '/media') return
+    event.preventDefault()
+    if (path === '/media') this._handleMediaClick()
+    else this._handlePreferencesClick()
   }
 
   /** Help for the page being shown, in a modal */
@@ -553,6 +563,15 @@ export class NavMenu extends LitElement {
         modal.show()
       }
     })
+  }
+
+  /** The media player's settings, over the page: the ones the player's own button opens, there with the player off too */
+  async _handleMediaClick(): Promise<void> {
+    this.close()
+    await import('./media-player-settings.ts')
+    this._mediaOpened = true
+    // Wait for next frame to ensure the menu is closed before showing the modal
+    requestAnimationFrame(() => this._mediaModal.value?.show())
   }
 
   /** Open the menu, under the trigger button if it has one */

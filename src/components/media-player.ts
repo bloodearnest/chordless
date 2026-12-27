@@ -60,6 +60,7 @@ export class MediaPlayer extends LitElement {
     _clickOn: { state: true }, // User toggled click on/off
     _collapsed: { state: true }, // Whether the player is collapsed
     _showingSettings: { state: true }, // Whether settings modal is open
+    _settingsOpened: { state: true }, // Whether it has been: its settings are only made then
     // Current song metadata (from song-change event, updated on swipe)
     _currentSongId: { state: true },
     _currentSongTitle: { state: true },
@@ -99,6 +100,7 @@ export class MediaPlayer extends LitElement {
   declare _clickOn: boolean
   declare _collapsed: boolean
   declare _showingSettings: boolean
+  declare _settingsOpened: boolean
   declare _currentSongId: string | null | undefined
   declare _currentSongTitle: string | null | undefined
   declare _currentBpm: number | null | undefined
@@ -178,6 +180,7 @@ export class MediaPlayer extends LitElement {
 
     this._collapsed = saved.collapsed
     this._showingSettings = false
+    this._settingsOpened = false
 
     // Volumes, 0 to 1
     this._maxPadVolume = globalSettings.maxPadVolume / 100
@@ -741,6 +744,7 @@ export class MediaPlayer extends LitElement {
 
   _toggleSettings(): void {
     this._showingSettings = !this._showingSettings
+    this._settingsOpened = true
   }
 
   _closeSettings(event: Event): void {
@@ -1053,18 +1057,8 @@ export class MediaPlayer extends LitElement {
         @app-modal:close=${this._closeSettings}
       >
         ${
-          // Rendered while open, so it shows the settings as they are now
-          this._showingSettings
-            ? html`
-              <media-player-settings
-                folds
-                .mediaPlayerEnabled=${true}
-                .padsEnabled=${this._padsEnabled}
-                .metronomeEnabled=${this._metronomeGlobalEnabled}
-                .stereoSplitEnabled=${this._stereoSplitEnabled}
-              ></media-player-settings>
-            `
-            : ''
+          // Kept once opened (it follows changes made elsewhere): closing it does not lose a pad set being uploaded, or why one failed
+          this._settingsOpened ? html`<media-player-settings folds></media-player-settings>` : ''
         }
       </app-modal>
 

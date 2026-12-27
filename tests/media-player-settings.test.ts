@@ -257,9 +257,8 @@ describe('media-player-settings', () => {
   })
 
   describe('uploading a pad set from the pad select', () => {
-    const open = async (uploads: boolean) => {
+    const open = async () => {
       settings = document.createElement('media-player-settings')
-      settings.uploads = uploads
       document.body.appendChild(settings)
       await settings.updateComplete
       await new Promise(resolve => setTimeout(resolve, 50))
@@ -276,19 +275,8 @@ describe('media-player-settings', () => {
       await settings.updateComplete
     }
 
-    it('offers no upload where the page does not ask for it, and points to the page', async () => {
-      const select = await open(false)
-      expect([...select.options].map(option => option.textContent.trim())).to.deep.equal([
-        'Warm Pads',
-      ])
-      settings._padSets.list = []
-      settings.requestUpdate()
-      await settings.updateComplete
-      expect(settings.shadowRoot.textContent).to.contain('Media Player page')
-    })
-
     it('ends the select with "Upload a new pad set…", which opens the form under it', async () => {
-      const select = await open(true)
+      const select = await open()
       expect([...select.options].map(option => option.textContent.trim())).to.deep.equal([
         'Warm Pads',
         'Upload a new pad set…',
@@ -301,7 +289,7 @@ describe('media-player-settings', () => {
     })
 
     it('closes the form again when a pad set is chosen after all', async () => {
-      const select = await open(true)
+      const select = await open()
       await choose(select, 'upload-a-new-pad-set')
       settings._padSets.select = async () => {}
       await choose(select, 'drive-warm')
@@ -310,7 +298,7 @@ describe('media-player-settings', () => {
     })
 
     it('closes the form, and reads the pad sets again, when one has been uploaded', async () => {
-      const select = await open(true)
+      const select = await open()
       await choose(select, 'upload-a-new-pad-set')
       let reloaded = 0
       settings._padSets.load = async () => {
@@ -323,7 +311,7 @@ describe('media-player-settings', () => {
     })
 
     it('can be uploaded to when there are no pad sets yet, and says how', async () => {
-      const select = await open(true)
+      const select = await open()
       settings._padSets.list = []
       settings._padSets.activeId = ''
       settings.requestUpdate()
