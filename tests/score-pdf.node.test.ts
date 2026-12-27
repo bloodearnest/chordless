@@ -1,7 +1,15 @@
 /** The signs of a lead sheet's page read from its drawing (src/js/score-pdf.ts) */
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { type Glyph, type Line, placeText, type Staff, signsOf } from '../src/js/score-pdf.ts'
+import {
+  type Glyph,
+  inColumns,
+  type Line,
+  placeText,
+  type Staff,
+  signsOf,
+} from '../src/js/score-pdf.ts'
+import { readScoreTrees } from '../src/js/score-read.ts'
 
 describe('repeat signs and endings on a page', () => {
   const staff = (x0: number, x1: number, top: number, sys = 0): Staff & { sys: number } => ({
@@ -235,5 +243,100 @@ describe('the newer cases of signs and names (found in the church library’s sh
       .filter(mark => mark.attrs.class === 'reh')
       .map(mark => mark.children[0]?.text)
     assert.deepEqual(names, ['CHORUS'])
+  })
+})
+
+describe('the credits above the music', () => {
+  /** Words along a line from `x`, a letter 100 wide and a space 80, as a sheet sets them */
+  const words = (text: string, x: number, y: number) =>
+    text.split(' ').map(word => {
+      const placed = { text: word, x0: x, x1: x + word.length * 100, y }
+      x = placed.x1 + 80
+      return placed
+    })
+  const read = (...lines: ReturnType<typeof words>[]) =>
+    inColumns(lines.flat().sort((a, b) => a.y - b.y || a.x0 - b.x0)).map(column => {
+      const heights = [...new Set(column.map(word => Math.round(word.y / 100)))]
+      return heights.map(height =>
+        column
+          .filter(word => Math.round(word.y / 100) === height)
+          .map(word => word.text)
+          .join(' ')
+      )
+    })
+
+  it('are read a column at a time where two are side by side, with what is above them first', () => {
+    assert.deepEqual(
+      read(
+        words('(based on a recording)', 6000, 700),
+        words('Words by', 0, 900),
+        words('Music by', 18000, 900),
+        words('Ann Writer', 0, 1200),
+        words('Ben Composer', 17500, 1200)
+      ),
+      [['(based on a recording)'], ['Words by', 'Ann Writer'], ['Music by', 'Ben Composer']]
+    )
+  })
+
+  it('may have more than one at the left, over the last of which is the right one', () => {
+    assert.deepEqual(
+      read(
+        words('Words by', 0, 700),
+        words('Ann Writer', 0, 1000),
+        words('Arranged by', 0, 1200),
+        words('Music by', 18000, 1200),
+        words('Cat Arranger', 0, 1500),
+        words('Ben Composer', 17500, 1500),
+        words('and Dan', 18000, 1800)
+      ),
+      [
+        ['Words by', 'Ann Writer'],
+        ['Arranged by', 'Cat Arranger'],
+        ['Music by', 'Ben Composer', 'and Dan'],
+      ]
+    )
+  })
+
+  it('are told apart where long names overlap, and where one is set a hair higher', () => {
+    const long = 'Ann Writer and Someone Whose Name Is Long'
+    const [left] = [words(long, 0, 1200)]
+    assert.deepEqual(
+      read(
+        words('Words by', 0, 903),
+        words('Music by', 18000, 900),
+        left,
+        words('Ben Composer', (left.at(-1)?.x1 ?? 0) - 300, 1200)
+      ),
+      [[], ['Words by', long], ['Music by', 'Ben Composer']]
+    )
+  })
+
+  it('are kept when a page says one twice, and once when every page does', () => {
+    const page = (...lines: string[]) => ({
+      name: 'g',
+      attrs: { class: 'pgHead' },
+      text: '',
+      children: lines.map(text => ({ name: 'text', attrs: { class: 'text' }, text, children: [] })),
+    })
+    const root = (head: ReturnType<typeof page>) => ({
+      name: 'svg',
+      attrs: {},
+      text: '',
+      children: [head],
+    })
+    const { notice } = readScoreTrees([
+      root(page('A Hymn', 'Music by', 'Ann', 'Music by', 'Ben')),
+      root(page('A Hymn', 'The terms')),
+    ])
+    assert.deepEqual(notice, ['A Hymn', 'Music by', 'Ann', 'Music by', 'Ben', 'The terms'])
+  })
+
+  it('are left as they are where there is one', () => {
+    const [above, ...columns] = read(
+      words('Words and Music by', 9000, 900),
+      words('Ann Writer', 9000, 1200)
+    )
+    assert.deepEqual(above, ['Words and Music by', 'Ann Writer'])
+    assert.deepEqual(columns, [[], []])
   })
 })

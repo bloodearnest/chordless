@@ -15,8 +15,8 @@ export interface ScoreNoticeLayout {
   footer: string[]
 }
 
-const CREDIT_LABEL =
-  /^(?:(?:words|music|lyrics|arranged|arrangement|translated|based)\b.*\bby|by):?$/i
+/** "Words and Music by", or "Chorus based on Nothing But The Blood by": the names are on the next line */
+const CREDIT_LABEL = /\bby:?$/i
 const SONG_NUMBER = /^CCLI Song #/i
 
 /**

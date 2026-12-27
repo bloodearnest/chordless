@@ -214,9 +214,6 @@ import (SongSelect and email)
   reject, and SPF/DKIM that align with the domain (check that Cloudflare signs the Worker's replies
   with the domain's own DKIM key: not known). Not worth it for one church team; revisit if a
   certificate is bought for another reason.
-- a lead sheet that prints two credits side by side ("Words by" at the left, "Music by" at the right, each with its names below) has them read as
-  one line each, so its sheet music says "Words by Music by" and runs the names together: When I Survey, and two more of the 137 exported. The PDF
-  reader knows where each is on the page, so it is where to put them apart (`score-notice.ts` only has the lines)
 
 sharing
 - a received share's page is read-only: allow local edits there too (a key change, view settings), kept on the

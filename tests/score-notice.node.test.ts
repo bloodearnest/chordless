@@ -38,6 +38,18 @@ describe('layoutNotice', () => {
     ])
   })
 
+  it('takes any line that ends in "by" for a label, and the same label twice for two credits', () => {
+    const out = layoutNotice(
+      ['Chorus based on "An Old Hymn" by', 'A', 'Music by', 'B', 'Music by', 'C', 'CCLI Song # 1'],
+      null
+    )
+    assert.deepEqual(out.credits, [
+      { label: 'Chorus based on "An Old Hymn" by', names: ['A'] },
+      { label: 'Music by', names: ['B'] },
+      { label: 'Music by', names: ['C'] },
+    ])
+  })
+
   it('puts everything in the footer when there is no CCLI song number to divide at', () => {
     const out = layoutNotice(['Some terms', '', 'More terms'], null)
     assert.deepEqual(out, { subtitle: null, credits: [], footer: ['Some terms', 'More terms'] })
