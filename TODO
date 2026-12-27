@@ -176,12 +176,6 @@ ci/cd (docs/CI.md; the infrastructure and deploy tasks are in infra/TODO)
   ones: the report in the DAST run's artifact); its caching warnings (10015, 10049), mostly meant
   (the service worker, fresh API answers), to be looked at once and the rules set to match
 
-live mode
-- loading a setlist at a song (reload, or a link to #song-N) reports the song, then the
-  overview, then the song again (the section observer's first callback): the media
-  player is told "no song" in between, and for that moment the edit button and arrow
-  keys act on the overview. tests/live.playwright.ts opens songs with the arrow instead
-
 tests
 - Test PDFs we can commit: generate made-up charts (our own words, no CCLI number) as PDFs in the shapes
   leaders send, so the email importer's PDF reading is tested on every machine and in CI, and
