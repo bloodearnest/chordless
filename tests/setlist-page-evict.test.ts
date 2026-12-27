@@ -36,9 +36,9 @@ describe('the setlist page keeps only the songs near the one in view', () => {
       await rig.open(4, {}, windowed)
       await rig.drawAll()
       expect(drawn()).to.deep.equal([0, 1, 2, 3])
-      rig.page._keepRadius = 1
+      rig.page.drawing.keepRadius = 1
 
-      void rig.page._drawAround(0)
+      void rig.page.drawing.around(0)
       await waitUntil(() => drawn().length === 2, 'the far songs to be taken away')
 
       expect(drawn()).to.deep.equal([0, 1])
@@ -53,15 +53,15 @@ describe('the setlist page keeps only the songs near the one in view', () => {
         await rig.open(4, {}, windowed)
         await rig.drawAll()
         scrollSong(3, 40)
-        rig.page._keepRadius = 1
-        void rig.page._drawAround(0)
+        rig.page.drawing.keepRadius = 1
+        void rig.page.drawing.around(0)
         await waitUntil(() => !rig.page._songDrawn(3), 'song 3 to be taken away')
-        expect(rig.page._scrollsWhenDrawn.get('song-3')).to.equal(40)
+        expect(rig.page.drawing.keptScrolls.get('song-3')).to.equal(40)
         // (and a page that is restored keeps it too)
         expect(rig.page.captureViewState()?.scrolls?.['song-3']).to.equal(40)
 
         await rig.page._drawSong(3)
-        expect(rig.page._scrollsWhenDrawn.has('song-3')).to.equal(false)
+        expect(rig.page.drawing.keptScrolls.has('song-3')).to.equal(false)
       } finally {
         setScrollToTopOnSwipe(true)
       }
@@ -72,10 +72,10 @@ describe('the setlist page keeps only the songs near the one in view', () => {
       await rig.open(4, {}, windowed)
       await rig.drawAll()
       scrollSong(3, 40)
-      rig.page._keepRadius = 1
-      void rig.page._drawAround(0)
+      rig.page.drawing.keepRadius = 1
+      void rig.page.drawing.around(0)
       await waitUntil(() => !rig.page._songDrawn(3), 'song 3 to be taken away')
-      expect(rig.page._scrollsWhenDrawn.has('song-3')).to.equal(false)
+      expect(rig.page.drawing.keptScrolls.has('song-3')).to.equal(false)
     })
 
     it('keeps a song shown as its lead sheet a little further out than lyrics, which would be engraved again', async () => {
@@ -83,8 +83,8 @@ describe('the setlist page keeps only the songs near the one in view', () => {
       await rig.drawAll()
       rig.page.applyMelodyMode = async () => {}
       rig.page._melodyOn.add(2)
-      rig.page._keepRadius = 0
-      void rig.page._drawAround(0)
+      rig.page.drawing.keepRadius = 0
+      void rig.page.drawing.around(0)
       await waitUntil(() => !rig.page._songDrawn(1), 'song 1 to be taken away')
       await rig.flush()
       await rig.flush()
@@ -100,8 +100,8 @@ describe('the setlist page keeps only the songs near the one in view', () => {
         engraved.push(index)
       }
       rig.page._melodyOn.add(3)
-      rig.page._keepRadius = 0
-      void rig.page._drawAround(0)
+      rig.page.drawing.keepRadius = 0
+      void rig.page.drawing.around(0)
       await waitUntil(() => !rig.page._songDrawn(3), 'song 3 to be taken away')
       // (it is still shown as its lead sheet: that is the song's, not what is drawn)
       expect(rig.page._melodyOn.has(3)).to.equal(true)
@@ -126,8 +126,8 @@ describe('the setlist page keeps only the songs near the one in view', () => {
     it('does not take away a song that is within the kept ones, so that going back does not draw it again', async () => {
       await rig.open(4, {}, windowed)
       await rig.drawAll()
-      rig.page._keepRadius = 3
-      void rig.page._drawAround(0)
+      rig.page.drawing.keepRadius = 3
+      void rig.page.drawing.around(0)
       await rig.flush()
       await rig.flush()
       expect(drawn()).to.deep.equal([0, 1, 2, 3])
@@ -136,16 +136,16 @@ describe('the setlist page keeps only the songs near the one in view', () => {
     it('forgets where songs were scrolled to when they are moved, which is by place', async () => {
       await rig.open(4, {}, windowed)
       await rig.drawAll()
-      rig.page._scrollsWhenDrawn.set('song-2', 30)
+      rig.page.drawing.keptScrolls.set('song-2', 30)
       await rig.page.moveSong(0, 1)
-      expect(rig.page._scrollsWhenDrawn.size).to.equal(0)
+      expect(rig.page.drawing.keptScrolls.size).to.equal(0)
     })
 
     it('leaves alone a song that is not there, and one that is not drawn', async () => {
       await rig.open(4, {}, windowed)
       await waitUntil(() => drawn().length === 2)
-      rig.page._undrawSong(9)
-      rig.page._undrawSong(3)
+      rig.page.drawing.takeAway(9)
+      rig.page.drawing.takeAway(3)
       expect(drawn()).to.deep.equal([0, 1])
       expect(rig.$$('.section[id^="song-"]')).to.have.length(4)
     })
@@ -153,7 +153,7 @@ describe('the setlist page keeps only the songs near the one in view', () => {
     it('says how many songs are drawn, for the report of the frames on each song', async () => {
       await rig.open(4, {}, windowed)
       await rig.drawAll()
-      expect(rig.page._drawnCount()).to.equal(4)
+      expect(rig.page.drawing.count()).to.equal(4)
     })
   })
 
@@ -164,7 +164,7 @@ describe('the setlist page keeps only the songs near the one in view', () => {
       // (song 1 is in view, as after a swipe: 2 and 3 are the ones to draw)
       window.dispatchEvent(new Event('scroll'))
       const scrolledAt = performance.now()
-      void rig.page._drawAround(1)
+      void rig.page.drawing.around(1)
       await wait(SCROLL_SETTLE_MS / 2)
       expect(rig.page._songDrawn(2)).to.equal(false)
 
@@ -178,7 +178,7 @@ describe('the setlist page keeps only the songs near the one in view', () => {
     it('goes on waiting while the scrolling goes on', async () => {
       await rig.open(4, {}, windowed)
       await waitUntil(() => drawn().length === 2)
-      void rig.page._drawAround(1)
+      void rig.page.drawing.around(1)
       // (a scroll every 40 ms for a while: nothing is drawn in it)
       for (let tick = 0; tick < 8; tick++) {
         window.dispatchEvent(new Event('scroll'))
@@ -192,16 +192,16 @@ describe('the setlist page keeps only the songs near the one in view', () => {
       await rig.open(4, {}, windowed)
       await waitUntil(() => drawn().length === 2)
       window.dispatchEvent(new Event('scroll'))
-      void rig.page._drawAround(3)
+      void rig.page.drawing.around(3)
       expect(rig.page._songDrawn(3)).to.equal(true)
     })
 
     it('takes songs away only when it has stopped too', async () => {
       await rig.open(4, {}, windowed)
       await rig.drawAll()
-      rig.page._keepRadius = 1
+      rig.page.drawing.keepRadius = 1
       window.dispatchEvent(new Event('scroll'))
-      void rig.page._drawAround(0)
+      void rig.page.drawing.around(0)
       await wait(SCROLL_SETTLE_MS / 2)
       expect(rig.page._songDrawn(3)).to.equal(true)
       await waitUntil(() => !rig.page._songDrawn(3), 'song 3 to be taken away once it stopped')
@@ -283,7 +283,7 @@ describe('the setlist page keeps only the songs near the one in view', () => {
       await waitUntil(() => drawn().length === 2)
       const seen = await marks(async () => {
         await rig.page._drawSong(3)
-        rig.page._undrawSong(3)
+        rig.page.drawing.takeAway(3)
       })
       expect(seen).to.deep.equal(['draw 4', 'drop 4'])
     })

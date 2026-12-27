@@ -168,9 +168,9 @@ describe('the setlist page draws the songs near the one in view', () => {
   it('puts back how far a song was scrolled when it is drawn, which it could not be before', async () => {
     await rig.open(4, {}, windowed)
     await waitUntil(() => drawn().length === 2)
-    rig.page._scrollsWhenDrawn.set('song-3', 40)
+    rig.page.drawing.keptScrolls.set('song-3', 40)
     await rig.page._drawSong(3)
-    expect(rig.page._scrollsWhenDrawn.has('song-3')).to.equal(false)
+    expect(rig.page.drawing.keptScrolls.has('song-3')).to.equal(false)
   })
 
   it('puts back a scroll the page was restored with, for a song that was not drawn, when it is', async () => {
@@ -181,8 +181,8 @@ describe('the setlist page draws the songs near the one in view', () => {
       rig.page._restoredState = { scrolls: { 'song-3': 40, 'song-0': 10 } }
       rig.page._restoreScrolls()
       // (song 0 is drawn: it is put back at once; song 3 is not, so it waits to be)
-      expect(rig.page._scrollsWhenDrawn.get('song-3')).to.equal(40)
-      expect(rig.page._scrollsWhenDrawn.has('song-0')).to.equal(false)
+      expect(rig.page.drawing.keptScrolls.get('song-3')).to.equal(40)
+      expect(rig.page.drawing.keptScrolls.has('song-0')).to.equal(false)
     } finally {
       setScrollToTopOnSwipe(true)
     }
@@ -224,18 +224,18 @@ describe('the setlist page draws the songs near the one in view', () => {
     rig.page.dispose()
     await under
     // (and a call after, as a late swipe or tap might make: nothing is drawn, now or a frame later)
-    await rig.page._drawAround(2)
+    await rig.page.drawing.around(2)
     expect(rig.page._songDrawn(2)).to.equal(false)
     await rig.flush()
     await rig.flush()
     expect(rig.page._songDrawn(2)).to.equal(false)
-    expect(rig.page._drawQueue).to.deep.equal([])
+    expect(rig.page.drawing.queue).to.deep.equal([])
   })
 
   it('stops drawing the ones still to come when the page is left', async () => {
     await rig.open(4, {}, windowed)
     rig.page.dispose()
-    expect(rig.page._drawQueue).to.deep.equal([])
+    expect(rig.page.drawing.queue).to.deep.equal([])
   })
 
   it('says how many songs it drew at first, in the report of the setlist opening', async () => {

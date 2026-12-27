@@ -203,11 +203,11 @@ describe('the setlist page: the order a song is sung in', () => {
 
   it('is as it was last turned, on or off, for a song that is drawn since', async () => {
     await open()
-    rig.page._undrawSong(0)
+    rig.page.drawing.takeAway(0)
     setStructureViewer(false)
     await rig.page._drawSong(0)
     expect(listed()).to.equal(false)
-    rig.page._undrawSong(0)
+    rig.page.drawing.takeAway(0)
     setStructureViewer(true)
     await rig.page._drawSong(0)
     expect(codes()).to.equal('Intro V1 C')

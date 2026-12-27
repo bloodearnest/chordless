@@ -59,14 +59,11 @@ import { goTo, setPageTitle } from './navigation.ts'
 import { preloadPadKey, preloadPadKeysForSongs } from './pad-set-service.ts'
 import { ChordProParser } from './parser.ts'
 import {
-  getLearnedWindowLevel,
   getScrollToTopOnSwipe,
   getStructureViewer,
   getTelemetryPreference,
-  getWindowSetting,
   SectionDefaultsEvent,
   StructureViewerEvent,
-  setLearnedWindowLevel,
 } from './preferences.ts'
 import { buildUrl, type Route } from './router.ts'
 import type { Score } from './score.ts'
@@ -76,6 +73,7 @@ import { AddSongModal } from './setlist/add-song-modal.ts'
 import { AnnotationsController } from './setlist/annotations-controller.ts'
 import { onlyKeysChanged, placeOfViewed } from './setlist/changed-setlist.ts'
 import { DetailsController } from './setlist/details-controller.ts'
+import { DrawingController } from './setlist/drawing-controller.ts'
 import { enterEditMode, isEditMode, leaveEditMode } from './setlist/edit-mode-ui.ts'
 import { autohideHeader } from './setlist/header-autohide.ts'
 import { InstrumentController } from './setlist/instrument-controller.ts'
@@ -108,18 +106,9 @@ import {
 import { isJump } from './setlist/scroll-distance.ts'
 import { SectionController } from './setlist/section-controller.ts'
 import { SetlistHeader } from './setlist/setlist-header.ts'
-import {
-  NEAR_RADIUS,
-  SCROLL_SETTLE_MS,
-  SHEET_KEEP_EXTRA,
-  songsToDraw,
-  songsToDrop,
-} from './setlist/song-window.ts'
 import { VariantsController } from './setlist/variants-controller.ts'
-import { WindowTuner, windowLevel } from './setlist/window-tuner.ts'
 import { appendSong, notInChurchYet } from './setlist-entry.ts'
 import { getSongUserPrefs, setSongUserPref } from './song-user-prefs.ts'
-import { songSelectLink } from './songselect-link.ts'
 import { ensureDefaultSpace, getSpaceById } from './space.ts'
 import { hasUnsentChanges } from './space-data-runtime.ts'
 import { libraryStructure, type ViewerEntry, viewerEntries } from './structure-viewer.ts'
@@ -207,32 +196,16 @@ export class SetlistPage {
   /** The capo, tuning and instrument pitch the person plays it with */
   instrument: InstrumentController
   annotations: AnnotationsController
+  /** Which songs have their chart in the page: the ones near the one in view (docs/LAZY_SONGS.md) */
+  drawing: DrawingController
   /** What the header shows */
   header: SetlistHeader
   sectionObserver: IntersectionObserver | null
   /** The overview, and its edit mode */
   overview: OverviewController
   _rangeChangedHandler?: (event: SongRangeChangedEvent) => void
-  /** Songs to draw next, nearest to the one in view first, one a frame (docs/LAZY_SONGS.md) */
-  _drawQueue: number[] = []
-  /** Songs to take away after them, the furthest first, one a frame */
-  _dropQueue: number[] = []
-  _drawFrame = 0
-  _drawWait?: ReturnType<typeof setTimeout>
-  /** Until when the page is taken to be scrolling: songs are not drawn or taken away while it is */
-  _scrollingUntil = 0
-  /** How far from the one in view a song is kept, where something sets it (the tests): else the window's level says */
-  _keepRadius: number | undefined = undefined
-  /** Tunes how far ahead songs are drawn to what this device can do (`getWindowSetting`: unless pinned) */
-  _tuner = new WindowTuner(getLearnedWindowLevel(), setLearnedWindowLevel)
-  /** When the last of a run of frames that drew songs was, to tell a long one: unset when the run stops */
-  _lastDrawFrame: number | undefined = undefined
   _layout?: LayoutWatcher
   _swipeChecked = false
-  /** How many songs were drawn when the setlist was first shown, for the report of it opening */
-  _drawnAtOpen = 0
-  /** How far a song that was not drawn yet was scrolled, to put back when it is (by its section's id) */
-  _scrollsWhenDrawn = new Map<string, number>()
   _lastVisibleSection?: string | null
   _isProgrammaticScroll?: boolean
   _programmaticScrollTimeout?: ReturnType<typeof setTimeout>
@@ -299,6 +272,7 @@ export class SetlistPage {
     this.details = new DetailsController(this)
     this.variants = new VariantsController(this)
     this.annotations = new AnnotationsController(this)
+    this.drawing = new DrawingController(this)
     this.header = new SetlistHeader(this)
     this.sectionObserver = null
     this.overview = new OverviewController(this)
@@ -372,12 +346,7 @@ export class SetlistPage {
     // (the row has been seen stopped between two songs, and a button squashed, with no turn of the
     // screen: so it is checked when the setlist is opened, and after the first swipe, as well)
     this._layout.checkSoon('open')
-    // (what is drawn or taken away waits for the page to stop scrolling: capture, as scroll does not bubble)
-    window.addEventListener('scroll', () => this._rowScrolling(), {
-      signal,
-      capture: true,
-      passive: true,
-    })
+    this.drawing.listen(signal)
     window.addEventListener('storage', this._onSectionDefaultsChanged, { signal })
     window.addEventListener(SectionDefaultsEvent.type, this._onSectionDefaultsChanged, { signal })
     this.instrument.listen(signal)
@@ -438,7 +407,7 @@ export class SetlistPage {
       ...(first === null ? {} : { firstPaintMs: first - this._createdAt }),
       ...(settled === null ? {} : { settledMs: settled - this._createdAt }),
       domElements,
-      drawn: this._drawnAtOpen,
+      drawn: this.drawing.drawnAtOpen,
     }
   }
 
@@ -460,7 +429,7 @@ export class SetlistPage {
       source: this._readOnly ? 'share' : 'library',
       openMs,
       ...drawn,
-      window: `${getWindowSetting() === 'auto' ? 'auto' : 'pinned'}:${getWindowSetting() === 'auto' ? this._tuner.level : getWindowSetting()}`,
+      window: this.drawing.windowReport(),
       hasUnsent: hasUnsentChanges,
     })
     // (the page may already show a song: it was made with the route)
@@ -476,7 +445,7 @@ export class SetlistPage {
     const song = this.currentSongIndex >= 0 ? this.songs[this.currentSongIndex] : null
     songShown(
       song && { songId: song.songId, index: song.songIndex },
-      this._drawnCount(),
+      this.drawing.count(),
       this._melodyOn.size
     )
   }
@@ -488,7 +457,7 @@ export class SetlistPage {
       if (section.scrollTop) scrolls[section.id] = section.scrollTop
     }
     // (a song that is not drawn now has no scrolling, and its place is kept for when it is)
-    for (const [id, top] of this._scrollsWhenDrawn) scrolls[id] ??= top
+    for (const [id, top] of this.drawing.keptScrolls) scrolls[id] ??= top
     return Object.keys(scrolls).length > 0 ? { scrolls } : undefined
   }
 
@@ -504,7 +473,7 @@ export class SetlistPage {
       section.scrollTop = top
       // (a song not drawn yet has nothing to scroll: put back when it is)
       if (id.startsWith('song-') && !this._songDrawn(Number(id.slice(5)))) {
-        this._scrollsWhenDrawn.set(id, top)
+        this.drawing.keptScrolls.set(id, top)
       }
     }
   }
@@ -552,10 +521,7 @@ export class SetlistPage {
     leaveLive(this.header.liveUrl())
     this.sectionObserver?.disconnect()
     clearTimeout(this._programmaticScrollTimeout)
-    cancelAnimationFrame(this._drawFrame)
-    clearTimeout(this._drawWait)
-    this._drawQueue = []
-    this._dropQueue = []
+    this.drawing.stop()
 
     // A drag in progress, and the listeners for the next
     this.overview.dispose()
@@ -669,14 +635,13 @@ export class SetlistPage {
       const container = this._songContainer()
       // Clear container and append fragment
       container.textContent = ''
-      // (a browser with no `content-visibility` has the songs that are far from the one in view hidden: `_showNear`)
+      // (a browser with no `content-visibility` has the songs that are far from the one in view hidden: `DrawingController`)
       container.toggleAttribute('data-hide-far', !CSS.supports('content-visibility', 'auto'))
       const fragment = this.renderFullSetlist(songs)
       container.appendChild(fragment)
       // (the song to show is drawn now, before it is scrolled to; the ones near it follow)
       const shown = shouldShowSongDirectly ? songIndex : -1
-      this._drawnAtOpen = songsToDraw(shown, songs.length, this._window().ahead).length
-      void this._drawAround(shown)
+      this.drawing.open(shown)
       // If going directly to a song, scroll to it immediately (before layout/paint)
       if (shouldShowSongDirectly) {
         const targetSection = container.querySelector(`#song-${songIndex}`) as HTMLElement
@@ -749,13 +714,8 @@ export class SetlistPage {
     this.navigateTo(-1, { replace: true })
   }
 
-  /** A song that is drawn, in its place in the row; null for one that is not (docs/LAZY_SONGS.md) */
-  _songContent(index: number): SongContent | null {
-    return this.root.querySelector<SongContent>(`#song-${index} song-content`)
-  }
-
   /** Give a song everything it is shown with, as the page has it now: what has not changed draws nothing again */
-  #give(content: SongContent, song: RuntimeSong, index: number): void {
+  giveSong(content: SongContent, song: RuntimeSong, index: number): void {
     content.songIndex = index
     content.parsed = song.parsed
     content.order = sungOrderOf(song)
@@ -786,9 +746,9 @@ export class SetlistPage {
   /** Have a song shown as everything is for it now, if it is drawn: resolves once it is */
   async refreshSong(index: number): Promise<void> {
     const song = this.songs[index]
-    const content = this._songContent(index)
+    const content = this.drawing.contentOf(index)
     if (!song || !content) return
-    this.#give(content, song, index)
+    this.giveSong(content, song, index)
     await content.updateComplete
   }
 
@@ -832,160 +792,12 @@ export class SetlistPage {
 
   /** Whether a song has its chart in the page yet (docs/LAZY_SONGS.md) */
   _songDrawn(index: number): boolean {
-    return this._songContent(index) !== null
+    return this.drawing.isDrawn(index)
   }
 
-  /**
-   * Put a song's chart in its place in the row. The chart is in the page when this returns its
-   * promise (what has to wait for the chart to be drawn waits for that), and the song is drawn the
-   * same way as one drawn again after an edit: with the section states, and as its lead sheet
-   * if it is shown as one. Nothing if it is already drawn, or has no chart.
-   */
-  async _drawSong(index: number): Promise<void> {
-    const song = this.songs[index]
-    const section = this.root.querySelector<HTMLElement>(`#song-${index}`)
-    const place = section?.querySelector<HTMLElement>('.song-place')
-    if (!song?.parsed || !section || !place || this._songDrawn(index)) return
-    console.timeStamp(`draw ${index + 1}`)
-    const content = document.createElement('song-content')
-    this.#give(content, song, index)
-    place.appendChild(content)
-    if (song.missing) {
-      // biome-ignore lint/plugin: built by hand, not yet a Lit component (TODO, "ui")
-      const note = document.createElement('p')
-      note.textContent = t('space-data-missing-song')
-      // biome-ignore lint/plugin: built by hand, not yet a Lit component (TODO, "ui")
-      const link = document.createElement('a')
-      link.href = songSelectLink({ title: song.title, ccli: song.ccliNumber ?? null })
-      link.target = '_blank'
-      link.rel = 'noopener'
-      link.textContent = t('space-data-get-song')
-      place.append(note, link)
-    }
-    await content.updateComplete
-    if (this._disposed) return
-    const top = this._scrollsWhenDrawn.get(section.id)
-    if (top !== undefined) {
-      this._scrollsWhenDrawn.delete(section.id)
-      section.scrollTop = top
-    }
-    // (its bars are its lead sheet's, however it comes to be seen: it is swiped to as often as it is opened)
-    await this.applyMelodyMode(index)
-  }
-
-  /** How many songs are drawn now */
-  _drawnCount(): number {
-    return this.root.querySelectorAll('song-content').length
-  }
-
-  /**
-   * Take a song's chart out of the page, keeping its place in the row. Where it was scrolled to is kept,
-   * to put back if it is drawn again, unless songs start at their top. (A song drawn without limit
-   * was slow to scroll, and slower to the end of a long setlist.)
-   */
-  _undrawSong(index: number): void {
-    const section = this.root.querySelector<HTMLElement>(`#song-${index}`)
-    const place = section?.querySelector<HTMLElement>('.song-place')
-    if (!section || !place || !this._songDrawn(index)) return
-    if (section.scrollTop > 0 && !getScrollToTopOnSwipe()) {
-      this._scrollsWhenDrawn.set(section.id, section.scrollTop)
-    }
-    console.timeStamp(`drop ${index + 1}`)
-    place.replaceChildren()
-  }
-
-  /**
-   * Have the songs near song `index` (-1: the overview) drawn: that one at once, if it is not, as
-   * it is about to be seen, and the ones it will swipe to one to a frame after it, nearest first,
-   * so that no frame has to draw more than a song; and the ones far from it taken away, the furthest
-   * first, one a frame after those (`_keepRadius`: more than are drawn ahead, so that going back and
-   * forth does not draw a song again and again; one shown as its lead sheet is kept `SHEET_KEEP_EXTRA`
-   * further, as it is engraved again at a cost). What the last call left to do is dropped: the person has gone somewhere else.
-   * None of it while the page is being scrolled (`_rowScrolling`).
-   */
-  _drawAround(index: number): Promise<void> {
-    // (a page that has been left draws nothing: its elements are gone, or going)
-    if (this._disposed) return Promise.resolve()
-    this._showNear(index)
-    const todo = songsToDraw(index, this.songs.length, this._window().ahead).filter(
-      wanted => !this._songDrawn(wanted)
-    )
-    const urgent = todo[0] === index ? todo.shift() : undefined
-    const drawn = this.songs.map((_, place) => place).filter(place => this._songDrawn(place))
-    this._drawQueue = todo
-    const keep = this._keepRadius ?? this._window().keep
-    // (a song shown as its lead sheet is kept further out: it is engraved again when it is drawn again)
-    this._dropQueue = songsToDrop(drawn, index, keep).filter(
-      place => !this._melodyOn.has(place) || Math.abs(place - index) > keep + SHEET_KEEP_EXTRA
-    )
-    // Give the overview its first paint before drawing neighbours. A move or disposal
-    // cancels this frame just like any other queued draw.
-    if (index === -1) {
-      cancelAnimationFrame(this._drawFrame)
-      clearTimeout(this._drawWait)
-      this._drawFrame = requestAnimationFrame(() => this._drawNext())
-    } else this._drawNext()
-    return urgent === undefined ? Promise.resolve() : this._drawSong(urgent)
-  }
-
-  /** How far ahead songs are drawn and kept now: pinned in Preferences, or what the tuning has settled on */
-  _window() {
-    return windowLevel(getWindowSetting(), this._tuner.level)
-  }
-
-  /**
-   * Mark the songs next to song `index` (-1: the overview) as the ones that are painted (`data-near`), the
-   * others being hidden where the browser cannot skip them itself (`data-hide-far` on the row, `style.css`):
-   * a song that is drawn and off the screen is otherwise composited and painted, which is what iOS 17
-   * spends its time on as the later songs of a long setlist are swiped to. Done at once, before the
-   * scroll, so the song being swiped to is never hidden.
-   */
-  _showNear(index: number): void {
-    const near = new Set(songsToDraw(index, this.songs.length, NEAR_RADIUS))
-    for (const [place] of this.songs.entries()) {
-      this.root
-        .querySelector<HTMLElement>(`#song-${place}`)
-        ?.toggleAttribute('data-near', near.has(place))
-    }
-  }
-
-  /** One thing from the queues a frame, once the page has stopped scrolling: the draws first, then the drops */
-  _drawNext(): void {
-    cancelAnimationFrame(this._drawFrame)
-    clearTimeout(this._drawWait)
-    if (this._drawQueue.length === 0 && this._dropQueue.length === 0) {
-      this._lastDrawFrame = undefined
-      return
-    }
-    // (a page that is moving is not changed: a swipe that is settling, or text that is being scrolled
-    // to read, is not made to stutter by a song being made in it)
-    const wait = this._scrollingUntil - performance.now()
-    if (wait > 0) {
-      this._lastDrawFrame = undefined
-      this._drawWait = setTimeout(() => this._drawNext(), wait)
-      return
-    }
-    // (dispose() cancels the frame and the wait, and _drawAround does not ask for one after it)
-    this._drawFrame = requestAnimationFrame(now => {
-      // (frames that come one after the other as songs are drawn: a long gap is the song just drawn being dear)
-      if (this._lastDrawFrame !== undefined && !document.hidden && getWindowSetting() === 'auto') {
-        this._tuner.observe(now - this._lastDrawFrame)
-      }
-      this._lastDrawFrame = now
-      const next = this._drawQueue.shift()
-      if (next !== undefined) void this._drawSong(next)
-      else {
-        const away = this._dropQueue.shift()
-        if (away !== undefined) this._undrawSong(away)
-      }
-      this._drawNext()
-    })
-  }
-
-  /** Something in the page scrolled: what is to be drawn or taken away waits until it has stopped for a moment */
-  _rowScrolling(): void {
-    this._scrollingUntil = performance.now() + SCROLL_SETTLE_MS
-    if (this._drawQueue.length > 0 || this._dropQueue.length > 0) this._drawNext()
+  /** Put a song's chart in its place in the row, if it is not there: resolves once it is drawn */
+  _drawSong(index: number): Promise<void> {
+    return this.drawing.draw(index)
   }
 
   renderFullSetlist(songs: RuntimeSong[]) {
@@ -1013,7 +825,7 @@ export class SetlistPage {
       const songElement = document.createElement('div')
       songElement.classList.add('section')
       songElement.id = `song-${index}`
-      // (its chart is put in when it is near the one in view: _drawAround)
+      // (its chart is put in when it is near the one in view: DrawingController)
       if (song.parsed) {
         // biome-ignore lint/plugin: built by hand, not yet a Lit component (TODO, "ui")
         const place = document.createElement('div')
@@ -1359,7 +1171,7 @@ export class SetlistPage {
     if (!section || !container) return
 
     // The song is drawn before it is scrolled to, so no frame shows it empty
-    void this._drawAround(newIndex)
+    void this.drawing.around(newIndex)
 
     // A newer move, including an instant jump, supersedes the previous slide.
     clearTimeout(this._programmaticScrollTimeout)
@@ -1448,7 +1260,7 @@ export class SetlistPage {
 
           if (sectionId === 'overview') {
             this.currentSongIndex = -1
-            void this._drawAround(-1)
+            void this.drawing.around(-1)
             this.header.show(null, false) // animate=true for smooth transition
             this.dispatchSongChange(null)
             this._replaceHistoryForOverview()
@@ -1457,7 +1269,7 @@ export class SetlistPage {
             if (index >= 0 && index < this.songs.length) {
               this.overview.setEditMode(false)
               this.currentSongIndex = index
-              void this._drawAround(index)
+              void this.drawing.around(index)
               this.header.show(this.songs[index], false) // animate=true for smooth transition
               this.dispatchSongChange(this.songs[index])
               this._replaceHistoryForSong(index)
@@ -1853,10 +1665,7 @@ export class SetlistPage {
       })
       // (each song knows its place, which what is pressed in it is said with)
       await this.sections.applyAll()
-      // (the places have changed: where songs were scrolled to is by place)
-      this._scrollsWhenDrawn.clear()
-      // (the songs near the one in view are others now)
-      void this._drawAround(this.currentSongIndex)
+      this.drawing.moved(this.currentSongIndex)
     }
 
     this.overview.refreshSongs()
@@ -1947,7 +1756,7 @@ export class SetlistPage {
     const place = this.songs.indexOf(song)
     // (a song with no melody stays in its lyrics)
     if (!score) this._setMelodyOn(place, false)
-    const content = this._songContent(place)
+    const content = this.drawing.contentOf(place)
     if (!content) return
     this.#giveSheet(content, song, place)
     await content.updateComplete
@@ -2245,12 +2054,7 @@ export class SetlistPage {
     this.loadState()
 
     const asSheet = this._melodyOn.has(index)
-    if (this._songDrawn(index)) {
-      this._undrawSong(index)
-      // (another text: from its top)
-      this._scrollsWhenDrawn.delete(`song-${index}`)
-      await this._drawSong(index)
-    }
+    if (this._songDrawn(index)) await this.drawing.drawAnew(index)
     this.overview.refreshSongs()
     this.updateNavigationMenu()
     if (this.currentSongIndex !== index) return
