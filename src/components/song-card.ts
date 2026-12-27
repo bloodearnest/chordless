@@ -1,6 +1,6 @@
 import { css, html, LitElement, nothing } from 'lit'
 import { rangeOfMetadata } from '../js/chart-range.ts'
-import type { ParsedChart } from '../js/data-types.ts'
+import type { Badge, ParsedChart } from '../js/data-types.ts'
 import { type SongMelody, songMelody } from '../js/melody-analysis.ts'
 import { formatArtistNames } from '../js/song-utils.ts'
 import { songSelectLink } from '../js/songselect-link.ts'
@@ -12,6 +12,7 @@ import { givenName } from '../js/variant-name.ts'
 import './icon.ts'
 import type { KeyChangeEvent } from './key-selector.ts'
 import './key-selector.ts'
+import { renderSourceTags, tagStyles } from './variant-name.ts'
 
 /** A song as the card shows it: from the library (with its last use) or a setlist (with its key) */
 export interface SongCardSong {
@@ -23,6 +24,9 @@ export interface SongCardSong {
   artist?: string | null
   /** What is stored as the version's name: shown where a person gave it (variant-name.ts) */
   variantLabel?: string | null
+  /** Where the version is from, and whether that is SongSelect, or something made from what is (version-views.ts) */
+  importSource?: string
+  badge?: Badge | null
   /** The chart, to show where a search matched its lyrics */
   parsed?: ParsedChart | null
   metadata?: {
@@ -133,7 +137,9 @@ export class SongCard extends LitElement {
 
   contextMenuHandler?: (e: Event) => void
 
-  static override styles = css`
+  static override styles = [
+    tagStyles,
+    css`
     :host {
       display: block;
       font-family: var(
@@ -194,9 +200,16 @@ export class SongCard extends LitElement {
 
     .line2 {
       display: flex;
+      flex-wrap: wrap;
       justify-content: space-between;
       align-items: baseline;
-      gap: 1rem;
+      gap: 0.25rem 1rem;
+    }
+
+    .tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.25rem 0.4rem;
     }
 
     .title {
@@ -262,7 +275,8 @@ export class SongCard extends LitElement {
     .meta {
       font-size: var(--font-ui);
       color: var(--text-secondary, #5f6b6d);
-      flex: 1;
+      /* (as wide as it is: the tags go under it where there is no room beside) */
+      flex: 1 1 auto;
     }
 
     .last-played {
@@ -413,7 +427,8 @@ export class SongCard extends LitElement {
         align-self: stretch;
       }
     }
-  `
+  `,
+  ]
 
   constructor() {
     super()
@@ -477,6 +492,14 @@ export class SongCard extends LitElement {
 
             <div class="line2">
               <div class="meta" part="meta">${this._renderMeta()}</div>
+              ${
+                // (nothing is known of a song that is not on this device yet)
+                this.song.missing
+                  ? ''
+                  : html`<div class="tags" part="tags">
+                      ${renderSourceTags(this.song.badge, { importSource: this.song.importSource ?? '' })}
+                    </div>`
+              }
               ${this.variant !== 'setlist' ? this._renderLastPlayed() : ''}
             </div>
             ${

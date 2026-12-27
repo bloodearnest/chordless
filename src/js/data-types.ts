@@ -2,6 +2,7 @@
  * The shapes of the data Chordless parses and stores. docs/DATA_MODEL.md describes them in
  * prose; these are what the code checks against. Types only: nothing here exists at runtime.
  */
+
 import type { PartOfSheet } from './section-place.ts'
 import type { SetlistStructure } from './setlist-structure.ts'
 import type { SpaceOp, SpaceSong } from './space-data-types.ts'
@@ -471,6 +472,9 @@ export interface Person {
   modifiedDate: string
 }
 
+/** Where a version comes from, as the list says it (version-views.ts) */
+export type Badge = 'songselect' | 'matches' | 'based-on'
+
 /**
  * A song as getSongWithContent gives it: the stored record's identity and import details,
  * what its chart says, and the chart's text and parsed form.
@@ -535,6 +539,8 @@ export interface SongWithContent {
    * whose lead sheet says the same), and the uuids of those a search found, where it did not find them all
    */
   versions?: { listed: SongWithContent[]; behind: SongWithContent[]; found: string[] }
+  /** For such an entry: where the version it shows is from, if that is SongSelect, or something made from what is */
+  badge?: Badge | null
   /** For such an entry, found by a search: the version that matched best */
   foundIn?: SongWithContent
   /** Set by getLibrarySongs when asked: the last setlist the song was played in */

@@ -3,7 +3,7 @@
  * ChordPro always; the bar grid and the notation where it has a lead sheet: they are drawn from it, whatever the chart says), and a badge that
  * says it is SongSelect's, SongSelect's and in agreement with its lead sheet, or made from SongSelect's. Pure: the list says it.
  */
-import type { SongRecord } from './data-types.ts'
+import type { Badge, SongRecord } from './data-types.ts'
 import { isSongSelects, SONGSELECT, songSource } from './song-source.ts'
 import type { ReportedAs } from './song-versions.ts'
 import { t } from './text.ts'
@@ -38,9 +38,6 @@ export function describeUse(lastUsed: string | null | undefined, now = new Date(
 
 /** What says where a version comes from */
 type Sourced = Pick<SongRecord, 'uuid' | 'variantOf' | 'importSource' | 'detection'>
-
-/** Where a version comes from, as the list says it */
-export type Badge = 'songselect' | 'matches' | 'based-on'
 
 /**
  * The badge of a version: SongSelect's own, SongSelect's own and in agreement with its lead sheet (it has one, and the detector found
