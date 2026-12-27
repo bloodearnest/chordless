@@ -10,6 +10,7 @@ import {
   type SongCardSong,
 } from '../src/components/song-card.ts'
 
+import { ChordlessDB } from '../src/js/db.ts'
 import { ChordProParser } from '../src/js/parser.ts'
 import { must } from './must.ts'
 import { sampleRecord } from './score-sample.ts'
@@ -186,6 +187,31 @@ describe('song-card', () => {
       expect(badge.getAttribute('data-direction')).to.equal('high')
     })
 
+    it('lets go of the local IndexedDB database once it has read the melody', async () => {
+      const opened: ChordlessDB[] = []
+      const { init } = ChordlessDB.prototype
+      ChordlessDB.prototype.init = function (this: ChordlessDB) {
+        opened.push(this)
+        return init.call(this)
+      }
+      try {
+        const parsed = new ChordProParser().parse('{title: Washed}\n{key: G}\n[G]Washed')
+        await show({
+          song: song({ parsed, _setlistEntry: { songUuid: 'no-melody' } }),
+          editMode: true,
+        })
+        const closed = (each: ChordlessDB) => {
+          try {
+            return !each.db?.transaction('scores')
+          } catch {
+            return true
+          }
+        }
+        await waitUntil(() => opened.length > 0 && opened.every(each => each.db && closed(each)))
+      } finally {
+        ChordlessDB.prototype.init = init
+      }
+    })
     it('gives the key picker the range of the song’s melody when the chart says none', async () => {
       const db = await openDefaultSpace()
       const uuid = `melody-${crypto.randomUUID()}`
