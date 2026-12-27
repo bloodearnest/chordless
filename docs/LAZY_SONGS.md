@@ -8,6 +8,9 @@ place in the row, and only the songs near the one in view have their chart in it
 
 ## What it does
 
+When songs are drawn and taken away is `src/js/setlist/drawing-controller.ts` (`page.drawing`); what a song is shown with is the page's
+(`giveSong` in `src/js/setlist-page.ts`).
+
 - **A place for every song.** `renderFullSetlist` makes a `div.section#song-N` for every song, with an
   empty `.song-place` in it. The row, the snap points, the section observer, the addresses and the
   overview are the same whatever is drawn.
@@ -15,7 +18,7 @@ place in the row, and only the songs near the one in view have their chart in it
   `songsToDraw(current, count, radius)`, nearest first; the overview is before the first song, so it draws
   the first `radius`). How many is the device's level (see "Tuned to the device"); `WINDOW_RADIUS` (2) and
   `KEEP_RADIUS` (4) are the middle level. A smaller setlist is drawn whole.
-- **When it moves.** `_drawAround(index)` draws what is missing from the window. It is called when the
+- **When it moves.** `around(index)` draws what is missing from the window. It is called when the
   page opens, and when the song in view changes:
   - `scrollToSection`, which every move made by the page goes through (a tap in the overview, the
     keys, the route changing, the menu): the song to show is drawn *at once*, before the scroll, so
@@ -25,9 +28,9 @@ place in the row, and only the songs near the one in view have their chart in it
   - moving a song in the setlist, which makes other songs the near ones.
   The ones that are not the song in view are drawn one a frame, nearest first, so that no frame draws
   more than a song; a new call drops what the last left to do, as the person has gone elsewhere.
-- **One way to draw a song.** `_drawSong(index)` puts a `<song-content>` in the song's place and gives it everything it is shown with, as
+- **One way to draw a song.** `draw(index)` puts a `<song-content>` in the song's place and gives it everything it is shown with, as
   the page has it now: its chart, sections, capo, tuning, pitch, annotations, lead sheet and the order beside it. It then puts back how far
-  the song was scrolled if the page was restored with that (`_scrollsWhenDrawn`), and looks for its lead sheet. `refreshSong(index)` gives a
+  the song was scrolled if the page was restored with that (`keptScrolls`), and looks for its lead sheet. The page's `refreshSong(index)` gives a
   drawn song the same again after any change to one of them (an edit, a key, edit mode, a preference), and does nothing for one that is not
   drawn, which gets what is current when it is. What has not changed draws nothing again, so coming to a song costs nothing but the look for its lead sheet.
 - **An edit to a song that is not drawn** (a key change, a text edit) changes the data and does not
@@ -47,11 +50,11 @@ page it has no room for. That is a likely reading, not a measured one: the leave
 (a 3.5 s frame, after the first ten seconds, in a session that visited 13 songs) but cannot say where in
 the session; `chordless.perf.by_song`, below, can. So:
 
-- **A song far from the one in view is taken away** (`_undrawSong`), the furthest first, one a frame:
+- **A song far from the one in view is taken away** (`takeAway`), the furthest first, one a frame:
   those further than `KEEP_RADIUS` (4) from it, which is two more than the ones drawn ahead
   (`WINDOW_RADIUS`, 2), so that going back and forth does not draw a song again and again. Its place in
   the row stays, empty, as one that was never drawn.
-- **Where it was scrolled to is kept** (`_scrollsWhenDrawn`, by the section's id) and put back when it is
+- **Where it was scrolled to is kept** (`keptScrolls`, by the section's id) and put back when it is
   drawn again, unless songs start at their top (Preferences), when there is nothing to put back. A page
   that is restored (`captureViewState`) has these too. Moving a song in the setlist forgets them: they
   are by place.
@@ -61,7 +64,7 @@ the session; `chordless.perf.by_song`, below, can. So:
   (`chordless.perf.by_song`, `L<n>`, in `docs/OBSERVABILITY.md`, says how many were sheets on each song).
   It stays shown as its lead sheet (that is the song's, not what is drawn) and is engraved when it is drawn
   again. A change of instrument pitch engraves again only the sheets that are drawn.
-- **Nothing is drawn or taken away while the page is being scrolled** (`_rowScrolling`, any `scroll`
+- **Nothing is drawn or taken away while the page is being scrolled** (`#scrolling`, any `scroll`
   in the page): the queues wait until it has stopped for `SCROLL_SETTLE_MS` (150 ms). A song made in a row
   that is settling into a snap point, or in a page that is being scrolled to read, is what makes it stutter
   (and the first swipe on the iPad stopped between two songs; the layout check below is for that).
@@ -74,7 +77,7 @@ still composited and painted: each is a scroller with a layer and tiles of its o
 on iOS 17 (Safari's Web Inspector, `/ios-debugging.html`) showed the compositing, not scripts or layout, as the
 cost that grew through the setlist, and a few frames at songs 11 and 12 of 16 about a quarter slower.
 
-- **Hidden, not undrawn.** `_showNear(index)` (called at the start of `_drawAround`, so before the scroll) sets
+- **Hidden, not undrawn.** `#showNear(index)` (called at the start of `around`, so before the scroll) sets
   `data-near` on the songs within `NEAR_RADIUS` (1) of the one in view; `style.css` hides the others
   (`visibility: hidden`) when the row has `data-hide-far`, which the page sets where
   `CSS.supports('content-visibility', 'auto')` is false. A hidden song keeps its size and its place, so the snap
@@ -91,7 +94,7 @@ shows a song being drawn; a slow one should draw fewer. `js/setlist/window-tuner
 `ahead/keep`: 1/2, 2/4 and 3/5 (never wider: a long setlist drawn whole was slow, which is memory, above).
 
 - **Starts wide, steps down.** A device with no history starts at the widest. The page measures the time
-  between the animation frames that come one after the other as songs are drawn (`_drawNext`: a gap of 50 ms
+  between the animation frames that come one after the other as songs are drawn (`#next`: a gap of 50 ms
   or more is a long frame, `LONG_FRAME_MS`, so a song was dear to draw). Three long frames among the last ten
   songs drawn narrow it a level. (The frames of a page that is scrolling, or in the background, are not
   counted: nothing is drawn while it scrolls, and a gap of a second is the page having been away.)

@@ -26,23 +26,25 @@ describe('the setlist page draws as far ahead as the device can', () => {
 
   it('starts as wide as it goes, on a device it has not seen', async () => {
     await rig.open(4, {}, { windowed: true, window: 'auto' })
-    expect(rig.page._tuner.level).to.equal(2)
+    expect(rig.page.drawing.tuner.level).to.equal(2)
+    expect(rig.page.drawing.windowReport()).to.equal('auto:2')
     await waitUntil(() => drawn().length === 3)
   })
 
   it('narrows when songs are drawn in long frames, and keeps what it learned for the next setlist', async () => {
     await rig.open(4, {}, { windowed: true, window: 'auto' })
-    for (let i = 0; i < 3; i++) rig.page._tuner.observe(LONG_FRAME_MS + 20)
-    expect(rig.page._window()).to.deep.equal({ ahead: 2, keep: 4 })
+    for (let i = 0; i < 3; i++) rig.page.drawing.tuner.observe(LONG_FRAME_MS + 20)
+    expect(rig.page.drawing.window()).to.deep.equal({ ahead: 2, keep: 4 })
     expect(getLearnedWindowLevel()).to.equal(1)
     // (a page opened later starts where this one got to)
     await rig.open(4, {}, { windowed: true, window: 'auto' })
-    expect(rig.page._tuner.level).to.equal(1)
+    expect(rig.page.drawing.tuner.level).to.equal(1)
   })
 
   it('does not tune a window that is pinned, and does not change what it learned', async () => {
     await rig.open(4, {}, { windowed: true, window: 0 })
-    expect(rig.page._window()).to.deep.equal({ ahead: 1, keep: 2 })
+    expect(rig.page.drawing.window()).to.deep.equal({ ahead: 1, keep: 2 })
+    expect(rig.page.drawing.windowReport()).to.equal('pinned:0')
     expect(getLearnedWindowLevel()).to.equal(2)
   })
 })
