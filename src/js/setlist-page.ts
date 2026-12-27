@@ -74,6 +74,7 @@ import { scoreWithKey } from './score-shown.ts'
 import { AccessController } from './setlist/access-controller.ts'
 import { AddSongModal } from './setlist/add-song-modal.ts'
 import { AnnotationsController } from './setlist/annotations-controller.ts'
+import { onlyKeysChanged, placeOfViewed } from './setlist/changed-setlist.ts'
 import { DetailsController } from './setlist/details-controller.ts'
 import { enterEditMode, isEditMode, leaveEditMode } from './setlist/edit-mode-ui.ts'
 import { autohideHeader } from './setlist/header-autohide.ts'
@@ -577,9 +578,13 @@ export class SetlistPage {
 
   /**
    * Show the setlist as it is in the database. `songIndex` is the song to show (-1: the overview);
-   * `keepSongId` is one to stay on instead, wherever it now is in the setlist, else the overview.
+   * `stayOn` says where the one to stay on instead now is in the setlist (`#whereViewed`), -1 for the overview.
    */
-  async renderSetlist(setlistId: string, songIndex = -1, keepSongId?: string) {
+  async renderSetlist(
+    setlistId: string,
+    songIndex = -1,
+    stayOn?: (entries: SetlistEntry[]) => number
+  ) {
     try {
       // Load setlist from IndexedDB
       const setlist = await this._database().getSetlist(setlistId, { refreshMetadata: true })
@@ -654,9 +659,7 @@ export class SetlistPage {
       this.sections.states = {}
       this.loadState()
 
-      if (keepSongId) {
-        songIndex = songs.findIndex(song => song._setlistEntry.songId === keepSongId)
-      }
+      if (stayOn) songIndex = stayOn(songs.map(song => song._setlistEntry))
       // Which view to start in comes from the route, as it is now; a song that isn't there means the overview
       if (this._starting) songIndex = this._initialSongIndex
       const shouldShowSongDirectly = songIndex >= 0 && songIndex < songs.length
@@ -1975,15 +1978,19 @@ export class SetlistPage {
 
   /** Draw the setlist again with the state that was taken for it, staying on the song being viewed */
   async showTakenState(id: string) {
-    const viewing = this.songs[this.currentSongIndex]?._setlistEntry.songId
-    await this.renderSetlist(id, -1, viewing)
+    const place = this.#whereViewed()
+    await this.renderSetlist(id, -1, place)
     /* v8 ignore next -- the view can be left while it is drawn: the guard every draw here has */
     if (this._disposed) return
     // (none, from the overview: it stays there)
-    this.navigateTo(
-      this.songs.findIndex(song => song._setlistEntry.songId === viewing),
-      { replace: true }
-    )
+    this.navigateTo(place(this.songs.map(song => song._setlistEntry)), { replace: true })
+  }
+
+  /** Where the song that is viewed now is among the songs of the setlist once it has changed */
+  #whereViewed(): (entries: SetlistEntry[]) => number {
+    const before = this.songs.map(song => song._setlistEntry)
+    const index = this.currentSongIndex
+    return entries => placeOfViewed(before, index, entries)
   }
 
   /**
@@ -1999,8 +2006,7 @@ export class SetlistPage {
     if (this._disposed || !latest) return
     // (who leads it may have changed)
     await this.access.settle(latest)
-    const previousHash = setlistContentHash(before)
-    if (setlistContentHash(latest) === previousHash) {
+    if (setlistContentHash(latest) === setlistContentHash(before)) {
       // Nothing to show: only what sync keeps of the setlist changed
       this.#takeStored(latest)
       return
@@ -2010,34 +2016,21 @@ export class SetlistPage {
     this.saveState()
 
     const titles = new Map(this.songs.map(song => [song._setlistEntry.songId, song.title]))
-    // Only reuse the charts when restoring the previous keys accounts for the entire
-    // change. Local additions are absent from the sync hash, so reload those as usual.
-    const keys = latest.songs.flatMap((entry, i) => (entry.key !== before.songs[i]?.key ? [i] : []))
+    // (with only keys changed, the charts there are are drawn in them)
+    const keys = onlyKeysChanged(before, latest)
     if (
-      keys.length &&
-      latest.songs.length === this.songs.length &&
-      !before.songs.some(entry => entry.local) &&
-      !latest.songs.some(entry => entry.local) &&
-      keys.every(i => latest.songs[i].key && this.songs[i].originalKey && !this.songs[i].missing) &&
-      setlistContentHash({
-        ...latest,
-        songs: latest.songs.map((entry, i) => ({ ...entry, key: before.songs[i]?.key })),
-      }) === previousHash
+      keys?.every(i => latest.songs[i]?.key && this.songs[i]?.originalKey && !this.songs[i].missing)
     ) {
       this.#takeStored(latest)
       await Promise.all(keys.map(i => this.reRenderSong(i)))
       if (this._disposed) return
       if (keys.includes(this.currentSongIndex)) this._tellMediaPlayer()
     } else {
-      const viewing = this.songs[this.currentSongIndex]?._setlistEntry.songId
-      await this.renderSetlist(id, -1, viewing)
+      const place = this.#whereViewed()
+      await this.renderSetlist(id, -1, place)
       if (this._disposed) return
       for (const song of this.songs) titles.set(song._setlistEntry.songId, song.title)
-      // The song being viewed is where it now is in the setlist, or it is the overview
-      const index = viewing
-        ? this.songs.findIndex(song => song._setlistEntry.songId === viewing)
-        : -1
-      this.navigateTo(index, { replace: true })
+      this.navigateTo(place(this.songs.map(song => song._setlistEntry)), { replace: true })
     }
 
     const changes = describeSetlistChange(
