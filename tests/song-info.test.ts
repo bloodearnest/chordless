@@ -161,6 +161,21 @@ describe('song-info', () => {
         expect(text(element)).to.not.contain('9 notes wide')
       })
 
+      it('says, while it is being set, that it changes the church’s song', async () => {
+        const element = await info()
+        element.church = 'St Mark’s'
+        await element.updateComplete
+        expect(text(element)).to.not.contain('St Mark’s')
+        click(element, 'Edit')
+        await element.updateComplete
+        expect(text(element)).to.contain(
+          'changes the song in the library, for everyone in St Mark’s.'
+        )
+        element.church = ''
+        await element.updateComplete
+        expect(element.shadowRoot?.querySelector('.library')).to.equal(null)
+      })
+
       it('sends the range the person chose, in the key the notes are in, and shuts the pickers', async () => {
         const element = await info()
         const sent = changes(element)

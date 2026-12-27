@@ -36,7 +36,8 @@ A song in the library is there to be looked at, mostly by a leader choosing song
   when set there; the rest start there as they do here. Every setlist that reads the same library is offered, so any of a church's teams', with the next to come
   chosen, and a new one. Who it is for is asked, or not, as when a song is added in the setlist ("Who controls a setlist", below). The library stays open, for the next song.
   The lead sheet is not carried: a setlist does not keep which songs are shown as one.
-- **What is wrong is put right in the song's details**, and that is saved, for everyone with the library. Its structure says so before it is changed, saves with
+- **What is wrong is put right in the song's details**, and that is saved, for everyone with the library. Its structure, its variants and its melody
+  range (while it is being set) say so in a church's library, to whoever may change it (`library-change.ts`). The structure saves with
   "Save to library", and has Undo while the details are open (`song-structures.ts`).
 
 ## Who controls a setlist

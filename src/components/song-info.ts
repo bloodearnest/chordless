@@ -3,6 +3,7 @@ import { css, html, LitElement } from 'lit'
 import { rangeOfMetadata, rangeSpan } from '../js/chart-range.ts'
 import type { SongWithContent } from '../js/data-types.ts'
 import { displayPreferencesContext } from '../js/display-preferences.ts'
+import { churchChangeWords } from '../js/library-change.ts'
 import { formatBeats, type SongMelody } from '../js/melody-analysis.ts'
 import { noteName } from '../js/pitch.ts'
 import { t } from '../js/text.ts'
@@ -59,6 +60,7 @@ export class SongInfo extends LitElement {
     songPlays: { attribute: false },
     loading: { type: Boolean },
     melody: { attribute: false },
+    church: { type: String },
     _editingRange: { state: true },
     _low: { state: true },
     _high: { state: true },
@@ -70,6 +72,8 @@ export class SongInfo extends LitElement {
   declare loading: boolean
   /** The range, and the beats on its ends, from the song's melody (the chart's own range wins) */
   declare melody: SongMelody | null
+  /** The church whose song a new range changes, '' for none (library-change.ts): said while it is being set */
+  declare church: string
   /** The melody range's pickers are open, with these notes (MIDI numbers) */
   declare _editingRange: boolean
   declare _low: number
@@ -287,6 +291,7 @@ export class SongInfo extends LitElement {
     super()
     this.song = null
     this.melody = null
+    this.church = ''
     this.appearances = []
     this.songPlays = 0
     this.loading = false
@@ -515,6 +520,7 @@ export class SongInfo extends LitElement {
           )}
         </div>
         <div class="modal-info-value">${t('import-range-note', { key })}</div>
+        ${this.church ? html`<div class="modal-info-value library">${churchChangeWords(this.church)}</div>` : ''}
         ${wrong ? html`<div class="range-error" role="alert">${t('import-range-wrong')}</div>` : ''}
         <div class="range-line">
           <button

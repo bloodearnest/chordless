@@ -2258,7 +2258,9 @@ structures-heading = Structure
 structures-intro = The order the song's sections are sung in. A leader who sets the structure of this song in a setlist starts from the default.
 # Over the structures in the library, for whoever may change them: this is no trying out. { $church } is the church's name.
 structures-library-church = What you change here changes the song in the library, for everyone in { $church }. A setlist that has its own structure for the song keeps it.
-# The same, in a person's own library.
+# The same for a song's other details, its variants and its melody range.
+library-change-church = What you change here changes the song in the library, for everyone in { $church }.
+# Of its structures, in a person's own library.
 structures-library-own = What you change here changes the song in your library. A setlist that has its own structure for the song keeps it.
 # After a structure was saved, removed or made the default in the library: with an Undo button beside it.
 structure-changed = Changed in the library.

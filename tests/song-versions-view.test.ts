@@ -634,6 +634,18 @@ describe('song-versions', () => {
       await updateSpace(spaceId, { team: { id: 't1', role } })
     }
 
+    it('says that a change is to the church’s song, to those who may make one', async () => {
+      await add('only')
+      const said = async () => text($(await show(), '.library'))
+      expect(await said(), 'the person’s own library').to.equal(undefined)
+      await updateSpace(spaceId, { team: { id: 't1', role: 'writer', churchName: 'St Mark’s' } })
+      expect(await said()).to.equal(
+        'What you change here changes the song in the library, for everyone in St Mark’s.'
+      )
+      await asRole('reader')
+      expect(await said()).to.equal(undefined)
+    })
+
     it('leaves deleting a song to an admin, but not deleting one of its versions', async () => {
       await asRole('writer')
       await add('only')

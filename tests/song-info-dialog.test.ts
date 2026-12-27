@@ -3,6 +3,7 @@ import '../src/components/song-info-dialog.ts'
 import { SongRangeChangeEvent } from '../src/components/song-info.ts'
 import { SongRangeChangedEvent } from '../src/components/song-info-dialog.ts'
 import { SongVersionOpenEvent, SongVersionsChangedEvent } from '../src/components/song-versions.ts'
+import { createSpace, deleteSpace, updateSpace } from '../src/js/space.ts'
 import { must } from './must.ts'
 import { A11Y, clearToasts, settle, shownToast, waitUntil } from './test-helpers.ts'
 
@@ -252,6 +253,22 @@ describe('song-info-dialog', () => {
       expect(dialog.db.saved).to.have.length(1)
       expect(told).to.deep.equal(['D4-E5'])
       clearToasts()
+    })
+
+    it('says whose song the range is, in a church’s library', async () => {
+      const space = await createSpace(`Church ${crypto.randomUUID().slice(0, 8)}`)
+      try {
+        await updateSpace(space.id, {
+          team: { id: 't1', role: 'writer', churchId: 'c1', churchName: 'St Mark’s' },
+        })
+        await setUp()
+        dialog.db = Object.assign(dialog.db, { spaceId: space.id })
+        await dialog.show('ranged')
+        await loaded()
+        expect(infoOf().church).to.equal('St Mark’s')
+      } finally {
+        await deleteSpace(space.id)
+      }
     })
 
     it('uses the space’s own database when it was not given one, as the pages do', async () => {
