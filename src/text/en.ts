@@ -1744,7 +1744,6 @@ setlist-info-wrong-space = Added to the wrong place?
 setlist-info-move = Move to this place
 setlist-info-delete = Delete setlist
 # { $space } is the Team the setlist is in.
-setlist-info-delete-blocked = In { $space }, only a setlist’s leader, a worship leader on the team or an admin can delete it.
 # { $leader } is the person who leads it.
 setlist-only-leader = Only { $leader }, a worship leader on the team or an admin can change this setlist.
 setlist-only-its-leader = Only its leader, a worship leader on the team or an admin can change this setlist.

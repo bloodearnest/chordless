@@ -94,6 +94,27 @@ describe('the setlist page: a sync saves its setlist', () => {
     expect(shownToast()).not.to.equal(null)
   })
 
+  it('stays on the second of a song that is in the setlist twice, though songs are added before it', async () => {
+    const [a, b, c] = [must(song(0)), must(song(1)), must(song(2))]
+    const twice = [a, b, a].map((each, order) =>
+      makeEntry({ order, songId: each.id, songUuid: each.uuid, key: 'G', tempo: 90 })
+    )
+    const setlist = await rig.open(0, { songs: twice }, { songIndex: 2 })
+    await savedWith(setlist.id, [a, c, b, a])
+    await pulled([setlist.id])
+    expect(movedTo).to.equal(3)
+
+    // (and where what is taken is only what this person keeps for it. The page's observer, which has nothing laid out to go by, is stopped)
+    rig.page.sectionObserver?.disconnect()
+    rig.page.currentSongIndex = 3
+    const moves: number[] = []
+    rig.page.navigateTo = async index => {
+      moves.push(index)
+    }
+    await rig.page.showTakenState(setlist.id)
+    expect(moves).to.deep.equal([3])
+  })
+
   it('follows multiple keys on the overview, including a chart not yet drawn', async () => {
     const setlist = await rig.open(4, {}, { windowed: true })
     const latest = must(await rig.db.getSetlist(setlist.id))

@@ -14,6 +14,8 @@ import {
   OverviewSongKeyChangeEvent,
   type SetlistOverview,
 } from '../../components/setlist-overview.ts'
+import type { AccessController } from './access-controller.ts'
+import type { DetailsController } from './details-controller.ts'
 import { OverviewReorder } from './overview-reorder.ts'
 import type { RuntimeSong } from './runtime-songs.ts'
 
@@ -22,7 +24,7 @@ export interface OverviewHost {
   readonly root: HTMLElement
   readonly songs: RuntimeSong[]
   /** Whether the person using the device may change the setlist for everyone (and so may reorder it) */
-  readonly _mayControl: boolean
+  readonly access: Pick<AccessController, 'mayControl'>
   /** The space the setlist is in */
   spaceId(): string
   readonly sections: { applyAll(): void }
@@ -33,8 +35,7 @@ export interface OverviewHost {
   /** Offer songs to add */
   addSong(): Promise<void>
   /** The leader's note on the whole setlist, '' for none; and write it */
-  readonly setlistNote: string
-  editSetlistNote(): Promise<void>
+  readonly details: Pick<DetailsController, 'note' | 'editNote'>
   changeSongKeyInSetlist(index: number, key: string): Promise<void>
   moveSong(from: number, to: number): Promise<void>
 }
@@ -53,7 +54,7 @@ export class OverviewController {
     this.host = host
     this.reorder = new OverviewReorder({
       root: host.root,
-      isEnabled: () => this.editMode && host._mayControl,
+      isEnabled: () => this.editMode && host.access.mayControl,
       onMove: (from, to) => host.moveSong(from, to),
     })
   }
@@ -62,9 +63,9 @@ export class OverviewController {
   create(songs: RuntimeSong[]): SetlistOverview {
     const component = document.createElement('setlist-overview')
     component.songs = songs
-    component.note = this.host.setlistNote
+    component.note = this.host.details.note
     component.editMode = this.editMode
-    component.controls = this.host._mayControl
+    component.controls = this.host.access.mayControl
     component.spaceId = this.host.spaceId()
     this.attach(component)
     return component
@@ -97,7 +98,7 @@ export class OverviewController {
       { signal }
     )
     component.addEventListener(OverviewAddSongEvent.type, () => void host.addSong(), { signal })
-    component.addEventListener(OverviewNoteEvent.type, () => void host.editSetlistNote(), {
+    component.addEventListener(OverviewNoteEvent.type, () => void host.details.editNote(), {
       signal,
     })
     component.addEventListener(
@@ -120,7 +121,7 @@ export class OverviewController {
 
   /** The note on the setlist changed: show it */
   refreshNote() {
-    if (this.component) this.component.note = this.host.setlistNote
+    if (this.component) this.component.note = this.host.details.note
   }
 
   toggleEditMode() {

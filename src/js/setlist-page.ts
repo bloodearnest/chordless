@@ -7,7 +7,6 @@ import {
 import type { AppModal } from '../components/app-modal.ts'
 import { CapoChangeEvent, type CapoSelector } from '../components/capo-selector.ts'
 import { ChooseReplacementEvent, ReplaceDeletedSongEvent } from '../components/deleted-song-note.ts'
-import type { EditScope, EditScopeDialog } from '../components/edit-scope-dialog.ts'
 import { KeyChangeEvent, type KeySelector } from '../components/key-selector.ts'
 import {
   type MusicalMetadataDisplay,
@@ -20,14 +19,6 @@ import {
   SetlistBarPitchEvent,
   SetlistBarTuningEvent,
 } from '../components/setlist-bar.ts'
-import { SetlistDetailsIdentifyEvent } from '../components/setlist-details-form.ts'
-import {
-  SetlistInfoDeleteEvent,
-  type SetlistInfoDialog,
-  SetlistInfoMoveEvent,
-  SetlistInfoSaveEvent,
-} from '../components/setlist-info-dialog.ts'
-import type { SetlistNoteDialog } from '../components/setlist-note-dialog.ts'
 import { PrintRequestEvent, type SetlistPrintDialog } from '../components/setlist-print-dialog.ts'
 import {
   type SetlistShare,
@@ -46,10 +37,9 @@ import {
   type SongSettingsPopover,
 } from '../components/song-settings-popover.ts'
 import type { SongStructureDialog } from '../components/song-structure-dialog.ts'
-import type { SongVersionDialog } from '../components/song-version-dialog.ts'
 import { StructureJumpEvent } from '../components/structure-viewer.ts'
 import { findSetlistSpace, openDefaultSpace } from './all-spaces.ts'
-import { canShareAnnotations, withAnnotations } from './annotations/store.ts'
+import { withAnnotations } from './annotations/store.ts'
 import { DoubleClickToggleEvent, SongChangeEvent } from './app-events.ts'
 import { DataChangeEvent, touches } from './data-changes.ts'
 import type {
@@ -59,16 +49,15 @@ import type {
   SongWithContent,
   Space,
 } from './data-types.ts'
-import { type ChordlessDB, NO_CHANGE, openSpace, type RemovedSetlist } from './db.ts'
+import { type ChordlessDB, NO_CHANGE, openSpace } from './db.ts'
 import { goToSection } from './go-to-section.ts'
 import { runningAsIosApp } from './install.ts'
-import { leaderName, normalizeEmail, resolvePerson } from './leaders.ts'
+import { leaderName } from './leaders.ts'
 import { goLive, leaveLive } from './live.ts'
 import { getLiveSyncCanLead, LiveFollowEvent, LiveSyncStatusEvent } from './live-sync-status.ts'
 import { goTo, setPageTitle } from './navigation.ts'
 import { preloadPadKey, preloadPadKeysForSongs } from './pad-set-service.ts'
 import { ChordProParser } from './parser.ts'
-import { getSignedInUser, getSpacePeople, identifyMe, settleLeader, whoIsHere } from './people.ts'
 import {
   getLearnedWindowLevel,
   getScrollToTopOnSwipe,
@@ -82,8 +71,11 @@ import {
 import { buildUrl, type Route } from './router.ts'
 import type { Score } from './score.ts'
 import { scoreWithKey } from './score-shown.ts'
+import { AccessController } from './setlist/access-controller.ts'
 import { AddSongModal } from './setlist/add-song-modal.ts'
 import { AnnotationsController } from './setlist/annotations-controller.ts'
+import { onlyKeysChanged, placeOfViewed } from './setlist/changed-setlist.ts'
+import { DetailsController } from './setlist/details-controller.ts'
 import { enterEditMode, isEditMode, leaveEditMode } from './setlist/edit-mode-ui.ts'
 import { autohideHeader } from './setlist/header-autohide.ts'
 import { InstrumentController } from './setlist/instrument-controller.ts'
@@ -92,7 +84,6 @@ import { type LayoutWatcher, watchLayout } from './setlist/layout-check.ts'
 import {
   afterMove,
   carryToVersions,
-  clearSetlistLocalState,
   loadSetlistLocalState,
   renumberSongs,
   SetlistStateTakenEvent,
@@ -124,24 +115,17 @@ import {
   songsToDraw,
   songsToDrop,
 } from './setlist/song-window.ts'
+import { VariantsController } from './setlist/variants-controller.ts'
 import { WindowTuner, windowLevel } from './setlist/window-tuner.ts'
-import { controlsSetlist, isSomeoneElses, type Me } from './setlist-control.ts'
 import { appendSong, notInChurchYet } from './setlist-entry.ts'
-import { setlistNote } from './setlist-note.ts'
-import { findSongs } from './song-choice.ts'
 import { getSongUserPrefs, setSongUserPref } from './song-user-prefs.ts'
-import { getLibrarySongs } from './song-utils.ts'
-import { entryPlaying, namesOf } from './song-versions.ts'
 import { songSelectLink } from './songselect-link.ts'
-import { ensureDefaultSpace, getSpaceById, listSpaces, onChordless, syncsBack } from './space.ts'
+import { ensureDefaultSpace, getSpaceById } from './space.ts'
 import { hasUnsentChanges } from './space-data-runtime.ts'
-import { spaceTitle } from './space-label.ts'
-import { transferSetlists } from './space-transfer.ts'
 import { libraryStructure, type ViewerEntry, viewerEntries } from './structure-viewer.ts'
 import { sungOrderOf } from './sung-order.ts'
 import { describeSetlistChange } from './sync/setlist-diff.ts'
 import { setlistContentHash } from './sync/setlist-hash.ts'
-import { mayChangeSetlist } from './team-roles.ts'
 import { afterPaint } from './telemetry/frames.ts'
 import {
   editModeEntered,
@@ -214,6 +198,12 @@ export class SetlistPage {
   currentSetlistId: string | null
   currentSetlist: Setlist | undefined
   sections: SectionController
+  /** Which variant of a song the setlist plays */
+  variants: VariantsController
+  /** The setlist's own details and its note, and moving or deleting it */
+  details: DetailsController
+  /** Who a change to the setlist is for, and asking */
+  access: AccessController
   /** The capo, tuning and instrument pitch the person plays it with */
   instrument: InstrumentController
   annotations: AnnotationsController
@@ -222,20 +212,7 @@ export class SetlistPage {
   sectionObserver: IntersectionObserver | null
   /** The overview, and its edit mode */
   overview: OverviewController
-  /**
-   * Whether the person using the device may change the setlist for everyone (docs/PERSONAL_LAYER.md): what the page offers. A
-   * change to what everyone has is asked about first if the setlist is someone else's (`_agreeToChange`)
-   */
-  _mayControl = true
-  /** Whether such a change is made without asking: they may, and it is their setlist or they have said that they mean to */
-  _controls = true
-  /** The setlist, someone else's, that they said they mean to change for everyone: asked once, while the page is open */
-  _agreedFor: string | null = null
-  _setlistDetailsSaveHandler?: (event: SetlistInfoSaveEvent) => void
   _rangeChangedHandler?: (event: SongRangeChangedEvent) => void
-  _setlistDeleteHandler?: (event: SetlistInfoDeleteEvent) => void
-  _setlistMoveHandler?: (event: SetlistInfoMoveEvent) => void
-  _identifyHandler?: (event: SetlistDetailsIdentifyEvent) => void
   /** Songs to draw next, nearest to the one in view first, one a frame (docs/LAZY_SONGS.md) */
   _drawQueue: number[] = []
   /** Songs to take away after them, the furthest first, one a frame */
@@ -316,8 +293,11 @@ export class SetlistPage {
     this.currentSetlistId = null
     this.currentSetlist = undefined
     // Track section visibility state: { songIndex: { sectionIndex: { hideMode: 'none'|'section'|'chords'|'lyrics' } } }
+    this.access = new AccessController(this)
     this.sections = new SectionController(this)
     this.instrument = new InstrumentController(this)
+    this.details = new DetailsController(this)
+    this.variants = new VariantsController(this)
     this.annotations = new AnnotationsController(this)
     this.header = new SetlistHeader(this)
     this.sectionObserver = null
@@ -401,6 +381,7 @@ export class SetlistPage {
     window.addEventListener('storage', this._onSectionDefaultsChanged, { signal })
     window.addEventListener(SectionDefaultsEvent.type, this._onSectionDefaultsChanged, { signal })
     this.instrument.listen(signal)
+    this.details.listen(signal)
     window.addEventListener(StructureViewerEvent.type, () => this.refreshSongs(), {
       signal,
     })
@@ -597,9 +578,13 @@ export class SetlistPage {
 
   /**
    * Show the setlist as it is in the database. `songIndex` is the song to show (-1: the overview);
-   * `keepSongId` is one to stay on instead, wherever it now is in the setlist, else the overview.
+   * `stayOn` says where the one to stay on instead now is in the setlist (`#whereViewed`), -1 for the overview.
    */
-  async renderSetlist(setlistId: string, songIndex = -1, keepSongId?: string) {
+  async renderSetlist(
+    setlistId: string,
+    songIndex = -1,
+    stayOn?: (entries: SetlistEntry[]) => number
+  ) {
     try {
       // Load setlist from IndexedDB
       const setlist = await this._database().getSetlist(setlistId, { refreshMetadata: true })
@@ -616,7 +601,7 @@ export class SetlistPage {
         return
       }
 
-      await this._settleControls(setlist)
+      await this.access.settle(setlist)
 
       if (setlist.songs.length === 0) {
         console.warn('[WARN] Setlist has no songs')
@@ -674,9 +659,7 @@ export class SetlistPage {
       this.sections.states = {}
       this.loadState()
 
-      if (keepSongId) {
-        songIndex = songs.findIndex(song => song._setlistEntry.songId === keepSongId)
-      }
+      if (stayOn) songIndex = stayOn(songs.map(song => song._setlistEntry))
       // Which view to start in comes from the route, as it is now; a song that isn't there means the overview
       if (this._starting) songIndex = this._initialSongIndex
       const shouldShowSongDirectly = songIndex >= 0 && songIndex < songs.length
@@ -837,7 +820,7 @@ export class SetlistPage {
     note.song = stored
     note.db = this._database()
     note.songIndex = index
-    note.editable = this.mayChangeSong(song)
+    note.editable = this.access.mayChangeSong(song)
     note.playsIn = song.currentKey
     if (!shown) section.prepend(note)
   }
@@ -1214,12 +1197,12 @@ export class SetlistPage {
     row?.addEventListener(StructureJumpEvent.type, event => this.#goToSection(event), { signal })
     row?.addEventListener(
       ReplaceDeletedSongEvent.type,
-      ({ songIndex, uuid }) => void this.replaceDeletedSong(songIndex, uuid),
+      ({ songIndex, uuid }) => void this.variants.replaceDeleted(songIndex, uuid),
       { signal }
     )
     row?.addEventListener(
       ChooseReplacementEvent.type,
-      ({ songIndex, songId }) => void this.chooseSongVersion(songIndex, songId),
+      ({ songIndex, songId }) => void this.variants.choose(songIndex, songId),
       { signal }
     )
 
@@ -1327,174 +1310,15 @@ export class SetlistPage {
     this.header.showCurrentKey()
   }
 
-  async showSetlistInfo() {
-    const dialog = this.root.querySelector<SetlistInfoDialog>('#setlist-info-dialog')
-    if (!dialog || !this.currentSetlist) return
-    if (!this._setlistDetailsSaveHandler) {
-      this._setlistDetailsSaveHandler = event => this.saveSetlistDetails(event.changes)
-      dialog.addEventListener(SetlistInfoSaveEvent.type, this._setlistDetailsSaveHandler)
-    }
-    if (!this._setlistDeleteHandler) {
-      this._setlistDeleteHandler = () => this.deleteSetlist()
-      dialog.addEventListener(SetlistInfoDeleteEvent.type, this._setlistDeleteHandler)
-    }
-    if (!this._setlistMoveHandler) {
-      this._setlistMoveHandler = event => this.moveSetlist(event.spaceId)
-      dialog.addEventListener(SetlistInfoMoveEvent.type, this._setlistMoveHandler)
-    }
-    if (!this._identifyHandler) {
-      this._identifyHandler = async event => {
-        await identifyMe(this._database(), event.personId)
-        await this._loadDialogPeople(dialog)
-      }
-      dialog.addEventListener(SetlistDetailsIdentifyEvent.type, this._identifyHandler)
-    }
-    // (who leads it, or what role this person has, may have changed since the page was shown)
-    await this._settleControls(this.currentSetlist)
-    dialog.readonly = this._readOnly || !this._mayControl
-    dialog.readonlyReason =
-      !this._readOnly && !this._mayControl ? await this._whoControlsNote() : ''
-    dialog.beforeEdit = async () => (await this.askScope({ sharedOnly: true })) === 'everyone'
-    await this._loadDialogPeople(dialog)
-    await this._loadDialogActions(dialog, this.currentSetlist)
-    await dialog.show(this.currentSetlist)
+  /** The setlist's date, name or leader has changed: the header says them, and the menu's heading and the window's title */
+  detailsChanged(): void {
+    this.header.show(this.songs[this.currentSongIndex] ?? null, true)
+    this.updateNavigationMenu()
   }
 
-  /**
-   * Give the info dialog the people: to read, the people there are; to edit, those the space's
-   * members and you would be as well, and who of them is you (or that the person should say)
-   */
-  async _loadDialogPeople(dialog: SetlistInfoDialog) {
-    dialog.allowOtherLeader = !(await this._space()).team?.churchId
-    if (dialog.readonly) {
-      dialog.people = await this._database().getAllPeople()
-      dialog.meId = null
-      dialog.askWho = false
-      return
-    }
-    const { people, me, askWho } = await getSpacePeople(this._database())
-    dialog.people = people
-    dialog.meId = me?.id ?? null
-    dialog.askWho = askWho
-  }
-
-  /**
-   * Tell the info dialog whether this setlist may be deleted (or moved, which deletes it from
-   * here), and which other spaces on this device it could be moved to
-   */
-  async _loadDialogActions(dialog: SetlistInfoDialog, setlist: Setlist) {
-    dialog.deleteBlocked = null
-    dialog.moveTargets = []
-    if (dialog.readonly) return
-    const [space, spaces] = await Promise.all([this._space(), listSpaces()])
-    const role = space.team?.role ?? null
-    const leader = resolvePerson(dialog.people, setlist.leaderId)
-    const leadsIt = Boolean(leader && dialog.meId && leader.id === dialog.meId)
-    // (a setlist whose leader cannot be found is its creator's)
-    const email = (await getSignedInUser())?.email
-    const madeIt =
-      !leader && Boolean(email) && normalizeEmail(setlist.createdBy) === normalizeEmail(email)
-    const allowed = space.team?.churchId
-      ? await this._decideControls(setlist)
-      : mayChangeSetlist(role, leadsIt, madeIt)
-    if (!allowed) {
-      dialog.deleteBlocked = t('setlist-info-delete-blocked', { space: spaceTitle(space) })
-      return
-    }
-    dialog.moveTargets = spaces
-      .filter(
-        other =>
-          other.id !== space.id &&
-          other.team?.role !== 'reader' &&
-          !space.team?.churchId &&
-          !other.team?.churchId
-      )
-      .map(other => ({ id: other.id, name: spaceTitle(other) }))
-  }
-
-  /**
-   * Delete this setlist, after asking, and go home. A toast offers Undo for a while.
-   */
-  async deleteSetlist() {
-    const setlist = this.currentSetlist
-    if (!setlist) return
-    const modal = this.root.querySelector<AppModal>('#delete-setlist-modal')
-    const text = modal?.querySelector('#delete-setlist-text')
-    if (text) {
-      const space = await this._space()
-      text.textContent = onChordless(space)
-        ? t('confirm-setlist-delete-shared', { space: spaceTitle(space) })
-        : t('confirm-setlist-delete-local')
-    }
-    if (!(await modal?.ask())) return
-    const database = this._database()
-    const spaceId = database.spaceId
-    let removed: RemovedSetlist | undefined
-    try {
-      removed = await database.removeSetlist(setlist.id)
-    } catch (error) {
-      console.error('[SetlistInfo] Failed to delete the setlist:', error)
-      toast(t('toast-setlist-delete-failed'), { kind: 'error', details: errorMessage(error) })
-      return
-    }
-    // The section states and capos this device kept for it
-    try {
-      clearSetlistLocalState(setlist.id)
-    } catch {
-      // Storage may be unavailable; nothing else refers to it
-    }
-    this.root.querySelector<SetlistInfoDialog>('#setlist-info-dialog')?.close()
-    await goTo(buildUrl({ name: 'home' }))
-    if (removed) {
-      const gone = removed
-      toast(t('toast-setlist-deleted', { title: setlistTitle(setlist, 'short') }), {
-        action: { label: t('action-undo'), run: () => void restoreSetlist(spaceId, gone) },
-      })
-    }
-  }
-
-  /**
-   * Move this setlist to another space on this device, after asking: it is added there (with
-   * the charts it uses, and its leader as a person of that space), then removed from this one
-   * (the next sync removes it there). The other space sends it to its
-   * own server when it next syncs.
-   */
-  async moveSetlist(spaceId: string) {
-    const setlist = this.currentSetlist
-    if (!setlist) return
-    const [here, target] = await Promise.all([this._space(), getSpaceById(spaceId)])
-    if (!target) return
-    if (here.team?.churchId || target.team?.churchId) return
-    const title = setlistTitle(setlist, 'short')
-    const modal = this.root.querySelector<AppModal>('#move-setlist-modal')
-    const text = modal?.querySelector('#move-setlist-text')
-    if (text) {
-      text.textContent = t('confirm-setlist-move-message', {
-        title,
-        from: here.name,
-        to: target.name,
-      })
-    }
-    if (!(await modal?.ask())) return
-    try {
-      const destination = await openSpace(target.id)
-      try {
-        const report = await transferSetlists(this._database(), destination, [setlist.id], 'move')
-        if (report.setlistsAdded === 0) {
-          toast(t('toast-setlist-move-exists', { title, space: target.name }))
-          return
-        }
-      } finally {
-        destination.db?.close()
-      }
-    } catch (error) {
-      console.error('[SetlistInfo] Failed to move the setlist:', error)
-      toast(t('toast-setlist-move-failed'), { kind: 'error', details: errorMessage(error) })
-      return
-    }
-    this.root.querySelector<SetlistInfoDialog>('#setlist-info-dialog')?.close()
-    await goTo(buildUrl({ name: 'home' }))
-    toast(t('toast-setlist-moved', { title, space: target.name }))
+  /** Its note has: it is above the songs */
+  noteChanged(): void {
+    this.overview.refreshNote()
   }
 
   /**
@@ -1526,73 +1350,6 @@ export class SetlistPage {
     if (!this.songs.every((song, index) => sameSong(stored.songs[index], song._setlistEntry)))
       return
     for (const [index, song] of this.songs.entries()) song._setlistEntry = stored.songs[index]
-  }
-
-  /**
-   * Save edited setlist details (date, time, type, name, leader) from the info
-   * dialog. On failure the dialog stays in edit mode with what was typed.
-   */
-  async saveSetlistDetails(changes: SetlistInfoSaveEvent['changes']) {
-    const dialog = this.root.querySelector<SetlistInfoDialog>('#setlist-info-dialog')
-    if (!this.currentSetlist) return
-    let setlist: Setlist | undefined
-    try {
-      const {
-        leaderId,
-        leaderName: named,
-        ...fields
-      } = await settleLeader(this._database(), changes)
-      setlist = await this.editSetlist(stored => {
-        Object.assign(stored, fields)
-        // (a person, a name in words, or no leader: never both of the first two, or the server refuses the setlist)
-        delete stored.leaderId
-        delete stored.leaderName
-        if (leaderId) stored.leaderId = leaderId
-        else if (named) stored.leaderName = named
-      })
-    } catch (error) {
-      console.error('[SetlistInfo] Failed to save setlist details:', error)
-      toast(t('toast-setlist-details-failed'), {
-        kind: 'error',
-        details: errorMessage(error),
-      })
-      return
-    }
-    // (the setlist is gone)
-    if (!setlist) return
-
-    const song = this.currentSongIndex >= 0 ? this.songs[this.currentSongIndex] : null
-    this.header.show(song, true)
-    // The menu's heading and the window's title say the setlist's date and name
-    this.updateNavigationMenu()
-    // (a leader typed in with "Other…" is a person made by this save)
-    if (dialog) await this._loadDialogPeople(dialog)
-    await dialog?.show(setlist)
-  }
-
-  /** The leader's note on the whole setlist, '' for none */
-  get setlistNote(): string {
-    return this.currentSetlist ? setlistNote(this.currentSetlist) : ''
-  }
-
-  /** Write the note on the whole setlist, which everyone has: asked about first if the setlist is someone else's */
-  async editSetlistNote(): Promise<void> {
-    if (!this._mayControl || (await this.askScope({ sharedOnly: true })) !== 'everyone') return
-    const before = this.setlistNote
-    const note = await this.root
-      .querySelector<SetlistNoteDialog>('#setlist-note-dialog')
-      ?.edit(before)
-    if (note === undefined || note === before || this._disposed) return
-    try {
-      await this.editSetlist(stored => {
-        stored.note = note
-      })
-    } catch (error) {
-      console.error('[SetlistNote] Failed to save the note:', error)
-      toast(t('toast-setlist-note-failed'), { kind: 'error', details: errorMessage(error) })
-      return
-    }
-    this.overview.refreshNote()
   }
 
   scrollToSection(sectionId: string, newIndex: number, instant = false) {
@@ -1765,7 +1522,7 @@ export class SetlistPage {
       EditModeToggleEvent.type,
       () => {
         // Nothing to ask, whoever leads the setlist: much of edit mode is for oneself, and a change to what everyone has
-        // asks as it is made (`_agreeToChange`)
+        // asks as it is made (`access.agreeToChange`)
 
         // Check if we're on overview or song view
         if (this.currentSongIndex < 0) {
@@ -1780,7 +1537,7 @@ export class SetlistPage {
           enterEditMode(this.root, appHeader, {
             capoEnabled: this.instrument.capoEnabled,
             pitchEnabled: this.instrument.pitchEnabled,
-            keyEditable: this.mayChangeSong(this.songs[this.currentSongIndex]),
+            keyEditable: this.access.mayChangeSong(this.songs[this.currentSongIndex]),
           })
           // Update all sections based on edit mode
           this.sections.applyAll()
@@ -1804,7 +1561,7 @@ export class SetlistPage {
         if (this.header.songForInfo) {
           this.showSongInfo(this.header.songForInfo)
         } else {
-          this.showSetlistInfo()
+          void this.details.show()
         }
       },
       { signal }
@@ -1845,7 +1602,7 @@ export class SetlistPage {
       )
       bar?.addEventListener(
         SongBarVersionEvent.type,
-        () => void this.chooseSongVersion(this.currentSongIndex),
+        () => void this.variants.choose(this.currentSongIndex),
         { signal }
       )
 
@@ -1922,7 +1679,7 @@ export class SetlistPage {
   async handleBPMChange(newValue: number) {
     if (this.currentSongIndex < 0) return
     if (this.songs[this.currentSongIndex]?.currentBPM === newValue) return
-    if (!(await this._agreeToChangeShown())) return
+    if (!(await this.access.agreeToChangeShown())) return
 
     const song = this.songs[this.currentSongIndex]
     song.currentBPM = newValue
@@ -1950,7 +1707,7 @@ export class SetlistPage {
   async handleKeyChange(newKey: string) {
     if (!newKey || this.currentSongIndex < 0) return
 
-    if (!(await this._agreeToChangeShown())) return
+    if (!(await this.access.agreeToChangeShown())) return
     const song = this.songs[this.currentSongIndex]
     song.currentKey = newKey
     const index = this.currentSongIndex
@@ -1974,7 +1731,7 @@ export class SetlistPage {
 
     // Its key and tempo are everyone's: someone else's setlist has them put back only if that is meant, and the rest is one's own
     const own = this.songs[this.currentSongIndex]._setlistEntry.local
-    const scope = own ? 'everyone' : await this.askScope()
+    const scope = own ? 'everyone' : await this.access.ask()
     const song = this.songs[this.currentSongIndex]
     if (!scope || !song) return
     const shared = scope === 'everyone'
@@ -2033,7 +1790,7 @@ export class SetlistPage {
    */
   async moveSong(startIndex: number, newIndex: number) {
     const moving = this.currentSetlist?.songs[startIndex]
-    if (!moving || (await this.askScope({ sharedOnly: true })) !== 'everyone') return
+    if (!moving || !(await this.access.askForEveryone())) return
 
     // Reorder songs in the setlist, as it is stored
     const saved = await this.editSetlist(stored => {
@@ -2221,15 +1978,19 @@ export class SetlistPage {
 
   /** Draw the setlist again with the state that was taken for it, staying on the song being viewed */
   async showTakenState(id: string) {
-    const viewing = this.songs[this.currentSongIndex]?._setlistEntry.songId
-    await this.renderSetlist(id, -1, viewing)
+    const place = this.#whereViewed()
+    await this.renderSetlist(id, -1, place)
     /* v8 ignore next -- the view can be left while it is drawn: the guard every draw here has */
     if (this._disposed) return
     // (none, from the overview: it stays there)
-    this.navigateTo(
-      this.songs.findIndex(song => song._setlistEntry.songId === viewing),
-      { replace: true }
-    )
+    this.navigateTo(place(this.songs.map(song => song._setlistEntry)), { replace: true })
+  }
+
+  /** Where the song that is viewed now is among the songs of the setlist once it has changed */
+  #whereViewed(): (entries: SetlistEntry[]) => number {
+    const before = this.songs.map(song => song._setlistEntry)
+    const index = this.currentSongIndex
+    return entries => placeOfViewed(before, index, entries)
   }
 
   /**
@@ -2244,9 +2005,8 @@ export class SetlistPage {
     // (the setlist can be gone, and the view with it)
     if (this._disposed || !latest) return
     // (who leads it may have changed)
-    await this._settleControls(latest)
-    const previousHash = setlistContentHash(before)
-    if (setlistContentHash(latest) === previousHash) {
+    await this.access.settle(latest)
+    if (setlistContentHash(latest) === setlistContentHash(before)) {
       // Nothing to show: only what sync keeps of the setlist changed
       this.#takeStored(latest)
       return
@@ -2256,34 +2016,21 @@ export class SetlistPage {
     this.saveState()
 
     const titles = new Map(this.songs.map(song => [song._setlistEntry.songId, song.title]))
-    // Only reuse the charts when restoring the previous keys accounts for the entire
-    // change. Local additions are absent from the sync hash, so reload those as usual.
-    const keys = latest.songs.flatMap((entry, i) => (entry.key !== before.songs[i]?.key ? [i] : []))
+    // (with only keys changed, the charts there are are drawn in them)
+    const keys = onlyKeysChanged(before, latest)
     if (
-      keys.length &&
-      latest.songs.length === this.songs.length &&
-      !before.songs.some(entry => entry.local) &&
-      !latest.songs.some(entry => entry.local) &&
-      keys.every(i => latest.songs[i].key && this.songs[i].originalKey && !this.songs[i].missing) &&
-      setlistContentHash({
-        ...latest,
-        songs: latest.songs.map((entry, i) => ({ ...entry, key: before.songs[i]?.key })),
-      }) === previousHash
+      keys?.every(i => latest.songs[i]?.key && this.songs[i]?.originalKey && !this.songs[i].missing)
     ) {
       this.#takeStored(latest)
       await Promise.all(keys.map(i => this.reRenderSong(i)))
       if (this._disposed) return
       if (keys.includes(this.currentSongIndex)) this._tellMediaPlayer()
     } else {
-      const viewing = this.songs[this.currentSongIndex]?._setlistEntry.songId
-      await this.renderSetlist(id, -1, viewing)
+      const place = this.#whereViewed()
+      await this.renderSetlist(id, -1, place)
       if (this._disposed) return
       for (const song of this.songs) titles.set(song._setlistEntry.songId, song.title)
-      // The song being viewed is where it now is in the setlist, or it is the overview
-      const index = viewing
-        ? this.songs.findIndex(song => song._setlistEntry.songId === viewing)
-        : -1
-      this.navigateTo(index, { replace: true })
+      this.navigateTo(place(this.songs.map(song => song._setlistEntry)), { replace: true })
     }
 
     const changes = describeSetlistChange(
@@ -2297,108 +2044,6 @@ export class SetlistPage {
         ? t('toast-setlist-updated-with', { title, changes: changes.join(', ') })
         : t('toast-setlist-updated', { title })
     )
-  }
-
-  /** Work out what the person may do to this setlist, and whether they are asked first (`_mayControl`, `_controls`) */
-  async _settleControls(setlist: Setlist): Promise<void> {
-    this._mayControl = await this._decideControls(setlist)
-    this._controls =
-      this._mayControl &&
-      (this._agreedFor === setlist.id ||
-        !isSomeoneElses(
-          setlist,
-          await this._space(),
-          await this._database().getAllPeople(),
-          await this._me()
-        ))
-  }
-
-  /** Who is using the device, as far as who leads the setlist can be told from the people */
-  async _me(): Promise<Me> {
-    return whoIsHere(this._database().spaceId)
-  }
-
-  /** Whether they may change the setlist for everyone, and have not yet said that they mean to */
-  get _mustAsk(): boolean {
-    return this._mayControl && !this._controls
-  }
-
-  /**
-   * Before a change that could be for everyone, to a setlist someone else leads: ask who it is for. It is asked again each time
-   * until the answer is "everyone", which holds for as long as the page is open.
-   * @returns 'me' for anyone who may only change it for themselves, with no question; undefined if they closed the question
-   */
-  async askScope({ sharedOnly = false } = {}): Promise<EditScope | undefined> {
-    const setlist = this.currentSetlist
-    if (this._controls) return 'everyone'
-    if (!this._mustAsk || !setlist) return 'me'
-    const leader = leaderName(
-      await this._database().getAllPeople(),
-      setlist.leaderId,
-      setlist.leaderName
-    )
-    const dialog = this.root.querySelector<EditScopeDialog>('#edit-scope-dialog')
-    const scope = await dialog?.choose({ leader, sharedOnly })
-    if (this._disposed) return undefined
-    if (scope === 'everyone') {
-      this._agreedFor = setlist.id
-      this._controls = true
-    }
-    return scope
-  }
-
-  /**
-   * Before a change that everyone would have to the song at `index` (its key, tempo, structure or version, or taking it out):
-   * ask, if the setlist is someone else's. Nothing to ask of a song they added for themselves
-   * @returns where the song is now (a sync can draw the setlist again while the question is open), or -1 if it is not to be changed
-   */
-  async _agreeToChange(index: number): Promise<number> {
-    const song = this.songs[index]
-    if (!song || !this.mayChangeSong(song)) return -1
-    if (this._controls || song._setlistEntry.local) return index
-    if ((await this.askScope({ sharedOnly: true })) !== 'everyone') return -1
-    return this.#placeOf(song._setlistEntry)
-  }
-
-  /** Where the song of this entry is in the setlist now, or -1: a sync can have moved it, or taken it out, while a dialog was open */
-  #placeOf(entry: SetlistEntry): number {
-    return this.songs.findIndex(song => sameSong(song._setlistEntry, entry))
-  }
-
-  /** The same for the song being viewed, which must still be the one viewed (a leader can move everyone on meanwhile) */
-  async _agreeToChangeShown(): Promise<boolean> {
-    const index = await this._agreeToChange(this.currentSongIndex)
-    return index >= 0 && index === this.currentSongIndex
-  }
-
-  /**
-   * Whether the person using the device may change the setlist for everyone (docs/PERSONAL_LAYER.md, "Who controls a
-   * setlist"): they may change its songs, order, keys, tempos and details for everyone, and share
-   * annotations. Everyone else has what they keep for themselves, and what they added for themselves.
-   * A setlist received by link is nobody's here, and nor is any in a space that does not sync back
-   * (a team member who can only read): what they change would
-   * never reach the leader's copy.
-   */
-  async _decideControls(setlist: Setlist): Promise<boolean> {
-    if (this._readOnly) return false
-    const space = await this._space()
-    if (!syncsBack(space)) return false
-    if (!space.team) return true
-    return controlsSetlist(setlist, space, await this._database().getAllPeople(), await this._me())
-  }
-
-  /** Who can change this setlist, for those who cannot */
-  async _whoControlsNote(): Promise<string> {
-    const leader = resolvePerson(
-      await this._database().getAllPeople(),
-      this.currentSetlist?.leaderId
-    )
-    return leader ? t('setlist-only-leader', { leader: leader.name }) : t('setlist-only-its-leader')
-  }
-
-  /** Whether the person using the device may change this song's key, tempo and the rest: they may change the setlist, or the song is one they added for themselves */
-  mayChangeSong(song: RuntimeSong | null | undefined): boolean {
-    return this._mayControl || Boolean(song?._setlistEntry.local)
   }
 
   /** The media player's speed button remembers the choice for the song being viewed */
@@ -2511,7 +2156,7 @@ export class SetlistPage {
           key: songCurrentKey, // Explicit snapshot of canonical key
           tempo: songCurrentTempo, // Explicit snapshot of canonical tempo
           // (someone who does not control the setlist adds for themselves alone)
-          forMe: !this._controls || localSong,
+          forMe: this.access.isFor !== 'everyone' || localSong,
         })
       })
       if (!saved) return
@@ -2532,12 +2177,12 @@ export class SetlistPage {
 
   /** Offer songs to add to the setlist (someone else's: once they have said who the song is for) */
   async addSong() {
-    if (this._mustAsk && !(await this.askScope())) return
+    if (this.access.isFor === 'ask' && !(await this.access.ask())) return
     this._addSongModal.open()
   }
 
   async showDeleteSongConfirmation(shownAt: number, song: RuntimeSong) {
-    const index = await this._agreeToChange(shownAt)
+    const index = await this.access.agreeToChange(shownAt)
     if (index < 0) return
     const text = this.root.querySelector<HTMLElement>('#delete-song-text')
     if (text) text.textContent = t('confirm-song-remove-message', { title: song.title })
@@ -2562,11 +2207,11 @@ export class SetlistPage {
       ...(shown._setlistEntry.structure ? { structure: shown._setlistEntry.structure } : {}),
     })
     if (chosen === undefined) return
-    const index = await this._agreeToChange(this.#placeOf(shown._setlistEntry))
+    const index = await this.access.agreeToChange(this.access.placeOf(shown._setlistEntry))
     const song = this.songs[index]
     if (!song) return
     // (the setlist is not drawn again, so edit mode, and the song in view, stay: only the song's sections move)
-    await this.#changeEntry(
+    await this.changeEntry(
       index,
       entry => {
         if (chosen) entry.structure = chosen
@@ -2583,119 +2228,8 @@ export class SetlistPage {
     if (this.currentSongIndex === index) this.header.showBar(song)
   }
 
-  /**
-   * Choose which version of a song the setlist plays (docs/SONG_VERSIONS.md): for whoever may change the song. The song is drawn again
-   * where it is, so edit mode, and the song in view, stay; and it can be undone. `songId` is the song to choose from, where the setlist's own
-   * was deleted and came again as another
-   */
-  async chooseSongVersion(index: number, songId = this.songs[index]?.songId) {
-    const song = this.songs[index]
-    const dialog = this.root.querySelector<SongVersionDialog>('#song-version-dialog')
-    if (!song || !dialog || !this.mayChangeSong(song)) return
-    const db = this._database()
-    // (an older entry names the song alone: the version shown for it is the one it plays)
-    const playing = song._canonicalSong.uuid
-    try {
-      const versions = await getLibrarySongs(db, {
-        withLastUsage: true,
-        allVariants: true,
-        songId,
-      })
-      const [choice] = findSongs(versions)
-      if (!choice) return
-      const chosen = await dialog.choose(choice, db, { playing })
-      if (!chosen || chosen.uuid === playing) return
-      await this.#playInstead(song, chosen.uuid)
-    } catch (error) {
-      this.#versionFailed(error, () => this.chooseSongVersion(this.songs.indexOf(song), songId))
-    }
-  }
-
-  /** Play what the library has in place of a song that was deleted from it (docs/SONG_VERSIONS.md) */
-  async replaceDeletedSong(index: number, uuid: string) {
-    const song = this.songs[index]
-    if (!song || !this.mayChangeSong(song)) return
-    try {
-      await this.#playInstead(song, uuid)
-    } catch (error) {
-      this.#versionFailed(error, () => this.replaceDeletedSong(this.songs.indexOf(song), uuid))
-    }
-  }
-
-  #versionFailed(error: unknown, again: () => Promise<void>): void {
-    console.error('Error changing the version of a song:', error)
-    toast(t('toast-setlist-version-failed'), {
-      kind: 'error',
-      details: errorMessage(error),
-      action: { label: t('action-try-again'), run: () => void again() },
-    })
-  }
-
-  /** Have the setlist play another version in place of a song's, once it is agreed whom the change is for, with a way to undo it */
-  async #playInstead(song: RuntimeSong, uuid: string): Promise<void> {
-    const { _setlistEntry: entry } = song
-    const db = this._database()
-    const playing = song._canonicalSong.uuid
-    const [was, now] = await Promise.all([db.getSong(playing), db.getSong(uuid)])
-    if (!now) return
-    const names = await namesOf(db, await db.getSongVariants(now.id, { includeDeleted: true }))
-    const version = names(now).said
-    // (a version made here has not entered the shared church library: nobody else could open it)
-    if (!entry.local && !now.version && (await this._space()).team?.churchId) {
-      toast(t('toast-setlist-version-not-in-library', { version }))
-      return
-    }
-    if ((await this._agreeToChange(this.#placeOf(entry))) < 0) return
-    const next = entryPlaying(entry, was ?? now, now)
-    const changed = await this.#playVersion(entry, stored => {
-      const { songUuid, songId, key, tempo } = next
-      Object.assign(stored, { songUuid, songId, key, tempo })
-      // (a structure is of the sections of the version it was set on)
-      delete stored.structure
-    })
-    if (!changed) return
-    // (the song's own `title` says "(Deleted)" of one that was)
-    toast(t('toast-setlist-version-changed', { title: now.title, version }), {
-      action: { label: t('action-undo'), run: () => void this.#undoVersion(entry, next) },
-    })
-  }
-
-  /** Have the setlist play the version it did; a key, tempo or structure set since is kept */
-  async #undoVersion(before: SetlistEntry, after: SetlistEntry) {
-    try {
-      await this.#playVersion(after, stored => {
-        stored.songUuid = before.songUuid
-        stored.songId = before.songId
-        if (stored.key === after.key) stored.key = before.key
-        if (stored.tempo === after.tempo) stored.tempo = before.tempo
-        if (before.structure && !stored.structure) stored.structure = before.structure
-      })
-    } catch (error) {
-      console.error('Error undoing the version of a song:', error)
-      toast(t('toast-setlist-version-failed'), { kind: 'error', details: errorMessage(error) })
-    }
-  }
-
-  /** Change which version the song of this entry is, wherever it now is in the setlist, and draw that song again; whether it was changed */
-  async #playVersion(entry: SetlistEntry, change: (entry: SetlistEntry) => void) {
-    // (as it is stored: a page left while the song was being drawn has the entry from before)
-    const { songs } = this.currentSetlist as Setlist
-    const index = songs.findIndex(stored => sameSong(stored, entry))
-    const song = this.songs[index]
-    if (!song) return false
-    // (what is kept on this device is read again below)
-    if (!this._disposed) this.saveState()
-    await this.#changeEntry(index, change, false)
-    const saved = this.currentSetlist?.songs[index]
-    // (a page that was left has only to save it; and one drawn again meanwhile has it already)
-    if (this._disposed || this.songs[index] !== song) return true
-    if (!saved || saved.songUuid === song._setlistEntry.songUuid) return false
-    await this.#replaceSong(index, saved)
-    return true
-  }
-
   /** Draw one song again from another entry, in its place, the rest of the page as it is */
-  async #replaceSong(index: number, entry: SetlistEntry) {
+  async replaceSong(index: number, entry: SetlistEntry) {
     const before = this.songs[index]
     const [song] = await buildRuntimeSongs(
       { ...(this.currentSetlist as Setlist), songs: [entry] },
@@ -2738,16 +2272,16 @@ export class SetlistPage {
   }
 
   async changeSongKeyInSetlist(shownAt: number, newKey: string) {
-    const index = await this._agreeToChange(shownAt)
+    const index = await this.access.agreeToChange(shownAt)
     if (index < 0) return
-    await this.#changeEntry(index, entry => {
+    await this.changeEntry(index, entry => {
       entry.key = newKey
     })
   }
 
   /** Set the annotations everyone with the setlist sees on the song at `index` (docs/ANNOTATIONS.md) */
   async setAnnotations(index: number, annotations: SharedChartAnnotation[]) {
-    await this.#changeEntry(index, entry => withAnnotations(entry, annotations), false)
+    await this.changeEntry(index, entry => withAnnotations(entry, annotations), false)
   }
 
   /** The annotations drawn have changed: the bar says whether the song has one on the whole of it */
@@ -2755,19 +2289,10 @@ export class SetlistPage {
     this.header.showAnnotated()
   }
 
-  /**
-   * Whether the user can share an annotation on this setlist with everyone (docs/ANNOTATIONS.md). It is not asked about on someone
-   * else's setlist: it takes nothing away, and the editor has them choose "Everyone" for it
-   */
-  async canShare(): Promise<boolean> {
-    const space = await getSpaceById(this.spaceId())
-    return this._mayControl && canShareAnnotations(space, this.currentSetlist)
-  }
-
   /** Change the song at `index`, in the setlist as it is stored, and show it so */
-  async #changeEntry(index: number, change: (entry: SetlistEntry) => void, rerender = true) {
+  async changeEntry(index: number, change: (entry: SetlistEntry) => void, rerender = true) {
     const shown = this.currentSetlist?.songs?.[index]
-    if (!shown || !this.mayChangeSong(this.songs[index])) return
+    if (!shown || !this.access.mayChangeSong(this.songs[index])) return
     await this.editSetlist(stored => {
       const entry = stored.songs[index]
       if (!entry || !sameSong(entry, shown)) return NO_CHANGE
@@ -2784,7 +2309,7 @@ export class SetlistPage {
         console.error('No current setlist')
         return
       }
-      if (!this.mayChangeSong(this.songs[index])) return
+      if (!this.access.mayChangeSong(this.songs[index])) return
 
       // Remove the song from the setlist as it is stored
       const saved = await this.editSetlist(stored => {
@@ -2816,21 +2341,5 @@ export class SetlistPage {
       return
     }
     this.sections.applyAll()
-  }
-}
-
-/** Undo a deletion: put the setlist back in the space it was deleted from */
-async function restoreSetlist(spaceId: string, removed: RemovedSetlist): Promise<void> {
-  try {
-    const database = await openSpace(spaceId)
-    try {
-      await database.restoreSetlist(removed)
-    } finally {
-      database.db?.close()
-    }
-    toast(t('toast-setlist-restored', { title: setlistTitle(removed.setlist, 'short') }))
-  } catch (error) {
-    console.error('[SetlistInfo] Failed to bring the setlist back:', error)
-    toast(t('toast-setlist-restore-failed'), { kind: 'error', details: errorMessage(error) })
   }
 }

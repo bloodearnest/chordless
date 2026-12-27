@@ -53,7 +53,7 @@ The people who may change the shared setlist are:
 
 Everyone else has the personal layer and nothing more. They see the setlist, play it, and fit it to themselves.
 
-**Someone else's setlist is asked about first** (`edit-scope-dialog.ts`, `SetlistPage.askScope`). The worry is another
+**Someone else's setlist is asked about first** (`edit-scope-dialog.ts`, `AccessController.ask`). The worry is another
 leader's setlist changed by accident, so whoever may change a setlist they do not lead, an admin too, is asked as they make a
 change that everyone would have. **Turning on edit mode asks nothing** (user, 2026-12-25): much of it is for oneself (a capo,
 the tuning, which sections show), and it offers the rest as it does to the leader. What asks:

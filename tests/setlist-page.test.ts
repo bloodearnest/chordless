@@ -288,9 +288,9 @@ describe('the setlist page', () => {
 
     it('adds a song for themselves alone, marked local, and may then change and remove it', async () => {
       const setlist = await open(2)
-      page._mayControl = false
-      page._controls = false
-      page._decideControls = async () => false
+      page.access.isFor = 'me'
+      // (and still, once the setlist is drawn again with the song)
+      page.access.settle = async () => {}
 
       await page.addSongToSetlist(asLibrarySong(songs[3], 'D'))
 
@@ -299,16 +299,15 @@ describe('the setlist page', () => {
         false,
         true,
       ])
-      expect(page.mayChangeSong(page.songs[2])).to.equal(true)
-      expect(page.mayChangeSong(page.songs[0])).to.equal(false)
+      expect(page.access.mayChangeSong(page.songs[2])).to.equal(true)
+      expect(page.access.mayChangeSong(page.songs[0])).to.equal(false)
       await page.deleteSongFromSetlist(2)
       expect(await savedTitles(setlist.id)).to.deep.equal(['Alpha', 'Bravo'])
     })
 
     it('cannot reorder, remove, re-key or annotate for everyone the songs everyone has', async () => {
       const setlist = await open(3)
-      page._mayControl = false
-      page._controls = false
+      page.access.isFor = 'me'
       const before = await saved(setlist.id)
 
       await page.moveSong(0, 2)
@@ -323,7 +322,7 @@ describe('the setlist page', () => {
 
     it('is a controller again when the page says so', async () => {
       const setlist = await open(2)
-      page._controls = true
+      page.access.isFor = 'everyone'
       await page.moveSong(0, 1)
       expect(await savedTitles(setlist.id)).to.deep.equal(['Bravo', 'Alpha'])
     })

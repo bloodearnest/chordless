@@ -488,8 +488,7 @@ describe('the setlist page: sections, key, tempo and capo', () => {
     it('is the setlist’s to change: someone who does not control it cannot, nor see the picker editable, except on a song they added', async () => {
       const setlist = await rig.open()
       rig.page.showSong(0, true)
-      rig.page._mayControl = false
-      rig.page._controls = false
+      rig.page.access.isFor = 'me'
       await rig.page.handleKeyChange('B')
       expect(rig.page.songs[0].currentKey).to.not.equal('B')
       expect(must(await rig.db.getSetlist(setlist.id)).songs[0].key).to.not.equal('B')
@@ -557,8 +556,7 @@ describe('the setlist page: sections, key, tempo and capo', () => {
     it('is the setlist’s to change: locked in the settings, and not changed, for someone who does not control it', async () => {
       await rig.open()
       rig.page.showSong(0, true)
-      rig.page._mayControl = false
-      rig.page._controls = false
+      rig.page.access.isFor = 'me'
       await rig.page.handleBPMChange(80)
       expect(rig.page.songs[0].currentBPM).to.equal(90)
       rig.page.header.showSongSettings()
@@ -1041,7 +1039,7 @@ describe('the setlist page: sections, key, tempo and capo', () => {
           const bar = must($<SongBar>('#song-bar'))
           expect(bar.hasVersions).to.equal(false)
           choose(made)
-          await rig.page.chooseSongVersion(0)
+          await rig.page.variants.choose(0)
           await waitUntil(() => bar.hasVersions, 'there is a way back')
         } finally {
           await rig.db.saveSong(before)
@@ -1051,7 +1049,7 @@ describe('the setlist page: sections, key, tempo and capo', () => {
       it('and undoing it keeps the key set since', async () => {
         const setlist = await rig.open(2)
         choose(made)
-        await rig.page.chooseSongVersion(0)
+        await rig.page.variants.choose(0)
         await rig.db.updateSetlist(setlist.id, each => {
           must(each.songs[0]).key = 'D'
         })
@@ -1069,21 +1067,21 @@ describe('the setlist page: sections, key, tempo and capo', () => {
         const song = rig.page.songs[0]
         for (const uuid of [undefined, must(rig.songs[0]).uuid]) {
           const asked = choose(uuid)
-          await rig.page.chooseSongVersion(0)
+          await rig.page.variants.choose(0)
           expect(asked).to.have.length(1)
         }
-        await rig.page.chooseSongVersion(9)
+        await rig.page.variants.choose(9)
         expect(rig.page.songs[0]).to.equal(song)
       })
 
       it('for everyone only if they say so, where someone else leads the setlist', async () => {
         await rig.open(2)
-        rig.page._controls = false
+        rig.page.access.isFor = 'ask'
         const answers = [undefined, 'everyone'] as const
         for (const answer of answers) {
-          rig.page.askScope = async () => answer
+          rig.page.access.ask = async () => answer
           choose(made)
-          await rig.page.chooseSongVersion(0)
+          await rig.page.variants.choose(0)
           expect(rig.page.songs[0]?._setlistEntry.songUuid === made).to.equal(answer === 'everyone')
         }
       })
@@ -1094,7 +1092,7 @@ describe('the setlist page: sections, key, tempo and capo', () => {
           await rig.page.deleteSongFromSetlist(0)
           return must(song.versions).listed.find(version => version.uuid === made)
         }
-        await rig.page.chooseSongVersion(0)
+        await rig.page.variants.choose(0)
         const { songs } = must(await rig.db.getSetlist(setlist.id))
         expect(songs.map(entry => entry.songUuid)).to.deep.equal([must(rig.songs[1]).uuid])
       })
@@ -1103,7 +1101,7 @@ describe('the setlist page: sections, key, tempo and capo', () => {
         await rig.open(2)
         rig.page._space = async () => ({ team: { churchId: 'church' } }) as never
         choose(made)
-        await rig.page.chooseSongVersion(0)
+        await rig.page.variants.choose(0)
         await waitUntil(() => toastText().includes('library yet'), 'it says so')
         expect(rig.page.songs[0]?._setlistEntry.songUuid).to.equal(must(rig.songs[0]).uuid)
       })
@@ -1113,16 +1111,16 @@ describe('the setlist page: sections, key, tempo and capo', () => {
         const song = must(rig.page.songs[0])
         const none = choose(made)
         must(rig.page.songs[1]).songId = 'none'
-        await rig.page.chooseSongVersion(1)
+        await rig.page.variants.choose(1)
         expect(none).to.have.length(0)
         dialog().choose = async () => ({ uuid: 'deleted' }) as never
-        await rig.page.chooseSongVersion(0)
+        await rig.page.variants.choose(0)
         expect(rig.page.songs[0]).to.equal(song)
         // (and what plays now can be gone itself: the entry is all there is to say which it was)
         song._setlistEntry = { ...song._setlistEntry, songUuid: 'gone' }
         song._canonicalSong = songNotHere(song._setlistEntry)
         const asked = choose(made)
-        await rig.page.chooseSongVersion(0)
+        await rig.page.variants.choose(0)
         expect(asked).to.deep.equal([{ playing: 'gone' }])
         expect(rig.page.songs[0]).to.equal(song)
       })
@@ -1133,7 +1131,7 @@ describe('the setlist page: sections, key, tempo and capo', () => {
           each.songs.shift()
         })
         choose(made)
-        await rig.page.chooseSongVersion(0)
+        await rig.page.variants.choose(0)
         const { songs } = must(await rig.db.getSetlist(setlist.id))
         expect(songs.map(entry => entry.songUuid)).to.deep.equal([must(rig.songs[1]).uuid])
       })
@@ -1146,7 +1144,7 @@ describe('the setlist page: sections, key, tempo and capo', () => {
         expect(rig.page._melodyOn.has(0)).to.equal(true)
         const visits = rig.visited.length
         choose(made)
-        await rig.page.chooseSongVersion(0)
+        await rig.page.variants.choose(0)
         expect(rig.page._melodyOn.has(0)).to.equal(false)
         expect(rig.visited.slice(visits).map(visit => visit.replace)).to.deep.equal([true])
         await rig.db.deleteScore(uuid)
@@ -1162,7 +1160,7 @@ describe('the setlist page: sections, key, tempo and capo', () => {
           rig.page.dispose()
           return parse(...args)
         }
-        await rig.page.chooseSongVersion(0)
+        await rig.page.variants.choose(0)
         expect(await played()).to.equal(made)
         await waitUntil(() => toastText().includes('Acoustic'), 'it says so')
         press('Undo')
@@ -1177,7 +1175,7 @@ describe('the setlist page: sections, key, tempo and capo', () => {
       it('and is not undone where the song was taken out of the setlist since', async () => {
         const setlist = await rig.open(2)
         choose(made)
-        await rig.page.chooseSongVersion(0)
+        await rig.page.variants.choose(0)
         await waitUntil(() => toastText().includes('Acoustic'), 'it says so')
         await rig.page.deleteSongFromSetlist(0)
         press('Undo')
@@ -1190,7 +1188,7 @@ describe('the setlist page: sections, key, tempo and capo', () => {
       it('and says when it could not be undone', async () => {
         await rig.open(2)
         choose(made)
-        await rig.page.chooseSongVersion(0)
+        await rig.page.variants.choose(0)
         await waitUntil(() => toastText().includes('Acoustic'), 'it says so')
         rig.page.editSetlist = async () => {
           throw new Error('full')
@@ -1204,7 +1202,7 @@ describe('the setlist page: sections, key, tempo and capo', () => {
         dialog().choose = async () => {
           throw new Error('no dialog')
         }
-        await rig.page.chooseSongVersion(0)
+        await rig.page.variants.choose(0)
         await waitUntil(() => toastText().includes('Couldn'), 'it says so')
         choose(made)
         press('Try again')
