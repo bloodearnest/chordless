@@ -496,7 +496,7 @@ export class SetlistPage {
       date: setlist.date,
       songs: this.songs.length,
       scores,
-      ccli: this.songs.flatMap(song => song._canonicalSong?.ccliNumber ?? []),
+      ccli: this.songs.flatMap(song => song._canonicalSong.ccliNumber ?? []),
       source: this._readOnly ? 'share' : 'library',
       openMs,
       ...drawn,
@@ -840,7 +840,7 @@ export class SetlistPage {
     const section = this.root.querySelector(`#song-${index}`) as HTMLElement
     const shown = section.querySelector('deleted-song-note')
     const stored = song._canonicalSong
-    if (!stored?.deletedAt) {
+    if (!stored.deletedAt) {
       shown?.remove()
       return
     }
@@ -1338,7 +1338,7 @@ export class SetlistPage {
       this._rangeChangedHandler = event => this.rangeChanged(event)
       dialog.addEventListener(SongRangeChangedEvent.type, this._rangeChangedHandler)
     }
-    await dialog.show(song.songId, { title: song.title, uuid: song._canonicalSong?.uuid })
+    await dialog.show(song.songId, { title: song.title, uuid: song._canonicalSong.uuid })
   }
 
   /**
@@ -2253,7 +2253,6 @@ export class SetlistPage {
     if (songIndex < 0 || songIndex >= this.songs.length) return
 
     const song = this.songs[songIndex]
-    if (!song._canonicalSong) return
     Object.assign(song, songAsPlayed(song._canonicalSong, song._setlistEntry, this.parser), {
       songIndex,
     })
@@ -2790,10 +2789,9 @@ export class SetlistPage {
     const song = this.songs[index]
     const dialog = this.root.querySelector<SongVersionDialog>('#song-version-dialog')
     if (!song || !dialog || !this.mayChangeSong(song)) return
-    const { _setlistEntry: entry } = song
     const db = this._database()
     // (an older entry names the song alone: the version shown for it is the one it plays)
-    const playing = song._canonicalSong?.uuid ?? entry.songUuid
+    const playing = song._canonicalSong.uuid
     try {
       const versions = await getLibrarySongs(db, {
         withLastUsage: true,
@@ -2834,7 +2832,7 @@ export class SetlistPage {
   async #playInstead(song: RuntimeSong, uuid: string): Promise<void> {
     const { _setlistEntry: entry } = song
     const db = this._database()
-    const playing = song._canonicalSong?.uuid ?? entry.songUuid
+    const playing = song._canonicalSong.uuid
     const [was, now] = await Promise.all([db.getSong(playing), db.getSong(uuid)])
     if (!now) return
     const names = await namesOf(db, await db.getSongVariants(now.id, { includeDeleted: true }))

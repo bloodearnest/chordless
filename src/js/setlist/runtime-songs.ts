@@ -61,7 +61,7 @@ export interface RuntimeSong {
   sourceText: string
   /** Kept to make the song's model */
   _setlistEntry: SetlistEntry
-  _canonicalSong: SongWithContent | null
+  _canonicalSong: SongWithContent
 }
 
 /**

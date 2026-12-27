@@ -32,6 +32,7 @@ import {
 } from '../src/js/preferences.ts'
 import { loadSetlistLocalState } from '../src/js/setlist/local-state.ts'
 import { getSongUserPrefs, saveSongUserPrefs } from '../src/js/song-user-prefs.ts'
+import { songNotHere } from '../src/js/song-utils.ts'
 import { setSpaceReadOnly } from '../src/js/space.ts'
 import { sampleRecord } from './score-sample.ts'
 import { chartOf, must, useSetlistPage } from './setlist-page-harness.ts'
@@ -1099,8 +1100,8 @@ describe('the setlist page: sections, key, tempo and capo', () => {
         await rig.page.chooseSongVersion(0)
         expect(rig.page.songs[0]).to.equal(song)
         // (and what plays now can be gone itself: the entry is all there is to say which it was)
-        song._canonicalSong = null
         song._setlistEntry = { ...song._setlistEntry, songUuid: 'gone' }
+        song._canonicalSong = songNotHere(song._setlistEntry)
         const asked = choose(made)
         await rig.page.chooseSongVersion(0)
         expect(asked).to.deep.equal([{ playing: 'gone' }])
