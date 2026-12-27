@@ -31,6 +31,7 @@ export async function renderSongView(
   songDisplay.parsed = parsedSong
   songDisplay.songIndex = songIndex
   songDisplay.capo = capo
+  songDisplay.annotatable = false
 
   songContent.appendChild(songDisplay)
   if (sheet) keepSheet(songContent, songDisplay, sheet)

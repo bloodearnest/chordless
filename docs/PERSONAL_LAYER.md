@@ -27,6 +27,7 @@ A song in the library is there to be looked at, mostly by a leader choosing song
   not, and none of it is saved. (Before, leaving edit mode saved the key to the library's song, for the whole church, and the sections as the
   person's own for the song, which every setlist started from. Sections saved then are ignored, and dropped from the device and the account at the next save or
   sync, as a song's own capo was: `withoutRetired`, `song-user-prefs.ts`.) `tests/library-tries-model.test.ts` holds this through random edits.
+- **A section's controls do what they do in a setlist** (`section-rules.ts`), and there are no annotations: they are kept with a song in a setlist.
 - **What is wrong is put right in the song's details**, and that is saved, for everyone with the library. Its structure says so before it is changed, saves with
   "Save to library", and has Undo while the details are open (`song-structures.ts`).
 

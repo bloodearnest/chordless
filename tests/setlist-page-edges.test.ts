@@ -57,7 +57,7 @@ describe('the setlist page: corners', () => {
   it('collapses a section with a details element, animating it', async () => {
     await rig.open()
     rig.page.showSong(0, true)
-    await rig.page.sections.setHideMode(0, 0, 'collapse')
+    await rig.page.sections.act(0, 0, 'collapse')
     await nothingFor(500)
     expect(rig.errors).to.deep.equal([])
   })

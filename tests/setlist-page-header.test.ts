@@ -958,7 +958,7 @@ describe('the setlist page: header, menu and keys', () => {
         await until(() => settings.display === 'both')
         expect(modes()?.every(mode => mode === 'none')).to.equal(true)
         // (a part changed on its own is seen)
-        await rig.page.sections.setHideMode(0, 0, 'show-lyrics')
+        await rig.page.sections.act(0, 0, 'show-lyrics')
         rig.page.header.showDisplay()
         expect(settings.display).to.not.equal('both')
         // (a part with its notes shown in place of its chords is none of the three)

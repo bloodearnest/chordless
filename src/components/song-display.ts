@@ -51,6 +51,8 @@ export class SongDisplay extends LitElement {
     cues: { attribute: false },
     /** Whether edit mode (which is <body>'s) shows its controls here: not on paper, which is printed from edit mode too (docs/PRINTING.md) */
     editable: { type: Boolean, attribute: false },
+    /** Whether the song takes annotations, in edit mode: one of a setlist does, and one looked at in the library has nowhere to keep them */
+    annotatable: { type: Boolean, attribute: false },
     /** The order its sections are drawn in, those not sung last; null: as the chart is written (docs/RECONCILE.md) */
     order: { attribute: false },
     /** On paper: the sections that are not sung come under a heading that says so, and look it (docs/PRINTING.md) */
@@ -65,6 +67,7 @@ export class SongDisplay extends LitElement {
   declare annotations: ChartAnnotations | null
   declare cues: SongCues | null
   declare editable: boolean
+  declare annotatable: boolean
   declare order: SungOrder | null
   declare marksNotSung: boolean
 
@@ -124,6 +127,7 @@ export class SongDisplay extends LitElement {
     this.annotations = null
     this.cues = null
     this.editable = true
+    this.annotatable = true
     this.order = null
     this.marksNotSung = false
     // How chords are shown (Nashville numbers, unicode accidentals), passed
@@ -218,6 +222,7 @@ export class SongDisplay extends LitElement {
         .songIndex=${this.songIndex}
         .sectionIndex=${index}
         .chordsOnly=${section.chordsOnly === true}
+        .annotatable=${this.annotatable}
         .displayAsNashville=${nashville}
         .nashvilleMinor=${nashvilleMinor ?? DEFAULT_NASHVILLE_MINOR}
         .unicodeAccidentals=${unicodeAccidentals}

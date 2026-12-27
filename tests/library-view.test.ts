@@ -229,15 +229,23 @@ describe('the library view, with a song open', function () {
       expect(section(1).hideMode).to.equal('chords')
     })
 
-    it('is hidden, and shown again, by the hide action', async () => {
+    it('is opened by being shown in any way, as in a setlist', async () => {
       await open()
+      act(2, 'collapse')
+      act(2, 'show-all')
+      await section(2).updateComplete
+      expect(section(2).isCollapsed).to.equal(false)
+      expect(section(2).getDetailsElement()?.open).to.equal(true)
+    })
 
-      act(2, 'hide')
-      expect(section(2).isHidden).to.equal(true)
-      expect(section(2).hideMode).to.equal('hide')
-
-      act(2, 'hide')
-      expect(section(2).isHidden).to.equal(false)
+    it('takes no annotations, as there is no setlist to keep them in', async () => {
+      await open()
+      toggleEditMode()
+      await section(0).updateComplete
+      expect(section(0).annotatable).to.equal(false)
+      expect(
+        section(0).shadowRoot?.querySelector('[data-annotation-target="text"][tabindex]')
+      ).to.equal(null)
     })
 
     it('is collapsed, and opened again, by the collapse action', async () => {
@@ -246,10 +254,12 @@ describe('the library view, with a song open', function () {
       expect(details.open).to.equal(true)
 
       act(0, 'collapse')
+      await section(0).updateComplete
       expect(section(0).isCollapsed).to.equal(true)
       expect(details.open).to.equal(false)
 
       act(0, 'collapse')
+      await section(0).updateComplete
       expect(section(0).isCollapsed).to.equal(false)
       expect(details.open).to.equal(true)
     })

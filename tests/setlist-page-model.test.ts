@@ -7,6 +7,7 @@
  * What must hold after every step, whatever came before it:
  * - what is stored is what was asked for, of the songs it was asked of, and nothing else;
  * - what the page shows of each song (its key, tempo, capo, annotations and chart) is what is stored;
+ * - each section is as the person has it, wherever the song has gone and however often it was drawn again;
  * - a page opened now on what is stored would show the same.
  *
  * One song of the setlist may be one this device does not have (a setlist can come before its song does): it has its place in
@@ -17,6 +18,7 @@
 import { expect } from '@open-wc/testing'
 import fc from 'fast-check'
 import type { SongDisplay } from '../src/components/song-display.ts'
+import type { SongSection } from '../src/components/song-section.ts'
 import type { ParsedChart, SharedChartAnnotation } from '../src/js/data-types.ts'
 import { ChordProParser } from '../src/js/parser.ts'
 import { setCapoPreference } from '../src/js/preferences.ts'
@@ -25,8 +27,9 @@ import { buildRuntimeSongs } from '../src/js/setlist/runtime-songs.ts'
 import { makeEntry } from './builders.ts'
 import { modelParams } from './model-params.ts'
 import { must, useSetlistPage } from './setlist-page-harness.ts'
+import { waitUntil } from './test-helpers.ts'
 
-const { describe, it } = window
+const { describe, it, before, after } = window
 
 const params = modelParams(20261227)
 
@@ -47,6 +50,7 @@ type Action =
   | { do: 'annotate'; at: number; text: string }
   | { do: 'move'; from: number; to: number }
   | { do: 'remove'; at: number }
+  | { do: 'section'; section: number; action: string }
   | { do: 'elsewhere'; at: number; key: string; tempo: number }
 
 const at = fc.nat(4)
@@ -64,6 +68,14 @@ const actionArb: fc.Arbitrary<Action> = fc.oneof(
   { weight: 2, arbitrary: fc.record({ do: is('annotate'), at, text: fc.constantFrom('', 'Slowly') }) }, // biome-ignore format: one line
   { weight: 2, arbitrary: fc.record({ do: is('move'), from: at, to: at }) },
   { weight: 1, arbitrary: fc.record({ do: is('remove'), at }) },
+  {
+    weight: 4,
+    arbitrary: fc.record({
+      do: is('section'),
+      section: fc.nat(1),
+      action: fc.constantFrom('show-all', 'show-lyrics', 'show-chords', 'show-none', 'collapse'),
+    }),
+  },
   { weight: 1, arbitrary: fc.record({ do: is('elsewhere'), at, key, tempo }) }
 )
 
@@ -78,7 +90,31 @@ interface Wanted {
   tempo: number | null
   capo: number
   annotations: string[]
+  /** How this person has each section: the verse and the chorus of every chart (none, for the song that is not here) */
+  sections: Look[]
 }
+
+/** A section as it looks: hidden, folded, or what of it is left out */
+interface Look {
+  hidden: boolean
+  folded: boolean
+  without: string
+}
+const WITHOUT: Record<string, string> = {
+  'show-all': 'none',
+  'show-lyrics': 'chords',
+  'show-chords': 'lyrics',
+}
+/** What the action leaves: the rule as a person would say it, apart from the code's (section-rules.ts) */
+function lookAfter(look: Look, action: string): Look {
+  if (action === 'collapse')
+    return look.folded ? { ...look, folded: false, without: 'none' } : { ...look, folded: true }
+  if (action === 'show-none') return { ...look, hidden: true, folded: false }
+  return { hidden: false, folded: false, without: WITHOUT[action] as string }
+}
+/** (what is left out of a section that cannot be seen says nothing) */
+const seen = ({ hidden, folded, without }: Look) =>
+  hidden ? 'hidden' : folded ? 'folded' : `without ${without}`
 
 const note = (text: string): SharedChartAnnotation[] =>
   text
@@ -91,6 +127,15 @@ const chordsOf = (parsed: ParsedChart) =>
 
 describe('the setlist page, through any edits', () => {
   const rig = useSetlistPage()
+
+  // (a section folds and opens over a third of a second: what it comes to is what is asked about here)
+  const { animate } = Element.prototype
+  before(() => {
+    Element.prototype.animate = () => ({ finished: Promise.resolve() }) as unknown as Animation
+  })
+  after(() => {
+    Element.prototype.animate = animate
+  })
 
   /**
    * Start the page on the first songs of the library, the first `older` of them with no key or tempo of their own, and with the one
@@ -112,6 +157,14 @@ describe('the setlist page, through any edits', () => {
       ...(own[order] as (typeof own)[number]),
       capo: 0,
       annotations: [],
+      // (the chorus of a chart has only words, so its chords are what is left out)
+      sections:
+        songId === NOT_HERE.songId
+          ? []
+          : [
+              { hidden: false, folded: false, without: 'none' },
+              { hidden: false, folded: false, without: 'chords' },
+            ],
     }))
   }
 
@@ -137,6 +190,12 @@ describe('the setlist page, through any edits', () => {
     } else if (action.do === 'capo') {
       await page.handleCapoChange(action.capo)
       if (song) song.capo = action.capo
+    } else if (action.do === 'section') {
+      const look = song?.sections[action.section]
+      if (!song || !look) return
+      await page._drawSong(shown)
+      await page.sections.act(shown, action.section, action.action)
+      song.sections[action.section] = lookAfter(look, action.action)
     } else if (action.do === 'elsewhere') {
       const index = place(action.at)
       const changed = wanted[index]
@@ -195,12 +254,33 @@ describe('the setlist page, through any edits', () => {
       })),
       `${trail}: what the page shows`
     ).to.deep.equal(
-      wanted.map(song => ({
+      wanted.map(({ sections: _sections, ...song }) => ({
         ...song,
         key: song.key ?? LIBRARY.key,
         tempo: song.tempo ?? LIBRARY.tempo,
       }))
     )
+
+    // How the song in view has its sections (once it is drawn)
+    const viewed = wanted[page.currentSongIndex]
+    const looks = () =>
+      [
+        ...(rig
+          .$(`#song-${page.currentSongIndex} song-display`)
+          ?.shadowRoot?.querySelectorAll<SongSection>('song-section') ?? []),
+      ].map(({ isHidden, isCollapsed, hideMode }) =>
+        seen({
+          hidden: isHidden,
+          folded: isCollapsed || hideMode === 'collapse',
+          without: hideMode,
+        })
+      )
+    if (viewed)
+      await waitUntil(
+        () => JSON.stringify(looks()) === JSON.stringify(viewed.sections.map(seen)),
+        `${trail}: the sections as they were set (${viewed.sections.map(seen)}, not ${looks()})`,
+        { interval: 5 }
+      )
 
     // The page's own copies of what is stored
     expect(page.currentSetlist?.songs, `${trail}: the page's setlist`).to.deep.equal(stored.songs)
