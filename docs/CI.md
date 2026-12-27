@@ -44,7 +44,7 @@ Update any already-enabled auto-merge requests to use merge commits too.
 
 | Job | Runs on | Recipe | Waits for |
 |---|---|---|---|
-| Lint | Linux | `just lint` (Biome, tsc, knip, wrangler, Terraform, actionlint, zizmor, `just audit`: lockfile and signatures) and `just openapi-compat HEAD^1` ([API compatibility](API.md#checking-changes-against-older-clients)) | - |
+| Lint | Linux | `just lint` (Biome, tsc, knip, wrangler, Terraform, arbitre, zizmor, `just audit`: lockfile and signatures) and `just openapi-compat HEAD^1` ([API compatibility](API.md#checking-changes-against-older-clients)) | - |
 | Node tests | Linux | `just test-node` | - |
 | Unit tests | Linux, Chromium | `just test-unit` | - |
 | Coverage | Linux | `just coverage-check`, on the two runs' reports | node, unit |
@@ -266,7 +266,7 @@ runs with the job's token and secrets, and a SHA pin alone does not prove the co
 authors published (a fork's commit can be reached through the parent repository's name). So:
 
 - GitHub refuses any action that is not GitHub's own or not pinned by SHA (`infra/github/`).
-- `just lint-actions` runs actionlint (with shellcheck on `run:` steps) and zizmor, whose
+- `just lint-actions` runs arbitre (the workflows' syntax and expressions, with shellcheck on `run:` steps; what it leaves, and why, is in `.github/arbitre.yaml`) and zizmor, whose
   `impostor-commit` audit checks each pinned SHA is on a branch or tag of the action's own repository,
   and whose other audits catch template injection, broad permissions, credentials left in a checkout
   and cache poisoning.
@@ -315,7 +315,7 @@ passing. ZAP is pinned by its image's digest; Renovate proposes a new one (below
 
 ## Tools
 
-mise installs the tools at the versions in `mise.toml` (node, just, actionlint, zizmor, shellcheck,
+mise installs the tools at the versions in `mise.toml` (node, just, arbitre, zizmor, shellcheck,
 terraform, oasdiff). CI installs mise itself from its release, checked against the SHA-256 in
 `scripts/ci/install-mise.sh` (`scripts/ci/setup-tools.sh`), and each job installs only the tools it
 uses. The end-to-end jobs write a `.dev.vars` of made-up values (`scripts/ci/fake-dev-vars.sh`).

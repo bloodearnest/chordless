@@ -52,6 +52,9 @@ jobs:
       - id: changes
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
+        # (bash by name fails a pipe that any part of fails. Without it a script that failed said nothing had changed, every
+        # check was skipped, and ci-ok takes one that was skipped as passed)
+        shell: bash
         run: scripts/ci/changes.sh "$BASE" | tee -a "$GITHUB_OUTPUT"
 
   lint:
@@ -71,7 +74,7 @@ jobs:
       - id: setup
         uses: ./.github/actions/setup
         with:
-          tools: node just actionlint zizmor shellcheck terraform github:oasdiff/oasdiff
+          tools: node just github:jdx/arbitre zizmor shellcheck terraform github:oasdiff/oasdiff
           signatures: "true"
       - run: just lint
         env:

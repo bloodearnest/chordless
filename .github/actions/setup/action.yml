@@ -76,8 +76,10 @@ runs:
       shell: bash
       env:
         TOOLS: ${{ inputs.tools }}
-      # (word splitting on purpose: one argument per tool)
-      run: scripts/ci/setup-tools.sh $TOOLS
+      run: |
+        # (word splitting on purpose: one argument per tool)
+        # shellcheck disable=SC2086
+        scripts/ci/setup-tools.sh $TOOLS
 
     - name: Restore Terraform's providers
       id: terraform-cache
