@@ -42,6 +42,9 @@ test('its note keeps its lines, is cut down, and is left out when there is none'
   const noted = (note: unknown) => checkImport({ ...setlist, note })
   assert.equal(noted('Practice at 9\nBring\ta\u0007 coat ').note, 'Practice at 9\nBring a  coat')
   assert.equal(noted('x'.repeat(5000)).note?.length, 2000)
+  // (and a song's)
+  const [first] = checkImport({ ...setlist, songs: [song('A', { notes: 'V1 - C\nPiano' })] }).songs
+  assert.equal(first.notes, 'V1 - C\nPiano')
   for (const none of ['', '  ', 4, { a: 1 }, null]) assert.equal('note' in noted(none), false)
 })
 
@@ -98,6 +101,11 @@ const anyText = fc.oneof(
   }),
   fc.string({ unit: fc.constantFrom('x', 'İ'), minLength: 495, maxLength: 520 })
 )
+/** A note: the same, and longer than the longest */
+const anyNote = fc.oneof(
+  anyText,
+  fc.string({ unit: fc.constantFrom('x', '\n', '\t'), minLength: 990, maxLength: 2010 })
+)
 /** A field as an answer could hold it: the right kind of value, or anything else */
 const wild = <T>(arb: fc.Arbitrary<T>) =>
   fc.oneof({ weight: 4, arbitrary: arb }, { weight: 1, arbitrary: fc.jsonValue({ maxDepth: 1 }) })
@@ -119,7 +127,7 @@ const wildSong = wild(
       ),
       chartFilename: wild(anyText),
       listed: wild(anyText),
-      notes: wild(anyText),
+      notes: wild(anyNote),
       pairedBy: wild(fc.constant('elimination')),
     },
     { requiredKeys: [] }
@@ -132,6 +140,7 @@ const wildSetlist = fc.record(
     dateWarning: wild(anyText),
     sentDate: wild(date),
     orderFromList: wild(fc.boolean()),
+    note: wild(anyNote),
     leader: wild(fc.record({ name: wild(anyText), email: wild(anyText) }, { requiredKeys: [] })),
     songs: wild(
       fc.oneof(
@@ -154,12 +163,20 @@ const wildSetlist = fc.record(
 
 const REFUSALS = /That email does not hold a setlist|That email holds no songs/
 
+/** A note keeps its lines, and no other control character */
+function assertNote(note: string, longest: number) {
+  assert.ok(note.length <= longest, `a note of ${note.length} characters`)
+  assert.doesNotMatch(note, /(?!\n)\p{Cc}/u)
+}
+
 /** What a checked setlist must be, whatever it came from */
 function assertSafe(setlist: ImportedSetlist) {
+  if (setlist.note !== undefined) assertNote(setlist.note, 2000)
   const texts = [setlist.name, setlist.dateWarning, setlist.leader.name, setlist.leader.email]
   for (const each of [...setlist.songs, ...setlist.unlisted]) {
     texts.push(each.title, ...each.titles, each.author, each.key, each.time, each.chartFilename)
-    texts.push(each.listed, each.notes)
+    texts.push(each.listed)
+    assertNote(each.notes, 1000)
     assert.ok(each.title, 'a song has a title')
     assert.ok(each.titles.length > 0 && each.titles.length <= 10)
     assert.ok(

@@ -3,7 +3,7 @@
  * email said (titles, keys, CCLI numbers, the leader's name and email, and what they wrote beside the songs), and anyone can write an email.
  */
 import type { EmailPerson, ImportedSetlist, ImportedSong } from './email-setlist.ts'
-import { LONGEST_SETLIST_NOTE } from './setlist-note.ts'
+import { LONGEST_SETLIST_NOTE, LONGEST_SONG_NOTE } from './setlist-note.ts'
 
 const MAX_SONGS = 100
 const MAX_TEXT = 500
@@ -12,10 +12,10 @@ const text = (value: unknown): string =>
   typeof value === 'string' ? value.slice(0, MAX_TEXT).replace(/\p{Cc}/gu, ' ') : ''
 const maybe = (value: unknown): string | null => text(value) || null
 /** The note keeps its lines, and nothing else that is not text */
-const note = (value: unknown): string =>
+const note = (value: unknown, longest = LONGEST_SETLIST_NOTE): string =>
   typeof value === 'string'
     ? value
-        .slice(0, LONGEST_SETLIST_NOTE)
+        .slice(0, longest)
         .replace(/(?!\n)\p{Cc}/gu, ' ')
         .trim()
     : ''
@@ -46,7 +46,7 @@ function song(value: unknown): ImportedSong {
     ccli: /^\d{4,9}$/.test(String(have.ccli)) ? String(have.ccli) : null,
     chartFilename: maybe(have.chartFilename),
     listed: maybe(have.listed),
-    notes: text(have.notes),
+    notes: note(have.notes, LONGEST_SONG_NOTE),
     ...(have.pairedBy === 'elimination' ? { pairedBy: 'elimination' as const } : {}),
   }
 }

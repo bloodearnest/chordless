@@ -36,7 +36,7 @@ import {
 } from '../js/people.ts'
 import { rich } from '../js/rich-text.ts'
 import type { Route } from '../js/router.ts'
-import { LONGEST_SETLIST_NOTE, setlistNote } from '../js/setlist-note.ts'
+import { LONGEST_SETLIST_NOTE, LONGEST_SONG_NOTE, setlistNote } from '../js/setlist-note.ts'
 import { isCcliNumber, songSelectLink } from '../js/songselect-link.ts'
 import { isOneOfMine, listSpaces } from '../js/space.ts'
 import { t } from '../js/text.ts'
@@ -64,6 +64,13 @@ const KEPT = 'chordless:email-import'
 
 /** Set once the person has said they use this browser, not an installed app, for setlists from email */
 const IN_BROWSER = 'chordless:email-import-in-browser'
+
+/** How tall a song's note is: a line when there is none, and room to read most of a long one */
+const rowsFor = (note: string): number =>
+  Math.min(
+    6,
+    note.split('\n').reduce((rows, line) => rows + Math.max(1, Math.ceil(line.length / 40)), 0)
+  )
 
 /** What the person decided about a row, as kept */
 interface Decisions {
@@ -297,7 +304,7 @@ export class SetlistEmailImport extends LitElement {
       cursor: pointer;
     }
     .setlist-note h3 { margin-bottom: 0.5rem; }
-    .setlist-note textarea {
+    textarea {
       display: block;
       box-sizing: border-box;
       width: 100%;
@@ -310,7 +317,7 @@ export class SetlistEmailImport extends LitElement {
       background-color: var(--bg-tertiary, white);
       color: var(--text-color);
     }
-    .setlist-note textarea:focus { outline: none; border-color: var(--button-bg, #2477ad); }
+    textarea:focus { outline: none; border-color: var(--button-bg, #2477ad); }
     .setlist-note .hint { margin: 0.35rem 0; }
     .setlist-note label { overflow-wrap: anywhere; }
     .create { display: flex; gap: 0.75rem; justify-content: flex-end; margin-top: 1.5rem; }
@@ -1106,7 +1113,12 @@ export class SetlistEmailImport extends LitElement {
               <input type="text" class="key" .value=${row.key} @input=${(e: Event) => this._change(row, { key: (e.target as HTMLInputElement).value })} />
             </label>
             <label class="note">${t('email-import-note')}
-              <input type="text" .value=${row.notes} @input=${(e: Event) => this._change(row, { notes: (e.target as HTMLInputElement).value })} />
+              <textarea
+                rows=${rowsFor(row.notes)}
+                maxlength=${LONGEST_SONG_NOTE}
+                .value=${live(row.notes)}
+                @input=${(e: Event) => this._change(row, { notes: (e.target as HTMLTextAreaElement).value })}
+              ></textarea>
             </label>
           </div>
         </div>

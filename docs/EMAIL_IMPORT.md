@@ -112,6 +112,15 @@ The `.eml` needs a `Message-ID` header, and, to be held, a first header
 `Authentication-Results: mx.cloudflare.net; dmarc=pass` (which local `wrangler dev` does not add) and a
 `From:` with an address signed in to the local app. The reply is written under `dist/chordless/.wrangler/`.
 
+## A song's note
+
+What the leader wrote of one song ("Simon to sing the bridge") goes with it: the rest of its line after the key, and **the lines directly under it** (its
+structure, say), up to an empty line. An empty line ends it because what follows one is a heading ("Set 2", "Communion") or the end of the email: so it was
+in all 61 real emails kept for testing. Headings, thanks and signatures are left out without one too, and so is text that ends in a colon, which is about the
+songs after it. The import page has it in a box by the song. Of the 18 songs in those emails with a note, 15 are read whole and none wrongly (2026-12-27). The other
+three are in brackets before the key ("Holding Nothing Back (big, rock guitar style) in G"), and are left as another title, which a bracket there nearly always
+is.
+
 ## The note
 
 What the leader wrote beside the songs ("Practice at 9, and keep it simple") is offered as the setlist's note (ANNOTATIONS.md, "A note on the

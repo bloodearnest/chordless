@@ -50,7 +50,7 @@ test('what the leader wrote beside the songs is the note, without the greeting, 
       [
         'Hi everyone,',
         '',
-        'Practice is at 9 on Sunday. The theme is harvest, so we will keep the first half quiet and',
+        'Practice is at 9 on Sunday. The theme is harvest, so we will be quiet and',
         'build from the third song.',
         '',
         'Here are the songs:',
@@ -67,7 +67,7 @@ test('what the leader wrote beside the songs is the note, without the greeting, 
         'St Example Church, 1 High Street',
       ].join('\n')
     ),
-    'Practice is at 9 on Sunday. The theme is harvest, so we will keep the first half quiet and build from the third song.\n\nPlease learn the new one!'
+    'Practice is at 9 on Sunday. The theme is harvest, so we will be quiet and build from the third song.\n\nPlease learn the new one!'
   )
 })
 
@@ -525,6 +525,65 @@ test("a bulleted list as OnSong writes it: authors, key, tempo, time, and the se
   )
   assert.deepEqual(list[1].alternates, ['Other Name'])
   assert.ok(list.every(s => !s.numbered))
+})
+
+test('what is written directly under a song is its note, a line each, until an empty line', () => {
+  const body = [
+    'Practice at 9.',
+    '',
+    '• First Song by A Writer in E at 118 BPM in 4/4 As written',
+    'V1 - C - V2 - C (quiet)',
+    'Piano intro https://example.com/x',
+    '• Second Song by Someone in G',
+    'https://example.com/listen',
+    '(Just the chorus)',
+    '• Third Song by Someone in A',
+    '',
+    'Set 2',
+    '',
+    '• Fourth Song by Someone in D',
+    'The band stops here, and it is only the piano for the whole of',
+    'the last verse.',
+    '',
+    'Bring a coat.',
+  ].join('\n')
+  assert.deepEqual(
+    parseSongList(body).map(s => [s.title, s.notes]),
+    [
+      ['First Song', 'As written\nV1 - C - V2 - C (quiet)\nPiano intro'],
+      ['Second Song', 'Just the chorus'],
+      ['Third Song', ''],
+      [
+        'Fourth Song',
+        'The band stops here, and it is only the piano for the whole of the last verse.',
+      ],
+    ]
+  )
+  // (and what is a song's is not the setlist's as well)
+  assert.equal(said(body), 'Practice at 9.\n\nSet 2\n\nBring a coat.')
+})
+
+test('a heading, thanks, a signature, or what leads to the next songs is not of the song above it', () => {
+  const notes = (...under: string[]) =>
+    parseSongList(['1. First Song in E', ...under, '2. Second Song in G'].join('\n'))[0].notes
+  for (const line of [
+    'Set 2',
+    'Communion',
+    'Response song',
+    'Second set:',
+    'Many thanks,',
+    'Sent from my iPad',
+    '> an earlier message',
+    'On Sun, 11 Oct 2026 at 10:00, Ben <ben@example.com> wrote:',
+    'We’ll do that first. Then I’m thinking:',
+  ])
+    assert.equal(notes(line), '', line)
+  assert.equal(notes('Response after the talk.'), 'Response after the talk.')
+  assert.equal(notes('Drop to half time', 'Set 2', 'Not of the song'), 'Drop to half time')
+  assert.equal(
+    said('1. First Song in E\nWe’ll do that first. Then I’m thinking:\n2. Second Song in G'),
+    'We’ll do that first. Then I’m thinking:'
+  )
 })
 
 test('a key is only taken from outside brackets, and "in" inside a title is not one', () => {

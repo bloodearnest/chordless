@@ -16,8 +16,14 @@ const SIGN_OFF =
 const STOCK = /^we['’]ve attached copies of your set as documents\b.*$/i
 /** The most a sign-off has after it: a name, a role, a church */
 const MOST_AFTER_SIGN_OFF = 4
-/** A line this long was broken by the email program, not by the person: the next goes on from it */
-const WRAPPED = 60
+/** Whether a line was broken by the email program (at 70-odd characters), not by the person, so that the next goes on from it */
+const isWrapped = (line: string): boolean => {
+  const { length } = line.trimEnd()
+  return length >= 60 && length <= 80
+}
+/** What names a part of the list, and says nothing of the song above it */
+const HEADING =
+  /^(?:(?:first|second|third|main|opening|closing) )?(?:set|part|half|communion|response|offering|sermon|preach|talk|prayer|worship)(?: (?:\d+|one|two|three|songs?|set|time))*\s*:?$/i
 
 const LINK = /<?\b(?:https?:\/\/|www\.)[^\s>)]+[>]?/gi
 const ADDRESS = /<?(?:mailto:)?[^\s<>()@]+@[^\s<>()@]+\.[^\s<>()@.,;:!?]+>?/gi
@@ -56,6 +62,30 @@ function withoutSignOff(lines: string[], leader: string): string[] {
   return signed ? lines.slice(0, last) : lines
 }
 
+/** Whether a line under a song says something of it: not a heading, thanks and a name, or an earlier message */
+export function isOfSong(line: string): boolean {
+  const words = line.trim()
+  return (
+    words !== '' &&
+    !END.test(words) &&
+    !SIGN_OFF.test(words) &&
+    !HEADING.test(words) &&
+    !words.startsWith('>')
+  )
+}
+
+/** The lines under a song as its note: a line each, as written, without links and the rest that `clean` takes out */
+export function noteOfLines(lines: string[]): string {
+  let note = ''
+  let goesOn = false
+  for (const line of lines) {
+    const words = clean(line)
+    if (/[\p{L}\p{N}]/u.test(words)) note += `${note && (goesOn ? ' ' : '\n')}${words}`
+    goesOn = isWrapped(line)
+  }
+  return note
+}
+
 /** `songLines` are the numbers of the lines that are the song list, `leader` who wrote it. '' when nothing is left */
 export function noteFromText(text: string, songLines: ReadonlySet<number>, leader: string): string {
   const raw = text.split(/\r?\n/)
@@ -79,7 +109,7 @@ export function noteFromText(text: string, songLines: ReadonlySet<number>, leade
     const said = /[\p{L}\p{N}]/u.test(words) ? words : ''
     if (goesOn && said && !/^[•*·-]\s/.test(said)) kept[kept.length - 1] += ` ${said}`
     else if (said || kept.at(-1)) kept.push(said)
-    goesOn = Boolean(said) && line.trimEnd().length >= WRAPPED
+    goesOn = Boolean(said) && isWrapped(line)
   }
   const lines = withoutSignOff(kept, leader)
   if (lines[0] && GREETING.test(lines[0])) lines.shift()

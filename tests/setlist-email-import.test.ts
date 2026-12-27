@@ -774,7 +774,7 @@ describe('setlist-email-import', () => {
       await change($('input.key'), el => {
         el.value = 'A'
       })
-      await change($('.note input'), el => {
+      await change($('.note textarea'), el => {
         el.value = 'four times'
       })
       const kept = JSON.parse(must(sessionStorage.getItem(KEPT)))
