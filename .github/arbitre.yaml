@@ -1,0 +1,15 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/jdx/arbitre/main/schema/arbitre-config.json
+# What the check of the workflows leaves, and why (`just lint-actions`; docs/CI.md)
+ignores:
+  - rule: concurrency-limits
+    file: .github/workflows/deploy.yml
+    reason: on purpose (the comment over its jobs); the steps with an effect wait in groups of their own
+  - rule: concurrency-limits
+    file: .github/workflows/dependabot-auto-merge.yml
+    reason: one short job for each pull request, when it is opened
+  - rule: concurrency-limits
+    file: .github/workflows/rerun-unacquired.yml
+    reason: each run is about another run that finished, so none takes the place of one before it
+  - rule: dangerous-triggers
+    file: .github/workflows/rerun-unacquired.yml
+    reason: it runs nothing of the run it follows, only the default branch's script (.github/zizmor.yml)

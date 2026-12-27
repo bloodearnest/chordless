@@ -98,10 +98,10 @@ lint-infra:
     @echo "Checking the Terraform stacks (format, validity)..."
     scripts/infra-check.sh lint
 
-# Check the GitHub workflows: actionlint (with shellcheck), and zizmor's security audits, which
+# Check the GitHub workflows: arbitre (with shellcheck), and zizmor's security audits, which
 # include that every pinned action's SHA is on a branch or tag of its repository (docs/CI.md)
 lint-actions:
-    @echo "Checking the GitHub workflows (actionlint, zizmor)..."
+    @echo "Checking the GitHub workflows (arbitre, zizmor)..."
     scripts/lint-actions.sh
 
 # Check the npm packages: the lockfile's sources and hashes, and the registry's signatures and provenance

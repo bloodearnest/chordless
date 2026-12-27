@@ -293,8 +293,12 @@ jobs:
       # Time Travel keeps the history, and `wrangler d1 time-travel restore chordless-teams --timestamp
       # <this one>` goes back to it (docs/MIGRATIONS.md, "Backing up first"). It holds a time, not data.
       - if: steps.live.outputs.deploy == 'true'
+        # (a note that cannot be had does not stop the deploy, which is live by now and has its migrations and smoke test to come:
+        # the history is there without it, by the time this says)
+        shell: bash
         run: |
-          scripts/ci/retry-transient.sh mise exec -- npx wrangler d1 time-travel info chordless-teams --config dist/chordless/wrangler.json | tee -a "$GITHUB_STEP_SUMMARY"
+          scripts/ci/retry-transient.sh mise exec -- npx wrangler d1 time-travel info chordless-teams --config dist/chordless/wrangler.json | tee -a "$GITHUB_STEP_SUMMARY" ||
+            echo "::warning::No restore point was noted before the migrations. By time: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
