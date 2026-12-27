@@ -3,6 +3,8 @@
  * of showing the song, capo, instrument pitch and pads, each a box opening a list
  */
 import { expect, fixture, html } from '@open-wc/testing'
+import type { BarButton } from '../src/components/bar-button.ts'
+import type { BarMenu } from '../src/components/bar-menu.ts'
 import { CapoChangeEvent, type CapoSelector } from '../src/components/capo-selector.ts'
 import '../src/components/capo-selector.ts'
 import {
@@ -31,29 +33,47 @@ describe('song-bar', () => {
       html`<song-bar edit-mode>${capo ? html`<capo-selector slot="capo" .value=${2} reference-key="G" edit-mode></capo-selector>` : ''}</song-bar>`
     )
     Object.assign(element, set)
+    // (the slotted selectors are known once drawn, and drawn again with them)
     await element.updateComplete
-    // (the slotted selectors are known once drawn)
-    await element.updateComplete
+    await settled(element)
     return element
   }
+  /** The bar is drawn, with the buttons and lists in it */
+  const settled = async (element: SongBar) => {
+    await element.updateComplete
+    for (const part of root(element).querySelectorAll<BarButton | BarMenu>(
+      'bar-button, bar-menu'
+    )) {
+      await part.updateComplete
+      await part.shadowRoot?.querySelector('bar-button')?.updateComplete
+    }
+  }
   const root = (element: SongBar) => must(element.shadowRoot)
+  const part = (element: SongBar, name: string) =>
+    must(root(element).querySelector<BarButton | BarMenu>(`[data-menu="${name}"]`))
+  const menu = (element: SongBar, name: string) => must(part(element, name).shadowRoot)
+  /** The button itself: a list's is in its own <bar-button> */
   const box = (element: SongBar, name: string) =>
-    must(root(element).querySelector<HTMLButtonElement>(`[data-menu="${name}"]`))
+    must(
+      (
+        menu(element, name).querySelector('bar-button')?.shadowRoot ?? menu(element, name)
+      ).querySelector('button')
+    )
   const list = (element: SongBar, name: string) =>
-    must(root(element).querySelector<HTMLElement>(`#menu-${name}`))
+    must(menu(element, name).querySelector<HTMLElement>('[popover]'))
   const options = (element: SongBar, name: string) => [
     ...list(element, name).querySelectorAll<HTMLButtonElement>('[role="option"]'),
   ]
   const open = async (element: SongBar, name: string) => {
     box(element, name).click()
-    await element.updateComplete
+    await settled(element)
   }
 
   it('is there in edit mode only', async () => {
     const element = await show({ editMode: false })
     expect(getComputedStyle(element).display).to.equal('none')
     element.editMode = true
-    await element.updateComplete
+    await settled(element)
     expect(getComputedStyle(element).display).to.not.equal('none')
   })
 
@@ -62,18 +82,18 @@ describe('song-bar', () => {
     expect(root(element).querySelector('[data-menu="structure"]')).to.equal(null)
     element.leader = true
     element.hasForm = false
-    await element.updateComplete
+    await settled(element)
     expect(root(element).querySelector('[data-menu="structure"]')).to.equal(null)
     element.hasForm = true
-    await element.updateComplete
-    expect(box(element, 'structure').classList.contains('set')).to.equal(false)
+    await settled(element)
+    expect(box(element, 'structure').classList.contains('lit')).to.equal(false)
     expect(box(element, 'structure').getAttribute('aria-label')).to.equal('Song structure')
     element.structure = [
       { section: v, times: 1 },
       { section: c, times: 2 },
     ]
-    await element.updateComplete
-    expect(box(element, 'structure').classList.contains('set')).to.equal(true)
+    await settled(element)
+    expect(box(element, 'structure').classList.contains('lit')).to.equal(true)
     expect(box(element, 'structure').getAttribute('aria-label')).to.equal(
       'Song structure: Verse 1 · Chorus ×2'
     )
@@ -89,7 +109,7 @@ describe('song-bar', () => {
     const element = await show({ leader: false })
     expect(root(element).querySelector('[data-menu="version"]')).to.equal(null)
     element.hasVersions = true
-    await element.updateComplete
+    await settled(element)
     const button = box(element, 'version')
     expect(button.getAttribute('aria-label')).to.equal('Choose the variant for this setlist')
     let asked = 0
@@ -147,11 +167,11 @@ describe('song-bar', () => {
     const hear = () => heard++
     document.addEventListener('keydown', hear)
     const key = (name: string) =>
-      root(element).activeElement?.dispatchEvent(
+      menu(element, 'show').activeElement?.dispatchEvent(
         new KeyboardEvent('keydown', { key: name, bubbles: true, composed: true, cancelable: true })
       )
     const focused = () =>
-      options(element, 'show').indexOf(root(element).activeElement as HTMLButtonElement)
+      options(element, 'show').indexOf(menu(element, 'show').activeElement as HTMLButtonElement)
     try {
       await open(element, 'show')
       // (opened on the one chosen: Lyrics and chords)
@@ -193,7 +213,7 @@ describe('song-bar', () => {
       { id: 'b', name: 'Cool' },
     ]
     element.padSetId = 'gone'
-    await element.updateComplete
+    await settled(element)
     expect(
       options(element, 'pads').map(option => option.textContent?.replace(/\s+/g, ' ').trim())
     ).to.deep.equal(['Your usual pads Warm', 'Warm', 'Cool', 'Not on this device'])
@@ -219,11 +239,11 @@ describe('song-bar', () => {
     // (the page sets it: the box says so)
     selector.value = 3
     await selector.updateComplete
-    await element.updateComplete
+    await settled(element)
     expect(box(element, 'capo').textContent?.trim()).to.equal('3')
     // (turned off: not offered)
     element.capo = false
-    await element.updateComplete
+    await settled(element)
     expect(root(element).querySelector('[data-menu="capo"]')).to.equal(null)
   })
 })

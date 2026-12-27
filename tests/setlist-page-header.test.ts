@@ -807,8 +807,11 @@ describe('the setlist page: header, menu and keys', () => {
       const toggle = () =>
         rig.root
           .querySelector<HTMLElement>('song-bar')
-          ?.shadowRoot?.querySelectorAll<HTMLButtonElement>('#menu-show [role="option"]')[3]
-      const enabled = () => (toggle()?.disabled === false ? toggle() : null)
+          ?.shadowRoot?.querySelector('[data-menu="show"]')
+          ?.shadowRoot?.querySelectorAll<HTMLButtonElement>('[role="option"]')[3]
+      // (the bar's list is drawn a moment after the bar is told: until then it says what was so before)
+      const enabled = () =>
+        !$<SongBar>('#song-bar')?.sheetUnavailable && toggle()?.disabled === false ? toggle() : null
       const sheetOf = (index: number) => rig.root.querySelector(`#song-${index} score-view`)
       const lyricsOf = (index: number) =>
         rig.root.querySelector<HTMLElement>(`#song-${index} song-display`)
@@ -917,7 +920,8 @@ describe('the setlist page: header, menu and keys', () => {
           // (any of the others puts the lyrics back: Lyrics is the first)
           rig.root
             .querySelector<HTMLElement>('song-bar')
-            ?.shadowRoot?.querySelectorAll<HTMLButtonElement>('#menu-show [role="option"]')[0]
+            ?.shadowRoot?.querySelector('[data-menu="show"]')
+            ?.shadowRoot?.querySelectorAll<HTMLButtonElement>('[role="option"]')[0]
             ?.click()
           await until(() => sheetOf(0)?.hasAttribute('hidden') && pressed() === 'false')
           expect(sheetOf(0)?.hasAttribute('hidden')).to.equal(true)
@@ -937,9 +941,9 @@ describe('the setlist page: header, menu and keys', () => {
         const settings = must($<SongBar>('#song-bar'))
         const choice = (name: string) =>
           [
-            ...(settings.shadowRoot?.querySelectorAll<HTMLButtonElement>(
-              '#menu-show [role="option"]'
-            ) ?? []),
+            ...(settings.shadowRoot
+              ?.querySelector('[data-menu="show"]')
+              ?.shadowRoot?.querySelectorAll<HTMLButtonElement>('[role="option"]') ?? []),
           ].find(button => button.textContent?.trim() === name)
         const modes = () =>
           rig.page.sections.states[0] &&

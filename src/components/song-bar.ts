@@ -3,7 +3,9 @@ import type { IconName } from '../js/icons.ts'
 import { getActivePadSet } from '../js/pad-set-service.ts'
 import { type Run, shortSummaryOf, summaryOf } from '../js/song-structures.ts'
 import { t } from '../js/text.ts'
-import './icon.ts'
+import './bar-button.ts'
+import type { BarMenuChooseEvent, BarOption } from './bar-menu.ts'
+import './bar-menu.ts'
 import type { OptionPicker } from './option-picker.ts'
 import { AnnotationRequestEvent } from './song-section.ts'
 import {
@@ -36,12 +38,17 @@ const SHOW: Record<SongDisplay, { icon: IconName; name: () => string }> = {
   sheet: { icon: 'treble-clef', name: () => t('settings-display-sheet') },
 }
 
-/** One of the bar's lists: what it is called, what is chosen, and its choices */
+/** One of the bar's lists: its button, what it is called, what is chosen, and its choices */
 interface Menu {
   id: string
+  icon: IconName
   heading: string
+  /** The button's name, with what is chosen */
+  label: (value: string) => string
+  /** What is chosen, on the button whatever the room (the capo's and pitch's); the rest's is beside it where there is room */
+  shown?: string
   current: string
-  options: { value: string; label: string; hint?: string; icon?: IconName; disabled?: boolean }[]
+  options: BarOption[]
   choose: (value: string) => void
 }
 
@@ -51,8 +58,8 @@ type Picker = OptionPicker<string | number>
  * The bar under a song's header, in edit mode: what is about the whole song and is not its key. On the left, an annotation on the
  * whole song (for everyone, by one who may share one, else for the person alone: the editor says), and for a leader (one who controls
  * the setlist) the song's structure in the setlist (docs/RECONCILE.md, "Structures"). On the right, each person's own: how the song
- * is shown, and their capo, instrument pitch and pads where those are turned on. Each is an icon in a box as the header's key is,
- * with its words beside it where there is room (a tablet), and opens a list of its choices, each an icon or a hint and its name.
+ * is shown, and their capo, instrument pitch and pads where those are turned on. Each is a <bar-button>,
+ * and each person's own a <bar-menu>, which opens a list of its choices.
  *
  * The capo and pitch are the page's own selectors, slotted in (and not shown): their choices are offered here, and a choice is made
  * through them, so the page hears it as it always has.
@@ -138,138 +145,27 @@ export class SongBar extends LitElement {
     :host(:not([edit-mode])) {
       display: none;
     }
+    /* (its ends are in line with the header's: app-header says where) */
     .bar {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 0.4rem;
-      padding: 0.1rem 0.75rem 0.45rem;
+      gap: 0.35rem;
+      padding: var(--bar-padding, 0 0.75rem 0.5rem);
     }
     .group {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 0.4rem;
+      gap: 0.35rem;
       min-width: 0;
     }
     .mine {
       margin-left: auto;
       justify-content: flex-end;
     }
-    /* A box as the header's "Key: G" is in edit mode */
-    .box {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 0.35rem;
-      min-width: 2.4rem;
-      min-height: 2.1rem;
-      max-width: 100%;
-      padding: 0.2rem 0.45rem;
-      border: 2px solid color-mix(in srgb, currentColor 30%, transparent);
-      border-radius: 6px;
-      background: color-mix(in srgb, currentColor 20%, transparent);
-      color: inherit;
-      font: inherit;
-      white-space: nowrap;
-      cursor: pointer;
-    }
-    .box:hover {
-      background: color-mix(in srgb, currentColor 30%, transparent);
-      border-color: color-mix(in srgb, currentColor 50%, transparent);
-    }
-    .box:focus-visible {
-      outline: none;
-      border-color: var(--header-text, #fff);
-    }
-    /* (a structure set: the box says so) */
-    .box.set {
-      border-color: var(--header-text, #fff);
-      background: color-mix(in srgb, currentColor 32%, transparent);
-    }
-    app-icon {
-      flex: none;
-    }
-    .words {
-      display: none;
-      min-width: 0;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-    @media (min-width: 48rem) {
-      .words {
-        display: inline;
-      }
-      .box {
-        padding: 0.2rem 0.6rem;
-      }
-    }
     .slots {
       display: none;
-    }
-    /* A list, in the drop-downs' style, in the top layer (the header cannot cut it off) */
-    [popover] {
-      position: fixed;
-      inset: auto;
-      margin: 0;
-      min-width: 10rem;
-      max-width: min(20rem, calc(100vw - 1rem));
-      max-height: 70dvh;
-      overflow-y: auto;
-      padding: 0.35rem;
-      border: 2px solid color-mix(in srgb, currentColor 30%, transparent);
-      border-radius: 8px;
-      background: var(--header-bg, #2c3e50);
-      color: var(--header-text, #fff);
-      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
-      font-size: var(--font-ui-small);
-    }
-    .heading {
-      padding: 0.25rem 0.6rem 0.4rem;
-      opacity: 0.7;
-      font-size: 0.85em;
-    }
-    [popover] button {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 1rem;
-      width: 100%;
-      padding: 0.45rem 0.6rem;
-      border: 0;
-      border-radius: 6px;
-      background: none;
-      color: inherit;
-      font: inherit;
-      text-align: left;
-      cursor: pointer;
-    }
-    [popover] button:hover,
-    [popover] button:focus-visible {
-      background: color-mix(in srgb, currentColor 15%, transparent);
-      outline: none;
-    }
-    [popover] button:disabled {
-      opacity: 0.5;
-      cursor: default;
-    }
-    [popover] button[aria-selected='true'] {
-      background: color-mix(in srgb, currentColor 25%, transparent);
-    }
-    .option {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.6rem;
-      min-width: 0;
-    }
-    /* (the icons in a column of their own, so the names line up) */
-    .slot {
-      display: inline-flex;
-      width: 2rem;
-      flex: none;
-    }
-    .hint {
-      opacity: 0.7;
     }
   `
 
@@ -279,12 +175,19 @@ export class SongBar extends LitElement {
     return (slot?.assignedElements()[0] as Picker | undefined) ?? null
   }
 
-  _pickerMenu(name: 'capo' | 'pitch', heading: string): Menu | null {
+  _pickerMenu(
+    name: 'capo' | 'pitch',
+    heading: string,
+    label: (value: string) => string
+  ): Menu | null {
     const picker = this._picker(name)
     if (!picker) return null
     return {
       id: name,
+      icon: name,
       heading,
+      label,
+      shown: String(picker.shown()),
       current: String(picker.value),
       options: picker.choices().map(option => ({
         value: String(option.value),
@@ -302,7 +205,9 @@ export class SongBar extends LitElement {
     const menus: Menu[] = [
       {
         id: 'show',
+        icon: SHOW[this.display || 'both'].icon,
         heading: t('song-bar-show-heading'),
+        label: value => t('song-bar-show', { value }),
         current: this.display,
         options: (Object.keys(SHOW) as SongDisplay[]).map(value => ({
           value,
@@ -315,14 +220,20 @@ export class SongBar extends LitElement {
         choose: value => this.dispatchEvent(new SongDisplayChangeEvent(value as SongDisplay)),
       },
     ]
-    const capo = this.capo ? this._pickerMenu('capo', t('selector-capo')) : null
+    const capo = this.capo
+      ? this._pickerMenu('capo', t('selector-capo'), value => t('song-bar-capo', { value }))
+      : null
     if (capo) menus.push(capo)
-    const pitch = this.pitch ? this._pickerMenu('pitch', t('selector-instrument')) : null
+    const pitch = this.pitch
+      ? this._pickerMenu('pitch', t('selector-instrument'), value => t('song-bar-pitch', { value }))
+      : null
     if (pitch) menus.push(pitch)
     if (this.pads) {
       menus.push({
         id: 'pads',
+        icon: 'music',
         heading: t('song-bar-pads-heading'),
+        label: value => t('song-bar-pads', { value }),
         current: this.padSetId ?? '',
         options: [
           { value: '', label: t('song-bar-pads-usual'), hint: getActivePadSet()?.name ?? '' },
@@ -342,137 +253,61 @@ export class SongBar extends LitElement {
       : this.padSets
   }
 
-  /** Open a list under the box that opens it, kept on the screen */
-  _open(event: Event, id: string): void {
-    // (each box's list is drawn with it)
-    const pop = this.shadowRoot?.getElementById(`menu-${id}`) as HTMLElement
-    const at = (event.currentTarget as HTMLElement).getBoundingClientRect()
-    pop.showPopover()
-    pop.style.top = `${at.bottom + 4}px`
-    pop.style.left = `${Math.max(8, Math.min(at.left, innerWidth - pop.offsetWidth - 8))}px`
-    pop.querySelector<HTMLButtonElement>('[aria-selected="true"]')?.focus()
-  }
-
-  /**
-   * A key in an open list is the list's, and goes no further (the page takes Esc to leave edit mode, and the arrows to move
-   * through the setlist): Esc closes it, up and down move between its choices
-   */
-  _listKey(event: KeyboardEvent): void {
-    if (!['Escape', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(event.key)) return
-    event.stopPropagation()
-    event.preventDefault()
-    const list = event.currentTarget as HTMLElement
-    if (event.key === 'Escape') {
-      list.hidePopover()
-      return
-    }
-    if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return
-    const choices = [...list.querySelectorAll<HTMLButtonElement>('[role="option"]:not(:disabled)')]
-    const at = choices.indexOf(this.shadowRoot?.activeElement as HTMLButtonElement)
-    const next =
-      event.key === 'ArrowDown' ? Math.min(at + 1, choices.length - 1) : Math.max(at - 1, 0)
-    choices[next]?.focus()
-  }
-
-  _choose(menu: Menu, value: string): void {
-    ;(this.shadowRoot?.getElementById(`menu-${menu.id}`) as HTMLElement | null)?.hidePopover()
-    if (value !== menu.current) menu.choose(value)
-  }
-
-  /** The box of a list: its icon, and what is chosen (the capo's and pitch's on it always, the rest's beside it where there is room) */
-  _renderBox(menu: Menu) {
+  _renderMenu(menu: Menu) {
     const chosen = menu.options.find(option => option.value === menu.current)
     const said = chosen?.label ?? (menu.id === 'show' ? t('song-bar-show-mixed') : menu.current)
-    const label = {
-      show: () => t('song-bar-show', { value: said }),
-      capo: () => t('song-bar-capo', { value: said }),
-      pitch: () => t('song-bar-pitch', { value: said }),
-      pads: () => t('song-bar-pads', { value: said }),
-    }[menu.id as 'show' | 'capo' | 'pitch' | 'pads']()
-    const icon: IconName =
-      menu.id === 'show'
-        ? SHOW[this.display || 'both'].icon
-        : menu.id === 'pads'
-          ? 'music'
-          : (menu.id as 'capo' | 'pitch')
-    const value =
-      menu.id === 'capo' || menu.id === 'pitch'
-        ? html`<span>${String((this._picker(menu.id as 'capo' | 'pitch') as Picker).shown())}</span>`
-        : html`<span class="words">${said}</span>`
-    return html`<button
-      class="box"
+    return html`<bar-menu
       data-menu=${menu.id}
-      aria-haspopup="listbox"
-      aria-label=${label}
-      title=${label}
-      @click=${(event: Event) => this._open(event, menu.id)}
-    ><app-icon name=${icon} size="20"></app-icon>${value}</button>`
-  }
-
-  _renderList(menu: Menu) {
-    const icons = menu.options.some(option => option.icon)
-    return html`<div
-      popover
-      id="menu-${menu.id}"
-      role="listbox"
-      aria-label=${menu.heading}
-      @keydown=${(event: KeyboardEvent) => this._listKey(event)}
-    >
-      <div class="heading">${menu.heading}</div>
-      ${menu.options.map(
-        option => html`<button
-          role="option"
-          aria-selected=${option.value === menu.current ? 'true' : 'false'}
-          ?disabled=${option.disabled}
-          @click=${() => this._choose(menu, option.value)}
-        >
-          <span class="option">
-            ${icons ? html`<span class="slot">${option.icon ? html`<app-icon name=${option.icon} size="20"></app-icon>` : nothing}</span>` : nothing}
-            <span>${option.label}</span>
-          </span>
-          ${option.hint ? html`<span class="hint">${option.hint}</span>` : nothing}
-        </button>`
-      )}
-    </div>`
+      .icon=${menu.icon}
+      .label=${menu.label(said)}
+      .value=${menu.shown ?? ''}
+      .words=${menu.shown === undefined ? said : ''}
+      .heading=${menu.heading}
+      .current=${menu.current}
+      .options=${menu.options}
+      @bar-menu:choose=${(event: BarMenuChooseEvent) => {
+        event.stopPropagation()
+        menu.choose(event.value)
+      }}
+    ></bar-menu>`
   }
 
   override render() {
-    const menus = this._menus()
     const structure = this.structure
-    const said = structure ? summaryOf(structure) : ''
     return html`
       <div class="bar" role="toolbar" aria-label=${t('song-bar-label')}>
         <div class="group">
           ${
             this.leader && this.hasForm
-              ? html`<button
-                class="box ${structure ? 'set' : ''}"
+              ? html`<bar-button
                 data-menu="structure"
-                aria-label=${structure ? t('song-structure-label', { summary: said }) : t('song-structure')}
-                title=${structure ? t('song-structure-label', { summary: said }) : t('song-structure')}
+                icon="structure"
+                ?lit=${Boolean(structure)}
+                .label=${structure ? t('song-structure-label', { summary: summaryOf(structure) }) : t('song-structure')}
+                .words=${structure ? shortSummaryOf(structure) : t('song-bar-structure')}
                 @click=${() => this.dispatchEvent(new SongBarStructureEvent())}
-              ><app-icon name="structure" size="20"></app-icon><span class="words">${structure ? shortSummaryOf(structure) : t('song-bar-structure')}</span></button>`
+              ></bar-button>`
               : nothing
           }
           ${
             this.hasVersions
-              ? html`<button
-                class="box"
+              ? html`<bar-button
                 data-menu="version"
-                aria-label=${t('song-bar-version-label')}
-                title=${t('song-bar-version-label')}
+                icon="versions"
+                .label=${t('song-bar-version-label')}
+                .words=${t('song-bar-version')}
                 @click=${() => this.dispatchEvent(new SongBarVersionEvent())}
-              ><app-icon name="versions" size="20"></app-icon><span class="words">${t('song-bar-version')}</span></button>`
+              ></bar-button>`
               : nothing
           }
           ${
             this.annotated
               ? nothing
-              : html`<button
-                class="box"
+              : html`<bar-button
                 data-menu="annotation"
-                aria-label=${t('song-bar-annotation-label')}
-                title=${t('song-bar-annotation-label')}
+                icon="annotation-add"
+                .label=${t('song-bar-annotation-label')}
+                .words=${t('song-bar-annotation')}
                 @click=${(event: Event) =>
                   this.dispatchEvent(
                     new AnnotationRequestEvent(
@@ -481,16 +316,15 @@ export class SongBar extends LitElement {
                       event.currentTarget as HTMLElement
                     )
                   )}
-              ><app-icon name="annotation-add" size="20"></app-icon><span class="words">${t('song-bar-annotation')}</span></button>`
+              ></bar-button>`
           }
         </div>
-        <div class="group mine">${menus.map(menu => this._renderBox(menu))}</div>
+        <div class="group mine">${this._menus().map(menu => this._renderMenu(menu))}</div>
       </div>
       <div class="slots" @option-picker:value=${() => this.requestUpdate()}>
         <slot name="capo" @slotchange=${() => this.requestUpdate()}></slot>
         <slot name="pitch" @slotchange=${() => this.requestUpdate()}></slot>
       </div>
-      ${menus.map(menu => this._renderList(menu))}
     `
   }
 }
