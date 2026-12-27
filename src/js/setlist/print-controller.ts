@@ -4,7 +4,6 @@
  * (`buildPrintSongs`), and `printSongs` puts the paper in the page, waits until it is drawn, and prints.
  */
 import type { PrintSong, SetlistPrint } from '../../components/setlist-print.ts'
-import type { SongSection } from '../../components/song-section.ts'
 import type { ChartAnnotations } from '../annotations/shown.ts'
 import { licenceOfChart } from '../ccli-licence.ts'
 import type { SectionState } from '../data-types.ts'
@@ -50,7 +49,7 @@ export interface PrintHost {
   /** The church's CCLI licence number, or '' */
   licence(): Promise<string>
   /** How the person has a part of a song on the page now, whether or not the leader's structure sings it */
-  resolve(songIndex: number, sectionIndex: number, section: SongSection): SectionState
+  resolve(songIndex: number, sectionIndex: number): SectionState
 }
 
 /** A song the dialog offers, and whether it can print as its lead sheet */

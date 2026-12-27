@@ -341,12 +341,5 @@ describe('song-section', () => {
       expect(section.shadowRoot.querySelector('.chord-line')).to.not.equal(null)
       expect(showButtons()[0].getAttribute('aria-pressed')).to.equal('true')
     })
-
-    it('recommends chords for an instrumental part with melody available', async () => {
-      await withMelody()
-      expect(section.getRecommendedHideMode()).to.equal('none')
-      section.lines = [{ segments: [{ chord: 'G', lyrics: '' }] }]
-      expect(section.getRecommendedHideMode()).to.equal('lyrics')
-    })
   })
 })

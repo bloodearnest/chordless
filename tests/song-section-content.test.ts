@@ -1,6 +1,6 @@
 /** What a song section works out from its lines: bar groups, what the content has, cloning */
 import { expect, fixture, html } from '@open-wc/testing'
-import { SectionToggleEvent, type SongSection } from '../src/components/song-section.ts'
+import { SectionActionEvent, type SongSection } from '../src/components/song-section.ts'
 import '../src/components/song-section.ts'
 
 const { describe, it } = window
@@ -22,13 +22,6 @@ describe('song-section content', () => {
   }
 
   describe('what the content has, and so the best way to show it', () => {
-    it('shows only the chords of a section with no words, only the words of one with no chords, else all', async () => {
-      expect((await show([chordsOnly('G', 'C')])).getRecommendedHideMode()).to.equal('lyrics')
-      expect((await show([sung('', 'Just words')])).getRecommendedHideMode()).to.equal('chords')
-      expect((await show([sung('G', 'Both')])).getRecommendedHideMode()).to.equal('none')
-      expect((await show([{ segments: [] }])).getRecommendedHideMode()).to.equal('none')
-    })
-
     it('has nothing to analyse in a line with no segments', async () => {
       const el = await show([{} as Lines[number], sung('G', 'Words')])
       expect(el._hasAnyChords).to.equal(true)
@@ -331,21 +324,18 @@ describe('song-section content', () => {
 
     it('says when its heading is pressed, without following it', async () => {
       const el = await show([sung('G', 'Words')], { label: 'Verse', songIndex: 1, sectionIndex: 2 })
-      const seen: SectionToggleEvent[] = []
-      el.addEventListener(SectionToggleEvent.type, event => seen.push(event as SectionToggleEvent))
+      const seen: SectionActionEvent[] = []
+      el.addEventListener(SectionActionEvent.type, event => seen.push(event as SectionActionEvent))
       const summary = el.shadowRoot?.querySelector('summary') as HTMLElement
       const click = new MouseEvent('click', { bubbles: true, cancelable: true })
       summary.dispatchEvent(click)
       expect(click.defaultPrevented).to.equal(true)
       expect(seen).to.have.length(1)
-      expect([seen[0].songIndex, seen[0].sectionIndex]).to.deep.equal([1, 2])
-    })
-
-    it('opens to all of it, or to its chords where its words are not the song’s', async () => {
-      const el = await show([sung('G', 'Words')], { label: 'Instrumental' })
-      expect(el.openMode).to.equal('none')
-      el.chordsOnly = true
-      expect(el.openMode).to.equal('lyrics')
+      expect([seen[0].songIndex, seen[0].sectionIndex, seen[0].action]).to.deep.equal([
+        1,
+        2,
+        'collapse',
+      ])
     })
 
     it('has its details open in edit mode, or unless it is collapsed', async () => {
@@ -358,14 +348,11 @@ describe('song-section content', () => {
       expect(el._shouldDetailsBeOpen()).to.equal(false)
       el.editMode = true
       expect(el._shouldDetailsBeOpen()).to.equal(true)
-      expect(el.getDetailsElement()).to.not.equal(null)
+      expect(el.shadowRoot?.querySelector('details')).to.not.equal(null)
     })
 
-    it('has no details element before it is drawn, or with no label', async () => {
-      const bare = document.createElement('song-section') as SongSection
-      expect(bare.getDetailsElement()).to.equal(null)
+    it('has no details element with no label', async () => {
       const plain = await show([sung('G', 'Words')])
-      expect(plain.getDetailsElement()).to.equal(null)
       expect(plain.shadowRoot?.querySelector('details')).to.equal(null)
     })
 

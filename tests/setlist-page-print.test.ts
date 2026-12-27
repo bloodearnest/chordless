@@ -98,9 +98,7 @@ describe('the setlist page: printing', () => {
     expect(paperSeen.blackAndWhite).to.equal(true)
     expect(paperSeen.songs.map(song => Boolean(song.sheet))).to.deep.equal([true, false])
     // (a part is as the screen has it)
-    expect(
-      paperSeen.resolve?.(0, 0, document.createElement('song-section') as never).isHidden
-    ).to.equal(false)
+    expect(paperSeen.resolve?.(0, 0).isHidden).to.equal(false)
   })
 
   it('takes the song’s key, or its sheet’s, and no capo with the controls off', async () => {

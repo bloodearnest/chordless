@@ -39,12 +39,8 @@ import type {
 import '../../components/song-info-dialog.ts'
 import type { SongSelectEvent } from '../../components/song-list.ts'
 import '../../components/song-list.ts'
-import type {
-  SectionActionEvent,
-  SectionToggleEvent,
-  SongSection,
-} from '../../components/song-section.ts'
-import '../../components/song-section.ts'
+import type { SongDisplay } from '../../components/song-display.ts'
+import type { SectionActionEvent } from '../../components/song-section.ts'
 import '../../components/status-message.ts'
 import { findSong, withSpace } from '../all-spaces.ts'
 import type { ParsedChart, SectionState, SongWithContent } from '../data-types.ts'
@@ -68,7 +64,8 @@ import {
 } from '../preferences.ts'
 import { buildUrl, type Route } from '../router.ts'
 import { attachCues, scoreWithKey, shownSheet, showScore } from '../score-shown.ts'
-import { afterAction } from '../section-rules.ts'
+import { openModeOf } from '../section-content.ts'
+import { afterAction, SHOWN } from '../section-rules.ts'
 import { isEditMode, setBodyEditMode } from '../setlist/edit-mode-ui.ts'
 import { findSongs, lacksLeadSheet, onlyVersion } from '../song-choice.ts'
 import { getLibrarySongs } from '../song-utils.ts'
@@ -131,6 +128,8 @@ export class LibraryView extends PageView {
   #song: SongWithContent | null = null
   #parsed: ParsedChart | null = null
   #key: string | undefined = undefined
+  /** How each section is shown, for as long as the song is open: as sections start, until one is changed */
+  #states: SectionState[] = []
   #syncing = 0
 
   constructor() {
@@ -476,6 +475,7 @@ export class LibraryView extends PageView {
     const { parsed } = song
     this.#parsed = parsed
     this.#key = parsed.metadata.key
+    this.#states = []
     this._heading = parsed.metadata.title || 'Untitled'
 
     this._songOpen = true
@@ -502,15 +502,12 @@ export class LibraryView extends PageView {
     this._melody = { shown: false, unavailable: false, on: false }
   }
 
-  /** Render a (possibly transposed) chart into the song view, its sections as they start, or as `states` has them */
-  async #renderSong(parsed: ParsedChart, states: SectionState[] = []): Promise<void> {
+  /** Render a (possibly transposed) chart into the song view, its sections as they are set now */
+  async #renderSong(parsed: ParsedChart): Promise<void> {
     const content = this.#content.value as HTMLElement
     // (a song shown as its lead sheet keeps it through being drawn again: its lyrics are not seen meanwhile)
     const sheet = this.#melodyOn ? shownSheet(content) : null
-    await renderSongView(parsed, content, { songIndex: 0, sheet })
-    // (before the lead sheet is drawn, which can take a while: a section changed meanwhile is not put back)
-    for (const [index, section] of this.#sections().entries())
-      Object.assign(section, states[index], { editMode: this.#editMode })
+    await renderSongView(parsed, content, { states: this.#states, editMode: this.#editMode, sheet })
     // (a song the library holds of another space has none of its melodies here, so none is shown)
     await this.#applyMelody()
   }
@@ -527,22 +524,15 @@ export class LibraryView extends PageView {
   #setEditMode(on: boolean): void {
     setBodyEditMode(on)
     this._editing = on
-    this.#sections().forEach(section => {
-      section.editMode = on
-    })
+    if (this.#display) this.#display.editMode = on
   }
 
   #toggleEditMode(): void {
     this.#setEditMode(!this.#editMode)
   }
 
-  #sections(): SongSection[] {
-    const songDisplay = this.#content.value?.querySelector('song-display')
-    return [...(songDisplay?.shadowRoot?.querySelectorAll('song-section') ?? [])]
-  }
-
-  #section(index: number): SongSection | undefined {
-    return this.#sections().find(section => section.getAttribute('section-index') === String(index))
+  get #display(): SongDisplay | null {
+    return this.#content.value?.querySelector('song-display') ?? null
   }
 
   // ==================== Key ====================
@@ -565,19 +555,13 @@ export class LibraryView extends PageView {
 
   async #changeKey(newKey: string): Promise<void> {
     if (!newKey) return
-    // Drawing the song again starts its sections as they start: put back what is set now
-    const states = this.#sections().map(({ hideMode, isCollapsed, isHidden }) => ({
-      hideMode,
-      isCollapsed,
-      isHidden,
-    }))
-    await this.#renderInKey(newKey, states)
+    await this.#renderInKey(newKey)
     // (the song may have been closed while it was drawn again: someone changed the key and went back to the list)
     if (!this.#song) return
     this.#updateKeySelector(newKey)
   }
 
-  async #renderInKey(targetKey: string | undefined, states?: SectionState[]): Promise<void> {
+  async #renderInKey(targetKey: string | undefined): Promise<void> {
     // Transpose a copy from the song's own key: transposeSong changes the chart
     // in place, and the stored one (shared with the parse cache) must stay as is
     const parsed = structuredClone(this.#parsed as ParsedChart)
@@ -588,17 +572,22 @@ export class LibraryView extends PageView {
     parsed.metadata.key = targetKey
     this.#key = targetKey
 
-    await this.#renderSong(parsed, states)
+    await this.#renderSong(parsed)
   }
 
   // ==================== Sections ====================
 
   /** One of a section's controls was used: it does what it does in a setlist (section-rules.ts), for as long as the song is open */
   #act(sectionIndex: number, action: string): void {
-    const section = this.#section(sectionIndex)
-    if (!section) return
-    const { hideMode, isCollapsed, isHidden, openMode } = section
-    Object.assign(section, afterAction({ hideMode, isCollapsed, isHidden }, action, { openMode }))
+    // (it was pressed in the song that is open)
+    const { sections } = this.#parsed as ParsedChart
+    this.#states = sections.map((section, index) => {
+      const state = this.#states[index] ?? SHOWN
+      return index === sectionIndex
+        ? afterAction(state, action, { openMode: openModeOf(section) })
+        : state
+    })
+    if (this.#display) this.#display.sectionStates = this.#states
   }
 
   // ==================== Reset, and info ====================
@@ -607,6 +596,7 @@ export class LibraryView extends PageView {
   async #reset(): Promise<void> {
     if (!this.#parsed) return
     const { key } = this.#parsed.metadata
+    this.#states = []
     await this.#renderInKey(key)
     // (not once the song has been closed while it was drawn again)
     if (key && this.#song) this.#updateKeySelector(key)
@@ -794,7 +784,6 @@ export class LibraryView extends PageView {
               class="library-song-content"
               ${ref(this.#content)}
               @song-section:action=${(event: SectionActionEvent) => this.#act(event.sectionIndex, event.action)}
-              @song-section:toggle=${(event: SectionToggleEvent) => this.#act(event.sectionIndex, 'collapse')}
             >
               <p>${t('library-select')}</p>
             </div>

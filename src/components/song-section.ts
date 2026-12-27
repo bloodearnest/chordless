@@ -1,6 +1,5 @@
-import { css, html, LitElement, nothing } from 'lit'
+import { css, html, LitElement, nothing, type PropertyValues } from 'lit'
 import { classMap } from 'lit/directives/class-map.js'
-import { createRef, type Ref, ref } from 'lit/directives/ref.js'
 import { listenForLongPress } from '../js/annotations/long-press.ts'
 import { nudgeLine } from '../js/annotations/nudge.ts'
 import { collapseEmptyChordRows } from '../js/chord-rows.ts'
@@ -19,6 +18,7 @@ import type { BarGroupData, Measure } from './bar-group.ts'
 import './bar-group.ts'
 import './bar-grid.ts'
 import type { Placement } from '../js/section-bars.ts'
+import { chordsAndWords } from '../js/section-content.ts'
 import { isFolded } from '../js/section-rules.ts'
 import { annotationStyles, renderAnnotations } from './chart-annotation.ts'
 import './chord-display.ts'
@@ -74,18 +74,6 @@ export class AnnotationRequestEvent extends Event {
   }
 }
 
-/** The section's heading was clicked */
-export class SectionToggleEvent extends Event {
-  static readonly type = 'song-section:toggle'
-  readonly songIndex: number
-  readonly sectionIndex: number
-  constructor(songIndex: number, sectionIndex: number) {
-    super(SectionToggleEvent.type, { bubbles: true, composed: true })
-    this.songIndex = songIndex
-    this.sectionIndex = sectionIndex
-  }
-}
-
 /** What a section renders: a line of lyrics and chords, or a run of bar-only lines laid out together */
 type ContentBlock =
   | { type: 'bar-group'; data: BarGroupData }
@@ -102,8 +90,7 @@ type RenderedSegment = ChartSegment & { __joinWithPrev?: boolean }
  * Supports collapsing, hiding chords/lyrics, and special bar notation rendering.
  *
  * @element song-section
- * @fires SectionActionEvent - When a Show option or the collapse button is pressed
- * @fires SectionToggleEvent - When the section heading is clicked
+ * @fires SectionActionEvent - When a Show option, or the fold button or heading ('collapse'), is pressed
  */
 export class SongSection extends LitElement {
   static override properties = {
@@ -111,8 +98,6 @@ export class SongSection extends LitElement {
     songIndex: { type: Number, attribute: 'song-index', reflect: true },
     /** @type {number} Index of this section within the song */
     sectionIndex: { type: Number, attribute: 'section-index', reflect: true },
-    /** Its words are not the song's: shown as its chords until a person asks for them (`ChartSection.chordsOnly`) */
-    chordsOnly: { type: Boolean, attribute: false },
     /** @type {boolean} Whether edit mode is active */
     editMode: { type: Boolean, reflect: true, attribute: 'edit-mode' },
     /** In edit mode, whether a word or the title can be pressed for an annotation: where the song is one of a setlist */
@@ -155,11 +140,12 @@ export class SongSection extends LitElement {
     placement: { attribute: false },
     /** The song's time signature as its chart gives it ("4/4"), for the bars to show where it changes */
     time: { type: String, attribute: false },
+    /** Which way it is moving, after its fold button or heading was pressed; null when it is still */
+    _sliding: { state: true },
   }
 
   declare songIndex: number
   declare sectionIndex: number
-  declare chordsOnly: boolean
   declare editMode: boolean
   declare annotatable: boolean
   declare hideMode: HideMode
@@ -184,8 +170,8 @@ export class SongSection extends LitElement {
   declare melodyMeasures: number[] | null
   declare placement: Placement | null
   declare time: string
+  declare _sliding: 'open' | 'closed' | null
 
-  _wrapper: Ref<HTMLElement>
   _lines: ChartLine[] | undefined
   _contentBlocks: ContentBlock[]
   _hasAnyChords: boolean
@@ -385,7 +371,7 @@ export class SongSection extends LitElement {
       transform: rotate(-90deg);
     }
 
-    /* One row, as tall as the content: opening and closing a section moves it between 0fr and 1fr (section-controller.ts) */
+    /* One row, as tall as the content: opening and closing a section moves it between 0fr and 1fr (#startSlide) */
     .song-section-wrapper .section-body {
       display: grid;
       grid-template: 1fr / minmax(0, 1fr);
@@ -393,6 +379,10 @@ export class SongSection extends LitElement {
 
     .song-section-wrapper .section-content {
       margin-top: 0;
+    }
+
+    .song-section-wrapper.sliding .section-content {
+      overflow: hidden;
     }
 
     .song-section-wrapper .section-controls {
@@ -716,10 +706,8 @@ export class SongSection extends LitElement {
 
   constructor() {
     super()
-    this._wrapper = createRef()
     this.songIndex = 0
     this.sectionIndex = 0
-    this.chordsOnly = false
     this.editMode = false
     this.annotatable = true
     this.hideMode = 'none'
@@ -748,6 +736,7 @@ export class SongSection extends LitElement {
     this.melodyMeasures = null
     this.placement = null
     this.time = ''
+    this._sliding = null
   }
 
   /** The lead sheet has notes for this section, to show as music */
@@ -770,56 +759,11 @@ export class SongSection extends LitElement {
     this._lines = value
     if (value && value.length > 0) {
       this._contentBlocks = this._buildContentBlocks(value)
-      this._analyzeContent(value)
+      const { chords, words } = chordsAndWords(value)
+      this._hasAnyChords = chords
+      this._hasAnyLyrics = words
     }
     this.requestUpdate('lines', oldValue)
-  }
-
-  /**
-   * Analyze the content to determine what controls should be available
-   * @param lines - Lines to analyze
-   * @private
-   */
-  _analyzeContent(lines: ChartLine[]): void {
-    this._hasAnyChords = false
-    this._hasAnyLyrics = false
-
-    for (const line of lines) {
-      const segments = line?.segments || []
-      for (const segment of segments) {
-        if (segment.chord?.trim()) {
-          this._hasAnyChords = true
-        }
-        if (this._segmentHasLyrics(segment)) {
-          this._hasAnyLyrics = true
-        }
-        // Early exit if we've found both
-        if (this._hasAnyChords && this._hasAnyLyrics) {
-          return
-        }
-      }
-    }
-  }
-
-  /**
-   * Get the recommended hideMode based on content analysis
-   * @returns Recommended hideMode: 'lyrics' (show chords only), 'chords' (show lyrics only), or 'none' (show all)
-   */
-  getRecommendedHideMode(): 'lyrics' | 'chords' | 'none' {
-    if ((!this._hasAnyLyrics || this.chordsOnly) && this._hasAnyChords) {
-      // Only chords (or with words that are not the song's), show chords only
-      return 'lyrics'
-    } else if (!this._hasAnyChords && this._hasAnyLyrics) {
-      // Only lyrics, show lyrics only
-      return 'chords'
-    }
-    // Has both or neither, show all
-    return 'none'
-  }
-
-  /** What it is shown as when it is opened, if it was never shown in another way: all of it, or its chords where its words are not the song's */
-  get openMode(): HideMode {
-    return this.chordsOnly ? this.getRecommendedHideMode() : 'none'
   }
 
   /** In edit mode: a long press on a word or the title, or a tap on an annotation, asks for the annotation editor */
@@ -898,8 +842,48 @@ export class SongSection extends LitElement {
   #chordLines: ResizeObserver | undefined
   #chordRowsFrame = 0
 
+  /** Its fold button or heading was pressed: what comes of that moves, and a fold set in any other way is only drawn */
+  #pressed = false
+  #slide: Animation | undefined
+
+  override willUpdate(changed: PropertyValues<this>) {
+    const was = isFolded({
+      hideMode: changed.get('hideMode') ?? this.hideMode,
+      isCollapsed: changed.get('isCollapsed') ?? this.isCollapsed,
+    })
+    const folded = isFolded(this)
+    if (was === folded) return
+    this._sliding = this.#pressed ? (folded ? 'closed' : 'open') : null
+    this.#pressed = false
+  }
+
+  /**
+   * Open or close over a third of a second: the row the content is in goes between none and all of its height, whatever that is on
+   * each frame. (A grid of bars is laid out over the first few, and going to a height measured before them ended in a jump.)
+   */
+  #startSlide() {
+    this.#slide?.cancel()
+    this.#slide = undefined
+    if (!this._sliding) return
+    const body = this.renderRoot.querySelector('.section-body') as HTMLElement
+    const [shut, open] = [{ gridTemplateRows: '0fr' }, { gridTemplateRows: '1fr' }]
+    const slide = body.animate(this._sliding === 'open' ? [shut, open] : [open, shut], {
+      duration: 350,
+      easing: 'cubic-bezier(0.4, 0, 0.2, 1)',
+    })
+    this.#slide = slide
+    slide.finished.then(
+      () => {
+        if (this.#slide === slide) this._sliding = null
+      },
+      // (stopped: it was pressed again, or is drawn another way)
+      () => undefined
+    )
+  }
+
   /** The annotations are placed once the text is laid out, and again when the line is (a new width, text size, or a font that arrived) */
-  override updated() {
+  override updated(changed: PropertyValues<this>) {
+    if (changed.has('_sliding')) this.#startSlide()
     this.#watchChordRows()
     const lines = Array.from(this.renderRoot.querySelectorAll<HTMLElement>(ANNOTATED_LINES))
     this.#annotationLines?.disconnect()
@@ -969,7 +953,9 @@ export class SongSection extends LitElement {
     const classes = {
       'song-section-wrapper': true,
       'section-hidden': !!this.isHidden,
-      'section-collapsed': isFolded(this),
+      // (one that is closing is there until it has)
+      'section-collapsed': isFolded(this) && this._sliding !== 'closed',
+      sliding: !!this._sliding,
       'chords-hidden': this.hideMode === 'chords',
       'lyrics-hidden': this.hideMode === 'lyrics',
       'melody-shown': this._showsMelody(),
@@ -979,7 +965,6 @@ export class SongSection extends LitElement {
     const sectionLabel = label || t('section-numbered', { number: this.sectionIndex + 1 })
 
     return html` <div
-      ${ref(this._wrapper)}
       class=${classMap(classes)}
       role="region"
       aria-label=${sectionLabel}
@@ -1306,26 +1291,22 @@ export class SongSection extends LitElement {
   _onControlClick(event: Event): void {
     event.stopPropagation()
     event.preventDefault()
-    const action = (event.currentTarget as HTMLElement).dataset.action as string
-    this.dispatchEvent(new SectionActionEvent(this.songIndex, this.sectionIndex, action))
+    this.#act((event.currentTarget as HTMLElement).dataset.action as string)
   }
 
   _onSummaryClick(event: Event): void {
     event.preventDefault()
-    this.dispatchEvent(new SectionToggleEvent(this.songIndex, this.sectionIndex))
+    this.#act('collapse')
+  }
+
+  #act(action: string): void {
+    this.#pressed = action === 'collapse'
+    this.dispatchEvent(new SectionActionEvent(this.songIndex, this.sectionIndex, action))
   }
 
   _shouldDetailsBeOpen(): boolean {
     if (this.editMode) return true
-    return !isFolded(this)
-  }
-
-  getDetailsElement(): HTMLDetailsElement | null {
-    return this._getWrapper()?.querySelector<HTMLDetailsElement>('details.song-section') || null
-  }
-
-  _getWrapper(): HTMLElement | null {
-    return this._wrapper.value || null
+    return !isFolded(this) || this._sliding === 'closed'
   }
 
   /**
@@ -1506,7 +1487,6 @@ declare global {
 declare global {
   interface GlobalEventHandlersEventMap {
     [SectionActionEvent.type]: SectionActionEvent
-    [SectionToggleEvent.type]: SectionToggleEvent
     [AnnotationRequestEvent.type]: AnnotationRequestEvent
   }
 }

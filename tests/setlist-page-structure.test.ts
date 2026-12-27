@@ -207,7 +207,7 @@ describe('the setlist page: the order a song is sung in', () => {
 
     it('are hidden though the person had chosen how the whole song is shown, and come back as they had it', async () => {
       await open()
-      rig.page.sections.setSongDisplay(0, 'lyrics')
+      await rig.page.sections.setSongDisplay(0, 'lyrics')
       await change('CHORUS')
       expect(shown()).to.deep.equal(['Chorus'])
       await change()
@@ -223,7 +223,7 @@ describe('the setlist page: the order a song is sung in', () => {
       const [song] = await buildPrintSongs(host, 'as-set', {})
       expect(song?.order).to.deep.equal({ sung: [2], notSung: [0, 1] })
       expect(song?.notSung).to.equal(true)
-      expect(host.resolve(0, 1, must(parts()[2])).isHidden).to.equal(false)
+      expect(host.resolve(0, 1).isHidden).to.equal(false)
       const [without] = await buildPrintSongs(host, 'as-set', {}, { notSung: false })
       expect(without?.notSung).to.equal(false)
       await change()

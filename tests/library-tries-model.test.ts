@@ -143,6 +143,7 @@ describe('a song looked at in the library', () => {
             must(sections()[action.at]).dispatchEvent(
               new SectionActionEvent(0, action.at, action.action)
             )
+            await afterPaint()
             // (what each action does is the library view's own tests': here, that it is not undone)
             wanted = states()
           } else if (action.do === 'key') {

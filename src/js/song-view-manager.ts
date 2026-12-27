@@ -1,5 +1,5 @@
 import type { SongDisplay } from '../components/song-display.ts'
-import type { ParsedChart } from './data-types.ts'
+import type { ParsedChart, SectionState } from './data-types.ts'
 import { keepSheet } from './score-shown.ts'
 
 /**
@@ -7,7 +7,7 @@ import { keepSheet } from './score-shown.ts'
  *
  * @param parsedSong - Parsed ChordPro song data
  * @param container - Container to render into
- * @param options - { songIndex, capo, sheet }: `sheet` is the song's lead sheet when it is shown as one, which
+ * @param options - `states` is how each section is shown, `editMode` whether their controls are, and `sheet` is the song's lead sheet when it is shown as one, which
  *   is put back in place of the lyrics at once (and made again for the new key by its own element), so that
  *   drawing the song again does not show its lyrics for a moment
  * @returns The song-display element
@@ -15,9 +15,9 @@ import { keepSheet } from './score-shown.ts'
 export async function renderSongView(
   parsedSong: ParsedChart,
   container: HTMLElement,
-  options: { songIndex?: number; capo?: number; sheet?: HTMLElement | null } = {}
+  options: { states?: SectionState[]; editMode?: boolean; sheet?: HTMLElement | null } = {}
 ): Promise<SongDisplay> {
-  const { songIndex = 0, capo = 0, sheet = null } = options
+  const { states = [], editMode = false, sheet = null } = options
 
   // biome-ignore lint/plugin: built by hand, not yet a Lit component (TODO, "ui")
   container.innerHTML = ''
@@ -29,8 +29,8 @@ export async function renderSongView(
   // Create song-display component
   const songDisplay = document.createElement('song-display')
   songDisplay.parsed = parsedSong
-  songDisplay.songIndex = songIndex
-  songDisplay.capo = capo
+  songDisplay.sectionStates = states
+  songDisplay.editMode = editMode
   songDisplay.annotatable = false
 
   songContent.appendChild(songDisplay)
@@ -40,9 +40,6 @@ export async function renderSongView(
   // Wait for song-display to render
   await customElements.whenDefined('song-display')
   await songDisplay.updateComplete
-
-  // Wait for song-section components
-  await customElements.whenDefined('song-section')
 
   return songDisplay
 }

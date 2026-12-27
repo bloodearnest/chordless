@@ -27,7 +27,7 @@ place in the row, and only the songs near the one in view have their chart in it
   more than a song; a new call drops what the last left to do, as the person has gone elsewhere.
 - **One way to draw a song.** `_drawSong(index)` makes the `song-display` as the page has capo, tuning,
   pitch and annotations now (`_makeSongDisplay`, which editing a song also uses), waits for it to
-  render, applies the section states (`sections.applyAll(section)`), puts back how far the song was
+  render (its sections as `sections.statesOf` has them, given to it as it is made), puts back how far the song was
   scrolled if the page was restored with that (`_scrollsWhenDrawn`), and, if the song is shown as its
   lead sheet, draws that. The loops that give every `song-display` a new capo, tuning or pitch only
   touch the ones that are drawn; a song drawn later gets the current value from the same function.

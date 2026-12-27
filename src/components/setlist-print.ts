@@ -1,4 +1,4 @@
-import { css, html, LitElement, nothing } from 'lit'
+import { css, html, LitElement, nothing, type PropertyValues } from 'lit'
 import type { ChartAnnotations } from '../js/annotations/shown.ts'
 import type { ParsedChart, SectionState } from '../js/data-types.ts'
 import type { PitchId } from '../js/instrument-pitch.ts'
@@ -18,7 +18,6 @@ import './song-display.ts'
 import { BarGrid } from './bar-grid.ts'
 import type { ScoreView } from './score-view.ts'
 import type { SongDisplay } from './song-display.ts'
-import type { SongSection } from './song-section.ts'
 
 /** One song as it is printed: what the page has of it, and how it is to be drawn */
 export interface PrintSong {
@@ -156,9 +155,7 @@ export class SetlistPrint extends LitElement {
   declare columns: 1 | 2
   declare setlistName: string
   /** The state of a part as the screen has it (the page's section controller), for `as-set` */
-  declare resolve:
-    | ((songIndex: number, sectionIndex: number, section: SongSection) => SectionState)
-    | null
+  declare resolve: ((songIndex: number, sectionIndex: number) => SectionState) | null
 
   constructor() {
     super()
@@ -339,6 +336,40 @@ export class SetlistPrint extends LitElement {
     }
   `
 
+  /** The state each part of each song is printed in, by the song's place in the setlist */
+  #states: Record<number, SectionState[]> = {}
+
+  override willUpdate(changed: PropertyValues<this>) {
+    if (changed.has('songs') || changed.has('mode') || changed.has('resolve'))
+      this.#states = Object.fromEntries(
+        this.songs.filter(song => !song.sheet).map(song => [song.songIndex, this.#statesOf(song)])
+      )
+  }
+
+  #statesOf(song: PrintSong): SectionState[] {
+    if (song.states) return song.states
+    const { sections } = song.parsed
+    const resolve = this.mode === 'as-set' ? this.resolve : null
+    const states = resolve
+      ? sections.map((_, index) => resolve(song.songIndex, index))
+      : everythingStates(
+          song.content,
+          sections.map(section => section.chordsOnly === true)
+        )
+    if (song.notSung !== false) return states
+    // (left out, but for one the person has shown on the screen, where it is printed as it is there)
+    return states.map((state, index) =>
+      song.order?.notSung.includes(index) && !state.showsNotSung
+        ? { ...state, isHidden: true }
+        : state
+    )
+  }
+
+  /** Whether any section that is not sung is printed (a heading over nothing is not) */
+  #marksNotSung({ songIndex, order }: PrintSong): boolean {
+    return Boolean(order?.notSung.some(index => !this.#states[songIndex]?.[index]?.isHidden))
+  }
+
   /**
    * Resolves when every song is drawn, its parts are in the state they are printed in, and its lead sheet is engraved:
    * the time to print.
@@ -347,41 +378,6 @@ export class SetlistPrint extends LitElement {
     await this.updateComplete
     const displays = [...this.renderRoot.querySelectorAll<SongDisplay>('song-display')]
     await Promise.all(displays.map(display => display.updateComplete))
-    await customElements.whenDefined('song-section')
-    for (const song of this.songs) {
-      const display = this.renderRoot.querySelector<SongDisplay>(
-        `section[data-song-index="${song.songIndex}"] song-display`
-      )
-      // (a song printed as its lead sheet has no chart to set)
-      if (!display) continue
-      const sections = [
-        ...(display.shadowRoot as ShadowRoot).querySelectorAll<SongSection>('song-section'),
-      ]
-      const states =
-        song.states ??
-        everythingStates(
-          song.content,
-          song.parsed.sections.map(section => section.chordsOnly === true)
-        )
-      const resolve = this.resolve
-      const spare = sections.filter(each => song.order?.notSung.includes(each.sectionIndex))
-      for (const section of sections) {
-        const state =
-          !song.states && this.mode === 'as-set' && resolve
-            ? resolve(song.songIndex, section.sectionIndex, section)
-            : states[section.sectionIndex]
-        section.hideMode = state.hideMode
-        section.isCollapsed = state.isCollapsed
-        section.isHidden = state.isHidden
-        // (left out, but for one the person has shown on the screen, where it is printed as it is there)
-        if (!song.states && song.notSung === false && spare.includes(section))
-          section.isHidden ||= !state.showsNotSung
-        section.editMode = false
-      }
-      // (a heading over nothing is not printed)
-      display.marksNotSung = spare.some(section => !section.isHidden)
-      await Promise.all([display, ...sections].map(each => each.updateComplete))
-    }
     await this.measureGrids()
     const sheets = [...this.renderRoot.querySelectorAll<ScoreView>('score-view')]
     await Promise.all(sheets.map(sheet => sheet.settled()))
@@ -413,23 +409,11 @@ export class SetlistPrint extends LitElement {
   }
 
   /**
-   * The state each part of each song is in now (after `ready()`), in the order the chart writes them, by the song's place in the setlist: for the Worker, which
+   * The state each part of each song is in (none for a song printed as its lead sheet), in the order the chart writes them, by the song's place in the setlist: for the Worker, which
    * draws the same parts in the same states and has nothing on screen to resolve them from
    */
   collectStates(): Record<number, SectionState[]> {
-    const states: Record<number, SectionState[]> = {}
-    for (const song of this.songs) {
-      const display = this.renderRoot.querySelector<SongDisplay>(
-        `section[data-song-index="${song.songIndex}"] song-display`
-      )
-      if (!display) continue
-      states[song.songIndex] = [
-        ...(display.shadowRoot as ShadowRoot).querySelectorAll<SongSection>('song-section'),
-      ]
-        .sort((a, b) => a.sectionIndex - b.sectionIndex)
-        .map(({ hideMode, isCollapsed, isHidden }) => ({ hideMode, isCollapsed, isHidden }))
-    }
-    return states
+    return this.#states
   }
 
   override render() {
@@ -468,13 +452,14 @@ export class SetlistPrint extends LitElement {
                           <song-display
                             .parsed=${song.parsed}
                             .order=${song.order ?? null}
+                            .sectionStates=${this.#states[song.songIndex]}
+                            .marksNotSung=${this.#marksNotSung(song)}
                             .songIndex=${song.songIndex}
                             .capo=${song.capo}
                             .tuning=${song.tuning}
                             .pitch=${song.pitch}
                             .annotations=${song.annotations}
                             .cues=${song.cues}
-                            .editable=${false}
                           ></song-display>
                         </div>`
                   }

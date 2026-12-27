@@ -368,10 +368,9 @@ describe('annotations on a chart', () => {
       display.parsed = labelled
       display.songIndex = 3
       display.annotations = annotationsBySection(labelled.sections, withAnnotations)
+      display.editMode = true
       await display.updateComplete
       const section = display.shadowRoot?.querySelector('song-section') as SongSection
-      section.editMode = true
-      await section.updateComplete
       const requests: AnnotationRequestEvent[] = []
       display.addEventListener(AnnotationRequestEvent.type, event =>
         requests.push(event as AnnotationRequestEvent)
@@ -480,26 +479,21 @@ describe('annotations on a chart', () => {
     })
 
     it('has a place in the song’s strip for an annotation on the whole song, which opens it (a new one starts from the bar)', async () => {
-      document.body.classList.add('edit-mode')
-      try {
-        const sources = putAnnotation(
-          noSources(),
-          makeAnnotation('whole', { kind: 'song' }),
-          'private'
-        )
-        const { display, requests } = await editing(sources)
-        await display.updateComplete
-        const strip = display.shadowRoot as ShadowRoot
-        ;(strip.querySelector('.song-annotations .annotation') as HTMLElement).click()
-        // (what is in the strip but is not an annotation does nothing, and nothing in it starts a new one)
-        ;(strip.querySelector('.song-annotations') as HTMLElement).click()
-        expect(strip.querySelector('.add-song-annotation')).to.equal(null)
-        expect(requests.map(each => [each.place, each.annotationId, each.songIndex])).to.deep.equal(
-          [['song', 'whole', 3]]
-        )
-      } finally {
-        document.body.classList.remove('edit-mode')
-      }
+      const sources = putAnnotation(
+        noSources(),
+        makeAnnotation('whole', { kind: 'song' }),
+        'private'
+      )
+      const { display, requests } = await editing(sources)
+      await display.updateComplete
+      const strip = display.shadowRoot as ShadowRoot
+      ;(strip.querySelector('.song-annotations .annotation') as HTMLElement).click()
+      // (what is in the strip but is not an annotation does nothing, and nothing in it starts a new one)
+      ;(strip.querySelector('.song-annotations') as HTMLElement).click()
+      expect(strip.querySelector('.add-song-annotation')).to.equal(null)
+      expect(requests.map(each => [each.place, each.annotationId, each.songIndex])).to.deep.equal([
+        ['song', 'whole', 3],
+      ])
     })
 
     it('leaves a song’s strip alone when not editing: taps do nothing, and with no annotations there is none', async () => {
@@ -509,6 +503,8 @@ describe('annotations on a chart', () => {
         'private'
       )
       const { display, requests } = await editing(sources)
+      display.editMode = false
+      await display.updateComplete
       ;(
         (display.shadowRoot as ShadowRoot).querySelector(
           '.song-annotations .annotation'

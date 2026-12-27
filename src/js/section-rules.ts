@@ -12,6 +12,13 @@ const SHOWS: Record<string, HideMode> = {
   'show-melody': 'melody',
 }
 
+/** How a section is shown that nobody has said anything of */
+export const SHOWN: SectionState = Object.freeze({
+  hideMode: 'none',
+  isCollapsed: false,
+  isHidden: false,
+})
+
 /** What the rules need to know of a section, besides its state */
 export interface SectionFacts {
   /**
@@ -32,7 +39,10 @@ const SONG_SHOWS: Record<SongShown, HideMode> = { lyrics: 'chords', chords: 'lyr
  * Whether a section is folded away: by a person, which leaves its mode as it was, to be opened to; or by itself (a preference, or
  * an instrumental in a song shown as its lyrics), whose mode is 'collapse'. (Builds before 2026-12-27 kept a person's as 'collapse' too.)
  */
-export const isFolded = ({ hideMode, isCollapsed }: SectionState): boolean =>
+export const isFolded = ({
+  hideMode,
+  isCollapsed,
+}: Pick<SectionState, 'hideMode' | 'isCollapsed'>): boolean =>
   isCollapsed || hideMode === 'collapse'
 
 /** A section's state after one of its controls was used (`SectionActionEvent`); the same state for an action that is not one */
@@ -66,7 +76,7 @@ export function afterAction(
  * hidden stays as it is, and so does one with only words. One with only chords (an instrumental) has nothing to show as lyrics,
  * so it folds itself for those, and opens again for the others, unless it was the person who folded it.
  *
- * @param has - What is in it, as the mode that suits it (`getRecommendedHideMode`): 'lyrics' for only chords, 'chords' for only words
+ * @param has - What is in it, as the mode that suits it (`suits`): 'lyrics' for only chords, 'chords' for only words
  */
 export function asSongShown(
   state: SectionState,

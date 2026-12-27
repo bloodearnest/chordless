@@ -165,7 +165,8 @@ describe('the setlist page, through any edits', () => {
       await rig.db.saveScore(sampleRecord(must(song).uuid, 'G'))
       withSheet.add(must(song).id)
     }
-    Element.prototype.animate = () => ({ finished: Promise.resolve() }) as unknown as Animation
+    Element.prototype.animate = () =>
+      ({ finished: Promise.resolve(), cancel: () => undefined }) as unknown as Animation
   })
   after(() => {
     Element.prototype.animate = animate
@@ -235,7 +236,7 @@ describe('the setlist page, through any edits', () => {
       const verse = song?.sections[0]
       if (!verse) return
       await page._drawSong(shown)
-      page.sections.setSongDisplay(shown, action.as)
+      await page.sections.setSongDisplay(shown, action.as)
       // (the chorus has only words, which there is no choice to make of; and what is hidden or folded stays so)
       if (!verse.hidden) verse.without = SONG_WITHOUT[action.as]
     } else if (action.do === 'sheet') {

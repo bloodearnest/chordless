@@ -715,8 +715,6 @@ export class SetlistPage {
       const shown = shouldShowSongDirectly ? songIndex : -1
       this._drawnAtOpen = songsToDraw(shown, songs.length, this._window().ahead).length
       void this._drawAround(shown)
-      this.sections.applyAll(container)
-
       // If going directly to a song, scroll to it immediately (before layout/paint)
       if (shouldShowSongDirectly) {
         const targetSection = container.querySelector(`#song-${songIndex}`) as HTMLElement
@@ -753,9 +751,6 @@ export class SetlistPage {
         // Set up section control buttons
         this.sections.listen()
         this.annotations.listen(this._abort.signal)
-
-        // Apply saved state to sections
-        this.sections.applyAll()
 
         // Set up key selector
         this.header.showCurrentKey()
@@ -797,6 +792,8 @@ export class SetlistPage {
     const display = document.createElement('song-display')
     display.parsed = song.parsed
     display.order = sungOrderOf(song)
+    display.sectionStates = this.sections.statesOf(index)
+    display.editMode = isEditMode()
     display.annotations = this.annotations.chartAnnotations(index)
     this.#showStructure(index)
     this.#showDeleted(song, index)
@@ -902,8 +899,6 @@ export class SetlistPage {
     // Wait for Lit to render the shadow DOM contents
     await display.updateComplete
     if (this._disposed) return
-    await customElements.whenDefined('song-section')
-    this.sections.applyAll(section)
     const top = this._scrollsWhenDrawn.get(section.id)
     if (top !== undefined) {
       this._scrollsWhenDrawn.delete(section.id)
@@ -1146,8 +1141,7 @@ export class SetlistPage {
       pitch: song => this._pitchForDisplay(song),
       annotations: index => this.annotations.chartAnnotations(index),
       licence: async () => (await this._space()).ccliLicence ?? '',
-      resolve: (songIndex, sectionIndex, section) =>
-        this.sections.choiceFor(songIndex, sectionIndex, section),
+      resolve: (songIndex, sectionIndex) => this.sections.choiceFor(songIndex, sectionIndex),
     }
   }
 
@@ -1990,7 +1984,7 @@ export class SetlistPage {
           if (event.display === 'sheet') await this.setMelodyMode(index, true)
           else {
             if (this._melodyOn.has(index)) await this.setMelodyMode(index, false)
-            this.sections.setSongDisplay(index, event.display)
+            await this.sections.setSongDisplay(index, event.display)
           }
           this.header.showDisplay()
         },
@@ -2275,13 +2269,6 @@ export class SetlistPage {
         // Wait for Lit to render the shadow DOM contents
         await songDisplay.updateComplete
       }
-
-      // Section states are now loaded from setlist_local, not from setlist modifications
-      // No need to re-apply them here during re-render
-
-      // Wait for song-section elements to be ready before initializing
-      await customElements.whenDefined('song-section')
-      this.sections.applyAll(songSection)
     }
 
     // The melody sheet, if the song is shown as one, is made again with the lyrics
@@ -2773,8 +2760,7 @@ export class SetlistPage {
     const display = section?.querySelector('song-display')
     if (section && display) {
       display.order = sungOrderOf(song)
-      await display.updateComplete
-      this.sections.applyAll(section)
+      await this.sections.show(index)
     }
     // (after its sections: the bar says whether they are all lyrics, or chords)
     if (this.currentSongIndex === index) this.header.showBar(song)
