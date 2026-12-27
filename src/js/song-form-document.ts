@@ -114,7 +114,7 @@ export async function isCurrent(
   chordpro: string,
   musicxml: string | null
 ): Promise<boolean> {
-  if (!form || form.v !== 3 || form.made.by !== FORM_VERSION) return false
+  if (form?.v !== 3 || form.made.by !== FORM_VERSION) return false
   if (form.made.chart !== (await sha256Hex(chordpro))) return false
   return form.made.sheet === (musicxml === null ? null : await sha256Hex(musicxml))
 }

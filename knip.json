@@ -1,21 +1,27 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
   "entry": [
-    "src/service-worker.ts",
+    "src/service-worker.ts!",
     "src/dev/*.js",
-    "src/js/copy-editor.ts",
-    "src/js/print-page.ts",
-    "scripts/*.ts",
-    "web-test-runner.config.js",
+    "src/js/copy-editor.ts!",
+    "src/js/print-page.ts!",
+    "src/components/usage-reports-setting.ts!",
+    "scripts/*.ts!",
     "tests/**/*.{ts,js}"
   ],
-  "project": ["src/**/*.{ts,js}", "worker/src/**/*.ts", "scripts/**/*.{ts,js}", "tests/**/*.ts"],
+  "project": [
+    "src/**/*.{ts,js}!",
+    "worker/src/**/*.ts!",
+    "scripts/**/*.{ts,js}!",
+    "!scripts/wtr-*.js!",
+    "tests/**/*.ts"
+  ],
   "paths": {
     "/components/*": ["src/components/*"],
     "/dev/*": ["src/dev/*"],
     "/js/*": ["src/js/*"]
   },
   "ignoreExportsUsedInFile": true,
-  "ignoreDependencies": ["@biomejs/biome", "cloudflare", "@fontsource/caveat"],
-  "ignoreBinaries": ["jq", "mise", "mutool"]
+  "ignoreDependencies": ["@biomejs/biome", "@fontsource/caveat"],
+  "ignoreBinaries": ["jq", "mutool"]
 }

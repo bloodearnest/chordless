@@ -57,7 +57,7 @@ test('a Worker-only deploy reuses the same stamped client and complete inventory
     [...objects.keys()].sort(),
     ['assets/lazy.js', 'bundle.json', 'index.html', 'service-worker.js'].map(name => prefix + name)
   )
-  const manifest = JSON.parse(new TextDecoder().decode(objects.get(prefix + 'bundle.json')))
+  const manifest = JSON.parse(new TextDecoder().decode(objects.get(`${prefix}bundle.json`)))
   assert.deepEqual(manifest.client, client)
   assert.deepEqual(
     manifest.files.map(file => file.path),
@@ -74,26 +74,26 @@ test('a failed read back leaves no completion record and a retry can finish', as
   const bundle = clientBundle(dir)
   await assert.rejects(
     stageBundle(bundle, async (key, init) => {
-      assert.ok(!objects.has(prefix + 'bundle.json'))
+      assert.ok(!objects.has(`${prefix}bundle.json`))
       if (init.method === 'GET' && key.endsWith('lazy.js'))
         return new Response(null, { status: 503 })
       return send(key, init)
     }),
     /GET .*lazy.js: 503/
   )
-  assert.ok(!objects.has(prefix + 'bundle.json'))
+  assert.ok(!objects.has(`${prefix}bundle.json`))
   await stageBundle(bundle, send)
-  assert.equal([...objects.keys()].at(-1), prefix + 'bundle.json')
+  assert.equal([...objects.keys()].at(-1), `${prefix}bundle.json`)
 })
 
 test('a conflicting object is never overwritten or accepted', async t => {
   const { dir } = fixture(t)
   const { objects, send } = bucket()
   const wrong = Uint8Array.of(1)
-  objects.set(prefix + 'index.html', wrong)
+  objects.set(`${prefix}index.html`, wrong)
   await assert.rejects(stageBundle(clientBundle(dir), send), /Different bytes in R2/)
-  assert.equal(objects.get(prefix + 'index.html'), wrong)
-  assert.ok(!objects.has(prefix + 'bundle.json'))
+  assert.equal(objects.get(`${prefix}index.html`), wrong)
+  assert.ok(!objects.has(`${prefix}bundle.json`))
 })
 
 test('a bundle requires a matching shell, service worker and no unexpected hidden files', t => {

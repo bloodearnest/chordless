@@ -6,6 +6,7 @@
  *
  * Only Fluent is in the literal: it must have no backtick and no `${` in it (the editor says so).
  */
+// biome-ignore lint/complexity/noUselessStringRaw: a message can come to have a backslash (Fluent's own escapes), which must reach Fluent as it is
 export default String.raw`
 ## Actions: the buttons on a message
 

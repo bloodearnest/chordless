@@ -151,8 +151,8 @@ app's own modules, imported directly: there's no build step to test around.
   (and only that: a wait before something that must happen is a `waitUntil`); `nextTimestamp()`,
   so what is saved next has a later time; `settle()`, to let what is queued run; and `wait(ms)` for
   a fake's own delay. When the point is that something happens once, wait for it, then give a
-  second one `nothingFor` to come. Don't poll with a function that uses up what it reads (a link
-  taken with `takeLink`), and don't let a loop run out quietly: `waitUntil` fails at its timeout.
+  second one `nothingFor` to come. Don't poll with a function that uses up what it reads (songs
+  taken with `takeIncoming`), and don't let a loop run out quietly: `waitUntil` fails at its timeout.
 - `suppressConsoleLogs()` (`test-helpers.ts`) hides the app's logging, printing it
   only for tests that fail.
 
@@ -360,8 +360,8 @@ the generators could not reach.
   `tests/overlay-server-fake.ts`, which `tests/overlay-server-contract.node.test.ts` checks against the Worker's handler. It found
   four faults, all fixed (docs/SYNC_ARCHITECTURE.md); the last, a deleted item coming back from another device, needed a small
   world of deletions to be found within the default runs.
-- The encodings (`base64url`, `invite-code`, `check-import`, `zip` and `mxl`, each `tests/<name>.node.test.ts`) are checked
-  against an encoder that is not theirs where there is one (Node's base64url, zlib's CRC-32, the app's other zip reader),
+- The encodings (`base64url`, `invite-code`, `check-import` and `zip`, each `tests/<name>.node.test.ts`) are checked
+  against an encoder that is not theirs where there is one (Node's base64url, zlib's CRC-32 and inflate),
   and given what a person types or an email could hold: what is read is within its limits and reads the same again.
 - `tests/chart-diff.node.test.ts` checks the detector (docs/DERIVED_CHARTS.md) on generated charts: a chart has no
   differences and no variations from itself, in any key once the shift is given; its sections shuffled, sung twice or broken

@@ -1,14 +1,13 @@
 /**
  * Zip files (src/js/utils/zip.ts). The properties: the CRC-32 is zlib's; any files written are read back as they were,
- * in order; and the other zip reader in the app (the `.mxl` one, src/js/mxl.ts, written apart from this) reads what
- * this one writes. Seeded, so every run is the same. To look further:
+ * in order; and what is written reads as a zip to code that is not ours (Node's zlib, at the places the format says).
+ * Seeded, so every run is the same. To look further:
  *   CHORDLESS_FUZZ_RUNS=2000 CHORDLESS_FUZZ_SEED=$RANDOM just test-node tests/zip.node.test.ts
  */
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import zlib from 'node:zlib'
 import fc from 'fast-check'
-import { readMxl } from '../src/js/mxl.ts'
 import { crc32, readZip, writeZip } from '../src/js/utils/zip.ts'
 
 const params = {
@@ -69,24 +68,27 @@ describe('zip files', () => {
     )
   })
 
-  it('writes what the .mxl reader reads', async () => {
+  it('writes files that zlib inflates, with the sizes and CRC-32 it finds', async () => {
     await fc.assert(
-      fc.asyncProperty(
-        fc.array(file, { maxLength: 4 }),
-        fc.string({ unit: 'grapheme', maxLength: 500 }),
-        fc.boolean(),
-        async (others, score, compress) => {
-          const container = `<container><rootfiles><rootfile full-path="scores/the score.xml"/></rootfiles></container>`
-          const files = [
-            ...others.filter(each => !/\.(xml|musicxml)$/i.test(each.name)),
-            { name: 'META-INF/container.xml', data: container, compress },
-            { name: 'scores/the score.xml', data: score, compress },
-          ]
-          const bytes = new Uint8Array(await (await writeZip(files)).arrayBuffer())
-          // (the .mxl reader drops a byte order mark, as a score's text has none)
-          assert.equal(await readMxl(bytes), score.replace(/^\uFEFF/, ''))
+      fc.asyncProperty(fc.array(file, { maxLength: 4 }), async files => {
+        const bytes = Buffer.from(await (await writeZip(files)).arrayBuffer())
+        let at = 0
+        for (const { name, data } of files) {
+          assert.equal(bytes.readUInt32LE(at), 0x04034b50)
+          const [method, crc] = [bytes.readUInt16LE(at + 8), bytes.readUInt32LE(at + 14)]
+          const [packed, size] = [bytes.readUInt32LE(at + 18), bytes.readUInt32LE(at + 22)]
+          const start = at + 30 + bytes.readUInt16LE(at + 26) + bytes.readUInt16LE(at + 28)
+          assert.equal(
+            text(bytes.subarray(at + 30, at + 30 + bytes.readUInt16LE(at + 26))),
+            text(bytesOf(name))
+          )
+          const body = bytes.subarray(start, start + packed)
+          const plain = method === 8 ? zlib.inflateRawSync(body) : body
+          assert.deepEqual(new Uint8Array(plain), bytesOf(data))
+          assert.deepEqual([size, crc], [plain.length, zlib.crc32(plain)])
+          at = start + packed
         }
-      ),
+      }),
       params
     )
   })

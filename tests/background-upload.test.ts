@@ -162,7 +162,7 @@ describe('background setlist delivery', () => {
         ],
       })
     for (const id of ['b', 'a']) {
-      await db.saveSong(makeSong({ uuid: 'uuid-' + id, id, chordproFileId: id, version: 1 }))
+      await db.saveSong(makeSong({ uuid: `uuid-${id}`, id, chordproFileId: id, version: 1 }))
       await refreshUpcoming(handle, personal, read, today)
       expect((await db.getSetlist('live'))?.version).to.equal(1)
       await db.saveChordPro({ id, content: 'chart', contentHash: 'hash', lastModified: 1 })
@@ -352,7 +352,7 @@ describe('background setlist delivery', () => {
     await wake()
     await put('spaces', 'spaces', 'own', space)
     await wake()
-    expect((await indexedDB.databases()).some(item => item.name === prefix + 'personal')).to.equal(
+    expect((await indexedDB.databases()).some(item => item.name === `${prefix}personal`)).to.equal(
       false
     )
     // A library saved by another version must be left untouched.
@@ -362,8 +362,8 @@ describe('background setlist delivery', () => {
     expect(old.version).to.equal(1)
     expect(old.objectStoreNames.contains('old')).to.equal(true)
     old.close()
-    await deleteDatabase(prefix + 'personal')
-    const { db, store } = await library(prefix + 'personal')
+    await deleteDatabase(`${prefix}personal`)
+    const { db, store } = await library(`${prefix}personal`)
     await wake()
     await store.apply(data, 'tag')
     await deliverSetlists(

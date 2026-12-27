@@ -1,5 +1,4 @@
 import { expect } from '@open-wc/testing'
-import { takeLink } from '../src/js/incoming-link.ts'
 import { IncomingSongsEvent, offerIncoming, takeIncoming } from '../src/js/incoming-songs.ts'
 import { handleLaunch, listenForLaunches } from '../src/js/launch.ts'
 import { SHARED_CACHE_NAME, storeShared, takeShared } from '../src/js/shared-incoming.ts'
@@ -109,41 +108,6 @@ describe('launching the installed app', () => {
       received = { url, options }
     })
     expect(received).to.deep.equal({ url: path, options: { fresh: true } })
-  })
-
-  it('keeps the space and the code in an invite to a team space, which a route would drop', async () => {
-    const wentTo: string[] = []
-    await handleLaunch({ targetURL: `${location.origin}/join#space-aaaa1111.code` }, async url => {
-      wentTo.push(url)
-    })
-    expect(wentTo).to.deep.equal(['/join'])
-    expect(takeLink('/join')).to.equal('#space-aaaa1111.code')
-  })
-
-  it('keeps the key in a share link, which a route would drop, for the song it opens at too', async () => {
-    const wentTo: string[] = []
-    const link = (path: string) =>
-      handleLaunch({ targetURL: `${location.origin}${path}#key` }, async url => {
-        wentTo.push(url)
-      })
-    await link('/s/file-1')
-    expect(takeLink('/s/file-1')).to.equal('#key')
-    await link('/s/file-1/song/3')
-    expect(takeLink('/s/file-1/song/3')).to.equal('#key')
-    expect(wentTo).to.deep.equal(['/s/file-1', '/s/file-1/song/3'])
-  })
-
-  it('keeps a fragment for the page it came for only: another page does not take it', async () => {
-    await handleLaunch({ targetURL: `${location.origin}/s/file-1#key` }, async () => {})
-    expect(takeLink('/join')).to.equal(null)
-    expect(takeLink('/import-setlist')).to.equal(null)
-    expect(takeLink('/s/file-2')).to.equal(null)
-    expect(takeLink('/s/file-1')).to.equal('#key')
-  })
-
-  it('keeps no fragment for a link that has none', async () => {
-    await handleLaunch({ targetURL: `${location.origin}/account` }, async () => {})
-    expect(takeLink('/account')).to.equal(null)
   })
 })
 

@@ -256,7 +256,7 @@ describe('sharing a PDF', () => {
       ['share', realShare],
       ['canShare', realCanShare],
     ] as const) {
-      // biome-ignore lint/performance/noDelete: the property was put on the navigator itself; the browser's own is behind it
+      // (the property was put on the navigator itself; the browser's own is behind it)
       delete (navigator as unknown as Record<string, unknown>)[name]
       if (descriptor) Object.defineProperty(Navigator.prototype, name, descriptor)
     }

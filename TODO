@@ -83,6 +83,12 @@ ui (Lit components: CLAUDE.md, "UI is Lit components"; each hand-built place is 
   shadow root for its song-section elements to set and read their state. Make it one <song-content>
   component (chart, key, sheet, section states and edit mode in; section changes out as events), used
   by both pages: the first step of moving the setlist page
+- decided 2026-12-27: a song is viewed the same way in the library and in a setlist, and edit mode differs a little between them.
+  In the library it is for a leader looking through songs to choose for a setlist, so what is changed there (the key, how sections are
+  shown) is only tried, and never saved: as a capo there already is (docs/PERSONAL_LAYER.md). Today leaving edit mode saves the key to
+  the library's song, which a worship leader's device then sends to the whole church, and the sections to the person's choices for the song,
+  which every setlist starts from (`sectionDefaults`, song-user-prefs.ts; nothing else writes them). Goes with <song-content> above.
+  To settle first: what becomes of the section choices already saved, and whether a key tried goes with the song into a setlist
 - the grit rule cannot see a component's parts being changed from outside (querySelector then hidden,
   textContent, classList): consider a second rule for that once the setlist page is moved
 - the installed Android app has a navy strip behind the system's bar at the bottom: Chrome paints it in the

@@ -293,7 +293,7 @@ test('a library keeps its pad sets: members add, an admin replaces, nobody else 
     400
   )
   assert.equal((await send('reader', 'POST', `${church}/publish`, publish)).status, 409)
-  const path = `${church}/files/${encodeURIComponent(set + ':A')}`
+  const path = `${church}/files/${encodeURIComponent(`${set}:A`)}`
   assert.deepEqual(new Uint8Array(await (await send('admin', 'GET', path)).arrayBuffer()), mp3)
   const published = await send('admin', 'POST', `${church}/publish`, publish)
   assert.deepEqual(await published.json(), { ref: set })

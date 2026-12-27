@@ -30,8 +30,8 @@ The Share dialog gives the setlist's own address, `/setlist/<id>`, which opens f
   device, the Worker is asked (`GET /api/setlists/<id>/access`) and the space is synced.
 - **Anyone else** with the token reads it. The older form, `/s/sh_…`, still works.
 - **On iOS** a link opens in Safari, not the app on the Home Screen. **Open setlist link** in the app's menu takes a pasted one.
-- The token is after the `#` so that it is not in the address the browser asks for. The installed app on Android is given links by the system, which would lose it: `launch.ts` hands it on
-  (`incoming-link.ts`).
+- The token is after the `#` so that it is not in the address the browser asks for. The installed app on Android is given links by the system, which would lose it: `launch.ts` opens
+  the setlist with it.
 
 ## On the server
 

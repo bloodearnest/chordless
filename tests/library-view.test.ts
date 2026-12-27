@@ -757,6 +757,30 @@ describe('the library view, with a song open', function () {
       ).to.equal('No Key Song')
     })
 
+    it('leaves the key picker alone when the page is left while the song is drawn in a new key', async () => {
+      await open()
+      const selector = control<KeySelector>('library-key-selector')
+      const failed: unknown[] = []
+      const { getScore } = db.constructor.prototype
+      const onFailure = (event: PromiseRejectionEvent) => failed.push(event.reason)
+      window.addEventListener('unhandledrejection', onFailure)
+      try {
+        // (left once it is drawn and its lead sheet is looked for, which is before the picker is told)
+        db.constructor.prototype.getScore = function (this: ChordlessDB, uuid: string) {
+          view.remove()
+          return getScore.call(this, uuid)
+        }
+        selector.dispatchEvent(new KeyChangeEvent('A'))
+        await until(() => !view.isConnected, 'the page to be left')
+        await nothingFor()
+      } finally {
+        db.constructor.prototype.getScore = getScore
+        window.removeEventListener('unhandledrejection', onFailure)
+      }
+      expect(failed).to.deep.equal([])
+      expect(selector.value).to.equal('G')
+    })
+
     it('has nothing to save when edit mode is left with no song open', async () => {
       view = document.createElement('library-view')
       view.route = { name: 'songs' }

@@ -224,7 +224,8 @@ export async function importIntoLibrary(
     if (added.length > 0)
       await (await import('./team-memberships.ts'))
         .checkTeamMemberships({ force: true })
-        .catch(() => {})
+        // (what was imported is saved whether or not the other teams can be asked for now)
+        .catch(() => undefined)
     const fallback = plan.team?.id ?? ids.values().next().value
     const db = await openLibrary(library)
     try {

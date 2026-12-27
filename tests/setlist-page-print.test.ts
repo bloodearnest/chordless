@@ -319,7 +319,7 @@ describe('the setlist page: printing', () => {
       window.fetch = realFetch
       uninstallWorker()
       for (const name of ['userAgent', 'standalone', 'canShare', 'share']) {
-        // biome-ignore lint/performance/noDelete: the property was put on the navigator itself; the browser's own is behind it
+        // (the property was put on the navigator itself; the browser's own is behind it)
         delete (navigator as unknown as Record<string, unknown>)[name]
       }
     })

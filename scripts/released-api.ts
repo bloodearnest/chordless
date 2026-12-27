@@ -104,8 +104,8 @@ if (process.argv[1] === import.meta.filename) {
   const checked = new Set<string>()
   for (const { version, apiMajor } of targets) {
     // A retry may first succeed at a different commit from the reservation.
-    const ref = 'refs/tags/published/' + version
-    const snapshot = execFileSync('git', ['rev-parse', '--verify', ref + ':docs/openapi.json'], {
+    const ref = `refs/tags/published/${version}`
+    const snapshot = execFileSync('git', ['rev-parse', '--verify', `${ref}:docs/openapi.json`], {
       encoding: 'utf8',
     }).trim()
     console.error(`Protecting client ${version} (API v${apiMajor})`)
