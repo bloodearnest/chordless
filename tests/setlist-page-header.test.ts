@@ -136,6 +136,15 @@ describe('the setlist page: header, menu and keys', () => {
         expect((await stored()).modifiedDate).to.equal(before)
       })
 
+      it('is nothing while there is no setlist to have one', async () => {
+        await rig.open(3, { note: 'Bring a coat' })
+        const open = rig.page.currentSetlist
+        rig.page.currentSetlist = undefined
+        expect(rig.page.setlistNote).to.equal('')
+        rig.page.currentSetlist = open
+        expect(rig.page.setlistNote).to.equal('Bring a coat')
+      })
+
       it('is not to be written by someone who can only read', async () => {
         await setSpaceReadOnly(rig.db.spaceId, true)
         await rig.open()
