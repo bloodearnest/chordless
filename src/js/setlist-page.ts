@@ -34,6 +34,7 @@ import {
   SetlistSharePrintEvent,
 } from '../components/setlist-share.ts'
 import { type SongBar, SongBarStructureEvent, SongBarVersionEvent } from '../components/song-bar.ts'
+import type { SongContent } from '../components/song-content.ts'
 import type { SongDisplay } from '../components/song-display.ts'
 import { type SongInfoDialog, SongRangeChangedEvent } from '../components/song-info-dialog.ts'
 import {
@@ -88,7 +89,7 @@ import {
 } from './preferences.ts'
 import { buildUrl, type Route } from './router.ts'
 import type { Score } from './score.ts'
-import { attachCues, keepSheet, scoreWithKey, shownSheet, showScore } from './score-shown.ts'
+import { scoreWithKey } from './score-shown.ts'
 import { AddSongModal } from './setlist/add-song-modal.ts'
 import { AnnotationsController } from './setlist/annotations-controller.ts'
 import { enterEditMode, isEditMode, leaveEditMode } from './setlist/edit-mode-ui.ts'
@@ -211,6 +212,8 @@ export class SetlistPage {
   _starting = true
   /** The songs shown as their melody sheet and not their lyrics, by place in the setlist: each song's own */
   _melodyOn = new Set<number>()
+  /** The lead sheet of each song that has been looked for, and the key it is written in: null for a song with none */
+  #scores = new WeakMap<RuntimeSong, { melody: Score; key: string } | null>()
   /** When the page was made, to say how long the setlist took to show */
   _createdAt = performance.now()
   _abort: AbortController
@@ -418,7 +421,7 @@ export class SetlistPage {
     window.addEventListener(SectionDefaultsEvent.type, this._onSectionDefaultsChanged, { signal })
     window.addEventListener('storage', this._onCapoPreferenceChange, { signal })
     window.addEventListener(CapoPreferenceEvent.type, this._onCapoPreferenceChange, { signal })
-    window.addEventListener(StructureViewerEvent.type, () => this.#showStructures(), {
+    window.addEventListener(StructureViewerEvent.type, () => this.#refreshSongs(), {
       signal,
     })
     window.addEventListener(TuningPreferenceEvent.type, () => this._applyTuning(), { signal })
@@ -788,21 +791,54 @@ export class SetlistPage {
     this.navigateTo(-1, { replace: true })
   }
 
-  /** A song's chart, as the page has capo, tuning, pitch and annotations now */
-  _makeSongDisplay(song: RuntimeSong, index: number): SongDisplay {
-    const display = document.createElement('song-display')
-    display.parsed = song.parsed
-    display.order = sungOrderOf(song)
-    display.sectionStates = this.sections.statesOf(index)
-    display.editMode = isEditMode()
-    display.annotations = this.annotations.chartAnnotations(index)
-    this.#showStructure(index)
+  /** A song that is drawn, in its place in the row; null for one that is not (docs/LAZY_SONGS.md) */
+  _songContent(index: number): SongContent | null {
+    return this.root.querySelector<SongContent>(`#song-${index} song-content`)
+  }
+
+  /** Give a song everything it is shown with, as the page has it now: what has not changed draws nothing again */
+  #give(content: SongContent, song: RuntimeSong, index: number): void {
+    content.songIndex = index
+    content.parsed = song.parsed
+    content.order = sungOrderOf(song)
+    content.states = this.sections.statesOf(index)
+    content.editMode = isEditMode()
+    content.annotatable = true
+    content.annotations = this.annotations.chartAnnotations(index)
+    content.capo = this._capoEnabled ? song.currentCapo || 0 : 0
+    content.tuning = this._tuningForDisplay()
+    content.pitch = this._pitchForDisplay(song)
+    this.#giveSheet(content, song, index)
     this.#showDeleted(song, index)
-    display.songIndex = song.songIndex
-    display.capo = this._capoEnabled ? song.currentCapo || 0 : 0
-    display.tuning = this._tuningForDisplay()
-    display.pitch = this._pitchForDisplay(song)
-    return display
+  }
+
+  /** Its lead sheet, whether it is shown as it, and the order beside it, which is another then */
+  #giveSheet(content: SongContent, song: RuntimeSong, index: number): void {
+    const score = this.#scores.get(song) ?? null
+    const asSheet = this._melodyOn.has(index)
+    content.score = score
+    content.asSheet = asSheet
+    // (a horn player reads the notes at their pitch too: docs/PERSONAL_LAYER.md)
+    content.sheetKey = score
+      ? transposeKeyName(song.currentKey ?? score.key, this._pitchUpFor(song))
+      : ''
+    // (over a lead sheet there is nothing in it to go to)
+    const entries = this.structureOf(song, asSheet)
+    content.entries = asSheet ? entries.map(entry => ({ ...entry, index: null })) : entries
+  }
+
+  /** Have a song shown as everything is for it now, if it is drawn: resolves once it is */
+  async refreshSong(index: number): Promise<void> {
+    const song = this.songs[index]
+    const content = this._songContent(index)
+    if (!song || !content) return
+    this.#give(content, song, index)
+    await content.updateComplete
+  }
+
+  /** The same, of every song that is drawn */
+  #refreshSongs(): void {
+    for (const index of this.songs.keys()) void this.refreshSong(index)
   }
 
   /**
@@ -813,24 +849,6 @@ export class SetlistPage {
     if (!getStructureViewer()) return []
     const structure = song._setlistEntry.structure ?? (asSheet ? null : libraryStructure(song.form))
     return viewerEntries(structure, song.form, song.parsed.sections)
-  }
-
-  /** That order, in the corner of the song's place in the row, or nothing there. Over a lead sheet there is nothing in it to go to */
-  #showStructure(index: number): void {
-    const song = this.songs[index]
-    const section = this.root.querySelector<HTMLElement>(`#song-${index}`)
-    if (!song || !section) return
-    const asSheet = this._melodyOn.has(index)
-    const entries = this.structureOf(song, asSheet)
-    const shown = section.querySelector('structure-viewer')
-    if (!entries.length) {
-      shown?.remove()
-      return
-    }
-    const viewer = shown ?? document.createElement('structure-viewer')
-    viewer.songIndex = index
-    viewer.entries = asSheet ? entries.map(entry => ({ ...entry, index: null })) : entries
-    if (!shown) section.prepend(viewer)
   }
 
   /** Over a song that was deleted from the library: what can be played instead, for whoever may change it */
@@ -851,11 +869,6 @@ export class SetlistPage {
     if (!shown) section.prepend(note)
   }
 
-  /** The structure viewer was turned on or off: nothing else of the page changes */
-  #showStructures(): void {
-    for (const index of this.songs.keys()) if (this._songDrawn(index)) this.#showStructure(index)
-  }
-
   #goToSection({ songIndex, sectionIndex }: StructureJumpEvent): void {
     const song = this.root.querySelector<HTMLElement>(`#song-${songIndex}`)
     if (song) goToSection(song, sectionIndex)
@@ -863,7 +876,7 @@ export class SetlistPage {
 
   /** Whether a song has its chart in the page yet (docs/LAZY_SONGS.md) */
   _songDrawn(index: number): boolean {
-    return this.root.querySelector(`#song-${index} song-display`) !== null
+    return this._songContent(index) !== null
   }
 
   /**
@@ -875,11 +888,12 @@ export class SetlistPage {
   async _drawSong(index: number): Promise<void> {
     const song = this.songs[index]
     const section = this.root.querySelector<HTMLElement>(`#song-${index}`)
-    const content = section?.querySelector<HTMLElement>('.song-content')
-    if (!song?.parsed || !section || !content || this._songDrawn(index)) return
+    const place = section?.querySelector<HTMLElement>('.song-place')
+    if (!song?.parsed || !section || !place || this._songDrawn(index)) return
     console.timeStamp(`draw ${index + 1}`)
-    const display = this._makeSongDisplay(song, index)
-    content.appendChild(display)
+    const content = document.createElement('song-content')
+    this.#give(content, song, index)
+    place.appendChild(content)
     if (song.missing) {
       // biome-ignore lint/plugin: built by hand, not yet a Lit component (TODO, "ui")
       const note = document.createElement('p')
@@ -890,10 +904,9 @@ export class SetlistPage {
       link.target = '_blank'
       link.rel = 'noopener'
       link.textContent = t('space-data-get-song')
-      content.append(note, link)
+      place.append(note, link)
     }
-    // Wait for Lit to render the shadow DOM contents
-    await display.updateComplete
+    await content.updateComplete
     if (this._disposed) return
     const top = this._scrollsWhenDrawn.get(section.id)
     if (top !== undefined) {
@@ -906,7 +919,7 @@ export class SetlistPage {
 
   /** How many songs are drawn now */
   _drawnCount(): number {
-    return this.root.querySelectorAll('song-display').length
+    return this.root.querySelectorAll('song-content').length
   }
 
   /**
@@ -916,13 +929,13 @@ export class SetlistPage {
    */
   _undrawSong(index: number): void {
     const section = this.root.querySelector<HTMLElement>(`#song-${index}`)
-    const content = section?.querySelector<HTMLElement>('.song-content')
-    if (!section || !content || !this._songDrawn(index)) return
+    const place = section?.querySelector<HTMLElement>('.song-place')
+    if (!section || !place || !this._songDrawn(index)) return
     if (section.scrollTop > 0 && !getScrollToTopOnSwipe()) {
       this._scrollsWhenDrawn.set(section.id, section.scrollTop)
     }
     console.timeStamp(`drop ${index + 1}`)
-    content.replaceChildren()
+    place.replaceChildren()
   }
 
   /**
@@ -1029,14 +1042,14 @@ export class SetlistPage {
     overview.className = 'section'
 
     // biome-ignore lint/plugin: built by hand, not yet a Lit component (TODO, "ui")
-    const songContentWrapper = document.createElement('div')
-    songContentWrapper.className = 'song-content'
+    const place = document.createElement('div')
+    place.className = 'song-place'
 
-    songContentWrapper.appendChild(this.overview.create(songs))
+    place.appendChild(this.overview.create(songs))
     this._showSetlistTuning()
     this._showSetlistPitch()
     this.header.refreshSubheader()
-    overview.appendChild(songContentWrapper)
+    overview.appendChild(place)
     fragment.appendChild(overview)
 
     // A place in the row for every song, with the chart of those near the one in view
@@ -1048,9 +1061,9 @@ export class SetlistPage {
       // (its chart is put in when it is near the one in view: _drawAround)
       if (song.parsed) {
         // biome-ignore lint/plugin: built by hand, not yet a Lit component (TODO, "ui")
-        const songContent = document.createElement('div')
-        songContent.className = 'song-content'
-        songElement.appendChild(songContent)
+        const place = document.createElement('div')
+        place.className = 'song-place'
+        songElement.appendChild(place)
       }
       fragment.appendChild(songElement)
     })
@@ -1113,7 +1126,6 @@ export class SetlistPage {
 
       // Update all sections to reflect non-edit mode
       this.sections.applyAll()
-      this.annotations.refreshAll()
 
       // Keep where the annotations shared with everyone are, if the chart has changed under them
       await this.annotations.healShared()
@@ -1752,9 +1764,7 @@ export class SetlistPage {
   /** Show the tuning: on the overview and in its bar, in each song's chords, and in the song's header */
   _applyTuning() {
     this._showSetlistTuning()
-    for (const display of this.root.querySelectorAll<SongDisplay>('song-display')) {
-      display.tuning = this._tuningForDisplay()
-    }
+    this.#refreshSongs()
     this.header.showTuning()
   }
 
@@ -1805,13 +1815,9 @@ export class SetlistPage {
   /** Show the instrument pitch: in the overview's row, in each song's chords, and in the song's header */
   _applyPitch() {
     this._showSetlistPitch()
-    for (const display of this.root.querySelectorAll<SongDisplay>('song-display')) {
-      display.pitch = this._pitchForDisplay(this.songs[display.songIndex])
-    }
+    // (a song shown as its lead sheet is engraved again at the new pitch; one that is not drawn is when it is)
+    this.#refreshSongs()
     this.header.showPitch()
-    // (a song shown as its lead sheet is engraved again at the new pitch)
-    // (one that is not drawn is engraved when it is: not now, which would draw it)
-    for (const index of this._melodyOn) if (this._songDrawn(index)) void this.applyMelodyMode(index)
   }
 
   /** Tell the overview (which says a pitch that is not the usual) and its bar (where it is changed) the setlist's instrument pitch */
@@ -1904,7 +1910,6 @@ export class SetlistPage {
           })
           // Update all sections based on edit mode
           this.sections.applyAll()
-          this.annotations.refreshAll()
         } else {
           // (each edit saved itself as it was made: this stamps the setlist as modified)
           leaveEditMode(this.root, appHeader, async () => {
@@ -1913,7 +1918,6 @@ export class SetlistPage {
           })
           // Refresh song sections immediately so their controls begin fading out in sync
           this.sections.applyAll()
-          this.annotations.refreshAll()
         }
       },
       { signal }
@@ -2066,7 +2070,7 @@ export class SetlistPage {
       capoValue: normalized,
     })
     this.header.showCapo(normalized, song.currentKey)
-    this._updateSongDisplayCapo(index, normalized)
+    void this.refreshSong(index)
   }
 
   async handleKeyChange(newKey: string) {
@@ -2210,23 +2214,14 @@ export class SetlistPage {
       const updatedSections = Array.from(
         this.root.querySelectorAll<HTMLElement>('.section[id^="song-"]')
       )
-      const displays: SongDisplay[] = []
       updatedSections.forEach((section, index) => {
         section.id = `song-${index}`
-
-        // The song display and its sections look songs up by their index
-        for (const display of section.querySelectorAll<SongDisplay>('song-display')) {
-          display.songIndex = index
-          displays.push(display)
-        }
       })
       this.songs.forEach((song, index) => {
         song.songIndex = index
       })
-      await Promise.all(displays.map(display => display.updateComplete))
-
-      // Re-apply section states with new indices
-      this.sections.applyAll()
+      // (each song knows its place, which what is pressed in it is said with)
+      await this.sections.applyAll()
       // (the places have changed: where songs were scrolled to is by place)
       this._scrollsWhenDrawn.clear()
       // (the songs near the one in view are others now)
@@ -2248,27 +2243,11 @@ export class SetlistPage {
     })
     this.overview.refreshSongs()
 
-    // Update DOM (a song not drawn yet is drawn with the new text when it is: nothing to draw again)
-    const drawn = this._songDrawn(songIndex)
-    const songSection = this.root.querySelector<HTMLElement>(`#song-${songIndex}`)
-    if (songSection && drawn) {
-      const songContent = songSection.querySelector<HTMLElement>('.song-content')
-      if (songContent) {
-        // (a song shown as its lead sheet keeps it through being drawn again, in place of the lyrics:
-        // the sheet is made again for the new key when it is ready)
-        const sheet = this._melodyOn.has(songIndex) ? shownSheet(songContent) : null
-        songContent.textContent = ''
-        const songDisplay = this._makeSongDisplay(song, songIndex)
-        songContent.appendChild(songDisplay)
-        if (sheet) keepSheet(songContent, songDisplay, sheet)
-
-        // Wait for Lit to render the shadow DOM contents
-        await songDisplay.updateComplete
-      }
+    // (a song not drawn yet is drawn with the new text when it is: nothing to draw again)
+    if (this._songDrawn(songIndex)) {
+      await this.refreshSong(songIndex)
+      await this.applyMelodyMode(songIndex)
     }
-
-    // The melody sheet, if the song is shown as one, is made again with the lyrics
-    if (drawn) await this.applyMelodyMode(songIndex)
 
     // Update header
     if (this.currentSongIndex === songIndex) {
@@ -2322,42 +2301,30 @@ export class SetlistPage {
     if (!fromRoute || shown !== on) this.navigateTo(index, { replace: true })
   }
 
-  /** Make the song's section show what its mode says: the lyrics, or the melody sheet in the song's key */
+  /**
+   * Look for a song's lead sheet, and have the song shown as what its mode says: that, or its lyrics. It is looked for each time the song is
+   * come to, as one may have been added; what is the same draws nothing again
+   */
   async applyMelodyMode(index: number): Promise<void> {
     const song = this.songs[index]
     // (drawing it does this too)
     if (song?.parsed && !this._songDrawn(index)) return this._drawSong(index)
-    const content = this.root.querySelector<HTMLElement>(`#song-${index} .song-content`)
-    if (!song || !content) return
-    const melody = await this.melodyOf(song)
-    attachCues(content, melody)
+    if (!song) return
+    const score = await this.melodyOf(song)
+    this.#scores.set(song, score)
+    // (it may have been moved while this was read, or taken out)
+    const place = this.songs.indexOf(song)
     // (a song with no melody stays in its lyrics)
-    if (!melody) this._setMelodyOn(index, false)
-    const found = this._melodyOn.has(index) ? melody : null
-    // (a horn player reads the notes at their pitch too: docs/PERSONAL_LAYER.md)
-    await showScore(
-      content,
-      found && {
-        ...found,
-        songKey: transposeKeyName(song.currentKey ?? found.key, this._pitchUpFor(song)),
-      }
-    )
-    this.#showStructure(index)
+    if (!score) this._setMelodyOn(place, false)
+    const content = this._songContent(place)
+    if (!content) return
+    this.#giveSheet(content, song, place)
+    await content.updateComplete
   }
 
   /** How far up the instrument pitch moves the notes of a song's lead sheet: the song's, the setlist's or the device's, none with the controls off */
   _pitchUpFor(song: RuntimeSong): number {
     return this._pitchEnabled ? pitchSemitones(this.pitchOf(song).shown) : 0
-  }
-
-  _updateSongDisplayCapo(songIndex: number, capoValue: unknown) {
-    if (songIndex < 0) return
-    const normalized = this._capoEnabled ? normalizeCapo(capoValue) : 0
-    const songSection = this.root.querySelector<HTMLElement>(`#song-${songIndex}`)
-    const songDisplay = songSection?.querySelector('song-display')
-    if (songDisplay) {
-      songDisplay.capo = normalized
-    }
   }
 
   /** A write to this page's setlist that it did not make (a sync's, or another tab's) is followed (see applyChangedSetlist) */
@@ -2751,13 +2718,7 @@ export class SetlistPage {
     if (!saved || !sameSong(saved, song._setlistEntry)) return
     song._setlistEntry = saved
     this.overview.refreshSongs()
-    this.#showStructure(index)
-    const section = this.root.querySelector<HTMLElement>(`#song-${index}`)
-    const display = section?.querySelector('song-display')
-    if (section && display) {
-      display.order = sungOrderOf(song)
-      await this.sections.show(index)
-    }
+    await this.refreshSong(index)
     // (after its sections: the bar says whether they are all lyrics, or chords)
     if (this.currentSongIndex === index) this.header.showBar(song)
   }
@@ -3009,15 +2970,6 @@ export class SetlistPage {
   _applyCapoPreferenceToDisplays() {
     this.header.showCapoPreference()
 
-    const songDisplays = this.root.querySelectorAll<SongDisplay>('song-display')
-    songDisplays.forEach(display => {
-      const song = this.songs[display.songIndex]
-      if (this._capoEnabled && song) {
-        display.capo = song.currentCapo || 0
-      } else {
-        display.capo = 0
-      }
-    })
     this._applyTuning()
   }
 }

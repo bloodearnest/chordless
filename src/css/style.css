@@ -630,7 +630,7 @@ body.edit-mode .edit-mode-control.fade-in {
   display: none; /* Chrome, Safari, Opera */
 }
 
-.section .song-content {
+.section .song-place {
   flex-shrink: 0;
 }
 

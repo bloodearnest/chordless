@@ -193,10 +193,10 @@ describe('the setlist page draws the songs near the one in view', () => {
     await waitUntil(() => drawn().length === 2)
     must(rig.page.songs[3]).missing = true
     await rig.page._drawSong(3)
-    expect(must(rig.$('#song-3 .song-content')).querySelector('a')?.getAttribute('href')).to.be.a(
+    expect(must(rig.$('#song-3 .song-place')).querySelector('a')?.getAttribute('href')).to.be.a(
       'string'
     )
-    expect(must(rig.$('#song-3 .song-content')).querySelector('p')).to.not.equal(null)
+    expect(must(rig.$('#song-3 .song-place')).querySelector('p')).to.not.equal(null)
   })
 
   it('draws a song as its lead sheet when it is shown as one, and lets a song with none go back to its lyrics', async () => {

@@ -25,7 +25,7 @@ A song in the library is there to be looked at, mostly by a leader choosing song
 
 - **It is shown as a setlist's song is.** It starts as the person has every song (lyrics only, say: `startsAs`), and follows that when they change it; edit mode's bar has the
   whole song's choice of lyrics, chords, both or lead sheet; and the order it is sung in is beside it, the library's (`libraryStructure`). It is one component,
-  `<song-content>`, which is given all of that and says what is pressed in it (the setlist page is to use it too: TODO, "ui").
+  `<song-content>`, which is given all of that and says what is pressed in it (the setlist page uses it too, and keeps what the library only tries).
 - **What is changed on the open song is only tried**: its key, and how its sections are shown. It lasts for as long as the song is open, in edit mode or
   not, and none of it is saved. (Before, leaving edit mode saved the key to the library's song, for the whole church, and the sections as the
   person's own for the song, which every setlist started from. Sections saved then are ignored, and dropped from the device and the account at the next save or

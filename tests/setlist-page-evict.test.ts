@@ -44,7 +44,7 @@ describe('the setlist page keeps only the songs near the one in view', () => {
       expect(drawn()).to.deep.equal([0, 1])
       // (a place in the row each, with nothing in it: the row is as it was)
       expect(rig.$$('.section[id^="song-"]')).to.have.length(4)
-      expect(must(rig.$('#song-3 .song-content')).children).to.have.length(0)
+      expect(must(rig.$('#song-3 .song-place')).children).to.have.length(0)
     })
 
     it('keeps where a song was scrolled to, and puts it back when the song is drawn again', async () => {

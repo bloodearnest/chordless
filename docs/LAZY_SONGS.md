@@ -9,7 +9,7 @@ place in the row, and only the songs near the one in view have their chart in it
 ## What it does
 
 - **A place for every song.** `renderFullSetlist` makes a `div.section#song-N` for every song, with an
-  empty `.song-content` in it. The row, the snap points, the section observer, the addresses and the
+  empty `.song-place` in it. The row, the snap points, the section observer, the addresses and the
   overview are the same whatever is drawn.
 - **The window.** The song in view, and some either side (`js/setlist/song-window.ts`:
   `songsToDraw(current, count, radius)`, nearest first; the overview is before the first song, so it draws
@@ -25,12 +25,11 @@ place in the row, and only the songs near the one in view have their chart in it
   - moving a song in the setlist, which makes other songs the near ones.
   The ones that are not the song in view are drawn one a frame, nearest first, so that no frame draws
   more than a song; a new call drops what the last left to do, as the person has gone elsewhere.
-- **One way to draw a song.** `_drawSong(index)` makes the `song-display` as the page has capo, tuning,
-  pitch and annotations now (`_makeSongDisplay`, which editing a song also uses), waits for it to
-  render (its sections as `sections.statesOf` has them, given to it as it is made), puts back how far the song was
-  scrolled if the page was restored with that (`_scrollsWhenDrawn`), and, if the song is shown as its
-  lead sheet, draws that. The loops that give every `song-display` a new capo, tuning or pitch only
-  touch the ones that are drawn; a song drawn later gets the current value from the same function.
+- **One way to draw a song.** `_drawSong(index)` puts a `<song-content>` in the song's place and gives it everything it is shown with, as
+  the page has it now: its chart, sections, capo, tuning, pitch, annotations, lead sheet and the order beside it. It then puts back how far
+  the song was scrolled if the page was restored with that (`_scrollsWhenDrawn`), and looks for its lead sheet. `refreshSong(index)` gives a
+  drawn song the same again after any change to one of them (an edit, a key, edit mode, a preference), and does nothing for one that is not
+  drawn, which gets what is current when it is. What has not changed draws nothing again, so coming to a song costs nothing but the look for its lead sheet.
 - **An edit to a song that is not drawn** (a key change, a text edit) changes the data and does not
   draw it: it is drawn with the new text when it is near.
 - **`content-visibility: auto`** is also on the songs' places in the row, where the browser has it

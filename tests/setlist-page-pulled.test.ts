@@ -3,6 +3,7 @@
  * version, on the song being viewed, and says what changed (docs/SYNC_ARCHITECTURE.md).
  */
 import { expect } from '@open-wc/testing'
+import type { SongDisplay } from '../src/components/song-display.ts'
 import { announceDataChange, type DataChange, DataChangeEvent } from '../src/js/data-changes.ts'
 import { loadSetlistLocalState } from '../src/js/setlist/local-state.ts'
 import { makeEntry } from './builders.ts'
@@ -75,16 +76,17 @@ describe('the setlist page: a sync saves its setlist', () => {
 
   it('redraws just the transposed chart, keeping the other chart and the current position', async () => {
     const setlist = await rig.open(2, {}, { songIndex: 1 })
-    const first = must(rig.$('#song-0 song-display'))
-    const second = must(rig.$('#song-1 song-display'))
+    const chart = (index: number) => must(rig.$<SongDisplay>(`#song-${index} song-display`)).parsed
+    const [first, second] = [chart(0), chart(1)]
     const latest = must(await rig.db.getSetlist(setlist.id))
     latest.songs[1].key = 'A'
     await rig.db.saveSetlist(latest)
 
     await pulled([setlist.id], { origin: 'local', remote: true })
 
-    expect(rig.$('#song-0 song-display')).to.equal(first)
-    expect(rig.$('#song-1 song-display')).not.to.equal(second)
+    expect(chart(0) === first).to.equal(true)
+    expect(chart(1) === second).to.equal(false)
+    expect(chart(1)?.metadata.key).to.equal('A')
     expect(rig.page.currentSongIndex).to.equal(1)
     expect(movedTo).to.equal(undefined)
     expect(rig.page.songs[1].currentKey).to.equal('A')

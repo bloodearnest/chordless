@@ -245,7 +245,7 @@ describe('the setlist page: header, menu and keys', () => {
       const section = must($<HTMLElement>('#song-0'))
       section.style.overflow = 'auto'
       section.style.height = '20px'
-      must(section.querySelector<HTMLElement>('.song-content')).style.height = '2000px'
+      must(section.querySelector<HTMLElement>('.song-place')).style.height = '2000px'
       section.scrollTop = 50
       expect(rig.page.captureViewState()?.scrolls?.['song-0']).to.equal(section.scrollTop)
       localStorage.setItem('scroll_to_top_on_swipe', 'false')
@@ -266,7 +266,7 @@ describe('the setlist page: header, menu and keys', () => {
         const first = must($<HTMLElement>('#song-0'))
         first.style.overflow = 'auto'
         first.style.height = '20px'
-        must(first.querySelector<HTMLElement>('.song-content')).style.height = '2000px'
+        must(first.querySelector<HTMLElement>('.song-place')).style.height = '2000px'
         rig.page.showSong(0, true)
         first.scrollTop = 50
         return first
