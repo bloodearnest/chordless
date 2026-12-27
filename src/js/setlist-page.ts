@@ -37,7 +37,6 @@ import {
   type SongSettingsPopover,
 } from '../components/song-settings-popover.ts'
 import type { SongStructureDialog } from '../components/song-structure-dialog.ts'
-import type { SongVersionDialog } from '../components/song-version-dialog.ts'
 import { StructureJumpEvent } from '../components/structure-viewer.ts'
 import { findSetlistSpace, openDefaultSpace } from './all-spaces.ts'
 import { withAnnotations } from './annotations/store.ts'
@@ -75,6 +74,7 @@ import { scoreWithKey } from './score-shown.ts'
 import { AccessController } from './setlist/access-controller.ts'
 import { AddSongModal } from './setlist/add-song-modal.ts'
 import { AnnotationsController } from './setlist/annotations-controller.ts'
+import { onlyKeysChanged, placeOfViewed } from './setlist/changed-setlist.ts'
 import { DetailsController } from './setlist/details-controller.ts'
 import { enterEditMode, isEditMode, leaveEditMode } from './setlist/edit-mode-ui.ts'
 import { autohideHeader } from './setlist/header-autohide.ts'
@@ -115,12 +115,10 @@ import {
   songsToDraw,
   songsToDrop,
 } from './setlist/song-window.ts'
+import { VariantsController } from './setlist/variants-controller.ts'
 import { WindowTuner, windowLevel } from './setlist/window-tuner.ts'
 import { appendSong, notInChurchYet } from './setlist-entry.ts'
-import { findSongs } from './song-choice.ts'
 import { getSongUserPrefs, setSongUserPref } from './song-user-prefs.ts'
-import { getLibrarySongs } from './song-utils.ts'
-import { entryPlaying, namesOf } from './song-versions.ts'
 import { songSelectLink } from './songselect-link.ts'
 import { ensureDefaultSpace, getSpaceById } from './space.ts'
 import { hasUnsentChanges } from './space-data-runtime.ts'
@@ -200,6 +198,8 @@ export class SetlistPage {
   currentSetlistId: string | null
   currentSetlist: Setlist | undefined
   sections: SectionController
+  /** Which variant of a song the setlist plays */
+  variants: VariantsController
   /** The setlist's own details and its note, and moving or deleting it */
   details: DetailsController
   /** Who a change to the setlist is for, and asking */
@@ -297,6 +297,7 @@ export class SetlistPage {
     this.sections = new SectionController(this)
     this.instrument = new InstrumentController(this)
     this.details = new DetailsController(this)
+    this.variants = new VariantsController(this)
     this.annotations = new AnnotationsController(this)
     this.header = new SetlistHeader(this)
     this.sectionObserver = null
@@ -577,9 +578,13 @@ export class SetlistPage {
 
   /**
    * Show the setlist as it is in the database. `songIndex` is the song to show (-1: the overview);
-   * `keepSongId` is one to stay on instead, wherever it now is in the setlist, else the overview.
+   * `stayOn` says where the one to stay on instead now is in the setlist (`#whereViewed`), -1 for the overview.
    */
-  async renderSetlist(setlistId: string, songIndex = -1, keepSongId?: string) {
+  async renderSetlist(
+    setlistId: string,
+    songIndex = -1,
+    stayOn?: (entries: SetlistEntry[]) => number
+  ) {
     try {
       // Load setlist from IndexedDB
       const setlist = await this._database().getSetlist(setlistId, { refreshMetadata: true })
@@ -654,9 +659,7 @@ export class SetlistPage {
       this.sections.states = {}
       this.loadState()
 
-      if (keepSongId) {
-        songIndex = songs.findIndex(song => song._setlistEntry.songId === keepSongId)
-      }
+      if (stayOn) songIndex = stayOn(songs.map(song => song._setlistEntry))
       // Which view to start in comes from the route, as it is now; a song that isn't there means the overview
       if (this._starting) songIndex = this._initialSongIndex
       const shouldShowSongDirectly = songIndex >= 0 && songIndex < songs.length
@@ -1194,12 +1197,12 @@ export class SetlistPage {
     row?.addEventListener(StructureJumpEvent.type, event => this.#goToSection(event), { signal })
     row?.addEventListener(
       ReplaceDeletedSongEvent.type,
-      ({ songIndex, uuid }) => void this.replaceDeletedSong(songIndex, uuid),
+      ({ songIndex, uuid }) => void this.variants.replaceDeleted(songIndex, uuid),
       { signal }
     )
     row?.addEventListener(
       ChooseReplacementEvent.type,
-      ({ songIndex, songId }) => void this.chooseSongVersion(songIndex, songId),
+      ({ songIndex, songId }) => void this.variants.choose(songIndex, songId),
       { signal }
     )
 
@@ -1599,7 +1602,7 @@ export class SetlistPage {
       )
       bar?.addEventListener(
         SongBarVersionEvent.type,
-        () => void this.chooseSongVersion(this.currentSongIndex),
+        () => void this.variants.choose(this.currentSongIndex),
         { signal }
       )
 
@@ -1975,15 +1978,19 @@ export class SetlistPage {
 
   /** Draw the setlist again with the state that was taken for it, staying on the song being viewed */
   async showTakenState(id: string) {
-    const viewing = this.songs[this.currentSongIndex]?._setlistEntry.songId
-    await this.renderSetlist(id, -1, viewing)
+    const place = this.#whereViewed()
+    await this.renderSetlist(id, -1, place)
     /* v8 ignore next -- the view can be left while it is drawn: the guard every draw here has */
     if (this._disposed) return
     // (none, from the overview: it stays there)
-    this.navigateTo(
-      this.songs.findIndex(song => song._setlistEntry.songId === viewing),
-      { replace: true }
-    )
+    this.navigateTo(place(this.songs.map(song => song._setlistEntry)), { replace: true })
+  }
+
+  /** Where the song that is viewed now is among the songs of the setlist once it has changed */
+  #whereViewed(): (entries: SetlistEntry[]) => number {
+    const before = this.songs.map(song => song._setlistEntry)
+    const index = this.currentSongIndex
+    return entries => placeOfViewed(before, index, entries)
   }
 
   /**
@@ -1999,8 +2006,7 @@ export class SetlistPage {
     if (this._disposed || !latest) return
     // (who leads it may have changed)
     await this.access.settle(latest)
-    const previousHash = setlistContentHash(before)
-    if (setlistContentHash(latest) === previousHash) {
+    if (setlistContentHash(latest) === setlistContentHash(before)) {
       // Nothing to show: only what sync keeps of the setlist changed
       this.#takeStored(latest)
       return
@@ -2010,34 +2016,21 @@ export class SetlistPage {
     this.saveState()
 
     const titles = new Map(this.songs.map(song => [song._setlistEntry.songId, song.title]))
-    // Only reuse the charts when restoring the previous keys accounts for the entire
-    // change. Local additions are absent from the sync hash, so reload those as usual.
-    const keys = latest.songs.flatMap((entry, i) => (entry.key !== before.songs[i]?.key ? [i] : []))
+    // (with only keys changed, the charts there are are drawn in them)
+    const keys = onlyKeysChanged(before, latest)
     if (
-      keys.length &&
-      latest.songs.length === this.songs.length &&
-      !before.songs.some(entry => entry.local) &&
-      !latest.songs.some(entry => entry.local) &&
-      keys.every(i => latest.songs[i].key && this.songs[i].originalKey && !this.songs[i].missing) &&
-      setlistContentHash({
-        ...latest,
-        songs: latest.songs.map((entry, i) => ({ ...entry, key: before.songs[i]?.key })),
-      }) === previousHash
+      keys?.every(i => latest.songs[i]?.key && this.songs[i]?.originalKey && !this.songs[i].missing)
     ) {
       this.#takeStored(latest)
       await Promise.all(keys.map(i => this.reRenderSong(i)))
       if (this._disposed) return
       if (keys.includes(this.currentSongIndex)) this._tellMediaPlayer()
     } else {
-      const viewing = this.songs[this.currentSongIndex]?._setlistEntry.songId
-      await this.renderSetlist(id, -1, viewing)
+      const place = this.#whereViewed()
+      await this.renderSetlist(id, -1, place)
       if (this._disposed) return
       for (const song of this.songs) titles.set(song._setlistEntry.songId, song.title)
-      // The song being viewed is where it now is in the setlist, or it is the overview
-      const index = viewing
-        ? this.songs.findIndex(song => song._setlistEntry.songId === viewing)
-        : -1
-      this.navigateTo(index, { replace: true })
+      this.navigateTo(place(this.songs.map(song => song._setlistEntry)), { replace: true })
     }
 
     const changes = describeSetlistChange(
@@ -2218,7 +2211,7 @@ export class SetlistPage {
     const song = this.songs[index]
     if (!song) return
     // (the setlist is not drawn again, so edit mode, and the song in view, stay: only the song's sections move)
-    await this.#changeEntry(
+    await this.changeEntry(
       index,
       entry => {
         if (chosen) entry.structure = chosen
@@ -2235,119 +2228,8 @@ export class SetlistPage {
     if (this.currentSongIndex === index) this.header.showBar(song)
   }
 
-  /**
-   * Choose which version of a song the setlist plays (docs/SONG_VERSIONS.md): for whoever may change the song. The song is drawn again
-   * where it is, so edit mode, and the song in view, stay; and it can be undone. `songId` is the song to choose from, where the setlist's own
-   * was deleted and came again as another
-   */
-  async chooseSongVersion(index: number, songId = this.songs[index]?.songId) {
-    const song = this.songs[index]
-    const dialog = this.root.querySelector<SongVersionDialog>('#song-version-dialog')
-    if (!song || !dialog || !this.access.mayChangeSong(song)) return
-    const db = this._database()
-    // (an older entry names the song alone: the version shown for it is the one it plays)
-    const playing = song._canonicalSong.uuid
-    try {
-      const versions = await getLibrarySongs(db, {
-        withLastUsage: true,
-        allVariants: true,
-        songId,
-      })
-      const [choice] = findSongs(versions)
-      if (!choice) return
-      const chosen = await dialog.choose(choice, db, { playing })
-      if (!chosen || chosen.uuid === playing) return
-      await this.#playInstead(song, chosen.uuid)
-    } catch (error) {
-      this.#versionFailed(error, () => this.chooseSongVersion(this.songs.indexOf(song), songId))
-    }
-  }
-
-  /** Play what the library has in place of a song that was deleted from it (docs/SONG_VERSIONS.md) */
-  async replaceDeletedSong(index: number, uuid: string) {
-    const song = this.songs[index]
-    if (!song || !this.access.mayChangeSong(song)) return
-    try {
-      await this.#playInstead(song, uuid)
-    } catch (error) {
-      this.#versionFailed(error, () => this.replaceDeletedSong(this.songs.indexOf(song), uuid))
-    }
-  }
-
-  #versionFailed(error: unknown, again: () => Promise<void>): void {
-    console.error('Error changing the version of a song:', error)
-    toast(t('toast-setlist-version-failed'), {
-      kind: 'error',
-      details: errorMessage(error),
-      action: { label: t('action-try-again'), run: () => void again() },
-    })
-  }
-
-  /** Have the setlist play another version in place of a song's, once it is agreed whom the change is for, with a way to undo it */
-  async #playInstead(song: RuntimeSong, uuid: string): Promise<void> {
-    const { _setlistEntry: entry } = song
-    const db = this._database()
-    const playing = song._canonicalSong.uuid
-    const [was, now] = await Promise.all([db.getSong(playing), db.getSong(uuid)])
-    if (!now) return
-    const names = await namesOf(db, await db.getSongVariants(now.id, { includeDeleted: true }))
-    const version = names(now).said
-    // (a version made here has not entered the shared church library: nobody else could open it)
-    if (!entry.local && !now.version && (await this._space()).team?.churchId) {
-      toast(t('toast-setlist-version-not-in-library', { version }))
-      return
-    }
-    if ((await this.access.agreeToChange(this.access.placeOf(entry))) < 0) return
-    const next = entryPlaying(entry, was ?? now, now)
-    const changed = await this.#playVersion(entry, stored => {
-      const { songUuid, songId, key, tempo } = next
-      Object.assign(stored, { songUuid, songId, key, tempo })
-      // (a structure is of the sections of the version it was set on)
-      delete stored.structure
-    })
-    if (!changed) return
-    // (the song's own `title` says "(Deleted)" of one that was)
-    toast(t('toast-setlist-version-changed', { title: now.title, version }), {
-      action: { label: t('action-undo'), run: () => void this.#undoVersion(entry, next) },
-    })
-  }
-
-  /** Have the setlist play the version it did; a key, tempo or structure set since is kept */
-  async #undoVersion(before: SetlistEntry, after: SetlistEntry) {
-    try {
-      await this.#playVersion(after, stored => {
-        stored.songUuid = before.songUuid
-        stored.songId = before.songId
-        if (stored.key === after.key) stored.key = before.key
-        if (stored.tempo === after.tempo) stored.tempo = before.tempo
-        if (before.structure && !stored.structure) stored.structure = before.structure
-      })
-    } catch (error) {
-      console.error('Error undoing the version of a song:', error)
-      toast(t('toast-setlist-version-failed'), { kind: 'error', details: errorMessage(error) })
-    }
-  }
-
-  /** Change which version the song of this entry is, wherever it now is in the setlist, and draw that song again; whether it was changed */
-  async #playVersion(entry: SetlistEntry, change: (entry: SetlistEntry) => void) {
-    // (as it is stored: a page left while the song was being drawn has the entry from before)
-    const { songs } = this.currentSetlist as Setlist
-    const index = songs.findIndex(stored => sameSong(stored, entry))
-    const song = this.songs[index]
-    if (!song) return false
-    // (what is kept on this device is read again below)
-    if (!this._disposed) this.saveState()
-    await this.#changeEntry(index, change, false)
-    const saved = this.currentSetlist?.songs[index]
-    // (a page that was left has only to save it; and one drawn again meanwhile has it already)
-    if (this._disposed || this.songs[index] !== song) return true
-    if (!saved || saved.songUuid === song._setlistEntry.songUuid) return false
-    await this.#replaceSong(index, saved)
-    return true
-  }
-
   /** Draw one song again from another entry, in its place, the rest of the page as it is */
-  async #replaceSong(index: number, entry: SetlistEntry) {
+  async replaceSong(index: number, entry: SetlistEntry) {
     const before = this.songs[index]
     const [song] = await buildRuntimeSongs(
       { ...(this.currentSetlist as Setlist), songs: [entry] },
@@ -2392,14 +2274,14 @@ export class SetlistPage {
   async changeSongKeyInSetlist(shownAt: number, newKey: string) {
     const index = await this.access.agreeToChange(shownAt)
     if (index < 0) return
-    await this.#changeEntry(index, entry => {
+    await this.changeEntry(index, entry => {
       entry.key = newKey
     })
   }
 
   /** Set the annotations everyone with the setlist sees on the song at `index` (docs/ANNOTATIONS.md) */
   async setAnnotations(index: number, annotations: SharedChartAnnotation[]) {
-    await this.#changeEntry(index, entry => withAnnotations(entry, annotations), false)
+    await this.changeEntry(index, entry => withAnnotations(entry, annotations), false)
   }
 
   /** The annotations drawn have changed: the bar says whether the song has one on the whole of it */
@@ -2408,7 +2290,7 @@ export class SetlistPage {
   }
 
   /** Change the song at `index`, in the setlist as it is stored, and show it so */
-  async #changeEntry(index: number, change: (entry: SetlistEntry) => void, rerender = true) {
+  async changeEntry(index: number, change: (entry: SetlistEntry) => void, rerender = true) {
     const shown = this.currentSetlist?.songs?.[index]
     if (!shown || !this.access.mayChangeSong(this.songs[index])) return
     await this.editSetlist(stored => {
