@@ -42,7 +42,8 @@ export class AppDownloadsTest extends LitElement {
   declare pick: () => Promise<Folder>
 
   /** One look at a time: coming back can be said twice */
-  #looking = false
+  /** The look at the folder that is going on, if one is */
+  #looking: Promise<void> | null = null
 
   static override styles = [
     panelStyles,
@@ -110,10 +111,15 @@ export class AppDownloadsTest extends LitElement {
     this._report = addToReport(line)
   }
 
-  /** `asked`: by a press, when the browser may be asked for its permission again */
+  /** `asked`: by a press, when the browser may be asked for its permission again. One at a time: another is not begun while one is going on */
   async look(when: string, asked = false): Promise<void> {
     if (this.#looking) return
-    this.#looking = true
+    this.#looking = this.#look(when, asked)
+    await this.#looking
+    this.#looking = null
+  }
+
+  async #look(when: string, asked: boolean): Promise<void> {
     try {
       const kept = await getKept()
       this._folder = kept?.folder.name ?? null
@@ -130,8 +136,6 @@ export class AppDownloadsTest extends LitElement {
       this.#say(describeLook(found))
     } catch (error) {
       this.#say(`${when}: FAILED, ${errorText(error)}`)
-    } finally {
-      this.#looking = false
     }
   }
 
@@ -174,6 +178,8 @@ export class AppDownloadsTest extends LitElement {
   }
 
   async #startAgain() {
+    // (a look that ended after this would put back what it found, and the folder)
+    await this.#looking
     await forget()
     clearReport()
     this._report = ''
