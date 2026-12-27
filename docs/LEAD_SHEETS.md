@@ -195,7 +195,7 @@ their instrument pitch, a B♭ horn up a whole step and so on: `docs/PERSONAL_LA
 Most of a band plays from the chart in a set, and uses the lead sheet to check a tune or a rhythm in
 rehearsal. What they want in the chart itself is the small notes of an instrumental line (an intro, a
 turnaround). So a part of the chart can be shown as that line of music, in place of its chords: a fifth
-choice in the part's Show options (All, Lyrics, Chords, **Lead sheet**, None; the button is still labelled "Melody" in the app), `HideMode` `'melody'`.
+choice in the part's Show options (All, Lyrics, Chords, **Lead sheet**, None; each is an icon, as in the bar for the whole song; the lead sheet's is a treble clef, still named "Melody" to a screen reader and on hover), `HideMode` `'melody'`.
 
 - **Which parts have it.** Only a part of the chart with no words (an intro, an instrumental; words in brackets, such as
   "(To Br.)", are not words): a part to sing has the words as its content. `cueMeasures` (`src/js/score-section.ts`)

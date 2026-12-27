@@ -20,6 +20,12 @@ describe('song-section', () => {
     return section
   }
 
+  /** What each Show option is: its icon, and its name for a screen reader */
+  const showOptions = () =>
+    showButtons().map(button => [
+      button.querySelector('app-icon').getAttribute('name'),
+      button.getAttribute('aria-label'),
+    ])
   const showButtons = () => [...section.shadowRoot.querySelectorAll('.section-controls button')]
 
   afterEach(() => section?.remove())
@@ -142,8 +148,11 @@ describe('song-section', () => {
     await setUp({ editMode: false })
     const controls = () => getComputedStyle(section.shadowRoot.querySelector('.section-controls'))
     expect(controls().display).to.equal('none')
+    // (nor are their icons made: a component each, in every section of every song)
+    expect(section.shadowRoot.querySelectorAll('.section-controls app-icon')).to.have.length(0)
     section.editMode = true
     await section.updateComplete
+    expect(section.shadowRoot.querySelectorAll('.section-controls app-icon')).to.have.length(4)
     expect(controls().display).to.equal('flex')
     expect(controls().pointerEvents).to.equal('auto')
   })
@@ -174,18 +183,18 @@ describe('song-section', () => {
     const group = section.shadowRoot.querySelector('.section-controls')
     expect(group.getAttribute('role')).to.equal('group')
     const pressed = showButtons().map(button => [
-      button.textContent.trim(),
+      button.dataset.action,
       button.getAttribute('aria-pressed'),
     ])
     expect(pressed).to.deep.equal([
-      ['All', 'false'],
-      ['Lyrics', 'true'],
-      ['Chords', 'false'],
-      ['None', 'false'],
+      ['show-all', 'false'],
+      ['show-lyrics', 'true'],
+      ['show-chords', 'false'],
+      ['show-none', 'false'],
     ])
     for (const button of showButtons()) {
-      expect(button.hasAttribute('role'), button.textContent).to.equal(false)
-      expect(button.hasAttribute('aria-checked'), button.textContent).to.equal(false)
+      expect(button.hasAttribute('role'), button.dataset.action).to.equal(false)
+      expect(button.hasAttribute('aria-checked'), button.dataset.action).to.equal(false)
     }
   })
 
@@ -228,7 +237,11 @@ describe('song-section', () => {
   it('is accessible, in and out of edit mode', async () => {
     // Known: the heading is a <summary> containing the collapse and Show
     // buttons (nested-interactive); restructuring it is in the TODO
-    const a11y = { ignoredRules: [...A11Y.ignoredRules, 'nested-interactive'] }
+    // The chords icon is a drawing of a chord ("Cm7") made of SVG text, which axe takes for the button's
+    // words: it is hidden from screen readers, and the button's name says what it does (label-content-name-mismatch)
+    const a11y = {
+      ignoredRules: [...A11Y.ignoredRules, 'nested-interactive', 'label-content-name-mismatch'],
+    }
     await setUp({ editMode: true })
     // (the show controls fade in: their contrast is the one they end at)
     await Promise.all(section.shadowRoot.getAnimations().map(animation => animation.finished))
@@ -254,19 +267,19 @@ describe('song-section', () => {
 
     it('offers Melody only where the sheet has notes for the section', async () => {
       await setUp()
-      expect(showButtons().map(b => b.textContent.trim())).to.deep.equal([
-        'All',
-        'Lyrics',
-        'Chords',
-        'None',
+      expect(showOptions()).to.deep.equal([
+        ['lyrics-chords', 'Show All in Verse 1'],
+        ['lyrics', 'Show Lyrics in Verse 1'],
+        ['chords', 'Show Chords in Verse 1'],
+        ['hidden', 'Show None in Verse 1'],
       ])
       await withMelody()
-      expect(showButtons().map(b => b.textContent.trim())).to.deep.equal([
-        'All',
-        'Lyrics',
-        'Chords',
-        'Melody',
-        'None',
+      expect(showOptions()).to.deep.equal([
+        ['lyrics-chords', 'Show All in Verse 1'],
+        ['lyrics', 'Show Lyrics in Verse 1'],
+        ['chords', 'Show Chords in Verse 1'],
+        ['treble-clef', 'Show Melody in Verse 1'],
+        ['hidden', 'Show None in Verse 1'],
       ])
     })
 
@@ -300,13 +313,13 @@ describe('song-section', () => {
       await withMelody({ hideMode: 'melody' })
       expect(section.shadowRoot.querySelector('score-view')).to.not.equal(null)
       expect(section.shadowRoot.querySelector('.chord-line')).to.equal(null)
-      const pressed = showButtons().map(b => [b.textContent.trim(), b.getAttribute('aria-pressed')])
+      const pressed = showButtons().map(b => [b.dataset.action, b.getAttribute('aria-pressed')])
       expect(pressed).to.deep.equal([
-        ['All', 'false'],
-        ['Lyrics', 'false'],
-        ['Chords', 'false'],
-        ['Melody', 'true'],
-        ['None', 'false'],
+        ['show-all', 'false'],
+        ['show-lyrics', 'false'],
+        ['show-chords', 'false'],
+        ['show-melody', 'true'],
+        ['show-none', 'false'],
       ])
       const sheet = section.shadowRoot.querySelector('score-view')
       expect(sheet.measures).to.deep.equal([0, 1])
