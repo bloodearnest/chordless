@@ -264,6 +264,15 @@ describe('the library view, with a song open', function () {
       expect(details.open).to.equal(true)
     })
 
+    it('is opened again to what it showed before', async () => {
+      await open()
+      act(0, 'show-lyrics')
+      act(0, 'collapse')
+      act(0, 'collapse')
+      expect(section(0).isCollapsed).to.equal(false)
+      expect(section(0).hideMode).to.equal('chords')
+    })
+
     it('is collapsed, and opened again, by its toggle', async () => {
       await open()
 

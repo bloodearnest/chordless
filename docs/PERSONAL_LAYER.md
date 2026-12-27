@@ -93,6 +93,8 @@ Synced only through the person's own account (`overlay-sync.ts`), never to anyon
 - **Private annotations** ("Just me"), as now (`annotations/store.ts`). Only the people who control a
   setlist can make one "Everyone".
 - **Section display**, as now: which sections show chords or lyrics, which are hidden or collapsed, and which of those a leader's structure leaves out are shown anyway.
+  A section a person folds opens again to what it showed, and stays folded when they show the whole song another way (it then opens
+  to that). An instrumental has nothing to show as lyrics, so it folds itself for "Lyrics" and opens for the others, unless the person folded it.
 - **The device's own preferences**: pads, the click, the theme.
 
 ## What syncs between a person's devices, and what does not

@@ -230,6 +230,22 @@ describe('the setlist page: sections, key, tempo and capo', () => {
       expect(await shown(0)).to.equal(true)
     })
 
+    it('leaves folded what the person folded, whichever way is chosen, and opens it to what was chosen', async () => {
+      await openWithInstrumentals()
+      const { sections } = rig.page
+      await sections.act(0, 1, 'collapse')
+      await sections.act(0, 2, 'collapse')
+      for (const display of ['lyrics', 'chords', 'both', 'lyrics'] as const) {
+        sections.setSongDisplay(0, display)
+        for (const index of [1, 2]) expect(await shown(index)).to.equal(false)
+        // (the intro is not the person's: it folds itself for the lyrics)
+        expect(await shown(0)).to.equal(display !== 'lyrics')
+      }
+      await sections.act(0, 1, 'collapse')
+      expect(await shown(1)).to.equal(true)
+      expect(section(0, 1).hideMode).to.equal('chords')
+    })
+
     it('leaves a part with only chords that is hidden as it is', async () => {
       await openWithInstrumentals()
       await rig.page.sections.act(0, 2, 'show-none')
@@ -284,6 +300,23 @@ describe('the setlist page: sections, key, tempo and capo', () => {
       await rig.page.sections.act(0, 0, 'collapse')
       expect(section(0, 0).isCollapsed).to.equal(false)
       expect(section(0, 0).hideMode).to.equal('lyrics')
+    })
+
+    it('open a section to what it showed before it was folded', async () => {
+      await rig.open()
+      await rig.page.sections.act(0, 0, 'show-lyrics')
+      await rig.page.sections.act(0, 0, 'collapse')
+      expect(rig.page.sections.states[0][0]).to.deep.equal({
+        hideMode: 'chords',
+        isCollapsed: true,
+        isHidden: false,
+      })
+      rig.page.sections.applyAll()
+      await section(0, 0).updateComplete
+      expect(section(0, 0).getDetailsElement()?.open).to.equal(false)
+      await rig.page.sections.act(0, 0, 'collapse')
+      expect(section(0, 0).isCollapsed).to.equal(false)
+      expect(section(0, 0).hideMode).to.equal('chords')
     })
 
     it('open a collapsed section again, and collapse an open one', async () => {

@@ -51,12 +51,29 @@ type Action =
   | { do: 'move'; from: number; to: number }
   | { do: 'remove'; at: number }
   | { do: 'section'; section: number; action: string }
+  | { do: 'song-shown'; as: 'lyrics' | 'chords' | 'both' }
   | { do: 'elsewhere'; at: number; key: string; tempo: number }
 
 const at = fc.nat(4)
 const key = fc.constantFrom(...KEYS)
 const tempo = fc.constantFrom(...TEMPOS)
 const is = <T extends string>(name: T) => fc.constant(name)
+const sectionArb: fc.Arbitrary<Action> = fc.record({
+  do: is('section'),
+  section: fc.nat(1),
+  action: fc.constantFrom('show-all', 'show-lyrics', 'show-chords', 'show-none', 'collapse'),
+})
+const songShownArb: fc.Arbitrary<Action> = fc.record({
+  do: is('song-shown'),
+  as: fc.constantFrom('lyrics', 'chords', 'both'),
+})
+/** Mostly what is done to sections, with what draws the song again in between */
+const lookArb: fc.Arbitrary<Action> = fc.oneof(
+  { weight: 5, arbitrary: sectionArb },
+  { weight: 3, arbitrary: songShownArb },
+  { weight: 1, arbitrary: fc.record({ do: is('key'), key }) },
+  { weight: 1, arbitrary: fc.record({ do: is('capo'), capo: fc.nat(3) }) }
+)
 const actionArb: fc.Arbitrary<Action> = fc.oneof(
   { weight: 3, arbitrary: fc.record({ do: is('show'), at }) },
   { weight: 2, arbitrary: fc.record({ do: is('edit') }) },
@@ -68,14 +85,8 @@ const actionArb: fc.Arbitrary<Action> = fc.oneof(
   { weight: 2, arbitrary: fc.record({ do: is('annotate'), at, text: fc.constantFrom('', 'Slowly') }) }, // biome-ignore format: one line
   { weight: 2, arbitrary: fc.record({ do: is('move'), from: at, to: at }) },
   { weight: 1, arbitrary: fc.record({ do: is('remove'), at }) },
-  {
-    weight: 4,
-    arbitrary: fc.record({
-      do: is('section'),
-      section: fc.nat(1),
-      action: fc.constantFrom('show-all', 'show-lyrics', 'show-chords', 'show-none', 'collapse'),
-    }),
-  },
+  { weight: 4, arbitrary: sectionArb },
+  { weight: 2, arbitrary: songShownArb },
   { weight: 1, arbitrary: fc.record({ do: is('elsewhere'), at, key, tempo }) }
 )
 
@@ -105,10 +116,10 @@ const WITHOUT: Record<string, string> = {
   'show-lyrics': 'chords',
   'show-chords': 'lyrics',
 }
+const SONG_WITHOUT = { lyrics: 'chords', chords: 'lyrics', both: 'none' }
 /** What the action leaves: the rule as a person would say it, apart from the code's (section-rules.ts) */
 function lookAfter(look: Look, action: string): Look {
-  if (action === 'collapse')
-    return look.folded ? { ...look, folded: false, without: 'none' } : { ...look, folded: true }
+  if (action === 'collapse') return { ...look, folded: !look.folded }
   if (action === 'show-none') return { ...look, hidden: true, folded: false }
   return { hidden: false, folded: false, without: WITHOUT[action] as string }
 }
@@ -196,6 +207,13 @@ describe('the setlist page, through any edits', () => {
       await page._drawSong(shown)
       await page.sections.act(shown, action.section, action.action)
       song.sections[action.section] = lookAfter(look, action.action)
+    } else if (action.do === 'song-shown') {
+      const verse = song?.sections[0]
+      if (!verse) return
+      await page._drawSong(shown)
+      page.sections.setSongDisplay(shown, action.as)
+      // (the chorus has only words, which there is no choice to make of; and what is hidden or folded stays so)
+      if (!verse.hidden) verse.without = SONG_WITHOUT[action.as]
     } else if (action.do === 'elsewhere') {
       const index = place(action.at)
       const changed = wanted[index]
@@ -338,6 +356,16 @@ describe('the setlist page, through any edits', () => {
         fc.array(actionArb, { minLength: 1, maxLength: 8 }),
         async (count, missingAt, actions) =>
           run(await start(count, 0, Math.min(missingAt, count)), actions)
+      ),
+      params
+    )
+  })
+
+  it('has each section as it was set, whatever was folded, hidden and shown another way since', async function () {
+    this.timeout(120000)
+    await fc.assert(
+      fc.asyncProperty(fc.array(lookArb, { minLength: 4, maxLength: 14 }), async actions =>
+        run(await start(1), [{ do: 'show', at: 0 }, ...actions])
       ),
       params
     )

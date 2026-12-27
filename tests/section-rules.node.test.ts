@@ -7,7 +7,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import fc from 'fast-check'
 import type { HideMode, SectionState } from '../src/js/data-types.ts'
-import { afterAction, type SectionFacts } from '../src/js/section-rules.ts'
+import { afterAction, asSongShown, type SectionFacts } from '../src/js/section-rules.ts'
 
 const params = {
   numRuns: Number(process.env.CHORDLESS_FUZZ_RUNS ?? 1000),
@@ -71,7 +71,7 @@ test('hiding one that is not sung is no choice of the person’s: it is seen onc
   )
 })
 
-test('folding turns over whether it is open, each time, and hides nothing', () => {
+test('folding turns over whether it is open, each time, hides nothing, and forgets nothing of how it was shown', () => {
   fc.assert(
     fc.property(stateArb, factsArb, (state, facts) => {
       const once = afterAction(state, 'collapse', facts)
@@ -79,7 +79,9 @@ test('folding turns over whether it is open, each time, and hides nothing', () =
       assert.equal(isFolded(once), !isFolded(state))
       assert.equal(isFolded(twice), isFolded(state))
       for (const next of [once, twice]) assert.equal(isOut(next, facts), isOut(state, facts))
-      if (!isFolded(once)) assert.equal(once.hideMode, facts.openMode)
+      // (one that folded itself was never shown in a way to go back to)
+      if (state.hideMode !== 'collapse') assert.equal(twice.hideMode, state.hideMode)
+      else assert.equal((isFolded(once) ? twice : once).hideMode, facts.openMode)
     }),
     params
   )
@@ -93,6 +95,68 @@ test('changes nothing for an action that is not one, and never the state it was 
       for (const known of [...Object.keys(SHOWS), 'show-none', 'collapse'])
         afterAction(Object.freeze(state), known, facts)
       assert.equal(JSON.stringify(state), before)
+    }),
+    params
+  )
+})
+
+const SONG_SHOWN = { lyrics: 'chords', chords: 'lyrics', both: 'none' } as const
+const songShownArb = fc.constantFrom(...(Object.keys(SONG_SHOWN) as (keyof typeof SONG_SHOWN)[]))
+const hasArb = fc.constantFrom('lyrics' as const, 'chords' as const, 'none' as const)
+
+test('showing the whole song one way folds and opens nothing with words and chords, and is what a folded one opens to', () => {
+  fc.assert(
+    fc.property(
+      stateArb,
+      fc.array(songShownArb, { minLength: 1 }),
+      factsArb,
+      (start, ways, facts) => {
+        const state = { ...start, isHidden: false }
+        const next = ways.reduce((was, shown) => asSongShown(was, shown, 'none'), state)
+        assert.equal(isFolded(next), isFolded(state))
+        const open = isFolded(next) ? afterAction(next, 'collapse', facts) : next
+        assert.equal(isFolded(open), false)
+        assert.equal(open.hideMode, SONG_SHOWN[ways.at(-1) as keyof typeof SONG_SHOWN])
+      }
+    ),
+    params
+  )
+})
+
+test('an instrumental is folded for the lyrics and open to its chords for the others, but one a person folded stays so', () => {
+  fc.assert(
+    fc.property(
+      stateArb,
+      fc.array(songShownArb, { minLength: 1 }),
+      factsArb,
+      (start, ways, facts) => {
+        const last = ways.at(-1)
+        const after = (from: SectionState) =>
+          ways.reduce((was, shown) => asSongShown(was, shown, 'lyrics'), from)
+        const open: SectionState = {
+          ...start,
+          hideMode: 'lyrics',
+          isCollapsed: false,
+          isHidden: false,
+        }
+        assert.equal(isFolded(after(open)), last === 'lyrics')
+        if (last !== 'lyrics') assert.equal(after(open).hideMode, 'lyrics')
+        const folded = afterAction(open, 'collapse', facts)
+        assert.deepEqual(after(folded), folded)
+      }
+    ),
+    params
+  )
+})
+
+test('showing the whole song one way leaves what is hidden, and what has only words, and doing it again changes nothing', () => {
+  fc.assert(
+    fc.property(stateArb, songShownArb, hasArb, (state, shown, has) => {
+      const once = asSongShown(Object.freeze(state), shown, has)
+      if (state.isHidden || has === 'chords') assert.equal(once, state)
+      assert.equal(once.isHidden, state.isHidden)
+      assert.equal(once.showsNotSung, state.showsNotSung)
+      assert.deepEqual(asSongShown(once, shown, has), once)
     }),
     params
   )

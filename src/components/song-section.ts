@@ -19,6 +19,7 @@ import type { BarGroupData, Measure } from './bar-group.ts'
 import './bar-group.ts'
 import './bar-grid.ts'
 import type { Placement } from '../js/section-bars.ts'
+import { isFolded } from '../js/section-rules.ts'
 import { annotationStyles, renderAnnotations } from './chart-annotation.ts'
 import './chord-display.ts'
 import './icon.ts'
@@ -963,7 +964,7 @@ export class SongSection extends LitElement {
     const classes = {
       'song-section-wrapper': true,
       'section-hidden': !!this.isHidden,
-      'section-collapsed': this.hideMode === 'collapse',
+      'section-collapsed': isFolded(this),
       'chords-hidden': this.hideMode === 'chords',
       'lyrics-hidden': this.hideMode === 'lyrics',
       'melody-shown': this._showsMelody(),
@@ -1092,7 +1093,7 @@ export class SongSection extends LitElement {
   }
 
   _renderCollapseToggle() {
-    const isCollapsed = this.hideMode === 'collapse' || this.isCollapsed
+    const isCollapsed = isFolded(this)
     const ariaLabel = t(isCollapsed ? 'section-expand' : 'section-collapse')
     const classes = classMap({
       'section-collapse-toggle': true,
@@ -1311,7 +1312,7 @@ export class SongSection extends LitElement {
 
   _shouldDetailsBeOpen(): boolean {
     if (this.editMode) return true
-    return !(this.isCollapsed || this.hideMode === 'collapse')
+    return !isFolded(this)
   }
 
   getDetailsElement(): HTMLDetailsElement | null {
