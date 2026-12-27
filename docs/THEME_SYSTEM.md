@@ -62,8 +62,8 @@ between rows, not a box around each.
   no room beside them; `wide` always puts it there. `group` is for several controls under one label (the theme's buttons).
 - A setting that belongs to the one above is set in (`indent`). While that one is off it is greyed, and its control disabled.
 - A row is at least 2.75rem (44px) high, to tap.
-- Where rows would make a dialog scroll on a phone, fold the lesser ones in a `<details class="setting-fold">` (the player's
-  settings do it with the click's; the Media player page, which can scroll, shows them all).
+- Where rows would make a dialog scroll on a phone, fold the lesser ones in a `<details class="setting-fold">` (the media player's
+  settings do it with the click's and the pads'; `/media`, a page, which can scroll, shows them all).
 - A state, not a setting (This device: the version, offline, storage) is `renderStatusRow` (`status-view.ts`): a heading, its badge
   with a word and why, and what can be done about it on the right.
 

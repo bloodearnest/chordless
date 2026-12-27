@@ -220,7 +220,47 @@ test.describe('Media player settings', () => {
     await modal.getByText('Background pad audio playback').click()
     await page.keyboard.press('Escape')
     await expect(modal).not.toHaveAttribute('open', '')
-    await expect(modal.locator('media-player-settings')).toHaveCount(0)
+    await expect(modal.locator('media-player-settings')).toBeHidden()
+  })
+
+  test("the menu opens the player's settings over the setlist, which is not left, and they fit a phone", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 375, height: 667 })
+    await seedSong(page, { setlistId: 'player-menu-setlist' })
+    await page.goto('/setlist/player-menu-setlist')
+    const address = page.url()
+    await page.locator('app-header').getByRole('button', { name: 'Menu' }).click()
+    await page.locator('nav-menu').getByRole('button', { name: 'Media Player' }).click()
+
+    const modal = page.locator('nav-menu app-modal[heading="Media Player Settings"]')
+    const on = modal.getByRole('checkbox', { name: 'Enable Media Player' })
+    await expect(on).toBeVisible()
+    expect(page.url()).toBe(address)
+    const over = () =>
+      modal.locator('.modal-body').evaluate(element => ({
+        sideways: element.scrollWidth - element.clientWidth,
+        down: element.scrollHeight - element.clientHeight,
+      }))
+    await expect.poll(over).toEqual({ sideways: 0, down: 0 })
+    // The narrowest phone, with all of it unfolded and a pad set to upload: it may scroll down there, never sideways
+    await page.setViewportSize({ width: 320, height: 568 })
+    await modal.getByText('Click options').click()
+    await modal.getByText('Pad options').click()
+    await modal
+      .getByRole('combobox', { name: 'Pad Sound Set' })
+      .selectOption('Upload a new pad set…')
+    await expect(modal.locator('pad-set-upload')).toBeVisible()
+    expect((await over()).sideways).toBe(0)
+
+    // Off and on again, with the setlist still there under it
+    await on.click()
+    await expect(page.locator('media-player')).toBeHidden()
+    await on.click()
+    await expect(page.locator('media-player')).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(modal).not.toHaveAttribute('open', '')
+    expect(page.url()).toBe(address)
   })
 
   test("the player's settings fit a phone, with the click's and the pads' folded away", async ({

@@ -18,7 +18,7 @@ export class PadSetUploadedEvent extends Event {
 
 /**
  * Uploading a pad set: a name, and a zip of the pads (all 12 keys). It is the form under the pad
- * select on the media player page, opened by the select's "Upload a new pad set…". The set is kept
+ * select in the media player's settings, opened by the select's "Upload a new pad set…". The set is kept
  * on this device and uploaded to Chordless when the person is signed in.
  *
  * With more than one space on the device, "Save to" chooses where: a pad set is kept in a space's

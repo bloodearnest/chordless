@@ -326,7 +326,7 @@ help-song-about-this-song-key-capo-and-tempo-text = What you are playing at the 
 help-song-about-this-song-information-label = Information
 help-song-about-this-song-information-text = More about the song, such as who wrote it.
 help-song-about-this-song-player-label = Player
-help-song-about-this-song-player-text = Play a pad or a click track in the song’s key, to help the band start together. Stop it, or expand it for its settings. It can be turned off on the [Media Player](/media) page.
+help-song-about-this-song-player-text = Play a pad or a click track in the song’s key, to help the band start together. Stop it, or expand it for its settings. It can be turned off in its [settings](/media).
 help-song-edit-mode-heading = Edit mode
 help-song-edit-mode-intro = Changes to the song are kept behind edit mode, so they cannot happen by accident while you are playing. Turn it on, and the page gets controls for each section of the song, a bar of buttons under the header, and settings for the song. They are described next. Turn it off again to play.
 help-song-edit-mode-edit-label = Edit
@@ -1130,7 +1130,7 @@ mps-player = Enable Media Player
 mps-player-text = Master control for all media player features
 mps-metronome = Enable Metronome
 mps-metronome-text = Click track with tempo and time signature
-# The lines that unfold the settings under the metronome and the pads, in the player's own settings on a short screen
+# The lines that unfold the settings under the metronome and the pads, in a dialog on a short screen
 mps-click-more = Click options
 mps-pads-more = Pad options
 mps-stereo = Stereo Split (L/R)
@@ -1146,9 +1146,7 @@ mps-pad-max = Maximum pad volume
 mps-pad-max-text = How loud the pads are with their knob all the way up
 mps-padset = Pad Sound Set
 mps-padset-text = Select which pad audio library to use
-mps-padset-none-upload = Chordless has no pads of its own: choose "Upload a new pad set…" to add a set you own
-# <media> is a link to the Media Player page.
-mps-padset-none = Chordless has no pads of its own: upload a set you own on the <media>Media Player page</media>
+mps-padset-none = Chordless has no pads of its own: choose "Upload a new pad set…" to add a set you own
 mps-padset-choose = Choose a pad set
 mps-padset-none-yet = No pad sets yet
 mps-padset-upload = Upload a new pad set…
