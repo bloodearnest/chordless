@@ -5,6 +5,7 @@
  */
 
 import type {
+  Badge,
   ParsedChart,
   Setlist,
   SetlistEntry,
@@ -14,9 +15,11 @@ import type {
 import type { ChordlessDB } from '../db.ts'
 import type { PitchId } from '../instrument-pitch.ts'
 import { getNashvilleMinor } from '../preferences.ts'
+import { isSongSelects } from '../song-source.ts'
 import { songOfEntry } from '../song-utils.ts'
 import { t } from '../text.ts'
 import { type NashvilleMinor, transposeSong } from '../transpose.ts'
+import { badgeOf } from '../version-views.ts'
 
 /**
  * A song of a setlist as the page works with it (see buildRuntimeSongs).
@@ -52,6 +55,9 @@ export interface RuntimeSong {
   songId: string
   /** Which version of the song this is: the stored song's label */
   variantLabel: string | null
+  /** Where that version is from: its source, and whether it is SongSelect's or made from what is */
+  importSource: string
+  badge: Badge | null
   sourceText: string
   /** Kept to make the song's model */
   _setlistEntry: SetlistEntry
@@ -85,6 +91,15 @@ export function parseTempoMetadata(raw: TempoInput): {
     bpm: Number.isFinite(bpm) ? bpm : null,
     tempoNote,
   }
+}
+
+/** Where a song's version is from. One made from another is followed to that, among the song's versions: they are only read for it */
+async function badgeOfSong(song: SongWithContent, db: ChordlessDB): Promise<Badge | null> {
+  const all =
+    song.variantOf && !isSongSelects(song)
+      ? await db.getSongVariants(song.id, { includeDeleted: true })
+      : []
+  return badgeOf(song, false, all)
 }
 
 /**
@@ -207,6 +222,8 @@ export async function buildRuntimeSongs(
       currentPitch: null, // and so is the song's own pitch
       songId: songEntry.songId,
       variantLabel: canonicalSong.variantLabel ?? null,
+      importSource: canonicalSong.importSource,
+      badge: await badgeOfSong(canonicalSong, db),
       sourceText: sourceText,
       // Store references needed for model creation
       _setlistEntry: songEntry,

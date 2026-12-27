@@ -136,6 +136,14 @@ describe('findSongs', () => {
     assert.equal(findSongs([gone, { ...acoustic, missing: true }])[0]?.uuid, 'a')
   })
 
+  it('says where the version it shows is from', () => {
+    const badge = (...versions: SongWithContent[]) => findSongs(versions)[0]?.badge
+    assert.equal(badge(alpha, acoustic), 'songselect')
+    const mine = { ...acoustic, isDefault: true, importSource: 'editor' }
+    assert.equal(badge({ ...alpha, isDefault: false }, mine), 'based-on')
+    assert.equal(badge({ ...alpha, importSource: 'file' }), null)
+  })
+
   it('was last played when any of its versions was', () => {
     const played = (date: string) => ({ date, leader: 'Jo', key: 'G' })
     const [song] = findSongs([

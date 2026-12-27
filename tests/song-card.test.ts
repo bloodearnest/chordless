@@ -116,6 +116,19 @@ describe('song-card', () => {
       expect(await label({ ...sheet, versions: versions(1) })).to.equal(undefined)
     })
 
+    it('says where a song is from, and its kind, but not of one that is not on the device', async () => {
+      const tags = async (over: Partial<SongCardSong>, variant = 'library') =>
+        text(await show({ song: song(over), variant }), '.tags')
+      const sheet = { importSource: 'songselect-lead-sheet', badge: 'songselect' as const }
+      for (const variant of ['library', 'setlist'])
+        expect(await tags(sheet, variant)).to.equal('SongSelect® Lead sheet')
+      expect(await tags({ importSource: 'file', badge: 'based-on' })).to.equal(
+        'Based on SongSelect® ChordPro'
+      )
+      expect(await tags({ importSource: 'file', badge: null })).to.equal('ChordPro')
+      expect(await tags({ ...sheet, missing: true })).to.equal(undefined)
+    })
+
     it('marks a search in the name of a version', async () => {
       const searched = await show({ song: song({ variantLabel: 'Acoustic' }), search: 'acoustic' })
       expect(searched.shadowRoot?.querySelector('.variant-label mark')?.textContent).to.equal(

@@ -6,7 +6,7 @@
 import type { SongRecord, SongWithContent } from './data-types.ts'
 import { LEAD_SHEET_SOURCE, SONGSELECT, songSource } from './song-source.ts'
 import { filterSongs, normalizeTerm } from './utils/song-filter.ts'
-import { differs } from './version-views.ts'
+import { badgeOf, differs } from './version-views.ts'
 
 type Version = Pick<
   SongRecord,
@@ -52,6 +52,7 @@ function entryOf(versions: SongWithContent[]): SongWithContent {
   return {
     ...shown,
     lastUsageInfo: played,
+    badge: badgeOf(shown, false, versions),
     versions: { listed, behind, found: [] },
   }
 }
