@@ -280,8 +280,7 @@ export type AnnotationAnchor =
 
 /** Typed text, or (not built yet) a drawing, which is private to one musician and never synced or shared */
 export type AnnotationBody =
-  | { kind: 'text'; text: string }
-  | { kind: 'ink'; strokes: number[][]; w: number; h: number }
+  { kind: 'text'; text: string } | { kind: 'ink'; strokes: number[][]; w: number; h: number }
 
 export interface ChartAnnotation {
   id: string

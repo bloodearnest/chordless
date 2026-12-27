@@ -15,8 +15,7 @@ export interface RenderRequest {
   options: RenderOptions
 }
 export type RenderReply =
-  | { id: number; result: RenderedScore | null }
-  | { id: number; error: string }
+  { id: number; result: RenderedScore | null } | { id: number; error: string }
 
 // (the worker's global, typed as far as it is used: this project's tsconfig has no worker library)
 const scope = self as unknown as {

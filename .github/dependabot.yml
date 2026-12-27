@@ -26,10 +26,13 @@ updates:
     #   Node 22 and our browser floor (Safari 17.4, Chrome 120) do not have.
     # - verovio is pinned to the version SongSelect prints with (docs/LEAD_SHEETS.md); 6.4.0 changes the
     #   PDF the melody is read back from ("tie joins no heads").
+    # - @cloudflare/vite-plugin 2 reads cloudflare.config.ts, and no wrangler.toml: a migration of its own (TODO, "ci/cd").
     ignore:
       - dependency-name: unpdf
         update-types: ["version-update:semver-major"]
       - dependency-name: verovio
+      - dependency-name: "@cloudflare/vite-plugin"
+        update-types: ["version-update:semver-major"]
     groups:
       security:
         applies-to: security-updates

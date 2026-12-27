@@ -16,12 +16,7 @@ export class StorageError extends Error {
 }
 
 export type StorageOp =
-  | 'listPadSets'
-  | 'ensurePadSet'
-  | 'listPadFiles'
-  | 'addPadFile'
-  | 'trashPadFiles'
-  | 'readPadFile'
+  'listPadSets' | 'ensurePadSet' | 'listPadFiles' | 'addPadFile' | 'trashPadFiles' | 'readPadFile'
 
 interface Failure {
   op: StorageOp
