@@ -416,7 +416,7 @@ describe('teams on another device', () => {
       const { added } = await check([team('writer')])
       expect(added).to.have.length(1)
     } finally {
-      // biome-ignore lint/performance/noDelete: the property was put on the navigator itself; the browser's own is behind it
+      // (the property was put on the navigator itself; the browser's own is behind it)
       delete (navigator as { locks?: unknown }).locks
     }
   })

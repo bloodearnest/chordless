@@ -60,6 +60,9 @@ export interface WorkerConfig {
  */
 const NETWORK_ONLY = ['/api/', '/oauth/', '/session/']
 
+/** A copy that could not be kept (the storage is full, or a browser without static routes) costs speed, and never the answer it is a copy of */
+const notKept = () => undefined
+
 export function startServiceWorker(
   scope: WorkerScope,
   caches: CacheStorage,
@@ -88,7 +91,7 @@ export function startServiceWorker(
       condition: { urlPattern: { pathname: `${prefix}*` } },
       source: 'network' as const,
     }))
-    event.waitUntil(Promise.resolve(event.addRoutes?.(routes)).catch(() => {}))
+    event.waitUntil(Promise.resolve(event.addRoutes?.(routes)).catch(notKept))
     event.waitUntil(
       caches.open(CACHE_NAME).then(async cache => {
         // Not cache.addAll, which keeps any 200: the host answers a file it has not got (yet, while a
@@ -306,7 +309,7 @@ export function startServiceWorker(
           const response = await doFetch(event.request)
           if (isTheFile(response, url.pathname)) {
             const copy = response.clone()
-            event.waitUntil(cache.put(deferredKey(url.pathname), copy).catch(() => {}))
+            event.waitUntil(cache.put(deferredKey(url.pathname), copy).catch(notKept))
           }
           return response
         })
@@ -340,7 +343,7 @@ export function startServiceWorker(
                 caches
                   .open(CACHE_NAME)
                   .then(cache => cache.put(event.request, clone))
-                  .catch(() => {})
+                  .catch(notKept)
               )
             }
             return response
@@ -390,7 +393,7 @@ export function startServiceWorker(
                 caches
                   .open(RUNTIME_CACHE_NAME)
                   .then(cache => cache.put(new Request(url.origin + url.pathname), clone))
-                  .catch(() => {})
+                  .catch(notKept)
               )
             }
             return response
@@ -445,7 +448,7 @@ export function startServiceWorker(
             caches
               .open(CACHE_NAME)
               .then(cache => cache.put(htmlFile, copy))
-              .catch(() => {})
+              .catch(notKept)
           )
         }
       }

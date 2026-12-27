@@ -13,10 +13,8 @@ test.describe('Printing a setlist', () => {
     await page.goto('/setlist/seeded-setlist')
     // (the browser's print window cannot be driven: it is asked for, and the paper is looked at in print)
     await page.evaluate(() => {
-      // biome-ignore lint/suspicious/noExplicitAny: a flag for the test to read
       ;(window as any).printAsked = 0
       window.print = () => {
-        // biome-ignore lint/suspicious/noExplicitAny: a flag for the test to read
         ;(window as any).printAsked++
       }
     })

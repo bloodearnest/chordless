@@ -52,7 +52,7 @@ export async function trackSync<T>(
   spaceId: string | null,
   run: (report: (progress: SyncProgress) => void) => Promise<T>
 ): Promise<T> {
-  if (!spaceId) return run(() => {})
+  if (!spaceId) return run(() => undefined)
   const entry = running.get(spaceId) ?? { count: 0, progress: null }
   entry.count++
   running.set(spaceId, entry)

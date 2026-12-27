@@ -35,7 +35,7 @@ export interface SongBucket {
     key: string,
     value: string | ArrayBuffer | Blob,
     options?: { httpMetadata?: { contentType?: string }; customMetadata?: Record<string, string> }
-  ): Promise<{ size: number } | null | void>
+  ): Promise<{ size: number } | null | undefined>
   delete(keys: string[]): Promise<void>
 }
 

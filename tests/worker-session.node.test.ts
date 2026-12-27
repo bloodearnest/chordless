@@ -828,8 +828,8 @@ describe('signing in with an emailed code', () => {
     assert.equal(everyone.sent.length, 0)
     const keys: string[] = []
     const both = world({
-      EMAIL_LOGIN: { limit: async ({ key }) => (keys.push(key), { success: true }) },
-      EMAIL_LOGIN_OVERALL: { limit: async ({ key }) => (keys.push(key), { success: true }) },
+      EMAIL_LOGIN: { limit: async ({ key }) => ({ success: keys.push(key) > 0 }) },
+      EMAIL_LOGIN_OVERALL: { limit: async ({ key }) => ({ success: keys.push(key) > 0 }) },
     })
     assert.equal(
       (await both.start('ann@example.com', NOW, { 'CF-Connecting-IP': '9.9.9.9' })).status,

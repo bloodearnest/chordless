@@ -80,11 +80,13 @@ check-channels $beta $stable $previous *$rollback:
 check:
     node scripts/openapi.ts --check
     @echo "Running Biome check..."
-    npx @biomejs/biome check .
+    npx @biomejs/biome check --error-on-warnings --max-diagnostics=none .
     @echo "Running the TypeScript check..."
     npx tsc -b
     @echo "Running knip (unused files, exports and dependencies)..."
     npx knip --no-progress
+    @echo "Running knip on what ships and the scripts alone (a file that only tests use)..."
+    npx knip --no-progress --production --include files
     @echo "Checking wrangler.toml (a warning fails)..."
     scripts/lint-wrangler.sh
 

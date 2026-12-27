@@ -67,7 +67,7 @@ test('after one visit, every view opens with no network', async ({ page, context
           if (path === '/device') {
             await expect(page.locator('#app-version')).toContainText(client.version)
             await page.getByText('Technical details', { exact: true }).click()
-            await expect(page.getByText('Build ' + client.buildId.slice(0, 12))).toBeVisible()
+            await expect(page.getByText(`Build ${client.buildId.slice(0, 12)}`)).toBeVisible()
           }
         },
         { timeout: 10_000 }

@@ -97,8 +97,8 @@ test('a fresh deploy checkout reuses a durable release tag and stamps the same s
     assert.equal(git(remote, 'tag', '--list', 'published/*'), '')
     assert.deepEqual(run('retry', client.buildId), first)
     const notes = (version: string) =>
-      git(remote, 'tag', '--list', '--format=%(contents)', 'published/' + version)
-    assert.ok(notes(first.version).includes('Chordless ' + first.version))
+      git(remote, 'tag', '--list', '--format=%(contents)', `published/${version}`)
+    assert.ok(notes(first.version).includes(`Chordless ${first.version}`))
     assert.equal(
       notes(first.version),
       `Chordless ${first.version}\n\n## Fixed\n\n- Notes for first\n- Notes for preview\n- Notes for retry`

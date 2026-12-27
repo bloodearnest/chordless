@@ -514,7 +514,8 @@ async function syncLibrarySongsAt(
   const previous = active?.turn ?? Promise.resolve()
   const asked = performance.now()
   const turn = previous
-    .catch(() => {})
+    // (told by whoever asked for that sync: this one goes whatever became of it)
+    .catch(() => undefined)
     /* v8 ignore next 7 -- Web Locks is the browser's, for a second tab; Node has none, and the queue above is what the tests hold */
     .then(() =>
       navigator.locks

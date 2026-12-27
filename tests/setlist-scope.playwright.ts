@@ -73,7 +73,7 @@ for (const [width, height] of [
     await expect(page.locator('song-card .delete-button').first()).toBeVisible()
 
     // A key is everyone's: closing the question leaves it as it was
-    const before = await key.innerText()
+    const before = must(await key.textContent())
     await setKey()
     await expect(question.getByText('This is Ruth’s setlist')).toBeVisible()
     if (process.env.SCOPE_SHOTS)
@@ -94,7 +94,7 @@ for (const [width, height] of [
     await setKey()
     await page.getByRole('button', { name: 'Change it for everyone' }).click()
     await expect(key).not.toHaveText(before)
-    const changed = await key.innerText()
+    const changed = must(await key.textContent())
     await setKey()
     await expect(key).not.toHaveText(changed)
     await expect(question.getByText('This is Ruth’s setlist')).toBeHidden()

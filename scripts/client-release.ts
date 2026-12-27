@@ -15,7 +15,7 @@ export function allocate(
   now: Date
 ): Release {
   const reservedAt = now.toISOString()
-  const prefix = reservedAt.slice(0, 10).replaceAll('-', '.') + '.'
+  const prefix = `${reservedAt.slice(0, 10).replaceAll('-', '.')}.`
   let last = 0
   for (const release of history) {
     if (release.buildId === client.buildId) return release
@@ -43,7 +43,7 @@ function pushTag(name: string, message: string) {
     message
   )
   // A stale checkout or competing allocation fails rather than overwriting a tag.
-  git('-c', 'credential.helper=!gh auth git-credential', 'push', 'origin', 'refs/tags/' + name)
+  git('-c', 'credential.helper=!gh auth git-credential', 'push', 'origin', `refs/tags/${name}`)
 }
 
 const sections = ['New', 'Improved', 'Fixed']
@@ -154,7 +154,7 @@ export function publishedVersions(): string[] {
   if (!lines) return []
   return lines.split('\n').map(line => {
     const [type, version] = line.split(' ')
-    if (type !== 'tag' || !calver.test(version)) throw new Error('Invalid publication tag: ' + line)
+    if (type !== 'tag' || !calver.test(version)) throw new Error(`Invalid publication tag: ${line}`)
     return version
   })
 }
@@ -196,8 +196,8 @@ function stamp(dir: string, manifest: Manifest, release: Release) {
   if (!html.includes('</head>') || html.includes('name="chordless-release"'))
     throw new Error('Expected an unstamped app shell')
   const meta = `<meta name="chordless-release" content="${release.version} ${release.buildId}">`
-  writeFileSync(index, html.replace('</head>', meta + '</head>'))
-  writeFileSync(join(dir, 'version.json'), JSON.stringify({ ...manifest, client: release }) + '\n')
+  writeFileSync(index, html.replace('</head>', `${meta}</head>`))
+  writeFileSync(join(dir, 'version.json'), `${JSON.stringify({ ...manifest, client: release })}\n`)
 }
 
 if (process.argv[1] === import.meta.filename) {

@@ -561,7 +561,7 @@ export async function logout(): Promise<void> {
         signal: AbortSignal.timeout(10_000),
       }).catch(
         /* v8 ignore next -- offline: the session ends by itself, after 400 days unused */
-        () => {}
+        () => undefined
       )
     const response = await sendToServiceWorker('DELETE_BLOB')
     if (!response.success) throw new Error(response.error || 'Failed to delete the sign-in')

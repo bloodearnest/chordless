@@ -457,7 +457,7 @@ test('library song bundles are private, versioned and stored under their library
   assert.equal((await setDeleted('writer', true, revision)).status, 403)
   assert.equal((await setDeleted('admin', 'yes', revision)).status, 400)
   assert.equal((await setDeleted('admin', true, 1)).status, 409)
-  assert.equal((await setDeleted('admin', true, 1, path + '-missing')).status, 404)
+  assert.equal((await setDeleted('admin', true, 1, `${path}-missing`)).status, 404)
   const deleted = await setDeleted('admin', true, revision)
   assert.equal(deleted.status, 200)
   const archived = ((await deleted.json()) as { song: { version: number; deletedAt: string } }).song
@@ -478,7 +478,7 @@ test('library song bundles are private, versioned and stored under their library
   )
 
   const alternate = await libraryRequest(
-    await request('writer', 'PUT', path + '-alternate', {
+    await request('writer', 'PUT', `${path}-alternate`, {
       baseVersion: null,
       song: { ...meta, isDefault: false, variantOf: 'song-1' },
       bundle: { ...bundle, chordpro: '{title: A song}\nAlternate chords' },
@@ -486,5 +486,5 @@ test('library song bundles are private, versioned and stored under their library
     env
   )
   assert.equal(alternate.status, 201)
-  assert.equal((await setDeleted('writer', true, 1, path + '-alternate')).status, 200)
+  assert.equal((await setDeleted('writer', true, 1, `${path}-alternate`)).status, 200)
 })

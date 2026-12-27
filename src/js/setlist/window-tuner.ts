@@ -46,7 +46,7 @@ export class WindowTuner {
   #clean = 0
   #patience = 1
 
-  constructor(level: number, changed: (level: number) => void = () => {}) {
+  constructor(level: number, changed: (level: number) => void = () => undefined) {
     this.level = Math.min(Math.max(Math.trunc(level) || 0, 0), MAX_WINDOW_LEVEL)
     this.#changed = changed
   }
