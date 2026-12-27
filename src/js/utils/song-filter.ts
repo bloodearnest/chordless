@@ -1,4 +1,5 @@
 import type { ParsedChart } from '../data-types.ts'
+import { givenName } from '../variant-name.ts'
 import { formatHiddenLyricsText, normalizeSegmentsForHiddenChords } from './lyrics-normalizer.ts'
 import { SongIndex, type WordRange, wordRanges, wordsFound } from './song-search.ts'
 
@@ -51,7 +52,7 @@ export function matchedFields(song: SearchableSong, searchTerm: string) {
   return {
     title: !!term && (song.title || '').toLowerCase().includes(term),
     artist: !!term && peopleOf(song).toLowerCase().includes(term),
-    label: !!term && (song.variantLabel || '').toLowerCase().includes(term),
+    label: !!term && givenName(song).toLowerCase().includes(term),
     lyrics: !!term && !!song.parsed && lyricsOf(song.parsed).lower.includes(term),
   }
 }
@@ -132,7 +133,7 @@ const SLIPS_ONLY = 7
 function wordRank(song: SearchableSong, term: string): number {
   const title = song.title || ''
   const artist = peopleOf(song)
-  const label = song.variantLabel || ''
+  const label = givenName(song)
   const lyrics = song.parsed ? lyricsOf(song.parsed).lines.join('\n') : ''
   if (!wordsFound([title, artist, label, lyrics], term, false)) return SLIPS_ONLY
   if (wordRanges(title, term, false).length > 0) return 3
@@ -155,7 +156,7 @@ function indexOf(songs: readonly SearchableSong[]): SongIndex {
     songs.map(song => ({
       title: song.title || '',
       artist: peopleOf(song),
-      label: song.variantLabel || '',
+      label: givenName(song),
       lyrics: song.parsed ? lyricsOf(song.parsed).lines.join('\n') : '',
     }))
   )

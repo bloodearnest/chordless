@@ -98,6 +98,7 @@ export class AboutChordless extends LitElement {
         }
         ${rich('about-device-link', undefined, { device: words => html`<a href="/device">${words}</a>` })}
       </p>
+      <p class="version" id="about-trademarks">${t('about-trademarks')}</p>
       </div>
     `
   }

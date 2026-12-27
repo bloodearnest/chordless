@@ -57,10 +57,10 @@ toast-setlist-restored = Brought back { $title }.
 # Songs that were just imported.
 toast-saved-add-failed = Couldn't add to the setlist.
 toast-setlist-song-add-failed = Couldn't add the song to the setlist.
-toast-setlist-version-changed = { $title }: this setlist now has the variant “{ $version }”.
+toast-setlist-version-changed = { $title }: this setlist now plays { $version }.
 toast-setlist-version-failed = Couldn't change the variant of the song.
 toast-setlists-move-failed = Couldn't change the setlists.
-toast-setlist-version-not-in-library = “{ $version }” isn't in the church's library yet, so other people couldn't open it. Try again once it is there.
+toast-setlist-version-not-in-library = Other people couldn't open { $version }, as it isn't in the church's library yet. Try again once it is there.
 toast-setlist-song-remove-failed = Couldn't remove the song from the setlist.
 
 toast-setlist-create-failed = Couldn't create the setlist.
@@ -1502,17 +1502,17 @@ origin-added-on = Added on { $date }
 # Songs from before the library kept a history, and songs downloaded from it
 origin-unknown = Not recorded who added it
 
-# The name of a song's version made from its SongSelect lead sheet, when it is not the same as the SongSelect ChordPro (docs/DERIVED_CHARTS.md)
-variant-songselect-lead-sheet = SongSelect Leadsheet
-# The lead sheet of a variant a person named, where it differs from the ChordPro that has the name. { $name } is that.
-variant-named-lead-sheet = { $name } (lead sheet)
+# What kind a variant of a song is, beside its name: made from a lead sheet (with bars and notation), or a ChordPro chart alone.
+variant-kind-lead-sheet = Lead sheet
+variant-kind-chordpro = ChordPro
+# Two variants with one name. { $name } is the name, and { $kind } is one of the two above.
+variant-with-kind = { $name } ({ $kind })
+# A variant in a sentence, as { $version } of other messages: by its name, or as the song's default where it has none.
+variant-said = “{ $name }”
+variant-said-default = the default
 # What a variant is called, to begin with, that is told apart by who arranged it, or by its CCLI number.
 variant-arranged-by = Arr. { $name }
 variant-ccli = CCLI { $number }
-
-# What a version the person has not named is called in the list of versions, where it came from SongSelect: the only version of the song, or (with one made from its lead sheet too) its ChordPro (docs/DERIVED_CHARTS.md)
-variant-songselect = SongSelect
-variant-songselect-chordpro = SongSelect ChordPro
 
 ## Importing a setlist from an email (the page the reply Chordless sends links to, where the setlist waits)
 
@@ -1946,6 +1946,8 @@ about-point-offline = <strong>Works without wifi.</strong> Your songs and setlis
 about-point-church = <strong>Made for church teams.</strong> A church shares one library of songs, and each team has its own setlists.
 about-open = Open Chordless
 about-made-by = Chordless is made by a software engineer who is also a church worship leader.
+# The ® is as CCLI writes its names.
+about-trademarks = SongSelect® and CCLI® are trademarks of CCLI. Chordless is not affiliated with CCLI, or endorsed by it.
 # After the version. <device> is a link to the This device page.
 about-device-link = <device>Updates, storage and repair on this device</device>
 
@@ -2119,7 +2121,6 @@ action-delete = Delete
 action-done = Done
 
 versions-heading = Variants
-versions-original = Original
 versions-default = Default
 # { $origin } is who made the version and when ("Added by Jo on 3/10/2026"), { $key } its key.
 versions-origin-key = { $origin }, key { $key }
@@ -2136,14 +2137,13 @@ version-next-used = To be used { $when }
 version-not-used = Not used yet
 
 # What a version of a song can be played as, in the list of versions (docs/DERIVED_CHARTS.md): the chords and lyrics, the bar grid and the notation.
-versions-view-chordpro = ChordPro
 versions-view-bars = Bar grid
 versions-view-notation = Notation
 versions-view-no-sheet = This variant has no lead sheet
 # Where a version came from, beside its name.
-versions-badge-songselect = SongSelect
-versions-badge-matches = SongSelect, matches lead sheet
-versions-badge-based-on = Based on SongSelect
+versions-badge-songselect = SongSelect®
+versions-badge-matches = Matches lead sheet
+versions-badge-based-on = Based on SongSelect®
 # Opens another version of the song in the library.
 versions-open = Open
 versions-variant-name = Variant name
@@ -2163,8 +2163,8 @@ versions-confirm-final = You can restore it from Deleted songs in the library’
 setlist-deleted-song = { $title } (Deleted)
 # Under a song's variants, where some setlists to come do not play its default: a heading over a list of them, each with a tick.
 versions-on-another = Setlists to come that play another variant
-versions-plays = Plays “{ $version }”
-versions-plays-deleted = Plays “{ $version }”, which was deleted
+versions-plays = Plays { $version }
+versions-plays-deleted = Plays { $version }, which was deleted
 versions-move-help = Each setlist keeps the key and tempo it has.
 # Over a list of the song's variants, to choose the one those setlists are to play.
 versions-move-to = Play this one instead
@@ -2172,20 +2172,20 @@ versions-move-to-default = { $version } (default)
 # In place of the list of setlists, where every one to come plays the variant that was chosen.
 versions-move-none = All the setlists to come that have this song play this one already.
 versions-move = { $count ->
-    [one] Play “{ $version }” in 1 setlist
-   *[other] Play “{ $version }” in { $count } setlists
+    [one] Play { $version } in 1 setlist
+   *[other] Play { $version } in { $count } setlists
 }
 # { $count } is how many setlists were changed, { $version } the name of the variant they now play.
 versions-moved = { $count ->
-    [one] 1 setlist now plays “{ $version }”.
-   *[other] { $count } setlists now play “{ $version }”.
+    [one] 1 setlist now plays { $version }.
+   *[other] { $count } setlists now play { $version }.
 }
 # Over a song in a setlist that was deleted from the library: alone, or where the library has the song again or in another variant, which the button plays.
 deleted-song = This song was deleted from the library. This setlist still has it.
 deleted-song-replaced = This variant was deleted from the library. This setlist still has it.
-deleted-song-use = Play “{ $version }” instead
+deleted-song-use = Play { $version } instead
 # { $key } is the key the setlist has the song in, which stays.
-deleted-song-use-key = Play “{ $version }” instead, still in { $key }
+deleted-song-use-key = Play { $version } instead, still in { $key }
 # A button beside it, where there are several variants: opens a list of them.
 deleted-song-choose = Choose another variant
 library-deleted-songs = Deleted songs

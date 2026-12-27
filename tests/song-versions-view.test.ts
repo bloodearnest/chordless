@@ -89,12 +89,14 @@ describe('song-versions', () => {
 
     it('does not show the chart, unless it is the one that is open', async () => {
       const el = await show()
-      expect(all(el, '.label').map(text)).to.deep.equal(['SongSelect Leadsheet'])
+      expect(all(el, '.variant-name').map(text)).to.deep.equal(['Default SongSelect® Lead sheet'])
+      // (what was stored for it is no name that anybody gave it)
+      expect(all(el, '.label')).to.have.length(0)
       el.openUuid = 'chart'
       await el.updateComplete
-      expect(all(el, '.label').map(text)).to.deep.equal([
-        'SongSelect Leadsheet',
-        'SongSelect ChordPro',
+      expect(all(el, '.variant-name').map(text)).to.deep.equal([
+        'Default SongSelect® Lead sheet',
+        'SongSelect® ChordPro',
       ])
     })
 
@@ -207,17 +209,16 @@ describe('song-versions', () => {
     const el = await show()
     const rows = all(el, 'li')
     const named = (label: string) => must(rows.find(row => text(row)?.includes(label)))
-    // (an unnamed SongSelect version beside one made from its lead sheet is its ChordPro; it has no lead sheet of its own here: its bar grid and notation are off, with the reason)
-    expect(text(named('SongSelect ChordPro'))).to.contain('SongSelect')
+    // (it has no lead sheet of its own here: its bar grid and notation are off, with the reason)
     const off = (row: HTMLElement) => [...row.querySelectorAll<HTMLElement>('.view.off')]
-    expect(off(named('SongSelect ChordPro'))).to.have.length(2)
+    expect(off(named('SongSelect® ChordPro'))).to.have.length(2)
     expect(
-      [...named('SongSelect ChordPro').querySelectorAll<HelpTooltip>('help-tooltip')].map(
+      [...named('SongSelect® ChordPro').querySelectorAll<HelpTooltip>('help-tooltip')].map(
         tip => tip.message
       )
     ).to.deep.equal(['This variant has no lead sheet', 'This variant has no lead sheet'])
-    expect(off(named('SongSelect Leadsheet'))).to.have.length(0)
-    expect(text(named('Mine'))).to.contain('Based on SongSelect')
+    expect(off(named('SongSelect® Lead sheet'))).to.have.length(0)
+    expect(text(named('Mine'))).to.contain('Mine Based on SongSelect® ChordPro')
   })
 
   it('keeps the lead sheet views on where the lead sheet does not agree with the chart: that was settled at import, and it is not "matches lead sheet"', async () => {
@@ -238,7 +239,7 @@ describe('song-versions', () => {
     expect(all(el, '.view.off')).to.have.length(0)
     expect($(el, 'help-tooltip')).to.equal(null)
     expect(text($(el, 'li'))).to.contain('SongSelect')
-    expect(text($(el, 'li'))).not.to.contain('matches lead sheet')
+    expect(text($(el, 'li'))).not.to.contain('Matches lead sheet')
     // (nor in another key: the sheet is drawn in the chart's)
     await db.updateSong('chart', song => {
       song.detection = { key: false, sections: [] }
@@ -275,7 +276,7 @@ describe('song-versions', () => {
       contentHash: 'h',
     })
     const el = await show()
-    expect(text($(el, '.badge'))).to.equal('SongSelect, matches lead sheet')
+    expect(text($(el, '.variant-name'))).to.equal('Default SongSelect® ChordPro Matches lead sheet')
     expect(all(el, '.view.off')).to.have.length(0)
   })
 
@@ -297,16 +298,15 @@ describe('song-versions', () => {
     })
     const el = await show()
     const items = all(el, 'li')
-    expect(items.map(item => text(item.querySelector('.label')))).to.deep.equal([
-      'SongSelect',
-      'Acoustic',
+    expect(items.map(item => text(item.querySelector('.variant-name')))).to.deep.equal([
+      'Default SongSelect® ChordPro',
+      'Acoustic Based on SongSelect® ChordPro',
     ])
-    expect(text(items[0].querySelector('.default'))).to.equal('Default')
     expect(text(items[0].querySelector('.origin'))).to.contain('Added by Jo on ')
-    expect(text(items[0].querySelector('.origin'))).to.contain('SongSelect')
+    // (its tag says so)
+    expect(text(items[0].querySelector('.origin'))).to.not.contain('SongSelect')
     expect(text(items[0].querySelector('.origin'))).to.contain('key G')
     expect(text(items[1].querySelector('.origin'))).to.contain('Not recorded who added it')
-    expect(items[1].querySelector('.default')).to.equal(null)
     await expect(el).to.be.accessible(A11Y)
   })
 
@@ -331,7 +331,7 @@ describe('song-versions', () => {
       text(item.querySelector('.used'))?.replace(/\d+/, 'N'),
     ])
     expect(said).to.deep.equal([
-      ['Original', 'Not used yet'],
+      [undefined, 'Not used yet'],
       ['Used', 'Last used N years ago'],
       ['Never', 'Not used yet'],
     ])
@@ -356,7 +356,7 @@ describe('song-versions', () => {
     $(el, '.rename')?.click()
     await el.updateComplete
     const input = $(el, 'input[name=name]') as HTMLInputElement
-    expect(input.value).to.equal('Original')
+    expect(input.value).to.equal('')
     ;($(el, 'form button[type=button]') as HTMLElement).click()
     await el.updateComplete
     expect($(el, 'input[name=name]')).to.equal(null)
@@ -491,10 +491,10 @@ describe('song-versions', () => {
     expect(all(el, 'select option').map(text)).to.deep.equal(['Choose a song', 'Other'])
   })
 
-  it('calls a variant with no name "Original", and starts its rename empty', async () => {
-    await add('unnamed', { variantLabel: '' })
+  it('shows no name for a variant that nobody named, and starts its rename empty', async () => {
+    await add('unnamed', { variantLabel: '', importSource: 'file' })
     const el = await show()
-    expect(text($(el, '.label'))).to.equal('Original')
+    expect(text($(el, '.variant-name'))).to.equal('Default ChordPro')
     $(el, '.rename')?.click()
     await el.updateComplete
     expect(($(el, 'input[name=name]') as HTMLInputElement).value).to.equal('')

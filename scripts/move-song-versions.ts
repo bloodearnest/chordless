@@ -45,8 +45,8 @@ import { readScorePdf } from '../src/js/score-pdfjs.ts'
 import { type FormDocument, formDocument, isCurrent } from '../src/js/song-form-document.ts'
 import { LEAD_SHEET_SOURCE, SONGSELECT } from '../src/js/song-source.ts'
 import { chartFields, setDefaultVariant } from '../src/js/song-utils.ts'
-import { t } from '../src/js/text.ts'
 import { ulid } from '../src/js/ulid.ts'
+import { UNNAMED } from '../src/js/variant-name.ts'
 
 const args = process.argv.slice(2)
 const option = (name: string) => {
@@ -457,7 +457,7 @@ for (const songId of songIds) {
         if (row && row !== chartRow && row !== sheetRow) continue
         // (made before the name was settled, and nobody has given it another)
         if (row === sheetRow && song.variantLabel === 'SongSelect Lead Sheet')
-          song.variantLabel = t('variant-songselect-lead-sheet')
+          song.variantLabel = UNNAMED
         const bundle = local.bundle(song)
         const kept = row?.form ? (JSON.parse(row.form) as FormDocument) : null
         const form =

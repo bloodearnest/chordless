@@ -84,6 +84,7 @@ import { toast } from '../toast.ts'
 import { getAvailableKeys, transposeKeyName, transposeSong } from '../transpose.ts'
 import { errorMessage } from '../utils/errors.ts'
 import { warmSearch } from '../utils/song-filter.ts'
+import { givenName, kindOf } from '../variant-name.ts'
 import { PageView, type ViewState } from './page-view.ts'
 
 export class LibraryView extends PageView {
@@ -210,8 +211,11 @@ export class LibraryView extends PageView {
           withSpace(space.id, async db =>
             (await db.getAllSongIndex({ includeDeleted: true }))
               .filter(song => song.deletedAt)
-              .map(song => ({ ...song, space }))
-          )
+              .map(async song => {
+                const stored = await db.getSong(song.songUuid)
+                return { ...song, space, kind: stored ? kindOf(stored) : '' }
+              })
+          ).then(songs => Promise.all(songs))
         )
       )
       return deleted.flat().sort((a, b) => a.title.localeCompare(b.title))
@@ -847,7 +851,7 @@ export class LibraryView extends PageView {
                     song => html`
                     <li>
                       ${song.title}
-                      <span>${spaceTitle(song.space)} ${song.variantLabel}</span>
+                      <span>${[spaceTitle(song.space), givenName(song), song.kind].filter(Boolean).join(' · ')}</span>
                       <button type="button" class="btn" aria-label=${t('library-restore-song', { title: song.title })}
                         @click=${() => this.#restoreSong(song.space.id, song.songUuid)}>${t('library-restore')}</button>
                     </li>

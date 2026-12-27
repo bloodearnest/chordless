@@ -5,10 +5,11 @@ import type { ChordlessDB } from '../js/db.ts'
 import { buildUrl } from '../js/router.ts'
 import { describeOrigin } from '../js/song-source.ts'
 import { t } from '../js/text.ts'
-import { describeUse, nameOf, viewsOf } from '../js/version-views.ts'
+import { describeUse, viewsOf } from '../js/version-views.ts'
 import type { AppModal, ModalCloseEvent } from './app-modal.ts'
 import './app-modal.ts'
 import { buttonStyles } from './shared-styles.ts'
+import { renderVariantName, variantNameStyles } from './variant-name.ts'
 
 /**
  * Which version of a song to open, to add to a setlist, or to have a setlist play instead of another (docs/SONG_VERSIONS.md, "Finding a song"): asked after the song is chosen, and
@@ -48,6 +49,7 @@ export class SongVersionDialog extends LitElement {
 
   static override styles = [
     buttonStyles,
+    variantNameStyles,
     css`
       /* A phone's room goes to the versions, not to the space round them: narrower text takes more lines, and the dialog has to fit */
       app-modal::part(body) {
@@ -71,13 +73,6 @@ export class SongVersionDialog extends LitElement {
       .version:disabled {
         cursor: default;
       }
-      .name {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: 0.25rem 0.5rem;
-      }
-      .default,
       .playing,
       .found {
         padding: 0.05rem 0.5rem;
@@ -164,7 +159,6 @@ export class SongVersionDialog extends LitElement {
     const { key } = version
     return [
       ...(key ? [t('version-choose-key', { key })] : []),
-      t('versions-view-chordpro'),
       ...(viewsOf(this._withSheet.has(version.uuid)).sheet
         ? [t('versions-view-bars'), t('versions-view-notation')]
         : []),
@@ -172,20 +166,26 @@ export class SongVersionDialog extends LitElement {
   }
 
   _renderVersion(version: SongWithContent, song: SongWithContent) {
+    const about = this._about(version)
     return html`<li>
       <button class="btn version" data-uuid=${version.uuid} ?disabled=${version.missing} @click=${() => this._choose(version)}>
-        <span class="name">
-          ${nameOf(version, this._versions(song))}
-          ${version.isDefault ? html`<span class="default">${t('versions-default')}</span>` : nothing}
-          ${version.uuid === this._playing ? html`<span class="playing">${t('version-choose-playing')}</span>` : nothing}
-          ${song.versions?.found.includes(version.uuid) ? html`<span class="found">${t('version-choose-found')}</span>` : nothing}
-        </span>
-        <div class="about">${this._about(version)}</div>
+        ${renderVariantName(version, this._versions(song), {
+          hasSheet: this._withSheet.has(version.uuid),
+          more: [
+            version.uuid === this._playing
+              ? html`<span class="playing">${t('version-choose-playing')}</span>`
+              : nothing,
+            song.versions?.found.includes(version.uuid)
+              ? html`<span class="found">${t('version-choose-found')}</span>`
+              : nothing,
+          ],
+        })}
+        ${about ? html`<div class="about">${about}</div>` : nothing}
         ${version.arranger ? html`<div class="about">${t('versions-arranger', { name: version.arranger })}</div>` : nothing}
         ${
           version.missing
             ? nothing
-            : html`<div class="about">${describeOrigin(version)}</div>
+            : html`<div class="about">${describeOrigin(version, { tagged: true })}</div>
               <div class="about">${describeUse(version.lastUsed)}</div>`
         }
       </button>

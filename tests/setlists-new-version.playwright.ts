@@ -3,7 +3,7 @@
 import { expect, openApp, seedSetlist, test } from './fixtures.ts'
 import { MOBILE_VIEWPORTS } from './mobile-pages.ts'
 
-const NAME = 'SongSelect Leadsheet, the long one with every ending'
+const NAME = 'With the band, the long one with every ending'
 
 for (const { width, height } of MOBILE_VIEWPORTS) {
   test(`a setlist is moved to the version that took a deleted one’s place, on ${width} x ${height}`, async ({
@@ -38,7 +38,7 @@ for (const { width, height } of MOBILE_VIEWPORTS) {
     // In the library: the old one is deleted, and the setlist it leaves is offered
     await page.goto(`/songs/${uuid}?versions`)
     const versions = page.locator('song-info-dialog app-modal[open] song-versions')
-    const old = versions.getByRole('listitem').filter({ hasText: 'Original' }).first()
+    const old = versions.getByRole('listitem').filter({ hasNotText: 'the long one' }).first()
     await old.getByRole('button', { name: 'Delete' }).click()
     await old.locator('.confirm-delete').click()
     const offer = versions.locator('setlists-on-another .found')

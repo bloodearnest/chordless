@@ -17,6 +17,7 @@ import {
   overwriteSong,
   setDefaultVariant,
 } from './song-utils.ts'
+import { givenName, nameOf, saidOf, UNNAMED } from './variant-name.ts'
 
 /** Songs to be replaced by one that is kept: the setlists that used them use it */
 export interface Replacement {
@@ -103,9 +104,6 @@ async function giveDetails(
   return true
 }
 
-/** What an unnamed version is called */
-const ORIGINAL = 'Original'
-
 /** The variants of a song: the default first, then the oldest first */
 export async function variantsOf(db: ChordlessDB, songId: string): Promise<SongRecord[]> {
   return (await db.getSongVariants(songId)).sort(
@@ -118,7 +116,7 @@ export async function makeDefault(db: ChordlessDB, uuid: string): Promise<void> 
   await setDefaultVariant(uuid, db)
 }
 
-/** Change what a variant is called (empty is "Original") */
+/** Change what a variant is called (empty takes its name away) */
 export async function renameVariant(
   db: ChordlessDB,
   uuid: string,
@@ -129,7 +127,7 @@ export async function renameVariant(
   const now = new Date().toISOString()
   return db.saveSong({
     ...song,
-    variantLabel: label.trim() || ORIGINAL,
+    variantLabel: label.trim() || UNNAMED,
     modifiedDate: now,
     metadataChangedAt: now,
   })
@@ -166,8 +164,7 @@ export async function linkSong(
   }
   await moveToIdentity(db, fromSongId, identity, now)
   const wasDefault = from[0]
-  const called =
-    label.trim() || (wasDefault.variantLabel !== ORIGINAL && wasDefault.variantLabel) || 'Alternate'
+  const called = label.trim() || givenName(wasDefault) || 'Alternate'
   await db.saveSong({
     ...((await db.getSong(wasDefault.uuid)) as SongRecord),
     isDefault: false,
@@ -244,6 +241,19 @@ export async function ownDetails(
       })
   }
   return own
+}
+
+/** What to call a version of a song: in a list to choose from, and in a sentence (variant-name.ts) */
+export type Names = (version: Pick<SongRecord, 'uuid'>) => { name: string; said: string }
+
+/** What to call each of these versions of a song, and no other */
+export async function namesOf(db: ChordlessDB, versions: SongRecord[]): Promise<Names> {
+  const own = await ownDetails(db, versions, false)
+  const all = versions.map(version => ({ ...version, ...own.get(version.uuid) }))
+  const names = new Map(
+    all.map(each => [each.uuid, { name: nameOf(each, all), said: saidOf(each, all) }])
+  )
+  return ({ uuid }) => names.get(uuid) as ReturnType<Names>
 }
 
 /** The CCLI numbers the charts of a song say, each once, in the order of its versions */

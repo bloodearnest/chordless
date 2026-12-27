@@ -38,6 +38,7 @@ import { t } from '../js/text.ts'
 import { toast } from '../js/toast.ts'
 import { getAvailableKeys } from '../js/transpose.ts'
 import { errorMessage, failedWith } from '../js/utils/errors.ts'
+import { givenName } from '../js/variant-name.ts'
 import { describeNumber } from '../js/version-views.ts'
 import { needOf } from '../js/waiting-song.ts'
 import { renderImportTarget } from './import-target.ts'
@@ -679,8 +680,8 @@ export class ImportSteps extends LitElement {
   #suggested({ read, chart }: ImportPreview, newIsDefault: boolean): string {
     const { existing, ccliNumber } = read
     if (!existing) return ''
-    const label = existing.song.variantLabel
-    if (newIsDefault && label !== 'Original') return label
+    const name = givenName(existing.song)
+    if (newIsDefault && name) return name
     const theirs = existing.chart.ccliNumber
     const { arranger } = newIsDefault ? ownOf(existing.text) : chart.parsed.metadata
     if (arranger) return t('variant-arranged-by', { name: arranger })

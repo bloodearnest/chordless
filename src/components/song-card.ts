@@ -8,6 +8,7 @@ import { t } from '../js/text.ts'
 import { getWeeksAgo } from '../js/utils/date-utils.ts'
 import { lyricSnippet, matchedFields, normalizeTerm } from '../js/utils/song-filter.ts'
 import { type WordRange, wordRanges } from '../js/utils/song-search.ts'
+import { givenName } from '../js/variant-name.ts'
 import './icon.ts'
 import type { KeyChangeEvent } from './key-selector.ts'
 import './key-selector.ts'
@@ -20,7 +21,7 @@ export interface SongCardSong {
   ccliNumber?: string | null
   title: string
   artist?: string | null
-  /** Which version of the song this is, if it is named ("Original" is not worth saying) */
+  /** What is stored as the version's name: shown where a person gave it (variant-name.ts) */
   variantLabel?: string | null
   /** The chart, to show where a search matched its lyrics */
   parsed?: ParsedChart | null
@@ -530,7 +531,7 @@ export class SongCard extends LitElement {
     const version = song.foundIn ?? song
     const found = matchedFields(version, search)
     const name = found.label
-      ? version.variantLabel
+      ? givenName(version)
       : found.title
         ? version.title
         : found.artist && version.artist
@@ -545,13 +546,10 @@ export class SongCard extends LitElement {
     </div>`
   }
 
-  /** The version of the song, when it has a name worth showing; none for a song with several to choose from, which says how many */
+  /** The version of the song, where it has a name; none for a song with several to choose from, which says how many */
   _label(): string {
     const { variantLabel, versions } = this.song as SongCardSong
-    const label = variantLabel?.trim() || 'Original'
-    if (label === 'Original' || (versions && versions.listed.length > 1)) return ''
-    // (the lead sheet's version, standing for the chart too: there is nothing to tell it from)
-    return versions?.behind.length && label === t('variant-songselect-lead-sheet') ? '' : label
+    return versions && versions.listed.length > 1 ? '' : givenName({ variantLabel })
   }
 
   _renderVariantLabel() {

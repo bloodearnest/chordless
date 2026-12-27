@@ -343,11 +343,7 @@ describe('import-steps', () => {
       type(three.$('.name'), 'Youth')
       await three.press('.next')
       await three.save('.skip')
-      expect((await labels(third.id)).sort()).to.deep.equal([
-        'Original',
-        'Youth',
-        'Youth (lead sheet)',
-      ])
+      expect((await labels(third.id)).sort()).to.deep.equal(['Original', 'Youth', 'Youth'])
     })
 
     it('with another CCLI number is a variant with its own, named by who arranged it, and leaves the library’s as it is', async () => {

@@ -9,7 +9,7 @@ import { chosenMeId, getSignedInUser } from './people.ts'
 import { controlsSetlist } from './setlist-control.ts'
 import { listVersions } from './song-choice.ts'
 import { findExistingSong, versionForEntry } from './song-utils.ts'
-import { entryPlaying } from './song-versions.ts'
+import { entryPlaying, type Names, namesOf } from './song-versions.ts'
 import { getSpaceById, listSpaces, syncsBack } from './space.ts'
 import { toLocalDateString } from './utils/date-utils.ts'
 
@@ -26,6 +26,8 @@ export interface OnAnother {
   suggested: SongRecord
   /** Every setlist to come that has the song, the soonest first, with the versions it plays: more than one where it has the song twice */
   playing: { setlist: Setlist; versions: SongRecord[] }[]
+  /** What to call each version of the song, those deleted too */
+  names: Names
 }
 
 /** The versions of a song that can be played instead of another, as the list of them has them: the default first */
@@ -93,7 +95,8 @@ export async function setlistsOnAnother(
     others.map(version => (version.deletedAt ? inPlaceOf(version, choices) : byDefault))
   )
   const [only] = places
-  return { choices, suggested: (places.size === 1 && only) || byDefault, playing }
+  const suggested = (places.size === 1 && only) || byDefault
+  return { choices, suggested, playing, names: await namesOf(db, versions) }
 }
 
 /** Of those setlists, the ones that would change if they were moved to a version, with what each plays instead of it: not the default, where it has both */

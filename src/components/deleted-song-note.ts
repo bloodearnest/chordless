@@ -2,8 +2,8 @@ import { css, html, LitElement, nothing } from 'lit'
 import type { SongRecord } from '../js/data-types.ts'
 import type { ChordlessDB } from '../js/db.ts'
 import { replacementFor } from '../js/setlist-versions.ts'
+import { namesOf } from '../js/song-versions.ts'
 import { t } from '../js/text.ts'
-import { nameOf } from '../js/version-views.ts'
 import { buttonStyles } from './shared-styles.ts'
 
 /** The person wants the setlist to play what the library has now */
@@ -121,12 +121,14 @@ export class DeletedSongNote extends LitElement {
     this._with = null
     if (!song || !db) return
     const found = await replacementFor(db, song)
-    const offered = found && {
+    if (!found) return
+    const names = await namesOf(db, await db.getSongVariants(found.song.id))
+    if (song !== this.song) return
+    this._with = {
       song: found.song,
-      name: nameOf(found.song, await db.getSongVariants(found.song.id)),
+      name: names(found.song).said,
       hasOthers: found.choices.length > 1,
     }
-    if (song === this.song) this._with = offered
   }
 
   override render() {

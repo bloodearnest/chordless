@@ -152,21 +152,34 @@ describe('a setlist with a song that was deleted', () => {
     element.db = {
       getSongVariants: (id: string) =>
         new Promise(resolve =>
-          answers.push(() => resolve([{ uuid: `new-${id}`, isDefault: true, variantLabel: id }]))
+          answers.push(() =>
+            resolve([
+              { uuid: `new-${id}`, id, isDefault: true, variantLabel: id, importSource: '' },
+            ])
+          )
         ),
+      getChordPro: async () => undefined,
     } as never
     for (const song of songs) {
       element.song = must(song)
       await fixture(html`<div>${element}</div>`)
       await element.updateComplete
     }
-    // (the second is found first, and then the first, which is not over it any more)
-    for (const turn of [1, 1, 0, 0]) {
-      await waitUntil(() => answers[turn], 'It did not look')
-      must(answers.splice(turn, 1)[0])()
-      await new Promise(resolve => setTimeout(resolve, 20))
+    const [first, second] = answers.splice(0)
+    /** Answer one of them, and all that is asked after it */
+    const answer = async (one: (() => void) | undefined) => {
+      must(one)()
+      for (let quiet = 0; quiet < 3; quiet++) {
+        await new Promise(resolve => setTimeout(resolve, 20))
+        if (answers.length) quiet = 0
+        for (const next of answers.splice(0)) next()
+      }
     }
-    expect(element._with?.name).to.equal('second')
+    // (the second is found first, and then the first, which is not over it any more)
+    await answer(second)
+    expect(element._with?.name).to.equal('“second”')
+    await answer(first)
+    expect(element._with?.name).to.equal('“second”')
   })
 
   it('is nothing with no song, and leaves out a key that is not known', async () => {
@@ -174,12 +187,12 @@ describe('a setlist with a song that was deleted', () => {
     expect(empty.shadowRoot?.querySelector('div')).to.equal(null)
     empty.song = { id: 'x', ccliNumber: null, title: 'X' }
     empty.editable = true
-    empty._with = { song: { uuid: 'y', key: null } as never, name: 'Original', hasOthers: false }
+    empty._with = { song: { uuid: 'y', key: null } as never, name: 'the default', hasOthers: false }
     await empty.updateComplete
-    empty._with = { song: { uuid: 'y', key: null } as never, name: 'Original', hasOthers: false }
+    empty._with = { song: { uuid: 'y', key: null } as never, name: 'the default', hasOthers: false }
     await empty.updateComplete
     expect(empty.shadowRoot?.querySelector('.use')?.textContent?.trim()).to.equal(
-      'Play “Original” instead'
+      'Play the default instead'
     )
   })
 })
