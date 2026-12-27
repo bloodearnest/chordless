@@ -17,7 +17,7 @@ import { expect } from '@open-wc/testing'
 import type { AppModal } from '../src/components/app-modal.ts'
 import { CapoChangeEvent } from '../src/components/capo-selector.ts'
 import { KeyChangeEvent } from '../src/components/key-selector.ts'
-import { SectionActionEvent, SectionToggleEvent } from '../src/components/song-section.ts'
+import { SectionActionEvent, type SongSection } from '../src/components/song-section.ts'
 import {
   BpmChangeEvent,
   PadSetChoiceEvent,
@@ -49,7 +49,12 @@ describe('the setlist page: sections, key, tempo and capo', () => {
     localStorage.removeItem(`state-${rig.page?.currentSetlistId}`)
   })
 
-  const section = (song: number, index: number) => must(rig.page.sections.find(song, index))
+  const section = (song: number, index: number) =>
+    must(
+      $(`#song-${song} song-display`)?.shadowRoot?.querySelector<SongSection>(
+        `song-section[section-index="${index}"]`
+      )
+    )
   const popover = () => must($<SongSettingsPopover>('#song-settings-popover'))
   const setReadOnly = async () => setSpaceReadOnly(rig.db.spaceId, true)
 
@@ -114,22 +119,8 @@ describe('the setlist page: sections, key, tempo and capo', () => {
         JSON.stringify({ all: 'lyrics', chorus: 'hide', 'verse 1': 'collapse' })
       )
       await rig.open()
-      expect(rig.page.sections.resolve(0, 0, section(0, 0)).hideMode).to.equal('collapse')
-      expect(rig.page.sections.resolve(0, 1, section(0, 1)).hideMode).to.equal('hide')
-    })
-
-    it('are collapsed when what the user chose has nothing to show in a section', async () => {
-      await rig.open()
-      const chordsOnly = { getRecommendedHideMode: () => 'lyrics', dataset: {}, label: '' } as never
-      const lyricsOnly = { getRecommendedHideMode: () => 'chords', dataset: {}, label: '' } as never
-      localStorage.setItem('section_defaults', JSON.stringify({ all: 'lyrics' }))
-      expect(rig.page.sections.defaultHideModeFor(chordsOnly, 0, 0)).to.equal('collapse')
-      expect(rig.page.sections.defaultHideModeFor(lyricsOnly, 0, 0)).to.equal('chords')
-      localStorage.setItem('section_defaults', JSON.stringify({ all: 'chords' }))
-      expect(rig.page.sections.defaultHideModeFor(lyricsOnly, 0, 0)).to.equal('collapse')
-      expect(rig.page.sections.defaultHideModeFor(chordsOnly, 0, 0)).to.equal('lyrics')
-      localStorage.setItem('section_defaults', JSON.stringify({ all: 'all' }))
-      expect(rig.page.sections.defaultHideModeFor(chordsOnly, 0, 0)).to.equal('lyrics')
+      expect(rig.page.sections.resolve(0, 0).hideMode).to.equal('collapse')
+      expect(rig.page.sections.resolve(0, 1).hideMode).to.equal('hide')
     })
 
     it('are the setlist’s own over the user’s defaults, and never what was once saved for the song in the library', async () => {
@@ -163,14 +154,6 @@ describe('the setlist page: sections, key, tempo and capo', () => {
       expect(rig.page.sections.resolve(0, 0).isHidden).to.equal(true)
       expect(rig.page.sections.resolve(0, 1).isHidden).to.equal(false)
     })
-
-    it('are the setlist’s own once one is set, and kept for the others to see', async () => {
-      await rig.open()
-      const state = rig.page.sections.ensureOverride(0, 1)
-      // (this section has only words, so only words are shown by default)
-      expect(state).to.deep.equal({ hideMode: 'chords', isCollapsed: false, isHidden: false })
-      expect(rig.page.sections.ensureOverride(0, 1)).to.equal(state)
-    })
   })
 
   describe('the whole song shown one way', () => {
@@ -201,7 +184,7 @@ describe('the setlist page: sections, key, tempo and capo', () => {
       await openWithInstrumentals()
       const { sections } = rig.page
       for (const display of ['both', 'chords'] as const) {
-        sections.setSongDisplay(0, 'lyrics')
+        await sections.setSongDisplay(0, 'lyrics')
         for (const index of [0, 2]) {
           expect(section(0, index).isCollapsed).to.equal(true)
           expect(section(0, index).hideMode).to.equal('collapse')
@@ -211,7 +194,7 @@ describe('the setlist page: sections, key, tempo and capo', () => {
         expect(await shown(1)).to.equal(true)
         expect(sections.songDisplay(0)).to.equal('lyrics')
 
-        sections.setSongDisplay(0, display)
+        await sections.setSongDisplay(0, display)
         for (const index of [0, 2]) {
           expect(section(0, index).isCollapsed).to.equal(false)
           expect(section(0, index).hideMode).to.equal('lyrics')
@@ -225,7 +208,7 @@ describe('the setlist page: sections, key, tempo and capo', () => {
       localStorage.setItem('section_defaults', JSON.stringify({ all: 'lyrics' }))
       await openWithInstrumentals()
       expect(section(0, 0).hideMode).to.equal('collapse')
-      rig.page.sections.setSongDisplay(0, 'both')
+      await rig.page.sections.setSongDisplay(0, 'both')
       expect(section(0, 0).hideMode).to.equal('lyrics')
       expect(await shown(0)).to.equal(true)
     })
@@ -236,7 +219,7 @@ describe('the setlist page: sections, key, tempo and capo', () => {
       await sections.act(0, 1, 'collapse')
       await sections.act(0, 2, 'collapse')
       for (const display of ['lyrics', 'chords', 'both', 'lyrics'] as const) {
-        sections.setSongDisplay(0, display)
+        await sections.setSongDisplay(0, display)
         for (const index of [1, 2]) expect(await shown(index)).to.equal(false)
         // (the intro is not the person's: it folds itself for the lyrics)
         expect(await shown(0)).to.equal(display !== 'lyrics')
@@ -250,7 +233,7 @@ describe('the setlist page: sections, key, tempo and capo', () => {
       await openWithInstrumentals()
       await rig.page.sections.act(0, 2, 'show-none')
       for (const display of ['lyrics', 'both'] as const) {
-        rig.page.sections.setSongDisplay(0, display)
+        await rig.page.sections.setSongDisplay(0, display)
         expect(section(0, 2).isHidden).to.equal(true)
         expect(section(0, 2).isCollapsed).to.equal(false)
       }
@@ -311,9 +294,9 @@ describe('the setlist page: sections, key, tempo and capo', () => {
         isCollapsed: true,
         isHidden: false,
       })
-      rig.page.sections.applyAll()
+      await rig.page.sections.applyAll()
       await section(0, 0).updateComplete
-      expect(section(0, 0).getDetailsElement()?.open).to.equal(false)
+      expect(section(0, 0).shadowRoot?.querySelector('details')?.open).to.equal(false)
       await rig.page.sections.act(0, 0, 'collapse')
       expect(section(0, 0).isCollapsed).to.equal(false)
       expect(section(0, 0).hideMode).to.equal('chords')
@@ -324,13 +307,13 @@ describe('the setlist page: sections, key, tempo and capo', () => {
       rig.page.sections.states = {
         0: { 0: { hideMode: 'collapse', isCollapsed: true, isHidden: false } },
       }
-      rig.page.sections.applyAll()
+      await rig.page.sections.applyAll()
       await rig.page.sections.act(0, 0, 'show-lyrics')
       expect(rig.page.sections.states[0][0].isCollapsed).to.equal(false)
 
-      $('.song-container')?.dispatchEvent(new SectionToggleEvent(0, 1))
+      $('.song-container')?.dispatchEvent(new SectionActionEvent(0, 1, 'collapse'))
       await waitUntil(() => rig.page.sections.states[0][1]?.isCollapsed, 'the section to fold')
-      $('.song-container')?.dispatchEvent(new SectionToggleEvent(0, 1))
+      $('.song-container')?.dispatchEvent(new SectionActionEvent(0, 1, 'collapse'))
       await waitUntil(() => !rig.page.sections.states[0][1].isCollapsed, 'the section to open')
     })
 
@@ -341,20 +324,21 @@ describe('the setlist page: sections, key, tempo and capo', () => {
         JSON.stringify({ all: 'all', 'verse 1': 'collapse' })
       )
       await rig.open()
-      expect(section(0, 0).getDetailsElement()?.open).to.equal(false)
-      $('.song-container')?.dispatchEvent(new SectionToggleEvent(0, 0))
-      await waitUntil(() => section(0, 0).getDetailsElement()?.open, 'the section to open')
+      expect(section(0, 0).shadowRoot?.querySelector('details')?.open).to.equal(false)
+      $('.song-container')?.dispatchEvent(new SectionActionEvent(0, 0, 'collapse'))
+      await waitUntil(
+        () => section(0, 0).shadowRoot?.querySelector('details')?.open,
+        'the section to open'
+      )
       expect(section(0, 0).hideMode).to.equal('none')
     })
 
     it('do nothing for a section that is not there', async () => {
       await rig.open()
       act(0, 9, 'show-lyrics')
-      $('.song-container')?.dispatchEvent(new SectionToggleEvent(0, 9))
-      rig.page.sections.updateDOM(0, 9)
-      await rig.page.sections.animateToggle(0, 0, document.createElement('details'))
+      $('.song-container')?.dispatchEvent(new SectionActionEvent(0, 9, 'collapse'))
+      await rig.page.sections.show(9)
       $('.song-container')?.dispatchEvent(new CustomEvent(SectionActionEvent.type, { detail: {} }))
-      $('.song-container')?.dispatchEvent(new CustomEvent(SectionToggleEvent.type))
     })
 
     it('are set up once', async () => {

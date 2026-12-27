@@ -1,31 +1,27 @@
 /**
  * How each part of each song of a setlist is shown (hidden, collapsed, chords only...): the
  * user's own choices in this setlist, then their defaults. A section
- * the leader's structure does not sing is hidden, until the person shows it. Finds
- * the song-section elements, shows them, and keeps what is changed (through the page, which
- * saves it with the setlist's capos: see local-state.ts).
+ * the leader's structure does not sing is hidden, until the person shows it. Gives each
+ * <song-display> the states of its sections, hears what is pressed in them, and keeps what is changed (through
+ * the page, which saves it with the setlist's capos: see local-state.ts).
  */
 
 import type { SongDisplay } from '../../components/song-display.ts'
-import {
-  SectionActionEvent,
-  SectionToggleEvent,
-  type SongSection,
-} from '../../components/song-section.ts'
-import type { HideMode, SectionState } from '../data-types.ts'
+import { SectionActionEvent } from '../../components/song-section.ts'
+import type { ChartSection, SectionState } from '../data-types.ts'
 import { getSectionDefaults } from '../preferences.ts'
-import { afterAction, asSongShown, isFolded, type SongShown } from '../section-rules.ts'
+import { openModeOf, suits } from '../section-content.ts'
+import { afterAction, asSongShown, isFolded, SHOWN, type SongShown } from '../section-rules.ts'
 import { sungOrderOf } from '../sung-order.ts'
 import { isEditMode } from './edit-mode-ui.ts'
 import type { SectionStates } from './local-state.ts'
 import type { RuntimeSong } from './runtime-songs.ts'
-import { defaultHideMode, sectionLabel } from './section-defaults.ts'
+import { defaultHideMode } from './section-defaults.ts'
 
 /** What the controller asks of the page it is in */
 export interface SectionHost {
   readonly root: HTMLElement
   readonly songs: RuntimeSong[]
-  spaceId(): string
   /** Keep the section states (and the capos) on this device */
   saveState(): void
 }
@@ -34,179 +30,68 @@ export class SectionController {
   host: SectionHost
   /** The states that differ from the defaults, by song index then the number each section is kept under (`#place`) */
   states: SectionStates = {}
-  #actionHandler?: (event: SectionActionEvent) => void
-  #toggleHandler?: (event: SectionToggleEvent) => void
 
   constructor(host: SectionHost) {
     this.host = host
   }
 
+  #sectionsOf(songIndex: number): ChartSection[] {
+    return this.host.songs[songIndex]?.parsed?.sections ?? []
+  }
+
   /** The number a section is kept under: its place in the chart, or on the lead sheet the chart was made from (`ChartSection.place`) */
   #place(songIndex: number, sectionIndex: number): number {
-    return this.host.songs?.[songIndex]?.parsed?.sections[sectionIndex]?.place ?? sectionIndex
-  }
-
-  applyAll(root: ParentNode = this.host.root) {
-    const editing = isEditMode()
-
-    // Find all song-section elements, including those inside song-display shadow DOMs
-    const sections: SongSection[] = []
-
-    // First, get any song-sections directly in the root
-    sections.push(...root.querySelectorAll('song-section'))
-
-    // Then, query into song-display shadow roots
-    const songDisplays = root.querySelectorAll('song-display')
-    songDisplays.forEach(songDisplay => {
-      if (songDisplay.shadowRoot) {
-        sections.push(...songDisplay.shadowRoot.querySelectorAll('song-section'))
-      }
-    })
-
-    sections.forEach(section => {
-      const songIndex = Number(section.getAttribute('song-index'))
-      const sectionIndex = Number(section.getAttribute('section-index'))
-      if (Number.isNaN(songIndex) || Number.isNaN(sectionIndex)) {
-        return
-      }
-      const state = this.resolve(songIndex, sectionIndex, section)
-      // Apply state via reactive properties
-      section.hideMode = state.hideMode
-      section.isCollapsed = state.isCollapsed
-      section.isHidden = state.isHidden
-      section.editMode = editing
-    })
-  }
-
-  find(songIndex: number, sectionIndex: number): SongSection | null {
-    // First try direct query (in case not in shadow DOM)
-    let section: SongSection | null = this.host.root.querySelector<SongSection>(
-      `song-section[song-index="${songIndex}"][section-index="${sectionIndex}"]`
-    )
-    if (section) return section
-
-    // Query into song-display shadow roots
-    const songDisplays = this.host.root.querySelectorAll<SongDisplay>('song-display')
-    for (const songDisplay of songDisplays) {
-      if (songDisplay.shadowRoot) {
-        section = songDisplay.shadowRoot.querySelector<SongSection>(
-          `song-section[song-index="${songIndex}"][section-index="${sectionIndex}"]`
-        )
-        if (section) return section
-      }
-    }
-
-    return null
+    return this.#sectionsOf(songIndex)[sectionIndex]?.place ?? sectionIndex
   }
 
   /** Whether the leader's structure for this setlist leaves a section out (docs/RECONCILE.md, "Drawn as the leader has it") */
   #notSung(songIndex: number, sectionIndex: number): boolean {
-    const song = this.host.songs?.[songIndex]
+    const song = this.host.songs[songIndex]
     return Boolean(song?.parsed && sungOrderOf(song)?.notSung.includes(sectionIndex))
   }
 
+  // ==================== What the states are ====================
+
   /** How a section is shown on the screen: as the person has it, and hidden where it is not sung, unless they have shown it */
-  resolve(
-    songIndex: number,
-    sectionIndex: number,
-    sectionElement: SongSection | null = null
-  ): SectionState {
-    const state = this.choiceFor(songIndex, sectionIndex, sectionElement)
+  resolve(songIndex: number, sectionIndex: number): SectionState {
+    const state = this.choiceFor(songIndex, sectionIndex)
     return !state.showsNotSung && this.#notSung(songIndex, sectionIndex)
       ? { ...state, isHidden: true }
       : state
   }
 
   /** How the person has a section, whether it is sung or not: what is kept, and never what the leader's structure hides */
-  choiceFor(
-    songIndex: number,
-    sectionIndex: number,
-    sectionElement: SongSection | null = null
-  ): SectionState {
-    // Priority 1: Setlist state override (explicit per-setlist override)
-    const overridesForSong = this.states[songIndex] || {}
-    const override = overridesForSong[this.#place(songIndex, sectionIndex)] || null
-
-    // Priority 2: Global section defaults & app defaults
-    const appDefaults = {
-      hideMode: this.defaultHideModeFor(sectionElement, songIndex, sectionIndex),
-      isCollapsed: false,
-      isHidden: false,
+  choiceFor(songIndex: number, sectionIndex: number): SectionState {
+    const section = this.#sectionsOf(songIndex)[sectionIndex]
+    // Their choice in this setlist, field by field, over what they have for every section
+    return {
+      ...SHOWN,
+      ...(section && {
+        hideMode: defaultHideMode(section.label ?? '', suits(section), getSectionDefaults()),
+      }),
+      ...this.states[songIndex]?.[this.#place(songIndex, sectionIndex)],
     }
-
-    // Merge priorities, field by field
-    return { ...appDefaults, ...override }
   }
 
-  ensureOverride(
-    songIndex: number,
-    sectionIndex: number,
-    sectionElement: SongSection | null = null
-  ): SectionState {
-    if (!this.states[songIndex]) {
-      this.states[songIndex] = {}
-    }
-    const place = this.#place(songIndex, sectionIndex)
-    if (!this.states[songIndex][place]) {
-      const { hideMode, isCollapsed, isHidden } = this.choiceFor(
-        songIndex,
-        sectionIndex,
-        sectionElement
-      )
-      this.states[songIndex][place] = { hideMode, isCollapsed, isHidden }
-    }
-    return this.states[songIndex][place]
-  }
-
-  defaultHideModeFor(
-    sectionElement: SongSection | null,
-    songIndex: number,
-    sectionIndex: number
-  ): HideMode {
-    if (!sectionElement) {
-      sectionElement = this.find(songIndex, sectionIndex)
-    }
-    return defaultHideMode(
-      sectionLabel(sectionElement),
-      sectionElement ? sectionElement.getRecommendedHideMode() : 'none',
-      getSectionDefaults()
-    )
-  }
-
-  /** Every part of a song that is drawn: in the page, and in its song-display (a part drawn twice, in a structure, twice) */
-  #songSections(songIndex: number): SongSection[] {
-    const found = [
-      ...this.host.root.querySelectorAll<SongSection>(`song-section[song-index="${songIndex}"]`),
-    ]
-    for (const display of this.host.root.querySelectorAll('song-display')) {
-      /* v8 ignore next -- a song-display has its shadow root as soon as it is made */
-      const root = display.shadowRoot ?? display
-      found.push(...root.querySelectorAll<SongSection>(`song-section[song-index="${songIndex}"]`))
-    }
-    return found
-  }
-
-  /** The open parts of a song, with their places in it. A part with only chords or only words has no choice to make */
-  #choosable(songIndex: number): { section: SongSection; sectionIndex: number }[] {
-    return this.#songSections(songIndex)
-      .map(section => ({ section, sectionIndex: section.sectionIndex }))
-      .filter(({ section, sectionIndex }) => {
-        if (section.getRecommendedHideMode() !== 'none') return false
-        const state = this.resolve(songIndex, sectionIndex, section)
-        return !state.isHidden && !isFolded(state)
-      })
+  /** How each section of a song is shown, for its <song-display> */
+  statesOf(songIndex: number): SectionState[] {
+    return this.#sectionsOf(songIndex).map((_, index) => this.resolve(songIndex, index))
   }
 
   /**
    * How the whole song is shown, if its parts agree: with the chords hidden (its lyrics), with the lyrics
    * hidden (its chords) or with both; '' when they differ. Parts that are hidden, collapsed or have only
-   * chords or only words are not asked.
+   * chords or only words are not asked: they have no choice to make.
    */
   songDisplay(songIndex: number): SongShown | '' {
+    const states = this.statesOf(songIndex)
     const modes = new Set(
-      this.#choosable(songIndex).map(
-        ({ section, sectionIndex }) => this.resolve(songIndex, sectionIndex, section).hideMode
-      )
+      this.#sectionsOf(songIndex).flatMap((section, index) => {
+        const state = states[index] as SectionState
+        return suits(section) !== 'none' || state.isHidden || isFolded(state)
+          ? []
+          : [state.hideMode]
+      })
     )
     if (modes.size !== 1) return ''
     const [mode] = modes
@@ -219,139 +104,61 @@ export class SectionController {
           : ''
   }
 
+  // ==================== Showing them ====================
+
+  /** Have a song shown as its states say, and in edit mode or not, if it is drawn: resolves once it is */
+  async show(songIndex: number): Promise<void> {
+    const display = this.host.root.querySelector<SongDisplay>(`#song-${songIndex} song-display`)
+    if (!display) return
+    display.sectionStates = this.statesOf(songIndex)
+    display.editMode = isEditMode()
+    await display.updateComplete
+  }
+
+  /** The same, of every song that is drawn */
+  async applyAll(): Promise<void> {
+    await Promise.all(this.host.songs.map((_, index) => this.show(index)))
+  }
+
+  // ==================== Changing them ====================
+
   /** Show the whole song as its lyrics, its chords, or both (`asSongShown`), but for the parts that are hidden */
-  setSongDisplay(songIndex: number, display: SongShown) {
-    for (const section of this.#songSections(songIndex)) {
-      const { sectionIndex } = section
-      const before = this.resolve(songIndex, sectionIndex, section)
-      const state = asSongShown(before, display, section.getRecommendedHideMode())
-      if (state === before) continue
-      this.states[songIndex] ??= {}
-      this.states[songIndex][this.#place(songIndex, sectionIndex)] = state
-      this.updateDOM(songIndex, sectionIndex)
+  async setSongDisplay(songIndex: number, display: SongShown): Promise<void> {
+    for (const [index, section] of this.#sectionsOf(songIndex).entries()) {
+      const before = this.resolve(songIndex, index)
+      const state = asSongShown(before, display, suits(section))
+      if (state !== before) this.#keep(songIndex, index, state)
     }
     this.host.saveState()
+    await this.show(songIndex)
   }
 
   /** One of a section's controls was used: what it does is the same in the library (section-rules.ts); here it is kept */
-  async act(songIndex: number, sectionIndex: number, action: string) {
-    const component = this.find(songIndex, sectionIndex)
-    if (action === 'collapse') {
-      const details = component?.getDetailsElement()
-      if (details) await this.animateToggle(songIndex, sectionIndex, details)
-      return
-    }
-    this.#keep(songIndex, sectionIndex, action, component)
-    this.updateDOM(songIndex, sectionIndex)
-  }
-
-  /** The section's state after an action, kept on this device */
-  #keep(
-    songIndex: number,
-    sectionIndex: number,
-    action: string,
-    component: SongSection | null
-  ): SectionState {
-    const state = afterAction(this.ensureOverride(songIndex, sectionIndex, component), action, {
-      openMode: component?.openMode ?? 'none',
-      notSung: this.#notSung(songIndex, sectionIndex),
-    })
-    this.states[songIndex][this.#place(songIndex, sectionIndex)] = state
-    this.host.saveState()
-    return state
-  }
-
-  async animateToggle(songIndex: number, sectionIndex: number, details: HTMLDetailsElement) {
-    const component = this.find(songIndex, sectionIndex)
-    /** Every place it is drawn, the one that moves too: they show the same whichever was pressed */
-    const follow = (state: SectionState) => {
-      for (const section of this.#songSections(songIndex)) {
-        if (section.sectionIndex !== sectionIndex) continue
-        section.hideMode = state.hideMode
-        section.isCollapsed = state.isCollapsed
-      }
-    }
-    const content = details.querySelector<HTMLElement>('.section-content')
-    const body = content?.parentElement
-    const wrapper = details.closest<HTMLElement>('.song-section-wrapper') || details
-    if (!content || !body) return
-
-    const editing = isEditMode()
-    // The row the content is in goes between none and all of its height, whatever that is on each frame: a grid of
-    // bars is laid out over the first few, and going to a height measured before them ended in a jump
-    const slide = async (from: string, to: string) => {
-      content.style.overflow = 'hidden'
-      await body.animate([{ gridTemplateRows: from }, { gridTemplateRows: to }], {
-        duration: 350,
-        easing: 'cubic-bezier(0.4, 0, 0.2, 1)',
-      }).finished
-      content.style.overflow = ''
-    }
-
-    if (isFolded(this.choiceFor(songIndex, sectionIndex, component))) {
-      // Opening: update state first
-      follow(this.#keep(songIndex, sectionIndex, 'collapse', component))
-      wrapper.classList.remove('section-collapsed')
-      // In normal mode, open details; in edit mode it's always open
-      if (!editing) details.open = true
-      await slide('0fr', '1fr')
-    } else {
-      // Closing: animate first, then update state
-      await slide('1fr', '0fr')
-      follow(this.#keep(songIndex, sectionIndex, 'collapse', component))
-      wrapper.classList.add('section-collapsed')
-      // In normal mode, close details; in edit mode keep it open
-      if (!editing) details.open = false
-    }
-  }
-
-  updateDOM(songIndex: number, sectionIndex: number) {
-    // (every place it is drawn: a song in its structure's order draws a section sung again later again)
-    const components = this.#songSections(songIndex).filter(
-      component => component.sectionIndex === sectionIndex
+  async act(songIndex: number, sectionIndex: number, action: string): Promise<void> {
+    const section = this.#sectionsOf(songIndex)[sectionIndex]
+    if (!section) return
+    const facts = { openMode: openModeOf(section), notSung: this.#notSung(songIndex, sectionIndex) }
+    this.#keep(
+      songIndex,
+      sectionIndex,
+      afterAction(this.choiceFor(songIndex, sectionIndex), action, facts)
     )
-    const first = components[0]
-    if (!first) return
-    const state = this.resolve(songIndex, sectionIndex, first)
-    const editing = isEditMode()
-    // Apply state via reactive properties
-    for (const component of components) {
-      component.hideMode = state.hideMode
-      component.isCollapsed = state.isCollapsed
-      component.isHidden = state.isHidden
-      component.editMode = editing
-    }
+    this.host.saveState()
+    await this.show(songIndex)
   }
+
+  #keep(songIndex: number, sectionIndex: number, state: SectionState) {
+    this.states[songIndex] ??= {}
+    this.states[songIndex][this.#place(songIndex, sectionIndex)] = state
+  }
+
+  /** (the same listener each time, so that a page that starts again hears each press once) */
+  readonly #acted = ({ songIndex, sectionIndex, action }: SectionActionEvent) =>
+    void this.act(songIndex, sectionIndex, action)
 
   listen() {
-    const container = this.host.root.querySelector<HTMLElement>('.song-container')
-    if (!container) return
-
-    if (!this.#actionHandler) {
-      this.#actionHandler = event => {
-        const { songIndex, sectionIndex, action } = event
-        if (typeof songIndex !== 'number' || typeof sectionIndex !== 'number' || !action) {
-          return
-        }
-        void this.act(songIndex, sectionIndex, action)
-      }
-      container.addEventListener(SectionActionEvent.type, this.#actionHandler)
-    }
-
-    if (!this.#toggleHandler) {
-      this.#toggleHandler = event => {
-        const { songIndex, sectionIndex } = event
-        if (typeof songIndex !== 'number' || typeof sectionIndex !== 'number') {
-          return
-        }
-        // (the one that was pressed, where a part is drawn more than once)
-        const pressed = this.#songSections(songIndex).find(each => each === event.composedPath()[0])
-        const details = (pressed ?? this.find(songIndex, sectionIndex))?.getDetailsElement()
-        if (details) {
-          this.animateToggle(songIndex, sectionIndex, details)
-        }
-      }
-      container.addEventListener(SectionToggleEvent.type, this.#toggleHandler)
-    }
+    this.host.root
+      .querySelector<HTMLElement>('.song-container')
+      ?.addEventListener(SectionActionEvent.type, this.#acted)
   }
 }

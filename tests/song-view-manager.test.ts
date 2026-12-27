@@ -17,10 +17,7 @@ describe('the song view', () => {
   async function show() {
     container = document.createElement('div')
     document.body.append(container)
-    const display = await renderSongView(new ChordProParser().parse(chart), container, {
-      songIndex: 0,
-      capo: 0,
-    })
+    const display = await renderSongView(new ChordProParser().parse(chart), container)
     await display.updateComplete
     return display
   }

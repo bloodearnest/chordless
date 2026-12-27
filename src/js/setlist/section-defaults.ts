@@ -24,12 +24,6 @@ export function hideModeForChoice(choice: unknown): HideMode {
   }
 }
 
-/** A part's name as the defaults name it: lower case, trimmed */
-export function sectionLabel(section: { dataset?: DOMStringMap; label?: string } | null): string {
-  const label = section?.dataset?.label || section?.label || ''
-  return label.trim().toLowerCase()
-}
-
 /**
  * The hide mode for a part named `label`, which has `recommended` as its own (the one that
  * suits what is in it). A choice that would leave nothing to show collapses the part instead.
@@ -39,7 +33,8 @@ export function defaultHideMode(
   recommended: 'lyrics' | 'chords' | 'none',
   defaults: SectionDefaults
 ): HideMode {
-  const choice = label && Object.hasOwn(defaults, label) ? defaults[label] : defaults.all
+  const name = label.trim().toLowerCase()
+  const choice = name && Object.hasOwn(defaults, name) ? defaults[name] : defaults.all
   const wanted = hideModeForChoice(choice)
   if (wanted === 'none') return recommended
   // Chords only, for a part with only words (or the other way round)

@@ -9,11 +9,7 @@ import type { AppHeader } from '../src/components/app-header.ts'
 import { KeyChangeEvent, type KeySelector } from '../src/components/key-selector.ts'
 import type { ScoreView } from '../src/components/score-view.ts'
 import { type SongInfoDialog, SongRangeChangedEvent } from '../src/components/song-info-dialog.ts'
-import {
-  SectionActionEvent,
-  SectionToggleEvent,
-  type SongSection,
-} from '../src/components/song-section.ts'
+import { SectionActionEvent, type SongSection } from '../src/components/song-section.ts'
 import { openDefaultSpace } from '../src/js/all-spaces.ts'
 import type { ChordlessDB } from '../src/js/db.ts'
 import { setRouter } from '../src/js/navigation.ts'
@@ -167,8 +163,10 @@ describe('the library view, with a song open', function () {
   })
 
   describe('a section', () => {
-    const act = (index: number, action: string) =>
+    const act = async (index: number, action: string) => {
       section(index).dispatchEvent(new SectionActionEvent(0, index, action))
+      await must(view.querySelector('song-display')).updateComplete
+    }
 
     it('offers a deleted chart in edit mode and restores the same song from the library', async () => {
       await open()
@@ -208,11 +206,11 @@ describe('the library view, with a song open', function () {
     it('shows chords only, lyrics only, or both, as it is told', async () => {
       await open()
 
-      act(0, 'show-lyrics')
+      await act(0, 'show-lyrics')
       expect(section(0).hideMode).to.equal('chords')
-      act(0, 'show-chords')
+      await act(0, 'show-chords')
       expect(section(0).hideMode).to.equal('lyrics')
-      act(0, 'show-all')
+      await act(0, 'show-all')
       expect(section(0).hideMode).to.equal('none')
       expect(section(1).hideMode, 'the others are left as they were').to.equal('none')
     })
@@ -220,22 +218,22 @@ describe('the library view, with a song open', function () {
     it('can be hidden outright, which shows it again when it is shown in any way', async () => {
       await open()
 
-      act(1, 'show-none')
+      await act(1, 'show-none')
       expect(section(1).isHidden).to.equal(true)
       expect(section(1).hideMode).to.equal('hide')
 
-      act(1, 'show-lyrics')
+      await act(1, 'show-lyrics')
       expect(section(1).isHidden).to.equal(false)
       expect(section(1).hideMode).to.equal('chords')
     })
 
     it('is opened by being shown in any way, as in a setlist', async () => {
       await open()
-      act(2, 'collapse')
-      act(2, 'show-all')
+      await act(2, 'collapse')
+      await act(2, 'show-all')
       await section(2).updateComplete
       expect(section(2).isCollapsed).to.equal(false)
-      expect(section(2).getDetailsElement()?.open).to.equal(true)
+      expect(section(2).shadowRoot?.querySelector('details')?.open).to.equal(true)
     })
 
     it('takes no annotations, as there is no setlist to keep them in', async () => {
@@ -250,15 +248,15 @@ describe('the library view, with a song open', function () {
 
     it('is collapsed, and opened again, by the collapse action', async () => {
       await open()
-      const details = must(section(0).getDetailsElement())
+      const details = must(section(0).shadowRoot?.querySelector('details'))
       expect(details.open).to.equal(true)
 
-      act(0, 'collapse')
+      await act(0, 'collapse')
       await section(0).updateComplete
       expect(section(0).isCollapsed).to.equal(true)
       expect(details.open).to.equal(false)
 
-      act(0, 'collapse')
+      await act(0, 'collapse')
       await section(0).updateComplete
       expect(section(0).isCollapsed).to.equal(false)
       expect(details.open).to.equal(true)
@@ -266,20 +264,22 @@ describe('the library view, with a song open', function () {
 
     it('is opened again to what it showed before', async () => {
       await open()
-      act(0, 'show-lyrics')
-      act(0, 'collapse')
-      act(0, 'collapse')
+      await act(0, 'show-lyrics')
+      await act(0, 'collapse')
+      await act(0, 'collapse')
       expect(section(0).isCollapsed).to.equal(false)
       expect(section(0).hideMode).to.equal('chords')
     })
 
-    it('is collapsed, and opened again, by its toggle', async () => {
+    it('is collapsed, and opened again, by its heading', async () => {
       await open()
-
-      section(1).dispatchEvent(new SectionToggleEvent(0, 1))
+      const press = async () => {
+        must(section(1).shadowRoot?.querySelector('summary')).click()
+        await must(view.querySelector('song-display')).updateComplete
+      }
+      await press()
       expect(section(1).isCollapsed).to.equal(true)
-
-      section(1).dispatchEvent(new SectionToggleEvent(0, 1))
+      await press()
       expect(section(1).isCollapsed).to.equal(false)
     })
 
@@ -288,7 +288,7 @@ describe('the library view, with a song open', function () {
       const before = sections().map(s => [s.hideMode, s.isHidden, s.isCollapsed])
 
       section(0).dispatchEvent(new SectionActionEvent(0, 9, 'show-none'))
-      section(0).dispatchEvent(new SectionToggleEvent(0, 9))
+      await must(view.querySelector('song-display')).updateComplete
 
       expect(sections().map(s => [s.hideMode, s.isHidden, s.isCollapsed])).to.deep.equal(before)
     })
@@ -567,6 +567,7 @@ describe('the library view, with a song open', function () {
       await open()
       toggleEditMode()
       expect(document.body.classList.contains('edit-mode')).to.equal(true)
+      await must(view.querySelector('song-display')).updateComplete
       expect(sections().every(s => s.editMode)).to.equal(true)
 
       view.remove()

@@ -825,7 +825,6 @@ export class ImportSteps extends LitElement {
             : html`<song-display
               .parsed=${(this._tab === 'sheet' && sheet ? sheet : chart).parsed}
               .cues=${this._tab === 'sheet' ? this.#cues : null}
-              .editable=${false}
             ></song-display>`
         }
       </div>

@@ -2,18 +2,28 @@ import { css, html, LitElement, nothing } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
 import './song-section.ts'
 import { ContextConsumer } from '@lit/context'
-import { attachAnnotations, type ChartAnnotations } from '../js/annotations/shown.ts'
-import type { ChartSection, ParsedChart } from '../js/data-types.ts'
+import {
+  attachAnnotations,
+  type ChartAnnotations,
+  type LineAnnotation,
+} from '../js/annotations/shown.ts'
+import type { ChartSection, ParsedChart, SectionState, ShownAnnotation } from '../js/data-types.ts'
 import { displayPreferencesContext } from '../js/display-preferences.ts'
 import { type PitchId, pitchSemitones } from '../js/instrument-pitch.ts'
 import type { SongCues } from '../js/score-section.ts'
-import { isEditMode } from '../js/setlist/edit-mode-ui.ts'
+import { SHOWN } from '../js/section-rules.ts'
 import type { SungOrder } from '../js/sung-order.ts'
 import { t } from '../js/text.ts'
 import { DEFAULT_NASHVILLE_MINOR, transposeKeyName } from '../js/transpose.ts'
 import { shapesFor, type Tuning } from '../js/tuning.ts'
 import { annotationStyles, renderAnnotations } from './chart-annotation.ts'
-import { AnnotationRequestEvent } from './song-section.ts'
+import { AnnotationRequestEvent, type SongSection } from './song-section.ts'
+
+/** (one for every section with none, so that it is not drawn again for being given another) */
+const NO_ANNOTATIONS: { lines: LineAnnotation[]; title: ShownAnnotation[] } = {
+  lines: [],
+  title: [],
+}
 
 /** How chords are shown before the page has said */
 const NO_DISPLAY_PREFERENCES = {
@@ -49,8 +59,10 @@ export class SongDisplay extends LitElement {
     annotations: { attribute: false },
     /** The notes of the song's lead sheet that its sections show (docs/LEAD_SHEETS.md, "In the chart") */
     cues: { attribute: false },
-    /** Whether edit mode (which is <body>'s) shows its controls here: not on paper, which is printed from edit mode too (docs/PRINTING.md) */
-    editable: { type: Boolean, attribute: false },
+    /** How each section is shown, by its place in `parsed`: the page's to say, which hears what is pressed in one (`SectionActionEvent`) */
+    sectionStates: { attribute: false },
+    /** Whether its controls are shown, to change it */
+    editMode: { type: Boolean, attribute: false },
     /** Whether the song takes annotations, in edit mode: one of a setlist does, and one looked at in the library has nowhere to keep them */
     annotatable: { type: Boolean, attribute: false },
     /** The order its sections are drawn in, those not sung last; null: as the chart is written (docs/RECONCILE.md) */
@@ -66,7 +78,8 @@ export class SongDisplay extends LitElement {
   declare pitch: PitchId | null
   declare annotations: ChartAnnotations | null
   declare cues: SongCues | null
-  declare editable: boolean
+  declare sectionStates: SectionState[]
+  declare editMode: boolean
   declare annotatable: boolean
   declare order: SungOrder | null
   declare marksNotSung: boolean
@@ -126,7 +139,8 @@ export class SongDisplay extends LitElement {
     this.pitch = null
     this.annotations = null
     this.cues = null
-    this.editable = true
+    this.sectionStates = []
+    this.editMode = false
     this.annotatable = true
     this.order = null
     this.marksNotSung = false
@@ -156,10 +170,9 @@ export class SongDisplay extends LitElement {
 
     // (a new one is added from the bar under the header, in edit mode: nothing is added here, so the song does not move)
     const song = this.annotations?.song ?? []
-    const editing = this.editable && isEditMode()
     return html`${
       song.length
-        ? html`<div class=${editing ? 'song-annotations editing' : 'song-annotations'} @click=${this._onSongAnnotationClick}>
+        ? html`<div class=${this.editMode ? 'song-annotations editing' : 'song-annotations'} @click=${this._onSongAnnotationClick}>
               ${song.map(annotation => renderAnnotations([annotation], annotation.orphan))}
             </div>`
         : nothing
@@ -168,6 +181,14 @@ export class SongDisplay extends LitElement {
         ? html`${drawn(sung, 0)}<h2 class="not-sung">${t('print-not-sung')}</h2>${drawn(notSung, sung.length)}`
         : drawn(order, 0)
     }`
+  }
+
+  /** It is drawn once its sections are */
+  override async getUpdateComplete(): Promise<boolean> {
+    const done = await super.getUpdateComplete()
+    const sections = this.renderRoot.querySelectorAll<SongSection>('song-section')
+    await Promise.all([...sections].map(section => section.updateComplete))
+    return done
   }
 
   /**
@@ -182,7 +203,7 @@ export class SongDisplay extends LitElement {
 
   /** Edit mode: an annotation of the song's is tapped to change it */
   _onSongAnnotationClick(event: Event): void {
-    if (!this.editable || !isEditMode()) return
+    if (!this.editMode) return
     const annotation = (event.target as HTMLElement).closest<HTMLElement>('[data-annotation-id]')
     if (!annotation) return
     this.dispatchEvent(
@@ -212,16 +233,21 @@ export class SongDisplay extends LitElement {
     const shapes = shapesFor(up, capoValue, semitones =>
       displayKey ? transposeKeyName(displayKey, semitones) : ''
     )
+    const annotations = this.annotations?.sections[index] ?? NO_ANNOTATIONS
+    const { hideMode, isCollapsed, isHidden } = this.sectionStates[index] ?? SHOWN
     return html`
       <song-section
-        .lines=${attachAnnotations(section.lines, this.annotations?.sections[index]?.lines ?? [])}
-        .titleAnnotations=${this.annotations?.sections[index]?.title ?? []}
+        .lines=${attachAnnotations(section.lines, annotations.lines)}
+        .titleAnnotations=${annotations.title}
+        .hideMode=${hideMode}
+        .isCollapsed=${isCollapsed}
+        .isHidden=${isHidden}
+        .editMode=${this.editMode}
         .label=${section.label || ''}
         .note=${section.note || ''}
         .keyChange=${keyChange}
         .songIndex=${this.songIndex}
         .sectionIndex=${index}
-        .chordsOnly=${section.chordsOnly === true}
         .annotatable=${this.annotatable}
         .displayAsNashville=${nashville}
         .nashvilleMinor=${nashvilleMinor ?? DEFAULT_NASHVILLE_MINOR}

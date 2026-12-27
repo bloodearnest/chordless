@@ -100,15 +100,6 @@ describe('the setlist page: corners', () => {
     rig.page._addSongModal.close()
   })
 
-  it('leaves alone a section without its indexes', async () => {
-    await rig.open()
-    const stray = document.createElement('song-section')
-    stray.setAttribute('song-index', 'x')
-    rig.root.append(stray)
-    rig.page.sections.applyAll()
-    expect(stray.hideMode).to.not.equal('lyrics')
-  })
-
   it('lets the observer watch again once a smooth scroll is done', async () => {
     await rig.open()
     rig.page.scrollToSection('song-1', 1)
@@ -246,19 +237,6 @@ describe('the setlist page: corners', () => {
     other.dispose()
     await started
     expect(other._disposed).to.equal(true)
-  })
-
-  it('finds a song section among its own children by its indexes', async () => {
-    await rig.open()
-    const stray = document.createElement('song-section')
-    stray.setAttribute('song-index', '7')
-    stray.setAttribute('section-index', '7')
-    rig.root.append(stray)
-    expect(rig.page.sections.find(7, 7)).to.equal(stray)
-    expect(rig.page.sections.find(8, 8)).to.equal(null)
-    stray.setAttribute('song-index', '0')
-    stray.setAttribute('section-index', 'x')
-    rig.page.sections.applyAll()
   })
 
   it('fills in a section’s own state from the defaults, field by field', async () => {

@@ -8,6 +8,7 @@
  * - what is stored is what was asked for, of the songs it was asked of, and nothing else;
  * - what the page shows of each song (its key, tempo, capo, annotations and chart) is what is stored;
  * - each section is as the person has it, wherever the song has gone and however often it was drawn again;
+ * - a song shown as its lead sheet is that song still, in the key it is played in, and one with no lead sheet never is;
  * - a page opened now on what is stored would show the same.
  *
  * One song of the setlist may be one this device does not have (a setlist can come before its song does): it has its place in
@@ -17,6 +18,7 @@
  */
 import { expect } from '@open-wc/testing'
 import fc from 'fast-check'
+import type { ScoreView } from '../src/components/score-view.ts'
 import type { SongDisplay } from '../src/components/song-display.ts'
 import type { SongSection } from '../src/components/song-section.ts'
 import type { ParsedChart, SharedChartAnnotation } from '../src/js/data-types.ts'
@@ -26,6 +28,7 @@ import { setBodyEditMode } from '../src/js/setlist/edit-mode-ui.ts'
 import { buildRuntimeSongs } from '../src/js/setlist/runtime-songs.ts'
 import { makeEntry } from './builders.ts'
 import { modelParams } from './model-params.ts'
+import { sampleRecord } from './score-sample.ts'
 import { must, useSetlistPage } from './setlist-page-harness.ts'
 import { waitUntil } from './test-helpers.ts'
 
@@ -52,6 +55,7 @@ type Action =
   | { do: 'remove'; at: number }
   | { do: 'section'; section: number; action: string }
   | { do: 'song-shown'; as: 'lyrics' | 'chords' | 'both' }
+  | { do: 'sheet'; on: boolean }
   | { do: 'elsewhere'; at: number; key: string; tempo: number }
 
 const at = fc.nat(4)
@@ -67,12 +71,22 @@ const songShownArb: fc.Arbitrary<Action> = fc.record({
   do: is('song-shown'),
   as: fc.constantFrom('lyrics', 'chords', 'both'),
 })
+const sheetArb: fc.Arbitrary<Action> = fc.record({ do: is('sheet'), on: fc.boolean() })
 /** Mostly what is done to sections, with what draws the song again in between */
 const lookArb: fc.Arbitrary<Action> = fc.oneof(
   { weight: 5, arbitrary: sectionArb },
   { weight: 3, arbitrary: songShownArb },
+  { weight: 2, arbitrary: sheetArb },
   { weight: 1, arbitrary: fc.record({ do: is('key'), key }) },
   { weight: 1, arbitrary: fc.record({ do: is('capo'), capo: fc.nat(3) }) }
+)
+/** Songs shown each in its own way, and moved about */
+const placeArb: fc.Arbitrary<Action> = fc.oneof(
+  { weight: 3, arbitrary: fc.record({ do: is('show'), at }) },
+  { weight: 3, arbitrary: sheetArb },
+  { weight: 2, arbitrary: sectionArb },
+  { weight: 3, arbitrary: fc.record({ do: is('move'), from: at, to: at }) },
+  { weight: 1, arbitrary: fc.record({ do: is('remove'), at }) }
 )
 const actionArb: fc.Arbitrary<Action> = fc.oneof(
   { weight: 3, arbitrary: fc.record({ do: is('show'), at }) },
@@ -87,6 +101,7 @@ const actionArb: fc.Arbitrary<Action> = fc.oneof(
   { weight: 1, arbitrary: fc.record({ do: is('remove'), at }) },
   { weight: 4, arbitrary: sectionArb },
   { weight: 2, arbitrary: songShownArb },
+  { weight: 3, arbitrary: sheetArb },
   { weight: 1, arbitrary: fc.record({ do: is('elsewhere'), at, key, tempo }) }
 )
 
@@ -101,6 +116,8 @@ interface Wanted {
   tempo: number | null
   capo: number
   annotations: string[]
+  /** Whether it is shown as its lead sheet */
+  sheet: boolean
   /** How this person has each section: the verse and the chorus of every chart (none, for the song that is not here) */
   sections: Look[]
 }
@@ -141,8 +158,15 @@ describe('the setlist page, through any edits', () => {
 
   // (a section folds and opens over a third of a second: what it comes to is what is asked about here)
   const { animate } = Element.prototype
-  before(() => {
-    Element.prototype.animate = () => ({ finished: Promise.resolve() }) as unknown as Animation
+  /** The songs with a lead sheet: all but the second and the fourth */
+  const withSheet = new Set<string>()
+  before(async () => {
+    for (const song of [rig.songs[0], rig.songs[2]]) {
+      await rig.db.saveScore(sampleRecord(must(song).uuid, 'G'))
+      withSheet.add(must(song).id)
+    }
+    Element.prototype.animate = () =>
+      ({ finished: Promise.resolve(), cancel: () => undefined }) as unknown as Animation
   })
   after(() => {
     Element.prototype.animate = animate
@@ -168,6 +192,7 @@ describe('the setlist page, through any edits', () => {
       ...(own[order] as (typeof own)[number]),
       capo: 0,
       annotations: [],
+      sheet: false,
       // (the chorus of a chart has only words, so its chords are what is left out)
       sections:
         songId === NOT_HERE.songId
@@ -211,9 +236,13 @@ describe('the setlist page, through any edits', () => {
       const verse = song?.sections[0]
       if (!verse) return
       await page._drawSong(shown)
-      page.sections.setSongDisplay(shown, action.as)
+      await page.sections.setSongDisplay(shown, action.as)
       // (the chorus has only words, which there is no choice to make of; and what is hidden or folded stays so)
       if (!verse.hidden) verse.without = SONG_WITHOUT[action.as]
+    } else if (action.do === 'sheet') {
+      if (!song) return
+      await page.setMelodyMode(shown, action.on)
+      song.sheet = action.on && withSheet.has(song.songId)
     } else if (action.do === 'elsewhere') {
       const index = place(action.at)
       const changed = wanted[index]
@@ -272,7 +301,7 @@ describe('the setlist page, through any edits', () => {
       })),
       `${trail}: what the page shows`
     ).to.deep.equal(
-      wanted.map(({ sections: _sections, ...song }) => ({
+      wanted.map(({ sections: _sections, sheet: _sheet, ...song }) => ({
         ...song,
         key: song.key ?? LIBRARY.key,
         tempo: song.tempo ?? LIBRARY.tempo,
@@ -299,6 +328,30 @@ describe('the setlist page, through any edits', () => {
         `${trail}: the sections as they were set (${viewed.sections.map(seen)}, not ${looks()})`,
         { interval: 5 }
       )
+
+    // Every song that is drawn, as its lead sheet or as its lyrics, and never as both
+    const drawnAs = () =>
+      page.songs.map((_, index) => {
+        const display = rig.$(`#song-${index} song-display`)
+        if (!display) return null
+        const sheets = [...rig.$$<ScoreView>(`#song-${index} score-view`)].filter(
+          sheet => !sheet.hidden
+        )
+        return [display.style.display === 'none' ? '' : 'lyrics', ...sheets.map(s => s.songKey)]
+      })
+    const wantedAs = () =>
+      wanted.map((song, index) =>
+        page._songDrawn(index) ? (song.sheet ? ['', song.key ?? LIBRARY.key] : ['lyrics']) : null
+      )
+    await waitUntil(
+      () => JSON.stringify(drawnAs()) === JSON.stringify(wantedAs()),
+      `${trail}: the lead sheets as they were set (${JSON.stringify(wantedAs())}, not ${JSON.stringify(drawnAs())})`,
+      { interval: 5 }
+    )
+    expect(
+      page.songs.map(song => page.isMelodyOn(song)),
+      `${trail}: which songs the page has as lead sheets`
+    ).to.deep.equal(wanted.map(song => song.sheet))
 
     // The page's own copies of what is stored
     expect(page.currentSetlist?.songs, `${trail}: the page's setlist`).to.deep.equal(stored.songs)
@@ -366,6 +419,19 @@ describe('the setlist page, through any edits', () => {
     await fc.assert(
       fc.asyncProperty(fc.array(lookArb, { minLength: 4, maxLength: 14 }), async actions =>
         run(await start(1), [{ do: 'show', at: 0 }, ...actions])
+      ),
+      params
+    )
+  })
+
+  it('has what was set for a song go with it, wherever it is moved', async function () {
+    this.timeout(120000)
+    await fc.assert(
+      fc.asyncProperty(
+        fc.array(placeArb, { minLength: 4, maxLength: 14 }),
+        // (the first song has a lead sheet, and is shown as it to begin with)
+        async actions =>
+          run(await start(4), [{ do: 'show', at: 0 }, { do: 'sheet', on: true }, ...actions])
       ),
       params
     )
