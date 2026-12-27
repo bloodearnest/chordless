@@ -51,7 +51,14 @@ people in a church's file who are not members yet, to be invited one by one.
 
 A newly imported chart keeps its song's CCLI number if the chart text omits it, along with the generator version and lead sheet
 comparison saved on the chart. Those details let a generated chart stay with its song and preserve any recorded differences
-between the chart and its lead sheet.
+between the chart and its lead sheet. The order the song is sung in (its form, with what a leader set) goes with it too, and the
+text an edited chart had before the edit (`songs/….before-edit.cho`), as they do when songs are copied to another space.
+
+"Reset from this export" puts the songs and setlists here back to what the file has (`src/js/space-restore.ts`). A song keeps its link to
+its library, so it is sent as an edit of the song. What an older file does not say, such as the order sung, is left as it is here.
+
+Each of these names a song's fields for itself. `tests/song-copies.test.ts` sends a song with every field each way: a field added to
+`SongRecord` does not compile there until it has a value, and is then lost by a way only if the test says why.
 
 ## Where it is in the code
 

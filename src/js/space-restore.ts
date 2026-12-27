@@ -7,8 +7,9 @@
  *
  * - **In both, and different:** the file's content replaces the content here. The record keeps
  *   its uuid (so the capo and sections kept on this device for the song stay with it) and its link
- *   to its stored song, which makes the change an ordinary local edit: the next sync sends it as
- *   an update of the same file, not as a second one.
+ *   to its song in the library, which makes the change an ordinary local edit: the next sync sends it as
+ *   an update of the same song. What the file does not say (an older one says nothing of the order a song
+ *   is sung in) is left as it is here.
  * - **Only in the file:** added, with the uuid it has there, so the setlists that name it find it.
  * - **Only here:** kept, and counted. A deletion of a song in the file is a decision this does not
  *   take; the plan says how many there are.
@@ -19,9 +20,11 @@
  * the file, so the user is told what a reset undoes before it is done.
  */
 
-import type { Setlist, SongRecord } from './data-types.ts'
+import type { ChartEdit, ChordProRecord, Setlist, SongRecord } from './data-types.ts'
 import type { ChordlessDB } from './db.ts'
+import type { FormDocument } from './song-form-document.ts'
 import type { SpaceExport } from './space-export.ts'
+import { editOf } from './space-transfer.ts'
 import { setlistContent, setlistContentHash } from './sync/setlist-hash.ts'
 import { ulid } from './ulid.ts'
 
@@ -45,6 +48,7 @@ const SONG_CONTENT_FIELDS = [
   'importUser',
   'importSource',
   'sourceUrl',
+  'licence',
 ] as const
 
 /** A song or setlist a reset would touch */
@@ -83,15 +87,38 @@ export type ResetReport = Pick<
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null)
 
-/** Whether a song differs from the file's: its chart's text, or what the record says of it */
+/**
+ * What a person decided of the order a song is sung in: the rest of its form is worked out from the chart and the lead sheet, and a form
+ * worked out again since the file was made is not a change to undo
+ */
+function decidedIn(form: SongRecord['form']) {
+  const { structures, default: chosen } = (form ?? {}) as Partial<FormDocument>
+  return [structures?.edited, chosen?.by === 'person' ? chosen.structure : null]
+}
+
+/** A chart as the file has it: its text, and the text before the edit where it is an edited one */
+interface FileChart {
+  content: string | undefined
+  edit: ChartEdit | undefined
+}
+
+const chartIn = (exported: SpaceExport, { chordproFileId }: SongRecord): FileChart => ({
+  content: exported.chordpro.get(chordproFileId),
+  edit: exported.edits.get(chordproFileId),
+})
+
+/** Whether a song differs from the file's: its chart, or what the record says of it. What the file does not say is no difference */
 function songDiffers(
   here: SongRecord,
   there: SongRecord,
-  hereText: string | undefined,
-  thereText: string | undefined
+  hereChart: ChordProRecord | undefined,
+  { content, edit }: FileChart
 ): boolean {
-  if (hereText !== thereText) return true
-  return SONG_CONTENT_FIELDS.some(field => !same(here[field], there[field]))
+  if (hereChart?.content !== content || (edit && hereChart?.base !== edit.base)) return true
+  if (there.form && !same(decidedIn(here.form), decidedIn(there.form))) return true
+  return SONG_CONTENT_FIELDS.some(
+    field => there[field] !== undefined && !same(here[field], there[field])
+  )
 }
 
 /** A setlist as an export holds it: no sync state */
@@ -126,12 +153,7 @@ export async function planReset(exported: SpaceExport, db: ChordlessDB): Promise
     const item = { id: there.uuid, label: there.title, newerHere: false }
     if (!here) plan.songsAdded.push(item)
     else if (
-      songDiffers(
-        here,
-        there,
-        (await db.getChordPro(here.chordproFileId))?.content,
-        exported.chordpro.get(there.chordproFileId)
-      )
+      songDiffers(here, there, await db.getChordPro(here.chordproFileId), chartIn(exported, there))
     ) {
       plan.songsReplaced.push({
         ...item,
@@ -178,24 +200,31 @@ export async function resetToExport(exported: SpaceExport, db: ChordlessDB): Pro
   for (const there of exported.songs) {
     if (!replacing.has(there.uuid) && !adding.has(there.uuid)) continue
     const here = await db.getSong(there.uuid)
-    const content = exported.chordpro.get(there.chordproFileId)
+    const { content, edit } = chartIn(exported, there)
     if (content === undefined) continue
     // (the chart keeps the id it has here; a new song gets one of its own: the file's is a path)
     const chordproFileId = here?.chordproFileId ?? `chordpro-${ulid()}`
     const chart = here ? await db.getChordPro(chordproFileId) : undefined
+    const sameText = chart?.content === content
     await db.saveChordPro({
       id: chordproFileId,
+      ...(edit ?? (chart && sameText ? editOf(chart) : undefined)),
       content,
       contentHash: there.contentHash,
       createdDate: chart?.createdDate ?? now,
       modifiedDate: now,
     })
-    // (saveSong keeps the song's link to the server, since this copy has none: the
+    // (over the song here, for what the file does not say, and for its link to the library: the
     // difference from what was last synced is what makes sync send it)
     await db.saveSong({
+      ...here,
       ...there,
+      // (how a chart was made is said of its text: a chart a person wrote, put back over a generated one, must not be taken for one
+      // that can be made again)
+      ...(here && !sameText
+        ? { generator: there.generator ?? null, detection: there.detection ?? null }
+        : {}),
       ...(here?.deletedAt ? { deletedAt: here.deletedAt } : {}),
-      ...(here?.deletionChange ? { deletionChange: here.deletionChange } : {}),
       chordproFileId,
       modifiedDate: now,
       metadataChangedAt: now,

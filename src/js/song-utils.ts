@@ -11,6 +11,7 @@ import { UserError } from './utils/errors.ts'
 import { withoutRange, withRange } from './chart-range.ts'
 import { creditsOf } from './credits.ts'
 import type {
+  ChartEdit,
   ChartMetadata,
   ParsedChart,
   SetlistEntry,
@@ -407,10 +408,15 @@ export async function findExistingSong(
 }
 
 /** Store a chart's text as a new chordpro file; its id */
-async function saveNewChordPro(db: ChordlessDB, content: string, contentHash: string) {
+async function saveNewChordPro(
+  db: ChordlessDB,
+  content: string,
+  contentHash: string,
+  edit?: ChartEdit
+) {
   const id = `chordpro-${ulid()}`
   const now = new Date().toISOString()
-  await db.saveChordPro({ id, content, contentHash, createdDate: now, modifiedDate: now })
+  await db.saveChordPro({ id, content, contentHash, ...edit, createdDate: now, modifiedDate: now })
   return id
 }
 
@@ -451,7 +457,7 @@ interface Placement {
 }
 
 /** Where a new song came from */
-interface Provenance extends Pick<SongRecord, 'generator' | 'detection'> {
+interface Provenance extends Pick<SongRecord, 'generator' | 'detection' | 'form' | 'licence'> {
   importUser: string | null
   importSource: string
   sourceUrl: string | null
@@ -467,10 +473,11 @@ async function insertSong(
   metadata: ChartMetadata,
   identity: ChartIdentity,
   placement: Placement,
-  provenance: Provenance
+  provenance: Provenance,
+  edit?: ChartEdit
 ): Promise<SongRecord> {
   const contentHash = hashText(chordpro)
-  const chordproFileId = await saveNewChordPro(db, chordpro, contentHash)
+  const chordproFileId = await saveNewChordPro(db, chordpro, contentHash, edit)
   const now = new Date().toISOString()
   return db.saveSong({
     uuid: ulid(),
@@ -552,7 +559,8 @@ export async function createSong(
 }
 
 /** How addChart treats a chart of a song the database already has in another form */
-export interface AddChartOptions extends Pick<Provenance, 'generator' | 'detection'> {
+export interface AddChartOptions
+  extends Pick<Provenance, 'generator' | 'detection' | 'form' | 'licence'> {
   variantLabel: string
   importSource: string
   /** The new chart becomes the song's default ('newest'), or only if it is the first ('first') */
@@ -568,6 +576,8 @@ export interface AddChartOptions extends Pick<Provenance, 'generator' | 'detecti
   importUser?: string | null
   sourceUrl?: string | null
   deletedAt?: string | null
+  /** The text before the edit the chart is, where it is an edited one */
+  edit?: ChartEdit
 }
 
 /** Candidates for chart deduplication during one transfer. Equal hashes still require equal text. */
@@ -610,6 +620,9 @@ export async function addChart(
     deletedAt,
     generator,
     detection,
+    form,
+    licence,
+    edit,
   }: AddChartOptions,
   index?: ChartIndex
 ): Promise<SongRecord> {
@@ -647,7 +660,10 @@ export async function addChart(
       ...(deletedAt ? { deletedAt } : {}),
       ...(generator !== undefined ? { generator } : {}),
       ...(detection !== undefined ? { detection } : {}),
-    }
+      ...(form ? { form } : {}),
+      ...(licence ? { licence } : {}),
+    },
+    edit
   )
   known.add(added)
   return added
