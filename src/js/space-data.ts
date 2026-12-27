@@ -6,9 +6,7 @@ import { phase, tally } from './telemetry/telemetry.ts'
 import { callWorker, TeamError, type WorkerConnection } from './worker-call.ts'
 
 export type SpaceDataResponse =
-  | { moved: false }
-  | { unchanged: true }
-  | { data: SpaceData; etag: string | null }
+  { moved: false } | { unchanged: true } | { data: SpaceData; etag: string | null }
 export interface SpaceDataTransport {
   read(options: { all: boolean; etag: string | null }): Promise<SpaceDataResponse>
   write(ops: SpaceOp[]): Promise<SpaceOpResult[]>

@@ -37,11 +37,7 @@ export interface ChartPart {
 
 export type DifferenceKind = 'words-missing' | 'chord-clash'
 export type VariationKind =
-  | 'section-only-here'
-  | 'other-language'
-  | 'chord-quality'
-  | 'chord-extra'
-  | 'chord-missing'
+  'section-only-here' | 'other-language' | 'chord-quality' | 'chord-extra' | 'chord-missing'
 
 export interface Difference {
   kind: DifferenceKind

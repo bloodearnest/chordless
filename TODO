@@ -168,6 +168,9 @@ storage/sync
   the bookmarklet on Android Chrome, and whether the phone/tablet tip shows on the bookmarklet page
 
 ci/cd (docs/CI.md; the infrastructure and deploy tasks are in infra/TODO)
+- @cloudflare/vite-plugin 2 (held at 1 in .github/dependabot.yml since 2026-12-27): it reads `cloudflare.config.ts` and not `wrangler.toml`, and
+  builds into `.cloudflare/output` and not `dist`. `npx cf migrate` converts the one file; what else reads either has to follow: the deploy, the smoke
+  test, `scripts/lint-wrangler.sh`, the build's hash and the client bundles. Plan it first, as it changes how a release is made
 - make WebKit on Linux required (`continue-on-error` in ci.yml's e2e-linux: docs/CI.md) once it has been steady for a
   couple of weeks from 2026-12-23
 - what ZAP's first baseline found (2026-10-25), besides HSTS (on since 2026-12-25: infra/TODO): no

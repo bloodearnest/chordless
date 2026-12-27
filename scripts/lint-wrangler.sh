@@ -3,6 +3,8 @@
 # on any warning (an environment that inherits the production routes, a binding it lacks, ...).
 # Nothing is deployed, and no login is needed.
 set -euo pipefail
+# (the banner is an advert for another CLI, printed as a warning to a terminal or an agent. Warnings about the file still show)
+export WRANGLER_HIDE_BANNER=true
 
 status=0
 # "" is the top level (production), which wrangler wants named explicitly

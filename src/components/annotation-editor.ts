@@ -23,9 +23,7 @@ export interface AnnotationEditorRequest {
 
 /** What was chosen: kept as this (an annotation with no text is deleted), or deleted; null if closed without either */
 export type AnnotationEditorResult =
-  | { action: 'save'; text: string; kind: AnnotationKind }
-  | { action: 'delete' }
-  | null
+  { action: 'save'; text: string; kind: AnnotationKind } | { action: 'delete' } | null
 
 /**
  * The editor for an annotation (docs/ANNOTATIONS.md): its words, and who sees it (just me, or

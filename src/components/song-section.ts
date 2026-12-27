@@ -76,8 +76,7 @@ export class AnnotationRequestEvent extends Event {
 
 /** What a section renders: a line of lyrics and chords, or a run of bar-only lines laid out together */
 type ContentBlock =
-  | { type: 'bar-group'; data: BarGroupData }
-  | { type: 'line'; line: ChartLine; lineIndex: number }
+  { type: 'bar-group'; data: BarGroupData } | { type: 'line'; line: ChartLine; lineIndex: number }
 
 /** The lines with annotations on them: on the chord row, or in a row of their own */
 const ANNOTATED_LINES = '.chord-line.has-annotations, .chord-line.annotations-on-chords'
