@@ -112,7 +112,7 @@ describe('app-header', () => {
       expect(seen).to.deep.equal(['edit', 'info'])
     })
 
-    it('has a share button, or a printer in its place, only when asked: lit while shared, and left of the live icon', async () => {
+    it('has a share button, or a printer in its place, only when asked: with a dot while shared, and left of the live icon', async () => {
       const header = await fixture<AppHeader>(
         html`<app-header heading="Page"><button slot="live">Live</button></app-header>`
       )
@@ -121,7 +121,7 @@ describe('app-header', () => {
       await header.updateComplete
       const share = must(button(header, '.share-button'))
       expect(share.getAttribute('aria-label')).to.equal('Share or print')
-      expect(share.classList.contains('shared')).to.equal(false)
+      expect(share.querySelector('.shared-dot')).to.equal(null)
       expect(share.nextElementSibling?.getAttribute('name')).to.equal('live')
       let pressed = 0
       header.addEventListener(HeaderShareClickEvent.type, () => pressed++)
@@ -129,7 +129,9 @@ describe('app-header', () => {
       expect(pressed).to.equal(1)
       header.shared = true
       await header.updateComplete
-      expect(share.classList.contains('shared')).to.equal(true)
+      expect(share.querySelector('.shared-dot')).to.not.equal(null)
+      expect(share.getAttribute('aria-label')).to.equal('Share or print (shared now)')
+      header.shared = false
       header.shareAction = 'print'
       await header.updateComplete
       expect(share.getAttribute('aria-label')).to.equal('Print setlist')
@@ -186,8 +188,9 @@ describe('app-header', () => {
       )
       const toggle = must(button(header, '.edit-toggle'))
       expect(toggle.classList.contains('active')).to.equal(true)
-      // (a white pencil on the blue: a dark one could hardly be seen)
-      expect(getComputedStyle(toggle).color).to.equal('rgb(255, 255, 255)')
+      // (dark on white: filled blue is the live icon's alone)
+      expect(getComputedStyle(toggle).backgroundColor).to.equal('rgb(255, 255, 255)')
+      expect(getComputedStyle(toggle).color).to.equal('rgb(44, 62, 80)')
     })
 
     it('shows the second row when something is in the controls slot', async () => {

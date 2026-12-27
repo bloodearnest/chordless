@@ -1,4 +1,4 @@
-// The share button in a setlist's header: on the overview only, and it opens the share dialog. (That it is lit while the
+// The share button in a setlist's header: on the overview only, and it opens the share dialog. (That it has a dot while the
 // setlist is shared is in setlist-page-header.test.ts: it needs the Worker's answer.)
 import type { AppHeader } from '../src/components/app-header.ts'
 import { expect, openPrintDialog, seedSetlist, test } from './fixtures.ts'
@@ -11,7 +11,7 @@ test.describe('The share button', () => {
     await expect(overview).toBeInViewport({ ratio: 0.99 })
     const button = page.locator('#share-button')
     await expect(button).toBeVisible()
-    await expect(button).not.toHaveClass(/shared/)
+    await expect(button.locator('.shared-dot')).toHaveCount(0)
 
     await button.click()
     const dialog = page.locator('setlist-share').getByRole('dialog')

@@ -105,16 +105,19 @@ export class SetlistOverview extends LitElement {
     return this
   }
 
-  /** The line above the songs: the leader and the kind of service, and how the person plays it where that is not the usual */
+  /**
+   * The line above the songs: the leader and the kind of service, and how the person plays it where that is not the usual (not in edit
+   * mode, when the bar under the header says it)
+   */
   _line(): string {
     const tuning = this.tuning ?? this.deviceTuning
     const pitch = this.pitch ?? this.devicePitch
     return [
       this.subheader,
-      this.showTuning && tuning !== 0
+      !this.editMode && this.showTuning && tuning !== 0
         ? t('setlist-bar-tuning', { value: tuningLabel(tuning) })
         : '',
-      this.showPitch && pitch !== 'concert'
+      !this.editMode && this.showPitch && pitch !== 'concert'
         ? t('song-bar-pitch', { value: pitchShort(pitch) })
         : '',
     ]

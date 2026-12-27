@@ -290,7 +290,7 @@ help-overview-while-you-are-playing-add-song-label = Add Song
 help-overview-while-you-are-playing-add-song-text = A song that was not planned? Find it in your library and it goes on the end of the setlist. This is always available, even in the middle of a service.
 help-overview-sharing-and-details-heading = Sharing and details
 help-overview-sharing-and-details-share-label = Share or print
-help-overview-sharing-and-details-share-text = Make a link that anyone can open to see this setlist, without needing to sign in. The button is blue while the setlist is shared.
+help-overview-sharing-and-details-share-text = Make a link that anyone can open to see this setlist, without needing to sign in. The button has a blue dot while the setlist is shared.
 help-overview-sharing-and-details-print-label = Print or save as PDF
 help-overview-sharing-and-details-print-text = Under Share or print. Print the songs, each on a page of its own, or save them all as one PDF. You choose which songs, and whether each has its lyrics, its chords, both, or its lead sheet.
 help-overview-sharing-and-details-information-label = Information
@@ -1969,6 +1969,8 @@ home-more-loading = Loading earlier setlists…
 home-month-unknown = No date
 # The header's button on a setlist's overview: it opens the share dialog, which can print too (share-print)
 setlist-share = Share or print
+# The same button while the setlist is shared by a link (to see, it has a blue dot).
+setlist-share-shared = Share or print (shared now)
 
 ## Printing a setlist (docs/PRINTING.md)
 

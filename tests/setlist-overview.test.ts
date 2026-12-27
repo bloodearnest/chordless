@@ -122,6 +122,15 @@ describe('setlist-overview', () => {
       expect(await say(overview, { pitch: 'concert' })).to.equal(undefined)
       expect(await say(overview, { pitch: 'bb' })).to.equal('Instrument: B♭')
     })
+
+    it('leaves the tuning and pitch to the bar under the header in edit mode', async () => {
+      const overview = await show()
+      const set = { subheader: 'Ann', showTuning: true, tuning: 1, showPitch: true, pitch: 'bb' }
+      expect(await say(overview, set as Partial<SetlistOverview>)).to.equal(
+        'Ann · Tuning: E♭ standard (-1) · Instrument: B♭'
+      )
+      expect(await say(overview, { editMode: true })).to.equal('Ann')
+    })
   })
 
   it('says when Add Song is pressed', async () => {
