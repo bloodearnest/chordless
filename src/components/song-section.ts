@@ -259,7 +259,7 @@ export class SongSection extends LitElement {
 
     /* Outside edit mode a heading is as tall as its words, whatever their size: a row with room for edit mode's
        buttons, in rem, was twice the height of a phone's text, and a song of collapsed parts was mostly gaps.
-       The room is under the words of an open part instead, so the next heading still stands apart from them.
+       The room is round the words of an open part instead.
        (Paper keeps its own spacing: docs/PRINTING.md) */
     @media screen {
       :host(:not([edit-mode])) .song-section-wrapper details.song-section summary.section-label {
@@ -271,11 +271,19 @@ export class SongSection extends LitElement {
         min-height: 0;
       }
 
-      /* (not padding: opening and closing a part takes its content's height to 0, which padding would stop short of) */
-      :host(:not([edit-mode])) .song-section-wrapper details.song-section .section-content::after {
-        content: '';
-        flex: none;
-        height: calc(var(--font-lyrics) * 0.3);
+      /* A heading has about half the room under it that it has above, so it goes with its own part. (Margins of what is
+         in the content, not its padding: opening and closing a part takes the content's height to 0, which padding would
+         stop short of. A bar's lines are taller than its chords, so a grid needs more to look the same) */
+      :host(:not([edit-mode])) details.song-section .section-content > :first-child {
+        margin-top: calc(var(--font-lyrics) * 0.2);
+      }
+
+      :host(:not([edit-mode])) details.song-section .section-content > :last-child {
+        margin-bottom: calc(var(--font-lyrics) * 0.3);
+      }
+
+      :host(:not([edit-mode])) details.song-section .section-content > bar-grid:only-child {
+        margin-block: calc(var(--font-lyrics) * 0.35) calc(var(--font-lyrics) * 0.5);
       }
     }
 
