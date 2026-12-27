@@ -459,17 +459,6 @@ body.edit-mode .edit-mode-control.fade-in {
   padding: 1.5rem 0;
 }
 
-/* How the guitar is tuned for this setlist: above the songs, in the text colour (the picker is made for the header) */
-.overview-tuning {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  gap: 0.5rem;
-  margin: 0 0 0.5rem;
-  --header-text: var(--text-color, #1a1a1a);
-  --header-bg: var(--bg-tertiary, #ecf0f1);
-}
-
 .overview-songs {
   display: flex;
   flex-direction: column;
@@ -661,7 +650,8 @@ body.edit-mode structure-viewer {
   background-color: rgba(255, 255, 255, 0.1);
 }
 
-/* The line above the overview's songs, part of the page so it goes with the swipe: who leads, and the kind of service */
+/* The line above the overview's songs, part of the page so it goes with the swipe: who leads, the kind of service, and a tuning or
+   instrument pitch that is not the usual */
 .overview-subheader {
   margin: 0 0 0.5rem;
   padding: 0 1rem;

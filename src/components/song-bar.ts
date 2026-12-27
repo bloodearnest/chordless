@@ -7,6 +7,7 @@ import './bar-button.ts'
 import type { BarMenuChooseEvent, BarOption } from './bar-menu.ts'
 import './bar-menu.ts'
 import type { OptionPicker } from './option-picker.ts'
+import { barStyles } from './shared-styles.ts'
 import { AnnotationRequestEvent } from './song-section.ts'
 import {
   PadSetChoiceEvent,
@@ -133,41 +134,19 @@ export class SongBar extends LitElement {
     this.padSetId = undefined
   }
 
-  static override styles = css`
-    :host {
-      display: block;
-      background: var(--header-bg, #2c3e50);
-      color: var(--header-text, #ecf0f1);
-      font-size: var(--font-ui-small);
-    }
-    /* (only in edit mode, and on a song) */
-    :host([hidden]),
-    :host(:not([edit-mode])) {
-      display: none;
-    }
-    /* (its ends are in line with the header's: app-header says where) */
-    .bar {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 0.35rem;
-      padding: var(--bar-padding, 0 0.75rem 0.5rem);
-    }
-    .group {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 0.35rem;
-      min-width: 0;
-    }
-    .mine {
-      margin-left: auto;
-      justify-content: flex-end;
-    }
-    .slots {
-      display: none;
-    }
-  `
+  static override styles = [
+    barStyles,
+    css`
+      /* (only in edit mode, and on a song) */
+      :host([hidden]),
+      :host(:not([edit-mode])) {
+        display: none;
+      }
+      .slots {
+        display: none;
+      }
+    `,
+  ]
 
   /** A selector slotted in (capo, pitch), whose choices the bar offers */
   _picker(name: 'capo' | 'pitch'): Picker | null {

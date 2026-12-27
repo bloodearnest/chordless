@@ -1,12 +1,9 @@
 import { html, LitElement } from 'lit'
-import type { PitchId } from '../js/instrument-pitch.ts'
-import type { Tuning } from '../js/tuning.ts'
+import { type PitchId, pitchShort } from '../js/instrument-pitch.ts'
+import { t } from '../js/text.ts'
+import { type Tuning, tuningLabel } from '../js/tuning.ts'
 import './icon.ts'
-import type { PitchChangeEvent } from './pitch-selector.ts'
 import type { SongCardKeyChangeEvent } from './song-card.ts'
-import './pitch-selector.ts'
-import type { TuningChangeEvent } from './tuning-selector.ts'
-import './tuning-selector.ts'
 
 /** A song's card was clicked; index is its place in the setlist */
 export class OverviewSongClickEvent extends Event {
@@ -37,26 +34,6 @@ export class OverviewSongKeyChangeEvent extends Event {
     super(OverviewSongKeyChangeEvent.type, { bubbles: true, composed: true })
     this.index = index
     this.key = key
-  }
-}
-
-/** A tuning was chosen for the setlist (null: the device's again) */
-export class OverviewTuningChangeEvent extends Event {
-  static readonly type = 'setlist-overview:tuning-change'
-  readonly tuning: Tuning | null
-  constructor(tuning: Tuning | null) {
-    super(OverviewTuningChangeEvent.type, { bubbles: true, composed: true })
-    this.tuning = tuning
-  }
-}
-
-/** An instrument pitch was chosen for the setlist (null: the device's again) */
-export class OverviewPitchChangeEvent extends Event {
-  static readonly type = 'setlist-overview:pitch-change'
-  readonly pitch: PitchId | null
-  constructor(pitch: PitchId | null) {
-    super(OverviewPitchChangeEvent.type, { bubbles: true, composed: true })
-    this.pitch = pitch
   }
 }
 
@@ -95,20 +72,17 @@ export class SetlistOverview extends LitElement {
   declare controls: boolean
   /** The space the setlist is in: where a song's melody is read from */
   declare spaceId: string
-  /**
-   * Whether the guitar's tuning for this setlist can be shown (the capo and tuning controls are on):
-   * it is, always in edit mode, and out of it only when it is not standard
-   */
+  /** Whether the capo and tuning controls are on: the line above the songs has the tuning where it is not standard (it is changed in <setlist-bar>) */
   declare showTuning: boolean
   /** The setlist's own tuning, or null for the device's */
   declare tuning: Tuning | null
   declare deviceTuning: number
-  /** Whether the instrument pitch for this setlist can be shown (the pitch controls are on): in edit mode, or when it is not concert pitch */
+  /** Whether the pitch controls are on: the line has the instrument pitch where it is not concert pitch */
   declare showPitch: boolean
   /** The setlist's own instrument pitch, or null for the device's */
   declare pitch: PitchId | null
   declare devicePitch: PitchId
-  /** The line above the songs: who leads the setlist, and the kind of service ('': there is no line) */
+  /** What the line above the songs starts with: who leads the setlist, and the kind of service */
   declare subheader: string
 
   constructor() {
@@ -131,41 +105,28 @@ export class SetlistOverview extends LitElement {
     return this
   }
 
+  /** The line above the songs: the leader and the kind of service, and how the person plays it where that is not the usual */
+  _line(): string {
+    const tuning = this.tuning ?? this.deviceTuning
+    const pitch = this.pitch ?? this.devicePitch
+    return [
+      this.subheader,
+      this.showTuning && tuning !== 0
+        ? t('setlist-bar-tuning', { value: tuningLabel(tuning) })
+        : '',
+      this.showPitch && pitch !== 'concert'
+        ? t('song-bar-pitch', { value: pitchShort(pitch) })
+        : '',
+    ]
+      .filter(Boolean)
+      .join(' · ')
+  }
+
   override render() {
+    const line = this._line()
     return html`
       <div class="setlist-overview">
-        ${this.subheader ? html`<p class="overview-subheader">${this.subheader}</p>` : ''}
-        ${
-          this.showTuning && (this.editMode || (this.tuning ?? this.deviceTuning) !== 0)
-            ? html`<div class="overview-tuning">
-                <tuning-selector
-                  .value=${this.tuning === null ? '' : String(this.tuning)}
-                  .deviceTuning=${this.deviceTuning}
-                  .editMode=${this.editMode}
-                  @tuning-selector:change=${(event: TuningChangeEvent) => {
-                    event.stopPropagation()
-                    this.dispatchEvent(new OverviewTuningChangeEvent(event.tuning))
-                  }}
-                ></tuning-selector>
-              </div>`
-            : ''
-        }
-        ${
-          this.showPitch && (this.editMode || (this.pitch ?? this.devicePitch) !== 'concert')
-            ? html`<div class="overview-tuning">
-                <pitch-selector
-                  .value=${this.pitch ?? ''}
-                  .followed=${this.devicePitch}
-                  follows="my device"
-                  .editMode=${this.editMode}
-                  @pitch-selector:change=${(event: PitchChangeEvent) => {
-                    event.stopPropagation()
-                    this.dispatchEvent(new OverviewPitchChangeEvent(event.pitch))
-                  }}
-                ></pitch-selector>
-              </div>`
-            : ''
-        }
+        ${line ? html`<p class="overview-subheader">${line}</p>` : ''}
         <div class="overview-songs">
           ${this.songs.map((song, index) => {
             const local = (song as { _setlistEntry?: { local?: boolean } })._setlistEntry?.local
@@ -234,7 +195,5 @@ declare global {
     [OverviewSongDeleteEvent.type]: OverviewSongDeleteEvent
     [OverviewSongKeyChangeEvent.type]: OverviewSongKeyChangeEvent
     [OverviewAddSongEvent.type]: OverviewAddSongEvent
-    [OverviewTuningChangeEvent.type]: OverviewTuningChangeEvent
-    [OverviewPitchChangeEvent.type]: OverviewPitchChangeEvent
   }
 }

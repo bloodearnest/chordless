@@ -15,6 +15,11 @@ import {
 } from '../components/musical-metadata-display.ts'
 import { MenuOverviewClickEvent, MenuSongClickEvent, type NavMenu } from '../components/nav-menu.ts'
 import { PitchChangeEvent, type PitchSelector } from '../components/pitch-selector.ts'
+import {
+  type SetlistBar,
+  SetlistBarPitchEvent,
+  SetlistBarTuningEvent,
+} from '../components/setlist-bar.ts'
 import { SetlistDetailsIdentifyEvent } from '../components/setlist-details-form.ts'
 import {
   SetlistInfoDeleteEvent,
@@ -1031,8 +1036,8 @@ export class SetlistPage {
     songContentWrapper.className = 'song-content'
 
     songContentWrapper.appendChild(this.overview.create(songs))
-    this._showTuningInOverview()
-    this._showPitchInOverview()
+    this._showSetlistTuning()
+    this._showSetlistPitch()
     this.header.refreshSubheader()
     overview.appendChild(songContentWrapper)
     fragment.appendChild(overview)
@@ -1291,6 +1296,18 @@ export class SetlistPage {
     $<PitchSelector>('#pitch-selector')?.addEventListener(
       PitchChangeEvent.type,
       event => this.handlePitchChange(event.pitch),
+      { signal }
+    )
+    // (the overview's bar, in edit mode)
+    const setlistBar = $<SetlistBar>('#setlist-bar')
+    setlistBar?.addEventListener(
+      SetlistBarTuningEvent.type,
+      event => this.changeSetlistTuning(event.tuning),
+      { signal }
+    )
+    setlistBar?.addEventListener(
+      SetlistBarPitchEvent.type,
+      event => this.changeSetlistPitch(event.pitch),
       { signal }
     )
   }
@@ -1723,9 +1740,9 @@ export class SetlistPage {
     this._applyTuning()
   }
 
-  /** Show the tuning: in the overview's row, in each song's chords, and in the song's header */
+  /** Show the tuning: on the overview and in its bar, in each song's chords, and in the song's header */
   _applyTuning() {
-    this._showTuningInOverview()
+    this._showSetlistTuning()
     for (const display of this.root.querySelectorAll<SongDisplay>('song-display')) {
       display.tuning = this._tuningForDisplay()
     }
@@ -1778,7 +1795,7 @@ export class SetlistPage {
 
   /** Show the instrument pitch: in the overview's row, in each song's chords, and in the song's header */
   _applyPitch() {
-    this._showPitchInOverview()
+    this._showSetlistPitch()
     for (const display of this.root.querySelectorAll<SongDisplay>('song-display')) {
       display.pitch = this._pitchForDisplay(this.songs[display.songIndex])
     }
@@ -1788,22 +1805,28 @@ export class SetlistPage {
     for (const index of this._melodyOn) if (this._songDrawn(index)) void this.applyMelodyMode(index)
   }
 
-  /** The overview's row for the instrument pitch: there when the pitch controls are on */
-  _showPitchInOverview() {
-    const overview = this.overview.component
-    if (!overview) return
-    overview.showPitch = this._pitchEnabled
-    overview.pitch = this._pitch
-    overview.devicePitch = getPitchPreference()
+  /** Tell the overview (which says a pitch that is not the usual) and its bar (where it is changed) the setlist's instrument pitch */
+  _showSetlistPitch() {
+    const shown = {
+      showPitch: this._pitchEnabled,
+      pitch: this._pitch,
+      devicePitch: getPitchPreference(),
+    }
+    if (this.overview.component) Object.assign(this.overview.component, shown)
+    const bar = this.root.querySelector<SetlistBar>('#setlist-bar')
+    if (bar) Object.assign(bar, shown)
   }
 
-  /** The overview's row for the tuning: there when the capo and tuning controls are on */
-  _showTuningInOverview() {
-    const overview = this.overview.component
-    if (!overview) return
-    overview.showTuning = this._capoEnabled
-    overview.tuning = this._tuning
-    overview.deviceTuning = getTuningPreference()
+  /** The same for the guitar's tuning, where the capo and tuning controls are on */
+  _showSetlistTuning() {
+    const shown = {
+      showTuning: this._capoEnabled,
+      tuning: this._tuning,
+      deviceTuning: getTuningPreference(),
+    }
+    if (this.overview.component) Object.assign(this.overview.component, shown)
+    const bar = this.root.querySelector<SetlistBar>('#setlist-bar')
+    if (bar) Object.assign(bar, shown)
   }
 
   /** What a song's chords are given for the tuning: the setlist's, nothing for the device's, standard with no guitar controls */

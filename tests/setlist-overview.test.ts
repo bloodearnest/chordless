@@ -1,12 +1,9 @@
 import { expect, fixture, html } from '@open-wc/testing'
-import { PitchChangeEvent, type PitchSelector } from '../src/components/pitch-selector.ts'
 import {
   OverviewAddSongEvent,
-  OverviewPitchChangeEvent,
   OverviewSongClickEvent,
   OverviewSongDeleteEvent,
   OverviewSongKeyChangeEvent,
-  OverviewTuningChangeEvent,
   type SetlistOverview,
 } from '../src/components/setlist-overview.ts'
 import {
@@ -15,7 +12,6 @@ import {
   SongCardKeyChangeEvent,
   type SongCardSong,
 } from '../src/components/song-card.ts'
-import { TuningChangeEvent, type TuningSelector } from '../src/components/tuning-selector.ts'
 import '../src/components/setlist-overview.ts'
 
 const { describe, it } = window
@@ -93,113 +89,38 @@ describe('setlist-overview', () => {
     expect(seen).to.deep.equal(['click 1', 'delete 0', 'key 1 E'])
   })
 
-  describe('the instrument pitch for the setlist', () => {
-    const row = (overview: SetlistOverview) =>
-      overview.querySelector<PitchSelector>('pitch-selector')
-
-    it('has a row for it when the pitch controls are on and it is edit mode, and none otherwise', async () => {
-      const overview = await show(true)
-      expect(row(overview)).to.equal(null)
-      overview.showPitch = true
+  describe('the line above the songs', () => {
+    const line = (overview: SetlistOverview) =>
+      overview.querySelector('.overview-subheader')?.textContent
+    const say = async (overview: SetlistOverview, set: Partial<SetlistOverview>) => {
+      Object.assign(overview, set)
       await overview.updateComplete
-      expect(row(overview)).to.not.equal(null)
-    })
+      return line(overview)
+    }
 
-    it('shows it out of edit mode only when it is not concert pitch, the setlist’s own or the device’s', async () => {
+    it('is there only when there is something to say', async () => {
       const overview = await show()
-      overview.showPitch = true
-      await overview.updateComplete
-      expect(row(overview)).to.equal(null)
-      overview.devicePitch = 'eb'
-      await overview.updateComplete
-      expect(row(overview)?._displayValue()).to.equal('E♭')
-      overview.pitch = 'concert'
-      await overview.updateComplete
-      expect(row(overview)).to.equal(null)
-      overview.pitch = 'bb'
-      await overview.updateComplete
-      expect(row(overview)?._displayValue()).to.equal('B♭')
-      expect(row(overview)?.editMode).to.equal(false)
-      overview.editMode = true
-      await overview.updateComplete
-      expect(row(overview)?.editMode).to.equal(true)
+      expect(line(overview)).to.equal(undefined)
+      expect(await say(overview, { subheader: 'Ann · Event' })).to.equal('Ann · Event')
     })
 
-    it('says which pitch was chosen, once, and null for the device’s', async () => {
-      const overview = await show(true)
-      overview.showPitch = true
-      await overview.updateComplete
-      const seen: (string | null)[] = []
-      overview.addEventListener(OverviewPitchChangeEvent.type, event =>
-        seen.push((event as OverviewPitchChangeEvent).pitch)
+    it('has a tuning that is not standard, the setlist’s own or the device’s, where the controls are on', async () => {
+      const overview = await show()
+      expect(await say(overview, { deviceTuning: 1 })).to.equal(undefined)
+      expect(await say(overview, { showTuning: true })).to.equal('Tuning: E♭ standard (-1)')
+      // (a setlist standard in itself, over a device that is not: nothing to say)
+      expect(await say(overview, { tuning: 0 })).to.equal(undefined)
+      expect(await say(overview, { tuning: 2, subheader: 'Ann' })).to.equal(
+        'Ann · Tuning: D standard (-2)'
       )
-      row(overview)?.dispatchEvent(new PitchChangeEvent('f'))
-      row(overview)?.dispatchEvent(new PitchChangeEvent(null))
-      expect(seen).to.deep.equal(['f', null])
-    })
-  })
-
-  describe('the tuning of the guitar for the setlist', () => {
-    const row = (overview: SetlistOverview) =>
-      overview.querySelector<TuningSelector>('tuning-selector')
-
-    it('has a row for it when the capo and tuning controls are on, and none otherwise', async () => {
-      const overview = await show(true)
-      expect(row(overview)).to.equal(null)
-      overview.showTuning = true
-      await overview.updateComplete
-      expect(row(overview)).to.not.equal(null)
     })
 
-    it('shows it always in edit mode, and out of it only when it is not standard', async () => {
+    it('has an instrument pitch that is not concert, the setlist’s own or the device’s, where the controls are on', async () => {
       const overview = await show()
-      overview.showTuning = true
-      await overview.updateComplete
-      // (standard, the setlist's own or the device's: nothing to say)
-      expect(row(overview)).to.equal(null)
-      overview.deviceTuning = 1
-      await overview.updateComplete
-      expect(row(overview)?._displayValue()).to.equal('E♭ standard (-1)')
-      // (a setlist standard in itself, over a device that is not: standard, so nothing to say)
-      overview.tuning = 0
-      await overview.updateComplete
-      expect(row(overview)).to.equal(null)
-      overview.tuning = 2
-      await overview.updateComplete
-      expect(row(overview)?._displayValue()).to.equal('D standard (-2)')
-      // (and in edit mode it is there to be changed, whatever it is)
-      overview.tuning = 0
-      overview.editMode = true
-      await overview.updateComplete
-      expect(row(overview)?._displayValue()).to.equal('Standard (E)')
-    })
-
-    it('shows the setlist’s own tuning, or the device’s when it has none, and can be changed in edit mode', async () => {
-      const overview = await show()
-      overview.showTuning = true
-      overview.deviceTuning = 1
-      await overview.updateComplete
-      expect(row(overview)?._displayValue()).to.equal('E♭ standard (-1)')
-      overview.tuning = 2
-      await overview.updateComplete
-      expect(row(overview)?._displayValue()).to.equal('D standard (-2)')
-      expect(row(overview)?.editMode).to.equal(false)
-      overview.editMode = true
-      await overview.updateComplete
-      expect(row(overview)?.editMode).to.equal(true)
-    })
-
-    it('says which tuning was chosen, once, and null for the device’s', async () => {
-      const overview = await show(true)
-      overview.showTuning = true
-      await overview.updateComplete
-      const seen: (number | null)[] = []
-      overview.addEventListener(OverviewTuningChangeEvent.type, event =>
-        seen.push((event as OverviewTuningChangeEvent).tuning)
-      )
-      row(overview)?.dispatchEvent(new TuningChangeEvent(1))
-      row(overview)?.dispatchEvent(new TuningChangeEvent(null))
-      expect(seen).to.deep.equal([1, null])
+      expect(await say(overview, { devicePitch: 'eb' })).to.equal(undefined)
+      expect(await say(overview, { showPitch: true })).to.equal('Instrument: E♭')
+      expect(await say(overview, { pitch: 'concert' })).to.equal(undefined)
+      expect(await say(overview, { pitch: 'bb' })).to.equal('Instrument: B♭')
     })
   })
 

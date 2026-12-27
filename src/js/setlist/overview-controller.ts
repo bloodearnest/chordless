@@ -5,17 +5,14 @@
  * overview's events are heard, and its edit mode kept.
  */
 import type { AppHeader } from '../../components/app-header.ts'
+import type { SetlistBar } from '../../components/setlist-bar.ts'
 import {
   OverviewAddSongEvent,
-  OverviewPitchChangeEvent,
   OverviewSongClickEvent,
   OverviewSongDeleteEvent,
   OverviewSongKeyChangeEvent,
-  OverviewTuningChangeEvent,
   type SetlistOverview,
 } from '../../components/setlist-overview.ts'
-import type { PitchId } from '../instrument-pitch.ts'
-import type { Tuning } from '../tuning.ts'
 import { OverviewReorder } from './overview-reorder.ts'
 import type { RuntimeSong } from './runtime-songs.ts'
 
@@ -35,10 +32,6 @@ export interface OverviewHost {
   /** Offer songs to add */
   addSong(): Promise<void>
   changeSongKeyInSetlist(index: number, key: string): Promise<void>
-  /** A tuning was chosen for the setlist (null: the device's again) */
-  changeSetlistTuning(tuning: Tuning | null): void
-  /** An instrument pitch was chosen for the setlist (null: the device's again) */
-  changeSetlistPitch(pitch: PitchId | null): void
   moveSong(from: number, to: number): Promise<void>
 }
 
@@ -106,16 +99,6 @@ export class OverviewController {
       },
       { signal }
     )
-    component.addEventListener(
-      OverviewPitchChangeEvent.type,
-      ({ pitch }) => host.changeSetlistPitch(pitch),
-      { signal }
-    )
-    component.addEventListener(
-      OverviewTuningChangeEvent.type,
-      ({ tuning }) => host.changeSetlistTuning(tuning),
-      { signal }
-    )
   }
 
   /**
@@ -139,6 +122,9 @@ export class OverviewController {
     const appHeader = this.host.root.querySelector<AppHeader>('#app-header')
     if (appHeader) appHeader.editMode = enabled
     if (this.component) this.component.editMode = enabled
+    // (the bar under the header: this setlist's tuning and pitch)
+    const bar = this.host.root.querySelector<SetlistBar>('#setlist-bar')
+    if (bar) bar.editMode = enabled
     // (songs are dragged only in edit mode)
     if (enabled) this.reorder.enable()
     else this.reorder.disable()

@@ -18,6 +18,12 @@ export class PitchChangeEvent extends Event {
   }
 }
 
+/** The pitches to choose from: first the one that is followed when none is chosen ('': `follows` is what that is called, "my device") */
+export const pitchChoices = (followed: string, follows: string): PickerOption<string>[] => [
+  { value: '', label: t('selector-same-as', { follows }), hint: pitchShort(followed) },
+  ...PITCHES.map(each => ({ value: each.id, label: pitchLabel(each.id), hint: '' })),
+]
+
 /**
  * PitchSelector component (docs/PERSONAL_LAYER.md, "How I play it")
  *
@@ -60,14 +66,7 @@ export class PitchSelector extends OptionPicker<string> {
   }
 
   override _options(): PickerOption<string>[] {
-    return [
-      {
-        value: '',
-        label: t('selector-same-as', { follows: this.follows }),
-        hint: pitchShort(this.followed),
-      },
-      ...PITCHES.map(each => ({ value: each.id, label: pitchLabel(each.id), hint: '' })),
-    ]
+    return pitchChoices(this.followed, this.follows)
   }
 }
 
