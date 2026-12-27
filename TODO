@@ -227,6 +227,10 @@ import (SongSelect and email)
   reject, and SPF/DKIM that align with the domain (check that Cloudflare signs the Worker's replies
   with the domain's own DKIM key: not known). Not worth it for one church team; revisit if a
   certificate is bought for another reason.
+- a note for the whole setlist (wanted 2026-12-27): there is none, and an annotation is always of one song. The leader writes it for
+  everyone ("Practice at 9, keep it simple"), it is shown on the overview, and an email import can fill it in from the email's text around the
+  song list. It can go in the setlist's `body` in the Cloudflare D1 database, with no migration; a share link would have to carry it too.
+  To decide: the Worker keeps none of an email's body today (docs/EMAIL_IMPORT.md), so which part it may keep, and the privacy page with it
 - notes on a setlist song (SetlistEntry.notes, the older plain-text note) are not shown or edited anywhere: show
   them with the annotations (docs/ANNOTATIONS.md, "Not built yet"), or drop the field. The email import fills them in
   ("fairly empty to start", "May also be in E")
