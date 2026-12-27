@@ -9,7 +9,7 @@ heard that there was a newer one.
    is the authority for what the person sees. What the sync needs to know is kept beside them.
 2. **What a person keeps for themselves** (localStorage; `setlist/local-state.ts`, `song-user-prefs.ts`): the capo,
    which sections are shown, private annotations, preferences. Most of it syncs through their account (PERSONAL_LAYER.md).
-3. **A view's own state**: where it is (current song, scroll, edit mode). Thrown away with the view.
+3. **A view's own state**: where it is (current song, scroll, edit mode), and what is tried on a song in the library. Thrown away with the view.
 
 ## The rule
 

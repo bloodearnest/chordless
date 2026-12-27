@@ -261,32 +261,14 @@ describe('the setlist page: corners', () => {
     rig.page.sections.applyAll()
   })
 
-  it('mixes a section’s own state with the song’s defaults and the app’s, field by field', async () => {
+  it('fills in a section’s own state from the defaults, field by field', async () => {
     await rig.open()
-    const { songId } = rig.page.songs[0]
-    const key = `song-prefs-${rig.db.spaceId}`
-    localStorage.setItem(
-      key,
-      JSON.stringify({
-        [songId]: {
-          sectionDefaults: { 0: { hideMode: 'lyrics', isCollapsed: true, isHidden: true } },
-        },
-      })
-    )
     rig.page.sections.states = { 0: { 0: { hideMode: 'chords' } as never } }
     expect(rig.page.sections.resolve(0, 0)).to.deep.equal({
       hideMode: 'chords',
-      isCollapsed: true,
-      isHidden: true,
-    })
-    rig.page.sections.states = { 0: { 0: { isCollapsed: false, isHidden: false } as never } }
-    expect(rig.page.sections.resolve(0, 0)).to.deep.equal({
-      hideMode: 'lyrics',
       isCollapsed: false,
       isHidden: false,
     })
-    rig.page.sections.states = {}
-    expect(rig.page.sections.resolve(0, 0).hideMode).to.equal('lyrics')
   })
 
   it('does nothing for the parts of the page that are not there', async () => {

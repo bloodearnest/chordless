@@ -1,34 +1,17 @@
 /**
- * Song User Preferences Module
+ * What a person has chosen for a song, wherever they play it: how the media player plays it (the click, the pad set). Kept on the
+ * device, in localStorage for each space (`song-prefs-<space>`: by song id), and synced as the person's own (overlay-sync.ts).
  *
- * Manages per-user, per-song preferences, kept on the device (and synced as the person's own:
- * overlay-sync.ts). These are personal defaults for section visibility and the media player
- * (double click, pad set).
- *
- * Not the capo: a capo is chosen for a song in a setlist (setlist/local-state.ts), and the next
- * time the song is played it may need none. A capo kept here before is no longer read, and goes
- * when the song's preferences are next saved or synced (`withoutCapo`).
- *
- * Storage: localStorage per space
- * Key format: 'song-prefs-${spaceId}'
- *
- * Structure:
- * {
- *   "song-id-1": {
- *     sectionDefaults: {
- *       "0": { hideMode: 'none', isCollapsed: false, isHidden: false },
- *       "1": { hideMode: 'chords', isCollapsed: false, isHidden: false }
- *     }
- *   }
- * }
+ * Two things were kept here before. They are no longer read, and go from the device and the account when the song's preferences
+ * are next saved or synced (`withoutRetired`):
+ * - a capo, until 2026-12: it is chosen for a song in a setlist (setlist/local-state.ts), and the next time may need none;
+ * - how its sections are shown, until 2026-12-27: it was saved from the library, where a song is only tried (docs/PERSONAL_LAYER.md),
+ *   and every setlist started from it.
  */
 
-import type { SectionState } from './data-types.ts'
 import { reportError } from './telemetry/telemetry.ts'
 
-/** One song's preferences, by the number each section is kept under (`ChartSection.place`) */
 export interface SongUserPrefs {
-  sectionDefaults?: Record<string, SectionState>
   /** The click twice per beat: true or false is this song's own choice; absent, by its tempo */
   doubleClick?: boolean
   /** The id of the pad set this song uses; absent, the one chosen for the device */
@@ -38,17 +21,21 @@ export interface SongUserPrefs {
 /** What the media player takes from a song's preferences */
 export type SongMediaPrefs = Pick<SongUserPrefs, 'doubleClick' | 'padSetId'>
 
-/** A song's preferences as stored, without the capo once kept among them (see above) */
-export function withoutCapo<T extends object>(prefs: T): Omit<T, 'capo'> {
-  const { capo: _, ...rest } = prefs as T & { capo?: unknown }
+/** A song's preferences as stored, without what is no longer kept among them (see above) */
+export function withoutRetired<T extends object>(prefs: T): Omit<T, 'capo' | 'sectionDefaults'> {
+  const {
+    capo: _capo,
+    sectionDefaults: _sections,
+    ...rest
+  } = prefs as T & { capo?: unknown; sectionDefaults?: unknown }
   return rest
 }
 
-/** Each song's preferences as stored, without capos; a song left with none is dropped */
-function songsWithoutCapos(all: Record<string, object>): Record<string, SongUserPrefs> {
+/** Each song's preferences as stored, without what is no longer kept; a song left with none is dropped */
+function songsWithoutRetired(all: Record<string, object>): Record<string, SongUserPrefs> {
   const songs: Record<string, SongUserPrefs> = {}
   for (const [songId, prefs] of Object.entries(all)) {
-    const kept = withoutCapo(prefs)
+    const kept = withoutRetired(prefs)
     if (Object.keys(kept).length > 0) songs[songId] = kept
   }
   return songs
@@ -66,38 +53,10 @@ export function getSongUserPrefs(songId: string, spaceId: string): SongUserPrefs
   try {
     const key = `song-prefs-${spaceId}`
     const allPrefs = JSON.parse(localStorage.getItem(key) || '{}')
-    return songsWithoutCapos(allPrefs)[songId] ?? null
+    return songsWithoutRetired(allPrefs)[songId] ?? null
   } catch (error) {
     console.error('[SongUserPrefs] Error loading preferences:', error)
     return null
-  }
-}
-
-/**
- * Save user preferences for a specific song
- * @param songId - Deterministic song ID
- * @param spaceId - Space ID
- */
-export function saveSongUserPrefs(songId: string, spaceId: string, prefs: SongUserPrefs) {
-  if (!songId || !spaceId) {
-    console.warn('[SongUserPrefs] Cannot save: missing songId or spaceId')
-    return
-  }
-
-  try {
-    const key = `song-prefs-${spaceId}`
-    const allPrefs = JSON.parse(localStorage.getItem(key) || '{}')
-
-    // Merge with existing prefs
-    allPrefs[songId] = withoutCapo({
-      ...allPrefs[songId],
-      ...prefs,
-    })
-
-    localStorage.setItem(key, JSON.stringify(allPrefs))
-  } catch (error) {
-    console.error('[SongUserPrefs] Error saving preferences:', error)
-    reportError(error, { 'chordless.error.where': 'song-prefs.save' })
   }
 }
 
@@ -119,7 +78,6 @@ export function setSongUserPref<K extends keyof SongUserPrefs>(
     clearSongUserPrefs(songId, spaceId)
     return
   }
-  // saveSongUserPrefs merges, so a cleared preference has to go the long way round
   try {
     const key = `song-prefs-${spaceId}`
     const allPrefs = JSON.parse(localStorage.getItem(key) || '{}')
@@ -127,6 +85,7 @@ export function setSongUserPref<K extends keyof SongUserPrefs>(
     localStorage.setItem(key, JSON.stringify(allPrefs))
   } catch (error) {
     console.error('[SongUserPrefs] Error saving preferences:', error)
+    reportError(error, { 'chordless.error.where': 'song-prefs.save' })
   }
 }
 
@@ -159,7 +118,7 @@ export function getAllSongUserPrefs(spaceId: string): Record<string, SongUserPre
 
   try {
     const key = `song-prefs-${spaceId}`
-    return songsWithoutCapos(JSON.parse(localStorage.getItem(key) || '{}'))
+    return songsWithoutRetired(JSON.parse(localStorage.getItem(key) || '{}'))
   } catch (error) {
     console.error('[SongUserPrefs] Error loading all preferences:', error)
     reportError(error, { 'chordless.error.where': 'song-prefs.load' })

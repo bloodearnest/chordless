@@ -19,6 +19,17 @@ A setlist has two layers.
 Nothing needs merging between them. A person's changes are in the layer, the shared setlist is the
 leader's, and the sync only ever sends the leader's.
 
+## Looking through the library
+
+A song in the library is there to be looked at, mostly by a leader choosing songs for a setlist (decided 2026-12-27).
+
+- **What is changed on the open song is only tried**: its key, and how its sections are shown. It lasts for as long as the song is open, in edit mode or
+  not, and none of it is saved. (Before, leaving edit mode saved the key to the library's song, for the whole church, and the sections as the
+  person's own for the song, which every setlist started from. Sections saved then are ignored, and dropped from the device and the account at the next save or
+  sync, as a song's own capo was: `withoutRetired`, `song-user-prefs.ts`.) `tests/library-tries-model.test.ts` holds this through random edits.
+- **What is wrong is put right in the song's details**, and that is saved, for everyone with the library. Its structure says so before it is changed, saves with
+  "Save to library", and has Undo while the details are open (`song-structures.ts`).
+
 ## Who controls a setlist
 
 The people who may change the shared setlist are:

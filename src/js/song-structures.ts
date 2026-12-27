@@ -288,6 +288,12 @@ export function withEdited(
   return { ...form, structures, default: defaultOf(structures, 'edited') }
 }
 
+/** The form with its edited structure and its default as they were in `before`: a change to them undone, whatever else of the form has changed since */
+export function withStructuresOf(form: FormDocument, before: FormDocument): FormDocument {
+  const structures = { ...form.structures, edited: before.structures.edited }
+  return { ...form, structures, default: before.default }
+}
+
 /** The form without its edited structure: the default goes back to the sheet's or the chart's, as this code would choose */
 export function withoutEdited(form: FormDocument): FormDocument {
   const structures = { ...form.structures, edited: null }

@@ -18,8 +18,6 @@ import { spaceTitle } from '../space-label.ts'
 import { t } from '../text.ts'
 import '../../components/app-header.ts'
 import '../../components/song-sync-progress.ts'
-import type { AppModal } from '../../components/app-modal.ts'
-import '../../components/app-modal.ts'
 import type { KeyChangeEvent, KeySelector } from '../../components/key-selector.ts'
 import '../../components/key-selector.ts'
 import '../../components/song-clash-banner.ts'
@@ -72,10 +70,8 @@ import { buildUrl, type Route } from '../router.ts'
 import { attachCues, scoreWithKey, shownSheet, showScore } from '../score-shown.ts'
 import { isEditMode, setBodyEditMode } from '../setlist/edit-mode-ui.ts'
 import { findSongs, lacksLeadSheet, onlyVersion } from '../song-choice.ts'
-import { createLibrarySongModel } from '../song-model-factory.ts'
-import { setSongUserPref } from '../song-user-prefs.ts'
 import { getLibrarySongs } from '../song-utils.ts'
-import * as SongViewManager from '../song-view-manager.ts'
+import { renderSongView } from '../song-view-manager.ts'
 import { listSpaces } from '../space.ts'
 import { importRoot } from '../stage-pdf.ts'
 import { mayDeleteSong } from '../team-roles.ts'
@@ -127,7 +123,6 @@ export class LibraryView extends PageView {
   #content = createRef<HTMLElement>()
   #infoDialog = createRef<SongInfoDialog>()
   #versionDialog = createRef<SongVersionDialog>()
-  #resetModal = createRef<AppModal>()
   #keySelector = createRef<KeySelector>()
 
   // The open song
@@ -489,7 +484,7 @@ export class LibraryView extends PageView {
     this._meta = meta.join(' • ')
     if (parsed.metadata.key) this.#updateKeySelector(parsed.metadata.key)
 
-    await this.#renderSong(parsed, song)
+    await this.#renderSong(parsed)
 
     this.#scrollTo(this.#songView.value)
   }
@@ -506,28 +501,23 @@ export class LibraryView extends PageView {
     this._melody = { shown: false, unavailable: false, on: false }
   }
 
-  /** Render a (possibly transposed) chart into the song view, and set its sections up: as they are saved, or as `states` has them */
-  async #renderSong(
-    parsed: ParsedChart,
-    song: SongWithContent,
-    states: SectionState[] = []
-  ): Promise<void> {
+  /** Render a (possibly transposed) chart into the song view, its sections as they start, or as `states` has them */
+  async #renderSong(parsed: ParsedChart, states: SectionState[] = []): Promise<void> {
     const content = this.#content.value as HTMLElement
     // (a song shown as its lead sheet keeps it through being drawn again: its lyrics are not seen meanwhile)
     const sheet = this.#melodyOn ? shownSheet(content) : null
-    // Load state before exposing interactive sections: initialization must not overwrite a
-    // section change made while the database is opening.
-    const db = await this.#dbFor(song)
-    const model = createLibrarySongModel(song, db, db.spaceId)
-    await SongViewManager.renderSongView(parsed, content, { songIndex: 0, sheet })
-    SongViewManager.initializeSongSections(content, model, { editMode: this.#editMode })
+    await renderSongView(parsed, content, { songIndex: 0, sheet })
     // (before the lead sheet is drawn, which can take a while: a section changed meanwhile is not put back)
-    for (const [index, section] of this.#sections().entries()) Object.assign(section, states[index])
+    for (const [index, section] of this.#sections().entries())
+      Object.assign(section, states[index], { editMode: this.#editMode })
     // (a song the library holds of another space has none of its melodies here, so none is shown)
     await this.#applyMelody()
   }
 
   // ==================== Edit mode ====================
+
+  // A leader looks through songs here to choose them for a setlist: the key and the sections are theirs to try, for as long as the
+  // song is open, edit mode or not. None of it is saved. What is put right in the library is in the song's details, which say so.
 
   get #editMode(): boolean {
     return isEditMode()
@@ -542,12 +532,7 @@ export class LibraryView extends PageView {
   }
 
   #toggleEditMode(): void {
-    if (this.#editMode) {
-      this.#setEditMode(false)
-      this.#saveSong()
-    } else {
-      this.#setEditMode(true)
-    }
+    this.#setEditMode(!this.#editMode)
   }
 
   #sections(): SongSection[] {
@@ -557,37 +542,6 @@ export class LibraryView extends PageView {
 
   #section(index: number): SongSection | undefined {
     return this.#sections().find(section => section.getAttribute('section-index') === String(index))
-  }
-
-  async #saveSong(): Promise<void> {
-    if (!this.#song) return
-    try {
-      const db = await this.#dbFor(this.#song)
-      const model = createLibrarySongModel(this.#song, db, db.spaceId)
-
-      if (this.#key && this.#key !== model.getKey()) {
-        model.setKey(this.#key)
-      }
-
-      // (against what is kept, not against how a section starts: one that was hidden and is shown again is a change to keep)
-      for (const section of this.#sections()) {
-        const index = Number(section.getAttribute('section-index'))
-        const { hideMode, isCollapsed, isHidden } = section
-        const kept = model.getSectionState(index)
-        if (
-          hideMode !== kept.hideMode ||
-          isCollapsed !== kept.isCollapsed ||
-          isHidden !== kept.isHidden
-        )
-          model.setSectionState(index, { hideMode, isCollapsed, isHidden })
-      }
-
-      await model.save()
-    } catch (error) {
-      console.error('Error saving library song:', error)
-      reportError(error, { 'chordless.error.where': 'library.save-song' })
-      toast(t('toast-library-song-save-failed'), { kind: 'error', details: errorMessage(error) })
-    }
   }
 
   // ==================== Key ====================
@@ -610,7 +564,7 @@ export class LibraryView extends PageView {
 
   async #changeKey(newKey: string): Promise<void> {
     if (!newKey) return
-    // Drawing the song again starts its sections from what is saved: put back what is set now
+    // Drawing the song again starts its sections as they start: put back what is set now
     const states = this.#sections().map(({ hideMode, isCollapsed, isHidden }) => ({
       hideMode,
       isCollapsed,
@@ -633,7 +587,7 @@ export class LibraryView extends PageView {
     parsed.metadata.key = targetKey
     this.#key = targetKey
 
-    await this.#renderSong(parsed, this.#song as SongWithContent, states)
+    await this.#renderSong(parsed, states)
   }
 
   // ==================== Sections ====================
@@ -694,21 +648,15 @@ export class LibraryView extends PageView {
 
   // ==================== Reset, and info ====================
 
+  /** Back to how the song opened: its own key, and its sections as they start (nothing to ask: nothing is lost) */
   async #reset(): Promise<void> {
-    if (!(await this.#resetModal.value?.ask())) return
-    if (!this.#parsed || !this.#song) return
-
-    // Back to the key it was imported in. Drawing the song starts its
-    // sections from what is saved, so forget that first: they start as the defaults
-    const db = await this.#dbFor(this.#song)
-    setSongUserPref(this.#song.id, db.spaceId, 'sectionDefaults', undefined)
-    const originalKey = this.#song.originalKey || this.#parsed.metadata.key
-    await this.#renderInKey(originalKey || undefined)
-    if (originalKey) this.#updateKeySelector(originalKey)
-    await this.#saveSong()
+    if (!this.#parsed) return
+    const { key } = this.#parsed.metadata
+    await this.#renderInKey(key)
+    // (not once the song has been closed while it was drawn again)
+    if (key && this.#song) this.#updateKeySelector(key)
   }
 
-  /** Copy the open song, from another database, into this space's library, and open that */
   /** The versions of a song changed (the list follows the writes): and the song may be gone, so back to the list */
   #versionsChanged(event: SongVersionsChangedEvent): void {
     if (event.songDeleted) void goTo(buildUrl({ name: 'songs' }), { replace: true })
@@ -908,15 +856,6 @@ export class LibraryView extends PageView {
         @song-info-dialog:range-changed=${(event: SongRangeChangedEvent) => this.#rangeChanged(event)}
       ></song-info-dialog>
       <song-version-dialog ${ref(this.#versionDialog)}></song-version-dialog>
-
-      <app-modal
-        id="library-reset-confirm-modal"
-        type="confirm"
-        heading=${t('confirm-song-reset-heading')}
-        message=${t('confirm-song-reset-message-library')}
-        confirm-label=${t('confirm-song-reset-button')}
-        ${ref(this.#resetModal)}
-      ></app-modal>
     `
   }
 }

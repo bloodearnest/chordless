@@ -11,6 +11,7 @@ import {
   withDefault,
   withEdited,
   withoutEdited,
+  withStructuresOf,
 } from '../js/song-structures.ts'
 import { changeSongForm } from '../js/song-utils.ts'
 import { getSpaceById } from '../js/space.ts'
@@ -26,7 +27,8 @@ import './structure-editor.ts'
 /**
  * A song's structures in its info dialog (docs/RECONCILE.md, "Structures"): the orders its sections are sung in, from its lead
  * sheet, from its chart, and one a person edited, and which is the default, the one a leader starts from when they set the song's structure in a setlist. Someone who may change
- * the song (a writer or above) chooses that one, edits one (the edited one is then used), or removes the edited one. The change is
+ * the song (a writer or above) chooses that one, edits one (the edited one is then used), or removes the edited one. It says first that
+ * this changes the song in the library, and for whom, and each change can be undone while the song's details are open. The change is
  * kept on this device and sent by the library's sync, as any change to a song. Shows nothing for a song with no form.
  *
  * Usage:
@@ -41,6 +43,8 @@ export class SongStructures extends LitElement {
     _may: { state: true },
     _editing: { state: true },
     _busy: { state: true },
+    _church: { state: true },
+    _before: { state: true },
   }
 
   declare uuid: string
@@ -52,6 +56,10 @@ export class SongStructures extends LitElement {
   /** The structure being edited, or none */
   declare _editing: StructureName | null
   declare _busy: boolean
+  /** The church whose library the song is in; '' for the person's own */
+  declare _church: string
+  /** The form as it was before the last change made here, to go back to; none once that is done, or another song is shown */
+  declare _before: FormDocument | null
 
   constructor() {
     super()
@@ -62,6 +70,8 @@ export class SongStructures extends LitElement {
     this._may = false
     this._editing = null
     this._busy = false
+    this._church = ''
+    this._before = null
   }
 
   static override styles = [
@@ -115,6 +125,26 @@ export class SongStructures extends LitElement {
         font-size: var(--font-ui-small);
         color: var(--text-secondary);
       }
+      .library {
+        margin: 0.5rem 0;
+        padding: 0.5rem 0.75rem;
+        border-left: 4px solid var(--color-warning, #f39c12);
+        border-radius: 4px;
+        background: color-mix(in srgb, var(--color-warning, #f39c12) 12%, transparent);
+        font-size: var(--font-ui-small);
+        overflow-wrap: anywhere;
+      }
+      .changed {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.25rem 0.75rem;
+        font-size: var(--font-ui-small);
+      }
+      .changed .btn {
+        padding: 0.4rem 0.9rem;
+        font-size: var(--font-ui-small);
+      }
       /* (one a line, the width of the column, so each column's lines up with the others') */
       .actions {
         display: flex;
@@ -138,7 +168,10 @@ export class SongStructures extends LitElement {
   ]
 
   override willUpdate(changed: Map<string, unknown>): void {
-    if (changed.has('uuid') || changed.has('db') || changed.has('editable')) void this._load()
+    if (changed.has('uuid') || changed.has('db') || changed.has('editable')) {
+      this._before = null
+      void this._load()
+    }
   }
 
   async _database(): Promise<ChordlessDB> {
@@ -149,27 +182,42 @@ export class SongStructures extends LitElement {
     this._editing = null
     const db = await this._database()
     const song = this.uuid ? await db.getSong(this.uuid) : undefined
-    this._may = this.editable && mayChangeSong((await getSpaceById(db.spaceId))?.team?.role ?? null)
+    const space = await getSpaceById(db.spaceId)
+    this._church = space?.team ? (space.team.churchName ?? space.name) : ''
+    this._may = this.editable && mayChangeSong(space?.team?.role ?? null)
     this._structures = songStructures(song?.form)
   }
 
-  /** Change the song's form, and show it as it is now */
-  async _change(change: (form: FormDocument) => FormDocument): Promise<void> {
+  /** Change the song's form in the library, and show it as it is now, with the way back (`undoing`: this is it) */
+  async _change(change: (form: FormDocument) => FormDocument, undoing = false): Promise<void> {
     this._busy = true
+    let before: FormDocument | null = null
     try {
-      await changeSongForm(this.uuid, change, await this._database())
+      await changeSongForm(
+        this.uuid,
+        form => {
+          before = form
+          return change(form)
+        },
+        await this._database()
+      )
     } catch (error) {
       console.error('[SongStructures] Could not save the structure:', error)
       toast(t('toast-structure-save-failed'), {
         kind: 'error',
         details: errorMessage(error),
-        action: { label: t('action-try-again'), run: () => void this._change(change) },
+        action: { label: t('action-try-again'), run: () => void this._change(change, undoing) },
       })
       return
     } finally {
       this._busy = false
     }
+    this._before = undoing ? null : before
     await this._load()
+  }
+
+  _undo(before: FormDocument): Promise<void> {
+    return this._change(form => withStructuresOf(form, before), true)
   }
 
   _use(name: StructureName): Promise<void> {
@@ -195,6 +243,7 @@ export class SongStructures extends LitElement {
               .runs=${structure.runs}
               .sections=${structure.parts}
               .busy=${this._busy}
+              save-label=${t('structure-save-library')}
               @structure-editor:save=${(event: StructureEditorSaveEvent) => this._save(event.steps)}
               @structure-editor:cancel=${() => {
                 this._editing = null
@@ -237,6 +286,21 @@ export class SongStructures extends LitElement {
           <span class="line">${summaryOf(fallback.runs)}</span>
         </summary>
         <div class="intro">${t('structures-intro')}</div>
+        ${
+          this._may
+            ? html`<p class="library">${
+                this._church
+                  ? t('structures-library-church', { church: this._church })
+                  : t('structures-library-own')
+              }</p>`
+            : nothing
+        }
+        <div class="changed" role="status">${
+          this._before && !this._editing
+            ? html`${t('structure-changed')}
+                <button class="btn undo" ?disabled=${this._busy} @click=${() => this._undo(this._before as FormDocument)}>${t('action-undo')}</button>`
+            : nothing
+        }</div>
         <structure-columns .structures=${shown} .editing=${this._editing}>
           ${shown.map(structure => this._renderSlotted(structure))}
         </structure-columns>

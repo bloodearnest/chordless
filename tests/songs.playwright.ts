@@ -86,8 +86,17 @@ test.describe('Song library', () => {
     await key.click()
     await page.locator('#library-key-selector').getByRole('option', { name: /^A\s/ }).click()
     await expect(key).toHaveText('A')
+    // (a song is only tried here: leaving edit mode keeps the key for now, and opening it again does not)
+    await header.getByRole('button', { name: 'Toggle edit mode' }).click()
+    await expect(key).toHaveText('A')
+    await page.reload()
+    await expect(key).toHaveText('G')
+
+    await header.getByRole('button', { name: 'Toggle edit mode' }).click()
+    await key.click()
+    await page.locator('#library-key-selector').getByRole('option', { name: /^A\s/ }).click()
+    await expect(key).toHaveText('A')
     await reset.click()
-    await page.getByRole('button', { name: 'Reset', exact: true }).click()
     await expect(key).toHaveText('G')
 
     await header.getByRole('button', { name: 'Toggle edit mode' }).click()

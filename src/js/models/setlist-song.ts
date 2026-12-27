@@ -8,7 +8,6 @@ import {
   saveSetlistLocalState,
 } from '../setlist/local-state.ts'
 import { normalizeCapo } from '../utils/capo.ts'
-import type { SongModel } from './song-model.ts'
 
 /** Changes made but not yet saved */
 interface PendingChanges {
@@ -26,7 +25,7 @@ interface PendingChanges {
  *   states: those are the setlist page's own). A capo is for the song in this setlist only: one
  *   chosen for it in another setlist, or on its library page, is never used here.
  */
-export class SetlistSong implements SongModel {
+export class SetlistSong {
   _songEntry: SetlistEntry
   _canonical: LoadedSong
   _setlistId: string

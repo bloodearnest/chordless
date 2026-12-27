@@ -1,6 +1,6 @@
 /**
  * How each part of each song of a setlist is shown (hidden, collapsed, chords only...): the
- * user's own choices in this setlist, then their choices for the song, then their defaults. A section
+ * user's own choices in this setlist, then their defaults. A section
  * the leader's structure does not sing is hidden, until the person shows it. Finds
  * the song-section elements, shows them, and keeps what is changed (through the page, which
  * saves it with the setlist's capos: see local-state.ts).
@@ -14,7 +14,6 @@ import {
 } from '../../components/song-section.ts'
 import type { HideMode, SectionState } from '../data-types.ts'
 import { getSectionDefaults } from '../preferences.ts'
-import { getSongUserPrefs } from '../song-user-prefs.ts'
 import { sungOrderOf } from '../sung-order.ts'
 import { isEditMode } from './edit-mode-ui.ts'
 import type { SectionStates } from './local-state.ts'
@@ -127,10 +126,7 @@ export class SectionController {
     const overridesForSong = this.states[songIndex] || {}
     const override = overridesForSong[this.#place(songIndex, sectionIndex)] || null
 
-    // Priority 2: Song user prefs (user's defaults for this song)
-    const songUserPrefsDefaults = this.userDefaults(songIndex, sectionIndex)
-
-    // Priority 3: Global section defaults & app defaults
+    // Priority 2: Global section defaults & app defaults
     const appDefaults = {
       hideMode: this.defaultHideModeFor(sectionElement, songIndex, sectionIndex),
       isCollapsed: false,
@@ -138,21 +134,7 @@ export class SectionController {
     }
 
     // Merge priorities, field by field
-    return { ...appDefaults, ...songUserPrefsDefaults, ...override }
-  }
-
-  userDefaults(songIndex: number, sectionIndex: number): SectionState | null {
-    // Get song user prefs for this song
-    const song = this.host.songs?.[songIndex]
-    if (!song) return null
-
-    const songId = song.songId
-    if (!songId) return null
-
-    const prefs = getSongUserPrefs(songId, this.host.spaceId())
-    if (!prefs?.sectionDefaults) return null
-
-    return prefs.sectionDefaults[this.#place(songIndex, sectionIndex).toString()] || null
+    return { ...appDefaults, ...override }
   }
 
   ensureOverride(
