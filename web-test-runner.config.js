@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process'
 import { globSync, readFileSync } from 'node:fs'
 import { esbuildPlugin } from '@web/dev-server-esbuild'
 import { defaultReporter } from '@web/test-runner'
@@ -71,8 +72,8 @@ export default {
     }),
   ],
   hostname: '127.0.0.1',
-  // (when another worktree's run holds 9010: CHORDLESS_WTR_PORT=<a free port> just ci)
-  port: Number(process.env.CHORDLESS_WTR_PORT) || 9010,
+  // (a free one, as another worktree's run may be serving its own; CHORDLESS_WTR_PORT for one that is known)
+  port: Number(process.env.CHORDLESS_WTR_PORT || execFileSync('node', ['scripts/free-port.ts'])),
   testFramework: {
     config: {
       ui: 'bdd',

@@ -3,10 +3,11 @@
 # assets, as a deploy ships them), so that a change to the Worker or the app that the smoke test would fail is found by
 # the pull request's checks, not by a deploy that rolls itself back (docs/CI.md). Builds first.
 # Needs a .dev.vars (scripts/ci/fake-dev-vars.sh makes one). Usage: just smoke [port]
+# (a free port unless one is given: another worktree's run may be serving its own build)
 set -uo pipefail
 cd "$(dirname "$0")/../.." || exit 1
 
-port=${1:-8793}
+port=${1:-$(node scripts/free-port.ts)}
 just build >/dev/null || exit 1
 hash=$(node scripts/build-hash.ts) || exit 1
 just verify-build "$hash" || exit 1

@@ -210,7 +210,9 @@ describe('background setlist delivery', () => {
     expect((await db.getSetlist('49'))?.teamId).to.equal('blue')
   })
 
-  it('models moves, deletions and edits committed during the download', async () => {
+  it('models moves, deletions and edits committed during the download', async function () {
+    // (a database for each of its many runs)
+    this.timeout(30000)
     const dates = fc.constantFrom(past, today, future)
     await fc.assert(
       fc.asyncProperty(
