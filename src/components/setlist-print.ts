@@ -10,6 +10,7 @@ import {
   type PrintContent,
   type PrintMode,
 } from '../js/setlist/print-plan.ts'
+import type { SungOrder } from '../js/sung-order.ts'
 import { t } from '../js/text.ts'
 import type { Tuning } from '../js/tuning.ts'
 import './score-view.ts'
@@ -42,12 +43,16 @@ export interface PrintSong {
   /** The lines at the foot of the page: the copyright, CCLI Song #, CCLI License # */
   notice: string[]
   /**
-   * The state each part is printed in, where it is already worked out (what the Worker is sent: it has no screen to
+   * The state each part is printed in, in the order the chart writes them, where it is already worked out (what the Worker is sent: it has no screen to
    * ask, docs/PRINTING.md); otherwise the mode and `resolve` say
    */
   states?: SectionState[]
   /** The order its sections are sung in, as short codes ("V1 C×2 B") (the structure viewer); '' for none */
   structure?: string
+  /** The order its sections are drawn in, those the leader's structure does not sing last; none: as the chart is written */
+  order?: SungOrder | null
+  /** Those not sung are printed too, under a heading (the default), or left out */
+  notSung?: boolean
 }
 
 /** What the charts read from the page for the paper: its colours, and the sizes of its text (the same for the print and for measuring it) */
@@ -356,20 +361,26 @@ export class SetlistPrint extends LitElement {
         song.states ??
         everythingStates(
           song.content,
-          sections.map(section => section.chordsOnly)
+          song.parsed.sections.map(section => section.chordsOnly === true)
         )
       const resolve = this.resolve
-      sections.forEach((section, index) => {
+      const spare = sections.filter(each => song.order?.notSung.includes(each.sectionIndex))
+      for (const section of sections) {
         const state =
           !song.states && this.mode === 'as-set' && resolve
             ? resolve(song.songIndex, section.sectionIndex, section)
-            : states[index]
+            : states[section.sectionIndex]
         section.hideMode = state.hideMode
         section.isCollapsed = state.isCollapsed
         section.isHidden = state.isHidden
+        // (left out, but for one the person has shown on the screen, where it is printed as it is there)
+        if (!song.states && song.notSung === false && spare.includes(section))
+          section.isHidden ||= !state.showsNotSung
         section.editMode = false
-      })
-      await Promise.all(sections.map(section => section.updateComplete))
+      }
+      // (a heading over nothing is not printed)
+      display.marksNotSung = spare.some(section => !section.isHidden)
+      await Promise.all([display, ...sections].map(each => each.updateComplete))
     }
     await this.measureGrids()
     const sheets = [...this.renderRoot.querySelectorAll<ScoreView>('score-view')]
@@ -402,7 +413,7 @@ export class SetlistPrint extends LitElement {
   }
 
   /**
-   * The state each part of each song is in now (after `ready()`), by the song's place in the setlist: for the Worker, which
+   * The state each part of each song is in now (after `ready()`), in the order the chart writes them, by the song's place in the setlist: for the Worker, which
    * draws the same parts in the same states and has nothing on screen to resolve them from
    */
   collectStates(): Record<number, SectionState[]> {
@@ -414,7 +425,9 @@ export class SetlistPrint extends LitElement {
       if (!display) continue
       states[song.songIndex] = [
         ...(display.shadowRoot as ShadowRoot).querySelectorAll<SongSection>('song-section'),
-      ].map(({ hideMode, isCollapsed, isHidden }) => ({ hideMode, isCollapsed, isHidden }))
+      ]
+        .sort((a, b) => a.sectionIndex - b.sectionIndex)
+        .map(({ hideMode, isCollapsed, isHidden }) => ({ hideMode, isCollapsed, isHidden }))
     }
     return states
   }
@@ -454,6 +467,7 @@ export class SetlistPrint extends LitElement {
                       : html`<div class="chart">
                           <song-display
                             .parsed=${song.parsed}
+                            .order=${song.order ?? null}
                             .songIndex=${song.songIndex}
                             .capo=${song.capo}
                             .tuning=${song.tuning}

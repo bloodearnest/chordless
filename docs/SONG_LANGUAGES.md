@@ -24,7 +24,7 @@ chorus in Spanish. It can be chosen **for each section**.
 
 **In a setlist that uses one**, the translated section is drawn once, straight after the section it translates, named "Chorus (Español)". The list beside the
 song says when it is sung ("C", "C es"), and a tap goes to its words. This adds to the page and moves nothing: the rule that a structure
-never moves, repeats or leaves out a section (the owner, 2026-12-24) stays, but for this: **a translation is drawn only where the setlist uses it.**
+moves nothing unless the leader edited it, and never repeats a section (RECONCILE.md, "Drawn as the leader has it") stays, but for this: **a translation is drawn only where the setlist uses it.**
 
 **In any other setlist**, nothing: no words, no button.
 

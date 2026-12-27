@@ -30,6 +30,8 @@ export class PrintRequestEvent extends Event {
   readonly songs: number[] | null
   /** The chords as they are played with the capo (as on screen), or those of the key as written */
   readonly useCapo: boolean
+  /** The sections a leader's structure leaves out are printed too, after the others */
+  readonly notSung: boolean
   /** The page's orientation, and the columns of a chart */
   readonly layout: PrintLayout
   constructor(
@@ -40,8 +42,14 @@ export class PrintRequestEvent extends Event {
     {
       songs = null,
       useCapo = true,
+      notSung = true,
       layout = DEFAULT_PRINT_LAYOUT,
-    }: { songs?: number[] | null; useCapo?: boolean; layout?: PrintLayout } = {}
+    }: {
+      songs?: number[] | null
+      useCapo?: boolean
+      notSung?: boolean
+      layout?: PrintLayout
+    } = {}
   ) {
     super(PrintRequestEvent.type, { bubbles: true, composed: true })
     this.mode = mode
@@ -50,6 +58,7 @@ export class PrintRequestEvent extends Event {
     this.share = share
     this.songs = songs
     this.useCapo = useCapo
+    this.notSung = notSung
     this.layout = layout
   }
 }
@@ -74,6 +83,7 @@ export class SetlistPrintDialog extends LitElement {
     _blackAndWhite: { state: true },
     _left: { state: true },
     _useCapo: { state: true },
+    _notSung: { state: true },
     _layout: { state: true },
     _opened: { state: true },
   }
@@ -91,6 +101,8 @@ export class SetlistPrintDialog extends LitElement {
   declare _left: number[]
   /** Chords for the capo, as on screen (the default), or as written in the key */
   declare _useCapo: boolean
+  /** The sections a leader's structure leaves out are printed, in case they are sung after all (the default), or not */
+  declare _notSung: boolean
   /** The page's orientation and the columns of a chart: portrait, two columns, until it is chosen */
   declare _layout: PrintLayout
   /** How many times it has been opened: what a person changed in the controls is not kept to the next time */
@@ -266,6 +278,7 @@ export class SetlistPrintDialog extends LitElement {
     this._blackAndWhite = false
     this._left = []
     this._useCapo = true
+    this._notSung = true
     this._layout = DEFAULT_PRINT_LAYOUT
     this._opened = 0
   }
@@ -277,6 +290,7 @@ export class SetlistPrintDialog extends LitElement {
     this._blackAndWhite = false
     this._left = []
     this._useCapo = true
+    this._notSung = true
     this._layout = DEFAULT_PRINT_LAYOUT
     this._opened++
     this.pdfReady = false
@@ -305,6 +319,11 @@ export class SetlistPrintDialog extends LitElement {
     return this._chosen().some(choice => choice.capo > 0)
   }
 
+  /** Whether to offer to leave out what is not sung: where the structure of a song that is printed leaves something out */
+  _notSungOffered(): boolean {
+    return this._chosen().some(choice => choice.notSung === true)
+  }
+
   _leave(songIndex: number, left: boolean) {
     this.pdfReady = false
     this._left = left ? [...this._left, songIndex] : this._left.filter(index => index !== songIndex)
@@ -326,6 +345,7 @@ export class SetlistPrintDialog extends LitElement {
         {
           songs: chosen.length === this.choices.length ? null : chosen.map(c => c.songIndex),
           useCapo: this._useCapo,
+          notSung: this._notSung,
           layout: this._layout,
         }
       )
@@ -452,6 +472,24 @@ export class SetlistPrintDialog extends LitElement {
                           />`
                         )}
                         <span>${t('print-use-capo')}</span>
+                      </label>`
+                    : nothing
+                }
+                ${
+                  this._notSungOffered()
+                    ? html`<label class="check">
+                        ${keyed(
+                          this._opened,
+                          html`<input
+                            type="checkbox"
+                            .checked=${this._notSung}
+                            @change=${(event: Event) => {
+                              this.pdfReady = false
+                              this._notSung = (event.target as HTMLInputElement).checked
+                            }}
+                          />`
+                        )}
+                        <span>${t('print-include-not-sung')}</span>
                       </label>`
                     : nothing
                 }

@@ -1,6 +1,6 @@
 // The structure viewer (docs/RECONCILE.md, "The structure viewer"): the order a song is sung in, in its corner while it scrolls, and
 // the way to a section. A list on a tablet, a button that opens it on a phone
-import { enterEditMode, expect, seedSetlist, test } from './fixtures.ts'
+import { enterEditMode, expect, openPrintDialog, seedSetlist, test } from './fixtures.ts'
 
 /** Alpha as a hymn of three verses and a refrain (Blessed Assurance, F. Crosby, 1873), with the structure a person gave it (its steps, by place in the chart) */
 async function openHymn(page, order = [0, 1, 2, 1, 3, 1, 1]) {
@@ -180,4 +180,66 @@ test('on a phone on its side a long order scrolls by itself, and fades where the
   await expect(list).toHaveClass('above')
   await expect(list.getByRole('listitem').last()).toBeInViewport({ ratio: 1 })
   expect(await scrolled()).toBe(before)
+})
+
+test('a leader’s own order moves the song’s sections and hides the rest, which edit mode has, and the paper has last', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 667 })
+  await openHymn(page)
+  await page.evaluate(async () => {
+    const { openDefaultSpace } = await import('/js/all-spaces.ts')
+    const db = await openDefaultSpace()
+    await db.updateSetlist('seeded-setlist', setlist => {
+      setlist.songs[0].structure = { steps: ['p2', 'p1', 'p1'], from: 'edited', edited: true }
+    })
+  })
+  await page.reload()
+  await expect(page.locator('#app-header')).toContainText('Alpha Song')
+  const sections = page.locator('#song-0 song-section')
+  const titles = sections.locator('.section-title')
+  await expect(titles.filter({ visible: true })).toHaveText(['Verse 2', 'Chorus'])
+
+  await enterEditMode(page)
+  await expect(titles.filter({ visible: true })).toHaveText([
+    'Verse 2',
+    'Chorus',
+    'Verse 1',
+    'Verse 3',
+  ])
+
+  // (printed from the setlist's overview)
+  await page.goto('/setlist/seeded-setlist')
+  await page.evaluate(() => {
+    window.print = () => undefined
+  })
+  await openPrintDialog(page)
+  const dialog = page.locator('setlist-print-dialog')
+  await expect(dialog.getByLabel('Include sections that are not sung')).toBeChecked()
+  // (the choice is one more line: the dialog still does not scroll on the smallest phone that runs iOS 17)
+  const over = await dialog.evaluate(element => {
+    const body = element.shadowRoot
+      ?.querySelector('app-modal')
+      ?.shadowRoot?.querySelector('.modal-body') as HTMLElement
+    return [body.scrollWidth - body.clientWidth, body.scrollHeight - body.clientHeight]
+  })
+  expect(Math.max(...over)).toBeLessThanOrEqual(0)
+  await dialog.locator('button.primary').click()
+  const chart = page.locator('setlist-print section[data-song-index="0"] song-display')
+  await expect(chart).toBeAttached()
+  await page.emulateMedia({ media: 'print' })
+  await expect(chart.locator('h2')).toHaveText('Not sung')
+  const look = await chart.evaluate(element =>
+    [...(element.shadowRoot?.querySelectorAll<HTMLElement>('song-section') ?? [])].map(section => {
+      const words = section.shadowRoot?.querySelector('.lyrics') as HTMLElement
+      const { fontStyle, color } = getComputedStyle(words)
+      return [section.dataset.label, fontStyle, color]
+    })
+  )
+  expect(look).toEqual([
+    ['Verse 2', 'normal', 'rgb(0, 0, 0)'],
+    ['Chorus', 'normal', 'rgb(0, 0, 0)'],
+    ['Verse 1', 'italic', 'rgb(85, 85, 85)'],
+    ['Verse 3', 'italic', 'rgb(85, 85, 85)'],
+  ])
 })

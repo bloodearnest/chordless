@@ -1,6 +1,7 @@
 /**
  * How each part of each song of a setlist is shown (hidden, collapsed, chords only...): the
- * user's own choices in this setlist, then their choices for the song, then their defaults. Finds
+ * user's own choices in this setlist, then their choices for the song, then their defaults. A section
+ * the leader's structure does not sing is hidden, until the person shows it. Finds
  * the song-section elements, shows them, and keeps what is changed (through the page, which
  * saves it with the setlist's capos: see local-state.ts).
  */
@@ -14,6 +15,7 @@ import {
 import type { HideMode, SectionState } from '../data-types.ts'
 import { getSectionDefaults } from '../preferences.ts'
 import { getSongUserPrefs } from '../song-user-prefs.ts'
+import { sungOrderOf } from '../sung-order.ts'
 import { isEditMode } from './edit-mode-ui.ts'
 import type { SectionStates } from './local-state.ts'
 import type { RuntimeSong } from './runtime-songs.ts'
@@ -97,7 +99,26 @@ export class SectionController {
     return null
   }
 
+  /** Whether the leader's structure for this setlist leaves a section out (docs/RECONCILE.md, "Drawn as the leader has it") */
+  #notSung(songIndex: number, sectionIndex: number): boolean {
+    const song = this.host.songs?.[songIndex]
+    return Boolean(song?.parsed && sungOrderOf(song)?.notSung.includes(sectionIndex))
+  }
+
+  /** How a section is shown on the screen: as the person has it, and hidden where it is not sung, unless they have shown it */
   resolve(
+    songIndex: number,
+    sectionIndex: number,
+    sectionElement: SongSection | null = null
+  ): SectionState {
+    const state = this.choiceFor(songIndex, sectionIndex, sectionElement)
+    return !state.showsNotSung && this.#notSung(songIndex, sectionIndex)
+      ? { ...state, isHidden: true }
+      : state
+  }
+
+  /** How the person has a section, whether it is sung or not: what is kept, and never what the leader's structure hides */
+  choiceFor(
     songIndex: number,
     sectionIndex: number,
     sectionElement: SongSection | null = null
@@ -144,12 +165,12 @@ export class SectionController {
     }
     const place = this.#place(songIndex, sectionIndex)
     if (!this.states[songIndex][place]) {
-      const resolved = this.resolve(songIndex, sectionIndex, sectionElement)
-      this.states[songIndex][place] = {
-        hideMode: resolved.hideMode,
-        isCollapsed: resolved.isCollapsed,
-        isHidden: resolved.isHidden,
-      }
+      const { hideMode, isCollapsed, isHidden } = this.choiceFor(
+        songIndex,
+        sectionIndex,
+        sectionElement
+      )
+      this.states[songIndex][place] = { hideMode, isCollapsed, isHidden }
     }
     return this.states[songIndex][place]
   }
@@ -277,9 +298,20 @@ export class SectionController {
     }
     const mappedMode = (explicitShowMap[mode] || mode) as HideMode
     const isExplicit = Boolean(explicitShowMap[mode])
+    const notSung = this.#notSung(songIndex, sectionIndex)
+    const wasHidden = this.resolve(songIndex, sectionIndex, component).isHidden
 
     if (mappedMode === 'hide') {
-      if (isExplicit) {
+      if (notSung && !wasHidden) {
+        // (hidden as it is not sung, and not by the person: it is there again once the leader has it sung)
+        delete state.showsNotSung
+      } else if (notSung && !isExplicit) {
+        state.showsNotSung = true
+        state.isHidden = false
+        if (state.hideMode === 'hide') state.hideMode = this.#openMode(component)
+      } else if (notSung) {
+        // (hidden already)
+      } else if (isExplicit) {
         state.isHidden = true
         state.hideMode = 'hide'
         state.isCollapsed = false
@@ -297,6 +329,7 @@ export class SectionController {
       return
     }
 
+    if (notSung) state.showsNotSung = true
     if (state.isHidden) {
       state.isHidden = false
     }

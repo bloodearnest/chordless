@@ -1,6 +1,6 @@
 /**
- * What the structure viewer shows (docs/RECONCILE.md, "The structure viewer"): the order a song's sections are sung in, beside the song,
- * which is drawn as its chart is written whatever that order is. Pure.
+ * What the structure viewer shows (docs/RECONCILE.md, "The structure viewer"): the order a song's sections are sung in, beside the song.
+ * The song itself is drawn as its chart is written, but for an order the leader edited (sung-order.ts). Pure.
  */
 import type { ChartSection } from './data-types.ts'
 import { copyOfStructure, type SetlistStructure } from './setlist-structure.ts'
@@ -35,7 +35,7 @@ export function libraryStructure(form: unknown): SetlistStructure | undefined {
 }
 
 /** Where a part of the chart is in it: where the form has it, if the section there has its name still (the chart may be changed since) */
-function placeOf({ at, label }: ChartPart, sections: ChartSection[]): number | null {
+export function placeOf({ at, label }: ChartPart, sections: ChartSection[]): number | null {
   const [index] = at
   const section = index === undefined ? undefined : sections[index]
   return section && (section.label ?? '').trim() === label.trim() ? (index as number) : null

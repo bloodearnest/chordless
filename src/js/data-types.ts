@@ -90,6 +90,8 @@ export interface SectionState {
   hideMode: HideMode
   isCollapsed: boolean
   isHidden: boolean
+  /** The person has shown a section the leader's structure does not sing, which is hidden otherwise (docs/RECONCILE.md) */
+  showsNotSung?: boolean
 }
 
 // ==================== Stored records ====================

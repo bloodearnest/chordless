@@ -129,7 +129,7 @@ intro's box, gone back to by a D.C.).
   unstructured**: the chart as it is written, with nothing a structure does. Only when a leader sets one for a song (edit mode) is
   it copied in: the song's default to start from, or another of the song's structures, which the leader can then edit.
   (Since 2026-12-24 a song with none lists the library's default beside it, "The structure viewer", below. Nothing is copied into the
-  setlist for that, and the song is still drawn as its chart is written.)
+  setlist for that, and the song is still drawn as its chart is written. Since 2026-12-27 one the leader has edited is drawn in its order: below.)
 - **Copied again from the library only when asked**: a fix to a song's structure in the library does not move one a team has
   rehearsed.
 - The leader can **edit it for this setlist** (`"edited": true`, a section repeated, left out or moved), without changing the
@@ -149,8 +149,23 @@ On the device it is the entry's `structure`
 came on a round trip, so this needs no change to a table or to the Worker. One this app cannot read stays in `extra` as it came. A
 share link does not carry it: the receiver's charts are new songs with no form, so its steps would name nothing.
 
-**The song is drawn as its chart is written, whatever its structure** (the owner, 2026-12-24). A structure is shown as a list beside the song ("The
-structure viewer", below), and never moves, repeats or leaves out a section of it. Drawing a song in its structure was built (2026-12-23: each
+**Drawn as the leader has it (built)** (`src/js/sung-order.ts`; the owner, 2026-12-27, which changes the rule of 2026-12-24 that no structure moves or
+leaves out a section). Where a leader has **edited** a song's structure for a setlist, the song is drawn in it: B1 B2 C is Bridge 1, Bridge 2, Chorus.
+
+- **Each section once**, where it is first sung. How often, and when it comes back, is the list's to say ("The structure viewer", below): no section is
+  ever repeated on the page.
+- **A section that is not sung is hidden**, not collapsed (a row for each would take the room of the words). Nothing on the page says so but edit mode, where those
+  sections come after the others, struck through as any hidden one is, with the same buttons. On paper they are printed (docs/PRINTING.md).
+- **A person can show one** in edit mode, for themselves alone (`SectionState.showsNotSung`, kept with their other choices for the setlist). Without that mark it is
+  hidden, whatever else they chose for it: choosing Lyrics for the whole song keeps a state for every section, which must not bring back what a leader cut
+  later. What is kept is only ever the person's own choice (`SectionController.choiceFor`), so a section that is sung again is as they had it.
+- **Only an edited structure.** A copy as the library has it (`"edited": false`), or the library's own where the leader set none, moves and hides nothing: a sheet's
+  can leave out a section by mistake (`missing-section`).
+- **Where it does not fit the chart** (changed since, or a step the form has not) the song is drawn as its chart is written, so nothing sung goes missing. A step
+  only the lead sheet has (a turnaround) is passed over.
+- **The lead sheet is as it is printed**, and a share link does not carry the structure, so its reader has the whole song.
+
+**In every other case the song is drawn as its chart is written** (the owner, 2026-12-24), with its structure as a list beside it. Drawing a song in its structure was built (2026-12-23: each
 section again wherever it is sung, or once where it is first sung, from the chart or from the lead sheet) and taken out before it was used. The list says the
 order in one look, the words stay where people know them, and what came with the drawing goes: annotations placed in two texts, a lead sheet that did not
 agree with the page, and a corrected chart whose correction was not seen.
