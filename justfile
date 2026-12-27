@@ -40,7 +40,7 @@ openapi:
 # Check the internal API against a local Git revision, without fetching
 openapi-compat base="origin/main":
     @sha=$(git rev-parse --verify --end-of-options {{quote(base)}}'^{commit}') && \
-      oasdiff breaking --allow-external-refs=false --fail-on ERR "$sha:docs/openapi.json" docs/openapi.json
+      oasdiff breaking --allow-external-refs=false --fail-on ERR --severity-levels scripts/oasdiff-severity.txt "$sha:docs/openapi.json" docs/openapi.json
 
 # Check the candidate Worker against successful client releases and rollback targets.
 released-api $channels="":

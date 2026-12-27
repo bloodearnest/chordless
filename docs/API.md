@@ -369,7 +369,11 @@ the local IndexedDB database queue and reconnect events separately.
 
 `oasdiff` is pinned in `mise.toml`. Errors such as removing a route or making a
 request body mandatory fail the check. Review warnings and keep old requests working
-while adding a replacement. The comparison covers only the documented contract.
+while adding a replacement. A field added to an answer is a warning
+(`scripts/oasdiff-severity.txt`; decided 2026-12-27), though the schemas list every field and
+allow no others: that holds the Worker to its contract, not its clients. A client ignores a
+field it does not know, and one that refuses an answer for it is at fault. Removing a field or
+changing its type still fails. The comparison covers only the documented contract.
 Keep testing behaviour such as invalidating a session on logout in the Worker.
 
 ## Tests

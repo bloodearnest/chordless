@@ -1,0 +1,2 @@
+response-optional-property-added warn
+response-required-property-added warn
