@@ -1164,11 +1164,13 @@ export class SongSection extends LitElement {
     }
     const piecesOfLine = (line: number): LinePiece[][] =>
       groupSegmentsIntoUnits(
-        this.#shownSegments(this._normalizeSegmentLyrics(this._lines?.[line]?.segments ?? []))
+        this.#shownSegments(
+          this._normalizeSegmentLyrics((this._lines as ChartLine[])[line].segments)
+        )
       ).map(unit =>
         unit.map(({ lyrics, chord, place }) => ({
           lyrics,
-          chord: shown(chord ?? ''),
+          chord: shown(chord),
           at: place?.at,
         }))
       )

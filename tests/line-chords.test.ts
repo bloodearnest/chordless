@@ -113,6 +113,11 @@ describe('the chords of a line', () => {
     expect(root.querySelector('.sung-in')?.textContent).to.contain('Verse 1 and Verse 2')
   })
 
+  it('are of one place until it is told otherwise', async () => {
+    const editor = await fixture<LineChordsEditor>(html`<line-chords .line=${LINE}></line-chords>`)
+    expect(editor.shadowRoot?.querySelector('.sung-in')).to.equal(null)
+  })
+
   it('are none in a line that has none on the sheet', async () => {
     expect(lineToChange(LINE)).to.equal(LINE)
     const none = { ...LINE, units: [[{ lyrics: 'comes', chord: 'E' }]] }

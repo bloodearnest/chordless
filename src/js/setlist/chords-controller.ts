@@ -90,7 +90,7 @@ export class ChordsController {
   /** Chords of a song were changed, in its line's editor */
   change(song: RuntimeSong, typed: TypedChord[], frame: ChordFrame): void {
     const session = this.#sessionOf(song)
-    if (session) this.#editor?.change(session, typed, frame, song.currentKey ?? '')
+    if (session) this.#editor?.change(session, typed, frame, song.currentKey as string)
   }
 
   /** In edit mode, find the chords of the song in view on its lead sheet, once, so that they can be pressed */

@@ -242,6 +242,47 @@ describe('the setlist page: the songs’ chords', () => {
     await saved.undo()
   })
 
+  it('are none for a song whose chart was replaced while they were typed', async () => {
+    await open()
+    await edit()
+    const other = must(rig.page.songs[1])
+    expect(rig.page.chords.sungIn(other, { bar: 1, index: 0 })).to.deep.equal([])
+    const frame = { key: 'G', capo: 0, nashville: false, nashvilleMinor: 'tonic' as const }
+    rig.page.chords.change(other, [{ at: { bar: 1, index: 0 }, to: 'E' }], frame)
+    expect(must(editor().session).changes).to.deep.equal([])
+  })
+
+  it('are named with the signs the person has chosen, and leave their line’s annotation as it was', async () => {
+    await open()
+    await edit()
+    await change()
+    const chorus = must(sections()[2]) as SongSection
+    chorus.unicodeAccidentals = true
+    await chorus.updateComplete
+    const line = await holdIt(chorus.shadowRoot?.querySelector<HTMLElement>('.lyrics'))
+    expect(chosen(line)).to.deep.equal([['C♯m'], 'C♯m'])
+    const text = inside<HTMLTextAreaElement>('textarea')
+    text.value = 'softly'
+    text.dispatchEvent(new Event('input'))
+    inside('.primary').click()
+    const annotation = () =>
+      sections()[2]?.shadowRoot?.querySelector<HTMLElement>('.annotation') as HTMLElement
+    await waitUntil(() => annotation()?.textContent?.includes('softly'), 'it is annotated')
+    const kept = () => localStorage.getItem(`state-${rig.page.currentSetlistId}`)
+    const before = kept()
+    expect(before).to.contain('softly')
+
+    await holdIt(annotation())
+    inside('.primary').click()
+    await settle()
+    expect(kept()).to.equal(before)
+    await holdIt(annotation())
+    inside<HTMLInputElement>('input[type="radio"]:not(:checked)').click()
+    inside('.primary').click()
+    await waitUntil(() => kept() !== before, 'everyone sees it')
+    expect(must(editor().session).changes).to.have.length(1)
+  })
+
   it('are left alone where the song was taken out while they were looked for', async () => {
     await open()
     const { start } = editor()

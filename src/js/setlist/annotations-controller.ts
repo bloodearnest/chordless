@@ -229,7 +229,7 @@ export class AnnotationsController {
       return
     }
     // (only its chords were changed)
-    if (result.text === annotation.body.text && result.kind === existing?.kind) return
+    if (existing && result.text === annotation.body.text && result.kind === existing.kind) return
     const next = putAnnotation(
       sources,
       { ...annotation, body: { kind: 'text', text: result.text } },
