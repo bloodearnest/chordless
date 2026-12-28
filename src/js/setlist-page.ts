@@ -327,6 +327,8 @@ export class SetlistPage {
       this.db = spaceId ? await openSpace(spaceId) : await openDefaultSpace()
     }
 
+    // (before it is drawn: a change that is saved while it is being drawn is shown after it)
+    this.setupChangedSetlists()
     await this.renderSetlist(this._setlistId, this._initialSongIndex)
     this._starting = false
     if (this._disposed) return
@@ -344,7 +346,6 @@ export class SetlistPage {
       })
     }
     this.setupDoubleClickToggle()
-    this.setupChangedSetlists()
     this.setupNavigationMenu()
 
     const { signal } = this._abort
@@ -358,6 +359,8 @@ export class SetlistPage {
     window.addEventListener(SectionDefaultsEvent.type, this._onSectionDefaultsChanged, { signal })
     this.instrument.listen(signal)
     this.details.listen(signal)
+    this.annotations.listen(signal)
+    this.chords.listen(signal)
     window.addEventListener(StructureViewerEvent.type, () => this.refreshSongs(), {
       signal,
     })
@@ -549,15 +552,30 @@ export class SetlistPage {
     endSetlistSession()
   }
 
+  /** The draw that was asked for last (it never fails: what goes wrong is shown on the page) */
+  #drawn: Promise<void> = Promise.resolve()
+
   /**
-   * Show the setlist as it is in the database. `songIndex` is the song to show (-1: the overview);
-   * `stayOn` says where the one to stay on instead now is in the setlist (`#whereViewed`), -1 for the overview.
+   * Show the setlist as it is in the local IndexedDB database. Draws take turns, and each reads the setlist when its turn comes: the last
+   * one has all that was saved before it was asked for, and one that is slow cannot put back what it read before that.
+   *
+   * `songIndex` is the song to show (-1: the overview); `stayOn` says where the one to stay on instead now is in the setlist (`#whereViewed`), -1 for the overview.
    */
-  async renderSetlist(
+  renderSetlist(
     setlistId: string,
     songIndex = -1,
     stayOn?: (entries: SetlistEntry[]) => number
-  ) {
+  ): Promise<void> {
+    const draw = () => this.#draw(setlistId, songIndex, stayOn)
+    this.#drawn = this.#drawn.then(draw)
+    return this.#drawn
+  }
+
+  async #draw(
+    setlistId: string,
+    songIndex: number,
+    stayOn?: (entries: SetlistEntry[]) => number
+  ): Promise<void> {
     try {
       // Load setlist from IndexedDB
       const setlist = await this._database().getSetlist(setlistId, { refreshMetadata: true })
@@ -684,8 +702,6 @@ export class SetlistPage {
 
         // Set up section control buttons
         this.sections.listen()
-        this.annotations.listen(this._abort.signal)
-        this.chords.listen(this._abort.signal)
 
         // Set up key selector
         this.header.showCurrentKey()
@@ -1807,8 +1823,8 @@ export class SetlistPage {
     window.addEventListener(
       DataChangeEvent.type,
       ({ change }) => {
-        const id = this.currentSetlistId
-        if (!id || change.spaceId !== this._database().spaceId) return
+        const id = this._setlistId
+        if (change.spaceId !== this._database().spaceId) return
         if ((change.origin === 'sync' || change.remote) && touches(change, 'setlist', id)) {
           void this.applyChangedSetlist()
         }
@@ -1819,7 +1835,7 @@ export class SetlistPage {
     window.addEventListener(
       SetlistStateTakenEvent.type,
       ({ setlistId }) => {
-        if (setlistId === this.currentSetlistId) void this.showTakenState(setlistId)
+        if (setlistId === this._setlistId) void this.showTakenState(setlistId)
       },
       { signal: this._abort.signal }
     )
@@ -1827,6 +1843,8 @@ export class SetlistPage {
 
   /** Draw the setlist again with the state that was taken for it, staying on the song being viewed */
   async showTakenState(id: string) {
+    // (the song being viewed is known once what is being drawn is)
+    await this.#drawn
     const place = this.#whereViewed()
     await this.renderSetlist(id, -1, place)
     /* v8 ignore next -- the view can be left while it is drawn: the guard every draw here has */
@@ -1847,6 +1865,8 @@ export class SetlistPage {
    * saying what changed (docs/STATE.md). A late song is never held back, live or not.
    */
   async applyChangedSetlist() {
+    // (what it is compared with is what the page shows, once what is being drawn is)
+    await this.#drawn
     const before = this.currentSetlist
     if (!before) return
     const id = before.id
