@@ -1,9 +1,8 @@
 import { expect } from '@open-wc/testing'
-import { ChordPressEvent, chordPressLabel } from '../src/components/chord-press.ts'
+import { AnnotationRequestEvent } from '../src/components/song-section.ts'
 import { hideEditHint, showEditHint } from '../src/js/edit-hint.ts'
 import { getEditHint } from '../src/js/preferences.ts'
 import { toast } from '../src/js/toast.ts'
-import { DEFAULT_NASHVILLE_MINOR } from '../src/js/transpose.ts'
 
 const { describe, it, beforeEach, afterEach } = window
 
@@ -29,8 +28,8 @@ describe('what edit mode says as it is turned on', () => {
     expect(says()).to.equal('Press and hold any line to edit it.')
     hideEditHint()
     expect(says()).to.equal(null)
-    showEditHint('chord')
-    expect(says()).to.equal('Press and hold a chord to change it.')
+    showEditHint('chords')
+    expect(says()).to.equal('Press and hold any line to change its chords.')
     await bar()?.updateComplete
     bar()?.shadowRoot?.querySelector<HTMLElement>('.btn')?.click()
     expect(says()).to.equal(null)
@@ -43,16 +42,14 @@ describe('what edit mode says as it is turned on', () => {
     withMouse(true)
     showEditHint('line')
     expect(says()).to.equal('Right-click any line to edit it.')
-    showEditHint('chord')
-    expect(says()).to.equal('Right-click a chord to change it.')
-    expect(chordPressLabel()).to.equal('Right-click to change this chord')
+    showEditHint('chords')
+    expect(says()).to.equal('Right-click any line to change its chords.')
   })
 
   it('goes once something was held', () => {
     showEditHint('line')
-    const chord = { at: { bar: 0, index: 0 }, changed: false }
-    const frame = { key: 'G', capo: 0, nashville: false, nashvilleMinor: DEFAULT_NASHVILLE_MINOR }
-    window.dispatchEvent(new ChordPressEvent(document.createElement('button'), chord, frame))
+    const song = { songIndex: 0, sectionIndex: 0 }
+    window.dispatchEvent(new AnnotationRequestEvent(song, { place: 'title' }, document.body))
     expect(says()).to.equal(null)
   })
 

@@ -6,9 +6,10 @@ import { type AnnotationsInView, annotationsInView } from '../js/annotations/vie
 import { collapseEmptyChordRows } from '../js/chord-rows.ts'
 import type { ChartLine, ChartSegment, HideMode } from '../js/data-types.ts'
 import type { IconName } from '../js/icons.ts'
+import { type LineChords, type LinePiece, lineToChange } from '../js/line-chords.ts'
 import { isTap, listenForLongPress } from '../js/long-press.ts'
 import type { Score } from '../js/score.ts'
-import type { ShownChords } from '../js/sheet-chords.ts'
+import { chordId, type ShownChords } from '../js/sheet-chords.ts'
 import { t } from '../js/text.ts'
 import { DEFAULT_NASHVILLE_MINOR, type NashvilleMinor, transposeKeyName } from '../js/transpose.ts'
 import type { ChordFrame } from '../js/typed-chord.ts'
@@ -19,15 +20,15 @@ import {
   normalizeSegmentsForHiddenChords,
   segmentHasVisibleLyrics,
 } from '../js/utils/lyrics-normalizer.ts'
+import { shownChord } from '../js/utils/shown-chord.ts'
 import type { BarGroupData, Measure } from './bar-group.ts'
 import './bar-group.ts'
-import './bar-grid.ts'
 import type { Placement } from '../js/section-bars.ts'
 import { chordsAndWords } from '../js/section-content.ts'
 import { isFolded } from '../js/section-rules.ts'
+import { chordsOfBar } from './bar-grid.ts'
 import { annotationStyles, renderAnnotations } from './chart-annotation.ts'
-import './chord-display.ts'
-import { chordPressLabel, chordPressStyles, pressChord } from './chord-press.ts'
+import { placedChordStyles } from './chord-display.ts'
 import './icon.ts'
 
 /** A Show option or the collapse button was pressed: action is show-all, show-lyrics, show-chords, show-none or collapse */
@@ -61,11 +62,13 @@ export class AnnotationRequestEvent extends Event {
   readonly annotationId: string | undefined
   /** What was pressed, to open the editor beside */
   readonly element: HTMLElement
+  /** The chords of the line or the bar, where they can be changed (docs/CHART_EDITOR.md, "One editor for a line") */
+  readonly chords: LineChords | null
   constructor(
     section: { songIndex: number; sectionIndex: number },
     spot: AnnotationSpot,
     element: HTMLElement,
-    annotationId?: string
+    { annotationId, chords = null }: { annotationId?: string; chords?: LineChords | null } = {}
   ) {
     super(AnnotationRequestEvent.type, { bubbles: true, composed: true })
     this.songIndex = section.songIndex
@@ -73,6 +76,7 @@ export class AnnotationRequestEvent extends Event {
     this.spot = spot
     this.element = element
     this.annotationId = annotationId
+    this.chords = chords
   }
 }
 
@@ -186,7 +190,7 @@ export class SongSection extends LitElement {
 
   static override styles = [
     annotationStyles,
-    chordPressStyles,
+    placedChordStyles,
     css`
     .song-section-wrapper {
       padding: 0;
@@ -535,7 +539,8 @@ export class SongSection extends LitElement {
     }
 
     /* In edit mode a line, a bar or a title is held to annotate it, and an annotation to change it */
-    :host([edit-mode][annotatable]) .chord-line,
+    :host([edit-mode]:is([annotatable], [chords-editable])) .chord-line,
+    :host([edit-mode]:is([annotatable], [chords-editable])) bar-grid,
     :host([edit-mode][annotatable]) .bar-lines,
     :host([edit-mode][annotatable]) .section-title,
     :host([edit-mode]) .annotation {
@@ -545,7 +550,7 @@ export class SongSection extends LitElement {
       cursor: pointer;
     }
 
-    :host([edit-mode][annotatable]) .chord-line:hover,
+    :host([edit-mode]:is([annotatable], [chords-editable])) .chord-line:hover,
     :host([edit-mode][annotatable]) .bar-lines:hover,
     :host([edit-mode][annotatable]) .section-title:hover {
       outline: 1px dashed var(--annotation-private-color);
@@ -553,7 +558,7 @@ export class SongSection extends LitElement {
       border-radius: 3px;
     }
 
-    :host([edit-mode][annotatable]) .chord-line:focus-visible,
+    :host([edit-mode]:is([annotatable], [chords-editable])) .chord-line:focus-visible,
     :host([edit-mode][annotatable]) .bar-lines:focus-visible {
       outline: 2px solid var(--focus-ring, #3498db);
       outline-offset: 2px;
@@ -729,60 +734,53 @@ export class SongSection extends LitElement {
   }
 
   /**
-   * In edit mode: a line, a bar or the title that is pressed and held asks for an annotation on it, an annotation to change that, and a chord
-   * to change the chord
+   * In edit mode: a line, a bar or the title that is pressed and held asks for an annotation on it, with its chords to change where they can be,
+   * and an annotation to change that. (What is beside a title folds it)
    */
   override firstUpdated() {
     const root = this.renderRoot
-    const chordIn = (path: HTMLElement[]) => path.find(node => node.matches('.chord-press'))
-    // (what is beside a title folds it)
-    const placeIn = (path: HTMLElement[]) => ({
-      annotation: path.find(({ dataset }) => dataset.annotationId !== undefined),
-      element: path.find(node =>
+    const requestAt = (path: HTMLElement[]): AnnotationRequestEvent | null => {
+      if (!this.editMode) return null
+      const annotation = path.find(({ dataset }) => dataset.annotationId !== undefined)
+      const element = path.find(node =>
         node.matches('[data-line], [data-bar], .section-title, .plain-annotations')
-      ),
-    })
-    const ask = (event: Event, path: HTMLElement[]) => {
-      const { annotation, element } = placeIn(path)
-      // (a chord that can be changed is its own to press)
-      if (!annotation && (!element || chordIn(path))) return
-      // (before the title's own click, which would fold the section)
-      event.stopPropagation()
-      event.preventDefault()
+      )
+      const pressed = annotation ?? element
+      if (!pressed) return null
       const { line, bar } = element?.dataset ?? {}
       const spot: AnnotationSpot = line
         ? { place: 'line', line: Number(line) }
         : bar
           ? { place: 'bar', bar: Number(bar) - this.firstBar }
           : { place: 'title' }
-      this.dispatchEvent(
-        new AnnotationRequestEvent(
-          this,
-          spot,
-          (annotation ?? element) as HTMLElement,
-          annotation?.dataset.annotationId
-        )
-      )
+      const held = path.find(({ dataset }) => dataset.chord !== undefined)?.dataset.chord
+      const chords = this.#chordsOf(spot, held)
+      if (!this.annotatable && !chords) return null
+      const annotationId = annotation?.dataset.annotationId
+      return new AnnotationRequestEvent(this, spot, pressed, { annotationId, chords })
+    }
+    const ask = (event: Event, path: HTMLElement[]) => {
+      const request = requestAt(path)
+      if (!request) return
+      // (before the title's own click, which would fold the section)
+      event.stopPropagation()
+      event.preventDefault()
+      this.dispatchEvent(request)
     }
     const pathOf = (event: Event) =>
       event.composedPath().filter(node => node instanceof HTMLElement)
     listenForLongPress(root, event => {
-      if (!this.editMode) return null
       const path = pathOf(event)
-      const { annotation, element } = placeIn(path)
-      return (
-        (this.annotatable && annotation) || chordIn(path) || (this.annotatable && element) || null
-      )
+      return requestAt(path) && path[0]
     })
     root.addEventListener(
       'click',
       event => {
-        if (this.editMode && this.annotatable && !isTap(event)) ask(event, pathOf(event))
+        if (!isTap(event)) ask(event, pathOf(event))
       },
       { capture: true }
     )
     root.addEventListener('keydown', event => {
-      if (!this.editMode || !this.annotatable) return
       const { key, shiftKey } = event as KeyboardEvent
       const isMenu = key === 'ContextMenu' || (key === 'F10' && shiftKey)
       const [on] = pathOf(event)
@@ -1073,9 +1071,9 @@ export class SongSection extends LitElement {
     return (this.hideMode === 'lyrics' || wordless) && Boolean(this.placement?.bars.length)
   }
 
-  /** Whether its lines and bars can be tapped, and reached with the keyboard, for an annotation */
-  get #takesNotes(): boolean {
-    return this.editMode && this.annotatable
+  /** Whether its lines and bars can be held, and reached with the keyboard, for an annotation or their chords */
+  get #canBeHeld(): boolean {
+    return this.editMode && (this.annotatable || this.chordInBar !== null)
   }
 
   _renderContent() {
@@ -1094,7 +1092,7 @@ export class SongSection extends LitElement {
         .bars=${this.placement.bars}
         .placeOf=${this.chordInBar}
         .notes=${this.#notes.at}
-        .annotatable=${this.#takesNotes}
+        .annotatable=${this.#canBeHeld}
         .meter=${this.time}
         .displayAsNashville=${this.displayAsNashville}
         .nashvilleMinor=${this.nashvilleMinor}
@@ -1122,7 +1120,7 @@ export class SongSection extends LitElement {
         return html`<div
           class="bar-lines"
           data-line=${block.from}
-          tabindex=${this.#takesNotes ? '0' : nothing}
+          tabindex=${this.#canBeHeld ? '0' : nothing}
         >${above}<bar-group
           .data=${block.data}
           .displayAsNashville=${this.displayAsNashville}
@@ -1138,6 +1136,47 @@ export class SongSection extends LitElement {
     })
   }
 
+  /** What each segment shows (lyrics that are only hyphens or spaces show none) */
+  #shownSegments(normalized: ReturnType<SongSection['_normalizeSegmentLyrics']>): ChartSegment[] {
+    let hasPreviousLyrics = false
+    return normalized.map(segment => {
+      const hasLyrics = this._segmentHasLyrics(segment)
+      const lyrics = hasLyrics
+        ? this._formatLyricsText(segment.lyrics, hasPreviousLyrics, !!segment.__joinWithPrev)
+        : ''
+      if (hasLyrics) hasPreviousLyrics = true
+      return { ...segment, lyrics }
+    })
+  }
+
+  /** The chords of a line, over its words, or of a bar: null where there is none that can be changed */
+  #chordsOf(spot: AnnotationSpot, held: string | undefined): LineChords | null {
+    const shown = (chord: string) => {
+      const text = shownChord(chord, this)
+      return this.unicodeAccidentals ? convertAccidentalsToSymbols(text) : text
+    }
+    const piecesOfBar = (bar: number): LinePiece[][] => {
+      const measure = bar + this.firstBar
+      const placed = this.placement?.bars.find(each => each.measure === measure)
+      return (placed ? chordsOfBar(placed) : []).map(({ text }, nth) => [
+        { lyrics: '', chord: shown(text), at: this.chordInBar?.(measure, nth)?.at },
+      ])
+    }
+    const piecesOfLine = (line: number): LinePiece[][] =>
+      groupSegmentsIntoUnits(
+        this.#shownSegments(this._normalizeSegmentLyrics(this._lines?.[line]?.segments ?? []))
+      ).map(unit =>
+        unit.map(({ lyrics, chord, place }) => ({
+          lyrics,
+          chord: shown(chord ?? ''),
+          at: place?.at,
+        }))
+      )
+    if (spot.place !== 'line' && spot.place !== 'bar') return null
+    const units = spot.place === 'line' ? piecesOfLine(spot.line) : piecesOfBar(spot.bar)
+    return lineToChange({ units, frame: this.#frame, held })
+  }
+
   _renderLine(line: ChartLine | undefined, index: number, lineIndex = index) {
     const segments = line?.segments || []
     if (segments.length === 0) {
@@ -1149,17 +1188,10 @@ export class SongSection extends LitElement {
     // Check if this line has ANY chords
     const lineHasChords = normalizedSegments.some(seg => seg.chord?.trim())
 
-    // What each segment shows (lyrics that are only hyphens or spaces show none)
-    let hasPreviousLyrics = false
-    const shown: ChartSegment[] = normalizedSegments.map(segment => {
-      const hasLyrics = this._segmentHasLyrics(segment)
-      const lyrics = hasLyrics
-        ? this._formatLyricsText(segment.lyrics, hasPreviousLyrics, !!segment.__joinWithPrev)
-        : ''
-      if (hasLyrics) hasPreviousLyrics = true
-      // (with the lyrics hidden a chord has no words to spill over or to stay with: each is a chord of its own, with its room)
-      return { ...segment, lyrics: this.hideMode === 'lyrics' ? '' : lyrics }
-    })
+    // (with the lyrics hidden a chord has no words to spill over or to stay with: each is a chord of its own, with its room)
+    const shown = this.#shownSegments(normalizedSegments).map(segment =>
+      this.hideMode === 'lyrics' ? { ...segment, lyrics: '' } : segment
+    )
 
     // The line wraps between units: words, with the chords over them, never inside a word
     const units = lineHasChords
@@ -1172,7 +1204,7 @@ export class SongSection extends LitElement {
         class=${classMap({ 'chord-line': true, annotated: notes !== undefined })}
         data-line-index=${index}
         data-line=${lineIndex}
-        tabindex=${this.#takesNotes ? '0' : nothing}
+        tabindex=${this.#canBeHeld ? '0' : nothing}
       >
         ${units.map(
           unit =>
@@ -1250,12 +1282,7 @@ export class SongSection extends LitElement {
       <span class=${classes}>
         ${
           place
-            ? html`<button
-              type="button"
-              class=${classMap({ 'chord-press': true, changed: place.changed })}
-              title=${chordPressLabel()}
-              @click=${(event: Event) => pressChord(event, place, this.#frame)}
-            >${chord}</button>`
+            ? html`<span class=${classMap({ placed: true, changed: place.changed })} data-chord=${chordId(place.at)}>${chord}</span>`
             : chord
         }
       </span>

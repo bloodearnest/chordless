@@ -45,7 +45,7 @@ were the same after being written as MusicXML and read again. Not tried: adding 
 
 ### Changing words
 
-In the line editor (below). A word with as many syllables as the old one goes onto the same notes. One of another length is
+In the line's editor (below). A word with as many syllables as the old one goes onto the same notes. One of another length is
 for the text: the notes would have to change.
 
 ### Slices, in place of 1 and 2 below
@@ -72,18 +72,18 @@ or anyone in their own space.
 - What is typed and not saved is kept until the tab is closed (`sessionStorage`, on this device), and is there when the chart is opened again. Saved, it offers Undo, which puts back the setlist too.
 - Tried on every chart in the backup of 2026-12-22 (1,004 texts, those made from lead sheets among them): none was refused, and each had a structure.
 
-**Slice 2, as built.** In edit mode, on the setlist page and in the library, a song made from its lead sheet has a dashed outline on each chord, on the chart and in the bar grid. For whoever may
+**Slice 2, as built.** In edit mode, on the setlist page and in the library, a song made from its lead sheet has "Edit chords" in the editor of each line, and of each bar of the bar grid. For whoever may
 edit its charts.
 
-- **Pressing and holding** a chord opens the picker (`<chord-picker>`). The chord is **typed**, as the person sees the chords (`src/js/typed-chord.ts`): in the setlist's key,
+- **Pressing and holding a line** opens its editor ("Press and hold", below). A chord is **typed**, as the person sees the chords (`src/js/typed-chord.ts`): in the setlist's key,
   with their capo, or as a number. No chords are suggested (the owner, 2026-12-28). "No chord" takes it out.
-- **A chord printed once and sung more than once** changes in all of them, and the picker names them. **"Just this verse" is next** (below).
+- **A chord printed once and sung more than once** changes in all of them, and the editor names them. **"Just this verse" is next** (below).
 - **The changes are in view at once in every form**, the sheet music too, and are not saved until Save, in a bar along the bottom that counts them and undoes them one at a time. They are
   kept until the tab is closed (`sessionStorage`; `src/js/chord-session.ts`), and are there when edit mode is opened on the song again.
 - **Saving** asks for a name, and whether it is to be the default; it says and undoes what the text editor does (`src/js/chart-edited.ts`), and the setlist plays the variant.
 - **Annotations** are on lines and bars, and not on chords (ANNOTATIONS.md), so one stays where it is whatever becomes of the chords, and goes with the song to the variant that is
-  saved. Holding a chord changes the chord, and holding the words of its line annotates the line.
-- The code: `<chord-editor>` is the picker, the bar and the saving, one for each page; `setlist/chords-controller.ts` and `library-view.ts` draw the song with what it has. Finding the chords
+  saved. Both are changed in the line's editor.
+- The code: `<chord-editor>` is the bar and the saving, one for each page; `<line-chords>` is where chords are typed; `setlist/chords-controller.ts` and `library-view.ts` draw the song with what it has. Finding the chords
   is `src/js/sheet-chords.ts`, saving them `saveChords` (`src/js/edited-chart.ts`).
 - The variant has the lead sheet, its source is `edited-lead-sheet`, and its sections, order, key and tempo are those of the one it was made from. Changing its chords again changes that variant;
   editing its *text* makes another, with no sheet.
@@ -96,10 +96,15 @@ edit its charts.
 
 - **Everything on the chart is pressed and held to edit it** (`src/js/long-press.ts`), never tapped: swipes and stray taps opened the editors. A right click does the same, and Enter on
   the keyboard. As a hold cannot be seen, a toast says so ("Right-click", on a device used with a mouse) each time edit mode is turned on, with "Don’t show again", which is kept on the device (`src/js/edit-hint.ts`).
-- **Next: holding a line opens one editor for the whole line**, in place of the chord picker and the annotation editor: the line drawn large, a tap on a chord to change it or take it
-  out, a tap on a word to fix it or put a chord on it, and the line's annotation. What was held is chosen as it opens. A bar opens the same for its chords and annotation; a section's
-  name, its annotation only. Whoever may not edit charts is given the annotation only. The annotation is saved with Done; chords and words are in view at once, and wait for Save.
-- **In this order**: the line editor with chords and annotations as they are now; fixing words; adding chords; then "just this verse" (next), which is asked in the line editor.
+- **Holding a line opens one editor for the line** (`<annotation-editor>`): its annotation first, as that is what is nearly always wanted, and its chords behind "Edit chords"
+  (`<line-chords>`), as changing one is rare (the owner). They are over the words of the line; a tap chooses one, and it is typed in one box. Several can be changed before Done, which keeps
+  them and the annotation; Cancel drops them all. The chord that was held is the one chosen.
+- **"Edit chords" stays open for the next line** until edit mode is left, as a reharmonisation is many lines. Whoever may not edit the song's charts, or a song with no lead sheet, has no "Edit chords".
+- **A bar** opens the same, with the bar's chords. **A section's name**, and the whole song, have an annotation only.
+- **In the library** there are no annotations, so a line opens at its chords. (`<chord-editor>` has an `<annotation-editor>` of its own for it.)
+- What a line has is worked out as it is held (`SongSection`, `AnnotationRequestEvent.chords`, `src/js/line-chords.ts`): nothing on the chart is drawn differently in edit mode, but for the
+  chords that were changed and are not saved, which are marked.
+- **Next, in this order**: fixing words, in the same place (the fold is then "Edit chords and words"); adding a chord to a word; then "just this verse" (below), which is asked there too.
 
 ### Next: every verse, or just this one (the owner, 2026-12-28)
 

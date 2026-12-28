@@ -3,7 +3,6 @@
  * told not to on this device; and it goes once something was held, or edit mode is left, as it may be over what comes next.
  */
 
-import { ChordPressEvent } from '../components/chord-press.ts'
 import { AnnotationRequestEvent } from '../components/song-section.ts'
 import { pressedBy } from './long-press.ts'
 import { getEditHint, setEditHint } from './preferences.ts'
@@ -17,11 +16,10 @@ export function hideEditHint(): void {
   shown = ''
 }
 
-/** `of`: what can be held on the page */
-export function showEditHint(of: 'line' | 'chord'): void {
+/** `of`: what holding a line is for on the page (the library has no annotations) */
+export function showEditHint(of: 'line' | 'chords'): void {
   if (!getEditHint()) return
-  shown = t(of === 'line' ? 'edit-hint-line' : 'edit-hint-chord', { by: pressedBy() })
+  shown = t(of === 'line' ? 'edit-hint-line' : 'edit-hint-chords', { by: pressedBy() })
   toast(shown, { action: { label: t('edit-hint-off'), run: () => setEditHint(false) } })
-  for (const type of [AnnotationRequestEvent.type, ChordPressEvent.type])
-    window.addEventListener(type, hideEditHint, { once: true })
+  window.addEventListener(AnnotationRequestEvent.type, hideEditHint, { once: true })
 }

@@ -1,7 +1,7 @@
 /**
  * The annotations on a setlist's songs (docs/ANNOTATIONS.md): loads the two places a song's annotations are kept,
  * gives each song's display the ones to draw, and, in edit mode, opens the editor when a line, a bar, a title or
- * an annotation is tapped and keeps what comes of it. Which annotation goes where is annotations/store.ts.
+ * an annotation is held and keeps what comes of it. Which annotation goes where is annotations/store.ts.
  */
 import '../../components/annotation-editor.ts'
 import type { AnnotationEditor } from '../../components/annotation-editor.ts'
@@ -27,6 +27,7 @@ import { toast } from '../toast.ts'
 import { ulid } from '../ulid.ts'
 import { errorMessage } from '../utils/errors.ts'
 import type { AccessController } from './access-controller.ts'
+import type { ChordsController } from './chords-controller.ts'
 import { loadSetlistAnnotations, type SongRef, saveSetlistAnnotations } from './local-state.ts'
 import type { RuntimeSong } from './runtime-songs.ts'
 
@@ -44,6 +45,8 @@ export interface AnnotationsHost {
   readonly access: Pick<AccessController, 'mayControl' | 'mayShare'>
   /** Have a song shown as everything is for it now, if it is drawn */
   refreshSong(index: number): Promise<void>
+  /** The songs' chords, which are changed in the same editor as a line's annotation */
+  readonly chords: Pick<ChordsController, 'sungIn' | 'change'>
   /** The annotations drawn have changed: the bar under the header says whether the song has one */
   annotationsShown(): void
 }
@@ -178,8 +181,13 @@ export class AnnotationsController {
     )
   }
 
+  /** Edit mode was left: the chords are folded away in the editor when it is next opened */
+  foldChords(): void {
+    if (this.#editor) this.#editor.chordsOpen = false
+  }
+
   async #edit(event: AnnotationRequestEvent) {
-    const { songIndex: index } = event
+    const { songIndex: index, chords } = event
     const song = this.#host.songs[index]
     const sources = song && this.#sources.get(song)
     if (!song || !sources) return
@@ -204,8 +212,11 @@ export class AnnotationsController {
       kind: existing?.kind ?? DEFAULT_ANNOTATION_KIND,
       canShare: await this.#host.access.mayShare(),
       isNew: !existing,
+      chords,
+      sungIn: at => this.#host.chords.sungIn(song, at),
     })
     if (!result) return
+    if (chords) this.#host.chords.change(song, result.chords, chords.frame)
 
     if (result.action === 'delete' || !result.text) {
       if (existing)
@@ -217,6 +228,8 @@ export class AnnotationsController {
         )
       return
     }
+    // (only its chords were changed)
+    if (result.text === annotation.body.text && result.kind === existing?.kind) return
     const next = putAnnotation(
       sources,
       { ...annotation, body: { kind: 'text', text: result.text } },

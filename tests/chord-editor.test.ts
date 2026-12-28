@@ -1,15 +1,17 @@
 /**
- * Changing chords on a lead sheet: the changes that are not saved (chord-session.ts), what is asked (chord-picker.ts), and the bar and the
+ * Changing chords on a lead sheet: the changes that are not saved (chord-session.ts), putting typed ones in (what is typed is in line-chords.test.ts), and the bar and the
  * saving (chord-editor.ts). What a chord is on the sheet is in sheet-chords.node.test.ts, and what saving writes in edited-chart.test.ts.
  */
 import { expect, fixture, html } from '@open-wc/testing'
+import type { AnnotationEditor } from '../src/components/annotation-editor.ts'
 import { type ChordEditor, ChordsChangedEvent } from '../src/components/chord-editor.ts'
-import type { ChordPicker } from '../src/components/chord-picker.ts'
-import { ChordPressEvent } from '../src/components/chord-press.ts'
+import type { LineChordsEditor } from '../src/components/line-chords.ts'
+import { AnnotationRequestEvent } from '../src/components/song-section.ts'
 import { ChartEditedEvent } from '../src/js/chart-edited.ts'
 import { ChordSession } from '../src/js/chord-session.ts'
 import type { SongRecord } from '../src/js/data-types.ts'
 import { type ChordlessDB, openSpace } from '../src/js/db.ts'
+import type { LineChords } from '../src/js/line-chords.ts'
 import { createSong } from '../src/js/song-utils.ts'
 import { createSpace, deleteSpace, setSpaceReadOnly } from '../src/js/space.ts'
 import type { ChordFrame } from '../src/js/typed-chord.ts'
@@ -145,90 +147,77 @@ describe('changing chords', () => {
     })
   })
 
-  describe('a chord that is pressed', () => {
+  describe('the chords of a line', () => {
     const FRAME: ChordFrame = {
       key: 'A',
       capo: 0,
       nashville: false,
       nashvilleMinor: 'relative-major',
     }
-    const picker = () => must($<ChordPicker>('chord-picker'))
-    const inPicker = <T extends HTMLElement>(selector: string) =>
-      must(must(picker().shadowRoot).querySelector<T>(selector))
-    const isOpen = () =>
-      Boolean(picker().shadowRoot?.querySelector<HTMLDialogElement>('dialog')?.open)
-
-    async function typed(value: string) {
-      inPicker<HTMLInputElement>('input').value = value
-      inPicker('form').dispatchEvent(new Event('submit', { cancelable: true }))
-      await picker().updateComplete
+    const asker = () => must($<AnnotationEditor>('annotation-editor'))
+    const inside = <T extends HTMLElement>(selector: string) =>
+      must(must(asker().shadowRoot).querySelector<T>(selector))
+    const isOpen = () => Boolean(asker().shadowRoot?.querySelector('dialog')?.open)
+    const LINE: LineChords = {
+      units: [[{ lyrics: 'Red ', chord: 'A', at: G }], [{ lyrics: 'sky', chord: 'D', at: C }]],
+      frame: FRAME,
     }
+    const held = (chords: LineChords | null) =>
+      new AnnotationRequestEvent(
+        { songIndex: 0, sectionIndex: 0 },
+        { place: 'line', line: 0 },
+        document.body,
+        { chords }
+      )
 
-    /** Press a chord that is shown in A, and do something once the picker has opened */
-    async function pressAnd(then: () => unknown, at = C) {
-      const element = document.createElement('button')
-      element.textContent = 'D'
-      const done = editor.press(new ChordPressEvent(element, { at, changed: false }, FRAME), 'A')
-      await waitUntil(isOpen, 'the picker to open')
-      await then()
-      await done
-    }
-
-    it('is changed to what is typed, in the sheet’s key', async () => {
+    it('are put in the sheet’s key, and counted', async () => {
       const session = await start()
-      await pressAnd(async () => {
-        await expect(picker()).to.be.accessible(A11Y)
-        expect(inPicker('h2').textContent).to.equal('Change D')
-        expect(inPicker('.sung-in').textContent).to.contain('VERSE 1 and VERSE 2')
-        await typed('bm7')
-      }, C)
-      expect(session.changes).to.deep.equal([{ ...C, to: 'Am7' }])
+      editor.change(session, [], FRAME, 'A')
+      expect(changed).to.equal(0)
+      const typed = [
+        { at: C, to: 'Bm7' },
+        { at: D, to: null },
+      ]
+      editor.change(session, typed, FRAME, 'A')
+      expect(session.changes).to.deep.equal([
+        { ...C, to: 'Am7' },
+        { ...D, to: null },
+      ])
       expect(changed).to.equal(1)
       await editor.updateComplete
-      expect(bar()).to.equal('1 chord changed')
+      expect(bar()).to.equal('2 chords changed')
     })
 
-    it('says what is no chord, and takes another try', async () => {
+    it('are asked for alone, where there are no annotations', async () => {
       const session = await start()
-      await pressAnd(async () => {
-        await typed('hello')
-        expect(inPicker('.error').textContent).to.contain('not a chord')
-        inPicker('input').dispatchEvent(new Event('input'))
-        await picker().updateComplete
-        expect(picker().shadowRoot?.querySelector('.error')).to.equal(null)
-        await typed('E')
-      }, D)
-      // (E in A is the D the sheet has in G)
+      const done = editor.ask(held(LINE), 'A')
+      await waitUntil(isOpen, 'it to open')
+      expect(inside('h2').textContent).to.equal('Chords of “Red sky”')
+      const line = inside<LineChordsEditor>('line-chords')
+      expect(line.sungIn(C)).to.deep.equal(['VERSE 1', 'VERSE 2'])
+      const field = must(line.shadowRoot?.querySelector('input'))
+      field.value = 'e'
+      field.dispatchEvent(new Event('input'))
+      inside('.primary').click()
+      await done
+      expect(session.changes).to.deep.equal([{ ...G, to: 'D' }])
+    })
+
+    it('of a bar has no words to name it by, and nothing changes when it is cancelled', async () => {
+      const session = await start()
+      const units = [[{ lyrics: '', chord: 'E', at: D }]]
+      const done = editor.ask(held({ units, frame: FRAME }), 'A')
+      await waitUntil(isOpen, 'it to open')
+      expect(inside('h2').textContent).to.equal('Chords of this bar')
+      inside('.actions .btn').click()
+      await done
       expect(session.changes).to.deep.equal([])
     })
 
-    it('is taken out, or left as it was', async () => {
-      const session = await start()
-      await pressAnd(() => inPicker('.cancel').click(), D)
-      await pressAnd(() => typed('D'), D)
-      expect(session.changes).to.deep.equal([])
-      expect(changed).to.equal(0)
-      await pressAnd(() => inPicker('.none').click(), D)
-      expect(session.changes).to.deep.equal([{ ...D, to: null }])
-    })
-
-    it('is asked about at the top of a narrow screen, clear of the keyboard', async () => {
+    it('are not asked for in a line that has none, or a song with no session', async () => {
+      await editor.ask(held(LINE), 'A')
       await start()
-      const was = window.innerWidth
-      Object.defineProperty(window, 'innerWidth', { value: 375, configurable: true })
-      try {
-        await pressAnd(() => {
-          expect(inPicker('dialog').style.top).to.equal('3rem')
-          inPicker('.cancel').click()
-        })
-      } finally {
-        Object.defineProperty(window, 'innerWidth', { value: was, configurable: true })
-      }
-    })
-
-    it('of a song with no session asks nothing', async () => {
-      const place = { at: D, changed: false }
-      await editor.press(new ChordPressEvent(document.createElement('button'), place, FRAME), 'A')
+      await editor.ask(held(null), 'A')
       expect(isOpen()).to.equal(false)
     })
   })

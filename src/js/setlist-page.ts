@@ -1393,6 +1393,7 @@ export class SetlistPage {
           showEditHint('line')
         } else {
           hideEditHint()
+          this.annotations.foldChords()
           // (each edit saved itself as it was made: this stamps the setlist as modified)
           leaveEditMode(this.root, appHeader, async () => {
             await this.annotations.healShared()

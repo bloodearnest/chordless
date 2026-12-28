@@ -131,7 +131,7 @@ for (const width of [320, 375, 1100])
     }).toPass()
     const clear = async () => {
       const own = await boxOf(note.first())
-      for (const chord of await lines.nth(1).locator('.chord-press').all()) {
+      for (const chord of await lines.nth(1).locator('.placed').all()) {
         const { x, y, width, height } = await boxOf(chord)
         const isApart =
           own.x >= x + width ||
@@ -144,7 +144,7 @@ for (const width of [320, 375, 1100])
     await expect(clear).toPass()
     if (width < 400) {
       const long = await boxOf(lines.nth(0).locator('.annotation'))
-      const chord = await boxOf(lines.nth(0).locator('.chord-press').first())
+      const chord = await boxOf(lines.nth(0).locator('.placed').first())
       expect(long.y + long.height).toBeLessThanOrEqual(chord.y + 4)
     }
     const overBar = async (grid: Locator, bar: number, text: string) => {
@@ -185,6 +185,6 @@ for (const width of [320, 375, 1100])
     await expect(editor(page).getByRole('textbox')).toHaveValue('drums in')
     await editor(page).getByRole('button', { name: 'Delete' }).click()
     await expect(lines.nth(1).locator('.annotation')).toHaveText(['stop'])
-    await hold(lines.nth(1).locator('.chord-press').first(), page.locator('chord-picker dialog'))
-    await expect(editor(page)).toBeHidden()
+    await hold(lines.nth(1).locator('.placed').first(), editor(page))
+    await expect(editor(page)).toContainText('New annotation')
   })
