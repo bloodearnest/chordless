@@ -536,7 +536,7 @@ export class ChordlessDB {
     const tx = this.#transaction(['setlists', 'song_index'], 'readwrite')
     const store = tx.objectStore('setlists')
     const setlist: Setlist | undefined = await requestResult(store.get(id))
-    if (!setlist) return undefined
+    if (!this.#mine(setlist)) return undefined
     const before = JSON.stringify(setlist.songs)
     await fillEntryMetadata(tx, setlist)
     const changed = before !== JSON.stringify(setlist.songs)
