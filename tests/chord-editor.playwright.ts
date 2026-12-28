@@ -70,9 +70,13 @@ async function seedSheet(page: Page): Promise<void> {
   )
 }
 
-/** The chords of the chart that can be pressed, as they are shown */
-const chords = (page: Page) => page.locator('song-section .chord-press')
-const picker = (page: Page) => page.locator('chord-picker dialog')
+/** The chords of the chart that can be changed, as they are shown */
+const chords = (page: Page) => page.locator('song-section .placed')
+const lineEditor = (page: Page) => page.locator('annotation-editor dialog')
+const chordBox = (page: Page) =>
+  lineEditor(page).getByRole('textbox', { name: 'Chord', exact: true })
+const unfold = (page: Page) => lineEditor(page).getByText('Edit chords').click()
+const done = (page: Page) => lineEditor(page).getByRole('button', { name: 'Done' }).click()
 const shot = async (page: Page, name: string) => {
   if (process.env.EDITOR_SHOTS)
     await page.screenshot({ path: `${process.env.EDITOR_SHOTS}/chords-${name}.png` })
@@ -95,30 +99,40 @@ for (const [width, height] of [
 
     // The chords are as the setlist has them (A), and one sung in two verses says so
     const verse = page.locator('song-section[data-label="VERSE 1"]')
-    await hold(verse.locator('.chord-press').nth(1), picker(page))
-    await expect(picker(page)).toContainText('Change E')
-    await expect(picker(page)).toContainText('VERSE 1 and VERSE 2')
-    await shot(page, `picker-${width}`)
-    const field = picker(page).getByRole('textbox', { name: 'The new chord' })
+    await hold(verse.locator('.placed').nth(1), lineEditor(page))
+    await expect(lineEditor(page).getByRole('textbox', { name: 'Annotation text' })).toBeFocused()
+    await shot(page, `line-${width}`)
+    await unfold(page)
+    await expect(lineEditor(page)).toContainText('VERSE 1 and VERSE 2')
+    await shot(page, `line-chords-${width}`)
+    // It fits with nothing to scroll to
+    expect(
+      await lineEditor(page).evaluate(
+        el => el.scrollHeight <= el.clientHeight && el.scrollWidth <= el.clientWidth
+      )
+    ).toBe(true)
+    const field = chordBox(page)
     await expect(field).toHaveValue('E')
     await expect(field).toBeFocused()
     await field.fill('hello')
     await field.press('Enter')
-    await expect(picker(page).getByRole('alert')).toBeVisible()
+    await expect(lineEditor(page).getByRole('alert')).toBeVisible()
     await field.fill('f#m7')
     await field.press('Enter')
-    await expect(picker(page)).toBeHidden()
+    await expect(lineEditor(page)).toBeHidden()
 
     // It is there in both, before it is saved; and the grid of the intro takes one too
     await expect(verse).toContainText('F#m7')
     await expect(page.locator('song-section[data-label="VERSE 2"]')).toContainText('F#m7')
     const bar = page.getByRole('region', { name: 'Changed chords' })
     await expect(bar).toContainText('1 chord changed')
-    const inGrid = page.locator('song-section[data-label="INTRO"] bar-grid .chord-press')
-    await hold(inGrid.nth(1), picker(page))
-    await expect(picker(page)).toContainText('Change D')
-    await picker(page).getByRole('button', { name: 'No chord' }).click()
-    await expect(page.locator('song-section[data-label="INTRO"] .chord-press')).toHaveCount(1)
+    const inGrid = page.locator('song-section[data-label="INTRO"] bar-grid .placed')
+    await hold(inGrid.nth(1), lineEditor(page))
+    // (the chords are still open)
+    await expect(chordBox(page)).toHaveValue('D')
+    await lineEditor(page).getByRole('button', { name: 'No chord' }).click()
+    await done(page)
+    await expect(page.locator('song-section[data-label="INTRO"] .placed')).toHaveCount(1)
     await expect(bar).toContainText('2 chords changed')
     await shot(page, `changed-${width}`)
     expect(
@@ -156,7 +170,7 @@ test('an annotation stays on its line as a chord of it is taken out, saved as an
   await openApp(page, '/setlist/sheet-setlist/song/0')
   await enterEditMode(page)
   const verse = page.locator('song-section[data-label="VERSE 1"]')
-  const chords = verse.locator('.chord-press')
+  const chords = verse.locator('.placed')
   const annotating = page.locator('annotation-editor dialog')
   await hold(verse.locator('.lyrics', { hasText: 'light' }), annotating)
   await page.locator('annotation-editor textarea').fill('quietly here')
@@ -164,8 +178,10 @@ test('an annotation stays on its line as a chord of it is taken out, saved as an
   const line = verse.locator('.chord-line')
   await expect(line).toContainText('quietly here')
 
-  await hold(chords.nth(1), picker(page))
-  await picker(page).getByRole('button', { name: 'No chord' }).click()
+  await hold(chords.nth(1), lineEditor(page))
+  await unfold(page)
+  await lineEditor(page).getByRole('button', { name: 'No chord' }).click()
+  await done(page)
   await expect(chords).toHaveCount(1)
   await expect(line).toContainText('quietly here')
 
@@ -187,9 +203,12 @@ test('the sheet music has the new chords before they are saved, and they are the
   await openApp(page, '/songs/sheet-song')
   await expect(page.locator('song-display')).toContainText('Morning')
   await enterEditMode(page, '#library-app-header')
-  await hold(page.locator('song-section[data-label="CHORUS"] .chord-press'), picker(page))
-  await picker(page).getByRole('textbox').fill('Am7')
-  await picker(page).getByRole('button', { name: 'Change' }).click()
+  await hold(page.locator('song-section[data-label="CHORUS"] .placed'), lineEditor(page))
+  // (the library has no annotations: the chords are all there is)
+  await expect(lineEditor(page).getByRole('textbox')).toHaveCount(1)
+  await shot(page, 'line-library')
+  await chordBox(page).fill('Am7')
+  await done(page)
   await expect(page.locator('song-section[data-label="CHORUS"]')).toContainText('Am7')
 
   await page
@@ -240,9 +259,9 @@ for (const width of [320, 1100])
     ).toBe(true)
 
     // It goes when a chord is held, and is back the next time
-    await hold(chords(page).first(), picker(page))
+    await hold(chords(page).first(), lineEditor(page))
     await expect(hint).toBeHidden()
-    await picker(page).getByRole('button', { name: 'Cancel' }).click()
+    await lineEditor(page).getByRole('button', { name: 'Cancel' }).click()
     const pencil = page.locator('#app-header').getByRole('button', { name: 'Toggle edit mode' })
     await pencil.click()
     await pencil.click()

@@ -52,7 +52,7 @@ describe('the setlist page: annotations', () => {
   function ask(where: Where, { song = 0, sectionIndex = 0 } = {}, annotationId?: string) {
     const target = section(sectionIndex, song)
     target.dispatchEvent(
-      new AnnotationRequestEvent({ songIndex: song, sectionIndex }, where, target, annotationId)
+      new AnnotationRequestEvent({ songIndex: song, sectionIndex }, where, target, { annotationId })
     )
   }
 
@@ -379,7 +379,7 @@ describe('the setlist page: annotations', () => {
           { songIndex, sectionIndex },
           { place: 'line', line: 0 },
           target,
-          annotationId
+          { annotationId }
         )
       )
     }

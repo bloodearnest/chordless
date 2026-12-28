@@ -1,10 +1,15 @@
-import { css, html, LitElement } from 'lit'
+import { css, html, LitElement, nothing } from 'lit'
+import { classMap } from 'lit/directives/class-map.js'
 import { ref } from 'lit/directives/ref.js'
 import type { AnnotationKind } from '../js/annotations/store.ts'
 import { DialogPopup } from '../js/dialog-popup.ts'
+import type { LineChords, TypedChord } from '../js/line-chords.ts'
 import { LONGEST_SONG_NOTE } from '../js/setlist-note.ts'
+import type { ChordAt } from '../js/sheet-chords.ts'
 import { t } from '../js/text.ts'
 import { frameBounds } from '../js/utils/frame.ts'
+import type { LineChordsEditor } from './line-chords.ts'
+import './line-chords.ts'
 import { buttonStyles, fieldStyles } from './shared-styles.ts'
 
 /** What the annotation editor is asked to edit */
@@ -19,15 +24,23 @@ export interface AnnotationEditorRequest {
   canShare: boolean
   /** An annotation that is not made yet: there is nothing to delete */
   isNew: boolean
+  /** The chords of the line or bar it is on, where the person may change them (docs/CHART_EDITOR.md, "One editor for a line") */
+  chords?: LineChords | null
+  /** The sections a chord is sung in */
+  sungIn?: (at: ChordAt) => string[]
+  /** There is no annotation to be had here (the library): the chords alone */
+  chordsOnly?: boolean
 }
 
-/** What was chosen: kept as this (an annotation with no text is deleted), or deleted; null if closed without either */
+/** What was chosen: kept as this (an annotation with no text is deleted), or deleted; null if closed without either. And the chords that were changed */
 export type AnnotationEditorResult =
-  { action: 'save'; text: string; kind: AnnotationKind } | { action: 'delete' } | null
+  | { action: 'save'; text: string; kind: AnnotationKind; chords: TypedChord[] }
+  | { action: 'delete'; chords: TypedChord[] }
+  | null
 
 /**
- * The editor for an annotation (docs/ANNOTATIONS.md): its words, and who sees it (just me, or
- * everyone who has the setlist). A popup in a modal <dialog> beside what was pressed; on a narrow
+ * The editor for a line, a bar, a section or a song (docs/ANNOTATIONS.md): its annotation, and who sees it (just me, or
+ * everyone who has the setlist); and behind "Edit chords" the chords of the line or bar, which are changed far less often. A popup in a modal <dialog> beside what was pressed; on a narrow
  * screen it sits at the top, clear of the on-screen keyboard.
  *
  *   const result = await editor.edit({ anchorElement, about: '“grace”', … })
@@ -37,11 +50,14 @@ export class AnnotationEditor extends LitElement {
     _request: { state: true },
     _text: { state: true },
     _kind: { state: true },
+    chordsOpen: { attribute: false },
   }
 
   declare _request: AnnotationEditorRequest | null
   declare _text: string
   declare _kind: AnnotationKind
+  /** "Edit chords" is open: it stays so for the next line, as chords are changed many at a time, until the page folds it */
+  declare chordsOpen: boolean
 
   #popup = new DialogPopup(this, { position: dialog => this.#place(dialog) })
   #settle: ((result: AnnotationEditorResult) => void) | null = null
@@ -91,6 +107,22 @@ export class AnnotationEditor extends LitElement {
         line-height: 1.3;
         resize: vertical;
         min-height: 4.5em;
+      }
+
+      textarea.short {
+        min-height: 0;
+      }
+
+      .chords {
+        margin-top: 0.75rem;
+        border-top: 1px solid var(--border-color, #d5dbdb);
+      }
+
+      summary {
+        padding: 0.75rem 0;
+        font-size: var(--font-ui-small);
+        font-weight: 600;
+        cursor: pointer;
       }
 
       fieldset {
@@ -176,6 +208,7 @@ export class AnnotationEditor extends LitElement {
     this._request = null
     this._text = ''
     this._kind = 'private'
+    this.chordsOpen = false
   }
 
   /** Open it; resolves when it is closed */
@@ -189,7 +222,8 @@ export class AnnotationEditor extends LitElement {
       this.#settle = resolve
       void this.updateComplete.then(() => {
         this.#popup.show()
-        this.renderRoot.querySelector('textarea')?.focus()
+        if (this.#showsChords) void this.#lineChords?.edit()
+        else this.renderRoot.querySelector('textarea')?.focus()
       })
     })
   }
@@ -225,12 +259,39 @@ export class AnnotationEditor extends LitElement {
     settle?.(this.#answer)
   }
 
+  get #showsChords(): boolean {
+    return Boolean(this._request?.chords && (this.chordsOpen || this._request.chordsOnly))
+  }
+
+  get #lineChords(): LineChordsEditor | null {
+    return this.renderRoot.querySelector('line-chords')
+  }
+
+  /** The chords that were changed, whether they are folded away again or not; null where one is no chord, and is shown */
+  #chords(): TypedChord[] | null {
+    const editor = this.#lineChords
+    const chords = editor ? editor.take() : []
+    if (!chords) this.chordsOpen = true
+    return chords
+  }
+
   #save() {
-    this.#finish({
-      action: 'save',
-      text: this._text.trim(),
-      kind: this._kind,
-    })
+    const chords = this.#chords()
+    if (chords) this.#finish({ action: 'save', text: this._text.trim(), kind: this._kind, chords })
+  }
+
+  #delete() {
+    const chords = this.#chords()
+    if (chords) this.#finish({ action: 'delete', chords })
+  }
+
+  async #toggleChords(event: Event) {
+    // (opened by its property, so that what is in it can be gone to at once)
+    event.preventDefault()
+    this.chordsOpen = !this.chordsOpen
+    await this.updateComplete
+    this.#place(this.#popup.element as HTMLDialogElement)
+    if (this.chordsOpen) await this.#lineChords?.edit()
   }
 
   override render() {
@@ -241,17 +302,36 @@ export class AnnotationEditor extends LitElement {
       : this._kind === 'shared'
         ? t('annotation-hint-shared')
         : ''
+    const { chords, sungIn = () => [], chordsOnly = false } = request
+    const line = chords
+      ? html`<line-chords
+          .line=${chords}
+          .sungIn=${sungIn}
+          @keydown=${(event: KeyboardEvent) => {
+            // (Enter in the box, not on a chord)
+            if (event.key !== 'Enter' || !(event.composedPath()[0] instanceof HTMLInputElement))
+              return
+            event.preventDefault()
+            this.#save()
+          }}
+        ></line-chords>`
+      : nothing
+    // (with the chords open there is little room above an on-screen keyboard)
+    const isShort = this.#showsChords && !this._text.trim()
     return html`
       <dialog
         ${ref(this.#popup.ref)}
-        aria-label=${t('annotation-label')}
+        aria-label=${chordsOnly ? t('line-chords') : t('annotation-label')}
         @click=${this.#popup.onClick}
         @close=${this.#closed}
       >
-        <h2>${t(request.isNew ? 'annotation-heading-new' : 'annotation-heading', { about: request.about })}</h2>
-        <textarea
-          class="field"
-          rows="3"
+        <h2>${t(chordsOnly ? 'line-chords-heading' : request.isNew ? 'annotation-heading-new' : 'annotation-heading', { about: request.about })}</h2>
+        ${
+          chordsOnly
+            ? line
+            : html`<textarea
+          class=${classMap({ field: true, short: isShort })}
+          rows=${isShort ? 1 : 3}
           maxlength=${LONGEST_SONG_NOTE}
           aria-label=${t('annotation-text-label')}
           placeholder=${t('annotation-example')}
@@ -263,7 +343,7 @@ export class AnnotationEditor extends LitElement {
             if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) this.#save()
           }}
         ></textarea>
-        <fieldset>
+        <fieldset ?hidden=${isShort}>
           <legend>${t('annotation-seen-by')}</legend>
           <div class="choices">
             ${this.#radio('private', t('annotation-seen-me'))}
@@ -271,11 +351,20 @@ export class AnnotationEditor extends LitElement {
           </div>
           ${hint ? html`<p class="hint">${hint}</p>` : ''}
         </fieldset>
+        ${
+          chords
+            ? html`<details class="chords" ?open=${this.chordsOpen}>
+              <summary @click=${(event: Event) => this.#toggleChords(event)}>${t('line-chords')}</summary>
+              ${line}
+            </details>`
+            : nothing
+        }`
+        }
         <div class="actions">
           ${
-            request.isNew
+            request.isNew || chordsOnly
               ? ''
-              : html`<button class="btn danger delete" @click=${() => this.#finish({ action: 'delete' })}>
+              : html`<button class="btn danger delete" @click=${() => this.#delete()}>
                   ${t('action-delete')}
                 </button>`
           }

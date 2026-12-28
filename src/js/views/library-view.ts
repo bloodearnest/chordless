@@ -23,7 +23,6 @@ import '../../components/add-to-setlist-dialog.ts'
 import '../../components/song-sync-progress.ts'
 import type { ChordEditor } from '../../components/chord-editor.ts'
 import '../../components/chord-editor.ts'
-import type { ChordPressEvent } from '../../components/chord-press.ts'
 import type { KeyChangeEvent, KeySelector } from '../../components/key-selector.ts'
 import '../../components/key-selector.ts'
 import '../../components/song-clash-banner.ts'
@@ -46,7 +45,7 @@ import type {
 import '../../components/song-info-dialog.ts'
 import type { SongSelectEvent } from '../../components/song-list.ts'
 import '../../components/song-list.ts'
-import type { SectionActionEvent } from '../../components/song-section.ts'
+import type { AnnotationRequestEvent, SectionActionEvent } from '../../components/song-section.ts'
 import type { SongDisplayChangeEvent } from '../../components/song-settings-popover.ts'
 import type { StructureJumpEvent } from '../../components/structure-viewer.ts'
 import '../../components/status-message.ts'
@@ -577,7 +576,7 @@ export class LibraryView extends PageView {
     this._chords = session
     // (what was changed before, and not saved, is there again)
     this.#chordsChanged()
-    showEditHint('chord')
+    showEditHint('chords')
   }
 
   /** The open song's chords were changed: it is drawn with them, in the key it is in here */
@@ -883,8 +882,8 @@ export class LibraryView extends PageView {
               class="library-song-content"
               ${ref(this.#content)}
               @song-section:action=${(event: SectionActionEvent) => this.#act(event)}
-              @chord:press=${(event: ChordPressEvent) =>
-                this.#chordEditor.value?.press(event, parsed?.metadata.key ?? '')}
+              @song-section:annotation-request=${(event: AnnotationRequestEvent) =>
+                this.#chordEditor.value?.ask(event, parsed?.metadata.key ?? '')}
               @structure-viewer:jump=${(event: StructureJumpEvent) =>
                 goToSection(event.currentTarget as HTMLElement, event.sectionIndex)}
             >

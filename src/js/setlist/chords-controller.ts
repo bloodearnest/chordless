@@ -1,6 +1,6 @@
 /**
  * Changing the chords of a setlist's songs on their lead sheets (docs/CHART_EDITOR.md, "Changing chords"): in edit mode the chords of the song in
- * view can be pressed, and a song with changes that are not saved is drawn with them, in edit mode or not. The asking and the saving are
+ * view are in its lines' editor (`AnnotationsController`), and a song with changes that are not saved is drawn with them, in edit mode or not. The asking and the saving are
  * `<chord-editor>`'s, and what the setlist does with a saved variant is the page's.
  */
 
@@ -10,9 +10,11 @@ import type { ChartEditedEvent } from '../chart-edited.ts'
 import type { ChordSession } from '../chord-session.ts'
 import type { ParsedChart } from '../data-types.ts'
 import type { ChordlessDB } from '../db.ts'
+import type { TypedChord } from '../line-chords.ts'
 import type { ChordProParser } from '../parser.ts'
 import type { Score } from '../score.ts'
-import type { ShownChords } from '../sheet-chords.ts'
+import type { ChordAt, ShownChords } from '../sheet-chords.ts'
+import type { ChordFrame } from '../typed-chord.ts'
 import { isEditMode } from './edit-mode-ui.ts'
 import { type RuntimeSong, songAsPlayed } from './runtime-songs.ts'
 
@@ -67,11 +69,6 @@ export class ChordsController {
   listen(signal: AbortSignal): void {
     const editor = this.#editor
     if (!editor) return
-    this.#host.root.addEventListener(
-      'chord:press',
-      event => void editor.press(event, this.#current?.currentKey ?? ''),
-      { signal }
-    )
     editor.addEventListener(
       'chord-editor:changed',
       ({ session }) => {
@@ -83,6 +80,17 @@ export class ChordsController {
     editor.addEventListener('chart-editor:edited', event => this.#host.chartEdited(event), {
       signal,
     })
+  }
+
+  /** The sections one of a song's chords is sung in */
+  sungIn(song: RuntimeSong, at: ChordAt): string[] {
+    return this.#sessionOf(song)?.sungIn(at) ?? []
+  }
+
+  /** Chords of a song were changed, in its line's editor */
+  change(song: RuntimeSong, typed: TypedChord[], frame: ChordFrame): void {
+    const session = this.#sessionOf(song)
+    if (session) this.#editor?.change(session, typed, frame, song.currentKey as string)
   }
 
   /** In edit mode, find the chords of the song in view on its lead sheet, once, so that they can be pressed */

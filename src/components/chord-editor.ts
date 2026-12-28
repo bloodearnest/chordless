@@ -1,22 +1,24 @@
 import { css, html, LitElement, nothing, type PropertyValues } from 'lit'
 import { createRef, type Ref, ref } from 'lit/directives/ref.js'
+import { DEFAULT_ANNOTATION_KIND } from '../js/annotations/store.ts'
 import { tellEdited } from '../js/chart-edited.ts'
 import type { ChordSession } from '../js/chord-session.ts'
 import type { ChordlessDB } from '../js/db.ts'
+import type { TypedChord } from '../js/line-chords.ts'
 import { getSpaceById } from '../js/space.ts'
 import { mayEditCharts } from '../js/team-roles.ts'
 import { reportError } from '../js/telemetry/telemetry.ts'
 import { t } from '../js/text.ts'
 import { toast } from '../js/toast.ts'
 import { getKeyOffset } from '../js/transpose.ts'
-import { asWritten } from '../js/typed-chord.ts'
+import { asWritten, type ChordFrame } from '../js/typed-chord.ts'
 import { errorMessage } from '../js/utils/errors.ts'
+import type { AnnotationEditor } from './annotation-editor.ts'
+import './annotation-editor.ts'
 import type { AppModal } from './app-modal.ts'
 import './app-modal.ts'
-import type { ChordPicker } from './chord-picker.ts'
-import './chord-picker.ts'
-import type { ChordPressEvent } from './chord-press.ts'
 import { buttonStyles, fieldStyles } from './shared-styles.ts'
+import type { AnnotationRequestEvent } from './song-section.ts'
 
 /** The chords of a song were changed, or a change was taken back: it is to be drawn again */
 export class ChordsChangedEvent extends Event {
@@ -29,14 +31,14 @@ export class ChordsChangedEvent extends Event {
 }
 
 /**
- * Changing the chords of a song on its lead sheet (docs/CHART_EDITOR.md, "Changing chords"): what to change one to, the bar at the bottom that
- * says how many are changed, and saving them. The page has one: it starts a session for a song (`start`), draws the song with what the
- * session has, tells this what was pressed, and says which song is in view.
+ * Changing the chords of a song on its lead sheet (docs/CHART_EDITOR.md, "Changing chords"): the bar at the bottom that says how many are
+ * changed, and saving them. The page has one: it starts a session for a song (`start`), draws the song with what the session has, and says which
+ * song is in view. What to change them to is asked in the line's editor (`<annotation-editor>`), which only the library has this open.
  *
  * Usage:
  *   <chord-editor .session=${the song in view's}></chord-editor>
  *   const session = await editor.start(uuid, db)
- *   editor.press(event, shownKey)
+ *   editor.change(session, typed, frame, shownKey)
  *
  * @element chord-editor
  * @fires ChordsChangedEvent - The song is to be drawn again
@@ -60,7 +62,7 @@ export class ChordEditor extends LitElement {
   declare _saving: boolean
   declare _problem: string
 
-  #picker: Ref<ChordPicker> = createRef()
+  #line: Ref<AnnotationEditor> = createRef()
   #modal: Ref<AppModal> = createRef()
 
   static override styles = [
@@ -180,21 +182,36 @@ export class ChordEditor extends LitElement {
     this.dispatchEvent(new ChordsChangedEvent(session))
   }
 
-  /** A chord of the song in view was pressed, which is shown in this key: ask what to change it to */
-  async press(event: ChordPressEvent, shownKey: string): Promise<void> {
-    const { session } = this
-    const picker = this.#picker.value
-    if (!session || !picker) return
-    const { at, shown, frame, element } = event
-    const typed = await picker.ask({
-      element,
-      shown,
-      sungIn: session.sungIn(at),
-    })
-    // (left as it was: it is not written again, which could name its notes another way)
-    if (typed === undefined || typed === shown) return
-    session.set(at, typed && asWritten(typed, frame, getKeyOffset(shownKey, session.key)))
+  /** Put chords in the place of the song's, as they were typed where it is shown in this key */
+  change(session: ChordSession, typed: TypedChord[], frame: ChordFrame, shownKey: string): void {
+    if (!typed.length) return
+    for (const { at, to } of typed)
+      session.set(at, to && asWritten(to, frame, getKeyOffset(shownKey, session.key)))
     this.#changed(session)
+  }
+
+  /** Ask for the chords of a line of the song in view, where it has no annotations to go with them (the library) */
+  async ask({ chords, element }: AnnotationRequestEvent, shownKey: string): Promise<void> {
+    const { session } = this
+    const editor = this.#line.value
+    if (!session || !editor || !chords) return
+    const words = chords.units
+      .flat()
+      .map(({ lyrics }) => lyrics)
+      .join('')
+      .trim()
+    const result = await editor.edit({
+      anchorElement: element,
+      about: words ? t('annotation-about-quoted', { text: words }) : t('annotation-about-bar'),
+      text: '',
+      kind: DEFAULT_ANNOTATION_KIND,
+      canShare: true,
+      isNew: true,
+      chords,
+      sungIn: at => session.sungIn(at),
+      chordsOnly: true,
+    })
+    if (result) this.change(session, result.chords, chords.frame, shownKey)
   }
 
   #undo(session: ChordSession): void {
@@ -284,7 +301,7 @@ export class ChordEditor extends LitElement {
   override render() {
     const { session } = this
     return html`
-      <chord-picker ${ref(this.#picker)}></chord-picker>
+      <annotation-editor ${ref(this.#line)}></annotation-editor>
       ${
         session
           ? html`<app-modal ${ref(this.#modal)} heading=${t('chords-save-heading')}>${this.#form(session)}</app-modal>`

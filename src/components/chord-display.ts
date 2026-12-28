@@ -1,17 +1,26 @@
-import { html, LitElement } from 'lit'
-import {
-  convertChordToNashville,
-  DEFAULT_NASHVILLE_MINOR,
-  isNashvilleChord,
-  type NashvilleMinor,
-  plainChord,
-  transposeChordBySemitones,
-} from '../js/transpose.ts'
+import { css, html, LitElement } from 'lit'
+import { DEFAULT_NASHVILLE_MINOR, isNashvilleChord, type NashvilleMinor } from '../js/transpose.ts'
 import { convertAccidentalsToSymbols, isBarMarker } from '../js/utils/chord-utils.ts'
 import {
   type ChordDisplaySegment,
   splitChordDisplaySegments,
 } from '../js/utils/lyrics-normalizer.ts'
+import { shownChord } from '../js/utils/shown-chord.ts'
+
+/** A chord that is on the song's lead sheet, `<span class="placed" data-chord=…>`: marked where it was changed and is not saved */
+export const placedChordStyles = css`
+  /* (as tall as its row, and not as its font: what marks a change keeps clear of what is above) */
+  .placed {
+    display: inline-block;
+  }
+
+  .placed.changed {
+    border-radius: 3px;
+    background: color-mix(in srgb, var(--color-warning, #f1c40f) 35%, transparent);
+    outline: 1px solid var(--color-warning, #d4a017);
+    outline-offset: 1px;
+  }
+`
 
 /**
  * Small utility component that renders a chord with optional extensions.
@@ -61,7 +70,7 @@ export class ChordDisplay extends LitElement {
   }
 
   override render() {
-    const text = this._getDisplayText()
+    const text = shownChord(this.chord, this)
     if (!text) {
       return html``
     }
@@ -76,28 +85,6 @@ export class ChordDisplay extends LitElement {
         ? html`<sup class="chord-extension">${value}</sup>`
         : value
     })}`
-  }
-
-  _getDisplayText() {
-    if (!this.chord) return ''
-    if (this.displayAsNashville && this.displayKey) {
-      return convertChordToNashville(this.chord, this.displayKey, this.nashvilleMinor)
-    }
-    const capoShift = this._getCapoShift()
-    const shown =
-      (capoShift !== 0 &&
-        transposeChordBySemitones(this.chord, capoShift, this.capoKey || null)?.chord) ||
-      this.chord
-    // (last, so a chord moved for the capo is named plainly too)
-    return this.plainNames ? plainChord(shown) : shown
-  }
-
-  _getCapoShift() {
-    const capoValue = Number.isFinite(this.capo) ? Math.round(this.capo) : 0
-    if (capoValue <= 0) {
-      return 0
-    }
-    return -Math.min(capoValue, 11)
   }
 
   _buildSegments(text: string): ChordDisplaySegment[] {

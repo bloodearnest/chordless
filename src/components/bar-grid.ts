@@ -18,11 +18,10 @@ import {
   type PlacedBar,
   type PlacedChord,
 } from '../js/section-bars.ts'
-import type { ChordPlace, ShownChords } from '../js/sheet-chords.ts'
+import { type ChordPlace, chordId, type ShownChords } from '../js/sheet-chords.ts'
 import { DEFAULT_NASHVILLE_MINOR, type NashvilleMinor } from '../js/transpose.ts'
 import { annotationStyles, renderAnnotations } from './chart-annotation.ts'
-import './chord-display.ts'
-import { chordPressLabel, chordPressStyles, pressChord } from './chord-press.ts'
+import { placedChordStyles } from './chord-display.ts'
 
 /** Where a bar is in its line of bars */
 interface Place {
@@ -55,6 +54,10 @@ function closing(bar: PlacedBar): BarLine {
  * the lead sheet's. How many bars go on a line is the page's, so the barlines of one section are over those of the
  * next (`bar-columns.ts`).
  */
+/** The chords the sheet has in a bar, in order (the last one going on is none of them): as `ShownChords.inBar` counts them */
+export const chordsOfBar = ({ chords }: Pick<PlacedBar, 'chords'>): PlacedChord[] =>
+  chords.filter(({ sheet }) => sheet !== undefined).sort((a, b) => a.beat - b.beat)
+
 export class BarGrid extends LitElement implements Columned {
   static override properties = {
     bars: { attribute: false },
@@ -106,7 +109,7 @@ export class BarGrid extends LitElement implements Columned {
 
   static override styles = [
     annotationStyles,
-    chordPressStyles,
+    placedChordStyles,
     css`
     :host {
       display: block;
@@ -593,19 +596,7 @@ export class BarGrid extends LitElement implements Columned {
         .capoKey=${this.capoKey}
       ></chord-display>`
     if (!place) return chord
-    const press = (event: Event) =>
-      pressChord(event, place, {
-        key: this.displayKey,
-        capo: this.capo,
-        nashville: this.displayAsNashville,
-        nashvilleMinor: this.nashvilleMinor,
-      })
-    return html`<button
-      type="button"
-      class=${classMap({ 'chord-press': true, changed: place.changed })}
-      title=${chordPressLabel()}
-      @click=${press}
-    >${chord}</button>`
+    return html`<span class=${classMap({ placed: true, changed: place.changed })} data-chord=${chordId(place.at)}>${chord}</span>`
   }
 
   private renderBar(
@@ -618,8 +609,7 @@ export class BarGrid extends LitElement implements Columned {
     const units = Math.max(1, Math.round(bar.beats * PER_BEAT))
     const chords = [...bar.chords].sort((a, b) => a.beat - b.beat)
     const slashes = carriedBeats(chords, first, bar.beats)
-    // (one that the sheet has not in this bar, such as the last one going on, is none of its chords)
-    const own = chords.filter(chord => chord.sheet !== undefined)
+    const own = chordsOfBar(bar)
     const chordCell = (chord: PlacedChord, from: number, to: number) => {
       const nth = own.indexOf(chord)
       return html`<span

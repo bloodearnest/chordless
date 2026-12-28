@@ -223,7 +223,7 @@ export class SongDisplay extends LitElement {
         { songIndex: this.songIndex, sectionIndex: 0 },
         { place: 'song' },
         annotation,
-        annotation.dataset.annotationId
+        { annotationId: annotation.dataset.annotationId }
       )
     )
   }
@@ -270,6 +270,7 @@ export class SongDisplay extends LitElement {
     return html`
       <song-section
         .lines=${this.#linesOf(index)}
+        ?chords-editable=${this.editMode && this.chords !== null}
         .chordInBar=${this.editMode ? (this.chords?.inBar ?? null) : null}
         .annotations=${annotations}
         .firstBar=${section.part ? section.part.bar - 1 : (this.cues?.placements[index]?.bars[0]?.measure ?? 0)}

@@ -1,6 +1,6 @@
 # ANNOTATIONS
 
-Typed annotations on a chart: dynamics, stops, "repeat 4 times", "drop out here". ("Note" is
+Typed annotations on a chart: dynamics, stops, "drums in", "drop out here". (How many times a section is repeated is the song's structure, and is not suggested as an annotation: the owner, 2026-12-28.) ("Note" is
 confusing in a musical context, so these are annotations.) Status: built in #97, reworked since.
 
 ## What an annotation is
@@ -120,7 +120,7 @@ A setlist can hold an annotation that this version of the app did not make (deci
 ## Making annotations
 
 Annotations are made and edited in **edit mode** only, with no separate mode. **Pressing and holding** (half a second, or a right click; `src/js/long-press.ts`) the words of a line, a bar, or a section's title opens the
-annotation editor (a chord that can be changed is its own to hold, CHART_EDITOR.md, and the arrow beside a title folds the section); on the keyboard, Enter on a line or a bar, and
+annotation editor (which also has the chords of the line or bar, folded away, where the person may change them: CHART_EDITOR.md; the arrow beside a title folds the section); on the keyboard, Enter on a line or a bar, and
 the context-menu key on a title. Holding an annotation opens it. A tap does nothing (the owner, 2026-12-28, having tried it for a day: swipes and stray taps
 opened the editor). In the editor: text, who sees it
 (Just me or Everyone), delete. Changing who sees it keeps the annotation's id. Outside edit mode annotations are shown,

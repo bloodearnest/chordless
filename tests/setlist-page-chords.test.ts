@@ -1,6 +1,8 @@
-/** Changing the chords of a setlist's songs on their lead sheets, on the setlist page (setlist/chords-controller.ts). What is asked is in chord-editor.test.ts */
+/** Changing the chords of a setlist's songs on their lead sheets, on the setlist page (setlist/chords-controller.ts). What is typed is in line-chords.test.ts */
 import { expect } from '@open-wc/testing'
+import type { AnnotationEditor } from '../src/components/annotation-editor.ts'
 import type { ChordEditor } from '../src/components/chord-editor.ts'
+import type { LineChordsEditor } from '../src/components/line-chords.ts'
 import type { SongSection } from '../src/components/song-section.ts'
 import type { SongRecord } from '../src/js/data-types.ts'
 import { setSpaceReadOnly } from '../src/js/space.ts'
@@ -31,7 +33,7 @@ describe('the setlist page: the songs’ chords', () => {
   ]
   const pressable = (index = 0) =>
     sections(index).flatMap(section => [
-      ...must(section.shadowRoot).querySelectorAll<HTMLElement>('.chord-press'),
+      ...must(section.shadowRoot).querySelectorAll<HTMLElement>('.placed'),
     ])
   const words = (index = 0) =>
     sections(index)
@@ -104,32 +106,56 @@ describe('the setlist page: the songs’ chords', () => {
     expect(pressable()).to.have.length(0)
   })
 
-  it('ask what to change one to, in the key the setlist has it in', async () => {
+  const asker = () => $<AnnotationEditor>('annotation-editor')
+  const inside = <T extends HTMLElement>(selector: string) =>
+    must(must(asker()?.shadowRoot).querySelector<T>(selector))
+  /** Hold what is there, and wait for its line's editor */
+  async function holdIt(element: HTMLElement | null | undefined) {
+    must(element).click()
+    await waitUntil(() => asker()?.shadowRoot?.querySelector('dialog')?.open, 'the editor opens')
+    return asker()?.shadowRoot?.querySelector<LineChordsEditor>('line-chords')
+  }
+  const chosen = (line: LineChordsEditor | null | undefined) => [
+    [...must(line?.shadowRoot).querySelectorAll('button.chord')].map(each => each.textContent),
+    must(line?.shadowRoot?.querySelector('input')).value,
+  ]
+
+  it('are changed in their line’s editor, behind its annotation, in the key the setlist has it in', async () => {
     await open()
     await edit()
-    const asked: unknown[] = []
-    editor().press = async (event, key) => void asked.push([event.at, event.shown, key])
     // (a tap is too easily made by accident)
-    must(pressable()[4]).dispatchEvent(new MouseEvent('click', { detail: 1, bubbles: true }))
-    expect(asked).to.deep.equal([])
-    must(pressable()[4]).click()
-    expect(asked).to.deep.equal([[{ bar: 1, index: 0 }, 'E', 'A']])
-  })
-
-  it('leave the words of their line to be held for an annotation, and open none themselves', async () => {
-    await open()
-    await edit()
-    editor().press = async () => undefined
-    must(pressable()[4]).click()
-    expect($('annotation-editor')).to.equal(null)
-    must(sections()[2]?.shadowRoot?.querySelector<HTMLElement>('.lyrics')).click()
-    await waitUntil(
-      () => $('annotation-editor')?.shadowRoot?.querySelector<HTMLDialogElement>('dialog')?.open,
-      'the annotation editor opens'
+    must(pressable()[1]).dispatchEvent(
+      new MouseEvent('click', { detail: 1, bubbles: true, composed: true })
     )
+    expect(asker()).to.equal(null)
+
+    const line = await holdIt(pressable()[1])
+    expect(inside<HTMLDetailsElement>('details').open).to.equal(false)
+    expect(chosen(line)).to.deep.equal([['A', 'D'], 'D'])
+    expect(must(line).sungIn({ bar: 0, index: 2 })).to.deep.equal(['VERSE 1', 'VERSE 2'])
+    inside('summary').click()
+    const field = must(line?.shadowRoot?.querySelector('input'))
+    field.value = 'f#m'
+    field.dispatchEvent(new Event('input'))
+    inside('.primary').click()
+    await waitUntil(() => words().includes('F#msky'), 'the change is shown')
+    expect(must(editor().session).changes).to.deep.equal([{ bar: 0, index: 2, to: 'Em' }])
+    // (and no annotation was made)
+    expect(sections().some(each => each.shadowRoot?.querySelector('.annotation'))).to.equal(false)
+
+    // It is open for the next line, until edit mode is left
+    await holdIt(sections()[2]?.shadowRoot?.querySelector<HTMLElement>('.lyrics'))
+    expect(inside<HTMLDetailsElement>('details').open).to.equal(true)
+    inside<HTMLDialogElement>('dialog').close()
+    toggle()
+    await waitUntil(() => pressable().length === 0, 'edit mode is left')
+    await edit()
+    await holdIt(pressable()[0])
+    expect(inside<HTMLDetailsElement>('details').open).to.equal(false)
+    inside<HTMLDialogElement>('dialog').close()
   })
 
-  it('can be pressed in the bar grid, one that was changed marked', async () => {
+  it('are those of a bar in the bar grid, one that was changed marked', async () => {
     await open()
     await rig.page.applyMelodyMode(0)
     await edit()
@@ -142,19 +168,15 @@ describe('the setlist page: the songs’ chords', () => {
     const inGrid = async (section: SongSection) => {
       const grid = must(section.shadowRoot?.querySelector('bar-grid'))
       await grid.updateComplete
-      return [...must(grid.shadowRoot).querySelectorAll<HTMLElement>('.chord-press')]
+      return [...must(grid.shadowRoot).querySelectorAll<HTMLElement>('.placed')]
     }
-    const asked: unknown[] = []
-    editor().press = async event => void asked.push([event.at, event.shown])
     const [first, second] = await inGrid(verse)
-    must(second).click()
-    const [last] = await inGrid(chorus)
-    must(last).click()
     // (the words written as a chord, between the two of the verse, are no chord)
-    expect(asked).to.deep.equal([
-      [{ bar: 0, index: 2 }, 'D'],
-      [{ bar: 1, index: 0 }, 'C#m'],
-    ])
+    expect(chosen(await holdIt(second))).to.deep.equal([['A', 'D'], 'D'])
+    inside<HTMLDialogElement>('dialog').close()
+    const [last] = await inGrid(chorus)
+    expect(chosen(await holdIt(last))).to.deep.equal([['C#m'], 'C#m'])
+    inside<HTMLDialogElement>('dialog').close()
     expect(must(first).classList.contains('changed')).to.equal(false)
     expect(must(last).classList.contains('changed')).to.equal(true)
   })
@@ -218,6 +240,52 @@ describe('the setlist page: the songs’ chords', () => {
     expect(words()).to.contain('C#mnight')
     expect(must(await rig.db.getSetlist(setlist.id)).songs[0]?.songUuid).to.equal(saved.song.uuid)
     await saved.undo()
+  })
+
+  it('are none for a song whose chart was replaced while they were typed', async () => {
+    await open()
+    await edit()
+    const other = must(rig.page.songs[1])
+    expect(rig.page.chords.sungIn(other, { bar: 1, index: 0 })).to.deep.equal([])
+    const frame = { key: 'G', capo: 0, nashville: false, nashvilleMinor: 'tonic' as const }
+    rig.page.chords.change(other, [{ at: { bar: 1, index: 0 }, to: 'E' }], frame)
+    expect(must(editor().session).changes).to.deep.equal([])
+  })
+
+  it('are named with the signs the person has chosen, and leave their line’s annotation as it was', async () => {
+    await open()
+    await edit()
+    await change()
+    const chorus = must(sections()[2]) as SongSection
+    chorus.unicodeAccidentals = true
+    await chorus.updateComplete
+    const line = await holdIt(chorus.shadowRoot?.querySelector<HTMLElement>('.lyrics'))
+    expect(chosen(line)).to.deep.equal([['C♯m'], 'C♯m'])
+    const text = inside<HTMLTextAreaElement>('textarea')
+    text.value = 'softly'
+    text.dispatchEvent(new Event('input'))
+    inside('.primary').click()
+    const annotation = () =>
+      sections()[2]?.shadowRoot?.querySelector<HTMLElement>('.annotation') as HTMLElement
+    await waitUntil(() => annotation()?.textContent?.includes('softly'), 'it is annotated')
+    const kept = () => localStorage.getItem(`state-${rig.page.currentSetlistId}`)
+    const before = kept()
+    expect(before).to.contain('softly')
+
+    await holdIt(annotation())
+    // (it answers as its dialog tells of having closed, which is later)
+    const closed = new Promise(resolve =>
+      inside('dialog').addEventListener('close', resolve, { once: true })
+    )
+    inside('.primary').click()
+    await closed
+    await settle()
+    expect(kept()).to.equal(before)
+    await holdIt(annotation())
+    inside<HTMLInputElement>('input[type="radio"]:not(:checked)').click()
+    inside('.primary').click()
+    await waitUntil(() => kept() !== before, 'everyone sees it')
+    expect(must(editor().session).changes).to.have.length(1)
   })
 
   it('are left alone where the song was taken out while they were looked for', async () => {

@@ -115,7 +115,7 @@ describe('the library view', () => {
     ]
     const pressable = () =>
       sections().flatMap(section => [
-        ...must(section.shadowRoot).querySelectorAll<HTMLElement>('.chord-press'),
+        ...must(section.shadowRoot).querySelectorAll<HTMLElement>('.placed'),
       ])
     const chorus = () => must(sections().at(-1)?.shadowRoot).textContent?.replace(/\s+/g, '')
     const change = (to: string) => {
@@ -132,9 +132,11 @@ describe('the library view', () => {
       toggle()
       await waitUntil(() => pressable().length === 5, 'the chords can be pressed')
       const asked: unknown[] = []
-      editor().press = async (event, key) => void asked.push([event.shown, key])
+      editor().ask = async (event, key) => void asked.push([event.chords?.held, key])
       must(pressable()[4]).click()
-      expect(asked).to.deep.equal([['D', 'G']])
+      // (a title takes an annotation, and the library has none)
+      must(sections()[0]?.shadowRoot?.querySelector<HTMLElement>('.section-title')).click()
+      expect(asked).to.deep.equal([['1/0', 'G']])
 
       change('Bm')
       await waitUntil(() => chorus()?.includes('Bmnight'), 'the change is shown')
