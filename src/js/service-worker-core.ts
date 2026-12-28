@@ -4,6 +4,7 @@
  * the little it needs of them itself: the DOM and WebWorker type libraries do not mix.
  */
 import { type AuthMessageData, answerAuthMessage, isAuthMessage } from './auth-messages.ts'
+import { PAD_CACHE_NAME } from './pad-keys.ts'
 import { SHARED_CACHE_NAME, storeShared } from './shared-incoming.ts'
 import { errorMessage } from './utils/errors.ts'
 
@@ -76,7 +77,6 @@ export function startServiceWorker(
   /** A deferred file is kept under its path and the hash of its contents: a changed file is a new key */
   const deferredKey = (path: string) => `${path}?v=${config.deferred[path]}`
   const isDeferred = (path: string) => Object.hasOwn(config.deferred, path)
-  const PAD_CACHE_NAME = 'padsets-cache-v1'
   const RUNTIME_CACHE_NAME = 'runtime-v1'
 
   // Install service worker and cache assets

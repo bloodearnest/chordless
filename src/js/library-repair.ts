@@ -21,6 +21,7 @@
 export { hasCcliBumph, licenceOfChart } from './ccli-licence.ts'
 
 import { hasCcliBumph } from './ccli-licence.ts'
+import { keyOfChart } from './chart-details.ts'
 import type { ScoreRecord, Setlist, SongRecord } from './data-types.ts'
 import type { ChordlessDB } from './db.ts'
 import { lyricsOf } from './import-plan.ts'
@@ -51,11 +52,6 @@ export function originOfChart(source: string | undefined, chordpro: string): str
 /** Whether a song's recorded source could be bettered by a chart known to be SongSelect's: it is unknown, or only says it was a file */
 export function sourceToImprove(recorded: string | null | undefined): boolean {
   return !songSource(recorded) || ARRIVALS.has(recorded as string)
-}
-
-/** The key a chart says it is in, if it says */
-export function keyOfChart(chordpro: string): string | null {
-  return /^\s*\{\s*key\s*:\s*([^}\s]+)\s*\}/im.exec(chordpro)?.[1] ?? null
 }
 
 /** Directives about the song, not the chart: set aside when comparing two charts */

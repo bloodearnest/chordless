@@ -4,8 +4,8 @@
  * programs ignore it. The notes are in the chart's own `{key:}`, and are names with an octave
  * (middle C is C4), named the way the key names them.
  */
+import { keyOfChart } from './chart-details.ts'
 import type { ChartMetadata } from './data-types.ts'
-import { keyOfChart } from './library-repair.ts'
 import { alterOf, midiOf, noteName, type Step, semitonesBetween } from './pitch.ts'
 import type { NoteRange } from './voice-range.ts'
 

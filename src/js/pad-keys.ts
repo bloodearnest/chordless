@@ -1,3 +1,6 @@
+/** The Cache Storage cache that the pad sets' audio is kept in; every other cache is the app's own files */
+export const PAD_CACHE_NAME = 'padsets-cache-v1'
+
 export const PAD_FILE_KEYS = Object.freeze([
   'A',
   'A#',

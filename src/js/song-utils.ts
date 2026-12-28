@@ -1,3 +1,4 @@
+import { keyOfChart } from './chart-details.ts'
 import { t } from './text.ts'
 import { UserError } from './utils/errors.ts'
 /**
@@ -22,7 +23,6 @@ import type {
 } from './data-types.ts'
 import type { ChordlessDB, SongUsage } from './db.ts'
 import { NO_CHANGE, normalizeTitle } from './db.ts'
-import { keyOfChart } from './library-repair.ts'
 import { ChordProParser } from './parser.ts'
 import type { FormDocument } from './song-form-document.ts'
 import { songSource } from './song-source.ts'

@@ -16,7 +16,7 @@ import { saveReady } from '../js/save-ready.ts'
 import type { Look } from '../js/save-waiting.ts'
 import { type SavedSong, savedSongsUrl } from '../js/saved-songs.ts'
 import { type SongFileToAdd, songImports } from '../js/song-imports.ts'
-import { songSelectLink } from '../js/songselect-link.ts'
+import { SONGSELECT_ORIGIN, songSelectLink } from '../js/songselect-link.ts'
 import { ensureDefaultSpace, isOneOfMine, listSpaces } from '../js/space.ts'
 import { keepOnServer, NoStagingError, stagePdf } from '../js/stage-pdf.ts'
 import { t } from '../js/text.ts'
@@ -34,8 +34,6 @@ import './open-songselect.ts'
 import './songselect-help.ts'
 import './status-message.ts'
 import './why-both.ts'
-
-const SONGSELECT_ORIGIN = 'https://songselect.ccli.com'
 
 /** How many files are sent at once */
 const AT_ONCE = 4

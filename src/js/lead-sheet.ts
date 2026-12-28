@@ -2,9 +2,9 @@
  * A SongSelect lead sheet, as an import reads it (docs/RANGE.md, docs/LEAD_SHEETS.md): the melody is
  * read from the PDF once (`score-pdfjs.ts`), and its range, and how it was found, come from that.
  */
+import { keyOfChart } from './chart-details.ts'
 import { rangeOfChart, withRange } from './chart-range.ts'
 import type { ChordlessDB } from './db.ts'
-import { keyOfChart } from './library-repair.ts'
 import { signatureMatchesKey } from './pitch.ts'
 import type { Score } from './score.ts'
 import { writeMusicXml } from './score-musicxml.ts'

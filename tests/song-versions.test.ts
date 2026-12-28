@@ -4,13 +4,13 @@
  * that use them look like afterwards.
  */
 import { expect } from '@open-wc/testing'
+import { detailsOf, withDetails } from '../src/js/chart-details.ts'
 import type { SongRecord } from '../src/js/data-types.ts'
 import { ChordlessDB } from '../src/js/db.ts'
 import { hashText } from '../src/js/song-utils.ts'
 import {
   deleteOnlyVersion,
   deleteVariant,
-  detailsOf,
   entryPlaying,
   linkSong,
   makeDefault,
@@ -18,7 +18,6 @@ import {
   setlistsUsing,
   usageOfShown,
   variantsOf,
-  withDetails,
 } from '../src/js/song-versions.ts'
 import { makeEntry, makeSetlist, makeSong } from './builders.ts'
 import { must } from './must.ts'
