@@ -81,6 +81,8 @@ edit its charts.
 - **The changes are in view at once in every form**, the sheet music too, and are not saved until Save, in a bar along the bottom that counts them and undoes them one at a time. They are
   kept until the tab is closed (`sessionStorage`; `src/js/chord-session.ts`), and are there when edit mode is opened on the song again.
 - **Saving** asks for a name, and whether it is to be the default; it says and undoes what the text editor does (`src/js/chart-edited.ts`), and the setlist plays the variant.
+- **Annotations** are on the words and not on the chords (ANNOTATIONS.md), so one stays on its word whatever becomes of the chord over it, and goes with the song to the variant that is saved. One on a chord with
+  **no words** is kept by its place in the line: taking out another chord of that line can leave it on the wrong one, and with the line gone it is on the section's title. The bar grid shows none.
 - The code: `<chord-editor>` is the picker, the bar and the saving, one for each page; `setlist/chords-controller.ts` and `library-view.ts` draw the song with what it has. Finding the chords
   is `src/js/sheet-chords.ts`, saving them `saveChords` (`src/js/edited-chart.ts`).
 - The variant has the lead sheet, its source is `edited-lead-sheet`, and its sections, order, key and tempo are those of the one it was made from. Changing its chords again changes that variant;

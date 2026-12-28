@@ -20,7 +20,7 @@ import {
   sharedAnnotations,
 } from '../annotations/store.ts'
 import { isAnnotation } from '../annotations/validate.ts'
-import type { ChartAnnotation, Setlist, SharedChartAnnotation } from '../data-types.ts'
+import type { ChartAnnotation, ParsedChart, Setlist, SharedChartAnnotation } from '../data-types.ts'
 import { reportError } from '../telemetry/telemetry.ts'
 import { t } from '../text.ts'
 import { toast } from '../toast.ts'
@@ -36,6 +36,8 @@ export interface AnnotationsHost {
   readonly songs: RuntimeSong[]
   readonly currentSetlist: Setlist | undefined
   readonly currentSetlistId: string | null
+  /** A song's chart as it is shown: with chords in it that were changed and are not saved, if there are any */
+  chartShown(song: RuntimeSong): ParsedChart
   /** Keep these as the annotations everyone with the setlist sees on the song at `index` */
   setAnnotations(index: number, annotations: SharedChartAnnotation[]): Promise<void>
   /** Whether the user may change the setlist for everyone, its shared annotations too, and share one with everyone */
@@ -144,12 +146,15 @@ export class AnnotationsController {
     }
   }
 
-  /** The annotations to draw on a song: all of them */
-  chartAnnotations(index: number): ChartAnnotations | null {
+  /** The annotations to draw on a song, all of them, where they are on this chart of it */
+  chartAnnotations(
+    index: number,
+    chart = this.#host.songs[index]?.parsed
+  ): ChartAnnotations | null {
     const song = this.#host.songs[index]
     const sources = song && this.#sources.get(song)
-    if (!song?.parsed || !sources) return null
-    return annotationsBySection(song.parsed.sections, sources)
+    if (!chart || !sources) return null
+    return annotationsBySection(chart.sections, sources)
   }
 
   /** Whether the song at `index` has an annotation on the whole of it that the user can change (one is enough) */
@@ -222,7 +227,7 @@ export class AnnotationsController {
 
   #anchorFor(event: AnnotationRequestEvent, song: RuntimeSong): ChartAnnotation['anchor'] {
     if (event.place === 'song') return { kind: 'song' }
-    const { sections } = song.parsed
+    const { sections } = this.#host.chartShown(song)
     const index = event.sectionIndex
     if (event.place === 'title') return sectionAnchor(sections, index)
     const section = sections[index]
@@ -232,7 +237,7 @@ export class AnnotationsController {
 
   /** What the annotation is on, for the editor's heading: “grace”, Chorus, the song */
   #about(event: AnnotationRequestEvent, song: RuntimeSong): string {
-    const section = song.parsed.sections[event.sectionIndex]
+    const section = this.#host.chartShown(song).sections[event.sectionIndex]
     if (event.place === 'song') return t('annotation-about-song')
     if (event.place === 'title')
       return section?.label

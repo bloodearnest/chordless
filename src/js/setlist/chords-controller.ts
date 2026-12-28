@@ -114,11 +114,17 @@ export class ChordsController {
     return session?.changes.length ? session.shown.score : melody
   }
 
+  /** A song's chart as it is shown: with the changes in it, or as it is in the setlist */
+  chartOf(song: RuntimeSong): ParsedChart {
+    const session = this.#sessionOf(song)
+    return session?.changes.length ? this.#parsed(song, session.shown) : song.parsed
+  }
+
   /** Have a song drawn with the changes in it, its chords there to be pressed in edit mode */
   give(content: SongContent, song: RuntimeSong): void {
     const session = this.#sessionOf(song)
     content.chords = session && isEditMode() ? session.shown : null
-    if (session?.changes.length) content.parsed = this.#parsed(song, session.shown)
+    content.parsed = this.chartOf(song)
   }
 
   #parsed(song: RuntimeSong, shown: ShownChords): ParsedChart {

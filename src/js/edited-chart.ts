@@ -164,6 +164,8 @@ async function save(
       : await createSong(
           text,
           {
+            // (it is this song, whatever its own number and title would say: an arrangement can have a number of its own)
+            id: from.id,
             ccliNumber: from.ccliNumber,
             title: from.title,
             forceNew: true,

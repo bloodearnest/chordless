@@ -106,6 +106,19 @@ describe('an edited chart', () => {
       expect((await row(from.uuid)).isDefault).to.equal(true)
     })
 
+    it('is of the same song, where the one it is made from has a CCLI number of its own', async () => {
+      const from = await song()
+      const arrangement = await createSong(
+        chart('[D]Amazing').replace('22025', '99'),
+        { importSource: 'songselect', id: from.id, forceNew: true, variantOf: from.uuid },
+        db
+      )
+      expect(arrangement).to.include({ id: from.id, ccliNumber: '99' })
+      const edited = chart('[Em]Amazing').replace('22025', '99')
+      const { song: saved } = await saveEdit(db, arrangement.uuid, edited, NEW)
+      expect(saved).to.include({ id: from.id, ccliNumber: '99', isDefault: false })
+    })
+
     it('can be made the default, and undoing it hides the variant and gives the default back', async () => {
       const from = await song()
       const { song: saved, undo } = await saveEdit(db, from.uuid, chart('[Em]Amazing'), {

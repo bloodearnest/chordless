@@ -34,6 +34,7 @@ async function seedSheet(page: Page): Promise<void> {
   await openApp(page, '/songs')
   const song = makeSong({
     uuid: 'sheet-song',
+    // (not the id its title would give it, as a song that was merged into another has)
     id: 'title-morning-light',
     title: 'Morning Light',
     titleNormalized: 'morninglight',
@@ -146,6 +147,40 @@ for (const [width, height] of [
     await expect.poll(uuid).toBe('sheet-song')
     await expect(verse).not.toContainText('F#m7')
   })
+
+test('an annotation stays on its word as its chord is changed, taken out, saved as another variant and put back', async ({
+  page,
+}) => {
+  await seedSheet(page)
+  await openApp(page, '/setlist/sheet-setlist/song/0')
+  await enterEditMode(page)
+  const verse = page.locator('song-section[data-label="VERSE 1"]')
+  const chord = verse.locator('.chord-press').nth(1)
+  await chord.click({ button: 'right' })
+  await page.locator('annotation-editor textarea').fill('quietly here')
+  await page.locator('annotation-editor').getByRole('button', { name: 'Done' }).click()
+  const word = verse.locator('.chord-segment', { hasText: 'light' })
+  await expect(word).toContainText('quietly here')
+
+  // (the end of a long press is no tap: it is waited out)
+  await expect(async () => {
+    await chord.click()
+    await expect(picker(page)).toBeVisible({ timeout: 500 })
+  }).toPass()
+  await picker(page).getByRole('button', { name: 'No chord' }).click()
+  await expect(verse.locator('.chord-press')).toHaveCount(1)
+  await expect(word).toContainText('quietly here')
+
+  // The setlist plays the new variant, which is the same song: what is kept for it here goes with it
+  await page.getByRole('button', { name: 'Save…' }).click()
+  await page.getByRole('button', { name: 'Save as a variant' }).click()
+  await expect(page.locator('app-toast')).toContainText('This setlist plays it now')
+  await expect(verse.locator('.chord-press')).toHaveCount(1)
+  await expect(word).toContainText('quietly here')
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect(verse.locator('.chord-press')).toHaveCount(2)
+  await expect(word).toContainText('quietly here')
+})
 
 test('the sheet music has the new chords before they are saved, and they are there again after a reload', async ({
   page,

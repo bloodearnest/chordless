@@ -44,6 +44,7 @@ import { DoubleClickToggleEvent, SongChangeEvent } from './app-events.ts'
 import { ChartEditedEvent } from './chart-edited.ts'
 import { DataChangeEvent, touches } from './data-changes.ts'
 import type {
+  ParsedChart,
   Setlist,
   SetlistEntry,
   SharedChartAnnotation,
@@ -728,11 +729,16 @@ export class SetlistPage {
     content.states = this.sections.statesOf(index)
     content.editMode = isEditMode()
     content.annotatable = true
-    content.annotations = this.annotations.chartAnnotations(index)
+    content.annotations = this.annotations.chartAnnotations(index, this.chartShown(song))
     Object.assign(content, this.instrument.chordsFor(song))
     this.chords.give(content, song)
     this.#giveSheet(content, song, index)
     this.#showDeleted(song, index)
+  }
+
+  /** A song's chart as it is shown: with chords in it that were changed and are not saved, if there are any */
+  chartShown(song: RuntimeSong): ParsedChart {
+    return this.chords.chartOf(song)
   }
 
   /** Its lead sheet, whether it is shown as it, and the order beside it, which is another then */
