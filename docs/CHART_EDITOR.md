@@ -48,6 +48,16 @@ were the same after being written as MusicXML and read again. Not tried: adding 
 In the line's editor (below). A word with as many syllables as the old one goes onto the same notes. One of another length is
 for the text: the notes would have to change.
 
+**Tried on the lead sheets in the backup of 2026-12-27** (145, 24,951 words), before anything was built:
+
+- **Words are found as chords are**: each syllable of the score is marked with a character that no comparison of words sees (a private use one), and the chart is made again. On 141 of the
+  145 it came out as the very text that is stored, and says which note each word is on for all but 26 words. In the other 4 the lines or the sections have changed since: their words are for the text.
+- **Those 26 are spelt as SongSelect's ChordPro spells them** ("power" for the sheet's "pow'r"), which loses the mark (`respell`, `reconcile-chordpro.ts`): it is to keep it. One is a real
+  mistake ("vleil", in To The One), and there the sheet is right and only the text is wrong.
+- **Where lines end goes by the words**, so after one is changed the chart made again can be laid out another way: in 96 of 846 tries the words were not found a second time, and in 7 more the chords
+  were not. It is to be laid out by the words of the variant it was made from, which has the same notes (`getSongVariants`, deleted ones too): then all 846 were.
+- 81% of the words are on one note. For one on more, the new word has to be divided. 2% of the syllables are printed once and sung more than once, as chords are, and change in all.
+
 ### Slices, in place of 1 and 2 below
 
 | # | Slice | Done when |
