@@ -1,0 +1,584 @@
+import { css, html, LitElement, nothing } from 'lit'
+import { createRef, type Ref, ref } from 'lit/directives/ref.js'
+import { tellEdited } from '../js/chart-edited.ts'
+import type { ChangedLine, ChordSession } from '../js/chord-session.ts'
+import type { SongRecord } from '../js/data-types.ts'
+import type { ChordlessDB } from '../js/db.ts'
+import type { LineChords } from '../js/line-chords.ts'
+import { reportError } from '../js/telemetry/telemetry.ts'
+import { t } from '../js/text.ts'
+import { toast } from '../js/toast.ts'
+import {
+  DEFAULT_NASHVILLE_MINOR,
+  getKeyOffset,
+  transposeChordBySemitones,
+} from '../js/transpose.ts'
+import { asWritten } from '../js/typed-chord.ts'
+import { errorMessage } from '../js/utils/errors.ts'
+import type { AppModal, ModalCloseEvent } from './app-modal.ts'
+import './app-modal.ts'
+import type { ChartEditor } from './chart-editor.ts'
+import './chart-editor.ts'
+import type { LineChordsEditor } from './line-chords.ts'
+import './line-chords.ts'
+import { buttonStyles, fieldStyles } from './shared-styles.ts'
+
+/** Where the song is edited from */
+export interface EditFrom {
+  /** The key it is shown in there: its chords are shown, and typed, in that */
+  key?: string | undefined
+  /** It is a setlist's, which can play the new variant */
+  inSetlist?: boolean
+}
+
+/** What is being edited */
+interface Editing extends EditFrom {
+  song: SongRecord
+  db: ChordlessDB
+  session: ChordSession
+  /** There were changes from before, that had not been saved */
+  resumed: boolean
+}
+
+/** A chart's line, by its section and its place there */
+interface Place {
+  section: number
+  line: number
+}
+
+/**
+ * Changing a song itself, its words and its chords (docs/CHART_EDITOR.md, "The song editor"): all of the song in a dialog over the page, with nothing else to do
+ * there, so that a tap opens a line. Then what was changed is looked over, and saved as a variant of the song. A song that was not
+ * made from its lead sheet has its text to edit (`<chart-editor>`), which any song can have. The page behind stays as it was.
+ *
+ *   <song-editor></song-editor>
+ *   editor.edit(song, db, { key: 'A', inSetlist: true })
+ *
+ * @element song-editor
+ * @fires ChartEditedEvent - It was saved, or that was undone: the uuid is the variant to show
+ */
+export class SongEditor extends LitElement {
+  static override properties = {
+    _editing: { state: true },
+    _open: { state: true },
+    _isSaving: { state: true },
+    _isReviewing: { state: true },
+    _label: { state: true },
+    _byDefault: { state: true },
+    _useHere: { state: true },
+    _problem: { state: true },
+  }
+
+  declare _editing: Editing | null
+  /** The line that is being changed */
+  declare _open: Place | null
+  declare _isReviewing: boolean
+  declare _isSaving: boolean
+  declare _label: string
+  declare _byDefault: boolean
+  /** Have the setlist it was edited from play it */
+  declare _useHere: boolean
+  declare _problem: string
+
+  #modal: Ref<AppModal> = createRef()
+  #text: Ref<ChartEditor> = createRef()
+  #line: Ref<LineChordsEditor> = createRef()
+
+  static override styles = [
+    buttonStyles,
+    fieldStyles,
+    css`
+      app-modal::part(body) {
+        padding: min(1.5rem, 4vw);
+      }
+
+      app-modal::part(actions) {
+        padding: 0.75rem min(1.5rem, 4vw);
+      }
+
+      p {
+        margin: 0 0 0.75rem;
+        font-size: var(--font-ui-small);
+        color: var(--text-secondary);
+      }
+
+      h3 {
+        margin: 1.25rem 0 0.25rem;
+        padding-left: 0.4rem;
+        font-size: var(--font-ui);
+        font-style: italic;
+        color: var(--text-secondary);
+      }
+
+      h3:first-of-type {
+        margin-top: 0;
+      }
+
+      .line {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-end;
+        width: 100%;
+        min-height: 2.75rem;
+        padding: 0.3rem 0.4rem;
+        box-sizing: border-box;
+        border: 1px solid transparent;
+        border-radius: 6px;
+        background: none;
+        color: inherit;
+        font: inherit;
+        font-size: var(--font-ui);
+        text-align: left;
+        cursor: pointer;
+      }
+
+      .line:hover {
+        border-color: var(--border-color, #d5dbdb);
+      }
+
+      .line:focus-visible {
+        outline: 2px solid var(--focus-ring, #3498db);
+      }
+
+      .line.changed {
+        background: color-mix(in srgb, var(--color-warning, #f1c40f) 22%, transparent);
+      }
+
+      .piece {
+        display: inline-flex;
+        flex-direction: column;
+        justify-content: flex-end;
+      }
+
+      .unit {
+        display: inline-flex;
+      }
+
+      .chord {
+        min-height: 1.3em;
+        padding-right: 0.4rem;
+        font-weight: 700;
+        color: var(--chord-color);
+      }
+
+      .lyrics {
+        white-space: pre;
+      }
+
+      .more {
+        margin: 1.5rem 0 0;
+      }
+
+      .open {
+        margin: 0.25rem 0 0.75rem;
+        padding: 0.75rem;
+        border: 1px solid var(--focus-ring, #3498db);
+        border-radius: 8px;
+      }
+
+      .buttons,
+      .foot {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 0.5rem;
+      }
+
+      .buttons {
+        margin-top: 0.75rem;
+      }
+
+      .foot {
+        flex: 1;
+      }
+
+      .count {
+        margin-right: auto;
+        font-size: var(--font-ui-small);
+      }
+
+      .btn {
+        padding: 0.6rem 0.9rem;
+        font-size: var(--font-ui-small);
+      }
+
+      form {
+        display: flex;
+        flex-direction: column;
+        gap: 0.75rem;
+      }
+
+      form p {
+        margin: 0;
+      }
+
+      label {
+        font-size: var(--font-ui-small);
+      }
+
+      label.choice {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+      }
+
+      ul {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+
+      li {
+        padding: 0.6rem 0;
+        border-top: 1px solid var(--border-color, #d5dbdb);
+        font-size: var(--font-ui-small);
+        overflow-wrap: anywhere;
+      }
+
+      li b {
+        display: block;
+        font-weight: 600;
+        color: var(--text-secondary);
+      }
+
+      del,
+      ins {
+        display: block;
+      }
+
+      del {
+        color: var(--text-secondary);
+      }
+
+      ins {
+        text-decoration: none;
+        font-weight: 600;
+      }
+
+      .error {
+        color: var(--color-danger);
+      }
+    `,
+  ]
+
+  constructor() {
+    super()
+    this._editing = null
+    this._open = null
+    this._isReviewing = false
+    this._isSaving = false
+    this._label = ''
+    this._byDefault = false
+    this._useHere = true
+    this._problem = ''
+  }
+
+  /** Open a variant of a song, to be changed */
+  async edit(song: SongRecord, db: ChordlessDB, from: EditFrom = {}): Promise<void> {
+    const session = await this.#sessionOf(song, db)
+    if (!session) return this.#text.value?.edit(song, db)
+    this._editing = { song, db, session, ...from, resumed: session.count > 0 }
+    this._open = null
+    this._isReviewing = false
+    this._label = session.inPlace ? session.label : t('chart-edit-name-default')
+    this._byDefault = session.inPlace && session.isDefault
+    this._useHere = true
+    this._problem = ''
+    await this.updateComplete
+    this.#modal.value?.show()
+  }
+
+  /** The song on its lead sheet: null where it was not made from one, or its chords cannot be found there */
+  async #sessionOf(song: SongRecord, db: ChordlessDB): Promise<ChordSession | null> {
+    try {
+      const { ChordSession } = await import('../js/chord-session.ts')
+      return await ChordSession.open(db, song.uuid)
+    } catch (error) {
+      // (its text can be edited still)
+      console.error('[SongEditor] Could not find the song on its lead sheet:', error)
+      reportError(error, { 'chordless.error.where': 'song-editor.open' })
+      return null
+    }
+  }
+
+  /** Its text instead, which can have any words */
+  async #editText({ song, db }: Editing): Promise<void> {
+    this._editing = null
+    await this.#text.value?.edit(song, db)
+  }
+
+  /** The key it is shown in */
+  #keyOf({ key, session }: Editing): string {
+    return key || session.key
+  }
+
+  /** A chord of the sheet in that key */
+  #chordIn(editing: Editing, chord: string): string {
+    const key = this.#keyOf(editing)
+    const semitones = getKeyOffset(editing.session.key, key)
+    return semitones ? transposeChordBySemitones(chord, semitones, key).chord : chord
+  }
+
+  #shownIn(editing: Editing, line: LineChords): LineChords {
+    const units = line.units.map(unit =>
+      unit.map(piece => ({ ...piece, chord: piece.chord && this.#chordIn(editing, piece.chord) }))
+    )
+    return { ...line, units }
+  }
+
+  /** Take what was typed for the line that is open, and close it; whether it could be */
+  #closeLine(): boolean {
+    const { session } = this._editing as Editing
+    const changes = this.#line.value ? this.#line.value.take() : { chords: [], words: [] }
+    if (!changes) return false
+    const key = this.#keyOf(this._editing as Editing)
+    const frame = { key, capo: 0, nashville: false, nashvilleMinor: DEFAULT_NASHVILLE_MINOR }
+    for (const { at, to } of changes.chords)
+      session.set(at, to && asWritten(to, frame, getKeyOffset(key, session.key)))
+    for (const change of changes.words) session.setWords(change)
+    this._open = null
+    return true
+  }
+
+  async #openLine(place: Place): Promise<void> {
+    if (!this.#closeLine()) return
+    this._open = place
+    await this.updateComplete
+    await this.#line.value?.edit()
+  }
+
+  /** Close the line, and be on it again */
+  async #leaveLine(): Promise<void> {
+    const { section, line } = this._open as Place
+    this._open = null
+    await this.updateComplete
+    this.renderRoot
+      .querySelector<HTMLElement>(`.line[data-section="${section}"][data-line="${line}"]`)
+      ?.focus()
+  }
+
+  #done(): void {
+    const open = this._open
+    if (!this.#closeLine()) return
+    this._open = open
+    void this.#leaveLine()
+  }
+
+  #undo({ session }: Editing): void {
+    this._open = null
+    session.undo()
+    this.requestUpdate()
+  }
+
+  #startAgain(editing: Editing): void {
+    editing.session.clear()
+    this._open = null
+    this._editing = { ...editing, resumed: false }
+  }
+
+  #review(): void {
+    // (a line that was opened and left as it was is no change)
+    if (this.#closeLine()) this._isReviewing = (this._editing as Editing).session.count > 0
+  }
+
+  /** Closed, however it was: changes that are not saved are not lost by a stray Escape */
+  #closed(event: ModalCloseEvent): void {
+    // (it can be in another dialog, which is not the one that closed)
+    event.stopPropagation()
+    const isChanged = this._editing?.session.count
+    this._editing = null
+    if (isChanged) toast(t('toast-chart-not-saved'))
+  }
+
+  async #save(event: Event, editing: Editing): Promise<void> {
+    event.preventDefault()
+    if (this._isSaving) return
+    const { session, db, inSetlist } = editing
+    this._isSaving = true
+    this._problem = ''
+    try {
+      const { getSignedInUser } = await import('../js/people.ts')
+      const label = this._label.trim() || t('chart-edit-name-default')
+      const byDefault = this._byDefault
+      const by = (await getSignedInUser())?.name
+      const saved = await session.save({ label, byDefault, by })
+      session.clear()
+      this.#modal.value?.close()
+      tellEdited(this, saved, {
+        from: inSetlist && !this._useHere ? null : session.uuid,
+        label,
+        defaultIn: byDefault ? db : null,
+      })
+    } catch (error) {
+      console.error('[SongEditor] Could not save the song:', error)
+      this._problem = t('chart-edit-failed', { reason: errorMessage(error) })
+    } finally {
+      this._isSaving = false
+    }
+  }
+
+  #lineButton(editing: Editing, line: LineChords, place: Place, isChanged: boolean) {
+    const { units } = this.#shownIn(editing, line)
+    const hasChords = units.some(unit => unit.some(({ chord }) => chord))
+    const hasLyrics = units.some(unit => unit.some(({ lyrics }) => lyrics.trim()))
+    return html`<button
+      type="button"
+      class="line ${isChanged ? 'changed' : ''}"
+      data-section=${place.section}
+      data-line=${place.line}
+      @click=${() => this.#openLine(place)}
+    >${units.map(
+      unit =>
+        html`<span class="unit">${unit.map(
+          ({ chord, lyrics }) =>
+            html`<span class="piece">${hasChords ? html`<span class="chord">${chord}</span>` : nothing}${hasLyrics ? html`<span class="lyrics">${lyrics}</span>` : nothing}</span>`
+        )}</span>`
+    )}</button>`
+  }
+
+  #openedLine(editing: Editing, line: LineChords) {
+    return html`<div class="open">
+      <line-chords
+        ${ref(this.#line)}
+        .line=${this.#shownIn(editing, line)}
+        .sungIn=${(at: Parameters<ChordSession['sungIn']>[0]) => editing.session.sungIn(at)}
+        @keydown=${(event: KeyboardEvent) => {
+          // (Enter in a box, not on a chord: the words are one line)
+          if (event.key !== 'Enter' || event.composedPath()[0] instanceof HTMLButtonElement) return
+          event.preventDefault()
+          this.#done()
+        }}
+      ></line-chords>
+      <div class="buttons">
+        <button class="btn leave" type="button" @click=${() => this.#leaveLine()}>${t('action-cancel')}</button>
+        <button class="btn primary done" type="button" @click=${() => this.#done()}>${t('action-done')}</button>
+      </div>
+    </div>`
+  }
+
+  #song(editing: Editing) {
+    const { session, resumed } = editing
+    // (a space can be on either side of a chord)
+    const bare = (text: string) => text.replace(/\s/g, '')
+    const changed = new Set(session.lines.map(({ section, to }) => `${section} ${bare(to)}`))
+    const { sections } = session.shown
+    return html`
+      <p>${t('song-editor-hint', { key: this.#keyOf(editing) })}</p>
+      ${
+        resumed && session.count
+          ? html`<p class="resumed">
+              ${t('chart-edit-resumed')}
+              <button class="btn again" type="button" @click=${() => this.#startAgain(editing)}>${t('chart-edit-start-again')}</button>
+            </p>`
+          : nothing
+      }
+      ${sections.map(
+        ({ label, lines }, section) => html`<h3>${label}</h3>
+          ${lines.map((line, i) =>
+            this._open?.section === section && this._open.line === i
+              ? this.#openedLine(editing, line)
+              : this.#lineButton(
+                  editing,
+                  line,
+                  { section, line: i },
+                  changed.has(`${label} ${bare(textOf(line))}`)
+                )
+          )}`
+      )}
+      <p class="more">
+        ${t('song-editor-more')}
+        <button class="btn as-text" type="button" @click=${() => this.#editText(editing)}>${t('song-editor-as-text')}</button>
+      </p>
+    `
+  }
+
+  #changed(editing: Editing, { section, from, to }: ChangedLine) {
+    const inKey = (text: string) =>
+      text.replace(/\[([^\]]*)\]/g, (_, chord: string) => `[${this.#chordIn(editing, chord)}]`)
+    return html`<li><b>${section}</b><del>${inKey(from)}</del>${to ? html`<ins>${inKey(to)}</ins>` : nothing}</li>`
+  }
+
+  #form(editing: Editing) {
+    const { session, inSetlist } = editing
+    const { inPlace, isDefault } = session
+    const check = (is: boolean, change: (is: boolean) => void, text: string, name: string) =>
+      html`<label class="choice ${name}">
+        <input type="checkbox" .checked=${is} @change=${(event: Event) => change((event.target as HTMLInputElement).checked)} />
+        ${text}
+      </label>`
+    return html`<form id="save" @submit=${(event: Event) => this.#save(event, editing)}>
+      <p>${t(inPlace ? 'chart-edit-saves-here' : 'chart-edit-saves-new')} ${t('song-editor-everywhere')}</p>
+      <label class="name">
+        ${t('versions-variant-name')}
+        <input class="field" type="text" .value=${this._label} @input=${(event: Event) => {
+          this._label = (event.target as HTMLInputElement).value
+        }} />
+      </label>
+      ${
+        inSetlist && !inPlace
+          ? check(this._useHere, is => (this._useHere = is), t('song-editor-use-here'), 'use-here')
+          : nothing
+      }
+      ${
+        inPlace && isDefault
+          ? nothing
+          : check(this._byDefault, is => (this._byDefault = is), t('chart-edit-default'), 'default')
+      }
+      ${this._problem ? html`<p class="error" role="alert">${this._problem}</p>` : nothing}
+      <ul aria-label=${t('song-editor-changes')}>${session.lines.map(line => this.#changed(editing, line))}</ul>
+    </form>`
+  }
+
+  #foot(editing: Editing) {
+    const { session } = editing
+    if (this._isReviewing)
+      return html`
+        <button class="btn back" type="button" @click=${() => {
+          this._isReviewing = false
+        }}>${t('action-back')}</button>
+        <button class="btn primary save" type="submit" form="save" ?disabled=${this._isSaving}>
+          ${t(session.inPlace ? 'action-save' : 'chart-edit-save-new')}
+        </button>`
+    const { count } = session
+    return html`
+      <span class="count" role="status">${count ? t('song-editor-count', { count }) : ''}</span>
+      <button class="btn undo" type="button" ?disabled=${!count} @click=${() => this.#undo(editing)}>${t('action-undo')}</button>
+      <button class="btn primary next" type="button" ?disabled=${!count && !this._open} @click=${() => this.#review()}>${t('action-next')}</button>`
+  }
+
+  override render() {
+    const editing = this._editing
+    return html`
+      <chart-editor ${ref(this.#text)}></chart-editor>
+      ${
+        editing
+          ? html`<app-modal
+              ${ref(this.#modal)}
+              size="fullscreen"
+              heading=${t('chart-edit-heading', { title: editing.song.title })}
+              @app-modal:close=${(event: ModalCloseEvent) => this.#closed(event)}
+            >
+              ${this._isReviewing ? this.#form(editing) : this.#song(editing)}
+              <div class="foot" slot="actions">${this.#foot(editing)}</div>
+            </app-modal>`
+          : nothing
+      }
+    `
+  }
+}
+
+/** A line as the chart writes it (`ChangedLine`) */
+const textOf = ({ units }: LineChords): string =>
+  units
+    .flat()
+    .map(({ chord, lyrics }) => (chord ? `[${chord}]${lyrics}` : lyrics))
+    .join('')
+
+customElements.define('song-editor', SongEditor)
+
+declare global {
+  interface HTMLElementTagNameMap {
+    'song-editor': SongEditor
+  }
+}

@@ -21,8 +21,8 @@ import '../../components/app-header.ts'
 import type { AddToSetlistDialog } from '../../components/add-to-setlist-dialog.ts'
 import '../../components/add-to-setlist-dialog.ts'
 import '../../components/song-sync-progress.ts'
-import type { ChordEditor } from '../../components/chord-editor.ts'
-import '../../components/chord-editor.ts'
+import type { SongEditor } from '../../components/song-editor.ts'
+import '../../components/song-editor.ts'
 import type { KeyChangeEvent, KeySelector } from '../../components/key-selector.ts'
 import '../../components/key-selector.ts'
 import '../../components/song-clash-banner.ts'
@@ -45,17 +45,15 @@ import type {
 import '../../components/song-info-dialog.ts'
 import type { SongSelectEvent } from '../../components/song-list.ts'
 import '../../components/song-list.ts'
-import type { AnnotationRequestEvent, SectionActionEvent } from '../../components/song-section.ts'
+import type { SectionActionEvent } from '../../components/song-section.ts'
 import type { SongDisplayChangeEvent } from '../../components/song-settings-popover.ts'
 import type { StructureJumpEvent } from '../../components/structure-viewer.ts'
 import '../../components/status-message.ts'
 import { findSong, withSpace } from '../all-spaces.ts'
 import type { ChartEditedEvent } from '../chart-edited.ts'
-import type { ChordSession } from '../chord-session.ts'
 import type { ParsedChart, SectionState, SongWithContent } from '../data-types.ts'
 import { watchData } from '../data-watcher.ts'
 import { type ChordlessDB, openSpace } from '../db.ts'
-import { hideEditHint, showEditHint } from '../edit-hint.ts'
 import { goToSection } from '../go-to-section.ts'
 import {
   filterByPlace,
@@ -67,7 +65,6 @@ import {
 } from '../library-spaces.ts'
 import { goTo } from '../navigation.ts'
 import { withSongsFromElsewhere, withSpaceName } from '../other-songs.ts'
-import { ChordProParser } from '../parser.ts'
 import {
   getDevicePitchUp,
   getNashvilleMinor,
@@ -87,10 +84,10 @@ import { startsAs } from '../setlist/section-defaults.ts'
 import { findSongs, lacksLeadSheet, onlyVersion } from '../song-choice.ts'
 import { showSongAs, songShownAs } from '../song-shown.ts'
 import { getLibrarySongs } from '../song-utils.ts'
-import { listSpaces } from '../space.ts'
+import { getSpaceById, listSpaces } from '../space.ts'
 import { importRoot } from '../stage-pdf.ts'
 import { libraryStructure, type ViewerEntry, viewerEntries } from '../structure-viewer.ts'
-import { mayDeleteSong } from '../team-roles.ts'
+import { mayDeleteSong, mayEditCharts } from '../team-roles.ts'
 import { reportError } from '../telemetry/telemetry.ts'
 import { toast } from '../toast.ts'
 import { getAvailableKeys, transposeKeyName, transposeSong } from '../transpose.ts'
@@ -123,7 +120,7 @@ export class LibraryView extends PageView {
     _parsed: { state: true },
     _states: { state: true },
     _score: { state: true },
-    _chords: { state: true },
+    _mayEdit: { state: true },
     _asSheet: { state: true },
     _clash: { state: true },
   }
@@ -146,8 +143,8 @@ export class LibraryView extends PageView {
   declare _states: (SectionState | undefined)[]
   /** The open song's lead sheet and the key it is written in, null where it has none (or it is looked for) */
   declare _score: { melody: Score; key: string } | null
-  /** Changing the open song's chords, once edit mode has found them on its lead sheet */
-  declare _chords: ChordSession | null
+  /** The open song's words and chords are the person's to change */
+  declare _mayEdit: boolean
   /** The open song is shown as its lead sheet and not its chart, if it has one: `?melody` in the URL */
   declare _asSheet: boolean
   /** The open song is changed in two places and waits for a choice: its uuid, for the banner over it (docs/SONG_CLASH.md) */
@@ -157,7 +154,7 @@ export class LibraryView extends PageView {
   #songView = createRef<HTMLElement>()
   #content = createRef<HTMLElement>()
   #infoDialog = createRef<SongInfoDialog>()
-  #chordEditor = createRef<ChordEditor>()
+  #songEditor = createRef<SongEditor>()
   #versionDialog = createRef<SongVersionDialog>()
   #addDialog = createRef<AddToSetlistDialog>()
   #keySelector = createRef<KeySelector>()
@@ -181,7 +178,7 @@ export class LibraryView extends PageView {
     this._parsed = null
     this._states = []
     this._score = null
-    this._chords = null
+    this._mayEdit = false
     this._asSheet = false
     this._clash = null
     // Songs, their charts and lead sheets, or the setlists using them were written (by the page, a sync, another
@@ -512,7 +509,6 @@ export class LibraryView extends PageView {
     const { parsed } = song
     this.#stored = parsed
     this._parsed = parsed
-    this._chords = null
     this._states = []
     this._score = null
     this._asSheet = Boolean(this.#route.melody)
@@ -531,7 +527,7 @@ export class LibraryView extends PageView {
     this.#content.value?.scrollTo({ top: 0, behavior: 'instant' })
     this.#scrollTo(this.#songView.value)
     await this.#findScore(song)
-    await this.#prepareChords()
+    await this.#findMayEdit(song)
   }
 
   #closeSong(): void {
@@ -540,7 +536,6 @@ export class LibraryView extends PageView {
     this._songOpen = false
     this._heading = t('menu-library')
     this.#setEditMode(false)
-    this._chords = null
     this.#song = null
     this._clash = null
   }
@@ -557,32 +552,25 @@ export class LibraryView extends PageView {
   #setEditMode(on: boolean): void {
     setBodyEditMode(on)
     this._editing = on
-    if (!on) hideEditHint()
   }
 
   #toggleEditMode(): void {
     this.#setEditMode(!this.#editMode)
-    void this.#prepareChords()
   }
 
-  // ==================== Its chords ====================
+  // ==================== Its words and chords ====================
 
-  /** In edit mode, find the open song's chords on its lead sheet, once, so that they can be pressed (docs/CHART_EDITOR.md) */
-  async #prepareChords(): Promise<void> {
-    const song = this.#song
-    if (!song || !this.#editMode || this._chords) return
-    const session = await this.#chordEditor.value?.start(song.uuid, await this.#dbFor(song))
-    if (!session || this.#song !== song || this._chords) return
-    this._chords = session
-    // (what was changed before, and not saved, is there again)
-    this.#chordsChanged()
-    showEditHint('chords')
+  async #findMayEdit(song: SongWithContent): Promise<void> {
+    const mayEdit = mayEditCharts(await getSpaceById((await this.#dbFor(song)).spaceId))
+    if (this.#song === song) this._mayEdit = mayEdit
   }
 
-  /** The open song's chords were changed: it is drawn with them, in the key it is in here */
-  #chordsChanged(): void {
-    this.#showInKey(this._parsed?.metadata.key)
-    this.requestUpdate()
+  /** Change the open song itself (docs/CHART_EDITOR.md, "The song editor"), in the key it is being tried in */
+  async #edit(): Promise<void> {
+    const song = this.#song as SongWithContent
+    const db = await this.#dbFor(song)
+    const stored = await db.getSong(song.uuid)
+    if (stored) await this.#songEditor.value?.edit(stored, db, { key: this._parsed?.metadata.key })
   }
 
   // ==================== Key ====================
@@ -611,8 +599,6 @@ export class LibraryView extends PageView {
     // Transpose a copy from the song's own key: transposeSong changes the chart
     // in place, and the stored one (shared with the parse cache) must stay as is
     const parsed = structuredClone(this.#stored as ParsedChart)
-    if (this._chords?.count)
-      parsed.sections = new ChordProParser().parse(this._chords.shown.text).sections
     const originalKey = parsed.metadata.key
     if (originalKey && targetKey && targetKey !== originalKey) {
       transposeSong(parsed, originalKey, targetKey, getNashvilleMinor())
@@ -764,10 +750,6 @@ export class LibraryView extends PageView {
     const parsed = this._parsed
     const states = parsed ? this.#statesOf(parsed) : []
     const asSheet = this._asSheet && Boolean(this._score)
-    const score =
-      this._score && this._chords?.count
-        ? { ...this._score, melody: this._chords.shown.score }
-        : this._score
     return html`
       <app-header
         id="library-app-header"
@@ -811,9 +793,11 @@ export class LibraryView extends PageView {
           ?hidden=${!this._songOpen}
           .editMode=${this._editing}
           .annotatable=${false}
+          .editable=${this._mayEdit}
           .display=${asSheet ? 'sheet' : songShownAs(parsed?.sections ?? [], states)}
           .sheetUnavailable=${!this._score}
           @song-settings:display-change=${(event: SongDisplayChangeEvent) => this.#showAs(event)}
+          @song-bar:edit=${() => this.#edit()}
         ></song-bar>
       </app-header>
 
@@ -882,8 +866,6 @@ export class LibraryView extends PageView {
               class="library-song-content"
               ${ref(this.#content)}
               @song-section:action=${(event: SectionActionEvent) => this.#act(event)}
-              @song-section:annotation-request=${(event: AnnotationRequestEvent) =>
-                this.#chordEditor.value?.ask(event, parsed?.metadata.key ?? '')}
               @structure-viewer:jump=${(event: StructureJumpEvent) =>
                 goToSection(event.currentTarget as HTMLElement, event.sectionIndex)}
             >
@@ -896,8 +878,7 @@ export class LibraryView extends PageView {
                         .states=${states}
                         .editMode=${this._editing}
                         .entries=${this.#entries(parsed)}
-                        .chords=${this._editing ? (this._chords?.shown ?? null) : null}
-                        .score=${score}
+                        .score=${this._score}
                         .sheetKey=${transposeKeyName(parsed.metadata.key || this._score?.key || '', getDevicePitchUp())}
                         .asSheet=${this._asSheet}
                       ></song-content>`
@@ -918,12 +899,10 @@ export class LibraryView extends PageView {
         @chart-editor:edited=${(event: ChartEditedEvent) => this.#chartEdited(event.uuid)}
         @song-info-dialog:range-changed=${(event: SongRangeChangedEvent) => this.#rangeChanged(event)}
       ></song-info-dialog>
-      <chord-editor
-        ${ref(this.#chordEditor)}
-        .session=${this._chords}
-        @chord-editor:changed=${() => this.#chordsChanged()}
+      <song-editor
+        ${ref(this.#songEditor)}
         @chart-editor:edited=${(event: ChartEditedEvent) => this.#chartEdited(event.uuid)}
-      ></chord-editor>
+      ></song-editor>
       <song-version-dialog ${ref(this.#versionDialog)}></song-version-dialog>
       <add-to-setlist-dialog ${ref(this.#addDialog)}></add-to-setlist-dialog>
     `

@@ -29,7 +29,8 @@ export function tellEdited(
     label,
     defaultIn,
   }: {
-    from: string
+    /** The variant it was made from; null where what plays that is to go on doing so */
+    from: string | null
     label: string
     /** The library, where the edit was made the song's default: setlists go on playing what they name */
     defaultIn: ChordlessDB | null

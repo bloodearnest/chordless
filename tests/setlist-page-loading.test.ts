@@ -94,7 +94,7 @@ describe('the setlist page: drawing its setlist', () => {
     expect(rig.page.currentSongIndex).to.equal(1)
   })
 
-  it('hears once of chords that were saved, however often it was drawn', async () => {
+  it('hears once of a song that was edited, however often it was drawn', async () => {
     const { id } = await rig.open(2)
     for (const _ of [1, 2]) {
       await rig.page.renderSetlist(id)
@@ -104,7 +104,7 @@ describe('the setlist page: drawing its setlist', () => {
     rig.page.chartEdited = () => {
       heard++
     }
-    must(rig.$('chord-editor')).dispatchEvent(new Event('chart-editor:edited'))
+    must(rig.$('song-editor')).dispatchEvent(new Event('chart-editor:edited'))
     expect(heard).to.equal(1)
   })
 })

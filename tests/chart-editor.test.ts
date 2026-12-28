@@ -50,7 +50,8 @@ describe('chart-editor', () => {
   const inList = (selector: string) => [
     ...must(list.shadowRoot).querySelectorAll<HTMLElement>(selector),
   ]
-  const editor = () => must(inList('chart-editor')[0]) as ChartEditor
+  const editor = () =>
+    must(inList('song-editor')[0]?.shadowRoot?.querySelector<ChartEditor>('chart-editor'))
   const $ = <T extends HTMLElement>(selector: string) =>
     must(editor().shadowRoot).querySelector<T>(selector)
   const text = () => (editor().shadowRoot?.textContent ?? '').replace(/\s+/g, ' ')

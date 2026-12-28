@@ -17,7 +17,7 @@ import { keepForm } from '../src/js/save-waiting.ts'
 import { writeMusicXml } from '../src/js/score-musicxml.ts'
 import { scoreRecord } from '../src/js/score-record.ts'
 import { sheetChart } from '../src/js/sheet-chart.ts'
-import { wordsOfLine } from '../src/js/sheet-words.ts'
+import { changeLine, type WordChange, wordsOfLine } from '../src/js/sheet-words.ts'
 import { formOf, songStructures, summaryOf, withEdited } from '../src/js/song-structures.ts'
 import { createSong } from '../src/js/song-utils.ts'
 import { kindOf } from '../src/js/variant-name.ts'
@@ -346,8 +346,9 @@ describe('an edited chart', () => {
           /\[.*?\]/g,
           ''
         )
-        const [word] = wordsOfLine(line, places)
-        const words = [{ word: must(word).at, shown: must(word).parts, to: [to] }]
+        const own = wordsOfLine(line, places)
+        const typed = [to, ...own.slice(1).map(({ parts }) => parts.join('-'))].join(' ')
+        const words = (changeLine(typed, own) as WordChange[]).flatMap(({ syllables }) => syllables)
         return (await saveOnSheet(db, uuid, { chords: [], words }, NEW)).song.uuid
       }
       const saved = await put(from.uuid, 'Blue')

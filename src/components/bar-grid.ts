@@ -18,10 +18,9 @@ import {
   type PlacedBar,
   type PlacedChord,
 } from '../js/section-bars.ts'
-import { type ChordPlace, chordId, type ShownChords } from '../js/sheet-chords.ts'
 import { DEFAULT_NASHVILLE_MINOR, type NashvilleMinor } from '../js/transpose.ts'
 import { annotationStyles, renderAnnotations } from './chart-annotation.ts'
-import { placedChordStyles } from './chord-display.ts'
+import './chord-display.ts'
 
 /** Where a bar is in its line of bars */
 interface Place {
@@ -54,10 +53,6 @@ function closing(bar: PlacedBar): BarLine {
  * the lead sheet's. How many bars go on a line is the page's, so the barlines of one section are over those of the
  * next (`bar-columns.ts`).
  */
-/** The chords the sheet has in a bar, in order (the last one going on is none of them): as `ShownChords.inBar` counts them */
-export const chordsOfBar = ({ chords }: Pick<PlacedBar, 'chords'>): PlacedChord[] =>
-  chords.filter(({ sheet }) => sheet !== undefined).sort((a, b) => a.beat - b.beat)
-
 export class BarGrid extends LitElement implements Columned {
   static override properties = {
     bars: { attribute: false },
@@ -72,7 +67,6 @@ export class BarGrid extends LitElement implements Columned {
     /** The time signature of the song ("4/4"): a bar shows its own where it is not that of the bar before */
     meter: { type: String },
     /** Which chord of the lead sheet the nth of a bar is, where those can be pressed to change them */
-    placeOf: { attribute: false },
     /** The annotations over its bars, by the bar's place among them, and whether a bar can be tapped for one */
     notes: { attribute: false },
     annotatable: { type: Boolean },
@@ -93,7 +87,6 @@ export class BarGrid extends LitElement implements Columned {
   declare capo: number
   declare capoKey: string
   declare meter: string
-  declare placeOf: ShownChords['inBar'] | null
   declare notes: Map<number, ShownAnnotation[]>
   declare annotatable: boolean
   declare columns: number
@@ -109,7 +102,6 @@ export class BarGrid extends LitElement implements Columned {
 
   static override styles = [
     annotationStyles,
-    placedChordStyles,
     css`
     :host {
       display: block;
@@ -390,7 +382,6 @@ export class BarGrid extends LitElement implements Columned {
     this.capo = 0
     this.capoKey = ''
     this.meter = ''
-    this.placeOf = null
     this.notes = new Map()
     this.annotatable = false
     this.columns = 4
@@ -584,7 +575,7 @@ export class BarGrid extends LitElement implements Columned {
     </div>`
   }
 
-  private renderChord(text: string, place: ChordPlace | undefined) {
+  private renderChord(text: string) {
     const chord = html`<chord-display
         .chord=${text}
         .displayKey=${this.displayKey}
@@ -595,8 +586,7 @@ export class BarGrid extends LitElement implements Columned {
         .capo=${this.capo}
         .capoKey=${this.capoKey}
       ></chord-display>`
-    if (!place) return chord
-    return html`<span class=${classMap({ placed: true, changed: place.changed })} data-chord=${chordId(place.at)}>${chord}</span>`
+    return chord
   }
 
   private renderBar(
@@ -609,15 +599,13 @@ export class BarGrid extends LitElement implements Columned {
     const units = Math.max(1, Math.round(bar.beats * PER_BEAT))
     const chords = [...bar.chords].sort((a, b) => a.beat - b.beat)
     const slashes = carriedBeats(chords, first, bar.beats)
-    const own = chordsOfBar(bar)
     const chordCell = (chord: PlacedChord, from: number, to: number) => {
-      const nth = own.indexOf(chord)
       return html`<span
       class=${classMap({ chord: true, [chord.how]: true, rest: NO_CHORD.test(chord.text) })}
       data-span=${to - from}
       style="grid-column: ${from + 1} / ${to + 1}; grid-row: 1"
       title=${this.hover(chord)}
-      >${this.renderChord(chord.text, nth < 0 ? undefined : this.placeOf?.(bar.measure, nth))}</span>`
+      >${this.renderChord(chord.text)}</span>`
     }
     let body: unknown[]
     if (chords.length) {

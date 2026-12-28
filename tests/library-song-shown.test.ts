@@ -128,10 +128,13 @@ describe('how the library shows a song', function () {
         new CustomEvent('app-header:edit-mode-toggle')
       )
       await until(() => getComputedStyle(bar()).display !== 'none', 'the bar')
-      const offered = [
-        ...(bar().shadowRoot?.querySelectorAll<HTMLElement>('[data-menu]') ?? []),
-      ].map(each => each.dataset.menu)
-      expect(offered).to.deep.equal(['show'])
+      const offered = () =>
+        [...(bar().shadowRoot?.querySelectorAll<HTMLElement>('[data-menu]') ?? [])].map(
+          each => each.dataset.menu
+        )
+      // (whose song it is to change is found once it is open)
+      await until(() => offered().includes('edit'), 'the edit button')
+      expect(offered()).to.deep.equal(['edit', 'show'])
 
       view.route = { name: 'songs' }
       await until(() => bar().hidden, 'no bar over the list')

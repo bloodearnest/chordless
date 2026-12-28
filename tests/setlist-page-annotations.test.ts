@@ -52,7 +52,7 @@ describe('the setlist page: annotations', () => {
   function ask(where: Where, { song = 0, sectionIndex = 0 } = {}, annotationId?: string) {
     const target = section(sectionIndex, song)
     target.dispatchEvent(
-      new AnnotationRequestEvent({ songIndex: song, sectionIndex }, where, target, { annotationId })
+      new AnnotationRequestEvent({ songIndex: song, sectionIndex }, where, target, annotationId)
     )
   }
 
@@ -368,6 +368,19 @@ describe('the setlist page: annotations', () => {
     }
   })
 
+  it('writes nothing for one that is left as it was', async () => {
+    const setlist = await rig.open(1)
+    await make(line, 'softly')
+    const kept = () => localStorage.getItem(`state-${setlist.id}`)
+    const before = kept()
+    ask(line, {}, firstAnnotationId())
+    await inEditor(root => press(root, 'Done'))
+    await waitUntil(() => !editorRoot().querySelector('dialog')?.open)
+    await rig.flush()
+    expect(before).to.contain('softly')
+    expect(kept()).to.equal(before)
+  })
+
   it('does nothing for a song or a section that is not there, nor for a drawing', async () => {
     const setlist = await rig.open(1)
     expect(rig.page.annotations.chartAnnotations(9)).to.equal(null)
@@ -379,7 +392,7 @@ describe('the setlist page: annotations', () => {
           { songIndex, sectionIndex },
           { place: 'line', line: 0 },
           target,
-          { annotationId }
+          annotationId
         )
       )
     }

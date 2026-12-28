@@ -31,6 +31,14 @@ export class SongBarVersionEvent extends Event {
   }
 }
 
+/** The edit button was pressed: the song's words and chords are to be changed */
+export class SongBarEditEvent extends Event {
+  static readonly type = 'song-bar:edit'
+  constructor() {
+    super(SongBarEditEvent.type, { bubbles: true, composed: true })
+  }
+}
+
 /** How the song is shown: its icon, and its name in the list */
 const SHOW: Record<SongDisplay, { icon: IconName; name: () => string }> = {
   lyrics: { icon: 'lyrics', name: () => t('settings-display-lyrics') },
@@ -70,6 +78,7 @@ type Picker = OptionPicker<string | number>
  *
  * @fires SongBarStructureEvent - The structure button was pressed
  * @fires SongBarVersionEvent - The version button was pressed
+ * @fires SongBarEditEvent - The edit button was pressed
  * @fires AnnotationRequestEvent - The annotation button was pressed (for the song: sectionIndex 0, place 'song')
  * @fires SongDisplayChangeEvent - Another way to show the song was chosen
  * @fires PadSetChoiceEvent - Other pads were chosen for the song (undefined: the usual)
@@ -83,6 +92,7 @@ export class SongBar extends LitElement {
     structure: { attribute: false },
     hasForm: { attribute: false },
     hasVersions: { attribute: false },
+    editable: { attribute: false },
     annotated: { attribute: false },
     annotatable: { attribute: false },
     leader: { attribute: false },
@@ -106,6 +116,8 @@ export class SongBar extends LitElement {
   declare hasForm: boolean
   /** The song has another version, and which one the setlist plays is the person's to set: the version button is offered */
   declare hasVersions: boolean
+  /** The person may change the song's words and chords: the edit button is offered */
+  declare editable: boolean
   /** The song has an annotation on the whole of it that the person can change: the button to add one is not offered */
   declare annotated: boolean
   /** The song takes annotations: one of a setlist does, and one looked at in the library has nowhere to keep them */
@@ -130,6 +142,7 @@ export class SongBar extends LitElement {
     this.annotated = false
     this.annotatable = true
     this.hasVersions = false
+    this.editable = false
     this.leader = false
     this.capo = false
     this.pitch = false
@@ -301,6 +314,17 @@ export class SongBar extends LitElement {
                   )}
               ></bar-button>`
           }
+          ${
+            this.editable
+              ? html`<bar-button
+                data-menu="edit"
+                icon="edit"
+                .label=${t('song-bar-edit-label')}
+                .words=${t('song-bar-edit')}
+                @click=${() => this.dispatchEvent(new SongBarEditEvent())}
+              ></bar-button>`
+              : nothing
+          }
         </div>
         <div class="group mine">${this._menus().map(menu => this._renderMenu(menu))}</div>
       </div>
@@ -321,5 +345,6 @@ declare global {
   interface GlobalEventHandlersEventMap {
     [SongBarStructureEvent.type]: SongBarStructureEvent
     [SongBarVersionEvent.type]: SongBarVersionEvent
+    [SongBarEditEvent.type]: SongBarEditEvent
   }
 }

@@ -1,26 +1,16 @@
 import { css, html, LitElement, nothing, type PropertyValues } from 'lit'
 import { classMap } from 'lit/directives/class-map.js'
-import type { LineChanges, LineChords, LinePiece } from '../js/line-chords.ts'
+import type { LineChanges, LineChords, LinePiece, TypedChord } from '../js/line-chords.ts'
 import { type ChordAt, chordId } from '../js/sheet-chords.ts'
-import { divide, type LineWord, type WordProblem, wordId } from '../js/sheet-words.ts'
+import { changeLine, type WordProblem, withHyphens } from '../js/sheet-words.ts'
 import { t } from '../js/text.ts'
-import { DEFAULT_NASHVILLE_MINOR } from '../js/transpose.ts'
 import { readTyped } from '../js/typed-chord.ts'
 import { nameList } from '../js/utils/name-list.ts'
 import { buttonStyles, fieldStyles } from './shared-styles.ts'
 
-/** What can be chosen in a line, and is typed in the box: a chord as it is shown, or a word */
-type Part = { shown: string; sungIn: string[] } & (
-  | { at: ChordAt; word?: undefined }
-  | { word: LineWord }
-)
-
-/** Why what is typed cannot be: it is no chord, or it cannot go on the word's notes */
-type Wrong = 'chord' | WordProblem
-
 /**
- * The chords of a line over its words, to change either (docs/CHART_EDITOR.md, "Press and hold"): one is chosen with a tap, and typed in the
- * box below, a chord as the person sees the chords. Several can be changed before `take` is asked for them.
+ * The words of a line, and its chords, to change either (docs/CHART_EDITOR.md, "The song editor"): the words are typed in one box, with a hyphen where
+ * one goes on to its next note; a chord is chosen with a tap, and typed as the person sees the chords. All of it is taken at once (`take`).
  *
  *   <line-chords .line=${line} .sungIn=${at => ['Verse 1', 'Verse 2']}></line-chords>
  *
@@ -30,20 +20,25 @@ export class LineChordsEditor extends LitElement {
   static override properties = {
     line: { attribute: false },
     sungIn: { attribute: false },
+    _words: { state: true },
+    _problem: { state: true },
     _chosen: { state: true },
     _typed: { state: true },
-    _wrong: { state: true },
+    _isWrong: { state: true },
   }
 
   declare line: LineChords
   /** The sections a chord is sung in, where that is more than once: it is printed once, and changes in them all */
   declare sungIn: (at: ChordAt) => string[]
-  /** What is in the box (`chordId`, `wordId`) */
+  declare _words: string
+  /** Why the words cannot go on their notes */
+  declare _problem: WordProblem | null
+  /** The chord in the box (`chordId`), or none */
   declare _chosen: string
-  /** What is typed for those that were touched: nothing, for a chord, is no chord */
+  /** What is typed for the chords that were touched: nothing is no chord */
   declare _typed: ReadonlyMap<string, string>
-  /** What is typed for the chosen one cannot be */
-  declare _wrong: Wrong | null
+  /** What is typed for the chosen one is no chord */
+  declare _isWrong: boolean
 
   static override styles = [
     buttonStyles,
@@ -51,6 +46,58 @@ export class LineChordsEditor extends LitElement {
     css`
       :host {
         display: block;
+      }
+
+      .words {
+        margin-bottom: 0.75rem;
+      }
+
+      label,
+      #chords {
+        display: block;
+        margin: 0 0 0.25rem;
+        font-size: var(--font-ui-small);
+        color: var(--text-secondary);
+      }
+
+      b {
+        font-weight: 600;
+        color: var(--text-color);
+      }
+
+      label {
+        font-weight: 600;
+        color: var(--text-color);
+      }
+
+      /* The box is as tall as its text: a copy of that, not seen, is what gives it its height */
+      .grows {
+        display: grid;
+      }
+
+      .grows::after {
+        content: attr(data-text) ' ';
+        visibility: hidden;
+        white-space: pre-wrap;
+      }
+
+      .grows::after,
+      .grows textarea {
+        grid-area: 1 / 1;
+        box-sizing: border-box;
+        min-width: 0;
+        width: 100%;
+        padding: 0.5rem 0.6rem;
+        border: 1px solid var(--border-color, #d5dbdb);
+        font: inherit;
+        font-size: max(16px, var(--font-ui));
+        line-height: 1.35;
+        overflow-wrap: anywhere;
+      }
+
+      .grows textarea {
+        resize: none;
+        overflow: hidden;
       }
 
       .line {
@@ -76,27 +123,6 @@ export class LineChordsEditor extends LitElement {
 
       .lyrics {
         white-space: pre;
-      }
-
-      .word {
-        margin: 0;
-        padding: 0.3rem 0;
-        font: inherit;
-        color: inherit;
-        background: none;
-        border: none;
-        border-bottom: 1px dashed color-mix(in srgb, currentColor 45%, transparent);
-        cursor: pointer;
-      }
-
-      .word.changed {
-        background: color-mix(in srgb, var(--color-warning, #f1c40f) 35%, transparent);
-      }
-
-      .word[aria-pressed='true'] {
-        border-radius: 4px;
-        background: var(--button-bg, #2477ad);
-        color: var(--button-text, white);
       }
 
       .chord {
@@ -129,8 +155,7 @@ export class LineChordsEditor extends LitElement {
         color: var(--button-text, white);
       }
 
-      button.chord:focus-visible,
-      .word:focus-visible {
+      button.chord:focus-visible {
         outline: 2px solid var(--focus-ring, #3498db);
         outline-offset: 2px;
       }
@@ -148,7 +173,7 @@ export class LineChordsEditor extends LitElement {
       }
 
       /* (16px at least: iOS zooms into a smaller one) */
-      .field {
+      .box .field {
         flex: 1 1 6rem;
         width: auto;
         min-width: 0;
@@ -177,170 +202,192 @@ export class LineChordsEditor extends LitElement {
     super()
     this.line = {
       units: [],
-      frame: { key: '', capo: 0, nashville: false, nashvilleMinor: DEFAULT_NASHVILLE_MINOR },
+      words: [],
     }
     this.sungIn = () => []
+    this._words = ''
+    this._problem = null
     this._chosen = ''
     this._typed = new Map()
-    this._wrong = null
+    this._isWrong = false
   }
 
-  /** Those that can be changed (one that is printed once can be in the line twice), the chords first */
-  get #parts(): Map<string, Part> {
-    const pieces = this.line.units.flat()
-    const chords = pieces.flatMap(({ at, chord }): [string, Part][] =>
-      at ? [[chordId(at), { at, shown: chord, sungIn: this.sungIn(at) }]] : []
+  /** The chords that can be changed, by which of the sheet's each is (one that is printed once can be in the line twice) */
+  get #chords(): Map<string, { at: ChordAt; shown: string }> {
+    return new Map(
+      this.line.units
+        .flat()
+        .flatMap(({ at, chord }) => (at ? [[chordId(at), { at, shown: chord }]] : []))
     )
-    const words = pieces.flatMap(({ word }): [string, Part][] =>
-      word ? [[wordId(word.at), { word, shown: word.parts.join(''), sungIn: word.sungIn }]] : []
-    )
-    return new Map([...chords, ...words])
   }
 
   override willUpdate(changed: PropertyValues<this>): void {
     if (!changed.has('line')) return
-    const ids = [...this.#parts.keys()]
-    const { held } = this.line
-    this._chosen = held && ids.includes(held) ? held : (ids[0] ?? '')
+    const { words } = this.line
+    // (none is chosen in a line with words, which are what is most often wrong)
+    this._chosen = words.length ? '' : ([...this.#chords.keys()][0] ?? '')
     this._typed = new Map()
-    this._wrong = null
+    this._isWrong = false
+    this._words = withHyphens(words)
+    this._problem = null
   }
 
-  /** Go to the box, to type over what is in it */
+  /** Go to what is to be changed: the chord that is chosen, to type over it, or else the words */
   async edit(): Promise<void> {
     await this.updateComplete
-    const field = this.renderRoot.querySelector('input') as HTMLInputElement
+    if (!this._chosen) return this.#box('textarea').focus()
+    const field = this.#box('input')
     field.focus()
     field.select()
   }
 
-  /** The chords and words that are to be others; null where one that was typed cannot be, which it goes to and says */
+  #box<K extends 'input' | 'textarea'>(name: K): HTMLElementTagNameMap[K] {
+    return this.renderRoot.querySelector(name) as HTMLElementTagNameMap[K]
+  }
+
+  /** What is to be changed; null where something that was typed cannot be, which it goes to and says */
   take(): LineChanges | null {
-    const taken: LineChanges = { chords: [], words: [] }
-    for (const [id, part] of this.#parts) {
-      const typed = this._typed.get(id)?.trim()
-      // (left as it was: it is not written again, which could name a chord's notes another way)
-      if (typed === undefined || typed === part.shown) continue
-      const wrong = part.word
-        ? this.#word(typed, part.word, taken)
-        : this.#chord(typed, part, taken)
-      if (!wrong) continue
-      this._chosen = id
-      this._wrong = wrong
-      void this.edit()
+    const words = changeLine(this._words, this.line.words)
+    if (!Array.isArray(words)) {
+      this._problem = words
+      this.#box('textarea').focus()
       return null
     }
-    return taken
-  }
-
-  #chord(typed: string, { at, shown }: Part & { at: ChordAt }, taken: LineChanges): Wrong | null {
-    const to = typed && readTyped(typed)
-    if (to === null) return 'chord'
-    if (to !== shown) taken.chords.push({ at, to: to || null })
-    return null
-  }
-
-  #word(typed: string, { at, parts }: LineWord, taken: LineChanges): Wrong | null {
-    const to = divide(typed, parts)
-    if (typeof to === 'string') return to
-    taken.words.push({ word: at, shown: parts, to })
-    return null
+    const chords: TypedChord[] = []
+    for (const [id, { at, shown }] of this.#chords) {
+      const typed = this._typed.get(id)?.trim()
+      // (left as it was: it is not written again, which could name its notes another way)
+      if (typed === undefined || typed === shown) continue
+      const to = typed && readTyped(typed)
+      if (to === null) {
+        this._chosen = id
+        this._isWrong = true
+        void this.edit()
+        return null
+      }
+      if (to !== shown) chords.push({ at, to: to || null })
+    }
+    return { chords, words }
   }
 
   #type(text: string): void {
     this._typed = new Map(this._typed).set(this._chosen, text)
-    this._wrong = null
+    this._isWrong = false
   }
 
   #choose(id: string): void {
     this._chosen = id
-    this._wrong = null
+    this._isWrong = false
     void this.edit()
   }
 
-  #typedFor(id: string): string | undefined {
-    return this._typed.get(id)?.trim()
+  #piece({ lyrics, chord, at }: LinePiece, hasChords: boolean, hasLyrics: boolean) {
+    const id = at && chordId(at)
+    const typed = id === undefined ? undefined : this._typed.get(id)?.trim()
+    return html`<span class="piece">${
+      id !== undefined
+        ? html`<button
+            type="button"
+            class=${classMap({ chord: true, changed: typed !== undefined && typed !== chord })}
+            aria-pressed=${id === this._chosen}
+            aria-label=${typed === '' ? t('chord-none') : nothing}
+            @click=${() => this.#choose(id)}
+          >${typed === '' ? '–' : (typed ?? chord)}</button>`
+        : hasChords
+          ? html`<span class="chord">${chord}</span>`
+          : nothing
+    }${hasLyrics ? html`<span class="lyrics">${lyrics}</span>` : nothing}</span>`
   }
 
-  #chordOf({ chord, at }: LinePiece) {
-    if (!at) return html`<span class="chord">${chord}</span>`
-    const id = chordId(at)
-    const typed = this.#typedFor(id)
-    return html`<button
-      type="button"
-      class=${classMap({ chord: true, changed: typed !== undefined && typed !== chord })}
-      aria-pressed=${id === this._chosen}
-      aria-label=${typed === '' ? t('chord-none') : nothing}
-      @click=${() => this.#choose(id)}
-    >${typed === '' ? '–' : (typed ?? chord)}</button>`
-  }
-
-  /** The words of a piece, which can be a part of one, with a chord on the next: a word that is typed is all in its first */
-  #lyricsOf({ lyrics, word }: LinePiece, isFirst: boolean) {
-    if (!word) return html`<span class="lyrics">${lyrics}</span>`
-    const id = wordId(word.at)
-    const typed = this.#typedFor(id)
-    const shown = word.parts.join('')
-    const isChanged = typed !== undefined && typed !== shown
-    // (hyphens say where a word divides, and are not shown in it)
-    const text = word.parts.length > 1 ? typed?.replaceAll('-', '') : typed
-    if (isChanged && !isFirst)
-      return html`<span class="lyrics">${/\s$/.test(lyrics) ? ' ' : ''}</span>`
-    const gap = /\s*$/.exec(lyrics)?.[0]
-    return html`<span class="lyrics"><button
-      type="button"
-      class=${classMap({ word: true, changed: isChanged })}
-      aria-pressed=${id === this._chosen}
-      tabindex=${isFirst ? nothing : '-1'}
-      @click=${() => this.#choose(id)}
-    >${isChanged ? text || '–' : lyrics.trim()}</button>${gap}</span>`
-  }
-
-  #why(wrong: Wrong, { word }: Part) {
-    const count = word?.parts.length ?? 0
+  #why({ kind, text, notes, pieces }: WordProblem) {
     const said = {
-      chord: () => t('chord-wrong'),
-      word: () => t('word-wrong'),
-      divide: () => t('word-divide', { count }),
-      notes: () => `${t('word-divide', { count })} ${t('word-notes')}`,
+      word: () => t('words-wrong-word', { text }),
+      divide: () => t('words-wrong-divide', { text, notes }),
+      extra: () => `${t('words-wrong-extra', { text })} ${t('words-other-length')}`,
+      missing: () => `${t('words-wrong-missing', { text, notes })} ${t('words-other-length')}`,
+      notes: () => `${t('words-wrong-notes', { text, notes, pieces })} ${t('words-other-length')}`,
     }
-    return html`<p class="error" role="alert">${said[wrong]()}</p>`
+    return html`<p class="error" role="alert">${said[kind]()}</p>`
   }
 
-  override render() {
-    const chosen = this.#parts.get(this._chosen)
-    if (!chosen) return nothing
-    const { shown, sungIn, word } = chosen
-    const pieces = this.line.units.flat()
-    const isFirst = (piece: LinePiece) => pieces.find(each => each.word === piece.word) === piece
-    return html`
-      <div class="line">
-        ${this.line.units.map(unit => {
-          const hasChords = unit.some(({ chord }) => chord)
-          return html`<span class="unit">${unit.map(
-            piece =>
-              html`<span class="piece">${hasChords ? this.#chordOf(piece) : nothing}${this.#lyricsOf(piece, isFirst(piece))}</span>`
-          )}</span>`
-        })}
-      </div>
-      <div class="box">
+  #sungIn(sections: string[], message: 'chord-sung-in' | 'words-sung-in') {
+    const names = [...new Set(sections)]
+    return names.length > 1
+      ? html`<p class="sung-in">${t(message, { sections: nameList(names) })}</p>`
+      : nothing
+  }
+
+  #wordsBox() {
+    const { words } = this.line
+    if (!words.length) return nothing
+    // (as many rows as it takes: `field-sizing` is not in every browser)
+    return html`<div class="words">
+      <label for="words">${t('words-label')}</label>
+      <div class="grows" data-text=${this._words}><textarea
+        id="words"
+        class="field"
+        rows="1"
+        aria-describedby="words-hint"
+        aria-invalid=${this._problem !== null}
+        autocomplete="off"
+        autocapitalize="off"
+        enterkeyhint="done"
+        .value=${this._words}
+        @input=${(event: Event) => {
+          this._words = (event.target as HTMLTextAreaElement).value
+          this._problem = null
+        }}
+      ></textarea></div>
+      ${this._problem ? this.#why(this._problem) : nothing}
+      <p id="words-hint" ?hidden=${this._problem !== null}>${t('words-hint')}</p>
+      ${this.#sungIn(
+        words.filter(({ sungIn }) => sungIn.length > 1).flatMap(({ sungIn }) => sungIn),
+        'words-sung-in'
+      )}
+    </div>`
+  }
+
+  #chordBox({ at, shown }: { at: ChordAt; shown: string }) {
+    return html`<div class="box">
         <input
           class="field"
           type="text"
-          aria-label=${t(word ? 'word-label' : 'chord-label')}
-          aria-invalid=${this._wrong !== null}
+          aria-label=${t('chord-label')}
+          aria-invalid=${this._isWrong}
           autocapitalize="off"
           autocomplete="off"
           autocorrect="off"
-          spellcheck=${word ? 'true' : 'false'}
+          spellcheck="false"
           enterkeyhint="done"
           .value=${this._typed.get(this._chosen) ?? shown}
           @input=${(event: Event) => this.#type((event.target as HTMLInputElement).value)}
         />
-        ${word ? nothing : html`<button class="btn none" type="button" @click=${() => this.#type('')}>${t('chord-none')}</button>`}
+        <button class="btn none" type="button" @click=${() => this.#type('')}>${t('chord-none')}</button>
       </div>
-      ${this._wrong ? this.#why(this._wrong, chosen) : nothing}
-      ${sungIn.length > 1 ? html`<p class="sung-in">${t(word ? 'word-sung-in' : 'chord-sung-in', { sections: nameList([...new Set(sungIn)]) })}</p>` : nothing}
+      ${this._isWrong ? html`<p class="error" role="alert">${t('chord-wrong')}</p>` : nothing}
+      ${this.#sungIn(this.sungIn(at), 'chord-sung-in')}`
+  }
+
+  override render() {
+    const chords = this.#chords
+    const chosen = chords.get(this._chosen)
+    const hasLyrics = this.line.units.flat().some(({ lyrics }) => lyrics.trim())
+    return html`
+      ${this.#wordsBox()}
+      ${
+        chords.size
+          ? html`<div class="chords" role="group" aria-labelledby="chords">
+              <p id="chords"><b>${t('chords-label')}</b> ${t('chords-hint')}</p>
+              <div class="line">
+                ${this.line.units.map(unit => {
+                  const hasChords = unit.some(({ chord }) => chord)
+                  return html`<span class="unit">${unit.map(piece => this.#piece(piece, hasChords, hasLyrics))}</span>`
+                })}
+              </div>
+              ${chosen ? this.#chordBox(chosen) : nothing}
+            </div>`
+          : nothing
+      }
     `
   }
 }

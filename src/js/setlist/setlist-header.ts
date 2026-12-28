@@ -15,7 +15,7 @@ import type { SetlistOverview } from '../../components/setlist-overview.ts'
 import type { SetlistShare } from '../../components/setlist-share.ts'
 import type { SongBar } from '../../components/song-bar.ts'
 import type { SongSettingsPopover } from '../../components/song-settings-popover.ts'
-import type { Setlist } from '../data-types.ts'
+import type { Setlist, Space } from '../data-types.ts'
 import { type ChordlessDB, SETLIST_TYPES } from '../db.ts'
 import { pitchShort } from '../instrument-pitch.ts'
 import { leaderName } from '../leaders.ts'
@@ -31,6 +31,7 @@ import { buildUrl, type Route } from '../router.ts'
 import { listVersions } from '../song-choice.ts'
 import { runsFor, songStructures } from '../song-structures.ts'
 import { getSongUserPrefs } from '../song-user-prefs.ts'
+import { mayEditCharts } from '../team-roles.ts'
 import { t } from '../text.ts'
 import { getAvailableKeys, transposeKeyName } from '../transpose.ts'
 import { normalizeCapo } from '../utils/capo.ts'
@@ -56,6 +57,7 @@ export interface HeaderHost {
     'capoEnabled' | 'pitchEnabled' | 'tuning' | 'pitchOf'
   >
   _database(): ChordlessDB
+  _space(): Promise<Space>
   /** The song's melody and its key, or null when it has none */
   melodyOf(song: RuntimeSong): Promise<unknown>
   /** Whether the song is shown as its melody sheet */
@@ -204,12 +206,19 @@ export class SetlistHeader {
     bar.structure = structure ? runsFor(structure.steps, song.form) : null
     this.showAnnotated()
     void this.#showVersions(song, bar)
+    void this.#showEditable(song, bar)
   }
 
   /** Whether the song shown has its annotation, for the bar: with one, there is no button to add another */
   showAnnotated() {
     const bar = this.#find<SongBar>('#song-bar')
     if (bar) bar.annotated = this.host.annotations.hasForSong(this.host.currentSongIndex)
+  }
+
+  /** The edit button: for whoever may change the library's songs (a received share has no editor, and a song that is not there nothing to edit) */
+  async #showEditable(song: RuntimeSong, bar: SongBar): Promise<void> {
+    const isThere = Boolean(this.#find('#song-editor')) && !song.missing
+    bar.editable = isThere && mayEditCharts(await this.host._space())
   }
 
   /** The song the version button was last worked out for */
