@@ -374,9 +374,9 @@ help-song-edit-mode-chords-tap-text = Type the new one, as you see the chords: i
 help-song-edit-mode-chords-save-label = Save
 help-song-edit-mode-chords-save-text = Changed chords are shown on this device until you press Save. They are then a new variant of the song, with its chart, its bars and its sheet music, and the setlist you are in plays it. The one you started from stays as it was.
 help-song-edit-mode-annotations-heading = Edit mode: annotations
-help-song-edit-mode-annotations-intro = Write an annotation on the chart: how to play a part, where to drop out, how many times to repeat. It is set in handwriting, above the word it is on, or beside the name of a section. Annotations are shown when you are not editing too. An annotation belongs to this song in this setlist.
-help-song-edit-mode-annotations-press-and-hold-label = Press and hold
-help-song-edit-mode-annotations-press-and-hold-text = Press and hold a word, a chord or the name of a section to write an annotation there. (On a computer, right-click does it too.)
+help-song-edit-mode-annotations-intro = Write an annotation on the chart: how to play a part, where to drop out, how many times to repeat. It is set in handwriting, at the end of its line, over a bar, or beside the name of a section. Annotations are shown when you are not editing too. An annotation belongs to this song in this setlist.
+help-song-edit-mode-annotations-tap-label = Tap a line, a bar or a name
+help-song-edit-mode-annotations-tap-text = Tap the words of a line, a bar where only the chords are shown, or the name of a section, to write an annotation there. One on a line is over its bar for someone who sees only the chords, and the other way round.
 help-song-edit-mode-annotations-the-annotation-label = The annotation
 help-song-edit-mode-annotations-the-annotation-text = Type the annotation. “Seen by” is just you (the usual), or everyone: an annotation for everyone goes with the setlist, so everyone who has it sees it. Only people who can edit the setlist can share an annotation with everyone.
 help-song-edit-mode-annotations-change-or-delete-an-annotation-label = Change or delete an annotation
@@ -2570,6 +2570,9 @@ annotation-hint-shared = Everyone who has this setlist sees it.
 annotation-about-song = the whole song
 annotation-about-section = this section
 annotation-about-line = this line
+annotation-about-bar = this bar
+# $section: the section's name
+annotation-about-bar-of = a bar of { $section }
 # { $text } is the word or the section's name.
 annotation-about-quoted = “{ $text }”
 

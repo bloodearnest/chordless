@@ -1,16 +1,20 @@
 import { expect, fixture, html } from '@open-wc/testing'
+import type { BarGrid } from '../src/components/bar-grid.ts'
 import '../src/components/song-display.ts'
 import type { SongDisplay } from '../src/components/song-display.ts'
-import { AnnotationRequestEvent, type SongSection } from '../src/components/song-section.ts'
-import { sectionAnchor, textAnchor } from '../src/js/annotations/anchor.ts'
+import {
+  AnnotationRequestEvent,
+  SectionActionEvent,
+  type SongSection,
+} from '../src/components/song-section.ts'
+import { barAnchor, lineAnchor, sectionAnchor } from '../src/js/annotations/anchor.ts'
 import { annotationsBySection } from '../src/js/annotations/shown.ts'
 import { noSources, putAnnotation } from '../src/js/annotations/store.ts'
-import type { ChartAnnotation } from '../src/js/data-types.ts'
+import type { ChartAnnotation, HideMode } from '../src/js/data-types.ts'
 import { ChordProParser } from '../src/js/parser.ts'
 import { makeAnnotation } from './builders.ts'
-import { installFakeTimers } from './test-helpers.ts'
 
-const { describe, it, afterEach } = window
+const { describe, it } = window
 
 const parsed = new ChordProParser().parse(
   '{title: A}\n{key: G}\n\n{comment: Verse}\n[G]Amazing [C]grace how sweet\n\n{comment: Chorus}\n[D]Oh how free'
@@ -69,35 +73,6 @@ describe('annotations on a chart', () => {
     )
   })
 
-  it('cut a word list in the middle of a segment, keeping the lyrics whole', async () => {
-    const sources = putAnnotation(
-      noSources(),
-      makeAnnotation('here', textAnchor(parsed.sections, 0, 0, 14)),
-      'private'
-    )
-    const { sections } = await show(annotationsBySection(parsed.sections, sources))
-    const root = sections[0].shadowRoot as ShadowRoot
-    expect(text(root.querySelector('.chord-line'))?.replace(/\s+/g, ' ')).to.contain('here')
-    const lyrics = Array.from(root.querySelectorAll('.lyrics'))
-      .map(each => each.textContent)
-      .join('')
-    expect(lyrics.replace(/\s+/g, ' ')).to.equal('Amazing grace how sweet')
-  })
-
-  it('are still there when the chords are hidden', async () => {
-    const sources = putAnnotation(
-      noSources(),
-      makeAnnotation('build', textAnchor(parsed.sections, 0, 0, 8)),
-      'private'
-    )
-    const { sections } = await show(annotationsBySection(parsed.sections, sources), 'chords')
-    const shownAnnotation = sections[0].shadowRoot?.querySelector(
-      '.segment-annotations .annotation'
-    ) as HTMLElement
-    expect(text(shownAnnotation)).to.equal('build')
-    expect(shownAnnotation.getBoundingClientRect().height).to.be.greaterThan(0)
-  })
-
   it('for the whole song, or whose place is gone, show above the sections, the latter marked', async () => {
     let sources = putAnnotation(noSources(), makeAnnotation('slowly', { kind: 'song' }), 'private')
     sources = putAnnotation(
@@ -115,86 +90,24 @@ describe('annotations on a chart', () => {
     ])
   })
 
-  describe('placed so they do not run off the line or into each other', () => {
-    const frame = () =>
-      new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
-
-    async function narrow(...annotations: [number, string][]) {
-      let sources = noSources()
-      for (const [offset, words] of annotations) {
-        const made = {
-          ...makeAnnotation(words, textAnchor(parsed.sections, 0, 0, offset)),
-          body: { kind: 'text', text: words },
-        } as ChartAnnotation
-        sources = putAnnotation(sources, made, 'private')
-      }
-      const wrapper = await fixture<HTMLElement>(
-        html`<div style="width: 300px; --font-lyrics: 21px; --font-chords: 19px; --font-annotation: 18px"></div>`
-      )
-      const display = document.createElement('song-display') as SongDisplay
-      wrapper.append(display)
-      display.parsed = parsed
-      display.annotations = annotationsBySection(parsed.sections, sources)
-      await display.updateComplete
-      const section = display.shadowRoot?.querySelector('song-section') as SongSection
-      await section.updateComplete
-      await frame()
-      const root = section.shadowRoot as ShadowRoot
-      return {
-        line: root.querySelector('.chord-line') as HTMLElement,
-        annotations: Array.from(root.querySelectorAll<HTMLElement>('.segment-annotations')),
-      }
-    }
-
-    it('keeps an annotation near the right edge inside the line', async () => {
-      const { line, annotations } = await narrow([14, 'a long way to the right edge'])
-      const edge = line.getBoundingClientRect().right
-      expect(annotations[0].getBoundingClientRect().right).to.be.at.most(edge + 1)
-      expect(annotations[0].getBoundingClientRect().left).to.be.at.least(
-        line.getBoundingClientRect().left - 1
-      )
-    })
-
-    it('moves them again when the line gets narrower', async () => {
-      const { line, annotations } = await narrow([14, 'a long way to the right edge'])
-      const wrapper = line.getRootNode() as ShadowRoot
-      const host = (wrapper.host.getRootNode() as ShadowRoot).host.parentElement as HTMLElement
-      host.style.width = '230px'
-      await frame()
-      await frame()
-      expect(annotations[0].getBoundingClientRect().right).to.be.at.most(
-        line.getBoundingClientRect().right + 1
-      )
-      expect(annotations[0].getBoundingClientRect().left).to.be.at.least(
-        line.getBoundingClientRect().left - 1
-      )
-    })
-
-    it('pushes annotations on neighbouring words apart', async () => {
-      const { annotations } = await narrow([0, 'quietly at first'], [8, 'then build up'])
-      const [a, b] = annotations.map(each => each.getBoundingClientRect())
-      expect(a.right).to.be.at.most(b.left)
-    })
-  })
-
-  describe('on the chord row', () => {
+  describe('on a line', () => {
     const frames = async (n = 5) => {
       for (let i = 0; i < n; i++) await new Promise(resolve => requestAnimationFrame(resolve))
     }
-    const wide = new ChordProParser().parse(
-      '{title: A}\n{key: G}\n\n{comment: Verse}\n[G]Amazing [C]grace [D]how sweet the sound'
-    )
+    const verse = (line: string) =>
+      new ChordProParser().parse(`{title: A}\n{key: G}\n\n{comment: Verse}\n${line}`)
+    const wide = verse('[G]Amazing [C]grace how sweet the sound')
 
-    /** The chart laid out at `width` with its text sizes (the test page has no stylesheet), with these annotations */
+    /** The chart laid out at `width` with its text sizes (the test page has no stylesheet), with these annotations on its line */
     async function laidOut(
       chart: typeof wide,
-      spots: [number, string][],
-      { width = 360, hide }: { width?: number; hide?: string } = {}
+      notes: string[],
+      { width = 600, hide = 'none' as HideMode } = {}
     ) {
       let sources = noSources()
-      for (const [offset, words] of spots) {
+      for (const words of notes) {
         const made = {
-          ...makeAnnotation(words, textAnchor(chart.sections, 0, 0, offset)),
+          ...makeAnnotation(words, lineAnchor(chart.sections, 0, 0)),
           body: { kind: 'text', text: words },
         } as ChartAnnotation
         sources = putAnnotation(sources, made, 'private')
@@ -208,161 +121,128 @@ describe('annotations on a chart', () => {
       display.annotations = annotationsBySection(chart.sections, sources)
       await display.updateComplete
       const section = display.shadowRoot?.querySelector('song-section') as SongSection
-      if (hide) section.hideMode = hide as never
+      section.hideMode = hide
       await section.updateComplete
       await frames()
       const root = section.shadowRoot as ShadowRoot
-      const line = root.querySelector('.chord-line') as HTMLElement
-      const rect = (el: Element) => el.getBoundingClientRect()
-      return {
-        line,
-        lineRect: rect(line),
-        annotations: Array.from(root.querySelectorAll<HTMLElement>('.segment-annotations')).map(
-          rect
-        ),
-        segments: Array.from(root.querySelectorAll<HTMLElement>('.segment-annotations')).map(each =>
-          rect(each.closest('.chord-segment') as Element)
-        ),
-        chords: Array.from(root.querySelectorAll('.chord:not(.chord-empty)')).map(each =>
-          rect(each.querySelector('chord-display') ?? each)
-        ),
-        lyrics: Array.from(root.querySelectorAll('.lyrics')).map(rect),
-      }
-    }
-
-    it('sit level with the chords, after the chord at their word, and overlap none', async () => {
-      const { line, annotations, chords, lyrics } = await laidOut(wide, [[8, 'build']])
-      expect(line.classList.contains('annotations-on-chords')).to.equal(true)
-      expect(line.classList.contains('has-annotations')).to.equal(false)
-      const [at] = annotations
-      const [, second] = chords // C, over "grace"
-      // level with the chord row: no lower than the chords, and above the lyrics
-      expect(at.top).to.be.at.least(chords[0].top - 3)
-      expect(at.bottom).to.be.at.most(lyrics[0].top + 2)
-      expect(at.left).to.be.at.least(second.right - 1)
-      for (const chord of chords)
-        expect(at.left >= chord.right - 1 || at.right <= chord.left + 1).to.equal(true)
-    })
-
-    it('stay at their word when it has no chord', async () => {
-      const chart = new ChordProParser().parse(
-        '{title: A}\n{key: G}\n\n{comment: Verse}\n[G]Amazing grace how [D]sweet'
-      )
-      const { annotations, segments } = await laidOut(chart, [[14, 'build']])
-      // (the word is a piece of the line of its own, and the annotation starts where it does)
-      expect(Math.abs(annotations[0].left - segments[0].left)).to.be.lessThan(2)
-    })
-
-    it('push the next chord right by what they need, and no more, and it comes back with them gone', async () => {
-      const without = await laidOut(wide, [])
-      const idle = without.chords[2].left
-      const some = await laidOut(wide, [[8, 'softly, pad only']])
-      const [at] = some.annotations
-      const [, , next] = some.chords
-      expect(next.left).to.be.greaterThan(idle + 5)
-      // (it clears the chord with the gap that was asked for, not by a lot more)
-      expect(at.right).to.be.at.most(next.left)
-      expect(next.left - at.right).to.be.lessThan(14)
-      const short = await laidOut(wide, [[8, 'ok']])
-      expect(short.chords[2].left).to.be.closeTo(idle, 1)
-    })
-
-    it('spend no height: the line is about as tall as it is without them', async () => {
-      // (wide enough that nothing wraps: a push that makes a line wrap does cost a row)
-      const without = await laidOut(wide, [], { width: 600 })
-      const some = await laidOut(
-        wide,
-        [
-          [8, 'softly'],
-          [0, 'quiet'],
-        ],
-        { width: 600 }
-      )
-      expect(some.lineRect.height - without.lineRect.height).to.be.lessThan(8)
-      expect(some.lineRect.height).to.be.at.least(without.lineRect.height)
-    })
-
-    it('keep a row of their own where the chords are hidden, or the line has none', async () => {
-      const hidden = await laidOut(wide, [[8, 'build']], { hide: 'chords' })
-      expect(hidden.line.classList.contains('has-annotations')).to.equal(true)
-      expect(hidden.line.classList.contains('annotations-on-chords')).to.equal(false)
-      const lyricsOnly = new ChordProParser().parse(
-        '{title: A}\n{key: G}\n\n{comment: Verse}\nAmazing grace how sweet'
-      )
-      const plain = await laidOut(lyricsOnly, [[8, 'build']])
-      expect(plain.line.classList.contains('has-annotations')).to.equal(true)
-      expect(plain.line.classList.contains('annotations-on-chords')).to.equal(false)
-      expect(plain.annotations[0].bottom).to.be.at.most(plain.lyrics[0].top + 1)
-    })
-
-    it('keep their own row, one higher for each that cannot share it, and wrap one wider than the line', async () => {
-      const { line, annotations } = await laidOut(
-        wide,
-        [
-          [0, 'quietly at first'],
-          [8, 'then build up slowly'],
-          [14, 'all drop out'],
-        ],
-        { width: 300, hide: 'chords' }
-      )
-      expect(line.style.getPropertyValue('--annotation-rows')).to.equal('2')
-      expect(new Set(annotations.map(each => Math.round(each.top))).size).to.equal(2)
-      const long =
-        'an annotation much too long to fit on a line of a narrow phone at all, it goes over more lines'
-      const wrapped = await laidOut(wide, [[8, long]], { width: 300, hide: 'chords' })
-      expect(wrapped.annotations[0].width).to.be.at.most(wrapped.lineRect.width + 1)
-      expect(wrapped.annotations[0].height).to.be.greaterThan(annotations[0].height * 1.5)
-    })
-
-    it('share the row where only the chords are shown', async () => {
-      const { line, annotations, chords } = await laidOut(wide, [[8, 'build']], { hide: 'lyrics' })
-      expect(line.classList.contains('annotations-on-chords')).to.equal(true)
-      expect(annotations[0].top).to.be.at.least(chords[0].top - 3)
-    })
-
-    it('go in a row above only when they cannot fit, and make room for it', async () => {
-      const long = 'an annotation much too long to fit on the chord row of a narrow phone at all'
-      const { line, annotations, chords } = await laidOut(wide, [[8, long]], { width: 300 })
-      // (as many rows as the annotation has lines, set in the line's width)
-      expect(Number(line.style.getPropertyValue('--annotation-above'))).to.be.at.least(1)
-      expect(annotations[0].bottom).to.be.at.most(chords[0].top + 1)
-      expect(annotations[0].top).to.be.at.least(line.getBoundingClientRect().top - 1)
-      const plain = await laidOut(wide, [[8, 'short']])
-      expect(plain.line.style.getPropertyValue('--annotation-above')).to.equal('')
-    })
-
-    it('are laid out again, and the chords pulled back, when the line is widened', async () => {
-      const { line, annotations, chords } = await laidOut(wide, [[8, 'softly, pad only']], {
-        width: 200,
+      const rects = (selector: string) =>
+        [...root.querySelectorAll(selector)].map(each => each.getBoundingClientRect())
+      const now = () => ({
+        line: rects('.chord-line')[0] as DOMRect,
+        note: rects('.line-annotations')[0] as DOMRect,
+        chords: rects('.chord:not(.chord-empty) chord-display'),
+        lyrics: rects('.lyrics'),
       })
-      const wrapper = (line.getRootNode() as ShadowRoot).host
-      const host = (wrapper.getRootNode() as ShadowRoot).host.parentElement as HTMLElement
-      host.style.width = '500px'
-      await frames()
-      expect(annotations[0].right).to.be.at.most(line.getBoundingClientRect().right + 1)
-      const again = Array.from(
-        (line.getRootNode() as ShadowRoot).querySelectorAll('.chord:not(.chord-empty)')
-      )
-      expect(again.length).to.equal(chords.length)
+      return { ...now(), now, wrapper, root }
+    }
+    const right = (rects: DOMRect[]) => Math.max(...rects.map(each => each.right))
+    const first = (rects: DOMRect[]) => rects[0] as DOMRect
+
+    it('are past the end of its words, level with the chords, and make it no taller', async () => {
+      const plain = await laidOut(wide, [])
+      const { line, note, chords, lyrics, root } = await laidOut(wide, ['softly', 'then build'])
+      expect(note.left).to.be.within(right(lyrics) + 7, right(lyrics) + 10)
+      expect(
+        Math.abs(note.top + note.height / 2 - (first(chords).top + first(chords).height / 2))
+      ).to.be.below(5)
+      expect(line.height).to.equal(plain.line.height)
+      expect([...root.querySelectorAll('.annotation')].map(text)).to.deep.equal([
+        'softly',
+        'then build',
+      ])
     })
+
+    it('are over its words, past the last chord, where there is no room past them', async () => {
+      const { line, note, chords, lyrics } = await laidOut(wide, ['softly now'], { width: 390 })
+      expect(note.left).to.be.within(right(chords) + 7, right(chords) + 10)
+      expect(note.right).to.be.at.most(line.right)
+      expect(note.left).to.be.below(right(lyrics))
+    })
+
+    it('are at the end of the first row of a line that wraps, before it is sung', async () => {
+      const long = verse('[G]Amazing [C]grace how sweet the sound that saved a wretch like [D]me')
+      const { note, lyrics, chords } = await laidOut(long, ['softly'], { width: 390 })
+      expect(first(lyrics.slice(-1)).top).to.be.above(first(lyrics).bottom - 1)
+      expect(note.bottom).to.be.at.most(first(lyrics).top + 4)
+      expect(note.left).to.be.above((chords[1] as DOMRect).right)
+    })
+
+    it('have a row above it where they are too long, over as many lines as they need', async () => {
+      const plain = await laidOut(wide, [], { width: 390 })
+      const words =
+        'much too long to fit on the chord row of a narrow phone, and then some more again'
+      const { line, note, chords } = await laidOut(wide, [words], { width: 390 })
+      expect(note.height).to.be.above(30)
+      expect(note.width).to.be.at.most(line.width)
+      expect(note.top).to.be.at.least(line.top - 1)
+      expect(note.bottom).to.be.at.most(first(chords).top + 2)
+      expect(line.height).to.be.closeTo(plain.line.height + note.height, 1)
+    })
+
+    it('are placed again when the line gets another width', async () => {
+      const { now, wrapper, line } = await laidOut(
+        wide,
+        ['softly, with only the pad and the piano'],
+        { width: 800 }
+      )
+      wrapper.style.width = '330px'
+      await frames()
+      expect(now().note.bottom).to.be.at.most(first(now().chords).top + 2)
+      expect(now().line.height).to.be.above(line.height)
+      wrapper.style.width = '800px'
+      await frames()
+      expect(now().note.left).to.be.above(right(now().lyrics))
+      expect(now().line.height).to.equal(line.height)
+    })
+
+    it('are after the words, or above them, where no chords are shown', async () => {
+      for (const hide of ['chords', 'none'] as HideMode[]) {
+        const chart = hide === 'none' ? verse('Amazing grace how sweet') : wide
+        const { note, lyrics } = await laidOut(chart, ['softly'], { hide })
+        expect(note.left).to.be.above(right(lyrics))
+        expect(note.top).to.be.below(first(lyrics).bottom)
+        const narrow = await laidOut(chart, ['softly, with only the pad and the piano'], {
+          hide,
+          width: 390,
+        })
+        expect(narrow.note.bottom).to.be.at.most(first(narrow.lyrics).top + 2)
+      }
+    })
+
+    it('are there where only its chords are shown, and where there are only chords and they are hidden', async () => {
+      const chords = await laidOut(wide, ['softly'], { hide: 'lyrics' })
+      expect(chords.note.left).to.be.above(right(chords.chords))
+      const none = await laidOut(verse('[G] [C] [D]'), ['softly'], { hide: 'chords' })
+      expect(none.note.height).to.be.above(0)
+      expect(none.line.height).to.be.at.least(none.note.height)
+    })
+
+    it('are above a line of bars', async () => {
+      const typed = verse('[|] [G] [|] [C] [|]')
+      for (const hide of ['none', 'chords'] as HideMode[]) {
+        const { root } = await laidOut(typed, ['softly'], { hide })
+        expect(text(root.querySelector('.plain-annotations .annotation'))).to.equal('softly')
+        expect(root.querySelectorAll('bar-group')).to.have.length(hide === 'none' ? 1 : 0)
+      }
+    })
+  })
+
+  it('on a bar of a section that shows none are on its title', async () => {
+    const sources = putAnnotation(
+      noSources(),
+      makeAnnotation('hit', barAnchor(parsed.sections, 0, 1)),
+      'private'
+    )
+    const { sections } = await show(annotationsBySection(parsed.sections, sources))
+    expect(
+      text(sections[0].shadowRoot?.querySelector('.section-title-wrapper .annotation'))
+    ).to.equal('hit')
   })
 
   describe('in edit mode', () => {
     const labelled = new ChordProParser().parse(
       '{title: A}\n{key: G}\n\n{comment: Verse}\n[G]Amazing [C]grace how sweet'
     )
-    /** A hold is timed: the clock is the test's (from once the section is drawn), so it is never too slow */
-    let clock: ReturnType<typeof installFakeTimers> | undefined
-    afterEach(() => {
-      clock?.uninstall()
-      clock = undefined
-    })
-    const hold = async (target: Element) => {
-      clock ??= installFakeTimers({ date: true })
-      press(target)
-      await clock.tick(650)
-    }
-
     async function editing(withAnnotations = noSources()) {
       const display = await fixture<SongDisplay>(html`<song-display></song-display>`)
       display.parsed = labelled
@@ -378,70 +258,109 @@ describe('annotations on a chart', () => {
       return { display, section, root: section.shadowRoot as ShadowRoot, requests }
     }
 
-    const press = (target: Element) =>
-      target.dispatchEvent(
-        new PointerEvent('pointerdown', {
+    const click = (root: ShadowRoot, selector: string) =>
+      (root.querySelector(selector) as HTMLElement).click()
+    const said = (requests: AnnotationRequestEvent[]) =>
+      requests.map(({ spot, annotationId }) => [spot, annotationId])
+    const key = (target: Element | null, name: string, shiftKey = false) =>
+      target?.dispatchEvent(
+        new KeyboardEvent('keydown', {
+          key: name,
+          shiftKey,
           bubbles: true,
           composed: true,
-          isPrimary: true,
-          pointerId: 1,
-          pointerType: 'touch',
+          cancelable: true,
         })
       )
+    const line = { place: 'line', line: 0 }
+    const title = { place: 'title' }
 
-    it('asks for the annotation editor when a word or the title is held', async () => {
-      const { root, requests } = await editing()
-      await hold(root.querySelectorAll('.chord-segment')[1] as Element)
-      await hold(root.querySelector('.section-title') as Element)
-      expect(
-        requests.map(each => [
-          each.songIndex,
-          each.sectionIndex,
-          each.place,
-          each.line,
-          each.offset,
-          each.annotationId,
-        ])
-      ).to.deep.equal([
-        [3, 0, 'text', 0, 8, undefined],
-        [3, 0, 'title', 0, 0, undefined],
+    it('asks for one on a line whose words are tapped, and on the title, which does not fold', async () => {
+      const { root, section, requests } = await editing()
+      let folded = 0
+      section.addEventListener(SectionActionEvent.type, () => folded++)
+      click(root, '.lyrics')
+      click(root, '.section-title')
+      expect(said(requests)).to.deep.equal([
+        [line, undefined],
+        [title, undefined],
       ])
-      expect(requests[0].element.classList.contains('chord-segment')).to.equal(true)
+      expect(requests[0]).to.include({ songIndex: 3, sectionIndex: 0 })
+      expect(requests[0].element.classList.contains('chord-line')).to.equal(true)
+      expect(folded).to.equal(0)
+      click(root, '.section-collapse-toggle')
+      expect(folded).to.equal(1)
+      expect(requests).to.have.length(2)
     })
 
-    it('makes the words reachable by keyboard, and asks with the context-menu key', async () => {
-      const { root, requests } = await editing()
-      expect(root.querySelector('.chord-segment')?.getAttribute('tabindex')).to.equal('0')
-      const summary = root.querySelector('summary') as HTMLElement
-      summary.dispatchEvent(
-        new KeyboardEvent('keydown', {
-          key: 'ContextMenu',
-          bubbles: true,
-          composed: true,
-          cancelable: true,
-        })
+    it('asks for one on a bar that is tapped, counted from the first of its section', async () => {
+      const { root, section, requests } = await editing()
+      section.firstBar = 7
+      section.hideMode = 'lyrics'
+      section.placement = {
+        bars: [8, 9].map(measure => ({
+          measure,
+          chords: [{ beat: 0, text: 'G', how: 'exact', sheet: 'G' }],
+          beats: 4,
+          beatType: 4,
+          barline: 'single',
+          repeatStart: false,
+          ending: null,
+          section: null,
+        })),
+        matched: 2,
+        total: 2,
+      }
+      await section.updateComplete
+      const grid = root.querySelector('bar-grid') as BarGrid
+      await grid.updateComplete
+      const bar = grid.shadowRoot?.querySelectorAll<HTMLElement>('.bar')[1]
+      bar?.click()
+      key(bar ?? null, 'Enter')
+      const spot = { place: 'bar', bar: 2 }
+      expect(said(requests)).to.deep.equal([
+        [spot, undefined],
+        [spot, undefined],
+      ])
+    })
+
+    it('asks for one on lines of bars that the chart types, as one place', async () => {
+      const { display, requests } = await editing()
+      display.parsed = new ChordProParser().parse(
+        '{title: A}\n{key: G}\n\n{comment: Intro}\n[|] [G] [|] [C] [|]\n[|] [D] [|] [G] [|]'
       )
-      expect(requests.map(each => each.place)).to.deep.equal(['title'])
+      await display.updateComplete
+      const typed = display.shadowRoot?.querySelector('song-section') as SongSection
+      await typed.updateComplete
+      const lines = typed.shadowRoot?.querySelector<HTMLElement>('.bar-lines')
+      expect(lines?.getAttribute('tabindex')).to.equal('0')
+      lines?.click()
+      expect(said(requests)).to.deep.equal([[line, undefined]])
     })
 
-    it('does not ask for the editor from a key pressed somewhere that is not a place for one', async () => {
+    it('can be asked with the keyboard', async () => {
       const { root, requests } = await editing()
-      const content = root.querySelector('.section-content') as HTMLElement
-      content.dispatchEvent(
-        new KeyboardEvent('keydown', {
-          key: 'ContextMenu',
-          bubbles: true,
-          composed: true,
-          cancelable: true,
-        })
-      )
-      expect(requests).to.deep.equal([])
+      const on = root.querySelector('.chord-line')
+      expect(on?.getAttribute('tabindex')).to.equal('0')
+      key(on, 'Enter')
+      key(on, 'F10', true)
+      key(root.querySelector('summary'), 'ContextMenu')
+      expect(said(requests)).to.deep.equal([
+        [line, undefined],
+        [line, undefined],
+        [title, undefined],
+      ])
+      // (the heading folds with Enter, and other keys and places are not for this)
+      key(root.querySelector('summary'), 'Enter')
+      key(on, 'a')
+      key(root.querySelector('.section-content'), 'ContextMenu')
+      expect(requests).to.have.length(3)
     })
 
-    it('asks for the editor on an annotation that is tapped, with its id, and does not collapse the section', async () => {
+    it('asks to change one that is tapped, and not for another on its line', async () => {
       let sources = putAnnotation(
         noSources(),
-        makeAnnotation('spot', textAnchor(labelled.sections, 0, 0, 8)),
+        makeAnnotation('spot', lineAnchor(labelled.sections, 0, 0)),
         'private'
       )
       sources = putAnnotation(
@@ -449,33 +368,27 @@ describe('annotations on a chart', () => {
         makeAnnotation('head', sectionAnchor(labelled.sections, 0)),
         'private'
       )
-      const { root, section, requests } = await editing(sources)
-      let toggled = 0
-      section.addEventListener('song-section:toggle', () => toggled++)
-      ;(root.querySelector('.segment-annotations .annotation') as HTMLElement).click()
-      ;(root.querySelector('.section-title-wrapper .annotation') as HTMLElement).click()
-      expect(
-        requests.map(each => [each.place, each.annotationId, each.line, each.offset])
-      ).to.deep.equal([
-        ['text', 'spot', 0, 8],
-        ['title', 'head', 0, 0],
+      const { root, requests } = await editing(sources)
+      click(root, '.line-annotations .annotation')
+      click(root, '.section-title-wrapper .annotation')
+      expect(said(requests)).to.deep.equal([
+        [line, 'spot'],
+        [title, 'head'],
       ])
-      expect(toggled).to.equal(0)
     })
 
-    it('does nothing for a hold or a tap when not editing', async () => {
-      const sources = putAnnotation(
-        noSources(),
-        makeAnnotation('spot', textAnchor(labelled.sections, 0, 0, 8)),
-        'private'
-      )
-      const { section, root, requests } = await editing(sources)
+    it('asks nothing when not editing, or where the song takes none', async () => {
+      const { section, root, requests } = await editing()
       section.editMode = false
       await section.updateComplete
-      await hold(root.querySelectorAll('.chord-segment')[1] as Element)
-      ;(root.querySelector('.segment-annotations .annotation') as HTMLElement).click()
+      click(root, '.lyrics')
+      key(root.querySelector('.chord-line'), 'Enter')
+      section.editMode = true
+      section.annotatable = false
+      await section.updateComplete
+      click(root, '.lyrics')
       expect(requests).to.deep.equal([])
-      expect(root.querySelector('.chord-segment')?.hasAttribute('tabindex')).to.equal(false)
+      expect(root.querySelector('.chord-line')?.hasAttribute('tabindex')).to.equal(false)
     })
 
     it('has a place in the song’s strip for an annotation on the whole song, which opens it (a new one starts from the bar)', async () => {
@@ -491,9 +404,9 @@ describe('annotations on a chart', () => {
       // (what is in the strip but is not an annotation does nothing, and nothing in it starts a new one)
       ;(strip.querySelector('.song-annotations') as HTMLElement).click()
       expect(strip.querySelector('.add-song-annotation')).to.equal(null)
-      expect(requests.map(each => [each.place, each.annotationId, each.songIndex])).to.deep.equal([
-        ['song', 'whole', 3],
-      ])
+      expect(
+        requests.map(each => [each.spot.place, each.annotationId, each.songIndex])
+      ).to.deep.equal([['song', 'whole', 3]])
     })
 
     it('leaves a song’s strip alone when not editing: taps do nothing, and with no annotations there is none', async () => {

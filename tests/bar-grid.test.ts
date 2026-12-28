@@ -33,6 +33,71 @@ describe('bar-grid', () => {
   const bars = (el: BarGrid) =>
     [...(el.shadowRoot?.querySelectorAll('.bar') ?? [])] as HTMLElement[]
 
+  describe('annotations over its bars', () => {
+    const SONG = ['C', 'G', 'Am', 'F', 'C', 'G'].map((chord, i) =>
+      bar([[0, chord]], { measure: 10 + i })
+    )
+    const frames = async () => {
+      for (let i = 0; i < 4; i++) await new Promise(resolve => requestAnimationFrame(resolve))
+    }
+    async function noted(notes: [number, string][]) {
+      const el = await show(SONG)
+      // (as a page has it, where the test page has no stylesheet)
+      el.style.setProperty('--font-annotation', '18px')
+      el.notes = new Map(notes.map(([at, text]) => [at, [{ id: text, text, shared: false }]]))
+      el.annotatable = true
+      await el.updateComplete
+      await frames()
+      const rectOf = (text: string) =>
+        [...(el.shadowRoot?.querySelectorAll('.notes > span') ?? [])]
+          .find(each => each.textContent?.trim() === text)
+          ?.getBoundingClientRect() as DOMRect
+      return { el, rectOf, rows: el.shadowRoot?.querySelectorAll('.notes').length }
+    }
+    const barRect = (el: BarGrid, at: number) =>
+      (bars(el)[at] as HTMLElement).getBoundingClientRect()
+
+    it('are in a row over their line of bars, each at its bar, and there is none over a line with none', async () => {
+      const { el, rectOf, rows } = await noted([
+        [1, 'soft'],
+        [3, 'stop'],
+      ])
+      expect(rows).to.equal(1)
+      for (const [at, text] of [
+        [1, 'soft'],
+        [3, 'stop'],
+      ] as const) {
+        expect(rectOf(text).left).to.be.closeTo(barRect(el, at).left, 1)
+        expect(rectOf(text).bottom).to.be.at.most(barRect(el, at).top)
+      }
+      expect(rectOf('soft').right).to.be.at.most(rectOf('stop').left + 1)
+      const second = await noted([[4, 'soft']])
+      expect(second.rectOf('soft').top).to.be.at.least(barRect(second.el, 0).bottom)
+      expect(bars(second.el)[0]?.getAttribute('tabindex')).to.equal('0')
+    })
+
+    it('have a row of their own where they are too long for the room before the next', async () => {
+      const long =
+        'much too long for the bar that it is over, as there is one over the next bar too'
+      const { el, rectOf } = await noted([
+        [0, long],
+        [1, 'stop'],
+      ])
+      expect(rectOf(long).left).to.be.closeTo(barRect(el, 0).left, 1)
+      expect(rectOf(long).width).to.be.above(barRect(el, 0).width * 2)
+      expect(rectOf(long).bottom).to.be.at.most(rectOf('stop').top + 1)
+      expect(rectOf('stop').left).to.be.closeTo(barRect(el, 1).left, 1)
+      // (and beside it again once it is short)
+      el.notes = new Map([
+        [0, [{ id: 'a', text: 'soft', shared: false }]],
+        [1, [{ id: 'b', text: 'stop', shared: false }]],
+      ])
+      await el.updateComplete
+      await frames()
+      expect(rectOf('soft').top).to.equal(rectOf('stop').top)
+    })
+  })
+
   it('shows nothing in a first bar with no chord, and takes a layout that has no say on the signature', async () => {
     const el = await show([bar([]), bar([[0, 'C']])])
     expect(bars(el)[0]?.querySelectorAll('.chord').length).to.equal(0)

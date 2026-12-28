@@ -2,18 +2,8 @@ import { css, html, LitElement, nothing } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
 import './song-section.ts'
 import { ContextConsumer } from '@lit/context'
-import {
-  attachAnnotations,
-  type ChartAnnotations,
-  type LineAnnotation,
-} from '../js/annotations/shown.ts'
-import type {
-  ChartLine,
-  ChartSection,
-  ParsedChart,
-  SectionState,
-  ShownAnnotation,
-} from '../js/data-types.ts'
+import type { ChartAnnotations } from '../js/annotations/shown.ts'
+import type { ChartLine, ChartSection, ParsedChart, SectionState } from '../js/data-types.ts'
 import { displayPreferencesContext } from '../js/display-preferences.ts'
 import { type PitchId, pitchSemitones } from '../js/instrument-pitch.ts'
 import type { SongCues } from '../js/score-section.ts'
@@ -24,13 +14,7 @@ import { t } from '../js/text.ts'
 import { DEFAULT_NASHVILLE_MINOR, transposeKeyName } from '../js/transpose.ts'
 import { shapesFor, type Tuning } from '../js/tuning.ts'
 import { annotationStyles, renderAnnotations } from './chart-annotation.ts'
-import { AnnotationRequestEvent, type SongSection } from './song-section.ts'
-
-/** (one for every section with none, so that it is not drawn again for being given another) */
-const NO_ANNOTATIONS: { lines: LineAnnotation[]; title: ShownAnnotation[] } = {
-  lines: [],
-  title: [],
-}
+import { AnnotationRequestEvent, NO_ANNOTATIONS, type SongSection } from './song-section.ts'
 
 /** How chords are shown before the page has said */
 const NO_DISPLAY_PREFERENCES = {
@@ -227,8 +211,9 @@ export class SongDisplay extends LitElement {
     this.dispatchEvent(
       new AnnotationRequestEvent(
         { songIndex: this.songIndex, sectionIndex: 0 },
-        { place: 'song', annotationId: annotation.dataset.annotationId },
-        annotation
+        { place: 'song' },
+        annotation,
+        annotation.dataset.annotationId
       )
     )
   }
@@ -274,9 +259,10 @@ export class SongDisplay extends LitElement {
     const { hideMode, isCollapsed, isHidden } = this.sectionStates[index] ?? SHOWN
     return html`
       <song-section
-        .lines=${attachAnnotations(this.#linesOf(index), annotations.lines)}
+        .lines=${this.#linesOf(index)}
         .chordInBar=${this.editMode ? (this.chords?.inBar ?? null) : null}
-        .titleAnnotations=${annotations.title}
+        .annotations=${annotations}
+        .firstBar=${section.part ? section.part.bar - 1 : (this.cues?.placements[index]?.bars[0]?.measure ?? 0)}
         .hideMode=${hideMode}
         .isCollapsed=${isCollapsed}
         .isHidden=${isHidden}

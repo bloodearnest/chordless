@@ -132,6 +132,16 @@ const anchorArb = fc.oneof(
   ),
   fc.record(
     {
+      kind: fc.constant('bar'),
+      label,
+      nth: count,
+      bar: fc.integer({ min: -1, max: 9 }),
+      sectionHead: words,
+    },
+    { requiredKeys: ['kind', 'label', 'nth', 'bar'] }
+  ),
+  fc.record(
+    {
       kind: fc.constant('text'),
       label,
       nth: count,
@@ -207,9 +217,9 @@ test('whatever arrives, what is kept can be placed on any chart, drawn and heale
       const shown = annotationsBySection(sections, sources)
       const drawn = [
         ...shown.song,
-        ...shown.sections.flatMap(({ title, lines }) => [
+        ...shown.sections.flatMap(({ title, lines, bars }) => [
           ...title,
-          ...lines.map(({ annotation }) => annotation),
+          ...[...lines, ...bars].map(({ annotation }) => annotation),
         ]),
       ]
       assert.deepEqual(drawn.map(({ id }) => id).sort(), read.map(({ id }) => id).sort())
@@ -222,7 +232,7 @@ test('whatever arrives, what is kept can be placed on any chart, drawn and heale
 test('an annotation of a kind this version does not know is one, and one with a part missing or something else is not', () => {
   const song = { kind: 'song' }
   for (const newer of [
-    text('a', { kind: 'bar', bar: 4 }),
+    text('a', { kind: 'phrase', phrase: 4 }),
     { id: 'a', anchor: song, body: { kind: 'picture', of: 'a hand' } },
     { id: 'a', anchor: song, body: { kind: 'ink', strokes: [], w: 1, h: 1 } },
   ])
@@ -235,6 +245,8 @@ test('an annotation of a kind this version does not know is one, and one with a 
     text('a', undefined),
     text('a', {}),
     text('a', { kind: 'section', label: 'x' }),
+    text('a', { kind: 'bar', label: 'x', nth: 0 }),
+    text('a', { kind: 'bar', label: 'x', nth: 0, bar: 1.5 }),
     text('a', { kind: 'section', label: 'x', nth: 0, sectionHead: 5 }),
     { id: 'a', anchor: song },
     { id: 'a', anchor: song, body: {} },
@@ -244,7 +256,7 @@ test('an annotation of a kind this version does not know is one, and one with a 
 })
 
 test('the place of a kind this version does not know is shown as gone, with its text, and what is kept is left alone', () => {
-  const newer = text('a', { kind: 'bar', bar: 4 }) as unknown as SharedChartAnnotation
+  const newer = text('a', { kind: 'phrase', phrase: 4 }) as unknown as SharedChartAnnotation
   // (a section with no label is not taken for it)
   const sections: ChartSection[] = [{ type: 'section', label: null, lines: [] }]
   const sources = { shared: [newer], private: [] }

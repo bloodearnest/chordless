@@ -3,7 +3,7 @@
  *
  * A chart is fixed in place, and the fix reaches every device by sync (with no record of what it was
  * before), so an annotation finds its place again from what it keeps plus the chart as it is. An
- * anchor names a section by label and a spot by the lyrics around it, and keeps a snapshot of the
+ * anchor names a section by label and a line by its words, and keeps a snapshot of the
  * line, the lines either side and the section's first line. Found again, by how alike the lines are,
  * its stored anchor is rebuilt from the chart as it now is ("healed"), so the next edit starts from
  * here and a run of small edits does not wear the match away. One that cannot be placed is orphaned
@@ -108,12 +108,12 @@ export function sectionAnchor(sections: ChartSection[], section: number): Annota
   }
 }
 
-/** The anchor for a spot `offset` characters into a line's lyrics */
-export function textAnchor(
+/** The anchor for a line. (`offset`: where in it the word is of one that was made on a word, which it keeps) */
+export function lineAnchor(
   sections: ChartSection[],
   section: number,
   line: number,
-  offset: number
+  offset = 0
 ): AnnotationAnchor {
   const here = sections[section] as ChartSection
   const text = lineLyrics(here, line)
@@ -134,34 +134,28 @@ export function textAnchor(
   }
 }
 
-/**
- * The nearest place in a line an annotation can sensibly start, to an approximate offset: the start of a
- * word, or of a segment (where a chord is). Offsets worked out from lyrics as drawn (with the
- * chords hidden, hyphens and spaces are folded) can be a few characters off the chart's own.
- */
-export function snapOffset(section: ChartSection, line: number, approx: number): number {
-  const text = lineLyrics(section, line)
-  const starts = new Set<number>([0])
-  let at = 0
-  for (const segment of section.lines[line]?.segments ?? []) {
-    starts.add(at)
-    at += segment.lyrics.length
+/** The anchor for a bar of a section, counted from the first of its part of the lead sheet */
+export function barAnchor(
+  sections: ChartSection[],
+  section: number,
+  bar: number
+): AnnotationAnchor {
+  const here = sections[section] as ChartSection
+  return {
+    kind: 'bar',
+    label: here.label,
+    nth: nthOfLabel(sections, section),
+    bar,
+    sectionHead: sectionHead(here),
   }
-  for (let i = 1; i < text.length; i++) {
-    if (/\S/.test(text[i] as string) && /[\s-]/.test(text[i - 1] as string)) starts.add(i)
-  }
-  let best = 0
-  for (const start of starts) {
-    if (Math.abs(start - approx) < Math.abs(best - approx)) best = start
-  }
-  return Math.min(best, text.length)
 }
 
 /** Where an annotation has been placed on the chart as it is now */
 export type Placement =
   | { place: 'song' }
   | { place: 'section'; section: number }
-  | { place: 'text'; section: number; line: number; offset: number }
+  | { place: 'line'; section: number; line: number }
+  | { place: 'bar'; section: number; bar: number }
   /** Its place is gone from the chart: shown with the song's annotations, marked */
   | { place: 'orphan' }
 
@@ -169,50 +163,6 @@ export type Placement =
 export type Resolved = Placement & { sure: boolean }
 
 type TextAnchor = Extract<AnnotationAnchor, { kind: 'text' }>
-
-/** Whether `anchor` still reads true at `offset` of `text` */
-function holdsAt(text: string, offset: number, anchor: TextAnchor): boolean {
-  return (
-    offset <= text.length &&
-    text.slice(Math.max(0, offset - anchor.before.length), offset) === anchor.before &&
-    text.slice(offset, offset + anchor.after.length) === anchor.after
-  )
-}
-
-/** Where words start in some text */
-const wordStarts = (text: string) => Array.from(text.matchAll(/\S+/g), match => match.index ?? 0)
-
-/** Where in a line (as it is now) the spot that was `anchor.offset` into the line it was is */
-function offsetIn(text: string, anchor: TextAnchor): number {
-  const clamp = (at: number) => Math.max(0, Math.min(at, text.length))
-  if (
-    anchor.lineText !== undefined &&
-    anchor.lineText === text.slice(0, LINE_CAP) &&
-    holdsAt(text, anchor.offset, anchor)
-  ) {
-    return clamp(anchor.offset)
-  }
-  // The text either side of the spot, as it was
-  const around = anchor.before + anchor.after
-  if (around) {
-    const at = text.indexOf(around)
-    if (at >= 0) return clamp(at + anchor.before.length)
-  }
-  // The word it was at the start of, wherever that is now; else the same word by number
-  const now = wordStarts(text)
-  if (!now.length) return 0
-  const first = /\S+/.exec(anchor.after)?.[0]
-  const wasAt = wordStarts((anchor.lineText as string).slice(0, anchor.offset)).length
-  if (first) {
-    const same = now.filter(start => text.startsWith(first, start))
-    if (same.length) {
-      return same.reduce((best, start) =>
-        Math.abs(start - anchor.offset) < Math.abs(best - anchor.offset) ? start : best
-      )
-    }
-  }
-  return now[Math.min(wasAt, now.length - 1)] as number
-}
 
 /**
  * How much a line that was split, or joined to another, is still the line it was: one of them
@@ -299,11 +249,14 @@ function sectionFor(
 
 export function resolveAnchor(sections: ChartSection[], anchor: AnnotationAnchor): Resolved {
   if (anchor.kind === 'song') return { place: 'song', sure: true }
-  if (anchor.kind === 'section') {
+  if (anchor.kind === 'section' || anchor.kind === 'bar') {
     const found = sectionFor(sections, anchor)
-    return found
-      ? { place: 'section', section: found.index, sure: found.sure }
-      : { place: 'orphan', sure: false }
+    if (!found) return { place: 'orphan', sure: false }
+    const { index: section, sure } = found
+    // (whether the sheet that is there now has the bar is for whoever draws it to see)
+    return anchor.kind === 'bar'
+      ? { place: 'bar', section, bar: anchor.bar, sure }
+      : { place: 'section', section, sure }
   }
   // (of a kind a newer version made: its text is shown with the song's, and what is kept is left alone)
   if (anchor.kind !== 'text') return { place: 'orphan', sure: false }
@@ -313,43 +266,21 @@ export function resolveAnchor(sections: ChartSection[], anchor: AnnotationAnchor
 
   if (anchor.lineText === undefined) {
     // Made before lines were kept: the text either side of the spot, in its section, then anywhere
+    const around = anchor.before + anchor.after
     const order = sections
       .map((_, i) => i)
       .sort((a, b) => (a === ownIndex ? -1 : b === ownIndex ? 1 : a - b))
-    for (const si of order) {
+    for (const si of around ? order : []) {
       const section = sections[si] as ChartSection
       const lines = section.lines
         .map((_, i) => i)
         .sort((a, b) => Math.abs(a - anchor.line) - Math.abs(b - anchor.line))
-      for (const li of lines) {
-        const text = lineLyrics(section, li)
-        if (si === ownIndex && li === anchor.line && holdsAt(text, anchor.offset, anchor)) {
-          return { place: 'text', section: si, line: li, offset: anchor.offset, sure: true }
-        }
-        const around = anchor.before + anchor.after
-        const at = around ? text.indexOf(around) : -1
-        if (at >= 0)
-          return {
-            place: 'text',
-            section: si,
-            line: li,
-            offset: at + anchor.before.length,
-            sure: true,
-          }
-      }
+      const line = lines.find(li => lineLyrics(section, li).includes(around))
+      if (line !== undefined) return { place: 'line', section: si, line, sure: true }
     }
   } else {
     const found = bestLine(sections, anchor, ownIndex)
-    if (found) {
-      const text = lineLyrics(sections[found.section] as ChartSection, found.line)
-      return {
-        place: 'text',
-        section: found.section,
-        line: found.line,
-        offset: offsetIn(text, anchor),
-        sure: true,
-      }
-    }
+    if (found) return { place: 'line', section: found.section, line: found.line, sure: true }
   }
   // Its line is gone: on its section if that is there, which is a guess that leaves what is stored alone
   return own
@@ -383,8 +314,14 @@ export function healedAnchor(
 ): AnnotationAnchor | undefined {
   if (!resolved.sure) return undefined
   let rebuilt: AnnotationAnchor
-  if (resolved.place === 'text')
-    rebuilt = textAnchor(sections, resolved.section, resolved.line, resolved.offset)
+  if (resolved.place === 'line') {
+    const { section, line } = resolved
+    // (one made on a word keeps it as long as the line says the same)
+    const { offset, lineText } = anchor as TextAnchor
+    const text = lineLyrics(sections[section] as ChartSection, line)
+    const same = lineText === undefined || lineText === text.slice(0, LINE_CAP)
+    rebuilt = lineAnchor(sections, section, line, same ? offset : 0)
+  } else if (resolved.place === 'bar') rebuilt = barAnchor(sections, resolved.section, resolved.bar)
   else if (resolved.place === 'section') rebuilt = sectionAnchor(sections, resolved.section)
   else return undefined
   return sameAnchor(rebuilt, anchor) ? undefined : rebuilt

@@ -114,12 +114,13 @@ describe('the setlist page: the songs’ chords', () => {
     expect(asked).to.deep.equal([[{ bar: 1, index: 0 }, 'E', 'night', 'A']])
   })
 
-  it('go on taking annotations, with a long press', async () => {
+  it('leave the words of their line to be tapped for an annotation, and open none themselves', async () => {
     await open()
     await edit()
-    must(pressable()[4]).dispatchEvent(
-      new MouseEvent('contextmenu', { bubbles: true, composed: true, cancelable: true })
-    )
+    editor().press = async () => undefined
+    must(pressable()[4]).click()
+    expect($('annotation-editor')).to.equal(null)
+    must(sections()[2]?.shadowRoot?.querySelector<HTMLElement>('.lyrics')).click()
     await waitUntil(
       () => $('annotation-editor')?.shadowRoot?.querySelector<HTMLDialogElement>('dialog')?.open,
       'the annotation editor opens'

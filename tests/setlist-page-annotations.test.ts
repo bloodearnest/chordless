@@ -1,7 +1,7 @@
 /**
  * The annotations on the setlist page (src/js/setlist/annotations-controller.ts): a request for the editor from
  * a spot on a chart opens it, and what it answers is kept where the annotation's kind says and drawn.
- * How the editor looks is in annotation-editor.test.ts; a hold becoming a request in chart-annotations-display.test.ts.
+ * How the editor looks is in annotation-editor.test.ts; a tap becoming a request in chart-annotations-display.test.ts.
  */
 import { expect } from '@open-wc/testing'
 import type { AnnotationEditor } from '../src/components/annotation-editor.ts'
@@ -47,12 +47,12 @@ describe('the setlist page: annotations', () => {
   const firstAnnotationId = () =>
     must(annotationElements()[0]).getAttribute('data-annotation-id') as string
 
-  /** What a hold in edit mode asks for, from the song's section */
+  /** What a tap in edit mode asks for, from the song's section */
   type Where = ConstructorParameters<typeof AnnotationRequestEvent>[1]
-  function ask(where: Where, { song = 0, sectionIndex = 0 } = {}) {
+  function ask(where: Where, { song = 0, sectionIndex = 0 } = {}, annotationId?: string) {
     const target = section(sectionIndex, song)
     target.dispatchEvent(
-      new AnnotationRequestEvent({ songIndex: song, sectionIndex }, where, target)
+      new AnnotationRequestEvent({ songIndex: song, sectionIndex }, where, target, annotationId)
     )
   }
 
@@ -105,7 +105,7 @@ describe('the setlist page: annotations', () => {
     await rig.flush()
   }
 
-  const word = { place: 'text' as const, line: 0, offset: 9 }
+  const line = { place: 'line' as const, line: 0 }
 
   /** Draw every song, as the page does those near the one in view */
   async function drawAll() {
@@ -135,7 +135,7 @@ describe('the setlist page: annotations', () => {
     expect(shown()).to.have.length(1)
     expect(section().lines).to.have.length(1)
 
-    ask({ place: 'song', annotationId: 'good' })
+    ask({ place: 'song' }, {}, 'good')
     await inEditor(root => {
       write(root, 'changed')
       press(root, 'Done')
@@ -147,11 +147,11 @@ describe('the setlist page: annotations', () => {
     expect((await kept()).slice(0, 2)).to.deep.equal(broken)
   })
 
-  it('opens the editor on a word, and keeps an annotation as the user’s own, for this setlist, where it is drawn', async () => {
+  it('opens the editor on a line, and keeps an annotation as the user’s own, for this setlist, where it is drawn', async () => {
     const setlist = await rig.open(2)
-    ask(word)
+    ask(line)
     await inEditor(root => {
-      expect(root.querySelector('h2')?.textContent).to.contain('New annotation on “grace”')
+      expect(root.querySelector('h2')?.textContent).to.contain('New annotation on “Amazing grace”')
       write(root, 'softly')
       press(root, 'Done')
     })
@@ -163,15 +163,14 @@ describe('the setlist page: annotations', () => {
       songUuid: rig.songs[0].uuid,
     })
     expect(annotations).to.have.length(1)
-    // (found by the word it is on, whatever the chords: the offset was snapped to the word's start)
-    expect(annotations[0].anchor).to.include({ kind: 'text', line: 0, offset: 8 })
+    expect(annotations[0].anchor).to.include({ kind: 'text', line: 0, lineText: 'Amazing grace' })
     // Not in the setlist, which is shared
     expect(must(await rig.db.getSetlist(setlist.id)).songs[0].annotations).to.equal(undefined)
   })
 
   it('keeps the user’s own annotation when another song of the page is not there', async () => {
     const setlist = await rig.open(2)
-    ask(word)
+    ask(line)
     rig.page.songs[1] = undefined as never
     await inEditor(root => {
       write(root, 'softly')
@@ -227,7 +226,7 @@ describe('the setlist page: annotations', () => {
       must(must(await rig.db.getSetlist(setlist.id)).songs[index])
     expect(shown(0)).to.deep.equal([{ text: 'V1 - C\nPiano intro', shared: true }])
 
-    ask({ place: 'song', annotationId: firstAnnotationId() })
+    ask({ place: 'song' }, {}, firstAnnotationId())
     await inEditor(root => {
       write(root, 'V1 - C - V2')
       press(root, 'Done')
@@ -238,7 +237,7 @@ describe('the setlist page: annotations', () => {
     ])
 
     const id = must(annotationElements(1)[0]).getAttribute('data-annotation-id') as string
-    ask({ place: 'song', annotationId: id }, { song: 1 })
+    ask({ place: 'song' }, { song: 1 }, id)
     await inEditor(root => press(root, 'Delete'))
     await waitUntil(async () => (await stored(1)).notes === '')
     expect((await stored(1)).annotations).to.equal(undefined)
@@ -250,8 +249,8 @@ describe('the setlist page: annotations', () => {
     rig.page.showSong(0, true)
     const bar = () => must(rig.$<SongBar>('#song-bar'))
     expect(bar().annotated).to.equal(false)
-    // (one on a word is not on the song)
-    await make(word, 'softly')
+    // (one on a line is not on the song)
+    await make(line, 'softly')
     expect(bar().annotated).to.equal(false)
     await make({ place: 'song' }, 'capo 2')
     await waitUntil(() => bar().annotated, 'the song to have its annotation')
@@ -264,18 +263,18 @@ describe('the setlist page: annotations', () => {
     const id = must(annotationElements().find(each => each.textContent === 'capo 2')).getAttribute(
       'data-annotation-id'
     ) as string
-    ask({ place: 'song', annotationId: id })
+    ask({ place: 'song' }, {}, id)
     await inEditor(root => press(root, 'Delete'))
     await waitUntil(() => !bar().annotated, 'the button to be offered again')
   })
 
   it('edits an annotation that is there, and moves it between kinds keeping its place', async () => {
     const setlist = await rig.open(1)
-    await make(word, 'softly')
+    await make(line, 'softly')
     const id = firstAnnotationId()
     expect(id).to.be.a('string')
 
-    ask({ place: 'text', line: 0, offset: 8, annotationId: id }, {})
+    ask(line, {}, id)
     await inEditor(root => {
       expect(must(root.querySelector('textarea')).value).to.equal('softly')
       expect(root.querySelector('h2')?.textContent).to.contain('Annotation on')
@@ -299,10 +298,10 @@ describe('the setlist page: annotations', () => {
 
   it('deletes an annotation, and puts it back with Undo', async () => {
     await rig.open(1)
-    await make(word, 'softly')
+    await make(line, 'softly')
     const id = firstAnnotationId()
 
-    ask({ place: 'text', line: 0, offset: 8, annotationId: id })
+    ask(line, {}, id)
     await inEditor(root => press(root, 'Delete'))
     await waitUntil(() => shown().length === 0)
     expect(shownToast()?.message).to.equal('Annotation deleted')
@@ -314,8 +313,8 @@ describe('the setlist page: annotations', () => {
 
   it('puts nothing back with Undo once the setlist has been drawn again (a sync may have changed it)', async () => {
     const setlist = await rig.open(1)
-    await make(word, 'softly')
-    ask({ place: 'text', line: 0, offset: 8, annotationId: firstAnnotationId() })
+    await make(line, 'softly')
+    ask(line, {}, firstAnnotationId())
     await inEditor(root => press(root, 'Delete'))
     await waitUntil(() => shown().length === 0)
     const undo = must(shownToast()?.action)
@@ -332,10 +331,10 @@ describe('the setlist page: annotations', () => {
 
   it('makes no annotation of nothing, and none when cancelled, and deletes one whose text is cleared', async () => {
     await rig.open(1)
-    await make(word, '   ')
+    await make(line, '   ')
     expect(shown()).to.deep.equal([])
 
-    ask(word)
+    ask(line)
     await inEditor(root => {
       write(root, 'nope')
       press(root, 'Cancel')
@@ -343,9 +342,9 @@ describe('the setlist page: annotations', () => {
     await waitUntil(() => !editorRoot().querySelector('dialog')?.open)
     expect(shown()).to.deep.equal([])
 
-    await make(word, 'softly')
+    await make(line, 'softly')
     const id = firstAnnotationId()
-    ask({ ...word, annotationId: id })
+    ask(line, {}, id)
     await inEditor(root => {
       write(root, '')
       press(root, 'Done')
@@ -360,7 +359,7 @@ describe('the setlist page: annotations', () => {
       throw new Error('the disk is full')
     }
     try {
-      await make(word, 'softly', root => choose(root, 'Everyone'))
+      await make(line, 'softly', root => choose(root, 'Everyone'))
       await waitUntil(() => shownToast()?.kind === 'error')
       expect(shownToast()?.details).to.contain('the disk is full')
       expect(shown()).to.deep.equal([])
@@ -378,8 +377,9 @@ describe('the setlist page: annotations', () => {
       target.dispatchEvent(
         new AnnotationRequestEvent(
           { songIndex, sectionIndex },
-          { place: 'text', annotationId },
-          target
+          { place: 'line', line: 0 },
+          target,
+          annotationId
         )
       )
     }
@@ -403,7 +403,7 @@ describe('the setlist page: annotations', () => {
     expect(rig.root.querySelector('annotation-editor')).to.equal(null)
     expect(shown()).to.deep.equal([])
 
-    // (a spot in a section the chart does not have is an annotation on the song, said of the line)
+    // (a line in a section the chart does not have is an annotation on the song, said of the line)
     send(0, 9)
     await inEditor(root => {
       expect(root.querySelector('h2')?.textContent).to.contain('this line')
@@ -414,7 +414,7 @@ describe('the setlist page: annotations', () => {
     expect(shown()).to.deep.equal([{ text: 'somewhere', shared: false }])
   })
 
-  it('names what an annotation is on: a title, a word, a line, a section without a name', async () => {
+  it('names what an annotation is on: a title, a line, a bar, a section without a name', async () => {
     await rig.open(1)
     const heading = async (where: Where, at?: Parameters<typeof ask>[1]) => {
       ask(where, at)
@@ -428,8 +428,9 @@ describe('the setlist page: annotations', () => {
     }
     expect(await heading({ place: 'title' })).to.contain('“Verse 1”')
     expect(await heading({ place: 'song' })).to.contain('the whole song')
-    expect(await heading({ place: 'text', line: 0, offset: 0 })).to.contain('“Amazing”')
-    expect(await heading({ place: 'text', line: 9, offset: 0 })).to.contain('this line')
+    expect(await heading({ place: 'line', line: 0 })).to.contain('“Amazing grace”')
+    expect(await heading({ place: 'line', line: 9 })).to.contain('this line')
+    expect(await heading({ place: 'bar', bar: 0 })).to.contain('a bar of Verse 1')
 
     // (a section with no name is "this section")
     const first = must(rig.page.songs[0]).parsed.sections[0]
@@ -437,6 +438,7 @@ describe('the setlist page: annotations', () => {
     first.label = null
     try {
       expect(await heading({ place: 'title' })).to.contain('this section')
+      expect(await heading({ place: 'bar', bar: 0 })).to.contain('this bar')
     } finally {
       first.label = name
     }
@@ -445,7 +447,7 @@ describe('the setlist page: annotations', () => {
   it('draws every annotation, shared and the user’s own', async () => {
     await rig.open(1)
     await make({ place: 'title' }, 'team', root => choose(root, 'Everyone'))
-    await make(word, 'mine')
+    await make(line, 'mine')
     expect(shown().map(annotation => annotation.text)).to.have.members(['team', 'mine'])
   })
 
@@ -514,7 +516,7 @@ describe('the setlist page: annotations', () => {
     const id = must(annotationElements(1).find(each => each.textContent === 'team')).getAttribute(
       'data-annotation-id'
     ) as string
-    ask({ place: 'title', annotationId: id }, { song: 1 })
+    ask({ place: 'title' }, { song: 1 }, id)
     await inEditor(root => press(root, 'Delete'))
     await waitUntil(() => shown(1).length === 2)
     // Shared annotations disappear before the save finishes and Undo becomes available.
@@ -576,24 +578,24 @@ describe('the setlist page: annotations', () => {
 
     it('follows its line, and the user’s own is kept up to date on this device', async () => {
       const setlist = await rig.open(1)
-      await make(word, 'softly')
+      await make(line, 'softly')
       const original = await addALineAbove()
       await rig.page.renderSetlist(setlist.id)
       await drawAll()
 
       expect(shown()).to.deep.equal([{ text: 'softly', shared: false }])
       const [kept] = loadSetlistAnnotations(setlist.id, ref())
-      expect(kept.anchor).to.include({ kind: 'text', line: 1, offset: 8 })
+      expect(kept.anchor).to.include({ kind: 'text', line: 1 })
       // and it finds its place for the chart as it is, not as it was
       await restore(original)
       await rig.page.renderSetlist(setlist.id)
       await drawAll()
-      expect(loadSetlistAnnotations(setlist.id, ref())[0].anchor).to.include({ line: 0, offset: 8 })
+      expect(loadSetlistAnnotations(setlist.id, ref())[0].anchor).to.include({ line: 0 })
     })
 
     it('shared with everyone is found the same way, and kept up to date by the one who can write when they finish editing', async () => {
       const setlist = await rig.open(1)
-      await make(word, 'band drops', root => choose(root, 'Everyone'))
+      await make(line, 'band drops', root => choose(root, 'Everyone'))
       await addALineAbove()
       await rig.page.renderSetlist(setlist.id)
       await drawAll()
@@ -604,12 +606,12 @@ describe('the setlist page: annotations', () => {
         must(await rig.db.getSetlist(setlist.id)).songs[0].annotations?.[0]?.anchor
       expect(await stored()).to.include({ line: 0 })
       await rig.page.annotations.healShared()
-      expect(await stored()).to.include({ line: 1, offset: 8 })
+      expect(await stored()).to.include({ line: 1 })
     })
 
     it('leaves a song that has not been read yet, and writes nothing', async () => {
       const setlist = await rig.open(1)
-      await make(word, 'band drops', root => choose(root, 'Everyone'))
+      await make(line, 'band drops', root => choose(root, 'Everyone'))
       const song = rig.page.songs[0]
       const parsed = song.parsed
       delete (song as { parsed?: unknown }).parsed
@@ -623,7 +625,7 @@ describe('the setlist page: annotations', () => {
 
     it('says nothing, and carries on, when where an annotation is cannot be kept', async () => {
       const setlist = await rig.open(1)
-      await make(word, 'band drops', root => choose(root, 'Everyone'))
+      await make(line, 'band drops', root => choose(root, 'Everyone'))
       await addALineAbove()
       await rig.page.renderSetlist(setlist.id)
       const real = rig.page.setAnnotations.bind(rig.page)
