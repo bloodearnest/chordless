@@ -1,31 +1,32 @@
 import { css } from 'lit'
+import { isTap } from '../js/long-press.ts'
 import type { ChordPlace } from '../js/sheet-chords.ts'
 import { t } from '../js/text.ts'
 import type { ChordFrame } from '../js/typed-chord.ts'
 
-/** In edit mode, a chord that is on the song's lead sheet was pressed, to change it (docs/CHART_EDITOR.md, "Changing chords") */
+/** In edit mode, a chord that is on the song's lead sheet was pressed and held, to change it (docs/CHART_EDITOR.md, "Changing chords") */
 export class ChordPressEvent extends Event {
   static readonly type = 'chord:press'
   readonly at: ChordPlace['at']
   /** The chord as it is shown */
   readonly shown: string
-  /** The words it is over, or none */
-  readonly words: string
   readonly frame: ChordFrame
   /** What it was pressed on, to open the picker beside */
   readonly element: HTMLElement
-  constructor(
-    element: HTMLElement,
-    { at }: ChordPlace,
-    { words = '', frame }: { words?: string; frame: ChordFrame }
-  ) {
+  constructor(element: HTMLElement, { at }: ChordPlace, frame: ChordFrame) {
     super(ChordPressEvent.type, { bubbles: true, composed: true })
     this.at = at
     this.shown = (element.textContent as string).trim()
-    this.words = words
     this.frame = frame
     this.element = element
   }
+}
+
+/** The click of a chord's button: from a hold (`listenForLongPress`) or the keyboard. A tap is too easily made by accident, and does nothing */
+export function pressChord(event: Event, place: ChordPlace, frame: ChordFrame): void {
+  if (isTap(event)) return
+  const button = event.currentTarget as HTMLElement
+  button.dispatchEvent(new ChordPressEvent(button, place, frame))
 }
 
 /** The name of a chord that can be pressed, for a screen reader */
@@ -37,6 +38,9 @@ export const chordPressStyles = css`
     all: unset;
     position: relative;
     cursor: pointer;
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
     border-radius: 3px;
     outline: 1px dashed color-mix(in srgb, currentColor 45%, transparent);
     outline-offset: 1px;

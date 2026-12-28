@@ -108,13 +108,15 @@ describe('the setlist page: the songs’ chords', () => {
     await open()
     await edit()
     const asked: unknown[] = []
-    editor().press = async (event, key) =>
-      void asked.push([event.at, event.shown, event.words, key])
+    editor().press = async (event, key) => void asked.push([event.at, event.shown, key])
+    // (a tap is too easily made by accident)
+    must(pressable()[4]).dispatchEvent(new MouseEvent('click', { detail: 1, bubbles: true }))
+    expect(asked).to.deep.equal([])
     must(pressable()[4]).click()
-    expect(asked).to.deep.equal([[{ bar: 1, index: 0 }, 'E', 'night', 'A']])
+    expect(asked).to.deep.equal([[{ bar: 1, index: 0 }, 'E', 'A']])
   })
 
-  it('leave the words of their line to be tapped for an annotation, and open none themselves', async () => {
+  it('leave the words of their line to be held for an annotation, and open none themselves', async () => {
     await open()
     await edit()
     editor().press = async () => undefined
@@ -143,15 +145,15 @@ describe('the setlist page: the songs’ chords', () => {
       return [...must(grid.shadowRoot).querySelectorAll<HTMLElement>('.chord-press')]
     }
     const asked: unknown[] = []
-    editor().press = async event => void asked.push([event.at, event.shown, event.words])
+    editor().press = async event => void asked.push([event.at, event.shown])
     const [first, second] = await inGrid(verse)
     must(second).click()
     const [last] = await inGrid(chorus)
     must(last).click()
     // (the words written as a chord, between the two of the verse, are no chord)
     expect(asked).to.deep.equal([
-      [{ bar: 0, index: 2 }, 'D', ''],
-      [{ bar: 1, index: 0 }, 'C#m', ''],
+      [{ bar: 0, index: 2 }, 'D'],
+      [{ bar: 1, index: 0 }, 'C#m'],
     ])
     expect(must(first).classList.contains('changed')).to.equal(false)
     expect(must(last).classList.contains('changed')).to.equal(true)

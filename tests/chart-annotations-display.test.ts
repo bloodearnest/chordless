@@ -293,6 +293,49 @@ describe('annotations on a chart', () => {
       expect(requests).to.have.length(2)
     })
 
+    it('asks for nothing on a tap, which folds a title as it does out of edit mode', async () => {
+      const sources = putAnnotation(
+        noSources(),
+        makeAnnotation('whole', { kind: 'song' }),
+        'private'
+      )
+      const { display, root, section, requests } = await editing(sources)
+      let folded = 0
+      section.addEventListener(SectionActionEvent.type, () => folded++)
+      const strip = display.shadowRoot?.querySelector('.song-annotations .annotation')
+      for (const on of [root.querySelector('.lyrics'), root.querySelector('.section-title'), strip])
+        on?.dispatchEvent(
+          new MouseEvent('click', { detail: 1, bubbles: true, composed: true, cancelable: true })
+        )
+      expect(requests).to.deep.equal([])
+      expect(folded).to.equal(1)
+    })
+
+    it('asks on a right click, of a line or an annotation of the song, but not of one that takes none', async () => {
+      const sources = putAnnotation(
+        noSources(),
+        makeAnnotation('whole', { kind: 'song' }),
+        'private'
+      )
+      const { display, root, section, requests } = await editing(sources)
+      const strip = display.shadowRoot?.querySelector('.song-annotations .annotation')
+      const rightClick = (on: Element | null | undefined) =>
+        on?.dispatchEvent(
+          new MouseEvent('contextmenu', { bubbles: true, composed: true, cancelable: true })
+        )
+      rightClick(root.querySelector('.lyrics'))
+      rightClick(strip)
+      expect(said(requests)).to.deep.equal([
+        [line, undefined],
+        [{ place: 'song' }, 'whole'],
+      ])
+      section.annotatable = false
+      rightClick(root.querySelector('.lyrics'))
+      section.editMode = false
+      rightClick(root.querySelector('.lyrics'))
+      expect(requests).to.have.length(2)
+    })
+
     it('asks for one on a bar that is tapped, counted from the first of its section', async () => {
       const { root, section, requests } = await editing()
       section.firstBar = 7

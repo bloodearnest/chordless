@@ -6,6 +6,7 @@ import { type AnnotationsInView, annotationsInView } from '../js/annotations/vie
 import { collapseEmptyChordRows } from '../js/chord-rows.ts'
 import type { ChartLine, ChartSegment, HideMode } from '../js/data-types.ts'
 import type { IconName } from '../js/icons.ts'
+import { isTap, listenForLongPress } from '../js/long-press.ts'
 import type { Score } from '../js/score.ts'
 import type { ShownChords } from '../js/sheet-chords.ts'
 import { t } from '../js/text.ts'
@@ -26,7 +27,7 @@ import { chordsAndWords } from '../js/section-content.ts'
 import { isFolded } from '../js/section-rules.ts'
 import { annotationStyles, renderAnnotations } from './chart-annotation.ts'
 import './chord-display.ts'
-import { ChordPressEvent, chordPressLabel, chordPressStyles } from './chord-press.ts'
+import { chordPressLabel, chordPressStyles, pressChord } from './chord-press.ts'
 import './icon.ts'
 
 /** A Show option or the collapse button was pressed: action is show-all, show-lyrics, show-chords, show-none or collapse */
@@ -51,14 +52,14 @@ export type AnnotationSpot =
   /** (counted as its anchor counts it: `AnnotationAnchor`) */
   | { place: 'bar'; bar: number }
 
-/** In edit mode, a place on the chart that takes an annotation was tapped, or an annotation on it (`annotationId`), to change it */
+/** In edit mode, a place on the chart that takes an annotation was pressed and held, or an annotation on it (`annotationId`), to change it */
 export class AnnotationRequestEvent extends Event {
   static readonly type = 'song-section:annotation-request'
   readonly songIndex: number
   readonly sectionIndex: number
   readonly spot: AnnotationSpot
   readonly annotationId: string | undefined
-  /** What was tapped, to open the editor beside */
+  /** What was pressed, to open the editor beside */
   readonly element: HTMLElement
   constructor(
     section: { songIndex: number; sectionIndex: number },
@@ -524,7 +525,7 @@ export class SongSection extends LitElement {
       line-height: 1.05;
       white-space: nowrap;
       visibility: hidden;
-      /* Above the words it may run over, which would take its taps */
+      /* Above the words it may run over, which would take its presses */
       z-index: 1;
     }
 
@@ -533,7 +534,7 @@ export class SongSection extends LitElement {
       white-space: normal;
     }
 
-    /* In edit mode a line, a bar or a title is tapped to annotate it, and an annotation to change it */
+    /* In edit mode a line, a bar or a title is held to annotate it, and an annotation to change it */
     :host([edit-mode][annotatable]) .chord-line,
     :host([edit-mode][annotatable]) .bar-lines,
     :host([edit-mode][annotatable]) .section-title,
@@ -727,17 +728,24 @@ export class SongSection extends LitElement {
     this.requestUpdate('lines', oldValue)
   }
 
-  /** In edit mode: a tap on a line, a bar or the title asks for an annotation on it, and one on an annotation to change that */
+  /**
+   * In edit mode: a line, a bar or the title that is pressed and held asks for an annotation on it, an annotation to change that, and a chord
+   * to change the chord
+   */
   override firstUpdated() {
     const root = this.renderRoot
-    const ask = (event: Event, path: HTMLElement[]) => {
-      const annotation = path.find(({ dataset }) => dataset.annotationId !== undefined)
-      const element = path.find(node =>
+    const chordIn = (path: HTMLElement[]) => path.find(node => node.matches('.chord-press'))
+    // (what is beside a title folds it)
+    const placeIn = (path: HTMLElement[]) => ({
+      annotation: path.find(({ dataset }) => dataset.annotationId !== undefined),
+      element: path.find(node =>
         node.matches('[data-line], [data-bar], .section-title, .plain-annotations')
-      )
-      // (a chord that can be changed is its own to press; and what is beside a title folds it)
-      const isChord = path.some(node => node.matches('.chord-press'))
-      if (!annotation && (!element || isChord)) return
+      ),
+    })
+    const ask = (event: Event, path: HTMLElement[]) => {
+      const { annotation, element } = placeIn(path)
+      // (a chord that can be changed is its own to press)
+      if (!annotation && (!element || chordIn(path))) return
       // (before the title's own click, which would fold the section)
       event.stopPropagation()
       event.preventDefault()
@@ -758,10 +766,18 @@ export class SongSection extends LitElement {
     }
     const pathOf = (event: Event) =>
       event.composedPath().filter(node => node instanceof HTMLElement)
+    listenForLongPress(root, event => {
+      if (!this.editMode) return null
+      const path = pathOf(event)
+      const { annotation, element } = placeIn(path)
+      return (
+        (this.annotatable && annotation) || chordIn(path) || (this.annotatable && element) || null
+      )
+    })
     root.addEventListener(
       'click',
       event => {
-        if (this.editMode && this.annotatable) ask(event, pathOf(event))
+        if (this.editMode && this.annotatable && !isTap(event)) ask(event, pathOf(event))
       },
       { capture: true }
     )
@@ -1213,7 +1229,7 @@ export class SongSection extends LitElement {
     }
   }
 
-  _renderChord(chordText: string, isInvalid: boolean, { place, lyrics }: ChartSegment) {
+  _renderChord(chordText: string, isInvalid: boolean, { place }: ChartSegment) {
     const classes = classMap({
       chord: true,
       bar: isBarMarker(chordText),
@@ -1238,13 +1254,7 @@ export class SongSection extends LitElement {
               type="button"
               class=${classMap({ 'chord-press': true, changed: place.changed })}
               title=${chordPressLabel()}
-              @click=${(event: Event) =>
-                this.dispatchEvent(
-                  new ChordPressEvent(event.currentTarget as HTMLElement, place, {
-                    words: lyrics,
-                    frame: this.#frame,
-                  })
-                )}
+              @click=${(event: Event) => pressChord(event, place, this.#frame)}
             >${chord}</button>`
             : chord
         }

@@ -165,13 +165,10 @@ describe('changing chords', () => {
     }
 
     /** Press a chord that is shown in A, and do something once the picker has opened */
-    async function pressAnd(then: () => unknown, at = C, words?: string) {
+    async function pressAnd(then: () => unknown, at = C) {
       const element = document.createElement('button')
       element.textContent = 'D'
-      const done = editor.press(
-        new ChordPressEvent(element, { at, changed: false }, { words, frame: FRAME }),
-        'A'
-      )
+      const done = editor.press(new ChordPressEvent(element, { at, changed: false }, FRAME), 'A')
       await waitUntil(isOpen, 'the picker to open')
       await then()
       await done
@@ -179,16 +176,12 @@ describe('changing chords', () => {
 
     it('is changed to what is typed, in the sheet’s key', async () => {
       const session = await start()
-      await pressAnd(
-        async () => {
-          await expect(picker()).to.be.accessible(A11Y)
-          expect(inPicker('h2').textContent).to.equal('Change D on “sky”')
-          expect(inPicker('.sung-in').textContent).to.contain('VERSE 1 and VERSE 2')
-          await typed('bm7')
-        },
-        C,
-        'sky,'
-      )
+      await pressAnd(async () => {
+        await expect(picker()).to.be.accessible(A11Y)
+        expect(inPicker('h2').textContent).to.equal('Change D')
+        expect(inPicker('.sung-in').textContent).to.contain('VERSE 1 and VERSE 2')
+        await typed('bm7')
+      }, C)
       expect(session.changes).to.deep.equal([{ ...C, to: 'Am7' }])
       expect(changed).to.equal(1)
       await editor.updateComplete
@@ -235,10 +228,7 @@ describe('changing chords', () => {
 
     it('of a song with no session asks nothing', async () => {
       const place = { at: D, changed: false }
-      await editor.press(
-        new ChordPressEvent(document.createElement('button'), place, { frame: FRAME }),
-        'A'
-      )
+      await editor.press(new ChordPressEvent(document.createElement('button'), place, FRAME), 'A')
       expect(isOpen()).to.equal(false)
     })
   })

@@ -269,6 +269,13 @@ const noteNames = definePreference<NoteNames>({
 const realBook = flag('lead-sheet-real-book', on => new RealBookPreferenceEvent(on))
 const structureViewer = flag('structure-viewer', on => new StructureViewerEvent(on), true)
 const structureOpen = flag('structure-viewer-open', open => new StructureOpenEvent(open))
+// (what to do in edit mode is said each time it is turned on, until the person has it stop)
+const editHint = definePreference<boolean>({
+  keys: ['edit-hint'],
+  read: ([stored]) => stored !== '0',
+  write: on => (on ? '1' : '0'),
+  blocked: true,
+})
 
 const MUSICIAN_TYPE_KEY = 'musician_type'
 const musicianType = definePreference<MusicianType>({
@@ -469,6 +476,10 @@ export const setStructureViewer = (value: boolean) => structureViewer.set(!!valu
 /** Whether that order is open on a phone, where it is closed to a button until it is asked for: the same for every song */
 export const getStructureOpen = (): boolean => structureOpen.get()
 export const setStructureOpen = (value: boolean) => structureOpen.set(!!value)
+
+/** Whether turning edit mode on says what to press and hold (`edit-hint.ts`) */
+export const getEditHint = (): boolean => editHint.get()
+export const setEditHint = (value: boolean) => editHint.set(value)
 
 /**
  * What the person plays: the type they chose, unless that is a preset and the switches have been

@@ -1,9 +1,9 @@
-// Annotations on a chart (docs/ANNOTATIONS.md): made in edit mode by tapping a line, kept as the
+// Annotations on a chart (docs/ANNOTATIONS.md): made in edit mode by holding a line, kept as the
 // editor says (this setlist or the song, just the user or the team), and drawn when not editing.
 // How they are laid out is in chart-annotations-display.test.ts; where they are kept in annotation-store.node.test.ts.
 
 import type { Page } from '@playwright/test'
-import { enterEditMode, expect, fromDB, openSeededSong, seedSong, test } from './fixtures.ts'
+import { enterEditMode, expect, fromDB, hold, openSeededSong, seedSong, test } from './fixtures.ts'
 import { must } from './must.ts'
 
 const SETLIST = 'annotations-setlist'
@@ -16,8 +16,9 @@ async function openSong(page: Page) {
 /** The first line that has these words */
 const line = (page: Page, text: string) =>
   page.locator('song-section .chord-line', { hasText: text }).first()
-const tap = (page: Page, text: string) =>
-  page.locator('song-section .lyrics', { hasText: text }).first().click()
+const lyrics = (page: Page, text: string) =>
+  page.locator('song-section .lyrics', { hasText: text }).first()
+const holdLine = (page: Page, text: string) => hold(lyrics(page, text), editor(page))
 
 const editor = (page: Page) => page.locator('annotation-editor dialog')
 const shownAnnotations = (page: Page) => page.locator('song-section .annotation')
@@ -28,12 +29,12 @@ async function writeAnnotation(page: Page, words: string) {
 }
 
 test.describe('Annotations on a chart', () => {
-  test('an annotation is made by tapping a line in edit mode, and is just the user’s, for this setlist', async ({
+  test('an annotation is made by holding a line in edit mode, and is just the user’s, for this setlist', async ({
     page,
   }) => {
     await openSong(page)
     await enterEditMode(page)
-    await tap(page, 'grace')
+    await holdLine(page, 'grace')
     await writeAnnotation(page, 'softly')
     await expect(editor(page).getByLabel('Just me')).toBeChecked()
     await editor(page).getByRole('button', { name: 'Done' }).click()
@@ -64,10 +65,24 @@ test.describe('Annotations on a chart', () => {
     await expect(shownAnnotations(page)).toHaveText(['softly'])
   })
 
-  test('tapping a line does nothing outside edit mode', async ({ page }) => {
+  test('holding a line does nothing outside edit mode, and a tap or a swipe nothing in it', async ({
+    page,
+  }) => {
     await openSong(page)
-    await tap(page, 'grace')
+    const held = async (moved = 0) => {
+      await lyrics(page, 'grace').hover()
+      const box = must(await lyrics(page, 'grace').boundingBox())
+      await page.mouse.down()
+      if (moved) await page.mouse.move(box.x + box.width / 2 + moved, box.y + 4, { steps: 4 })
+      await page.waitForTimeout(700)
+      await page.mouse.up()
+      await expect(editor(page)).toBeHidden()
+    }
+    await held()
+    await enterEditMode(page)
+    await lyrics(page, 'grace').click()
     await expect(editor(page)).toBeHidden()
+    await held(60)
   })
 
   test('an annotation for everyone is in the setlist, and one just for the user is not', async ({
@@ -76,13 +91,13 @@ test.describe('Annotations on a chart', () => {
     await openSong(page)
     await enterEditMode(page)
 
-    await tap(page, 'Amazing')
+    await holdLine(page, 'Amazing')
     await writeAnnotation(page, 'every time')
     await editor(page).getByRole('button', { name: 'Done' }).click()
     let setlist = await fromDB(page, 'getSetlist', SETLIST)
     expect(setlist.songs[0].annotations).toBe(undefined)
 
-    await tap(page, 'grace')
+    await holdLine(page, 'grace')
     await writeAnnotation(page, 'band drops')
     await editor(page).getByText('Everyone', { exact: true }).click()
     await editor(page).getByRole('button', { name: 'Done' }).click()
@@ -100,17 +115,17 @@ test.describe('Annotations on a chart', () => {
   }) => {
     await openSong(page)
     await enterEditMode(page)
-    await tap(page, 'grace')
+    await holdLine(page, 'grace')
     await writeAnnotation(page, 'softly')
     await editor(page).getByRole('button', { name: 'Done' }).click()
 
-    await shownAnnotations(page).first().click()
+    await hold(shownAnnotations(page).first(), editor(page))
     await expect(editor(page).getByLabel('Annotation text')).toHaveValue('softly')
     await editor(page).getByLabel('Annotation text').fill('very softly')
     await editor(page).getByRole('button', { name: 'Done' }).click()
     await expect(shownAnnotations(page)).toHaveText(['very softly'])
 
-    await shownAnnotations(page).first().click()
+    await hold(shownAnnotations(page).first(), editor(page))
     await editor(page).getByRole('button', { name: 'Delete' }).click()
     await expect(shownAnnotations(page)).toHaveCount(0)
     await page.getByRole('button', { name: 'Undo' }).click()
@@ -122,10 +137,10 @@ test.describe('Annotations on a chart', () => {
       await page.setViewportSize({ width, height: 640 })
       await openSong(page)
       await enterEditMode(page)
-      await tap(page, 'grace')
+      await holdLine(page, 'grace')
       await writeAnnotation(page, 'softly')
       await editor(page).getByRole('button', { name: 'Done' }).click()
-      await shownAnnotations(page).first().click()
+      await hold(shownAnnotations(page).first(), editor(page))
       const dialog = editor(page)
       await expect(dialog.getByRole('button', { name: 'Delete' })).toBeVisible()
 
@@ -147,7 +162,7 @@ test.describe('Annotations on a chart', () => {
   }) => {
     await openSong(page)
     await enterEditMode(page)
-    await tap(page, 'grace')
+    await holdLine(page, 'grace')
     await writeAnnotation(page, 'softly')
     await editor(page).getByRole('button', { name: 'Done' }).click()
     await expect(shownAnnotations(page)).toHaveText(['softly'])
@@ -179,7 +194,7 @@ test.describe('Annotations on a chart', () => {
     ).toContainText(/Amazing[\s\S]*grace,[\s\S]*oh[\s\S]*grace/)
   })
 
-  test('an annotation that is over the words of its line is tapped anywhere along it to change it', async ({
+  test('an annotation that is over the words of its line is held anywhere along it to change it', async ({
     page,
   }) => {
     await page.setViewportSize({ width: 390, height: 700 })
@@ -199,7 +214,7 @@ test.describe('Annotations on a chart', () => {
     })
     await page.reload()
     await enterEditMode(page)
-    await tap(page, 'Amazing')
+    await holdLine(page, 'Amazing')
     await writeAnnotation(page, 'softly at first')
     await editor(page).getByRole('button', { name: 'Done' }).click()
     await expect(editor(page)).toBeHidden()
@@ -207,7 +222,10 @@ test.describe('Annotations on a chart', () => {
 
     // there is no room for it past the words, so it is over them, after the chord
     const box = must(await shownAnnotations(page).first().boundingBox())
-    await page.mouse.click(box.x + box.width * 0.9, box.y + box.height / 2)
+    await hold(shownAnnotations(page).first(), editor(page), {
+      x: box.width * 0.9,
+      y: box.height / 2,
+    })
     await expect(editor(page).getByLabel('Annotation text')).toHaveValue('softly at first')
     await editor(page).getByRole('button', { name: 'Delete' }).click()
     await expect(shownAnnotations(page)).toHaveCount(0)

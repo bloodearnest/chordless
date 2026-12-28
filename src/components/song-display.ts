@@ -6,6 +6,7 @@ import type { ChartAnnotations } from '../js/annotations/shown.ts'
 import type { ChartLine, ChartSection, ParsedChart, SectionState } from '../js/data-types.ts'
 import { displayPreferencesContext } from '../js/display-preferences.ts'
 import { type PitchId, pitchSemitones } from '../js/instrument-pitch.ts'
+import { isTap, listenForLongPress } from '../js/long-press.ts'
 import type { SongCues } from '../js/score-section.ts'
 import { SHOWN } from '../js/section-rules.ts'
 import type { ShownChords } from '../js/sheet-chords.ts'
@@ -203,11 +204,20 @@ export class SongDisplay extends LitElement {
     return section
   }
 
-  /** Edit mode: an annotation of the song's is tapped to change it */
+  /** Edit mode: an annotation of the song's is pressed and held to change it */
+  override firstUpdated(): void {
+    listenForLongPress(this.renderRoot, event => this.#songAnnotationAt(event))
+  }
+
+  #songAnnotationAt({ target }: Event): HTMLElement | null {
+    return this.editMode
+      ? (target as HTMLElement).closest<HTMLElement>('.song-annotations [data-annotation-id]')
+      : null
+  }
+
   _onSongAnnotationClick(event: Event): void {
-    if (!this.editMode) return
-    const annotation = (event.target as HTMLElement).closest<HTMLElement>('[data-annotation-id]')
-    if (!annotation) return
+    const annotation = this.#songAnnotationAt(event)
+    if (!annotation || isTap(event)) return
     this.dispatchEvent(
       new AnnotationRequestEvent(
         { songIndex: this.songIndex, sectionIndex: 0 },

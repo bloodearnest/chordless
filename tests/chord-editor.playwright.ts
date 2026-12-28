@@ -2,7 +2,7 @@
 // once in every form, saved as a variant that the setlist plays, and undone. What is asked and the saving are measured on a phone here.
 import type { Page } from '@playwright/test'
 import { makeEntry, makeSetlist, makeSong } from './builders.ts'
-import { enterEditMode, expect, fromDB, openApp, test } from './fixtures.ts'
+import { enterEditMode, expect, fromDB, hold, openApp, test } from './fixtures.ts'
 import { measure, melodyOf } from './score-build.ts'
 
 const sheet = melodyOf(null, [
@@ -95,8 +95,8 @@ for (const [width, height] of [
 
     // The chords are as the setlist has them (A), and one sung in two verses says so
     const verse = page.locator('song-section[data-label="VERSE 1"]')
-    await verse.locator('.chord-press').nth(1).click()
-    await expect(picker(page)).toContainText('Change E on “light”')
+    await hold(verse.locator('.chord-press').nth(1), picker(page))
+    await expect(picker(page)).toContainText('Change E')
     await expect(picker(page)).toContainText('VERSE 1 and VERSE 2')
     await shot(page, `picker-${width}`)
     const field = picker(page).getByRole('textbox', { name: 'The new chord' })
@@ -114,7 +114,8 @@ for (const [width, height] of [
     await expect(page.locator('song-section[data-label="VERSE 2"]')).toContainText('F#m7')
     const bar = page.getByRole('region', { name: 'Changed chords' })
     await expect(bar).toContainText('1 chord changed')
-    await page.locator('song-section[data-label="INTRO"] bar-grid .chord-press').nth(1).click()
+    const inGrid = page.locator('song-section[data-label="INTRO"] bar-grid .chord-press')
+    await hold(inGrid.nth(1), picker(page))
     await expect(picker(page)).toContainText('Change D')
     await picker(page).getByRole('button', { name: 'No chord' }).click()
     await expect(page.locator('song-section[data-label="INTRO"] .chord-press')).toHaveCount(1)
@@ -156,13 +157,14 @@ test('an annotation stays on its line as a chord of it is taken out, saved as an
   await enterEditMode(page)
   const verse = page.locator('song-section[data-label="VERSE 1"]')
   const chords = verse.locator('.chord-press')
-  await verse.locator('.lyrics', { hasText: 'light' }).click()
+  const annotating = page.locator('annotation-editor dialog')
+  await hold(verse.locator('.lyrics', { hasText: 'light' }), annotating)
   await page.locator('annotation-editor textarea').fill('quietly here')
   await page.locator('annotation-editor').getByRole('button', { name: 'Done' }).click()
   const line = verse.locator('.chord-line')
   await expect(line).toContainText('quietly here')
 
-  await chords.nth(1).click()
+  await hold(chords.nth(1), picker(page))
   await picker(page).getByRole('button', { name: 'No chord' }).click()
   await expect(chords).toHaveCount(1)
   await expect(line).toContainText('quietly here')
@@ -185,7 +187,7 @@ test('the sheet music has the new chords before they are saved, and they are the
   await openApp(page, '/songs/sheet-song')
   await expect(page.locator('song-display')).toContainText('Morning')
   await enterEditMode(page, '#library-app-header')
-  await page.locator('song-section[data-label="CHORUS"] .chord-press').click()
+  await hold(page.locator('song-section[data-label="CHORUS"] .chord-press'), picker(page))
   await picker(page).getByRole('textbox').fill('Am7')
   await picker(page).getByRole('button', { name: 'Change' }).click()
   await expect(page.locator('song-section[data-label="CHORUS"]')).toContainText('Am7')
@@ -215,3 +217,41 @@ test('the sheet music has the new chords before they are saved, and they are the
   await expect(page).toHaveURL(/\/songs\/(?!sheet-song)[0-9A-Z]+$/)
   await expect(page.locator('song-section[data-label="CHORUS"]')).toContainText('Am7')
 })
+
+for (const width of [320, 1100])
+  test(`edit mode says to press and hold, until it is told not to, at ${width} wide`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 700 })
+    await page.addInitScript(() => {
+      if (localStorage.getItem('edit-hint-seen') === null) localStorage.setItem('edit-hint', '1')
+      localStorage.setItem('edit-hint-seen', '1')
+    })
+    await seedSheet(page)
+    await openApp(page, '/setlist/sheet-setlist/song/0')
+    await enterEditMode(page)
+    const hint = page.locator('app-toast .toast')
+    await expect(hint).toContainText('Press and hold any line to edit it.')
+    await shot(page, `hint-${width}`)
+    expect(
+      await hint.evaluate(
+        el => el.scrollWidth <= el.clientWidth && el.getBoundingClientRect().left >= 0
+      )
+    ).toBe(true)
+
+    // It goes when a chord is held, and is back the next time
+    await hold(chords(page).first(), picker(page))
+    await expect(hint).toBeHidden()
+    await picker(page).getByRole('button', { name: 'Cancel' }).click()
+    const pencil = page.locator('#app-header').getByRole('button', { name: 'Toggle edit mode' })
+    await pencil.click()
+    await pencil.click()
+    await hint.getByRole('button', { name: 'Don’t show again' }).click()
+    await expect(hint).toBeHidden()
+
+    await page.reload()
+    await expect(page.locator('song-display')).toContainText('Morning')
+    await enterEditMode(page)
+    await expect(chords(page).first()).toBeVisible()
+    await expect(hint).toBeHidden()
+  })

@@ -45,7 +45,7 @@ any width, zoom or device.
 - `bar`: a bar of a section, for the grid of bars: how many bars of the lead sheet it is from the first of the section's part of it (a pickup is -1). So
   neither chords that are changed nor bars written out before the section move it.
 
-**Lines and bars, not words** (the owner, 2026-12-28): a line is as exact as a band needs, a tap on the words can mean the line, and there is no word to
+**Lines and bars, not words** (the owner, 2026-12-28): a line is as exact as a band needs, a press on the words can mean the line, and there is no word to
 find again after an edit. A version of the app from before bars shows one on a bar with the song's own, as it does any place it does not know.
 
 Anchors do not use the names of chords, so transposing, Nashville numbers, a capo or hidden chords cannot move an
@@ -119,9 +119,10 @@ A setlist can hold an annotation that this version of the app did not make (deci
 
 ## Making annotations
 
-Annotations are made and edited in **edit mode** only, with no separate mode. A **tap** on the words of a line, on a bar, or on a section's title opens the
-annotation editor (a chord that can be changed is its own to tap, CHART_EDITOR.md, and the arrow beside a title folds the section); on the keyboard, Enter on a line or a bar, and
-the context-menu key on a title. A tap on an annotation opens it. In the editor: text, who sees it
+Annotations are made and edited in **edit mode** only, with no separate mode. **Pressing and holding** (half a second, or a right click; `src/js/long-press.ts`) the words of a line, a bar, or a section's title opens the
+annotation editor (a chord that can be changed is its own to hold, CHART_EDITOR.md, and the arrow beside a title folds the section); on the keyboard, Enter on a line or a bar, and
+the context-menu key on a title. Holding an annotation opens it. A tap does nothing (the owner, 2026-12-28, having tried it for a day: swipes and stray taps
+opened the editor). In the editor: text, who sees it
 (Just me or Everyone), delete. Changing who sees it keeps the annotation's id. Outside edit mode annotations are shown,
 not edited. Deleting shows a toast with Undo. An annotation for the whole song is made with the annotation button
 (a speech bubble with +) in the bar under the song's header in edit mode, and shown with the annotations whose place is

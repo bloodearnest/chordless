@@ -10,7 +10,7 @@
  */
 
 import { mkdirSync } from 'node:fs'
-import { enterEditMode, expect, seedSetlist, test } from './fixtures.ts'
+import { enterEditMode, expect, hold, seedSetlist, test } from './fixtures.ts'
 import { withWaitingSongs } from './waiting-worker.ts'
 
 const OUT = 'public/help'
@@ -111,11 +111,10 @@ test('the pictures of the setlist pages and the library', async ({ page }, testI
   await shot(settings, 'song-settings', { also: header })
   await page.keyboard.press('Escape')
 
-  // ---- An annotation, made by tapping a line in edit mode
+  // ---- An annotation, made by holding a line in edit mode
   const chorus = page.locator('#song-0 song-section[data-label="Chorus"]')
-  await chorus.locator('.lyrics', { hasText: 'chorus' }).click()
   const annotationEditor = page.locator('annotation-editor dialog')
-  await expect(annotationEditor).toBeVisible()
+  await hold(chorus.locator('.lyrics', { hasText: 'chorus' }), annotationEditor)
   const annotationText = annotationEditor.getByLabel('Annotation text')
   await annotationText.fill('big finish, all in')
   await annotationText.blur()

@@ -185,11 +185,10 @@ export class ChordEditor extends LitElement {
     const { session } = this
     const picker = this.#picker.value
     if (!session || !picker) return
-    const { at, shown, words, frame, element } = event
+    const { at, shown, frame, element } = event
     const typed = await picker.ask({
       element,
       shown,
-      word: /[^\s-]+/.exec(words)?.[0]?.replace(/[.,;:!?]+$/, '') ?? '',
       sungIn: session.sungIn(at),
     })
     // (left as it was: it is not written again, which could name its notes another way)
