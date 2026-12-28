@@ -799,8 +799,13 @@ export class ChordlessDB {
       for (const [id, chart] of charts.now) put('chordpro', id, chart)
       for (const [id, score] of scores.now) put('scores', id, score)
       // (all the songs, and then the setlists, which are told what their songs are called)
-      for (const song of songs.now.values()) {
-        const stored = withNumericSongTempos(song as SongRecord)
+      for (const [uuid, song] of songs.now) {
+        if (!song) {
+          await this.#queue(tx, 'song', uuid, null)
+          for (const store of ['songs', 'song_index']) tx.objectStore(store).delete(uuid)
+          continue
+        }
+        const stored = withNumericSongTempos(song)
         tx.objectStore('songs').put(stored)
         await writeSongIndex(tx, stored)
       }

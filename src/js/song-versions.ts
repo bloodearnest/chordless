@@ -71,9 +71,9 @@ export async function variantsOf(db: ChordlessDB, songId: string): Promise<SongR
   )
 }
 
-/** Make one variant the song's default (the one the library and a new setlist entry use) */
+/** Make one variant the song's default (the one the library and a new setlist entry use), in one write: broken off, it has the one it had */
 export async function makeDefault(db: ChordlessDB, uuid: string): Promise<void> {
-  await setDefaultVariant(uuid, db)
+  await saveTogether(db, draft => setDefaultVariant(uuid, draft))
 }
 
 /** Change what a variant is called (empty takes its name away) */

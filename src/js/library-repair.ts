@@ -25,6 +25,7 @@ import { keyOfChart } from './chart-details.ts'
 import type { ScoreRecord, Setlist, SongRecord } from './data-types.ts'
 import type { ChordlessDB } from './db.ts'
 import { lyricsOf } from './import-plan.ts'
+import { saveTogether } from './library-draft.ts'
 import { LEAD_SHEET_SOURCE, SONGSELECT, songSource } from './song-source.ts'
 import { linkSong, moveEntries } from './song-versions.ts'
 import { convertChordToNashville } from './transpose.ts'
@@ -595,8 +596,13 @@ async function keepMelody(db: ChordlessDB, group: MergeGroup): Promise<void> {
 /**
  * Apply a plan: set the sources, then merge. The merged songs are deleted (their files go in
  * the trash at the next sync) and the setlists that used them are changed to use the one kept.
+ * All of it is one write: broken off, it leaves the library as it was.
  */
-export async function applyRepair(db: ChordlessDB, plan: RepairPlan): Promise<RepairReport> {
+export function applyRepair(library: ChordlessDB, plan: RepairPlan): Promise<RepairReport> {
+  return saveTogether(library, db => repair(db, plan))
+}
+
+async function repair(db: ChordlessDB, plan: RepairPlan): Promise<RepairReport> {
   const report: RepairReport = {
     songsLinked: 0,
     importersSet: 0,
