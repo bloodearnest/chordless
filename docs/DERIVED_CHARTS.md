@@ -100,7 +100,7 @@ strong one; more than ten words costs more). It uses no stored data, and the sam
 
 - **What the detector compares** (`deriveSections` and `toChordPro`): it leaves out what a chart leaves out (chords between two words
   that a chart would not write, bars with nothing sung), and is what the detector was measured with. Nobody sees it.
-- **What is stored and shown** (`sheetChart`, `src/js/sheet-chart.ts`; `GENERATOR_VERSION` 12): the lead sheet's version of the song is the
+- **What is stored and shown** (`sheetChart`, `src/js/sheet-chart.ts`; `GENERATOR_VERSION` 13): the lead sheet's version of the song is the
   lead sheet. It has:
   - **every chord the sheet has**, those between words and at the end of a line too;
   - **the sheet's own names** for its sections, never the ChordPro's, unless the sheet names none at all (docs/RECONCILE.md, "A sheet that
@@ -128,6 +128,8 @@ strong one; more than ten words costs more). It uses no stored data, and the sam
     compared with them (`DIRECTION`);
   - **the bars after a box's endings** are in the rows of words that come to them (the 2nd time through), not in one that goes back at the 1st ending;
   - **an ending nobody sings** (a 2nd ending, where the box has one row of words): its last words, after a rest, are the start of the next section;
+  - **a word the sheet prints in two pieces** ("king dom") is one where the ChordPro has it whole and never has the two side by side, though a line was ended between them as the
+    first is held long: To The One had "it is fin" and then "Ished, Stormed" (`GENERATOR_VERSION` 13; the owner, 2026-12-28). The ChordPro writes such a word "fin   -   ished", with any number of spaces;
   - **the ChordPro's capitals**, and one at the start of every line (a sheet has them where a sentence starts);
   - **a new line where the sheet starts a new sentence** (a full stop, ! or ?, then a capital), only between two words the ChordPro never has next to each
     other: it says nothing about those, and everything else is laid out as it is. A capital alone is not enough (names of God have one), and a word

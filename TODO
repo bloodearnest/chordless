@@ -1,6 +1,6 @@
 song data
 - chart editor: docs/CHART_EDITOR.md, "Decided 2026-12-26". Editing the whole chart as text, and changing chords on the lead sheet, are
-  built. Next: a chord changed in one verse alone, chords added, and a wrong word put right on the sheet
+  built, and so is a wrong word put right on the sheet. Next: chords added, then a chord changed in one verse alone
 - songs in more than one language, a section at a time, chosen in a setlist's structure: docs/SONG_LANGUAGES.md. Its second slice waits
   for a real example (Holy Forever, from the owner)
 - at import, when the chart's CCLI number finds a song and a song with no CCLI number has the same title,
@@ -87,6 +87,8 @@ ui (Lit components: CLAUDE.md, "UI is Lit components"; each hand-built place is 
   status bar, so the header needs safe-area-inset-top as well as what #789 did. Not on an iPhone (#601, #604)
 
 bugs
+- a word that is sung over the end of a section is cut in two in the chart made from the sheet: Holding Nothing Back has "I give ev" at the end of
+  its CHORUS and "’Rything for You" at the start of its ENDING (src/js/derive-chordpro.ts, the pickups)
 - making the chart of a lead sheet fails for one song in the backup of 2026-12-22, Build Your Kingdom Here (a TypeError in `joined`,
   src/js/reconcile-chordpro.ts: a word with no text), so importing it with that sheet and chart would too
 - tests are checked with strict on except noImplicitAny (tsconfig.tests.json, tsconfig.node.json):

@@ -90,14 +90,45 @@ describe('reconcileChordPro', () => {
     assert.match(textOf([chorus as DerivedSection]), /is will bow/)
   })
 
-  it('does not join across the end of a line', () => {
-    const made = section('CHORUS', [
-      ['Our ', 'God ', 'is ', 'faith '],
-      ['ful ', 'forever '],
+  it('joins them over the end of a line too, which then ends after the word: the first piece was held long', () => {
+    // (as SongSelect writes a word that is held: a hyphen with spaces round it, as many as it likes)
+    for (const held of ['fin - ished', 'fin   -   ished', 'fin -- ished']) {
+      const chart = `{comment: Verse}\nWith one breath it is ${held}\nStormed the gates`
+      const made = section('VERSE', [
+        ['With ', 'one ', 'breath, ', 'it ', 'is ', 'D|fin '],
+        ['A|ished, ', 'stormed ', 'the ', 'gates '],
+      ])
+      const [verse] = reconcileChordPro([made], chart)
+      assert.deepEqual(
+        verse?.lines.map(line =>
+          line
+            .map(({ text }) => text)
+            .join('')
+            .trim()
+        ),
+        ['With one breath, it is finished,', 'Stormed the gates'],
+        held
+      )
+      assert.match(textOf([verse as DerivedSection]), /\[D\]fin\[A\]ished/)
+    }
+  })
+
+  it('leaves two words that are at the end of a line and the start of the next in the ChordPro', () => {
+    const chart = '{comment: Verse}\nLift it up\nOn high upon the hill'
+    const made = section('VERSE', [
+      ['Lift ', 'it ', 'up '],
+      ['on ', 'high ', 'upon ', 'the ', 'hill '],
     ])
-    const [chorus] = reconcileChordPro([made], CHART)
-    assert.match(textOf([chorus as DerivedSection]), /faith/)
-    assert.doesNotMatch(textOf([chorus as DerivedSection]), /faithful/)
+    const [verse] = reconcileChordPro([made], chart)
+    assert.deepEqual(
+      verse?.lines.map(line =>
+        line
+          .map(({ text }) => text)
+          .join('')
+          .trim()
+      ),
+      ['Lift it up', 'On high upon the hill']
+    )
   })
 
   it('keeps the chords of the pieces of a joined word', () => {
