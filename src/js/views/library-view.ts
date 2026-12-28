@@ -33,6 +33,7 @@ import '../../components/sheetless-songs.ts'
 import '../../components/song-card.ts'
 import '../../components/song-bar.ts'
 import '../../components/song-content.ts'
+import type { ChartEditedEvent } from '../../components/chart-editor.ts'
 import type { SongInfoDialog, SongRangeChangedEvent } from '../../components/song-info-dialog.ts'
 import type { SongVersionDialog } from '../../components/song-version-dialog.ts'
 import '../../components/song-version-dialog.ts'
@@ -435,6 +436,17 @@ export class LibraryView extends PageView {
 
   #openVersion(songUuid: string): void {
     goTo(buildUrl({ name: 'songs', songUuid }))
+  }
+
+  /** A chart was edited, or that was undone: show that variant, drawn again if it is the one that is open */
+  #chartEdited(songUuid: string): void {
+    this.#infoDialog.value?.close()
+    if (songUuid !== this.#route.songUuid) {
+      this.#openVersion(songUuid)
+      return
+    }
+    this.#openUuid = null
+    void this.#syncSong()
   }
 
   /** A route that asks for the song's versions (the link of <song-version-dialog>) opens them, once: a reload or going back does not */
@@ -859,6 +871,7 @@ export class LibraryView extends PageView {
         ${ref(this.#infoDialog)}
         @song-versions:changed=${(event: SongVersionsChangedEvent) => this.#versionsChanged(event)}
         @song-versions:open=${(event: SongVersionOpenEvent) => this.#openVersion(event.uuid)}
+        @chart-editor:edited=${(event: ChartEditedEvent) => this.#chartEdited(event.uuid)}
         @song-info-dialog:range-changed=${(event: SongRangeChangedEvent) => this.#rangeChanged(event)}
       ></song-info-dialog>
       <song-version-dialog ${ref(this.#versionDialog)}></song-version-dialog>

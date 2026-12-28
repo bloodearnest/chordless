@@ -2174,6 +2174,8 @@ action-delete = Delete
 action-done = Done
 
 versions-heading = Variants
+# Opens the variant's chart as text, to be changed.
+versions-edit = Edit chart
 versions-default = Default
 # { $origin } is who made the version and when ("Added by Jo on 3/10/2026"), { $key } its key.
 versions-origin-key = { $origin }, key { $key }
@@ -2251,6 +2253,44 @@ versions-merge-which = The song to merge in
 versions-merge-choose = Choose a song
 versions-fill = Fill in details one is missing (artist, copyright, tempo, time) from the other. Details already there are never changed.
 versions-merge-button = Merge as a variant
+
+## Editing a song's chart as text (docs/CHART_EDITOR.md)
+
+# { $title } is the song.
+chart-edit-heading = Edit { $title }
+chart-edit-label = The chart, in ChordPro
+chart-edit-brackets = Chords go in [brackets] before their word.
+# { $key } is the key the chart is written in, whatever key a setlist has it in.
+chart-edit-in-key = The chart is in { $key }.
+chart-edit-saves-new = Your changes are saved as a new variant, and this one stays as it is.
+chart-edit-saves-here = Your changes are saved to this variant.
+chart-edit-no-sheet = The new variant will have no sheet music and no bar grid. They stay with this one.
+# What an edited variant is called, until the person gives it a name.
+chart-edit-name-default = Edited
+chart-edit-default = Make this the song’s default
+chart-edit-save-new = Save as a variant
+chart-edit-empty = There are no words or chords to save.
+chart-edit-identity = The title and the CCLI number say which song this is, so they can’t be changed here.
+chart-edit-key = The chart needs its key, such as {"{"}key: G{"}"}, so that setlists can change it.
+# The key line was changed. { $from } is the key it said, { $to } the one it says now.
+chart-edit-new-key = You changed the key from { $from } to { $to }. That does not move the chords: only do this if they are written in { $to }.
+# The editor opens with changes that were typed before and not saved.
+chart-edit-resumed = These are the changes you had not saved.
+chart-edit-start-again = Start again
+chart-edit-failed = The chart could not be saved: { $reason }
+# Said after "Saved as …", where the chart was edited in a setlist.
+chart-edit-setlist-plays = This setlist plays it now.
+# Said after "Saved as …", where it was made the song's default. { $count } is how many setlists to come play another variant.
+chart-edit-other-setlists = { $count ->
+    [one] { $count } setlist to come plays
+   *[other] { $count } setlists to come play
+  } another variant: change them in the song’s details.
+chart-edit-setlist-waits = This setlist can play it once it is in the church’s library: choose it there with the variant button.
+toast-chart-open-failed = Could not open the chart.
+toast-chart-not-saved = Your changes to the chart are not saved yet. Press Edit chart again to go on with them.
+# { $variant } is the name of the variant.
+toast-chart-saved = Saved as { $variant }.
+toast-chart-undo-failed = Could not undo the change to the chart.
 
 ## Choosing a version of a song, to open it or add it to a setlist (docs/SONG_VERSIONS.md, "Finding a song")
 version-choose-heading = Variants of { $title }

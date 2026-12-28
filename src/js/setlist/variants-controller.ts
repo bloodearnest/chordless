@@ -21,11 +21,14 @@ export interface VariantsHost {
   readonly root: HTMLElement
   readonly songs: RuntimeSong[]
   readonly currentSetlist: Setlist | undefined
+  readonly currentSongIndex: number
   /** The page has been left */
   readonly _disposed: boolean
   readonly access: Pick<AccessController, 'mayChangeSong' | 'agreeToChange' | 'placeOf'>
   _database(): ChordlessDB
   _space(): Promise<Space>
+  /** Send what was changed here, and wait for it */
+  syncNow(): Promise<void>
   /** Keep what is set for the songs on this device */
   saveState(): void
   /** Change the song at `index`, in the setlist as it is stored */
@@ -36,6 +39,13 @@ export interface VariantsHost {
   ): Promise<void>
   /** Draw the song at `index` again from another entry */
   replaceSong(index: number, entry: SetlistEntry): Promise<void>
+}
+
+/** What came of having the setlist play an edited chart */
+export interface EditPlayed {
+  said: string
+  /** Have it play what it did: none where nothing was changed */
+  undo?: () => Promise<void>
 }
 
 export class VariantsController {
@@ -108,11 +118,11 @@ export class VariantsController {
       return
     }
     if ((await access.agreeToChange(access.placeOf(entry))) < 0) return
-    const next = entryPlaying(entry, was ?? now, now)
+    // (a structure is of the sections of the version it was set on)
+    const { structure: _structure, ...next } = entryPlaying(entry, was ?? now, now)
     const changed = await this.#play(entry, stored => {
       const { songUuid, songId, key, tempo } = next
       Object.assign(stored, { songUuid, songId, key, tempo })
-      // (a structure is of the sections of the version it was set on)
       delete stored.structure
     })
     if (!changed) return
@@ -130,12 +140,51 @@ export class VariantsController {
         stored.songId = before.songId
         if (stored.key === after.key) stored.key = before.key
         if (stored.tempo === after.tempo) stored.tempo = before.tempo
-        if (before.structure && !stored.structure) stored.structure = before.structure
+        const { structure } = stored
+        // (none, or the one it was given with the version)
+        if (before.structure && JSON.stringify(structure) === JSON.stringify(after.structure))
+          stored.structure = before.structure
       })
     } catch (error) {
       console.error('Error undoing the version of a song:', error)
       toast(t('toast-setlist-version-failed'), { kind: 'error', details: errorMessage(error) })
     }
+  }
+
+  /**
+   * A chart was edited in the details of a song of the setlist, and saved as a new variant: the song plays that, in the key, tempo and order it
+   * had here. A church's variant is sent to its library first, as nobody else could open it. Gives what was done, to be said with the saving
+   * and undone with it, or null where the setlist is not to change (it is not theirs, or they said no)
+   */
+  async playEdited(was: string, uuid: string): Promise<EditPlayed | null> {
+    const host = this.#host
+    const isIt = (song: RuntimeSong | undefined) => song?._setlistEntry.songUuid === was
+    const viewed = host.songs[host.currentSongIndex]
+    const song = isIt(viewed) ? viewed : host.songs.find(isIt)
+    if (!song || !host.access.mayChangeSong(song)) return null
+    const { _setlistEntry: entry } = song
+    const db = host._database()
+    const inChurch = !entry.local && Boolean((await host._space()).team?.churchId)
+    if (inChurch && !(await db.getSong(uuid))?.version)
+      // (a sync that fails has said so itself)
+      await host.syncNow().catch(error => console.warn('Could not send the edited chart:', error))
+    const [from, now] = await Promise.all([db.getSong(was), db.getSong(uuid)])
+    if (!from || !now) return null
+    if (inChurch && !now.version) return { said: t('chart-edit-setlist-waits') }
+    if ((await host.access.agreeToChange(host.access.placeOf(entry))) < 0) return null
+    const { stepsOnto } = await import('../edited-chart.ts')
+    const steps = entry.structure && stepsOnto(entry.structure.steps, from.form, now.form)
+    const { structure, ...plays } = entryPlaying(entry, from, now)
+    const next: SetlistEntry =
+      structure && steps ? { ...plays, structure: { ...structure, steps, from: 'chart' } } : plays
+    const changed = await this.#play(entry, stored => {
+      const { songUuid, songId, key, tempo } = next
+      Object.assign(stored, { songUuid, songId, key, tempo })
+      delete stored.structure
+      if (next.structure) stored.structure = next.structure
+    })
+    if (!changed) return null
+    return { said: t('chart-edit-setlist-plays'), undo: () => this.#undo(entry, next) }
   }
 
   /** Change which version the song of this entry is, wherever it now is in the setlist, and draw that song again; whether it was changed */

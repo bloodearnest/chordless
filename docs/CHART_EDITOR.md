@@ -1,14 +1,13 @@
 # The chart editor: changing a chart, and where the change is kept
 
-Status: **a design, nothing built** but the code it saves through (`src/js/chart-edit.ts`, which only the choice between two clashing copies uses now: SONG_CLASH.md) and what it was waiting for, a history that can undo
-an edit (LIBRARY_HISTORY.md). Settled with the user on 2026-12-05, and **changed on 2026-12-23**: SONG_VERSIONS.md, "Editing makes a version", comes first where the two differ.
+Status: **the fallback is built** (editing the whole chart as text: slice 1 of the first table below, but for what it says is left); the rest is a design. Settled with the user on 2026-12-05, and **changed on 2026-12-23**: SONG_VERSIONS.md, "Editing makes a version", comes first where the two differ.
 
 - **An edit always makes a version.** An import is never changed in place, so "Fix the song" below is an edited version that is then made the default.
 - Later edits change that version in place, for those who may.
 
 Two questions, answered separately: **how** a person edits (the editor), and **where the edit is kept** (the scope).
 
-## Decided 2026-12-26: edit the lead sheet, and the chart follows; or edit the text (not built)
+## Decided 2026-12-26: edit the lead sheet, and the chart follows; or edit the text (the text is built)
 
 **What it is for**, from the owner, most usual first: **new chords** for a song (a reharmonisation); **a mistake** in the words or chords, which is
 rare; and **another language** for a section, which is a thing of its own (SONG_LANGUAGES.md).
@@ -56,6 +55,26 @@ for the text: the notes would have to change.
 | 3 | **Add chords**, on a word and in the bar grid | a passing chord is added between two words |
 | 4 | **The same presses on a version with no lead sheet**, and changing a word of one that has | a typo is put right with a long press |
 
+**Slice 1, as built** (`src/components/chart-editor.ts`, `src/js/edited-chart.ts`): "Edit chart" beside each variant in the song's details, for a worship leader or an admin,
+or anyone in their own space.
+
+- An edit of an import makes a variant of it (`importSource` `edited`), named by the person ("Edited" if they give no name), with its structure worked out. An edit
+  of a variant made this way changes that one.
+- It has no lead sheet, and the page says so before it is saved. The lines that say which part of the sheet a section is (`x_chordless_part`) are taken out.
+- Refused, with the reason, and nothing typed lost: no words or chords; another title or CCLI number (it would be another song's chart); no key.
+- **What was set for the song stays with it**: its key and tempo in the library, unless that line was edited, and the order it is sung in, step by step to the sections of the
+  same name (`stepsOnto`). A changed key line is said before it is saved, as it does not move the chords.
+- **Opened from a setlist, the setlist plays the new variant**, in the key, tempo and order it had there, for whoever may change it (`playEdited`,
+  `setlist/variants-controller.ts`). A church's variant is sent to its library first, as nobody else could open it: with no connection the setlist stays as it was, and says so.
+- **Made the default**, it says how many setlists to come play another variant. They are moved from the song's details (`<setlists-on-another>`).
+- What is typed and not saved is kept until the tab is closed (`sessionStorage`, on this device), and is there when the chart is opened again. Saved, it offers Undo, which puts back the setlist too.
+- Tried on every chart in the backup of 2026-12-22 (1,004 texts, those made from lead sheets among them): none was refused, and each had a structure.
+
+**Left**: a hidden section is kept by its number, so adding or taking out a section of a variant that is edited again can hide another one, on each device that hid one.
+
+**A mistake in a lead sheet song is not for the text** (the owner, 2026-12-28: "sometimes it will be a variant, sometimes a correction to the default"): losing the sheet
+music for one word is not all right. It is put right on the sheet, by the slices that follow, and that version made the default.
+
 The fallback is first as it is the smallest, serves every use at once, and has the saving that the others need.
 Then "This setlist only", as below: a reharmonisation is often for one Sunday.
 
@@ -102,7 +121,7 @@ adding it is the first piece of work.
   inverse of the transposition, the capo and the pitch).
 - **Raw metadata is identity.** A change to `{ccli}` or `{title}` changes the song's id (`ccli-…` or `title-…`, shared by
   its variants); a change to `{key}` breaks the transposition of every setlist entry. The whole-file editor says so before
-  saving and, for the id, leaves the change to an admin.
+  saving. (As built, a change of the id is refused, whoever makes it.)
 - **A renamed section** can lose its hidden or collapsed state and move annotations anchored by name. Annotations find their
   place again (`annotations/anchor.ts`); the keying of section state is to be checked when the editor is built.
 - **A chart with a lead sheet.** An edit can make a section disagree with its sheet. The detector runs again on each save

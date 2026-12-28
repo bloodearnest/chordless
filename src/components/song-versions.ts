@@ -1,4 +1,5 @@
 import { css, html, LitElement, nothing } from 'lit'
+import { createRef, type Ref, ref } from 'lit/directives/ref.js'
 import './help-tooltip.ts'
 import './setlists-on-another.ts'
 import { openDefaultSpace } from '../js/all-spaces.ts'
@@ -28,6 +29,8 @@ import { toast } from '../js/toast.ts'
 import { errorMessage } from '../js/utils/errors.ts'
 import { givenName } from '../js/variant-name.ts'
 import { describeNumber, describeUse, viewsOf } from '../js/version-views.ts'
+import type { ChartEditor } from './chart-editor.ts'
+import './chart-editor.ts'
 import { buttonStyles } from './shared-styles.ts'
 import { renderVariantName, variantNameStyles } from './variant-name.ts'
 
@@ -61,7 +64,7 @@ export class SongVersionOpenEvent extends Event {
 
 /**
  * The versions of a song: the default, then the most recently used, each with who added it and when, when it was last used, and
- * what to do with it (make it the default, rename it, delete it after a second tap). Another song
+ * what to do with it (make it the default, edit its chart, rename it, delete it after a second tap). Another song
  * can be merged into this one as a variant of it. A SongSelect chart whose lead sheet says the same is not shown,
  * unless it is the one that is open (docs/SONG_VERSIONS.md, "Collapsed").
  *
@@ -87,6 +90,7 @@ export class SongVersions extends LitElement {
     _mayDeleteSong: { state: true },
     _own: { state: true },
     _mayChange: { state: true },
+    _mayEdit: { state: true },
     _church: { state: true },
   }
 
@@ -111,8 +115,12 @@ export class SongVersions extends LitElement {
   declare _own: ReadonlyMap<string, OwnDetails>
   /** Whether this person may change the song */
   declare _mayChange: boolean
+  /** Whether they may edit its charts: not in a space this device only reads */
+  declare _mayEdit: boolean
   /** The church whose song they change, '' for none (`churchChanged`) */
   declare _church: string
+
+  #editor: Ref<ChartEditor> = createRef()
 
   static override styles = [
     buttonStyles,
@@ -222,6 +230,7 @@ export class SongVersions extends LitElement {
     this._mayDeleteSong = true
     this._own = new Map()
     this._mayChange = false
+    this._mayEdit = false
     this._church = ''
   }
 
@@ -249,6 +258,7 @@ export class SongVersions extends LitElement {
       this._church = churchChanged(space)
       this._mayDeleteSong = mayDeleteSong(role)
       this._mayChange = mayChangeSong(role)
+      this._mayEdit = this._mayChange && Boolean(space && !space.readOnly)
       // (before the versions, which are drawn with it)
       this._own = await ownDetails(db, variants, this._mayChange)
       this._variants = variants.map(variant => ({
@@ -297,6 +307,16 @@ export class SongVersions extends LitElement {
     const gone = only ? this._variants.map(({ uuid }) => uuid) : [variant.uuid]
     this._usedIn = await setlistsUsing(await this._database(), ...gone)
     this._deleting = variant.uuid
+  }
+
+  async #edit(variant: SongRecord): Promise<void> {
+    await this.#editor.value?.edit(variant, await this._database())
+  }
+
+  /** A chart was edited, or that was undone: the list is another, and the page is told (by the same event, which goes on to it) */
+  async #edited(): Promise<void> {
+    await this._load()
+    this.dispatchEvent(new SongVersionsChangedEvent())
   }
 
   _saveName(variant: SongRecord, event: Event): void {
@@ -406,6 +426,11 @@ export class SongVersions extends LitElement {
                           makeDefault(db, variant.uuid)
                         )}>${t('action-make-default')}</button>`
                 }
+                ${
+                  this._mayEdit
+                    ? html`<button class="btn edit" @click=${() => this.#edit(variant)}>${t('versions-edit')}</button>`
+                    : nothing
+                }
                 <button class="btn rename" @click=${() => {
                   this._renaming = variant.uuid
                 }}>${t('action-rename')}</button>
@@ -493,6 +518,7 @@ export class SongVersions extends LitElement {
             `
             : nothing
         }
+        <chart-editor ${ref(this.#editor)} @chart-editor:edited=${() => this.#edited()}></chart-editor>
       </section>
     `
   }

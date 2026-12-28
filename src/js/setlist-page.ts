@@ -6,6 +6,7 @@ import {
 } from '../components/app-header.ts'
 import type { AppModal } from '../components/app-modal.ts'
 import { CapoChangeEvent, type CapoSelector } from '../components/capo-selector.ts'
+import { ChartEditedEvent } from '../components/chart-editor.ts'
 import { ChooseReplacementEvent, ReplaceDeletedSongEvent } from '../components/deleted-song-note.ts'
 import { KeyChangeEvent, type KeySelector } from '../components/key-selector.ts'
 import {
@@ -110,7 +111,7 @@ import { VariantsController } from './setlist/variants-controller.ts'
 import { appendSong, notInChurchYet } from './setlist-entry.ts'
 import { getSongUserPrefs, setSongUserPref } from './song-user-prefs.ts'
 import { ensureDefaultSpace, getSpaceById } from './space.ts'
-import { hasUnsentChanges } from './space-data-runtime.ts'
+import { hasUnsentChanges, syncSpaceDataFor } from './space-data-runtime.ts'
 import { libraryStructure, type ViewerEntry, viewerEntries } from './structure-viewer.ts'
 import { sungOrderOf } from './sung-order.ts'
 import { describeSetlistChange } from './sync/setlist-diff.ts'
@@ -1106,8 +1107,28 @@ export class SetlistPage {
     if (!this._rangeChangedHandler) {
       this._rangeChangedHandler = event => this.rangeChanged(event)
       dialog.addEventListener(SongRangeChangedEvent.type, this._rangeChangedHandler)
+      dialog.addEventListener(ChartEditedEvent.type, event => this.chartEdited(event))
     }
     await dialog.show(song.songId, { title: song.title, uuid: song._canonicalSong.uuid })
+  }
+
+  /** Send what was changed here, and wait for it */
+  syncNow(): Promise<void> {
+    return syncSpaceDataFor(this.spaceId())
+  }
+
+  /** A chart was edited in the info dialog: the song plays the variant that was made, or is drawn again if its own was changed */
+  chartEdited(event: ChartEditedEvent): void {
+    this.root.querySelector<SongInfoDialog>('#song-info-dialog')?.close()
+    if (event.from && event.from !== event.uuid)
+      event.also = this.variants.playEdited(event.from, event.uuid)
+    else void this.#drawEdited(event.uuid)
+  }
+
+  /** The setlist's songs that play this variant, drawn again, each in its place */
+  async #drawEdited(uuid: string) {
+    for (const [index, song] of [...this.songs.entries()])
+      if (song._setlistEntry.songUuid === uuid) await this.replaceSong(index, song._setlistEntry)
   }
 
   /**

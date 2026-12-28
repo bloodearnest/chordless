@@ -16,7 +16,9 @@ import { deleteDatabase, waitUntil } from './test-helpers.ts'
 import { expect } from '@open-wc/testing'
 import type { AppModal } from '../src/components/app-modal.ts'
 import { CapoChangeEvent } from '../src/components/capo-selector.ts'
+import { ChartEditedEvent } from '../src/components/chart-editor.ts'
 import { KeyChangeEvent } from '../src/components/key-selector.ts'
+import type { SongInfoDialog } from '../src/components/song-info-dialog.ts'
 import { SectionActionEvent, type SongSection } from '../src/components/song-section.ts'
 import {
   BpmChangeEvent,
@@ -30,9 +32,11 @@ import {
   SectionDefaultsEvent,
   setCapoPreference,
 } from '../src/js/preferences.ts'
+import { keepForm } from '../src/js/save-waiting.ts'
 import { loadSetlistLocalState } from '../src/js/setlist/local-state.ts'
+import { formOf } from '../src/js/song-structures.ts'
 import { getSongUserPrefs } from '../src/js/song-user-prefs.ts'
-import { songNotHere } from '../src/js/song-utils.ts'
+import { overwriteSong, songNotHere } from '../src/js/song-utils.ts'
 import { setSpaceReadOnly } from '../src/js/space.ts'
 import { sampleRecord } from './score-sample.ts'
 import { chartOf, must, useSetlistPage } from './setlist-page-harness.ts'
@@ -1104,6 +1108,118 @@ describe('the setlist page: sections, key, tempo and capo', () => {
         await rig.page.variants.choose(0)
         await waitUntil(() => toastText().includes('library yet'), 'it says so')
         expect(rig.page.songs[0]?._setlistEntry.songUuid).to.equal(must(rig.songs[0]).uuid)
+      })
+
+      describe('that was made by editing its chart here', () => {
+        const edited = async (from: string, uuid = made) => {
+          const info = must($<SongInfoDialog>('#song-info-dialog'))
+          info.show = async () => {}
+          await rig.page.showSongInfo(must(rig.page.songs[0]))
+          const event = new ChartEditedEvent(uuid, from)
+          info.dispatchEvent(event)
+          return await event.also
+        }
+        const plays = () => rig.page.songs[0]?._setlistEntry.songUuid
+
+        it('and goes back, but for a key set since', async () => {
+          const setlist = await rig.open(2)
+          const before = must(plays())
+          const more = await edited(before)
+          expect(more?.said).to.equal('This setlist plays it now.')
+          expect(plays()).to.equal(made)
+          await rig.db.updateSetlist(setlist.id, each => {
+            must(each.songs[0]).key = 'D'
+          })
+          await must(more?.undo)()
+          await waitUntil(() => plays() === before, 'it is as it was')
+          expect(must(await rig.db.getSetlist(setlist.id)).songs[0]?.key).to.equal('D')
+        })
+
+        it('in the order its leader set, as the parts of the edited chart, and back', async () => {
+          const setlist = await rig.open(2)
+          await rig.page.showSong(0, true)
+          const before = must(plays())
+          const { chordproFileId } = must(await rig.db.getSong(before))
+          const { content } = must(await rig.db.getChordPro(chordproFileId))
+          await overwriteSong(made, `${content} again`, rig.db)
+          for (const uuid of [before, made])
+            await keepForm(rig.db, must(await rig.db.getSong(uuid)), null)
+          const partOf = async (uuid: string) =>
+            must(must(formOf(must(await rig.db.getSong(uuid)).form)).sections[0]?.chart[0]).id
+          const steps = [await partOf(before), await partOf(before)]
+          const structure = { steps, from: 'chart' as const, edited: true }
+          await rig.page.changeEntry(0, each => Object.assign(each, { structure }), false)
+          await rig.page.replaceSong(0, must(must(rig.page.currentSetlist).songs[0]))
+          const stored = async () => must(must(await rig.db.getSetlist(setlist.id)).songs[0])
+
+          const more = await edited(before)
+          const part = await partOf(made)
+          expect(part).to.not.equal(steps[0])
+          expect((await stored()).structure).to.deep.equal({ ...structure, steps: [part, part] })
+          await must(more?.undo)()
+          expect(await stored()).to.deep.include({ songUuid: before, structure })
+        })
+
+        it('but not where it was changed meanwhile, or is a reader’s', async () => {
+          await rig.open(2)
+          const before = must(plays())
+          const { changeEntry } = rig.page
+          rig.page.changeEntry = async () => {}
+          expect(await edited(before)).to.equal(null)
+          rig.page.changeEntry = changeEntry
+          rig.page.access.isFor = 'me'
+          expect(await edited(before)).to.equal(null)
+          expect(plays()).to.equal(before)
+          // (nothing to send to: this device's own space)
+          await rig.page.syncNow()
+        })
+
+        it('but not where it is not theirs to change, they say no, or it is not there', async () => {
+          await rig.open(2)
+          const before = must(plays())
+          expect(await edited('another song')).to.equal(null)
+          expect(await edited(before, 'gone')).to.equal(null)
+          rig.page.access.isFor = 'ask'
+          rig.page.access.ask = async () => undefined
+          expect(await edited(before)).to.equal(null)
+          expect(plays()).to.equal(before)
+        })
+
+        it('once it is in the church’s library, or it says how to have it later', async () => {
+          await rig.open(2)
+          const before = must(plays())
+          rig.page._space = async () => ({ team: { churchId: 'church' } }) as never
+          rig.page.syncNow = async () => {
+            throw new Error('offline')
+          }
+          expect((await edited(before))?.said).to.contain('once it is in the church’s library')
+          expect(plays()).to.equal(before)
+          rig.page.syncNow = async () => {
+            await rig.db.updateSong(made, each => {
+              each.version = 1
+            })
+          }
+          expect((await edited(before))?.said).to.equal('This setlist plays it now.')
+          expect(plays()).to.equal(made)
+        })
+      })
+
+      it('and draws it again where it is, once its chart has been edited in the song’s details', async () => {
+        await rig.open(2)
+        choose(made)
+        await rig.page.variants.choose(0)
+        await waitUntil(() => text().includes('Another'), 'it plays the other')
+        const second = rig.page.songs[1]
+        const info = must($<SongInfoDialog>('#song-info-dialog'))
+        info.show = async () => {}
+        await rig.page.showSongInfo(must(rig.page.songs[0]))
+        const chart = must(
+          await rig.db.getChordPro(must(await rig.db.getSong(made)).chordproFileId)
+        ).content
+        await overwriteSong(made, chart.replace('Another', 'Changed'), rig.db)
+        info.dispatchEvent(new ChartEditedEvent(made))
+        await waitUntil(() => text().includes('Changed'), 'it is drawn as it is now')
+        expect(rig.page.songs[1]).to.equal(second)
       })
 
       it('or not, where the song, or the version, is no longer in the library', async () => {

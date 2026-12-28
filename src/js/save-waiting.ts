@@ -100,7 +100,7 @@ export function stepsIn(from: FormDocument, to: FormDocument, steps: string[]): 
 }
 
 /** Work out the order a saved version is sung in, and keep it with the version, with the one the person checked */
-async function keepForm(
+export async function keepForm(
   db: ChordlessDB,
   version: SongRecord,
   checked: { form: FormDocument; steps: string[] } | null

@@ -1,6 +1,6 @@
 song data
-- chart editor: docs/CHART_EDITOR.md, "Decided 2026-12-26". First the whole chart as text, saved as a variant with no lead sheet; then
-  new chords on the lead sheet itself, with the chart made from it
+- chart editor: docs/CHART_EDITOR.md, "Decided 2026-12-26". Editing the whole chart as text is built. Next: new
+  chords on the lead sheet itself, with the chart made from it, and a wrong word put right there
 - songs in more than one language, a section at a time, chosen in a setlist's structure: docs/SONG_LANGUAGES.md. Its second slice waits
   for a real example (Holy Forever, from the owner)
 - at import, when the chart's CCLI number finds a song and a song with no CCLI number has the same title,
@@ -87,6 +87,8 @@ ui (Lit components: CLAUDE.md, "UI is Lit components"; each hand-built place is 
   status bar, so the header needs safe-area-inset-top as well as what #789 did. Not on an iPhone (#601, #604)
 
 bugs
+- making the chart of a lead sheet fails for one song in the backup of 2026-12-22, Build Your Kingdom Here (a TypeError in `joined`,
+  src/js/reconcile-chordpro.ts: a word with no text), so importing it with that sheet and chart would too
 - tests are checked with strict on except noImplicitAny (tsconfig.tests.json, tsconfig.node.json):
   about 1,000 untyped helper parameters and `let`s remain. Turn it on file by file (it was 721
   errors in 50 files when tried); typed builders (tests/builders.ts) and must() are in place
