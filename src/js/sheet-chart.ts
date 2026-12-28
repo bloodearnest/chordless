@@ -33,7 +33,7 @@ import { parseChord, transposeKeyName } from './transpose.ts'
 const LEAD_IN_BARS = 2
 
 /** Whether a chord of the sheet is one: words can be written as chords (a second set of words above the first), which are not drawn */
-const isChord = (text: string) => {
+export const isChord = (text: string) => {
   // (parseChord takes no text for a sign that is not a chord, and it is not one either)
   if (!text) return false
   const { isValid, isSpecial } = parseChord(text)

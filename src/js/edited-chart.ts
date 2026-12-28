@@ -1,14 +1,21 @@
 /**
  * A song's chart as a person edits it, as text (docs/CHART_EDITOR.md): what they are given to edit, what cannot be saved, and saving it. An
  * edit of an import makes a variant of it, and leaves the import as it was; an edit of a variant that was made this way changes that variant.
- * The variant has no lead sheet: its text is its one source (docs/SONG_VERSIONS.md).
+ * The variant has no lead sheet: its text is its one source (docs/SONG_VERSIONS.md). Or only its chords are changed, on its lead sheet: that
+ * variant has the sheet, and the chart that goes with it.
  */
 import type { SongRecord } from './data-types.ts'
 import type { ChordlessDB } from './db.ts'
+import { chartOf } from './derived-rows.ts'
 import { saveTogether } from './library-draft.ts'
 import { ChordProParser, SHEET_PART } from './parser.ts'
 import { keepForm } from './save-waiting.ts'
-import { EDITED } from './song-source.ts'
+import type { Score } from './score.ts'
+import { writeMusicXml } from './score-musicxml.ts'
+import { readMusicXml } from './score-musicxml-read.ts'
+import { scoreRecord } from './score-record.ts'
+import { type ChordChange, type TracedChart, traceChart } from './sheet-chords.ts'
+import { EDITED, EDITED_SHEET, isFromSheet } from './song-source.ts'
 import { formOf, partsOf, withEdited } from './song-structures.ts'
 import { chartIdentity, createSong, overwriteSong } from './song-utils.ts'
 import { makeDefault, renameVariant } from './song-versions.ts'
@@ -108,7 +115,8 @@ async function keepSet(
   from: SongRecord,
   before: string,
   text: string,
-  uuid: string
+  uuid: string,
+  { order: keepsOrder }: { order: boolean }
 ): Promise<void> {
   const [was, now] = [before, text].map(each => parser.parse(each).metadata)
   await db.updateSong(uuid, song => {
@@ -116,7 +124,7 @@ async function keepSet(
     if (was?.tempo === now?.tempo) song.tempo = from.tempo
     const form = formOf(song.form)
     // (an edited variant's own order was kept as its form was worked out again, by the parts' lasting ids)
-    const order = form && !form.structures.edited && libraryStructure(from.form)
+    const order = keepsOrder && form && !form.structures.edited && libraryStructure(from.form)
     const steps = order && stepsOnto(order.steps, from.form, song.form)
     if (steps)
       song.form = withEdited(form, steps, { at: new Date().toISOString() }) as unknown as Record<
@@ -126,19 +134,27 @@ async function keepSet(
   })
 }
 
-/** Save an edited text, all of it or none: a new variant of the one it was made from, or, of a variant that was made by an edit, that one */
-export async function saveEdit(
+/** What an edit makes of a variant: its text, and its lead sheet where it was that was edited */
+interface Edited {
+  text: string
+  sheet?: Score
+}
+
+/** Save an edit, all of it or none: a new variant of the one it was made from, or, of a variant that was made by an edit of the same kind, that one */
+async function save(
   library: ChordlessDB,
   uuid: string,
-  text: string,
-  { label, byDefault, by }: EditChoices
+  importSource: typeof EDITED | typeof EDITED_SHEET,
+  { label, byDefault, by }: EditChoices,
+  edit: (db: ChordlessDB, from: SongRecord) => Promise<Edited>
 ): Promise<SavedEdit> {
   const { song, was } = await saveTogether(library, async db => {
     const from = await db.getSong(uuid)
     const chart = from && (await db.getChordPro(from.chordproFileId))
     if (!from || !chart) throw new Error(`Song not found: ${uuid}`)
     const before = (await db.getSongVariants(from.id)).find(({ isDefault }) => isDefault)
-    const inPlace = isEdited(from)
+    const { text, sheet } = await edit(db, from)
+    const inPlace = from.importSource === importSource
     const saved = inPlace
       ? await overwriteSong(uuid, text, db)
       : await createSong(
@@ -149,19 +165,29 @@ export async function saveEdit(
             forceNew: true,
             variantOf: uuid,
             variantLabel: label,
-            importSource: EDITED,
+            importSource,
             importUser: by,
           },
           db
         )
+    const score = await db.getScore(uuid)
+    if (sheet && score) {
+      const previous = inPlace ? score : undefined
+      await db.saveScore(scoreRecord(saved.uuid, writeMusicXml(sheet), score.key, previous))
+      // (its sections are the same ones: they keep their ids, and any order a person set)
+      await db.updateSong(saved.uuid, stored => {
+        stored.form = from.form
+      })
+    }
     if (saved.variantLabel !== label) await renameVariant(db, saved.uuid, label)
     if (byDefault) await makeDefault(db, saved.uuid)
     await keepForm(db, saved, null)
-    await keepSet(db, from, chart.content, text, saved.uuid)
+    await keepSet(db, from, chart.content, text, saved.uuid, { order: !sheet })
     return {
       song: (await db.getSong(saved.uuid)) as SongRecord,
       was: {
         text: inPlace ? chart.content : null,
+        score: inPlace && sheet ? score : undefined,
         song: from,
         defaultUuid: byDefault && before?.uuid !== saved.uuid ? before?.uuid : undefined,
       },
@@ -174,6 +200,10 @@ export async function saveEdit(
       const put = await overwriteSong(song.uuid, was.text, db)
       const { variantLabel, key, tempo, form } = was.song
       if (put.variantLabel !== variantLabel) await renameVariant(db, song.uuid, variantLabel)
+      if (was.score) {
+        const { xml, key: sheetKey } = was.score
+        await db.saveScore(scoreRecord(song.uuid, xml, sheetKey, await db.getScore(song.uuid)))
+      }
       await db.updateSong(song.uuid, stored => {
         Object.assign(stored, { key, tempo, form })
       })
@@ -184,3 +214,49 @@ export async function saveEdit(
   }
   return { song, undo }
 }
+
+/** Save an edited text: the variant has no lead sheet, so one edited from a variant that has is always a new one */
+export const saveEdit = (
+  library: ChordlessDB,
+  uuid: string,
+  text: string,
+  choices: EditChoices
+): Promise<SavedEdit> => save(library, uuid, EDITED, choices, async () => ({ text }))
+
+/**
+ * A variant's lead sheet with its chart, to change its chords (`TracedChart`): null where it was not made from its sheet, or its chords cannot
+ * be found on it
+ */
+export async function sheetToEdit(db: ChordlessDB, song: SongRecord): Promise<TracedChart | null> {
+  if (!isFromSheet(song)) return null
+  const xml = (await db.getScore(song.uuid))?.xml
+  const score = xml ? readMusicXml(xml) : null
+  const text = (await db.getChordPro(song.chordproFileId))?.content
+  if (!score || !text) return null
+  const versions = await db.getSongVariants(song.id, { includeDeleted: true })
+  const first = chartOf(song, versions)
+  // (the chart it was compared with is the likeliest to have laid it out)
+  const charts = [first, ...versions.filter(each => each !== first && !isFromSheet(each))]
+  const texts = await Promise.all(
+    charts.map(async each => each && (await db.getChordPro(each.chordproFileId))?.content)
+  )
+  return traceChart(
+    score,
+    text,
+    texts.filter(each => each !== undefined)
+  )
+}
+
+/** Save chords changed on a lead sheet: a variant that has the sheet, with them in it, and the chart that goes with it */
+export const saveChords = (
+  library: ChordlessDB,
+  uuid: string,
+  changes: ChordChange[],
+  choices: EditChoices
+): Promise<SavedEdit> =>
+  save(library, uuid, EDITED_SHEET, choices, async (db, from) => {
+    const traced = await sheetToEdit(db, from)
+    if (!traced) throw new Error(`The chords of the chart are not on its lead sheet: ${uuid}`)
+    const { score, text } = traced.change(changes)
+    return { text, sheet: score }
+  })

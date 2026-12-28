@@ -4,11 +4,24 @@
  */
 import { expect } from '@open-wc/testing'
 import { ChordlessDB } from '../src/js/db.ts'
-import { isEdited, problemWith, saveEdit, stepsOnto, textToEdit } from '../src/js/edited-chart.ts'
+import {
+  isEdited,
+  problemWith,
+  saveChords,
+  saveEdit,
+  sheetToEdit,
+  stepsOnto,
+  textToEdit,
+} from '../src/js/edited-chart.ts'
 import { keepForm } from '../src/js/save-waiting.ts'
+import { writeMusicXml } from '../src/js/score-musicxml.ts'
+import { scoreRecord } from '../src/js/score-record.ts'
+import { sheetChart } from '../src/js/sheet-chart.ts'
 import { formOf, songStructures, summaryOf, withEdited } from '../src/js/song-structures.ts'
 import { createSong } from '../src/js/song-utils.ts'
+import { kindOf } from '../src/js/variant-name.ts'
 import { must } from './must.ts'
+import { measure, melodyOf } from './score-build.ts'
 import { deleteDatabase, suppressConsoleLogs } from './test-helpers.ts'
 
 const { describe, it, beforeEach, afterEach } = window
@@ -211,6 +224,118 @@ describe('an edited chart', () => {
       const { form } = await row(await setUp())
       expect(stepsOnto(['x'], form, form)).to.equal(null)
       expect(stepsOnto(['x'], null, form)).to.equal(null)
+    })
+  })
+
+  describe('chords changed on the lead sheet', () => {
+    const SCORE = melodyOf(null, [
+      measure(1, ['G4:2:Red', 'A4:2:sky'], {
+        section: 'VERSE',
+        chords: [
+          [0, 'G'],
+          [2, 'C'],
+        ],
+      }),
+      measure(2, ['B4:4:night'], { section: 'CHORUS', chords: [[0, 'D']] }),
+    ])
+    const XML = writeMusicXml(SCORE)
+    const TEXT = `{title: Amazing Grace}\n{key: G}\n{tempo: 72}\n\n${sheetChart(SCORE, null, { key: 'G' })}`
+    const E_MINOR = [{ bar: 0, index: 0, to: 'Em' }]
+
+    /** A lead sheet's version beside the song's chart, as an import makes it */
+    async function sheetVersion(importSource = 'songselect-lead-sheet') {
+      const from = await song()
+      const sheet = await createSong(
+        TEXT,
+        { importSource, forceNew: true, variantOf: from.uuid, ccliNumber: '22025' },
+        db
+      )
+      await db.saveScore(scoreRecord(sheet.uuid, XML, 'G'))
+      await keepForm(db, sheet, null)
+      return row(sheet.uuid)
+    }
+    const xml = async (uuid: string) => (await db.getScore(uuid))?.xml
+
+    it('are a new variant with the lead sheet, and the import is as it was', async () => {
+      const from = await sheetVersion()
+      const { song: saved } = await saveChords(db, from.uuid, E_MINOR, NEW)
+      expect(saved).to.include({
+        variantOf: from.uuid,
+        variantLabel: 'Jazzy',
+        importSource: 'edited-lead-sheet',
+        importUser: 'Jo',
+        isDefault: false,
+      })
+      expect(kindOf(saved)).to.equal(kindOf(from))
+      expect(await text(saved.uuid)).to.equal(TEXT.replace('[G]', '[Em]'))
+      expect(await xml(saved.uuid)).to.contain('<root-step>E</root-step>')
+      expect(await text(from.uuid)).to.equal(TEXT)
+      expect(await xml(from.uuid)).to.equal(XML)
+    })
+
+    it('keep the key, the tempo and the order that were set, and the sections as they are', async () => {
+      const from = await sheetVersion()
+      const ids = must(formOf(from.form)).sections.map(({ id }) => id)
+      const steps = must(formOf(from.form)?.structures.sheet).steps.toReversed()
+      await db.updateSong(from.uuid, stored => {
+        stored.key = 'A'
+        stored.tempo = 80
+        const form = withEdited(must(formOf(stored.form)), steps, { at: '2026-12-28' })
+        stored.form = form as unknown as Record<string, unknown>
+      })
+      const { song: saved } = await saveChords(db, from.uuid, E_MINOR, NEW)
+      expect(saved).to.include({ key: 'A', tempo: 80 })
+      const form = must(formOf(saved.form))
+      expect(form.sections.map(({ id }) => id)).to.deep.equal(ids)
+      expect(must(form.structures.edited).steps).to.deep.equal(steps)
+    })
+
+    it('make no order a person’s that was only the sheet’s', async () => {
+      const { song: saved } = await saveChords(db, (await sheetVersion()).uuid, E_MINOR, NEW)
+      expect(must(formOf(saved.form)).structures.edited).to.equal(null)
+    })
+
+    it('change the variant itself when it was made this way, and undoing it gives back its sheet', async () => {
+      const { song: first } = await saveChords(db, (await sheetVersion()).uuid, E_MINOR, NEW)
+      const before = [await text(first.uuid), await xml(first.uuid)]
+      const { song: saved, undo } = await saveChords(
+        db,
+        first.uuid,
+        [{ bar: 1, index: 0, to: null }],
+        { ...NEW, label: 'Jazzier' }
+      )
+      expect(saved.uuid).to.equal(first.uuid)
+      expect(saved.variantLabel).to.equal('Jazzier')
+      expect(await text(first.uuid))
+        .to.contain('[Em]Red')
+        .and.not.contain('[D]')
+      expect(await xml(first.uuid)).to.not.equal(before[1])
+      expect(await undo()).to.equal(first.uuid)
+      expect([await text(first.uuid), await xml(first.uuid)]).to.deep.equal(before)
+      expect((await row(first.uuid)).variantLabel).to.equal('Jazzy')
+    })
+
+    it('stay on their sheet when the text of that variant is edited: the text is a variant with no sheet', async () => {
+      const { song: jazzy } = await saveChords(db, (await sheetVersion()).uuid, E_MINOR, NEW)
+      const { song: saved } = await saveEdit(db, jazzy.uuid, chart('[Am]Red'), NEW)
+      expect(saved.uuid).to.not.equal(jazzy.uuid)
+      expect(await xml(saved.uuid)).to.equal(undefined)
+      expect(await xml(jazzy.uuid)).to.contain('<root-step>E</root-step>')
+    })
+
+    it('cannot be changed where the chart was not made from its sheet, or either is not here', async () => {
+      const from = await sheetVersion()
+      expect(must(await sheetToEdit(db, from)).chords).to.have.length(3)
+      expect(await sheetToEdit(db, await row(must(from.variantOf)))).to.equal(null)
+      expect(await sheetToEdit(db, { ...from, chordproFileId: 'gone' })).to.equal(null)
+      await db.deleteScore(from.uuid)
+      expect(await sheetToEdit(db, from)).to.equal(null)
+      let said = ''
+      await saveChords(db, from.uuid, E_MINOR, NEW).catch(error => {
+        said = String(error)
+      })
+      expect(said).to.contain('not on its lead sheet')
+      expect(await db.getSongVariants('ccli-22025')).to.have.length(2)
     })
   })
 

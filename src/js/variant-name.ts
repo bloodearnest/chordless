@@ -3,7 +3,7 @@
  * sheet or a ChordPro, is said beside it and is not its name. Pure: `namesOf` (song-versions.ts) reads what it needs.
  */
 import type { SongRecord } from './data-types.ts'
-import { LEAD_SHEET_SOURCE, songSource } from './song-source.ts'
+import { isFromSheet } from './song-source.ts'
 import { t } from './text.ts'
 
 /** What is stored for a variant that nobody has named */
@@ -19,10 +19,8 @@ export function givenName(song: { variantLabel?: string | null }): string {
 }
 
 /** Whether a variant was made from a lead sheet, or is a ChordPro alone */
-export const kindOf = ({ importSource }: { importSource?: string | null }): string =>
-  songSource(importSource) === LEAD_SHEET_SOURCE
-    ? t('variant-kind-lead-sheet')
-    : t('variant-kind-chordpro')
+export const kindOf = (song: { importSource?: string | null }): string =>
+  isFromSheet(song) ? t('variant-kind-lead-sheet') : t('variant-kind-chordpro')
 
 export type Named = Pick<
   SongRecord,

@@ -4,7 +4,7 @@
  * given the versions, and show what this says.
  */
 import type { SongRecord, SongWithContent } from './data-types.ts'
-import { LEAD_SHEET_SOURCE, SONGSELECT, songSource } from './song-source.ts'
+import { isFromSheet, LEAD_SHEET_SOURCE, SONGSELECT, songSource } from './song-source.ts'
 import { filterSongs, normalizeTerm } from './utils/song-filter.ts'
 import { badgeOf, differs } from './version-views.ts'
 
@@ -119,10 +119,7 @@ export function lacksLeadSheet(song: SongWithContent, scored: ReadonlySet<string
   if (song.source) return false
   const { listed, behind } = song.versions ?? { listed: [song], behind: [] }
   return [...listed, ...behind].every(
-    version =>
-      !version.missing &&
-      !scored.has(version.uuid) &&
-      songSource(version.importSource) !== LEAD_SHEET_SOURCE
+    version => !version.missing && !scored.has(version.uuid) && !isFromSheet(version)
   )
 }
 
