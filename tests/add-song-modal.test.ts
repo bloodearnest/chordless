@@ -4,13 +4,13 @@ import '../src/components/app-modal.ts'
 import '../src/components/open-songselect.ts'
 import '../src/components/song-version-dialog.ts'
 import { SongSelectEvent } from '../src/components/song-list.ts'
-import type { SongWithContent } from '../src/js/data-types.ts'
-import type { ChordlessDB } from '../src/js/db.ts'
+import type { SongRecord, SongWithContent } from '../src/js/data-types.ts'
+import { ChordlessDB } from '../src/js/db.ts'
 import { AddSongModal } from '../src/js/setlist/add-song-modal.ts'
-import { createSong, createVariant } from '../src/js/song-utils.ts'
-import { settle, suppressConsoleLogs, waitUntil } from './test-helpers.ts'
+import { addChart, createSong, createVariant } from '../src/js/song-utils.ts'
+import { deleteDatabase, settle, suppressConsoleLogs, waitUntil } from './test-helpers.ts'
 
-const { describe, it, beforeEach, afterEach } = window
+const { describe, it, before, after, beforeEach, afterEach } = window
 
 const stamp = crypto.randomUUID().slice(0, 8)
 const chart = title => `{title: ${title}}\n{key: G}\n\n[G]Amazing [C]grace`
@@ -235,15 +235,29 @@ describe('AddSongModal', () => {
   })
 
   describe('a song from another database', () => {
+    const otherId = `other-${stamp}`
+    let original: SongRecord
+    before(async () => {
+      const other = new ChordlessDB(otherId)
+      await other.init()
+      original = await addChart(other, chart(`Elsewhere ${stamp}`), {
+        variantLabel: 'Original',
+        importSource: 'test',
+        makeDefault: 'first',
+      })
+      other.db?.close()
+    })
+    after(() => deleteDatabase(otherId))
+
     const elsewhere = (over: object = {}) =>
       ({
-        uuid: `from-elsewhere-${stamp}`,
+        uuid: original.uuid,
         id: `title-elsewhere-${stamp}`,
         title: `Elsewhere ${stamp}`,
         chordpro: chart(`Elsewhere ${stamp}`),
         variantOf: null,
         isDefault: true,
-        source: { dbId: 'other-db', label: 'Other church' },
+        source: { dbId: otherId, label: 'Other church' },
         ...over,
       }) as unknown as SongWithContent
 
@@ -278,7 +292,7 @@ describe('AddSongModal', () => {
     })
 
     it('says so, and chooses nothing, when it cannot be copied', async () => {
-      await choose(elsewhere({ chordpro: undefined }))
+      await choose(elsewhere({ uuid: 'gone' }))
       expect(picked).to.have.length(0)
       expect(results().querySelector('status-message').state).to.equal('error')
       expect(results().querySelector('status-message').message).to.equal("Couldn't add the song.")

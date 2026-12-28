@@ -121,6 +121,21 @@ describe('editing a row’s ChordPro', () => {
     expect(failed).to.equal(true)
   })
 
+  it('copies all of the song that this device has: its order, key, tempo and lead sheet', async () => {
+    const row = await song()
+    const form = { v: 3, structures: { edited: { steps: ['a', 'a'] } } }
+    await db.updateSong(row.uuid, each => {
+      Object.assign(each, { key: 'E', tempo: 71, licence: '123', form })
+    })
+    await db.saveScore(scoreRecord(row.uuid, '<score-partwise/>', 'C'))
+    const { uuid } = await copyAsVariant(db, row.uuid, 'Whole')
+    expect(await db.getSong(uuid)).to.deep.include({ key: 'E', tempo: 71, licence: '123', form })
+    expect(await db.getScore(uuid)).to.include({ xml: '<score-partwise/>', key: 'C' })
+    // (the row keeps its own)
+    expect(must(await db.getSong(row.uuid)).form).to.deep.equal(form)
+    expect(await db.getScore(row.uuid)).to.include({ xml: '<score-partwise/>' })
+  })
+
   it('checks a row that has a lead sheet against it again after each edit', async () => {
     const row = await song()
     const xml = writeMusicXml(

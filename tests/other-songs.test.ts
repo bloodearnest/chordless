@@ -6,6 +6,7 @@ import {
   withSongsFromElsewhere,
   withSpaceName,
 } from '../src/js/other-songs.ts'
+import { scoreRecord } from '../src/js/score-record.ts'
 import { SHARED_DB_ID } from '../src/js/share-receiver.ts'
 import { addChart, getLibrarySongs, getSongWithContent } from '../src/js/song-utils.ts'
 import { createSpace, deleteSpace, updateSpace } from '../src/js/space.ts'
@@ -158,6 +159,30 @@ describe('Songs from the other databases', () => {
     expect(record.importSource).to.equal('songselect')
     expect(record.importDate).to.equal('2026-05-04T16:24:37.261Z')
     expect(record.importUser).to.equal('ann')
+  })
+
+  it('brings all of the song: its key and tempo, the order it is sung in, and its lead sheet', async () => {
+    const original = await addChart(elsewhere, BETA, ADD)
+    const form = { v: 3, structures: { edited: { steps: ['a', 'a'] } } }
+    await elsewhere.saveSong({ ...original, key: 'A', tempo: 71, form, generator: 4 })
+    await elsewhere.saveScore(scoreRecord(original.uuid, '<score-partwise/>', 'D'))
+    const [song] = await fromElsewhere()
+    const { uuid } = await addToLibrary(song, library)
+    const record = must(await library.getSong(uuid))
+    expect(record).to.deep.include({ key: 'A', tempo: 71, form, generator: 4 })
+    expect(await library.getScore(uuid)).to.include({ xml: '<score-partwise/>', key: 'D' })
+  })
+
+  it('says so when the song has gone from its space since it was found', async () => {
+    const original = await addChart(elsewhere, BETA, ADD)
+    const [song] = await fromElsewhere()
+    await elsewhere.deleteSong(original.uuid)
+    let refused = ''
+    await addToLibrary(song, library).catch(error => {
+      refused = String(error.message)
+    })
+    expect(refused).to.equal('Beta is no longer in its space')
+    expect(await library.getAllSongs()).to.have.length(0)
   })
 
   it('adds a different chart of a song the library has as a variant, not the default', async () => {

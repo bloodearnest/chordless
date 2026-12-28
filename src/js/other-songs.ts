@@ -8,9 +8,10 @@
 import type { SongSource, SongWithContent } from './data-types.ts'
 import { ChordlessDB } from './db.ts'
 import { databaseExists, SHARED_DB_ID } from './share-receiver.ts'
-import { addChart, getLibrarySongs, getSongWithContent } from './song-utils.ts'
+import { getLibrarySongs, getSongWithContent } from './song-utils.ts'
 import { getSpaceById, listSpaces } from './space.ts'
 import { spaceTitle } from './space-label.ts'
+import { copySongs, emptyReport } from './space-transfer.ts'
 import { t } from './text.ts'
 import { UserError } from './utils/errors.ts'
 
@@ -102,7 +103,8 @@ export function withSongsFromElsewhere(
 /**
  * Add a song from another database to the space's library: a copy of its chart, which
  * is the same song if the library has that chart already, and a variant if it has the song in
- * another form. Sync takes it to the server like any song of the library.
+ * another form. All of the song goes with it (`copySongs`): its key and tempo there, the order it is sung in and its lead sheet. Sync
+ * takes it to the server like any song of the library.
  * @returns the library's song
  */
 export async function addToLibrary(
@@ -110,20 +112,17 @@ export async function addToLibrary(
   library: ChordlessDB
 ): Promise<SongWithContent> {
   // (a chart received in a share stays inside the share: it is read there, and no one's to copy)
-  if (song.source?.dbId === SHARED_DB_ID) throw new UserError(t('share-no-song-copy'))
+  const { dbId } = song.source as SongSource
+  if (dbId === SHARED_DB_ID) throw new UserError(t('share-no-song-copy'))
   if (
-    song.source &&
-    ((await getSpaceById(library.spaceId))?.team?.churchId ||
-      (await getSpaceById(song.source.dbId))?.team?.churchId)
+    (await getSpaceById(library.spaceId))?.team?.churchId ||
+    (await getSpaceById(dbId))?.team?.churchId
   )
     throw new UserError(t('church-no-song-copy'))
-  const record = await addChart(library, song.chordpro, {
-    variantLabel: 'Copied',
-    importSource: song.importSource,
-    importDate: song.importDate,
-    importUser: song.importUser,
-    makeDefault: 'first',
-    title: song.title,
-  })
-  return getSongWithContent(record.uuid, library)
+  const copied = await withSource(dbId, db =>
+    copySongs(db, library, [song.uuid], emptyReport(), 'Copied')
+  )
+  const uuid = copied.get(song.uuid)
+  if (!uuid) throw new Error(`${song.title} is no longer in its space`)
+  return getSongWithContent(uuid, library)
 }

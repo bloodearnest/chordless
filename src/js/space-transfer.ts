@@ -83,14 +83,15 @@ function defaultsFirst(songs: SongRecord[]): SongRecord[] {
 /**
  * Copy songs (all of the source's, or only these uuids) into the destination: the same chart is
  * never added twice (by content hash), and a chart of a song the destination has in another
- * form arrives as a variant of it. Nothing is changed in the source.
+ * form arrives as a variant of it, called `label`, or what it was called. Nothing is changed in the source.
  * @returns the destination's uuid for each source uuid copied or already there
  */
 export async function copySongs(
   source: TransferSource,
   destination: ChordlessDB,
   uuids: string[] | null,
-  report: TransferReport = emptyReport()
+  report: TransferReport = emptyReport(),
+  label?: string
 ): Promise<SongMap> {
   const wanted = uuids && new Set(uuids)
   const songs = defaultsFirst(
@@ -109,7 +110,7 @@ export async function copySongs(
       destination,
       chordpro.content,
       {
-        variantLabel: song.variantLabel || 'Copied',
+        variantLabel: label ?? (song.variantLabel || 'Copied'),
         // (a copy keeps where the song came from, and when: not that it was copied)
         importSource: song.importSource,
         importDate: song.importDate,
