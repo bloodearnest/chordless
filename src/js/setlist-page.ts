@@ -598,6 +598,7 @@ export class SetlistPage {
         console.warn('[WARN] Setlist has no songs')
 
         // Set instance variables for empty setlist
+        this.#sheetsFollow([])
         this.songs = []
         this.currentSetlistId = setlistId
         this.currentSetlist = setlist
@@ -630,6 +631,7 @@ export class SetlistPage {
       if (this._disposed) return
 
       // Store songs for navigation
+      this.#sheetsFollow(songs.map(song => song._setlistEntry))
       this.songs = songs
       this.currentSetlistId = setlistId
       this.currentSetlist = setlist
@@ -1759,6 +1761,17 @@ export class SetlistPage {
     else this._melodyOn.delete(index)
   }
 
+  /**
+   * The songs shown as their lead sheets stay so where they are in the setlist that is to be shown, whoever changed it. (Before anything
+   * is shown, the places are those the route gave)
+   */
+  #sheetsFollow(now: SetlistEntry[]): void {
+    if (!this.songs.length) return
+    const before = this.songs.map(song => song._setlistEntry)
+    const places = [...this._melodyOn].map(index => placeOfViewed(before, index, now))
+    this._melodyOn = new Set(places.filter(place => place >= 0))
+  }
+
   /** How the parts of a song are shown, if they agree */
   songDisplay(songIndex: number) {
     return this.sections.songDisplay(songIndex)
@@ -2186,11 +2199,9 @@ export class SetlistPage {
         })
       })
 
-      // (what this device set for the songs after it is kept by song, so it moves up with them)
-      const without = (songs: Set<number>) =>
-        new Set([...songs].flatMap(at => (at === index ? [] : [at > index ? at - 1 : at])))
-      if (saved) this._melodyOn = without(this._melodyOn)
-      // Reload the setlist
+      // (it may be in the setlist twice: the other is not shown as its lead sheet because this one was)
+      if (saved) this._melodyOn.delete(index)
+      // Reload the setlist: what this device set for the songs after it moves up with them
       await this.renderSetlist(id)
     } catch (error) {
       console.error('Error deleting song from setlist:', error)

@@ -179,6 +179,22 @@ describe('the setlist page: a sync saves its setlist', () => {
     expect(rig.page.sections.states).to.deep.equal({ 2: { 0: hidden } })
   })
 
+  it('keeps the songs shown as their lead sheets so when the setlist is changed elsewhere, and no other', async () => {
+    const setlist = await rig.open(3)
+    // (the songs here have no lead sheet, which drawing one would find, and take it out of the set)
+    rig.page.applyMelodyMode = async () => {}
+    rig.page._melodyOn = new Set([0, 1])
+
+    // Alpha (0) is now last, and Bravo (1) is gone
+    await savedWith(setlist.id, [song(3), song(2), song(0)])
+    await pulled([setlist.id])
+    expect([...rig.page._melodyOn]).to.deep.equal([2])
+
+    await savedWith(setlist.id, [])
+    await pulled([setlist.id])
+    expect(rig.page._melodyOn.size).to.equal(0)
+  })
+
   it('goes to the overview when the song being viewed is no longer in the setlist', async () => {
     const setlist = await rig.open(3, {}, { songIndex: 1 })
 

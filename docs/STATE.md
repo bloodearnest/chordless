@@ -69,6 +69,8 @@ already does this for a changed setlist, `applyChangedSetlist`), whatever the or
   content hashes, keeps the song being viewed and says what changed). It does not follow a write made in the same tab by something else.
   Draws of the whole setlist take turns, each reading it when its turn comes (`renderSetlist`), and the page listens for changes from before its first draw, so one saved while it is
   opening is shown after it. Until then a slow draw could finish last with what it had read first, and a sync during opening was missed (`tests/setlist-page-loading.test.ts`).
+  What the page holds for a song by its place goes with the song in every draw, whoever moved it: how its sections are shown and its capo are read again by song, and whether it is shown as
+  its lead sheet is carried over (`#sheetsFollow`). Until 2026-12-28 a setlist reordered by a sync left the lead sheet view at the place, on another song.
   Each song it shows holds its own entry of that copy, in the same place, so one method takes a stored setlist as the copy (`#takeStored`) and gives every song its entry again:
   when the two were changed apart, a key chosen after edit mode had been left was stored and not drawn, and a capo then wrote the old key back. There is a song for every entry, one that is not on
   this device too (`buildRuntimeSongs`): with one left out, an edit went to the song beside it. `tests/setlist-page-model.test.ts` holds this through random edits.
