@@ -4,8 +4,9 @@
  */
 import { expect } from '@open-wc/testing'
 import { ChordlessDB } from '../src/js/db.ts'
-import { isEdited, problemWith, saveEdit, textToEdit } from '../src/js/edited-chart.ts'
-import { formOf } from '../src/js/song-structures.ts'
+import { isEdited, problemWith, saveEdit, stepsOnto, textToEdit } from '../src/js/edited-chart.ts'
+import { keepForm } from '../src/js/save-waiting.ts'
+import { formOf, songStructures, summaryOf, withEdited } from '../src/js/song-structures.ts'
 import { createSong } from '../src/js/song-utils.ts'
 import { must } from './must.ts'
 import { deleteDatabase, suppressConsoleLogs } from './test-helpers.ts'
@@ -144,6 +145,72 @@ describe('an edited chart', () => {
       await undo()
       expect(await row(mine.uuid)).to.include({ variantLabel: 'Jazzy', isDefault: true })
       expect(await text(mine.uuid)).to.contain('[Em]')
+    })
+  })
+
+  describe('what was set for the song', () => {
+    const PARTS =
+      '{title: Amazing Grace}\n{key: G}\n{tempo: 80}\n\n{comment: Verse 1}\n[G]One\n\n{comment: Chorus}\n[C]Two'
+    const order = async (uuid: string) => {
+      const chosen = songStructures((await row(uuid)).form)?.structures.find(
+        ({ isDefault }) => isDefault
+      )
+      return chosen && summaryOf(chosen.runs)
+    }
+    /** A song in the key and tempo the library gave it, with the order a leader set */
+    async function setUp() {
+      const from = await createSong(PARTS, { importSource: 'songselect' }, db)
+      await keepForm(db, from, null)
+      await db.updateSong(from.uuid, each => {
+        const form = must(formOf(each.form))
+        const [verse, chorus] = form.sections.map(({ chart: [part] }) => must(part).id)
+        const steps = [verse, chorus, chorus] as string[]
+        const edited = withEdited(form, steps, { at: 'then' })
+        Object.assign(each, { key: 'A', tempo: 72, form: edited })
+      })
+      return from.uuid
+    }
+
+    it('stays with an edited chart: its key, tempo and the order it is sung in', async () => {
+      const uuid = await setUp()
+      expect(await order(uuid)).to.equal('Verse 1 · Chorus ×2')
+      const { song: mine } = await saveEdit(db, uuid, PARTS.replace('One', 'Won'), NEW)
+      expect(await row(mine.uuid)).to.include({ key: 'A', tempo: 72 })
+      expect(await order(mine.uuid)).to.equal('Verse 1 · Chorus ×2')
+
+      // Edited again, in place, and undone
+      const again = await saveEdit(db, mine.uuid, PARTS.replace('One', '1'), NEW)
+      expect(await row(mine.uuid)).to.include({ key: 'A', tempo: 72 })
+      expect(await order(mine.uuid)).to.equal('Verse 1 · Chorus ×2')
+      await again.undo()
+      expect(await row(mine.uuid)).to.include({ key: 'A', tempo: 72 })
+      expect(await order(mine.uuid)).to.equal('Verse 1 · Chorus ×2')
+    })
+
+    it('gives way to a key or a tempo that was edited', async () => {
+      const text = PARTS.replace('{key: G}', '{key: D}').replace('80', '90')
+      const { song: mine } = await saveEdit(db, await setUp(), text, NEW)
+      expect(await row(mine.uuid)).to.include({ key: 'D', tempo: 90 })
+    })
+
+    it('follows a section that was renamed, and leaves out one that was taken out', async () => {
+      const uuid = await setUp()
+      const renamed = PARTS.replace('Chorus', 'Refrain')
+      const { song: first } = await saveEdit(db, uuid, renamed, NEW)
+      expect(await order(first.uuid)).to.equal('Verse 1 · Refrain ×2')
+      const { song: second } = await saveEdit(
+        db,
+        uuid,
+        PARTS.split('\n\n{comment: Chorus}')[0] as string,
+        NEW
+      )
+      expect(await order(second.uuid)).to.equal('Verse 1')
+    })
+
+    it('is none where there is no form, or nothing of the order is left', async () => {
+      const { form } = await row(await setUp())
+      expect(stepsOnto(['x'], form, form)).to.equal(null)
+      expect(stepsOnto(['x'], null, form)).to.equal(null)
     })
   })
 

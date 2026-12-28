@@ -9,8 +9,10 @@ import { saveTogether } from './library-draft.ts'
 import { ChordProParser, SHEET_PART } from './parser.ts'
 import { keepForm } from './save-waiting.ts'
 import { EDITED } from './song-source.ts'
+import { formOf, partsOf, withEdited } from './song-structures.ts'
 import { chartIdentity, createSong, overwriteSong } from './song-utils.ts'
 import { makeDefault, renameVariant } from './song-versions.ts'
+import { libraryStructure } from './structure-viewer.ts'
 import { getAvailableKeys } from './transpose.ts'
 
 const parser = new ChordProParser()
@@ -69,6 +71,61 @@ export interface SavedEdit {
   undo: () => Promise<string>
 }
 
+/**
+ * Steps of a song's order as parts of the edited chart: each the section of the same name (the nth of that name), or, where one was
+ * renamed and none added or taken out, the one in its place. A step whose section was taken out goes with it. Null where none is left
+ */
+export function stepsOnto(
+  steps: string[],
+  before: SongRecord['form'],
+  after: SongRecord['form']
+): string[] | null {
+  const [was, now] = [formOf(before), formOf(after)]
+  if (!was || !now) return null
+  const parts = partsOf(was).chart
+  const edited = partsOf(now).chart
+  // (a step of the lead sheet's order is the part of the chart that it is)
+  const bound = new Map(
+    was.sections.flatMap(({ sheet }) => sheet.map(({ id, part }) => [id, part]))
+  )
+  const kept = steps.flatMap(step => {
+    const at = parts.findIndex(({ id }) => id === (bound.get(step) ?? step))
+    const part = parts[at]
+    if (!part) return []
+    const nth = parts.slice(0, at).filter(({ name }) => name === part.name).length
+    const same = edited.filter(({ name }) => name === part.name)[nth]
+    return same ?? (parts.length === edited.length ? edited[at] : undefined) ?? []
+  })
+  return kept.length ? kept.map(({ id }) => id) : null
+}
+
+/**
+ * Keep what was set for the song apart from its chart: its key and tempo in the library, but for one whose line was edited, and the order it
+ * is sung in. (Saving a text takes all of them from it.)
+ */
+async function keepSet(
+  db: ChordlessDB,
+  from: SongRecord,
+  before: string,
+  text: string,
+  uuid: string
+): Promise<void> {
+  const [was, now] = [before, text].map(each => parser.parse(each).metadata)
+  await db.updateSong(uuid, song => {
+    if (was?.key === now?.key) song.key = from.key
+    if (was?.tempo === now?.tempo) song.tempo = from.tempo
+    const form = formOf(song.form)
+    // (an edited variant's own order was kept as its form was worked out again, by the parts' lasting ids)
+    const order = form && !form.structures.edited && libraryStructure(from.form)
+    const steps = order && stepsOnto(order.steps, from.form, song.form)
+    if (steps)
+      song.form = withEdited(form, steps, { at: new Date().toISOString() }) as unknown as Record<
+        string,
+        unknown
+      >
+  })
+}
+
 /** Save an edited text, all of it or none: a new variant of the one it was made from, or, of a variant that was made by an edit, that one */
 export async function saveEdit(
   library: ChordlessDB,
@@ -100,11 +157,12 @@ export async function saveEdit(
     if (saved.variantLabel !== label) await renameVariant(db, saved.uuid, label)
     if (byDefault) await makeDefault(db, saved.uuid)
     await keepForm(db, saved, null)
+    await keepSet(db, from, chart.content, text, saved.uuid)
     return {
       song: (await db.getSong(saved.uuid)) as SongRecord,
       was: {
         text: inPlace ? chart.content : null,
-        label: from.variantLabel,
+        song: from,
         defaultUuid: byDefault && before?.uuid !== saved.uuid ? before?.uuid : undefined,
       },
     }
@@ -114,8 +172,11 @@ export async function saveEdit(
       if (was.defaultUuid) await makeDefault(db, was.defaultUuid)
       if (was.text === null) return
       const put = await overwriteSong(song.uuid, was.text, db)
-      if (put.variantLabel !== was.label) await renameVariant(db, song.uuid, was.label)
-      await keepForm(db, put, null)
+      const { variantLabel, key, tempo, form } = was.song
+      if (put.variantLabel !== variantLabel) await renameVariant(db, song.uuid, variantLabel)
+      await db.updateSong(song.uuid, stored => {
+        Object.assign(stored, { key, tempo, form })
+      })
     })
     // (hidden, and not removed: a setlist may have it by now, and keeps its chart)
     if (was.text === null) await library.setSongDeleted(song.uuid, true)

@@ -2272,11 +2272,22 @@ chart-edit-save-new = Save as a variant
 chart-edit-empty = There are no words or chords to save.
 chart-edit-identity = The title and the CCLI number say which song this is, so they can’t be changed here.
 chart-edit-key = The chart needs its key, such as {"{"}key: G{"}"}, so that setlists can change it.
+# The key line was changed. { $from } is the key it said, { $to } the one it says now.
+chart-edit-new-key = You changed the key from { $from } to { $to }. That does not move the chords: only do this if they are written in { $to }.
+# The editor opens with changes that were typed before and not saved.
+chart-edit-resumed = These are the changes you had not saved.
+chart-edit-start-again = Start again
 chart-edit-failed = The chart could not be saved: { $reason }
-# The button of the message that the editor was closed with changes in it: it opens again, as it was.
-chart-edit-go-on = Go on editing
+# Said after "Saved as …", where the chart was edited in a setlist.
+chart-edit-setlist-plays = This setlist plays it now.
+# Said after "Saved as …", where it was made the song's default. { $count } is how many setlists to come play another variant.
+chart-edit-other-setlists = { $count ->
+    [one] { $count } setlist to come plays
+   *[other] { $count } setlists to come play
+  } another variant: change them in the song’s details.
+chart-edit-setlist-waits = This setlist can play it once it is in the church’s library: choose it there with the variant button.
 toast-chart-open-failed = Could not open the chart.
-toast-chart-not-saved = Your changes to the chart are not saved.
+toast-chart-not-saved = Your changes to the chart are not saved yet. Press Edit chart again to go on with them.
 # { $variant } is the name of the variant.
 toast-chart-saved = Saved as { $variant }.
 toast-chart-undo-failed = Could not undo the change to the chart.

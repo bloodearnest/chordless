@@ -13,6 +13,7 @@ import { writeMusicXml } from '../src/js/score-musicxml.ts'
 import { scoreRecord } from '../src/js/score-record.ts'
 import { createSong } from '../src/js/song-utils.ts'
 import { createSpace, deleteSpace, setSpaceReadOnly } from '../src/js/space.ts'
+import { makeEntry, makeSetlist } from './builders.ts'
 import { installFakeAuthWorker } from './fake-auth-worker.ts'
 import { must } from './must.ts'
 import { measure, melodyOf } from './score-build.ts'
@@ -39,6 +40,7 @@ describe('chart-editor', () => {
   })
   afterEach(async () => {
     clearToasts()
+    sessionStorage.clear()
     list?.remove()
     db.db?.close()
     await deleteSpace(spaceId)
@@ -99,14 +101,14 @@ describe('chart-editor', () => {
     const mine = must(variants.find(({ uuid }) => uuid === edited[0]))
     expect(mine).to.include({ variantLabel: 'Evening', isDefault: false })
     expect(shownToast()?.message).to.equal('Saved as Evening.')
-    await waitUntil(() => inList('.label').length === 2, 'the list to have it')
+    await waitUntil(() => inList('.edit').length === 2, 'the list to have it')
     expect(changed).to.equal(1)
 
     // Undo: the page is told to show the one there was
     must(shownToast()?.action).run()
     await waitUntil(() => edited.length === 2, 'it to be undone')
     expect(edited[1]).to.equal(song.uuid)
-    await waitUntil(() => inList('.label').length === 1, 'the list to be as it was')
+    await waitUntil(() => inList('.edit').length === 1, 'the list to be as it was')
   })
 
   it('can make it the default, and calls it "Edited" when it is given no name', async () => {
@@ -123,7 +125,7 @@ describe('chart-editor', () => {
     })
 
     // Edited again, it is that variant that changes, and there is no asking whether to make it the default
-    await waitUntil(() => inList('.label').length === 2, 'the list to have it')
+    await waitUntil(() => inList('.edit').length === 2, 'the list to have it')
     await edit(0)
     expect(text()).to.contain('saved to this variant')
     expect($('.default')).to.equal(null)
@@ -204,10 +206,121 @@ describe('chart-editor', () => {
     await type(typed)
     must($('.cancel')).click()
     await waitUntil(() => shownToast(), 'the message')
-    expect(shownToast()?.message).to.equal('Your changes to the chart are not saved.')
-    must(shownToast()?.action).run()
-    await waitUntil(isOpen, 'it to open again')
+    expect(shownToast()?.message).to.contain('not saved yet. Press Edit chart again')
+
+    // Opened again, though the page was loaded again meanwhile
+    list.remove()
+    await open()
+    await edit()
     expect($<HTMLTextAreaElement>('textarea')?.value).to.equal(typed)
+    expect(text()).to.contain('These are the changes you had not saved.')
+    must($('.again')).click()
+    await editor().updateComplete
+    expect($<HTMLTextAreaElement>('textarea')?.value).to.equal(CHART)
+    must($('.cancel')).click()
+    await edit()
+    expect($('.resumed')).to.equal(null)
+  })
+
+  it('forgets what was typed over a chart that has changed since, and goes on where it cannot be kept', async () => {
+    await open()
+    await edit()
+    await type(CHART.replace('[C]', '[Am]'))
+    must($('.cancel')).click()
+    const other = CHART.replace('[C]', '[D]')
+    await db.saveChordPro({ id: song.chordproFileId, content: other, contentHash: 'other' })
+    await edit()
+    expect($<HTMLTextAreaElement>('textarea')?.value).to.equal(other)
+
+    const { setItem } = Storage.prototype
+    Storage.prototype.setItem = () => {
+      throw new Error('full')
+    }
+    try {
+      await type(CHART)
+    } finally {
+      Storage.prototype.setItem = setItem
+    }
+    expect($<HTMLTextAreaElement>('textarea')?.value).to.equal(CHART)
+  })
+
+  it('says what a changed key line means, before it is saved', async () => {
+    await open()
+    await edit()
+    await type(CHART.replace('{key: G}', '{key: A}'))
+    await waitUntil(() => $('.new-key'), 'the note')
+    expect($('.new-key')?.textContent).to.contain('from G to A. That does not move the chords')
+    await type(CHART)
+    await waitUntil(() => !$('.new-key'), 'the note to go')
+  })
+
+  describe('with a page that does more with it', () => {
+    const also = (what: ChartEditedEvent['also']) =>
+      list.addEventListener(ChartEditedEvent.type, event => {
+        if ((event as ChartEditedEvent).from) (event as ChartEditedEvent).also = what
+      })
+    async function saveOne() {
+      await edit()
+      await type(CHART.replace('[C]', '[Am]'))
+      save()
+      await waitUntil(() => edited.length === 1, 'it to be saved')
+    }
+
+    it('says what came of it, and undoes both, that first', async () => {
+      await open()
+      const done: string[] = []
+      also(
+        Promise.resolve({
+          said: 'This setlist plays it now.',
+          undo: async () => void done.push(`setlist, with ${edited.length}`),
+        })
+      )
+      await saveOne()
+      await waitUntil(() => shownToast()?.message.includes('plays it now'), 'the message')
+      expect(shownToast()?.message).to.equal('Saved as Edited. This setlist plays it now.')
+      must(shownToast()?.action).run()
+      await waitUntil(() => edited.length === 2, 'it to be undone')
+      expect(done).to.deep.equal(['setlist, with 1'])
+    })
+
+    it('undoes that too when it was undone before it was done', async () => {
+      await open()
+      let finish: (more: { said: string; undo: () => Promise<void> }) => void = () => {}
+      also(new Promise(resolve => (finish = resolve)))
+      await saveOne()
+      must(shownToast()?.action).run()
+      await waitUntil(() => edited.length === 2, 'it to be undone')
+      let undone = 0
+      finish({ said: 'x', undo: async () => void undone++ })
+      await waitUntil(() => undone === 1, 'that to be undone')
+    })
+
+    it('says so when that fails, with the chart saved', async () => {
+      await open()
+      const failing = Promise.reject(new Error('no'))
+      failing.catch(() => {})
+      also(failing)
+      await saveOne()
+      await waitUntil(() => shownToast()?.message.startsWith("Couldn't change"), 'the failure')
+      expect(await db.getAllSongs()).to.have.length(2)
+    })
+  })
+
+  it('says how many setlists to come play another variant than the new default', async () => {
+    await db.saveSetlist(
+      makeSetlist({
+        id: 'soon',
+        date: '2999-01-01',
+        songs: [makeEntry({ songId: song.id, songUuid: song.uuid })],
+      })
+    )
+    await open()
+    await edit()
+    await type(CHART.replace('[C]', '[Am]'))
+    must($<HTMLInputElement>('.default input')).click()
+    save()
+    await waitUntil(() => shownToast()?.message.includes('setlist to come'), 'the message')
+    expect(shownToast()?.message).to.contain('1 setlist to come plays another variant')
   })
 
   it('says so when the chart is not there to be edited, or an edit cannot be undone', async () => {

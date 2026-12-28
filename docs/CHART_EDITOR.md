@@ -62,12 +62,18 @@ or anyone in their own space.
   of a variant made this way changes that one.
 - It has no lead sheet, and the page says so before it is saved. The lines that say which part of the sheet a section is (`x_chordless_part`) are taken out.
 - Refused, with the reason, and nothing typed lost: no words or chords; another title or CCLI number (it would be another song's chart); no key.
-- Closed with changes, it says they are not saved, and "Go on editing" opens it again as it was. Saved, it offers Undo.
+- **What was set for the song stays with it**: its key and tempo in the library, unless that line was edited, and the order it is sung in, step by step to the sections of the
+  same name (`stepsOnto`). A changed key line is said before it is saved, as it does not move the chords.
+- **Opened from a setlist, the setlist plays the new variant**, in the key, tempo and order it had there, for whoever may change it (`playEdited`,
+  `setlist/variants-controller.ts`). A church's variant is sent to its library first, as nobody else could open it: with no connection the setlist stays as it was, and says so.
+- **Made the default**, it says how many setlists to come play another variant. They are moved from the song's details (`<setlists-on-another>`).
+- What is typed and not saved is kept until the tab is closed (`sessionStorage`, on this device), and is there when the chart is opened again. Saved, it offers Undo, which puts back the setlist too.
 - Tried on every chart in the backup of 2026-12-22 (1,004 texts, those made from lead sheets among them): none was refused, and each had a structure.
 
-**Left**: "Use in this setlist", when it is opened from one (a church's variant has to reach the library first: nobody else could open it), and, wherever a default is
-changed, saying how many upcoming setlists have the old one and offering to change them (SONG_VERSIONS.md, "Decided", 4). Until then the variant is chosen in the setlist
-with the variant button.
+**Left**: a hidden section is kept by its number, so adding or taking out a section of a variant that is edited again can hide another one, on each device that hid one.
+
+**A mistake in a lead sheet song is not for the text** (the owner, 2026-12-28: "sometimes it will be a variant, sometimes a correction to the default"): losing the sheet
+music for one word is not all right. It is put right on the sheet, by the slices that follow, and that version made the default.
 
 The fallback is first as it is the smallest, serves every use at once, and has the saving that the others need.
 Then "This setlist only", as below: a reharmonisation is often for one Sunday.

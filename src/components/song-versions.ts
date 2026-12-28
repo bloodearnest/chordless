@@ -90,6 +90,7 @@ export class SongVersions extends LitElement {
     _mayDeleteSong: { state: true },
     _own: { state: true },
     _mayChange: { state: true },
+    _mayEdit: { state: true },
     _church: { state: true },
   }
 
@@ -114,6 +115,8 @@ export class SongVersions extends LitElement {
   declare _own: ReadonlyMap<string, OwnDetails>
   /** Whether this person may change the song */
   declare _mayChange: boolean
+  /** Whether they may edit its charts: not in a space this device only reads */
+  declare _mayEdit: boolean
   /** The church whose song they change, '' for none (`churchChanged`) */
   declare _church: string
 
@@ -227,6 +230,7 @@ export class SongVersions extends LitElement {
     this._mayDeleteSong = true
     this._own = new Map()
     this._mayChange = false
+    this._mayEdit = false
     this._church = ''
   }
 
@@ -254,6 +258,7 @@ export class SongVersions extends LitElement {
       this._church = churchChanged(space)
       this._mayDeleteSong = mayDeleteSong(role)
       this._mayChange = mayChangeSong(role)
+      this._mayEdit = this._mayChange && Boolean(space && !space.readOnly)
       // (before the versions, which are drawn with it)
       this._own = await ownDetails(db, variants, this._mayChange)
       this._variants = variants.map(variant => ({
@@ -422,7 +427,7 @@ export class SongVersions extends LitElement {
                         )}>${t('action-make-default')}</button>`
                 }
                 ${
-                  this._mayChange
+                  this._mayEdit
                     ? html`<button class="btn edit" @click=${() => this.#edit(variant)}>${t('versions-edit')}</button>`
                     : nothing
                 }
