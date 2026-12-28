@@ -63,6 +63,44 @@ test('the details hash of a song is what it was: changing what is hashed breaks 
   )
 })
 
+/** A song with everything that is in the details, and what they are said in: the text that is hashed, in its order */
+const WHOLE = {
+  licence: '123456',
+  variantOf: 'u0',
+  isDefault: false,
+  importSource: 'songselect-lead-sheet',
+  generator: 4,
+  detection: { detector: 1 },
+  form: { v: 3, structures: { edited: { steps: ['a'] } } },
+}
+const WHOLE_TEXT =
+  '{"songId":"ccli-1","title":"Who Else","ccli":"1","key":"Ab","licence":"123456","isDefault":false,"variantOf":"u0","variantLabel":"Original","importSource":"songselect-lead-sheet","generator":4,"detection":{"detector":1},"form":{"v":3,"structures":{"edited":{"steps":["a"]}}}}'
+
+test('the details of a song with all of them are what they were, in the same order, on both sides', () => {
+  const { id: songId, ccliNumber: ccli, title, key, variantLabel } = song()
+  const remote = {
+    songUuid: 'u1',
+    songId,
+    ccli,
+    title,
+    key,
+    variantLabel,
+    ...WHOLE,
+  } as unknown as SpaceSong
+  assert.equal(JSON.stringify(metadata(song(WHOLE))), WHOLE_TEXT)
+  assert.equal(JSON.stringify(remoteMetadata(remote)), WHOLE_TEXT)
+})
+
+test('a detail that is not set is said, or left out, as it was', () => {
+  const none = { importSource: null, generator: null, detection: null, form: null }
+  assert.equal(
+    JSON.stringify(metadata(song({ ...none, key: null, licence: undefined }))),
+    '{"songId":"ccli-1","title":"Who Else","ccli":"1","key":null,"licence":null,"isDefault":true,"variantOf":null,"variantLabel":"Original"}'
+  )
+  // (an old record that never had a key is not one that says it has none)
+  assert.equal('key' in JSON.parse(JSON.stringify(metadata(song({ key: undefined })))), false)
+})
+
 test('the library’s side of a song hashes the same as the device’s side of the same song', async () => {
   const remote: SpaceSong = {
     songUuid: 'u1',
