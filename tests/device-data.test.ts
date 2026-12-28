@@ -283,7 +283,7 @@ describe('the data section of the This device page', () => {
   })
 })
 
-describe('who may export a library', () => {
+describe('who may export a library, and what it is called', () => {
   const names: string[] = []
   const spaces: string[] = []
   afterEach(async () => {
@@ -318,10 +318,10 @@ describe('who may export a library', () => {
     }
     return registry
   }
-  async function teamOf(churchId: string, role: 'admin' | 'writer') {
+  async function teamOf(churchId: string, role: 'admin' | 'writer', churchName?: string) {
     const space = await createSpace(`Team ${crypto.randomUUID().slice(0, 6)}`)
     spaces.push(space.id)
-    await updateSpace(space.id, { team: { id: `t-${space.id}`, role, churchId } })
+    await updateSpace(space.id, { team: { id: `t-${space.id}`, role, churchId, churchName } })
   }
 
   it('is their own Personal library, and a church’s only if they are an admin of it', async () => {
@@ -341,6 +341,26 @@ describe('who may export a library', () => {
       'church-theirs': false,
       'church-absent': false,
     })
+  })
+
+  it('calls a church’s library by the church’s name as it is now, not the one it was recorded with', async () => {
+    // (`named` was recorded under a team's name; `unnamed` has a team that does not say its church's name)
+    await teamOf('named', 'admin', 'Gateway Church')
+    await teamOf('named', 'admin', 'Gateway Church')
+    await teamOf('unnamed', 'admin')
+    // (a space of the person's own is no church's)
+    spaces.push((await createSpace(`Own ${crypto.randomUUID().slice(0, 6)}`)).id)
+    const found = await libraryContents(
+      await registered([
+        ['named', 'admin'],
+        ['unnamed', 'admin'],
+      ])
+    )
+    expect(found.map(each => [each.id, each.name])).to.deep.equal([
+      ['personal', 'Personal'],
+      ['church-unnamed', 'Church unnamed'],
+      ['church-named', 'Gateway Church'],
+    ])
   })
 })
 

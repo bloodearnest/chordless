@@ -384,7 +384,7 @@ export async function moveToLibraries(
         id: churchLibraryName(churchId),
         kind: 'church',
         churchId,
-        name: teams[0].name,
+        name: teams.find(team => team.team?.churchName)?.team?.churchName ?? teams[0].name,
         movedFrom: teams.map(team => team.id),
       },
       from: teams,

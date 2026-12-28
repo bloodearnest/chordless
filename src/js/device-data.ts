@@ -62,19 +62,38 @@ export interface LibraryContents {
   name: string
   /** The church it is of (none for a Personal library) */
   churchId?: string
+  /** Its songs, each once however many variants it has */
   songs: number
   setlists: number
   bytes: number
 }
 
-/** The churches this person is an admin of (an admin of a church is one on every team space of it that is on this device) */
-export async function adminChurches(): Promise<Set<string>> {
+/** A church as the team spaces of it on this device have it */
+interface ChurchHere {
+  /** Its name, as the server last said it */
+  name?: string
+  /** Whether this person is an admin of it (an admin of a church is one on every team space of it) */
+  admin: boolean
+}
+
+/** The churches that have a team on this device, by id */
+async function churchesHere(): Promise<Map<string, ChurchHere>> {
   const { listSpaces } = await import('./space.ts')
-  return new Set(
-    (await listSpaces()).flatMap(space =>
-      space.team?.churchId && space.team.role === 'admin' ? [space.team.churchId] : []
-    )
-  )
+  const churches = new Map<string, ChurchHere>()
+  for (const { team } of await listSpaces()) {
+    if (!team?.churchId) continue
+    const known = churches.get(team.churchId)
+    churches.set(team.churchId, {
+      name: known?.name || team.churchName,
+      admin: known?.admin || team.role === 'admin',
+    })
+  }
+  return churches
+}
+
+/** The churches this person is an admin of */
+export async function adminChurches(): Promise<Set<string>> {
+  return new Set([...(await churchesHere())].flatMap(([id, church]) => (church.admin ? [id] : [])))
 }
 
 /** A library's local IndexedDB database, opened whole (no team is given: all the library's setlists, not one team's) */
@@ -90,8 +109,9 @@ export async function libraryContents(given?: LibraryRegistry): Promise<LibraryC
   await registry.init()
   try {
     const found: LibraryContents[] = []
-    const admins = await adminChurches()
+    const churches = await churchesHere()
     for (const library of await registry.listLibraries()) {
+      const church = churches.get(library.churchId ?? '')
       const db = await openLibrary(library)
       try {
         const { songs, setlists } = await contentsOf(db)
@@ -99,8 +119,9 @@ export async function libraryContents(given?: LibraryRegistry): Promise<LibraryC
           id: library.id,
           kind: library.kind,
           ...(library.churchId ? { churchId: library.churchId } : {}),
-          canTransfer: library.kind === 'personal' || admins.has(library.churchId ?? ''),
-          name: library.name,
+          canTransfer: library.kind === 'personal' || Boolean(church?.admin),
+          // (the registry keeps the name from when the library was made, which was a team's, and a church can be renamed)
+          name: church?.name || library.name,
           songs: songs.count,
           setlists: setlists.count,
           bytes: songs.bytes + setlists.bytes,
