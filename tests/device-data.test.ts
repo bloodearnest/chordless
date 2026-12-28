@@ -346,7 +346,10 @@ describe('who may export a library, and what it is called', () => {
   it('calls a church’s library by the church’s name as it is now, not the one it was recorded with', async () => {
     // (`named` was recorded under a team's name; `unnamed` has a team that does not say its church's name)
     await teamOf('named', 'admin', 'Gateway Church')
+    await teamOf('named', 'admin', 'Gateway Church')
     await teamOf('unnamed', 'admin')
+    // (a space of the person's own is no church's)
+    spaces.push((await createSpace(`Own ${crypto.randomUUID().slice(0, 6)}`)).id)
     const found = await libraryContents(
       await registered([
         ['named', 'admin'],
