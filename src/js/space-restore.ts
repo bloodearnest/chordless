@@ -22,34 +22,12 @@
 
 import type { ChartEdit, ChordProRecord, Setlist, SongRecord } from './data-types.ts'
 import type { ChordlessDB } from './db.ts'
+import { CONTENT_FIELDS } from './song-fields.ts'
 import type { FormDocument } from './song-form-document.ts'
 import type { SpaceExport } from './space-export.ts'
 import { editOf } from './space-transfer.ts'
 import { setlistContent, setlistContentHash } from './sync/setlist-hash.ts'
 import { ulid } from './ulid.ts'
-
-/** The fields of a chart's record that an export keeps, and a reset compares and replaces */
-const SONG_CONTENT_FIELDS = [
-  'id',
-  'variantOf',
-  'isDefault',
-  'variantLabel',
-  'ccliNumber',
-  'title',
-  'titleNormalized',
-  'author',
-  'copyright',
-  'key',
-  'originalKey',
-  'tempo',
-  'originalTempo',
-  'time',
-  'importDate',
-  'importUser',
-  'importSource',
-  'sourceUrl',
-  'licence',
-] as const
 
 /** A song or setlist a reset would touch */
 export interface ResetItem {
@@ -116,7 +94,7 @@ function songDiffers(
 ): boolean {
   if (hereChart?.content !== content || (edit && hereChart?.base !== edit.base)) return true
   if (there.form && !same(decidedIn(here.form), decidedIn(there.form))) return true
-  return SONG_CONTENT_FIELDS.some(
+  return CONTENT_FIELDS.some(
     field => there[field] !== undefined && !same(here[field], there[field])
   )
 }

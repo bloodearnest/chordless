@@ -170,6 +170,8 @@ sync after an update, had that overwritten.) The song model test (`library-song-
 realistic library (`tests/realistic-library.ts`), has a device update its build (`update-build`) and a song's origin change
 (`change-origin`), and is run with enough runs (300) to find these; a hand-written scenario of each is beside it.
 
+Which fields are details, and in what order, is said once in `src/js/song-fields.ts`: one that is added is hashed only where it is set.
+
 ## What is not synced
 
 Source PDFs, and what belongs to the device: fonts and sizes, the theme, keep-awake, the media player's settings and

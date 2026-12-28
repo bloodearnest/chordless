@@ -25,6 +25,7 @@ import { PAD_FILE_KEYS } from './pad-keys.ts'
 import { type PadSet, readPadSetAudio, uploadPadSet } from './pad-set-service.ts'
 import { collectPersonalLayer, type PersonalLayer } from './personal-layer.ts'
 import { scoreRecord } from './score-record.ts'
+import { type BackupSong, forBackup } from './song-fields.ts'
 import {
   editOf,
   type TransferReport,
@@ -76,35 +77,8 @@ export interface ExportChurch {
   members: { id: string; name: string | null; email: string | null; role: MemberRole }[]
 }
 
-/** The fields of a chart's record that an export keeps */
-type ExportSong = Pick<
-  SongRecord,
-  | 'uuid'
-  | 'id'
-  | 'variantOf'
-  | 'isDefault'
-  | 'variantLabel'
-  | 'ccliNumber'
-  | 'title'
-  | 'titleNormalized'
-  | 'author'
-  | 'copyright'
-  | 'key'
-  | 'originalKey'
-  | 'tempo'
-  | 'originalTempo'
-  | 'time'
-  | 'importDate'
-  | 'importUser'
-  | 'importSource'
-  | 'sourceUrl'
-  | 'modifiedDate'
-  | 'deletedAt'
-  | 'generator'
-  | 'detection'
-  | 'form'
-  | 'licence'
-> & {
+/** A song in an export: its record, and the files its chart is in */
+type ExportSong = BackupSong & {
   file: string
   /** Of an edited chart: the file of its text before the edit, and that text's hash then (`ChordProRecord`) */
   edited?: { file: string; from: string }
@@ -187,31 +161,7 @@ export async function createExport(
     const before = `${name}.before-edit.cho`
     if (edit) files.push({ name: before, data: edit.base })
     songs.push({
-      uuid: song.uuid,
-      id: song.id,
-      variantOf: song.variantOf,
-      isDefault: song.isDefault,
-      variantLabel: song.variantLabel,
-      ccliNumber: song.ccliNumber,
-      title: song.title,
-      titleNormalized: song.titleNormalized,
-      author: song.author,
-      copyright: song.copyright,
-      key: song.key,
-      originalKey: song.originalKey,
-      tempo: song.tempo,
-      originalTempo: song.originalTempo,
-      time: song.time,
-      importDate: song.importDate,
-      importUser: song.importUser,
-      importSource: song.importSource,
-      sourceUrl: song.sourceUrl,
-      modifiedDate: song.modifiedDate,
-      ...(song.deletedAt ? { deletedAt: song.deletedAt } : {}),
-      generator: song.generator,
-      detection: song.detection,
-      form: song.form,
-      licence: song.licence,
+      ...forBackup(song),
       file,
       ...(edit ? { edited: { file: before, from: edit.editedFrom } } : {}),
     })

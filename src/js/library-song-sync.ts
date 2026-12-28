@@ -11,6 +11,13 @@ import type {
 import type { ChordlessDB } from './db.ts'
 import { NO_CHANGE, normalizeTitle, parseTempo } from './db.ts'
 import { ChordProParser } from './parser.ts'
+import {
+  detailsHere,
+  detailsThere,
+  firstDetails,
+  recordFrom,
+  sentAsTheyAre,
+} from './song-fields.ts'
 import { FROM_LIBRARY, songSource } from './song-source.ts'
 import type { ReportSongs } from './song-sync-progress.ts'
 import { chartFields } from './song-utils.ts'
@@ -106,87 +113,10 @@ function originOf(song: SongRecord): string | null {
   return /^[a-z][a-z0-9-]{0,31}$/.test(source) ? source : null
 }
 
-/**
- * Where a chart came from, how it was made and what was found of it, as the library keeps them: only the ones that are set, so
- * the metadata (and the hash of it, which says whether it changed) of a song that has none is what it always was
- */
-function originFields(
-  source: string | null | undefined,
-  generator: number | null | undefined,
-  detection: Record<string, unknown> | null | undefined
-) {
-  return {
-    ...(source ? { importSource: source } : {}),
-    ...(typeof generator === 'number' ? { generator } : {}),
-    ...(detection ? { detection } : {}),
-  }
-}
-
-/**
- * The song's form (docs/RECONCILE.md, "Storage and sync"): only where it has one, so the metadata (and its hash) of a song with none is
- * what it always was, and a device that last agreed with the library before forms were kept sees nothing changed
- */
-const formFields = (form: Record<string, unknown> | null | undefined) => (form ? { form } : {})
-
-/** The Worker keeps omitted values and clears explicit nulls when it saves a song. */
-function derivedFields({
-  generator,
-  detection,
-  form,
-}: Pick<SpaceSong, 'generator' | 'detection' | 'form'>) {
-  return {
-    ...(generator !== undefined ? { generator } : {}),
-    ...(detection !== undefined ? { detection } : {}),
-    ...(form !== undefined ? { form } : {}),
-  }
-}
-
 /** The details of a song that are compared with the library's, and hashed: a stored format (see `docs/SYNC_ARCHITECTURE.md`) */
-export function metadata(song: SongRecord) {
-  return {
-    songId: song.id,
-    title: song.title,
-    ccli: song.ccliNumber,
-    key: song.key,
-    licence: song.licence ?? null,
-    isDefault: song.isDefault,
-    variantOf: song.variantOf,
-    variantLabel: song.variantLabel,
-    ...originFields(originOf(song), song.generator, song.detection),
-    ...formFields(song.form),
-  }
-}
+export const metadata = (song: SongRecord) => detailsHere(song, originOf(song))
 
-export function remoteMetadata(song: SpaceSong) {
-  return {
-    songId: song.songId,
-    title: song.title,
-    ccli: song.ccli,
-    key: song.key,
-    licence: song.licence,
-    isDefault: song.isDefault,
-    variantOf: song.variantOf,
-    variantLabel: song.variantLabel,
-    ...originFields(song.importSource, song.generator, song.detection),
-    ...formFields(song.form),
-  }
-}
-
-function remoteMetadataFields(song: SpaceSong) {
-  return {
-    id: song.songId,
-    title: song.title,
-    titleNormalized: normalizeTitle(song.title),
-    ccliNumber: song.ccli,
-    key: song.key,
-    licence: song.licence,
-    isDefault: song.isDefault,
-    variantOf: song.variantOf,
-    variantLabel: song.variantLabel,
-    ...(song.importSource ? { importSource: song.importSource } : {}),
-    ...derivedFields(song),
-  }
-}
+export const remoteMetadata = detailsThere
 
 export const metadataHash = (value: ReturnType<typeof metadata>) => sha256Hex(JSON.stringify(value))
 
@@ -195,16 +125,8 @@ export const metadataHash = (value: ReturnType<typeof metadata>) => sha256Hex(JS
  * fields, in the same order, without those. A device that last agreed with the library before that remembers this one, so a
  * song it has not touched hashes differently now, and looks changed here. It is the same song: told apart by this.
  */
-export const legacyMetadataHash = (value: ReturnType<typeof metadata>) => {
-  const {
-    importSource: _source,
-    generator: _generator,
-    detection: _detection,
-    form: _form,
-    ...rest
-  } = value as Record<string, unknown>
-  return sha256Hex(JSON.stringify(rest))
-}
+export const legacyMetadataHash = (value: ReturnType<typeof metadata>) =>
+  sha256Hex(JSON.stringify(firstDetails(value)))
 
 /** Apply remote metadata in the same local IndexedDB transaction that checks the compared version. */
 function applyRemoteMetadata(
@@ -218,7 +140,8 @@ function applyRemoteMetadata(
   const seen = compared(snapshot)
   return db.updateSong(snapshot.uuid, current => {
     if (compared(current) !== seen) return NO_CHANGE
-    Object.assign(current, remoteMetadataFields(remote), {
+    Object.assign(current, recordFrom(remote), {
+      titleNormalized: normalizeTitle(remote.title),
       version: remote.version,
       libraryHash: remote.contentHash,
       libraryMetadataHash: metadataDigest,
@@ -282,40 +205,32 @@ async function download(
   const chartHash = hashText(bundle.chordpro)
   const fields = chartFields(parsed.metadata)
   const sharedMetadataHash = await metadataHash(remoteMetadata(remote))
+  // (the library's details, unless this device's own are being kept)
+  const theirs = recordFrom(remote)
+  const details =
+    preserveMetadata && previous ? previous : { ...theirs, key: theirs.key ?? fields.key ?? null }
   const record: SongRecord = {
-    ...(previous ?? ({} as SongRecord)),
+    ...previous,
+    ...details,
     uuid: remote.songUuid,
-    id: preserveMetadata && previous ? previous.id : remote.songId,
-    variantOf: preserveMetadata && previous ? previous.variantOf : remote.variantOf,
-    isDefault: preserveMetadata && previous ? previous.isDefault : remote.isDefault,
-    variantLabel: preserveMetadata && previous ? previous.variantLabel : remote.variantLabel,
     chordproFileId,
-    ccliNumber: preserveMetadata && previous ? previous.ccliNumber : remote.ccli,
-    title: preserveMetadata && previous ? previous.title : remote.title,
-    titleNormalized: normalizeTitle(preserveMetadata && previous ? previous.title : remote.title),
+    titleNormalized: normalizeTitle(details.title),
     author: fields.author ?? null,
     copyright: fields.copyright ?? null,
-    key: preserveMetadata && previous ? previous.key : (remote.key ?? fields.key ?? null),
     originalKey: fields.originalKey ?? null,
     tempo: previous?.tempo ?? parseTempo(fields.tempo).bpm,
     originalTempo: previous?.originalTempo ?? parseTempo(fields.originalTempo).bpm,
     time: fields.time ?? null,
     importDate: previous?.importDate ?? now,
     importUser: previous?.importUser ?? null,
-    importSource:
-      (preserveMetadata && previous ? previous.importSource : remote.importSource) ??
-      previous?.importSource ??
-      FROM_LIBRARY,
+    importSource: details.importSource ?? previous?.importSource ?? FROM_LIBRARY,
     sourceUrl: previous?.sourceUrl ?? null,
     modifiedDate: now,
     contentHash: chartHash,
     version: remote.version,
     ...(remote.deletedAt ? { deletedAt: remote.deletedAt } : {}),
-    licence: preserveMetadata && previous ? previous.licence : remote.licence,
     libraryHash: remote.contentHash,
     libraryMetadataHash: sharedMetadataHash,
-    // (how it was made and what was found: the library's, unless this device's own metadata is being kept)
-    ...(preserveMetadata && previous ? {} : derivedFields(remote)),
   }
   delete record.libraryAttempts
   // (the library's version is what this device has now: nothing clashes)
@@ -1090,7 +1005,7 @@ async function upload(
         path: `${root}/${encodeURIComponent(id)}`,
         body: {
           baseVersion,
-          song: { ...metadata(snapshot), ...derivedFields(snapshot) },
+          song: { ...metadata(snapshot), ...sentAsTheyAre(snapshot) },
           bundle,
           ...(baseVersion === null && snapshot.deletedAt ? { deleted: true } : {}),
         },

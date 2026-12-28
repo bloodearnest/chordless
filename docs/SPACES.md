@@ -57,7 +57,8 @@ text an edited chart had before the edit (`songs/….before-edit.cho`), as they 
 "Reset from this export" puts the songs and setlists here back to what the file has (`src/js/space-restore.ts`). A song keeps its link to
 its library, so it is sent as an edit of the song. What an older file does not say, such as the order sung, is left as it is here.
 
-Each of these names a song's fields for itself. `tests/song-copies.test.ts` sends a song with every field each way: a field added to
+What each field of a song is, and whether a backup holds it, is said once, in `src/js/song-fields.ts`, which the sync reads as well.
+Copying names the fields for itself. `tests/song-copies.test.ts` sends a song with every field each way: a field added to
 `SongRecord` does not compile there until it has a value, and is then lost by a way only if the test says why.
 
 ## Where it is in the code
