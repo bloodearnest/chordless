@@ -3,6 +3,7 @@ import { t } from '../text.ts'
 import '../../components/app-header.ts'
 import '../../components/app-modal.ts'
 import '../../components/capo-selector.ts'
+import '../../components/chord-editor.ts'
 import '../../components/key-selector.ts'
 import '../../components/open-songselect.ts'
 import '../../components/pitch-selector.ts'
@@ -99,6 +100,7 @@ export function setlistTemplate({
       </main>
 
       <song-info-dialog id="song-info-dialog"></song-info-dialog>
+      ${editable ? html`<chord-editor></chord-editor>` : nothing}
       <song-structure-dialog id="song-structure-dialog"></song-structure-dialog>
       <edit-scope-dialog id="edit-scope-dialog"></edit-scope-dialog>
       <setlist-note-dialog id="setlist-note-dialog"></setlist-note-dialog>

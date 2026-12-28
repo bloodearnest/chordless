@@ -101,6 +101,7 @@ export async function copyAsVariant(
       {
         variantOf: uuid,
         variantLabel: label,
+        id: song.id,
         ccliNumber: song.ccliNumber,
         title: song.title,
         forceNew: true,

@@ -69,3 +69,8 @@ export function mayDeleteSong(role: TeamRole | null): boolean {
 export function mayChangeSong(role: TeamRole | null): boolean {
   return role === null || atLeast(role, 'writer')
 }
+
+/** Whether the person may edit the charts of a space's songs: not in one this device only reads */
+export const mayEditCharts = (
+  space: { readOnly?: boolean; team?: { role?: TeamRole | null } | null } | undefined
+): boolean => Boolean(space && !space.readOnly && mayChangeSong(space.team?.role ?? null))

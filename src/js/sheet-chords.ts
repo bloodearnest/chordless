@@ -25,8 +25,36 @@ export interface ChordChange extends ChordAt {
 export interface TracedChart {
   /** The chord of the sheet that each chord of the chart is, in the order the chart writes them: one the sheet prints once can be sung more than once */
   chords: ChordAt[]
+  /** What a chord of the sheet is */
+  textAt(at: ChordAt): string | undefined
   /** The sheet and its chart with these changes */
-  change(changes: ChordChange[]): { score: Score; text: string }
+  change(changes: ChordChange[]): ChangedChart
+}
+
+/** A sheet and its chart with some chords changed, and which chord of the sheet before that each of theirs is */
+export interface ChangedChart {
+  score: Score
+  text: string
+  /** Those of the chart, in the order it writes them */
+  chords: ChordAt[]
+  /** Those of each bar of the sheet */
+  bars: ChordAt[][]
+}
+
+/** A chord that is shown, and can be pressed: which of the sheet's it is, and whether it was changed */
+export interface ChordPlace {
+  at: ChordAt
+  changed: boolean
+}
+
+/** A song with the changes in it, and which chord of the sheet each one shown is */
+export interface ShownChords {
+  text: string
+  score: Score
+  /** The chords of the chart, in the order it writes them */
+  inText: ChordPlace[]
+  /** The nth chord of a bar of the sheet, as the bar grid has them (it draws no words that are written as chords) */
+  inBar(bar: number, nth: number): ChordPlace | undefined
 }
 
 /** What stands for a bar of rest, where a section with no words has no chord left: with none it would be no section */
@@ -38,7 +66,8 @@ const chordsIn = (text: string) => [...text.matchAll(CHORD)].map(match => match[
 /** Where the sections of a chart made from a sheet start: what is before them is its details */
 const bodyAt = (text: string) => text.search(/^\{comment:/m)
 
-const keyOf = ({ bar, index }: ChordAt) => `${bar}/${index}`
+/** A name for a chord of the sheet, to keep things by */
+export const chordId = ({ bar, index }: ChordAt): string => `${bar}/${index}`
 
 /** The lines of a chart with its nth chord as `nth` gives it: null takes it out, with the room it had, and a line that has nothing left */
 function withLineChords(text: string, nth: (n: number) => string | null): string {
@@ -84,18 +113,24 @@ function withChords(score: Score, change: (text: string, at: ChordAt) => string 
 /** A chart, and the chord of the sheet that each of its chords is */
 const tracedChart = (score: Score, head: string, body: string, chords: ChordAt[]): TracedChart => ({
   chords,
+  textAt: ({ bar, index }) => score.measures[bar]?.chords[index]?.text,
   change(changes) {
-    const to = new Map(changes.map(each => [keyOf(each), each.to]))
+    const to = new Map(changes.map(each => [chordId(each), each.to]))
     for (const section of wordless(body)) {
-      const own = section.map(n => keyOf(chords[n] as ChordAt))
+      const own = section.map(n => chordId(chords[n] as ChordAt))
       if (own.length && own.every(each => to.get(each) === null)) to.set(own[0] as string, REST)
     }
     const next = (at: ChordAt, chord: string) => {
-      const changed = to.get(keyOf(at))
+      const changed = to.get(chordId(at))
       return changed === undefined ? chord : changed
     }
     const written = chordsIn(body)
+    const stays = (at: ChordAt) => to.get(chordId(at)) !== null
     return {
+      chords: chords.filter(stays),
+      bars: score.measures.map((measure, bar) =>
+        measure.chords.map((_, index) => ({ bar, index })).filter(stays)
+      ),
       score: withChords(score, (chord, at) => next(at, chord)),
       text: head + withLineChords(body, n => next(chords[n] as ChordAt, written[n] as string)),
     }

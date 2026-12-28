@@ -16,8 +16,10 @@ import {
   type PlacedBar,
   type PlacedChord,
 } from '../js/section-bars.ts'
+import type { ChordPlace, ShownChords } from '../js/sheet-chords.ts'
 import { DEFAULT_NASHVILLE_MINOR, type NashvilleMinor } from '../js/transpose.ts'
 import './chord-display.ts'
+import { ChordPressEvent, chordPressLabel, chordPressStyles } from './chord-press.ts'
 
 /** Where a bar is in its line of bars */
 interface Place {
@@ -63,6 +65,8 @@ export class BarGrid extends LitElement implements Columned {
     capoKey: { type: String, attribute: 'capo-key' },
     /** The time signature of the song ("4/4"): a bar shows its own where it is not that of the bar before */
     meter: { type: String },
+    /** Which chord of the lead sheet the nth of a bar is, where those can be pressed to change them */
+    placeOf: { attribute: false },
     columns: { state: true },
     scale: { state: true },
     cell: { state: true },
@@ -80,6 +84,7 @@ export class BarGrid extends LitElement implements Columned {
   declare capo: number
   declare capoKey: string
   declare meter: string
+  declare placeOf: ShownChords['inBar'] | null
   declare columns: number
   declare scale: number
   /** The width of a cell, in pixels */
@@ -91,7 +96,9 @@ export class BarGrid extends LitElement implements Columned {
 
   private resize: ResizeObserver | null = null
 
-  static override styles = css`
+  static override styles = [
+    chordPressStyles,
+    css`
     :host {
       display: block;
       margin-bottom: 0.5rem;
@@ -318,7 +325,8 @@ export class BarGrid extends LitElement implements Columned {
       transform: translateY(-0.3em);
       margin-left: 0.05em;
     }
-  `
+  `,
+  ]
 
   constructor() {
     super()
@@ -331,6 +339,7 @@ export class BarGrid extends LitElement implements Columned {
     this.capo = 0
     this.capoKey = ''
     this.meter = ''
+    this.placeOf = null
     this.columns = 4
     this.scale = 1
     this.cell = 0
@@ -494,6 +503,37 @@ export class BarGrid extends LitElement implements Columned {
     return ''
   }
 
+  private renderChord(text: string, place: ChordPlace | undefined) {
+    const chord = html`<chord-display
+        .chord=${text}
+        .displayKey=${this.displayKey}
+        .displayAsNashville=${this.displayAsNashville}
+        .nashvilleMinor=${this.nashvilleMinor}
+        .unicodeAccidentals=${this.unicodeAccidentals}
+        .plainNames=${this.plainNames}
+        .capo=${this.capo}
+        .capoKey=${this.capoKey}
+      ></chord-display>`
+    if (!place) return chord
+    const press = (event: Event) =>
+      this.dispatchEvent(
+        new ChordPressEvent(event.currentTarget as HTMLElement, place, {
+          frame: {
+            key: this.displayKey,
+            capo: this.capo,
+            nashville: this.displayAsNashville,
+            nashvilleMinor: this.nashvilleMinor,
+          },
+        })
+      )
+    return html`<button
+      type="button"
+      class=${classMap({ 'chord-press': true, changed: place.changed })}
+      title=${chordPressLabel()}
+      @click=${press}
+    >${chord}</button>`
+  }
+
   private renderBar(
     bar: PlacedBar,
     { first, rowStart, lineEnd, span }: Place,
@@ -504,22 +544,17 @@ export class BarGrid extends LitElement implements Columned {
     const units = Math.max(1, Math.round(bar.beats * PER_BEAT))
     const chords = [...bar.chords].sort((a, b) => a.beat - b.beat)
     const slashes = carriedBeats(chords, first, bar.beats)
-    const chordCell = (chord: PlacedChord, from: number, to: number) => html`<span
+    // (one that the sheet has not in this bar, such as the last one going on, is none of its chords)
+    const own = chords.filter(chord => chord.sheet !== undefined)
+    const chordCell = (chord: PlacedChord, from: number, to: number) => {
+      const nth = own.indexOf(chord)
+      return html`<span
       class=${classMap({ chord: true, [chord.how]: true, rest: NO_CHORD.test(chord.text) })}
       data-span=${to - from}
       style="grid-column: ${from + 1} / ${to + 1}; grid-row: 1"
       title=${this.hover(chord)}
-      ><chord-display
-        .chord=${chord.text}
-        .displayKey=${this.displayKey}
-        .displayAsNashville=${this.displayAsNashville}
-        .nashvilleMinor=${this.nashvilleMinor}
-        .unicodeAccidentals=${this.unicodeAccidentals}
-        .plainNames=${this.plainNames}
-        .capo=${this.capo}
-        .capoKey=${this.capoKey}
-      ></chord-display
-    ></span>`
+      >${this.renderChord(chord.text, nth < 0 ? undefined : this.placeOf?.(bar.measure, nth))}</span>`
+    }
     let body: unknown[]
     if (chords.length) {
       body = [

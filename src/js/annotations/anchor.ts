@@ -241,6 +241,8 @@ function bestLine(sections: ChartSection[], anchor: TextAnchor, own: number) {
   const wantedNormal = normalLyrics(wanted)
   let best: { section: number; line: number; score: number } | null = null
   for (const [si, section] of sections.entries()) {
+    // (a line of chords alone is like any other of them: one of another section is not it)
+    if (!wantedNormal && si !== own) continue
     for (let li = 0; li < section.lines.length; li++) {
       const text = lineLyrics(section, li)
       const sim = Math.max(

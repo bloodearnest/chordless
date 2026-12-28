@@ -490,6 +490,8 @@ async function insertSong(
 
 /** What createSong (and createVariant) can be told beyond the chart itself */
 export interface CreateSongOptions {
+  /** The song it is a variant of, where that is not what its own CCLI number or title says */
+  id?: string
   ccliNumber?: string | null
   title?: string
   /** Make a new variant even if the song exists */

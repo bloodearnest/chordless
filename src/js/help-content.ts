@@ -609,6 +609,20 @@ const song = (): HelpPage => ({
       ],
     },
     {
+      heading: t('help-song-edit-mode-chords-heading'),
+      intro: t('help-song-edit-mode-chords-intro'),
+      items: [
+        {
+          label: t('help-song-edit-mode-chords-tap-label'),
+          text: t('help-song-edit-mode-chords-tap-text'),
+        },
+        {
+          label: t('help-song-edit-mode-chords-save-label'),
+          text: t('help-song-edit-mode-chords-save-text'),
+        },
+      ],
+    },
+    {
       heading: t('help-song-edit-mode-annotations-heading'),
       intro: t('help-song-edit-mode-annotations-intro'),
       items: [

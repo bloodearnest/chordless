@@ -470,3 +470,21 @@ test('a section is found in a version of the song that has its name in capitals'
     { place: 'section', section: 1, sure: true }
   )
 })
+
+test('an annotation on a line of chords alone goes to its section’s title once the line is gone, not to such a line of another section', () => {
+  const intro = section('Intro', ['', ' ', ' '])
+  const before = [intro, section('Chorus', 'My chains are gone', [' ', ' ', ' '])]
+  const anchor = textAnchor(before, 1, 1, 1)
+  assert.deepEqual(resolveAnchor(before, anchor), {
+    place: 'text',
+    section: 1,
+    line: 1,
+    offset: 1,
+    sure: true,
+  })
+  assert.deepEqual(resolveAnchor([intro, section('Chorus', 'My chains are gone')], anchor), {
+    place: 'section',
+    section: 1,
+    sure: false,
+  })
+})

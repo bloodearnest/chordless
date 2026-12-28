@@ -6,11 +6,13 @@
 
 import { expect } from '@open-wc/testing'
 import type { LitElement } from 'lit'
-import type { AppHeader } from '../src/components/app-header.ts'
-import { ChartEditedEvent } from '../src/components/chart-editor.ts'
+import { type AppHeader, EditModeToggleEvent } from '../src/components/app-header.ts'
+import { type ChordEditor, ChordsChangedEvent } from '../src/components/chord-editor.ts'
+import { KeyChangeEvent } from '../src/components/key-selector.ts'
 import { SongSelectEvent } from '../src/components/song-list.ts'
 import { SongVersionOpenEvent, SongVersionsChangedEvent } from '../src/components/song-versions.ts'
 import { openDefaultSpace } from '../src/js/all-spaces.ts'
+import { ChartEditedEvent } from '../src/js/chart-edited.ts'
 import { ChordlessDB } from '../src/js/db.ts'
 import { getDefaultSpaceId, setDefaultSpaceId } from '../src/js/default-space.ts'
 import { setRouter } from '../src/js/navigation.ts'
@@ -23,6 +25,7 @@ import { createSpace, deleteSpace, setSpaceReadOnly, updateSpace } from '../src/
 import type { TeamRole } from '../src/js/team-roles.ts'
 import { LibraryView } from '../src/js/views/library-view.ts'
 import { must } from './must.ts'
+import { addRedSky } from './red-sky.ts'
 import { measure, melodyOf } from './score-build.ts'
 import { deleteDatabase, nothingFor, suppressConsoleLogs, wait, waitUntil } from './test-helpers.ts'
 
@@ -102,6 +105,79 @@ describe('the library view', () => {
     )
   const sheetless = () => view.querySelector('sheetless-songs')?.shadowRoot
   const heading = () => must(view.querySelector<AppHeader>('#library-app-header')).heading
+
+  describe('the open song’s chords', () => {
+    const editor = () => must(view.querySelector<ChordEditor>('chord-editor'))
+    const toggle = () =>
+      must(view.querySelector('#library-app-header')).dispatchEvent(new EditModeToggleEvent())
+    const sections = () => [
+      ...(view.querySelector('song-display')?.shadowRoot?.querySelectorAll('song-section') ?? []),
+    ]
+    const pressable = () =>
+      sections().flatMap(section => [
+        ...must(section.shadowRoot).querySelectorAll<HTMLElement>('.chord-press'),
+      ])
+    const chorus = () => must(sections().at(-1)?.shadowRoot).textContent?.replace(/\s+/g, '')
+    const change = (to: string) => {
+      const session = must(editor().session)
+      session.set({ bar: 1, index: 0 }, to)
+      editor().dispatchEvent(new ChordsChangedEvent(session))
+    }
+    afterEach(() => sessionStorage.clear())
+
+    it('can be changed in edit mode, and are shown in the key it is tried in, on its lead sheet too', async () => {
+      const { uuid } = await addRedSky(db)
+      await open({ name: 'songs', songUuid: uuid })
+      expect(pressable()).to.have.length(0)
+      toggle()
+      await waitUntil(() => pressable().length === 5, 'the chords can be pressed')
+      const asked: unknown[] = []
+      editor().press = async (event, key) => void asked.push([event.shown, key])
+      must(pressable()[4]).click()
+      expect(asked).to.deep.equal([['D', 'G']])
+
+      change('Bm')
+      await waitUntil(() => chorus()?.includes('Bmnight'), 'the change is shown')
+      must(view.querySelector('#library-key-selector')).dispatchEvent(new KeyChangeEvent('A'))
+      await waitUntil(() => chorus()?.includes('C#mnight'), 'it is in the other key')
+      const { score } = must(view.querySelector('song-content'))
+      expect(score?.melody.measures[1]?.chords[0]?.text).to.equal('Bm')
+
+      // (edit mode left and come back to is the same session)
+      const { session } = editor()
+      toggle()
+      await waitUntil(() => pressable().length === 0, 'they can not be pressed')
+      expect(chorus()).to.contain('C#mnight')
+      toggle()
+      await waitUntil(() => pressable().length === 5, 'they can again')
+      expect(editor().session).to.equal(session)
+    })
+
+    it('are the variant’s that was made, once they are saved', async () => {
+      const { uuid } = await addRedSky(db)
+      await open({ name: 'songs', songUuid: uuid })
+      editor().dispatchEvent(new ChartEditedEvent('made', uuid))
+      expect(visited.at(-1)?.url).to.equal('/songs/made')
+    })
+
+    it('are left where the song is closed while they are looked for', async () => {
+      const { uuid } = await addRedSky(db)
+      await open({ name: 'songs', songUuid: uuid })
+      const { start } = editor()
+      let started = false
+      editor().start = async (...args) => {
+        const session = await start.apply(editor(), args)
+        view.route = { name: 'songs' }
+        await view.updateComplete
+        started = true
+        return session
+      }
+      toggle()
+      await waitUntil(() => started)
+      await nothingFor()
+      expect(editor().session).to.equal(null)
+    })
+  })
 
   describe('the songs with no lead sheet', () => {
     const toggle = () =>

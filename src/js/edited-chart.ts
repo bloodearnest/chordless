@@ -40,6 +40,10 @@ export const keyOf = (chordpro: string): string => parser.parse(chordpro).metada
 export const isEdited = (song: Pick<SongRecord, 'importSource'>): boolean =>
   song.importSource === EDITED
 
+/** The same of an edit of the chords on its lead sheet */
+export const isEditedSheet = (song: Pick<SongRecord, 'importSource'>): boolean =>
+  song.importSource === EDITED_SHEET
+
 /** Why a text cannot be saved as a chart of the song: it has no words or chords, it is another song's, or its key is gone */
 export type EditProblem = 'empty' | 'identity' | 'key'
 
@@ -160,6 +164,8 @@ async function save(
       : await createSong(
           text,
           {
+            // (it is this song, whatever its own number and title would say: an arrangement can have a number of its own)
+            id: from.id,
             ccliNumber: from.ccliNumber,
             title: from.title,
             forceNew: true,

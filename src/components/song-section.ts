@@ -6,8 +6,10 @@ import { collapseEmptyChordRows } from '../js/chord-rows.ts'
 import type { ChartLine, ChartSegment, HideMode, ShownAnnotation } from '../js/data-types.ts'
 import type { IconName } from '../js/icons.ts'
 import type { Score } from '../js/score.ts'
+import type { ShownChords } from '../js/sheet-chords.ts'
 import { t } from '../js/text.ts'
 import { DEFAULT_NASHVILLE_MINOR, type NashvilleMinor, transposeKeyName } from '../js/transpose.ts'
+import type { ChordFrame } from '../js/typed-chord.ts'
 import { chordFitsOverWords, groupSegmentsIntoUnits } from '../js/utils/chart-line-units.ts'
 import { convertAccidentalsToSymbols, isBarMarker } from '../js/utils/chord-utils.ts'
 import {
@@ -23,6 +25,7 @@ import { chordsAndWords } from '../js/section-content.ts'
 import { isFolded } from '../js/section-rules.ts'
 import { annotationStyles, renderAnnotations } from './chart-annotation.ts'
 import './chord-display.ts'
+import { ChordPressEvent, chordPressLabel, chordPressStyles } from './chord-press.ts'
 import './icon.ts'
 
 /** A Show option or the collapse button was pressed: action is show-all, show-lyrics, show-chords, show-none or collapse */
@@ -140,6 +143,8 @@ export class SongSection extends LitElement {
     placement: { attribute: false },
     /** The song's time signature as its chart gives it ("4/4"), for the bars to show where it changes */
     time: { type: String, attribute: false },
+    /** Which chord of the lead sheet the nth of a bar is, where those can be pressed to change them (as a segment's `place` says of the chart's) */
+    chordInBar: { attribute: false },
     /** Which way it is moving, after its fold button or heading was pressed; null when it is still */
     _sliding: { state: true },
   }
@@ -170,6 +175,7 @@ export class SongSection extends LitElement {
   declare melodyMeasures: number[] | null
   declare placement: Placement | null
   declare time: string
+  declare chordInBar: ShownChords['inBar'] | null
   declare _sliding: 'open' | 'closed' | null
 
   _lines: ChartLine[] | undefined
@@ -179,6 +185,7 @@ export class SongSection extends LitElement {
 
   static override styles = [
     annotationStyles,
+    chordPressStyles,
     css`
     .song-section-wrapper {
       padding: 0;
@@ -709,6 +716,7 @@ export class SongSection extends LitElement {
     this.melodyMeasures = null
     this.placement = null
     this.time = ''
+    this.chordInBar = null
     this._sliding = null
   }
 
@@ -1108,6 +1116,7 @@ export class SongSection extends LitElement {
     if ((this.hideMode === 'lyrics' || wordless) && this.placement?.bars.length) {
       return html`<bar-grid
         .bars=${this.placement.bars}
+        .placeOf=${this.chordInBar}
         .meter=${this.time}
         .displayAsNashville=${this.displayAsNashville}
         .nashvilleMinor=${this.nashvilleMinor}
@@ -1236,7 +1245,7 @@ export class SongSection extends LitElement {
         ${
           shouldRenderChordSpace
             ? chordText
-              ? this._renderChord(chordText, segment.valid === false)
+              ? this._renderChord(chordText, segment.valid === false, segment)
               : html`<span class="chord chord-empty">&nbsp;</span>`
             : nothing
         }
@@ -1245,15 +1254,23 @@ export class SongSection extends LitElement {
     `
   }
 
-  _renderChord(chordText: string, isInvalid = false) {
+  /** How its chords are shown, for one that is typed to be read by */
+  get #frame(): ChordFrame {
+    return {
+      key: this.displayKey,
+      capo: this.capo,
+      nashville: this.displayAsNashville,
+      nashvilleMinor: this.nashvilleMinor,
+    }
+  }
+
+  _renderChord(chordText: string, isInvalid: boolean, { place, lyrics }: ChartSegment) {
     const classes = classMap({
       chord: true,
       bar: isBarMarker(chordText),
       invalid: !!isInvalid,
     })
-    return html`
-      <span class=${classes}>
-        <chord-display
+    const chord = html`<chord-display
           .chord=${chordText}
           .displayKey=${this.displayKey}
           .displayAsNashville=${this.displayAsNashville}
@@ -1263,7 +1280,25 @@ export class SongSection extends LitElement {
           .invalid=${!!isInvalid}
           .capo=${this.capo}
           .capoKey=${this.capoKey}
-        ></chord-display>
+        ></chord-display>`
+    return html`
+      <span class=${classes}>
+        ${
+          place
+            ? html`<button
+              type="button"
+              class=${classMap({ 'chord-press': true, changed: place.changed })}
+              title=${chordPressLabel()}
+              @click=${(event: Event) =>
+                this.dispatchEvent(
+                  new ChordPressEvent(event.currentTarget as HTMLElement, place, {
+                    words: lyrics,
+                    frame: this.#frame,
+                  })
+                )}
+            >${chord}</button>`
+            : chord
+        }
       </span>
     `
   }

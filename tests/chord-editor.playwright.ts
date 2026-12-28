@@ -1,0 +1,221 @@
+// Changing chords on a song's lead sheet (docs/CHART_EDITOR.md, "Changing chords"): pressed in edit mode on the chart and in the bar grid, shown at
+// once in every form, saved as a variant that the setlist plays, and undone. What is asked and the saving are measured on a phone here.
+import type { Page } from '@playwright/test'
+import { makeEntry, makeSetlist, makeSong } from './builders.ts'
+import { enterEditMode, expect, fromDB, openApp, test } from './fixtures.ts'
+import { measure, melodyOf } from './score-build.ts'
+
+const sheet = melodyOf(null, [
+  measure(1, ['r:4'], {
+    section: 'INTRO',
+    chords: [
+      [0, 'G'],
+      [2, 'C'],
+    ],
+  }),
+  measure(2, ['G4:1:Morn-', 'A4:1:ing', 'B4:1:light', 'G4:1:comes'], {
+    section: 'VERSE 1 & 2',
+    repeatStart: true,
+    barline: 'repeat-end',
+    chords: [
+      [0, 'G'],
+      [2, 'D'],
+    ],
+  }),
+  measure(3, ['B4:2:Sing', 'A4:2:out'], { section: 'CHORUS', chords: [[0, 'C']] }),
+])
+for (const [i, word] of ['Eve-', 'ning', 'star', 'falls'].entries()) {
+  const note = sheet.measures[1]?.voices[0]?.[i]
+  if (note?.kind === 'note') note.syllables[1] = word
+}
+
+/** A song made from its lead sheet, in G, in a setlist that has it in A */
+async function seedSheet(page: Page): Promise<void> {
+  await openApp(page, '/songs')
+  const song = makeSong({
+    uuid: 'sheet-song',
+    // (not the id its title would give it, as a song that was merged into another has)
+    id: 'title-morning-light',
+    title: 'Morning Light',
+    titleNormalized: 'morninglight',
+    key: 'G',
+    originalKey: 'G',
+    importSource: 'songselect-lead-sheet',
+    chordproFileId: 'chordpro-sheet',
+  })
+  const setlist = makeSetlist({
+    id: 'sheet-setlist',
+    songs: [makeEntry({ songId: song.id, songUuid: song.uuid, key: 'A' })],
+  })
+  await page.evaluate(
+    async ({ sheet, song, setlist }) => {
+      const { openDefaultSpace } = await import('/js/all-spaces.ts')
+      const { sheetChart } = await import('/js/sheet-chart.ts')
+      const { writeMusicXml } = await import('/js/score-musicxml.ts')
+      const { scoreRecord } = await import('/js/score-record.ts')
+      const { keepForm } = await import('/js/save-waiting.ts')
+      const db = await openDefaultSpace()
+      await db.saveChordPro({
+        id: song.chordproFileId,
+        content: `{title: ${song.title}}\n{key: G}\n\n${sheetChart(sheet, null, { key: 'G' })}`,
+        contentHash: 'sheet',
+      })
+      await db.saveSong(song)
+      await db.saveScore(scoreRecord(song.uuid, writeMusicXml(sheet), 'G'))
+      const [saved] = await db.getSongVariants(song.id)
+      if (saved) await keepForm(db, saved, null)
+      await db.saveSetlist(setlist)
+    },
+    { sheet, song, setlist }
+  )
+}
+
+/** The chords of the chart that can be pressed, as they are shown */
+const chords = (page: Page) => page.locator('song-section .chord-press')
+const picker = (page: Page) => page.locator('chord-picker dialog')
+const shot = async (page: Page, name: string) => {
+  if (process.env.EDITOR_SHOTS)
+    await page.screenshot({ path: `${process.env.EDITOR_SHOTS}/chords-${name}.png` })
+}
+
+for (const [width, height] of [
+  [320, 568],
+  [375, 667],
+  [1100, 800],
+] as const)
+  test(`a song is reharmonised in a setlist, saved, played and undone, at ${width} x ${height}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height })
+    await seedSheet(page)
+    await openApp(page, '/setlist/sheet-setlist/song/0')
+    await expect(page.locator('song-display')).toContainText('Morning')
+    await expect(chords(page)).toHaveCount(0)
+    await enterEditMode(page)
+
+    // The chords are as the setlist has them (A), and one sung in two verses says so
+    const verse = page.locator('song-section[data-label="VERSE 1"]')
+    await verse.locator('.chord-press').nth(1).click()
+    await expect(picker(page)).toContainText('Change E on “light”')
+    await expect(picker(page)).toContainText('VERSE 1 and VERSE 2')
+    await shot(page, `picker-${width}`)
+    const field = picker(page).getByRole('textbox', { name: 'The new chord' })
+    await expect(field).toHaveValue('E')
+    await expect(field).toBeFocused()
+    await field.fill('hello')
+    await field.press('Enter')
+    await expect(picker(page).getByRole('alert')).toBeVisible()
+    await field.fill('f#m7')
+    await field.press('Enter')
+    await expect(picker(page)).toBeHidden()
+
+    // It is there in both, before it is saved; and the grid of the intro takes one too
+    await expect(verse).toContainText('F#m7')
+    await expect(page.locator('song-section[data-label="VERSE 2"]')).toContainText('F#m7')
+    const bar = page.getByRole('region', { name: 'Changed chords' })
+    await expect(bar).toContainText('1 chord changed')
+    await page.locator('song-section[data-label="INTRO"] bar-grid .chord-press').nth(1).click()
+    await expect(picker(page)).toContainText('Change D')
+    await picker(page).getByRole('button', { name: 'No chord' }).click()
+    await expect(page.locator('song-section[data-label="INTRO"] .chord-press')).toHaveCount(1)
+    await expect(bar).toContainText('2 chords changed')
+    await shot(page, `changed-${width}`)
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
+    ).toBeLessThanOrEqual(0)
+    await expect(bar.getByRole('button', { name: 'Save…' })).toBeInViewport({ ratio: 1 })
+    await bar.getByRole('button', { name: 'Undo' }).click()
+    await expect(bar).toContainText('1 chord changed')
+
+    await bar.getByRole('button', { name: 'Save…' }).click()
+    const dialog = page.locator('chord-editor')
+    await dialog.getByRole('textbox', { name: 'Variant name' }).fill('Evening')
+    await shot(page, `save-${width}`)
+    await dialog.getByRole('button', { name: 'Save as a variant' }).click()
+
+    // The setlist plays the variant, in its own key; the sheet has the chord in the sheet's
+    await expect(page.locator('app-toast')).toContainText('Saved as Evening')
+    await expect(bar).toBeHidden()
+    await expect(verse).toContainText('F#m7')
+    const uuid = async () => (await fromDB(page, 'getSetlist', 'sheet-setlist')).songs[0].songUuid
+    await expect.poll(uuid).not.toBe('sheet-song')
+    const saved = await fromDB(page, 'getSong', await uuid())
+    expect(saved).toMatchObject({ variantLabel: 'Evening', importSource: 'edited-lead-sheet' })
+    expect((await fromDB(page, 'getScore', saved.uuid)).xml).toContain('text="m7"')
+
+    await page.getByRole('button', { name: 'Undo' }).click()
+    await expect.poll(uuid).toBe('sheet-song')
+    await expect(verse).not.toContainText('F#m7')
+  })
+
+test('an annotation stays on its word as its chord is changed, taken out, saved as another variant and put back', async ({
+  page,
+}) => {
+  await seedSheet(page)
+  await openApp(page, '/setlist/sheet-setlist/song/0')
+  await enterEditMode(page)
+  const verse = page.locator('song-section[data-label="VERSE 1"]')
+  const chord = verse.locator('.chord-press').nth(1)
+  await chord.click({ button: 'right' })
+  await page.locator('annotation-editor textarea').fill('quietly here')
+  await page.locator('annotation-editor').getByRole('button', { name: 'Done' }).click()
+  const word = verse.locator('.chord-segment', { hasText: 'light' })
+  await expect(word).toContainText('quietly here')
+
+  // (the end of a long press is no tap: it is waited out)
+  await expect(async () => {
+    await chord.click()
+    await expect(picker(page)).toBeVisible({ timeout: 500 })
+  }).toPass()
+  await picker(page).getByRole('button', { name: 'No chord' }).click()
+  await expect(verse.locator('.chord-press')).toHaveCount(1)
+  await expect(word).toContainText('quietly here')
+
+  // The setlist plays the new variant, which is the same song: what is kept for it here goes with it
+  await page.getByRole('button', { name: 'Save…' }).click()
+  await page.getByRole('button', { name: 'Save as a variant' }).click()
+  await expect(page.locator('app-toast')).toContainText('This setlist plays it now')
+  await expect(verse.locator('.chord-press')).toHaveCount(1)
+  await expect(word).toContainText('quietly here')
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect(verse.locator('.chord-press')).toHaveCount(2)
+  await expect(word).toContainText('quietly here')
+})
+
+test('the sheet music has the new chords before they are saved, and they are there again after a reload', async ({
+  page,
+}) => {
+  await seedSheet(page)
+  await openApp(page, '/songs/sheet-song')
+  await expect(page.locator('song-display')).toContainText('Morning')
+  await enterEditMode(page, '#library-app-header')
+  await page.locator('song-section[data-label="CHORUS"] .chord-press').click()
+  await picker(page).getByRole('textbox').fill('Am7')
+  await picker(page).getByRole('button', { name: 'Change' }).click()
+  await expect(page.locator('song-section[data-label="CHORUS"]')).toContainText('Am7')
+
+  await page
+    .locator('song-bar')
+    .getByRole('button', { name: /^Show:/ })
+    .click()
+  await page.getByRole('option', { name: 'Lead sheet', exact: true }).click()
+  await expect(page.locator('score-view .harm').last()).toContainText('Am', { timeout: 20_000 })
+  await shot(page, 'sheet')
+
+  await openApp(page, '/songs/sheet-song')
+  await expect(page.locator('song-section[data-label="CHORUS"]')).not.toContainText('Am7')
+  await enterEditMode(page, '#library-app-header')
+  await expect(page.locator('song-section[data-label="CHORUS"]')).toContainText('Am7')
+
+  await page.getByRole('button', { name: 'Save…' }).click()
+  await page.getByRole('button', { name: 'Discard them' }).click()
+  await expect(page.locator('song-section[data-label="CHORUS"]')).not.toContainText('Am7')
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect(page.locator('song-section[data-label="CHORUS"]')).toContainText('Am7')
+
+  // Saved, the library shows the new variant
+  await page.getByRole('button', { name: 'Save…' }).click()
+  await page.getByRole('button', { name: 'Save as a variant' }).click()
+  await expect(page).toHaveURL(/\/songs\/(?!sheet-song)[0-9A-Z]+$/)
+  await expect(page.locator('song-section[data-label="CHORUS"]')).toContainText('Am7')
+})
