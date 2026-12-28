@@ -611,7 +611,7 @@ export class LibraryView extends PageView {
     // Transpose a copy from the song's own key: transposeSong changes the chart
     // in place, and the stored one (shared with the parse cache) must stay as is
     const parsed = structuredClone(this.#stored as ParsedChart)
-    if (this._chords?.changes.length)
+    if (this._chords?.count)
       parsed.sections = new ChordProParser().parse(this._chords.shown.text).sections
     const originalKey = parsed.metadata.key
     if (originalKey && targetKey && targetKey !== originalKey) {
@@ -765,7 +765,7 @@ export class LibraryView extends PageView {
     const states = parsed ? this.#statesOf(parsed) : []
     const asSheet = this._asSheet && Boolean(this._score)
     const score =
-      this._score && this._chords?.changes.length
+      this._score && this._chords?.count
         ? { ...this._score, melody: this._chords.shown.score }
         : this._score
     return html`

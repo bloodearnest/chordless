@@ -2,8 +2,9 @@
 import { expect, fixture, html } from '@open-wc/testing'
 import type { LineChordsEditor } from '../src/components/line-chords.ts'
 import '../src/components/line-chords.ts'
-import { type LineChords, lineToChange } from '../src/js/line-chords.ts'
+import { type LineChords, lineToChange, withWords } from '../src/js/line-chords.ts'
 import type { ChordAt } from '../src/js/sheet-chords.ts'
+import type { LineWord } from '../src/js/sheet-words.ts'
 import { must } from './must.ts'
 import { A11Y } from './test-helpers.ts'
 
@@ -73,7 +74,7 @@ describe('the chords of a line', () => {
 
   it('can several be changed or taken out, and one left as it was is not', async () => {
     const { editor, root, chords, choose, type } = await open()
-    expect(editor.take()).to.deep.equal([])
+    expect(editor.take()).to.deep.equal({ chords: [], words: [] })
     await type('d')
     expect(chords().map(each => each.textContent)).to.deep.equal(['d', 'F#m', 'd'])
     await choose(1)
@@ -81,14 +82,14 @@ describe('the chords of a line', () => {
     await editor.updateComplete
     expect(chords()[1]?.textContent).to.equal('–')
     expect(chords()[1]?.getAttribute('aria-label')).to.equal('No chord')
-    expect(editor.take()).to.deep.equal([
+    expect(editor.take()?.chords).to.deep.equal([
       { at: BM, to: 'D' },
       { at: FM, to: null },
     ])
     await type('F#m')
     await choose(0)
     await type('bm')
-    expect(editor.take()).to.deep.equal([])
+    expect(editor.take()).to.deep.equal({ chords: [], words: [] })
   })
 
   it('say what is no chord, going to it', async () => {
@@ -101,7 +102,7 @@ describe('the chords of a line', () => {
     expect(field().value).to.equal('hello')
     await type('E')
     expect(root.querySelector('.error')).to.equal(null)
-    expect(editor.take()).to.deep.equal([{ at: BM, to: 'E' }])
+    expect(editor.take()?.chords).to.deep.equal([{ at: BM, to: 'E' }])
   })
 
   it('say where else one is sung', async () => {
@@ -124,5 +125,104 @@ describe('the chords of a line', () => {
     expect(lineToChange(none)).to.equal(null)
     const { root } = await open(none)
     expect(root.querySelector('.line')).to.equal(null)
+  })
+
+  describe('and its words', () => {
+    const word = (event: number, ...parts: string[]): LineWord => ({
+      parts,
+      at: parts.map((_, i) => ({ bar: 0, voice: 0, event: event + i, row: 0 })),
+      sungIn: ['Chorus'],
+    })
+    const WORDS = [word(0, 'What', 'ev', 'er'), word(3, 'comes'), word(4, 'to', 'mor', 'row')]
+    const line = { ...LINE, units: withWords(LINE.units, WORDS) }
+    const words = (root: ShadowRoot) =>
+      [...root.querySelectorAll<HTMLButtonElement>('button.word')].map(each => each.textContent)
+    const button = (root: ShadowRoot, text: string) =>
+      must(
+        [...root.querySelectorAll<HTMLButtonElement>('button.word')].find(
+          each => each.textContent === text
+        )
+      )
+
+    it('are each its pieces, and none where the words are not those of the line', () => {
+      expect(line.units.flat().map(piece => piece.word?.parts.join(''))).to.deep.equal([
+        'Whatever',
+        'comes',
+        'tomorrow',
+        'tomorrow',
+        undefined,
+      ])
+      expect(withWords(LINE.units, WORDS.slice(1))).to.equal(LINE.units)
+      const none = withWords([[{ lyrics: 'la ', chord: '' }]], [{ parts: [], at: [], sungIn: [] }])
+      expect(none).to.deep.equal([[{ lyrics: 'la ', chord: '' }]])
+      const gap = [
+        [
+          { lyrics: 'a', chord: 'G' },
+          { lyrics: ' ', chord: 'C' },
+          { lyrics: 'b', chord: '' },
+        ],
+      ]
+      expect(withWords(gap, [word(0, 'a'), word(1, 'b')])[0]?.[2]?.word?.parts).to.deep.equal(['b'])
+      expect(lineToChange({ ...line, units: line.units.slice(1, 2) })).to.not.equal(null)
+    })
+
+    it('are chosen with a tap, and typed in the same box, which offers no chord to take out', async () => {
+      const { editor, root, field, type } = await open(line)
+      await expect(editor).to.be.accessible(A11Y)
+      expect(words(root)).to.deep.equal(['Whatever', 'comes', 'tomor', 'row'])
+      button(root, 'row').click()
+      await editor.updateComplete
+      expect(field().value).to.equal('tomorrow')
+      expect(field().getAttribute('aria-label')).to.equal('Word')
+      expect(root.querySelector('.none')).to.equal(null)
+      await type('tomooorrow')
+      // (all in its first piece)
+      expect(words(root)).to.deep.equal(['Whatever', 'comes', 'tomooorrow'])
+      button(root, 'comes').click()
+      await editor.updateComplete
+      await type('goes')
+      await expect(editor).to.be.accessible(A11Y)
+      expect(editor.take()).to.deep.equal({
+        chords: [],
+        words: [
+          { word: WORDS[1]?.at, shown: ['comes'], to: ['goes'] },
+          { word: WORDS[2]?.at, shown: ['to', 'mor', 'row'], to: ['to', 'mooor', 'row'] },
+        ],
+      })
+    })
+
+    it('are asked where they divide, and shown with no hyphens', async () => {
+      const { editor, root, type } = await open(line)
+      const said = () => root.querySelector('.error')?.textContent
+      button(root, 'Whatever').click()
+      await editor.updateComplete
+      await type('Everyone')
+      expect(editor.take()).to.equal(null)
+      await editor.updateComplete
+      expect(said()).to.equal('This word is sung on 3 notes. Show where it divides, like mer-cy.')
+      await type('Eve-ry-bo-dy')
+      expect(editor.take()).to.equal(null)
+      await editor.updateComplete
+      expect(said()).to.contain('another number of syllables')
+      await type('two words')
+      expect(editor.take()).to.equal(null)
+      await editor.updateComplete
+      expect(said()).to.contain('Type one word')
+      await type('')
+      expect(words(root)[0]).to.equal('–')
+      await type('Ev-ery-one')
+      expect(words(root)[0]).to.equal('Everyone')
+      expect(editor.take()?.words[0]?.to).to.deep.equal(['Ev', 'ery', 'one'])
+    })
+
+    it('are chosen first in a line with no chords, and say where else they are sung', async () => {
+      const sung = { ...word(0, 'la'), sungIn: ['Verse 1', 'Verse 2'] }
+      const { root, field } = await open({
+        ...LINE,
+        units: withWords([[{ lyrics: 'la', chord: '' }]], [sung]),
+      })
+      expect(field().value).to.equal('la')
+      expect(root.querySelector('.sung-in')?.textContent).to.contain('Verse 1 and Verse 2')
+    })
   })
 })

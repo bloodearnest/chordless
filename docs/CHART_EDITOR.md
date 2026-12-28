@@ -45,18 +45,19 @@ were the same after being written as MusicXML and read again. Not tried: adding 
 
 ### Changing words
 
-In the line's editor (below). A word with as many syllables as the old one goes onto the same notes. One of another length is
-for the text: the notes would have to change.
+In the line's editor ("Press and hold", below), under the chords: a tap on a word puts it in the box. (Built 2026-12-28; `src/js/sheet-words.ts`.)
 
-**Tried on the lead sheets in the backup of 2026-12-27** (145, 24,951 words), before anything was built:
-
-- **Words are found as chords are**: each syllable of the score is marked with a character that no comparison of words sees (a private use one), and the chart is made again. On 141 of the
-  145 it came out as the very text that is stored, and says which note each word is on for all but 26 words. In the other 4 the lines or the sections have changed since: their words are for the text.
-- **Those 26 are spelt as SongSelect's ChordPro spells them** ("power" for the sheet's "pow'r"), which loses the mark (`respell`, `reconcile-chordpro.ts`): it is to keep it. One is a real
-  mistake ("vleil", in To The One), and there the sheet is right and only the text is wrong.
-- **Where lines end goes by the words**, so after one is changed the chart made again can be laid out another way: in 96 of 846 tries the words were not found a second time, and in 7 more the chords
-  were not. It is to be laid out by the words of the variant it was made from, which has the same notes (`getSongVariants`, deleted ones too): then all 846 were.
-- 81% of the words are on one note. For one on more, the new word has to be divided. 2% of the syllables are printed once and sung more than once, as chords are, and change in all.
+- **A word goes onto the notes the old one had.** The new one is on each of them in the score, and in the chart's text. What the sheet writes its own way, a capital or a comma, stays as it is there
+  unless the person changed it.
+- **A word on more than one note has to be divided** (the owner, 2026-12-28). Where what was changed is within a syllable, it is divided as the old one was. Else the person is asked to type
+  the hyphens ("mer-cy"), which the chart does not show. It is never guessed: a wrong division would be printed on the sheet, and nobody would notice.
+- **One of another number of syllables is for the text** ("Edit chart"), and the editor says so: the notes would have to change. (For a word on one note it cannot be told, and any one word is taken.)
+- **A word printed once and sung more than once** changes in all of them, and the editor names them, as a chord does.
+- **How a word is found**: each syllable of the score is marked with a character that nothing that compares words sees (a private use one: `src/js/syllable-marks.ts`), and the chart is made again. Its
+  words are matched with those of the text one by one, in order, so it does not matter where the lines end now.
+- **An edited variant is laid out by the sheet of the one it was made from** (`sheetToEdit`): where lines end, and which section words are in, goes by the words and the chords, so its own would be laid out another way.
+- **Tried on every lead sheet in the backup of 2026-12-27** (145, 25,285 words): every word was found. Of 1,160 words changed, all were found again on the same notes, and so were they with a third of
+  the chords taken out too. A mistake that is only in the text ("vleil", in To The One, which the sheet has right) can be put right.
 
 ### Slices, in place of 1 and 2 below
 
@@ -65,7 +66,7 @@ for the text: the notes would have to change.
 | 1 | **The fallback**: "Edit chart" in the song's details, the whole chart as text, saved as a variant with a name; "Use in this setlist" and "Make this the default"; Undo | a chart is edited, saved, used in a setlist and undone |
 | 2 | **Change and remove chords** of a lead sheet version, on the chart: saved as a new variant, or into one of the person's | a chorus is reharmonised, and the chart, the grid and the sheet all show it, in any key |
 | 3 | **Add chords**, on a word and in the bar grid | a passing chord is added between two words |
-| 4 | **The same presses on a version with no lead sheet**, and changing a word of one that has | a typo is put right from its line |
+| 4 | **The same presses on a version with no lead sheet** (changing a word of one that has is built) | a typo is put right from its line |
 
 **Slice 1, as built** (`src/components/chart-editor.ts`, `src/js/edited-chart.ts`): "Edit chart" beside each variant in the song's details, for a worship leader or an admin,
 or anyone in their own space.
@@ -106,7 +107,7 @@ edit its charts.
 
 - **Everything on the chart is pressed and held to edit it** (`src/js/long-press.ts`), never tapped: swipes and stray taps opened the editors. A right click does the same, and Enter on
   the keyboard. As a hold cannot be seen, a toast says so ("Right-click", on a device used with a mouse) each time edit mode is turned on, with "Don’t show again", which is kept on the device (`src/js/edit-hint.ts`).
-- **Holding a line opens one editor for the line** (`<annotation-editor>`): its annotation first, as that is what is nearly always wanted, and its chords behind "Edit chords"
+- **Holding a line opens one editor for the line** (`<annotation-editor>`): its annotation first, as that is what is nearly always wanted, and its chords and words behind "Edit chords and words"
   (`<line-chords>`), as changing one is rare (the owner). They are over the words of the line; a tap chooses one, and it is typed in one box. Several can be changed before Done, which keeps
   them and the annotation; Cancel drops them all. The chord that was held is the one chosen.
 - **"Edit chords" stays open for the next line** until edit mode is left, as a reharmonisation is many lines. Whoever may not edit the song's charts, or a song with no lead sheet, has no "Edit chords".
@@ -114,7 +115,7 @@ edit its charts.
 - **In the library** there are no annotations, so a line opens at its chords. (`<chord-editor>` has an `<annotation-editor>` of its own for it.)
 - What a line has is worked out as it is held (`SongSection`, `AnnotationRequestEvent.chords`, `src/js/line-chords.ts`): nothing on the chart is drawn differently in edit mode, but for the
   chords that were changed and are not saved, which are marked.
-- **Next, in this order**: fixing words, in the same place (the fold is then "Edit chords and words"); adding a chord to a word; then "just this verse" (below), which is asked there too.
+- **Next, in this order**: adding a chord to a word; then "just this verse" (below), which is asked there too.
 
 ### Next: every verse, or just this one (the owner, 2026-12-28)
 

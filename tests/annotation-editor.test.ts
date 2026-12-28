@@ -58,7 +58,7 @@ describe('annotation-editor', () => {
       action: 'save',
       text: 'softly',
       kind: 'private',
-      chords: [],
+      changes: { chords: [], words: [] },
     })
     expect(dialog.open).to.equal(false)
   })
@@ -81,7 +81,7 @@ describe('annotation-editor', () => {
     expect(text.value).to.equal('repeat 4×')
     expect(radio('Everyone').checked).to.equal(true)
     button('Delete')?.click()
-    expect(await answer).to.deep.equal({ action: 'delete', chords: [] })
+    expect(await answer).to.deep.equal({ action: 'delete', changes: { chords: [], words: [] } })
   })
 
   it('shares with everyone only for those who can, and says what everyone is', async () => {
@@ -113,7 +113,7 @@ describe('annotation-editor', () => {
       action: 'save',
       text: '',
       kind: 'shared',
-      chords: [],
+      changes: { chords: [], words: [] },
     })
   })
 
@@ -182,7 +182,7 @@ describe('annotation-editor', () => {
         action: 'save',
         text: 'softly',
         kind: 'private',
-        chords: [{ at, to: 'Em' }],
+        changes: { chords: [{ at, to: 'Em' }], words: [] },
       })
     })
 
@@ -228,7 +228,21 @@ describe('annotation-editor', () => {
       field().value = 'D'
       field().dispatchEvent(new Event('input'))
       enter(field())
-      expect(await opened.answer).to.deep.include({ text: 'softly', chords: [{ at, to: 'D' }] })
+      expect(await opened.answer).to.deep.include({
+        text: 'softly',
+        changes: { chords: [{ at, to: 'D' }], words: [] },
+      })
+    })
+
+    it('says that there are words to change, where there are', async () => {
+      const word = { parts: ['grace'], at: [{ bar: 0, voice: 0, event: 0, row: 0 }], sungIn: [] }
+      const units = [[{ lyrics: 'grace', chord: 'G', at, word }]]
+      const opened = await open({ chords: { ...chords, units } })
+      expect(opened.dialog.querySelector('summary')?.textContent).to.equal('Edit chords and words')
+      opened.button('Cancel')?.click()
+      const alone = await open({ chords: { ...chords, units }, chordsOnly: true })
+      expect(alone.dialog.querySelector('h2')?.textContent).to.equal('Chords and words of “grace”')
+      alone.button('Cancel')?.click()
     })
 
     it('has only them where there are no annotations', async () => {

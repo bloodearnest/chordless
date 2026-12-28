@@ -92,15 +92,15 @@ describe('changing chords', () => {
       session.set(G, 'Em')
       session.set(G, null)
       session.set(D, 'Bm')
-      expect(session.changes).to.deep.equal([
+      expect(session.changes.chords).to.deep.equal([
         { ...G, to: null },
         { ...D, to: 'Bm' },
       ])
       session.undo()
       session.undo()
-      expect(session.changes).to.deep.equal([{ ...G, to: 'Em' }])
+      expect(session.changes.chords).to.deep.equal([{ ...G, to: 'Em' }])
       session.set(G, 'G')
-      expect(session.changes).to.deep.equal([])
+      expect(session.changes.chords).to.deep.equal([])
       session.undo()
       session.undo()
       expect(session.shown.text).to.equal(RED_SKY)
@@ -109,10 +109,10 @@ describe('changing chords', () => {
 
     it('are there again when the song is come back to, but not over another chart', async () => {
       ;(await start()).set(G, 'Em')
-      expect((await start()).changes).to.deep.equal([{ ...G, to: 'Em' }])
+      expect((await start()).changes.chords).to.deep.equal([{ ...G, to: 'Em' }])
       const key = must(sessionStorage.key(0))
       sessionStorage.setItem(key, must(sessionStorage.getItem(key)).replace('Red Sky', 'Red Sea'))
-      expect((await start()).changes).to.deep.equal([])
+      expect((await start()).changes.chords).to.deep.equal([])
     })
 
     it('are still there where the device has no room to keep them', async () => {
@@ -126,7 +126,55 @@ describe('changing chords', () => {
       } finally {
         Storage.prototype.setItem = setItem
       }
-      expect(session.changes).to.have.length(1)
+      expect(session.count).to.equal(1)
+    })
+  })
+
+  describe('the words', () => {
+    it('are known by their notes, and say which sections sing them', async () => {
+      const session = await start()
+      const [red, sky] = session.shown.wordsOf(0, 0)
+      expect(red).to.deep.equal({
+        parts: ['Red'],
+        at: [{ bar: 0, voice: 0, event: 0, row: 0 }],
+        sungIn: ['VERSE 1'],
+      })
+      expect(sky?.parts).to.deep.equal(['sky'])
+      expect(session.shown.wordsOf(1, 0).map(({ parts }) => parts.join(''))).to.deep.equal([
+        'Blue',
+        'sea',
+      ])
+      expect(session.shown.wordsOf(9, 9)).to.deep.equal([])
+    })
+
+    it('that are changed are in the chart and the sheet, counted, taken back, and there when it is come back to', async () => {
+      const session = await start()
+      const sky = () => must(session.shown.wordsOf(0, 0)[1])
+      const put = (to: string) =>
+        editor.change(
+          session,
+          { chords: [], words: [{ word: sky().at, shown: sky().parts, to: [to] }] },
+          { key: 'G', capo: 0, nashville: false, nashvilleMinor: 'tonic' },
+          'G'
+        )
+      put('sun')
+      expect(session.shown.text).to.contain('[G]Red [C]sun').and.to.contain('[G]Blue [C]sea')
+      const note = session.shown.score.measures[0]?.voices[0]?.[1]
+      expect(note?.kind === 'note' && note.syllables).to.deep.equal(['sun', 'sea'])
+      await editor.updateComplete
+      expect(bar()).to.equal('1 change')
+      put('sum')
+      session.set(D, 'Em')
+      expect(session.count).to.equal(2)
+      expect((await start()).shown.text)
+        .to.contain('[C]sum')
+        .and.to.contain('[Em]night')
+      session.undo()
+      session.undo()
+      expect(session.shown.text).to.contain('[C]sun')
+      put('sky')
+      expect(session.count).to.equal(0)
+      expect(session.shown.text).to.equal(RED_SKY)
     })
   })
 
@@ -172,14 +220,14 @@ describe('changing chords', () => {
 
     it('are put in the sheet’s key, and counted', async () => {
       const session = await start()
-      editor.change(session, [], FRAME, 'A')
+      editor.change(session, { chords: [], words: [] }, FRAME, 'A')
       expect(changed).to.equal(0)
       const typed = [
         { at: C, to: 'Bm7' },
         { at: D, to: null },
       ]
-      editor.change(session, typed, FRAME, 'A')
-      expect(session.changes).to.deep.equal([
+      editor.change(session, { chords: typed, words: [] }, FRAME, 'A')
+      expect(session.changes.chords).to.deep.equal([
         { ...C, to: 'Am7' },
         { ...D, to: null },
       ])
@@ -200,7 +248,7 @@ describe('changing chords', () => {
       field.dispatchEvent(new Event('input'))
       inside('.primary').click()
       await done
-      expect(session.changes).to.deep.equal([{ ...G, to: 'D' }])
+      expect(session.changes.chords).to.deep.equal([{ ...G, to: 'D' }])
     })
 
     it('of a bar has no words to name it by, and nothing changes when it is cancelled', async () => {
@@ -211,7 +259,7 @@ describe('changing chords', () => {
       expect(inside('h2').textContent).to.equal('Chords of this bar')
       inside('.actions .btn').click()
       await done
-      expect(session.changes).to.deep.equal([])
+      expect(session.changes.chords).to.deep.equal([])
     })
 
     it('are not asked for in a line that has none, or a song with no session', async () => {
@@ -272,7 +320,7 @@ describe('changing chords', () => {
         importSource: 'edited-lead-sheet',
       })
       expect(edited).to.have.length(1)
-      expect(session.changes).to.deep.equal([])
+      expect(session.changes.chords).to.deep.equal([])
       expect(isAsking()).to.equal(false)
       expect(shownToast()?.message).to.contain('Saved as Edited')
 
@@ -314,7 +362,7 @@ describe('changing chords', () => {
       button('.save').click()
       await waitUntil(() => $('.error'), 'the reason')
       expect($('.error')?.textContent).to.contain('could not be saved')
-      expect(session.changes).to.have.length(1)
+      expect(session.count).to.equal(1)
       button('.cancel').click()
       await waitUntil(() => !isAsking(), 'the dialog to close')
     })
@@ -324,11 +372,11 @@ describe('changing chords', () => {
       await ask()
       button('.discard').click()
       await editor.updateComplete
-      expect(session.changes).to.deep.equal([])
+      expect(session.changes.chords).to.deep.equal([])
       expect(bar()).to.equal(undefined)
       must(shownToast()?.action).run()
       await editor.updateComplete
-      expect(session.changes).to.have.length(1)
+      expect(session.count).to.equal(1)
       expect(bar()).to.equal('1 chord changed')
     })
 
@@ -340,7 +388,7 @@ describe('changing chords', () => {
       await editor.updateComplete
       must(shownToast()?.action).run()
       await editor.updateComplete
-      expect(session.changes).to.have.length(1)
+      expect(session.count).to.equal(1)
       expect(bar()).to.equal(undefined)
       expect($('app-modal')).to.equal(null)
     })

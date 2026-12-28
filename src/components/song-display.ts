@@ -271,6 +271,7 @@ export class SongDisplay extends LitElement {
       <song-section
         .lines=${this.#linesOf(index)}
         ?chords-editable=${this.editMode && this.chords !== null}
+        .wordsOf=${this.editMode ? (this.chords?.wordsOf ?? null) : null}
         .chordInBar=${this.editMode ? (this.chords?.inBar ?? null) : null}
         .annotations=${annotations}
         .firstBar=${section.part ? section.part.bar - 1 : (this.cues?.placements[index]?.bars[0]?.measure ?? 0)}

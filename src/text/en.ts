@@ -367,12 +367,12 @@ help-song-edit-mode-the-whole-song-tempo-bpm-label = Tempo (BPM)
 help-song-edit-mode-the-whole-song-tempo-bpm-text = Slow the song down or speed it up, for the click track.
 help-song-edit-mode-the-whole-song-reset-label = Reset to Defaults
 help-song-edit-mode-the-whole-song-reset-text = Put the song back as it was: its key, tempo, capo and which sections are shown. It asks first.
-help-song-edit-mode-chords-heading = Edit mode: new chords
-help-song-edit-mode-chords-intro = Change the chords of a song that has a lead sheet, if you are a worship leader, or the song is in your own space.
-help-song-edit-mode-chords-tap-label = Edit chords
-help-song-edit-mode-chords-tap-text = Press and hold a line, or a bar where only the chords are shown (on a computer, right-click it), and open Edit chords. Tap a chord and type the new one, as you see the chords: in the key you are playing in, with your capo. Verses that share a line of music on the lead sheet share their chords, so they change together.
+help-song-edit-mode-chords-heading = Edit mode: chords and words
+help-song-edit-mode-chords-intro = Change the chords and words of a song that has a lead sheet, if you are a worship leader, or the song is in your own space.
+help-song-edit-mode-chords-tap-label = Edit chords and words
+help-song-edit-mode-chords-tap-text = Press and hold a line, or a bar where only the chords are shown (on a computer, right-click it), and open Edit chords and words. Tap a chord and type the new one, as you see the chords: in the key you are playing in, with your capo. Or tap a word to put it right: it goes on the same notes, so a new word needs as many syllables. Verses that share a line of music on the lead sheet share their chords, so they change together.
 help-song-edit-mode-chords-save-label = Save
-help-song-edit-mode-chords-save-text = Changed chords are shown on this device until you press Save. They are then a new variant of the song, with its chart, its bars and its sheet music, and the setlist you are in plays it. The one you started from stays as it was.
+help-song-edit-mode-chords-save-text = Your changes are shown on this device until you press Save. They are then a new variant of the song, with its chart, its bars and its sheet music, and the setlist you are in plays it. The one you started from stays as it was.
 help-song-edit-mode-annotations-heading = Edit mode: annotations
 help-song-edit-mode-annotations-intro = Write an annotation on the chart: how to play a part, where to drop out, when to come in. It is set in handwriting, at the end of its line, over a bar, or beside the name of a section. Annotations are shown when you are not editing too. An annotation belongs to this song in this setlist.
 help-song-edit-mode-annotations-tap-label = Press and hold a line, a bar or a name
@@ -2311,20 +2311,33 @@ chord-sung-in = The lead sheet prints it once, so it changes everywhere it is su
 # The part of a line's editor that is folded away, and its heading where there is nothing else in it: “Amazing grace”
 line-chords = Edit chords
 line-chords-heading = Chords of { $about }
+line-words = Edit chords and words
+line-words-heading = Chords and words of { $about }
+word-label = Word
+word-sung-in = The lead sheet prints it once, so it changes everywhere it is sung: { $sections }.
+word-wrong = Type one word, with no spaces.
+# $count: how many notes the word that is changed is sung on, 2 or more
+word-divide = This word is sung on { $count } notes. Show where it divides, like mer-cy.
+word-notes = It has another number of syllables, and the notes cannot be changed here. “Edit chart”, in the song’s details, can have any words, and makes a variant with no sheet music.
 chord-label = Chord
 chord-wrong = That is not a chord. Try something like Am7, Gsus4 or D/F#.
 chord-none = No chord
-chords-bar = Changed chords
+chords-bar = Changes to the song
+# $count: how many
+line-changes = { $count ->
+    [one] 1 change
+   *[other] { $count } changes
+  }
 # $count: how many
 chords-changed = { $count ->
     [one] 1 chord changed
    *[other] { $count } chords changed
 }
 chords-save = Save…
-chords-save-heading = Save the new chords
-chords-save-everywhere = The chart, the bar grid and the sheet music all have the new chords.
+chords-save-heading = Save your changes
+chords-save-everywhere = The chart, the bar grid and the sheet music all have them.
 chords-discard = Discard them
-toast-chords-discarded = The chords are as they were.
+toast-chords-discarded = The song is as it was.
 toast-chart-open-failed = Could not open the chart.
 toast-chart-not-saved = Your changes to the chart are not saved yet. Press Edit chart again to go on with them.
 # { $variant } is the name of the variant.
@@ -2570,7 +2583,7 @@ annotation-label = Annotation
 annotation-heading-new = New annotation on { $about }
 annotation-heading = Annotation on { $about }
 annotation-text-label = Annotation text
-annotation-example = e.g. quietly, drop out, drums in
+annotation-example = e.g. drums in, drop out
 annotation-seen-by = Seen by
 annotation-seen-me = Just me
 annotation-seen-everyone = Everyone

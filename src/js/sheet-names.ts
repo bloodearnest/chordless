@@ -11,6 +11,7 @@ import { type ReadChart, type ReadSection, readChart } from './chart-read.ts'
 import { isSungNote, type Score, type ScoreMeasure, type ScoreNote } from './score.ts'
 import { isSingerMark, isTempoMark } from './score-directions.ts'
 import { partName, rowNames } from './section-label.ts'
+import { unmarked } from './syllable-marks.ts'
 import { lyricWords } from './utils/lyric-words.ts'
 
 /** How much of a section's words (their letters) must be on the sheet, in order, for it to be there: a repeat the chart writes out is not */
@@ -61,7 +62,7 @@ function wordsOfRow(score: Score, row: number): SheetWord[] {
   let begun: SheetWord | null = null
   for (const [bar, measure] of score.measures.entries())
     for (const note of notesOf(measure)) {
-      const syllable = note.syllables[row]?.trim()
+      const syllable = unmarked(note.syllables[row] ?? '').trim()
       if (!syllable) continue
       begun ??= { text: '', bar, start: note.start }
       begun.text += syllable.replace(/-$/, '')

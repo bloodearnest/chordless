@@ -10,7 +10,7 @@ import type { ChartEditedEvent } from '../chart-edited.ts'
 import type { ChordSession } from '../chord-session.ts'
 import type { ParsedChart } from '../data-types.ts'
 import type { ChordlessDB } from '../db.ts'
-import type { TypedChord } from '../line-chords.ts'
+import type { LineChanges } from '../line-chords.ts'
 import type { ChordProParser } from '../parser.ts'
 import type { Score } from '../score.ts'
 import type { ChordAt, ShownChords } from '../sheet-chords.ts'
@@ -87,8 +87,8 @@ export class ChordsController {
     return this.#sessionOf(song)?.sungIn(at) ?? []
   }
 
-  /** Chords of a song were changed, in its line's editor */
-  change(song: RuntimeSong, typed: TypedChord[], frame: ChordFrame): void {
+  /** Chords or words of a song were changed, in its line's editor */
+  change(song: RuntimeSong, typed: LineChanges, frame: ChordFrame): void {
     const session = this.#sessionOf(song)
     if (session) this.#editor?.change(session, typed, frame, song.currentKey as string)
   }
@@ -119,13 +119,13 @@ export class ChordsController {
   /** The lead sheet of a song with the changes in it, or the one it has */
   sheetOf(song: RuntimeSong, melody: Score): Score {
     const session = this.#sessionOf(song)
-    return session?.changes.length ? session.shown.score : melody
+    return session?.count ? session.shown.score : melody
   }
 
   /** A song's chart as it is shown: with the changes in it, or as it is in the setlist */
   chartOf(song: RuntimeSong): ParsedChart {
     const session = this.#sessionOf(song)
-    return session?.changes.length ? this.#parsed(song, session.shown) : song.parsed
+    return session?.count ? this.#parsed(song, session.shown) : song.parsed
   }
 
   /** Have a song drawn with the changes in it, its chords there to be pressed in edit mode */

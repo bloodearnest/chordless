@@ -3,7 +3,7 @@ import { classMap } from 'lit/directives/class-map.js'
 import { ref } from 'lit/directives/ref.js'
 import type { AnnotationKind } from '../js/annotations/store.ts'
 import { DialogPopup } from '../js/dialog-popup.ts'
-import type { LineChords, TypedChord } from '../js/line-chords.ts'
+import { hasWords, type LineChanges, type LineChords } from '../js/line-chords.ts'
 import { LONGEST_SONG_NOTE } from '../js/setlist-note.ts'
 import type { ChordAt } from '../js/sheet-chords.ts'
 import { t } from '../js/text.ts'
@@ -32,15 +32,15 @@ export interface AnnotationEditorRequest {
   chordsOnly?: boolean
 }
 
-/** What was chosen: kept as this (an annotation with no text is deleted), or deleted; null if closed without either. And the chords that were changed */
+/** What was chosen: kept as this (an annotation with no text is deleted), or deleted; null if closed without either. And the chords and words that were changed */
 export type AnnotationEditorResult =
-  | { action: 'save'; text: string; kind: AnnotationKind; chords: TypedChord[] }
-  | { action: 'delete'; chords: TypedChord[] }
+  | { action: 'save'; text: string; kind: AnnotationKind; changes: LineChanges }
+  | { action: 'delete'; changes: LineChanges }
   | null
 
 /**
  * The editor for a line, a bar, a section or a song (docs/ANNOTATIONS.md): its annotation, and who sees it (just me, or
- * everyone who has the setlist); and behind "Edit chords" the chords of the line or bar, which are changed far less often. A popup in a modal <dialog> beside what was pressed; on a narrow
+ * everyone who has the setlist); and behind "Edit chords and words" those of the line or bar, which are changed far less often. A popup in a modal <dialog> beside what was pressed; on a narrow
  * screen it sits at the top, clear of the on-screen keyboard.
  *
  *   const result = await editor.edit({ anchorElement, about: '“grace”', … })
@@ -267,22 +267,23 @@ export class AnnotationEditor extends LitElement {
     return this.renderRoot.querySelector('line-chords')
   }
 
-  /** The chords that were changed, whether they are folded away again or not; null where one is no chord, and is shown */
-  #chords(): TypedChord[] | null {
+  /** The chords and words that were changed, whether they are folded away again or not; null where one cannot be, and is shown */
+  #changes(): LineChanges | null {
     const editor = this.#lineChords
-    const chords = editor ? editor.take() : []
-    if (!chords) this.chordsOpen = true
-    return chords
+    const changes = editor ? editor.take() : { chords: [], words: [] }
+    if (!changes) this.chordsOpen = true
+    return changes
   }
 
   #save() {
-    const chords = this.#chords()
-    if (chords) this.#finish({ action: 'save', text: this._text.trim(), kind: this._kind, chords })
+    const changes = this.#changes()
+    if (changes)
+      this.#finish({ action: 'save', text: this._text.trim(), kind: this._kind, changes })
   }
 
   #delete() {
-    const chords = this.#chords()
-    if (chords) this.#finish({ action: 'delete', chords })
+    const changes = this.#changes()
+    if (changes) this.#finish({ action: 'delete', changes })
   }
 
   async #toggleChords(event: Event) {
@@ -303,6 +304,7 @@ export class AnnotationEditor extends LitElement {
         ? t('annotation-hint-shared')
         : ''
     const { chords, sungIn = () => [], chordsOnly = false } = request
+    const fold = chords && hasWords(chords) ? 'line-words' : 'line-chords'
     const line = chords
       ? html`<line-chords
           .line=${chords}
@@ -321,11 +323,11 @@ export class AnnotationEditor extends LitElement {
     return html`
       <dialog
         ${ref(this.#popup.ref)}
-        aria-label=${chordsOnly ? t('line-chords') : t('annotation-label')}
+        aria-label=${chordsOnly ? t(fold) : t('annotation-label')}
         @click=${this.#popup.onClick}
         @close=${this.#closed}
       >
-        <h2>${t(chordsOnly ? 'line-chords-heading' : request.isNew ? 'annotation-heading-new' : 'annotation-heading', { about: request.about })}</h2>
+        <h2>${t(chordsOnly ? `${fold}-heading` : request.isNew ? 'annotation-heading-new' : 'annotation-heading', { about: request.about })}</h2>
         ${
           chordsOnly
             ? line
@@ -354,7 +356,7 @@ export class AnnotationEditor extends LitElement {
         ${
           chords
             ? html`<details class="chords" ?open=${this.chordsOpen}>
-              <summary @click=${(event: Event) => this.#toggleChords(event)}>${t('line-chords')}</summary>
+              <summary @click=${(event: Event) => this.#toggleChords(event)}>${t(fold)}</summary>
               ${line}
             </details>`
             : nothing

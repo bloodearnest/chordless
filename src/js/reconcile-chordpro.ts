@@ -9,6 +9,7 @@
  */
 import type { DerivedSection, DerivedWord } from './derive-chordpro.ts'
 import { ChordProParser } from './parser.ts'
+import { marksOf } from './syllable-marks.ts'
 
 /** A word as the generator wrote it: its pieces (syllables), each with the chord on it */
 interface Word {
@@ -149,8 +150,9 @@ const punctuationOf = (text: string) => (/[^\w\s']*$/.exec(text.trim()) as RegEx
 /** Take a word's spelling from the ChordPro, keeping the sheet's punctuation */
 function respell(word: Word, surface: string) {
   const first = word.pieces[0] as DerivedWord
-  const punctuation = punctuationOf(word.pieces.map(p => p.text).join(''))
-  first.text = `${surface.replace(/[^\w']+$/, '')}${punctuation} `
+  const written = word.pieces.map(p => p.text).join('')
+  const punctuation = punctuationOf(written)
+  first.text = `${marksOf(written)}${surface.replace(/[^\w']+$/, '')}${punctuation} `
   for (const piece of word.pieces.slice(1)) piece.text = ''
   word.raw = lettersOf(surface)
 }
