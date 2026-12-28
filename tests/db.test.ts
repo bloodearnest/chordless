@@ -5,7 +5,7 @@ const { describe, it, afterEach } = window
 
 suppressConsoleLogs()
 
-import { ChordlessDB, createSetlist, determineSetlistType, parseTempo } from '../src/js/db.ts'
+import { ChordlessDB, createSetlist, determineSetlistType, tempoBpm } from '../src/js/db.ts'
 import { transactionDone, transactionError } from '../src/js/utils/idb.ts'
 import { makeSong } from './builders.ts'
 import { must } from './must.ts'
@@ -351,24 +351,13 @@ describe('ChordlessDB storing what IndexedDB cannot', () => {
   })
 })
 
-describe('parseTempo', () => {
-  it('takes the beats per minute, with a quarter note unless it says otherwise', () => {
-    expect(parseTempo(null)).to.deep.equal({ bpm: null, note: '1/4' })
-    expect(parseTempo('')).to.deep.equal({ bpm: null, note: '1/4' })
-    expect(parseTempo(150)).to.deep.equal({ bpm: 150, note: '1/4' })
-    expect(parseTempo('61 bpm')).to.deep.equal({ bpm: 61, note: '1/4' })
-    expect(parseTempo('fast')).to.deep.equal({ bpm: null, note: '1/4' })
-  })
-
-  it('reads the note it is counted in, as a fraction or in words', () => {
-    expect(parseTempo('150 (1/8)').note).to.equal('1/8')
-    expect(parseTempo('150 (8th note)').note).to.equal('1/8')
-    expect(parseTempo('150 (Eighth)').note).to.equal('1/8')
-    expect(parseTempo('90 (16th)').note).to.equal('1/16')
-    expect(parseTempo('90 (sixteenth notes)').note).to.equal('1/16')
-    expect(parseTempo('60 (half note)').note).to.equal('1/2')
-    expect(parseTempo('30 (whole note)').note).to.equal('1/1')
-    expect(parseTempo('120 (swung)').note).to.equal('1/4')
+describe('tempoBpm', () => {
+  it('takes the beats per minute out of a number or a chart’s text, whatever note they are counted in', () => {
+    for (const none of [null, undefined, '', 0, 'fast']) expect(tempoBpm(none)).to.equal(null)
+    expect(tempoBpm(150)).to.equal(150)
+    expect(tempoBpm('61 bpm')).to.equal(61)
+    expect(tempoBpm('150 (1/8)')).to.equal(150)
+    expect(tempoBpm('90 (16th)')).to.equal(90)
   })
 })
 

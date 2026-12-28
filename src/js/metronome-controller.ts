@@ -49,9 +49,17 @@ export interface ClickAudioContext {
   createGain(): ClickEnvelope
 }
 
+/** The notes a chart may count its tempo in, in words: '150 (8th note)', '60 (half note)' */
+const NOTE_WORDS: readonly [RegExp, string][] = [
+  [/16th|sixteenth/i, '1/16'],
+  [/8th|eighth/i, '1/8'],
+  [/half/i, '1/2'],
+  [/whole/i, '1/1'],
+]
+
 /**
- * A tempo's beat as a fraction of a whole note, as the metronome takes it: 8 and '1/8' and
- * '120 (1/8)' are '1/8'; anything that isn't one is a quarter note
+ * A tempo's beat as a fraction of a whole note, as the metronome takes it: 8, '1/8', '120 (1/8)' and
+ * '8th note' are '1/8'; anything that isn't one is a quarter note
  */
 export function normalizeTempoNote(value: string | number | null | undefined): string {
   if (!value) return '1/4'
@@ -82,7 +90,7 @@ export function normalizeTempoNote(value: string | number | null | undefined): s
     }
   }
 
-  return '1/4'
+  return NOTE_WORDS.find(([words]) => words.test(candidate))?.[1] ?? '1/4'
 }
 
 /** Where the clicks go: a gain node, whose volume the metronome sets */
