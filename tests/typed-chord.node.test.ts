@@ -32,6 +32,8 @@ describe('a chord that is typed', () => {
       ['E7#9', 'E7#9'],
       ['asus4', 'Asus4'],
       ['Dm7(b5)', 'Dm7(b5)'],
+      ['(c/e)', '(C/E)'],
+      ['(Gm7)', '(Gm7)'],
       ['nc', 'N.C.'],
       ['N.C.', 'N.C.'],
       ['4', '4'],
@@ -55,8 +57,16 @@ describe('a chord that is typed', () => {
       '|',
       '8',
       '4th',
+      '(hello)',
+      '()',
     ])
       assert.equal(readTyped(typed), null, typed)
+  })
+
+  it('is told from a long text that is nearly one at once', () => {
+    const started = performance.now()
+    assert.equal(readTyped(`C${'mino'.repeat(10_000)}!`), null)
+    assert.ok(performance.now() - started < 1000)
   })
 })
 
@@ -66,6 +76,7 @@ describe('a typed chord on the sheet', () => {
     assert.equal(asWritten('F#m7', frame('A'), -2), 'Em7')
     assert.equal(asWritten('Bb/D', frame('Eb'), -1), 'A/C#')
     assert.equal(asWritten('C#m', frame('E'), 0), 'C#m')
+    assert.equal(asWritten('(D/F#)', frame('A'), -2), '(C/E)')
     assert.equal(asWritten('N.C.', frame('A'), -2), 'N.C.')
   })
 
