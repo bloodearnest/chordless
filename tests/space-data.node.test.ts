@@ -64,11 +64,12 @@ const SLOWLY = {
   modified: '2026-12-01T00:00:00Z',
 }
 
-test('keeps an annotation of a kind it does not know as it is, for the newer version that made it', () => {
+test('keeps an annotation as it is, and one of a kind it does not know, for the newer version that made it', () => {
   const annotations = [
     SLOWLY,
-    { ...SLOWLY, id: 'b', anchor: { kind: 'bar', bar: 4 }, colour: 'red' },
+    { ...SLOWLY, id: 'b', anchor: { kind: 'phrase', phrase: 4 }, colour: 'red' },
     { ...SLOWLY, id: 'c', body: { kind: 'picture', of: 'a hand' } },
+    { ...SLOWLY, id: 'd', anchor: { kind: 'bar', label: 'Intro', nth: 0, bar: -1 } },
   ]
   const parsed = parseSetlist(setlist({ songs: [song({ annotations })] }), 'sl-1')
   assert.deepEqual(parsed.songs[0].annotations, annotations)
@@ -81,6 +82,7 @@ test('refuses a broken annotation, saying which song it is on and the way out, a
     { ...SLOWLY, id: '' },
     { ...SLOWLY, anchor: undefined },
     { ...SLOWLY, anchor: { kind: 'section', label: 'Verse' } },
+    { ...SLOWLY, anchor: { kind: 'bar', label: 'Intro', nth: 0 } },
     { ...SLOWLY, body: { kind: 'text' } },
   ])
     refused(

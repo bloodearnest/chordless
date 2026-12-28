@@ -629,8 +629,8 @@ const song = (): HelpPage => ({
         {
           image: 'song-annotation',
           wide: true,
-          label: t('help-song-edit-mode-annotations-press-and-hold-label'),
-          text: t('help-song-edit-mode-annotations-press-and-hold-text'),
+          label: t('help-song-edit-mode-annotations-tap-label'),
+          text: t('help-song-edit-mode-annotations-tap-text'),
         },
         {
           image: 'annotation-editor',

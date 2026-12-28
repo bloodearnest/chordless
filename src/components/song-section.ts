@@ -1,9 +1,10 @@
 import { css, html, LitElement, nothing, type PropertyValues } from 'lit'
 import { classMap } from 'lit/directives/class-map.js'
-import { listenForLongPress } from '../js/annotations/long-press.ts'
-import { nudgeLine } from '../js/annotations/nudge.ts'
+import { placeLineNote } from '../js/annotations/line-note.ts'
+import type { SectionAnnotations } from '../js/annotations/shown.ts'
+import { type AnnotationsInView, annotationsInView } from '../js/annotations/views.ts'
 import { collapseEmptyChordRows } from '../js/chord-rows.ts'
-import type { ChartLine, ChartSegment, HideMode, ShownAnnotation } from '../js/data-types.ts'
+import type { ChartLine, ChartSegment, HideMode } from '../js/data-types.ts'
 import type { IconName } from '../js/icons.ts'
 import type { Score } from '../js/score.ts'
 import type { ShownChords } from '../js/sheet-chords.ts'
@@ -42,48 +43,45 @@ export class SectionActionEvent extends Event {
   }
 }
 
-/**
- * A spot on the chart was pressed in edit mode, or an annotation on it tapped: the place for the annotation
- * editor to open at (docs/ANNOTATIONS.md). `place` is the section's title, a word (the line and about
- * where in the line's lyrics), or the song as a whole (sent by the song-display). `annotationId` is set when an existing annotation was tapped.
- */
+/** Where on a song an annotation is, or is to be: the song itself, or a section's title, a line or a bar of it */
+export type AnnotationSpot =
+  | { place: 'song' }
+  | { place: 'title' }
+  | { place: 'line'; line: number }
+  /** (counted as its anchor counts it: `AnnotationAnchor`) */
+  | { place: 'bar'; bar: number }
+
+/** In edit mode, a place on the chart that takes an annotation was tapped, or an annotation on it (`annotationId`), to change it */
 export class AnnotationRequestEvent extends Event {
   static readonly type = 'song-section:annotation-request'
   readonly songIndex: number
   readonly sectionIndex: number
-  readonly place: 'title' | 'text' | 'song'
-  readonly line: number
-  readonly offset: number
+  readonly spot: AnnotationSpot
   readonly annotationId: string | undefined
-  /** What was pressed, for the editor to open beside */
+  /** What was tapped, to open the editor beside */
   readonly element: HTMLElement
   constructor(
     section: { songIndex: number; sectionIndex: number },
-    where: {
-      place: 'title' | 'text' | 'song'
-      line?: number
-      offset?: number
-      annotationId?: string
-    },
-    element: HTMLElement
+    spot: AnnotationSpot,
+    element: HTMLElement,
+    annotationId?: string
   ) {
     super(AnnotationRequestEvent.type, { bubbles: true, composed: true })
     this.songIndex = section.songIndex
     this.sectionIndex = section.sectionIndex
-    this.place = where.place
-    this.line = where.line ?? 0
-    this.offset = where.offset ?? 0
-    this.annotationId = where.annotationId
+    this.spot = spot
     this.element = element
+    this.annotationId = annotationId
   }
 }
 
 /** What a section renders: a line of lyrics and chords, or a run of bar-only lines laid out together */
 type ContentBlock =
-  { type: 'bar-group'; data: BarGroupData } | { type: 'line'; line: ChartLine; lineIndex: number }
+  | { type: 'bar-group'; data: BarGroupData; from: number; to: number }
+  | { type: 'line'; line: ChartLine; lineIndex: number }
 
-/** The lines with annotations on them: on the chord row, or in a row of their own */
-const ANNOTATED_LINES = '.chord-line.has-annotations, .chord-line.annotations-on-chords'
+/** (one for every section with none, so that it is not drawn again for being given another) */
+export const NO_ANNOTATIONS: SectionAnnotations = { title: [], lines: [], bars: [] }
 
 /** A segment as rendered; hiding chords marks which join the word before them */
 type RenderedSegment = ChartSegment & { __joinWithPrev?: boolean }
@@ -103,7 +101,7 @@ export class SongSection extends LitElement {
     sectionIndex: { type: Number, attribute: 'section-index', reflect: true },
     /** @type {boolean} Whether edit mode is active */
     editMode: { type: Boolean, reflect: true, attribute: 'edit-mode' },
-    /** In edit mode, whether a word or the title can be pressed for an annotation: where the song is one of a setlist */
+    /** In edit mode, whether a line, a bar or the title can be tapped for an annotation: where the song is one of a setlist */
     annotatable: { type: Boolean, reflect: true },
     /** @type {string} Hide mode: 'none', 'collapse', 'chords', or 'lyrics' */
     hideMode: { type: String, attribute: 'hide-mode' },
@@ -116,8 +114,9 @@ export class SongSection extends LitElement {
     /** @type {string} Text shown after the label, e.g. "(first time a cappella)" */
     note: { type: String, attribute: 'note' },
     keyChange: { type: String, attribute: 'key-change' },
-    /** Annotations on the section's title (docs/ANNOTATIONS.md) */
-    titleAnnotations: { attribute: false },
+    /** Its annotations (docs/ANNOTATIONS.md), and the bar of the lead sheet that those on its bars count from */
+    annotations: { attribute: false },
+    firstBar: { type: Number, attribute: false },
     /** @type {Array<{segments: Array<{chord: string, lyrics: string}>}>} Parsed chord/lyric lines */
     lines: { attribute: false },
     /** @type {boolean} Display chords as Nashville numbers */
@@ -160,7 +159,8 @@ export class SongSection extends LitElement {
   declare note: string
   /** The key the song changes to at this section (a `{keychange}`), as it is played: empty where it does not change */
   declare keyChange: string
-  declare titleAnnotations: ShownAnnotation[]
+  declare annotations: SectionAnnotations
+  declare firstBar: number
   declare displayAsNashville: boolean
   declare nashvilleMinor: NashvilleMinor
   declare unicodeAccidentals: boolean
@@ -506,78 +506,57 @@ export class SongSection extends LitElement {
       flex-wrap: wrap;
     }
 
-    /* A line with an annotation has a row of room above each of its rows, for the annotations to sit in */
-    .song-section-wrapper .chord-line.has-annotations {
-      --annotation-row: calc(var(--font-annotation) * 1.1);
-      padding-top: calc(var(--annotation-row) * var(--annotation-rows, 1));
-      row-gap: calc(var(--annotation-row) * var(--annotation-rows, 1));
-    }
-
-    /*
-     * Where the chords are shown the annotations share their row, which spends no height: the row is as
-     * tall as the taller of a chord and an annotation, and a row above is made only for one that cannot
-     * fit (--annotation-above, set when they are placed)
-     */
-    .song-section-wrapper .chord-line.annotations-on-chords {
-      --annotation-row: calc(var(--font-annotation) * 1.1);
-      padding-top: calc(var(--annotation-row) * var(--annotation-above, 0));
-      row-gap: calc(var(--annotation-row) * var(--annotation-above, 0));
-    }
-
-    .song-section-wrapper .chord-line.annotations-on-chords .chord {
-      min-height: var(--annotation-row);
-    }
-
-    .song-section-wrapper .chord-line.annotations-on-chords .segment-annotations {
-      top: 0;
-      bottom: auto;
-    }
-
-    /* The annotations at a spot take no width, as a spilling chord does; on their own row, they sit above its chord */
-    .song-section-wrapper .chord-segment {
+    /* The annotations of a line are at the end of its first row, or in a row above it (line-note.ts): they take no width of it */
+    .song-section-wrapper .chord-line {
       position: relative;
     }
 
-    .song-section-wrapper .segment-annotations {
+    .song-section-wrapper .chord-line.annotated {
+      padding-top: var(--note-above, 0);
+    }
+
+    .song-section-wrapper .line-annotations {
       position: absolute;
       left: 0;
-      bottom: 100%;
-      /* (a line box of the annotations' own, not the line's: its strut would make the row taller than room was made for) */
+      top: 0;
+      /* (a line box of the annotations' own, not the line's) */
       font-size: var(--font-annotation);
       line-height: 1.05;
       white-space: nowrap;
-      pointer-events: none;
-      /* Above the words after it, which it runs over and which come later in the page: else they are painted over it, and take its taps */
+      visibility: hidden;
+      /* Above the words it may run over, which would take its taps */
       z-index: 1;
     }
 
-    /* In edit mode a word or a title can be long-pressed for an annotation, and an annotation tapped to change it */
-    :host([edit-mode][annotatable]) [data-annotation-target],
+    .song-section-wrapper .line-annotations.wrap,
+    .song-section-wrapper .line-annotations.wrap .annotation {
+      white-space: normal;
+    }
+
+    /* In edit mode a line, a bar or a title is tapped to annotate it, and an annotation to change it */
+    :host([edit-mode][annotatable]) .chord-line,
+    :host([edit-mode][annotatable]) .bar-lines,
+    :host([edit-mode][annotatable]) .section-title,
     :host([edit-mode]) .annotation {
       -webkit-touch-callout: none;
       -webkit-user-select: none;
       user-select: none;
-    }
-
-    :host([edit-mode]) .annotation {
       cursor: pointer;
     }
 
-    :host([edit-mode]) .segment-annotations {
-      pointer-events: auto;
-    }
-
-    :host([edit-mode][annotatable]) .chord-segment[data-annotation-target]:hover,
-    :host([edit-mode][annotatable]) .chord-segment[data-annotation-target]:focus-visible,
+    :host([edit-mode][annotatable]) .chord-line:hover,
+    :host([edit-mode][annotatable]) .bar-lines:hover,
     :host([edit-mode][annotatable]) .section-title:hover {
       outline: 1px dashed var(--annotation-private-color);
       outline-offset: 2px;
       border-radius: 3px;
     }
 
-    /* One wider than the line is set in the line's width, over more lines (the annotation itself does not wrap otherwise) */
-    .song-section-wrapper .segment-annotations.wrap .annotation {
-      white-space: normal;
+    :host([edit-mode][annotatable]) .chord-line:focus-visible,
+    :host([edit-mode][annotatable]) .bar-lines:focus-visible {
+      outline: 2px solid var(--focus-ring, #3498db);
+      outline-offset: 2px;
+      border-radius: 3px;
     }
 
     .song-section-wrapper .plain-annotations {
@@ -599,7 +578,7 @@ export class SongSection extends LitElement {
       padding-right: 0.5em;
     }
 
-    .song-section-wrapper.chords-hidden .chord-segment.chord-only:not(.has-annotation) {
+    .song-section-wrapper.chords-hidden .chord-segment.chord-only {
       display: none;
     }
 
@@ -696,7 +675,8 @@ export class SongSection extends LitElement {
     this.label = ''
     this.note = ''
     this.keyChange = ''
-    this.titleAnnotations = []
+    this.annotations = NO_ANNOTATIONS
+    this.firstBar = 0
     this._lines = undefined // Private storage for lines
     this._contentBlocks = []
     this._hasAnyChords = false
@@ -747,79 +727,56 @@ export class SongSection extends LitElement {
     this.requestUpdate('lines', oldValue)
   }
 
-  /** In edit mode: a long press on a word or the title, or a tap on an annotation, asks for the annotation editor */
+  /** In edit mode: a tap on a line, a bar or the title asks for an annotation on it, and one on an annotation to change that */
   override firstUpdated() {
     const root = this.renderRoot
-    const where = (event: Event): HTMLElement | null => {
-      const path = event.composedPath()
-      const hit = path.find(
-        node => node instanceof HTMLElement && node.dataset.annotationTarget !== undefined
+    const ask = (event: Event, path: HTMLElement[]) => {
+      const annotation = path.find(({ dataset }) => dataset.annotationId !== undefined)
+      const element = path.find(node =>
+        node.matches('[data-line], [data-bar], .section-title, .plain-annotations')
       )
-      if (hit) return hit as HTMLElement
-      // The keyboard is on the title's <summary>
-      const summary = path.find(
-        node => node instanceof HTMLElement && node.matches('summary.section-label')
-      )
-      return (
-        (summary as HTMLElement | undefined)?.querySelector('[data-annotation-target="title"]') ??
-        null
+      // (a chord that can be changed is its own to press; and what is beside a title folds it)
+      const isChord = path.some(node => node.matches('.chord-press'))
+      if (!annotation && (!element || isChord)) return
+      // (before the title's own click, which would fold the section)
+      event.stopPropagation()
+      event.preventDefault()
+      const { line, bar } = element?.dataset ?? {}
+      const spot: AnnotationSpot = line
+        ? { place: 'line', line: Number(line) }
+        : bar
+          ? { place: 'bar', bar: Number(bar) - this.firstBar }
+          : { place: 'title' }
+      this.dispatchEvent(
+        new AnnotationRequestEvent(
+          this,
+          spot,
+          (annotation ?? element) as HTMLElement,
+          annotation?.dataset.annotationId
+        )
       )
     }
-    listenForLongPress(root, {
-      enabled: () => this.editMode && this.annotatable,
-      targetOf: where,
-      onPress: element => {
-        const place = element.dataset.annotationTarget === 'title' ? 'title' : 'text'
-        this.dispatchEvent(
-          new AnnotationRequestEvent(
-            this,
-            {
-              place,
-              line: Number(
-                (element.closest('.chord-line') as HTMLElement | null)?.dataset.line ?? 0
-              ),
-              offset: Number(element.dataset.offset ?? 0),
-            },
-            element
-          )
-        )
-      },
-    })
+    const pathOf = (event: Event) =>
+      event.composedPath().filter(node => node instanceof HTMLElement)
     root.addEventListener(
       'click',
       event => {
-        if (!this.editMode) return
-        const annotation = event
-          .composedPath()
-          .find(node => node instanceof HTMLElement && node.dataset.annotationId !== undefined) as
-          | HTMLElement
-          | undefined
-        if (!annotation) return
-        // (before the title's own click, which would collapse the section)
-        event.stopPropagation()
-        event.preventDefault()
-        const target = annotation.closest('.chord-segment') as HTMLElement | null
-        this.dispatchEvent(
-          new AnnotationRequestEvent(
-            this,
-            {
-              place: target ? 'text' : 'title',
-              line: Number(
-                (annotation.closest('.chord-line') as HTMLElement | null)?.dataset.line ?? 0
-              ),
-              offset: Number(target?.dataset.offset ?? 0),
-              annotationId: annotation.dataset.annotationId,
-            },
-            annotation
-          )
-        )
+        if (this.editMode && this.annotatable) ask(event, pathOf(event))
       },
       { capture: true }
     )
+    root.addEventListener('keydown', event => {
+      if (!this.editMode || !this.annotatable) return
+      const { key, shiftKey } = event as KeyboardEvent
+      const isMenu = key === 'ContextMenu' || (key === 'F10' && shiftKey)
+      const [on] = pathOf(event)
+      // (Enter on the heading folds it)
+      if (on?.matches('[data-line], [data-bar]') && (key === 'Enter' || isMenu)) ask(event, [on])
+      const title = isMenu && on?.querySelector<HTMLElement>(':scope .section-title')
+      if (title) ask(event, [title])
+    })
   }
 
-  #annotationLines: ResizeObserver | undefined
-  #annotationFrame = 0
   #chordLines: ResizeObserver | undefined
   #chordRowsFrame = 0
 
@@ -862,51 +819,35 @@ export class SongSection extends LitElement {
     )
   }
 
-  /** The annotations are placed once the text is laid out, and again when the line is (a new width, text size, or a font that arrived) */
   override updated(changed: PropertyValues<this>) {
     if (changed.has('_sliding')) this.#startSlide()
-    this.#watchChordRows()
-    const lines = Array.from(this.renderRoot.querySelectorAll<HTMLElement>(ANNOTATED_LINES))
-    this.#annotationLines?.disconnect()
-    if (!lines.length) return
-    this.#annotationLines ??= new ResizeObserver(() => this.#placeAnnotations())
-    for (const line of lines) this.#annotationLines.observe(line)
-    this.#placeAnnotations()
-    void document.fonts?.ready.then(() => this.#placeAnnotations())
+    this.#watchLines()
   }
 
-  /** A line of words with chords is looked at again when it is laid out at another width, and when a font arrives (`collapseEmptyChordRows`) */
-  #watchChordRows() {
+  /** What goes by where the words are is looked at once a line is laid out, and again when it is at another width, and when a font arrives */
+  #watchLines() {
     const lines = Array.from(this.renderRoot.querySelectorAll<HTMLElement>('.chord-line'))
     this.#chordLines?.disconnect()
     if (!lines.length) return
-    this.#chordLines ??= new ResizeObserver(() => this.#collapseChordRows())
+    this.#chordLines ??= new ResizeObserver(() => this.#arrangeLines())
     for (const line of lines) this.#chordLines.observe(line)
-    this.#collapseChordRows()
-    void document.fonts?.ready.then(() => this.#collapseChordRows())
+    this.#arrangeLines()
+    void document.fonts?.ready.then(() => this.#arrangeLines())
   }
 
-  #collapseChordRows() {
+  /** The rows of a line that have no chord have no room for any (`collapseEmptyChordRows`), and then its annotations have their place */
+  #arrangeLines() {
     cancelAnimationFrame(this.#chordRowsFrame)
     this.#chordRowsFrame = requestAnimationFrame(() => {
-      for (const line of this.renderRoot.querySelectorAll<HTMLElement>('.chord-line'))
+      for (const line of this.renderRoot.querySelectorAll<HTMLElement>('.chord-line')) {
         collapseEmptyChordRows(line)
-    })
-  }
-
-  #placeAnnotations() {
-    cancelAnimationFrame(this.#annotationFrame)
-    this.#annotationFrame = requestAnimationFrame(() => {
-      for (const line of this.renderRoot.querySelectorAll<HTMLElement>(ANNOTATED_LINES)) {
-        nudgeLine(line)
+        if (line.classList.contains('annotated')) placeLineNote(line)
       }
     })
   }
 
   override disconnectedCallback() {
     super.disconnectedCallback()
-    this.#annotationLines?.disconnect()
-    cancelAnimationFrame(this.#annotationFrame)
     this.#chordLines?.disconnect()
     cancelAnimationFrame(this.#chordRowsFrame)
   }
@@ -930,7 +871,16 @@ export class SongSection extends LitElement {
     return clone
   }
 
+  /** Its annotations where they are in what it is shown as: worked out for each time it is drawn */
+  #notes: AnnotationsInView = { title: [], at: new Map() }
+
   override render() {
+    const view = this._showsMelody() ? 'neither' : this._showsGrid() ? 'bars' : 'lines'
+    this.#notes = annotationsInView(this.annotations, view, {
+      lines: this._lines ?? [],
+      bars: this.placement?.bars ?? [],
+      firstBar: this.firstBar,
+    })
     const classes = {
       'song-section-wrapper': true,
       'section-hidden': !!this.isHidden,
@@ -973,11 +923,11 @@ export class SongSection extends LitElement {
         <summary class="section-label" @click=${this._onSummaryClick}>
           <div class="section-header">
             <div class="section-title-wrapper">
-              <h3 class="section-title" data-annotation-target="title">${label}</h3>
+              <h3 class="section-title">${label}</h3>
               ${this.note ? html`<span class="section-note">${this.note}</span>` : ''}
               ${this._renderKeyChange()}
               ${this._renderMelodyMark()}
-              ${renderAnnotations(this.titleAnnotations)}
+              ${renderAnnotations(this.#notes.title)}
               ${this._renderCollapseToggle()}
             </div>
             ${this._renderControls()}
@@ -993,7 +943,7 @@ export class SongSection extends LitElement {
   _renderPlainSection() {
     return html`
       <div class="song-section">
-        ${this.titleAnnotations?.length ? html`<div class="plain-annotations">${renderAnnotations(this.titleAnnotations)}</div>` : nothing}
+        ${this.#notes.title.length ? html`<div class="plain-annotations">${renderAnnotations(this.#notes.title)}</div>` : nothing}
         <div class="section-content">${this._renderContent()}</div>
       </div>
     `
@@ -1095,6 +1045,23 @@ export class SongSection extends LitElement {
     return this.hideMode === 'melody' && this._hasMelody()
   }
 
+  /** The section is shown as the bars of the lead sheet */
+  _showsGrid(): boolean {
+    // Chords only, where the lead sheet has the bars: the chords by the bar (a section with no sheet keeps its line of chords). A section with no
+    // words (an instrumental, an ending) is chords only whatever it is set to, so it is drawn on the page's grid too, and its barlines are over
+    // those of the sections with words that are shown as chords: not as the chart's own line of bars (`bar-group`) beside them
+    // ('melody' with no melody to show is the plain view: the notes are only shown where there are some)
+    const wordless =
+      !this._hasAnyLyrics &&
+      (!this.hideMode || this.hideMode === 'none' || this.hideMode === 'melody')
+    return (this.hideMode === 'lyrics' || wordless) && Boolean(this.placement?.bars.length)
+  }
+
+  /** Whether its lines and bars can be tapped, and reached with the keyboard, for an annotation */
+  get #takesNotes(): boolean {
+    return this.editMode && this.annotatable
+  }
+
   _renderContent() {
     if (this._showsMelody()) {
       // (the engraver is large: loaded the first time a section is shown as music)
@@ -1106,17 +1073,12 @@ export class SongSection extends LitElement {
         .measures=${this.melodyMeasures}
       ></score-view>`
     }
-    // Chords only, where the lead sheet has the bars: the chords by the bar (a section with no sheet keeps its line of chords). A section with no
-    // words (an instrumental, an ending) is chords only whatever it is set to, so it is drawn on the page's grid too, and its barlines are over
-    // those of the sections with words that are shown as chords: not as the chart's own line of bars (`bar-group`) beside them
-    // ('melody' with no melody to show is the plain view: the notes are only shown where there are some)
-    const wordless =
-      !this._hasAnyLyrics &&
-      (!this.hideMode || this.hideMode === 'none' || this.hideMode === 'melody')
-    if ((this.hideMode === 'lyrics' || wordless) && this.placement?.bars.length) {
+    if (this.placement && this._showsGrid()) {
       return html`<bar-grid
         .bars=${this.placement.bars}
         .placeOf=${this.chordInBar}
+        .notes=${this.#notes.at}
+        .annotatable=${this.#takesNotes}
         .meter=${this.time}
         .displayAsNashville=${this.displayAsNashville}
         .nashvilleMinor=${this.nashvilleMinor}
@@ -1133,10 +1095,19 @@ export class SongSection extends LitElement {
 
     return this._contentBlocks.map((block, index) => {
       if (block.type === 'bar-group') {
-        if (this.hideMode === 'chords') {
-          return nothing
-        }
-        return html`<bar-group
+        const notes = Array.from(
+          { length: block.to - block.from },
+          (_, i) => block.from + i
+        ).flatMap(line => this.#notes.at.get(line) ?? [])
+        const above = notes.length
+          ? html`<div class="plain-annotations">${renderAnnotations(notes)}</div>`
+          : nothing
+        if (this.hideMode === 'chords') return above
+        return html`<div
+          class="bar-lines"
+          data-line=${block.from}
+          tabindex=${this.#takesNotes ? '0' : nothing}
+        >${above}<bar-group
           .data=${block.data}
           .displayAsNashville=${this.displayAsNashville}
           .nashvilleMinor=${this.nashvilleMinor}
@@ -1145,7 +1116,7 @@ export class SongSection extends LitElement {
           .displayKey=${this.displayKey}
           .capo=${this.capo}
           .capoKey=${this.capoKey}
-        ></bar-group>`
+        ></bar-group></div>`
       }
       return this._renderLine(block.line, index, block.lineIndex)
     })
@@ -1157,14 +1128,7 @@ export class SongSection extends LitElement {
       return nothing
     }
 
-    // (where each starts in the line's lyrics as the chart has them, before they are tidied to show)
-    let at = 0
-    const placed = segments.map(segment => {
-      const offset = at
-      at += segment.lyrics.length
-      return { ...segment, offset }
-    })
-    const normalizedSegments = this._normalizeSegmentLyrics(placed)
+    const normalizedSegments = this._normalizeSegmentLyrics(segments)
 
     // Check if this line has ANY chords
     const lineHasChords = normalizedSegments.some(seg => seg.chord?.trim())
@@ -1186,18 +1150,13 @@ export class SongSection extends LitElement {
       ? groupSegmentsIntoUnits(shown, { reserveChords: this.hideMode !== 'chords' })
       : shown.map(segment => [segment])
 
-    // An annotation shares the chord row where there is one, to save the height of a row of its own
-    const hasAnnotations = shown.some(segment => segment.annotations?.length)
-    const chordRow = lineHasChords && this.hideMode !== 'chords'
+    const notes = this.#notes.at.get(lineIndex)
     return html`
       <div
-        class=${classMap({
-          'chord-line': true,
-          'has-annotations': hasAnnotations && !chordRow,
-          'annotations-on-chords': hasAnnotations && chordRow,
-        })}
+        class=${classMap({ 'chord-line': true, annotated: notes !== undefined })}
         data-line-index=${index}
         data-line=${lineIndex}
+        tabindex=${this.#takesNotes ? '0' : nothing}
       >
         ${units.map(
           unit =>
@@ -1213,6 +1172,7 @@ export class SongSection extends LitElement {
               )
             )}</span>`
         )}
+        ${notes ? html`<span class="line-annotations">${renderAnnotations(notes)}</span>` : nothing}
       </div>
     `
   }
@@ -1224,24 +1184,13 @@ export class SongSection extends LitElement {
       'chord-segment': true,
       'chord-only': !hasLyrics,
       'chord-spills': chordSpills && hasLyrics,
-      'has-annotation': !!segment.annotations?.length,
     })
 
     // If the line has no chords at all, don't render chord placeholders
     const shouldRenderChordSpace = lineHasChords
 
     return html`
-      <span
-        class=${classes}
-        data-annotation-target="text"
-        data-offset=${segment.offset}
-        tabindex=${this.editMode && this.annotatable && hasLyrics ? '0' : nothing}
-      >
-        ${
-          segment.annotations?.length
-            ? html`<span class="segment-annotations">${renderAnnotations(segment.annotations)}</span>`
-            : nothing
-        }
+      <span class=${classes}>
         ${
           shouldRenderChordSpace
             ? chordText
@@ -1345,6 +1294,8 @@ export class SongSection extends LitElement {
         blocks.push({
           type: 'bar-group',
           data: this._buildBarGroupData(barLines),
+          from: i,
+          to: i + barLines.length,
         })
         i += barLines.length
       } else {
@@ -1438,8 +1389,7 @@ export class SongSection extends LitElement {
     let hasBar = false
     for (const segment of line.segments) {
       const hasLyrics = segment.lyrics && segment.lyrics.trim().length > 0
-      // (an annotation is drawn on a line, not in a group of bars)
-      if (hasLyrics || segment.annotations?.length) return false
+      if (hasLyrics) return false
       if (segment.chord && isBarMarker(segment.chord)) {
         hasBar = true
       }

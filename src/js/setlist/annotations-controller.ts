@@ -1,12 +1,12 @@
 /**
  * The annotations on a setlist's songs (docs/ANNOTATIONS.md): loads the two places a song's annotations are kept,
- * gives each song's display the ones to draw, and, in edit mode, opens the editor when a spot is
- * long-pressed or an annotation tapped and keeps what comes of it. Which annotation goes where is annotations/store.ts.
+ * gives each song's display the ones to draw, and, in edit mode, opens the editor when a line, a bar, a title or
+ * an annotation is tapped and keeps what comes of it. Which annotation goes where is annotations/store.ts.
  */
 import '../../components/annotation-editor.ts'
 import type { AnnotationEditor } from '../../components/annotation-editor.ts'
 import { AnnotationRequestEvent } from '../../components/song-section.ts'
-import { sectionAnchor, snapOffset, textAnchor } from '../annotations/anchor.ts'
+import { barAnchor, lineAnchor, lineLyrics, sectionAnchor } from '../annotations/anchor.ts'
 import { healSources } from '../annotations/heal.ts'
 import { annotationsBySection, type ChartAnnotations } from '../annotations/shown.ts'
 import {
@@ -225,31 +225,28 @@ export class AnnotationsController {
     await this.#apply(song, next)
   }
 
-  #anchorFor(event: AnnotationRequestEvent, song: RuntimeSong): ChartAnnotation['anchor'] {
-    if (event.place === 'song') return { kind: 'song' }
+  #anchorFor(
+    { spot, sectionIndex: index }: AnnotationRequestEvent,
+    song: RuntimeSong
+  ): ChartAnnotation['anchor'] {
     const { sections } = this.#host.chartShown(song)
-    const index = event.sectionIndex
-    if (event.place === 'title') return sectionAnchor(sections, index)
-    const section = sections[index]
-    if (!section) return { kind: 'song' }
-    return textAnchor(sections, index, event.line, snapOffset(section, event.line, event.offset))
+    if (spot.place === 'song' || !sections[index]) return { kind: 'song' }
+    if (spot.place === 'line') return lineAnchor(sections, index, spot.line)
+    if (spot.place === 'bar') return barAnchor(sections, index, spot.bar)
+    return sectionAnchor(sections, index)
   }
 
-  /** What the annotation is on, for the editor's heading: “grace”, Chorus, the song */
-  #about(event: AnnotationRequestEvent, song: RuntimeSong): string {
-    const section = this.#host.chartShown(song).sections[event.sectionIndex]
-    if (event.place === 'song') return t('annotation-about-song')
-    if (event.place === 'title')
-      return section?.label
-        ? t('annotation-about-quoted', { text: section.label })
-        : t('annotation-about-section')
-    const text = section?.lines[event.line]?.segments.map(segment => segment.lyrics).join('') ?? ''
-    const word = text
-      .slice(
-        snapOffset(section ?? { type: 'section', label: null, lines: [] }, event.line, event.offset)
-      )
-      .match(/[^\s-]+/)?.[0]
-    return word ? t('annotation-about-quoted', { text: word }) : t('annotation-about-line')
+  /** What the annotation is on, for the editor's heading: “Amazing grace”, a bar of Intro, Chorus, the song */
+  #about({ spot, sectionIndex }: AnnotationRequestEvent, song: RuntimeSong): string {
+    const section = this.#host.chartShown(song).sections[sectionIndex]
+    if (spot.place === 'song') return t('annotation-about-song')
+    const label = section?.label
+    if (spot.place === 'bar')
+      return label ? t('annotation-about-bar-of', { section: label }) : t('annotation-about-bar')
+    if (spot.place === 'title')
+      return label ? t('annotation-about-quoted', { text: label }) : t('annotation-about-section')
+    const text = section ? lineLyrics(section, spot.line).replace(/\s+/g, ' ').trim() : ''
+    return text ? t('annotation-about-quoted', { text }) : t('annotation-about-line')
   }
 
   /** Keep what changed (only the places that differ), show it, and for a deletion offer Undo */

@@ -38,12 +38,17 @@ any width, zoom or device.
 - `song`: the whole song.
 - `section`: a section title, by label and which occurrence of that label (`nth`), and the section's
   first line of lyrics (`sectionHead`).
-- `text`: a spot in a lyric line: section, line index, character offset into the line's lyrics
-  (chords stripped), about 12 characters of text either side, and a **snapshot** of the line: the whole
-  line (`lineText`), the lines just above and below it (`prevLine`, `nextLine`), which of several
-  identical lines it is (`occ`), and the section's first line. All are cut short and optional.
+- `text`: a line of a section: which it is, and a **snapshot** of it: the whole line (`lineText`), the lines just above and below it (`prevLine`,
+  `nextLine`), which of several identical lines it is (`occ`), and the section's first line. All are cut short and optional. Until 2026-12-28 an
+  annotation could be on a word (`offset`, and the text either side): one that is there keeps it as long as its line says the same, and it is drawn on
+  its line. New ones have the start of the line.
+- `bar`: a bar of a section, for the grid of bars: how many bars of the lead sheet it is from the first of the section's part of it (a pickup is -1). So
+  neither chords that are changed nor bars written out before the section move it.
 
-Anchors do not use chords, so transposing, Nashville numbers, a capo or hidden chords cannot move an
+**Lines and bars, not words** (the owner, 2026-12-28): a line is as exact as a band needs, a tap on the words can mean the line, and there is no word to
+find again after an edit. A version of the app from before bars shows one on a bar with the song's own, as it does any place it does not know.
+
+Anchors do not use the names of chords, so transposing, Nashville numbers, a capo or hidden chords cannot move an
 annotation. The snapshot holds a line of lyrics: it is kept only where the annotation is kept (the
 user's browser, a setlist, a share link, and for the user's own the account's private overlays in the
 Cloudflare D1 database).
@@ -59,9 +64,7 @@ its place again from what it keeps and the chart as it is (`annotations/anchor.t
    (a reworded line, a word added or taken away, a line moved, split or joined). Ties go to the one
    whose neighbours match `prevLine`/`nextLine`, then which of the identical lines it was (`occ`),
    then the nearest to where it was. A section renamed or renumbered is found by its lines.
-2. Within the line: the same place if the line is unchanged; else the text either side of the spot; else
-   the word it was at; else the same word by number.
-3. If its line is gone, its section (a guess); if that is gone too, it is **orphaned** and shown in the
+2. If its line is gone, its section (a guess); if that is gone too, it is **orphaned** and shown in the
    strip of annotations with no place, marked. Never dropped.
 
 **Healing.** When it is found for sure somewhere other than where it is kept, or is kept without a
@@ -77,27 +80,24 @@ never kept: undoing the edit finds the line again.
 
 ## Layout
 
-Annotations are laid out with the chords, and spend no height where there are chords.
-
 - A section annotation sits in the slot right of the section title; the row wraps rather than colliding
   with the show/hide controls.
-- **A line annotation is in the chord row**, level with the chords, starting at its word. If the word has
-  a chord it starts just after that chord; if an earlier chord's text reaches over the word, after that.
-  It never overlaps a chord or another annotation. The row is as tall as the taller of a chord and an
-  annotation (a few pixels), so a line with annotations is about as tall as one without.
-- If it would run into the next chord, that chord and everything after it on the row are **pushed right
-  by just the shortfall** (extra width after the piece before the chord). Nothing is pushed when there
-  is room (over chordless words, or at the end of the line). A push can change where the line wraps,
-  so the row is measured again, up to six times, until nothing needs pushing.
-- Where there is no chord row (chords hidden, or a line with no chords), an annotation has a row of
-  its own above the lyrics: the only place height is spent.
-- A last resort, rare: one that cannot fit the row (wider than the line, no room left at its end, or a
-  push of more than 40% of the line) goes in a row above, or wraps if wider than the line.
-- Done with `annotations/pack.ts` (pure: `placeOnChordRow`, and `packAnnotations` for a row of its
-  own) and `annotations/nudge.ts` (measures, writes, repeats), after layout and again on resize, font
-  scale, hide mode, transposition and when the font loads. The floor is Safari 17.4 / Chrome 120, so
-  there is no CSS anchor positioning.
-- Hidden and collapsed sections hide their annotations. Annotations are shown in lyrics-only and chords-only modes.
+- **A line's are at the end of its first row, level with the chords**, so that they take no height: past the end of the words, or, where there is no room there,
+  past the last chord, over the words. The first row, as what is at the end of the last is read after the line is sung. Too long for either, they have a
+  row above the line, and wrap in it. Where no chords are shown they come after the words, or above.
+- Nothing on the line is moved for them. They are measured once the line is laid out, and again on resize, font scale, hide mode, transposition and when the font
+  loads (`annotations/line-note.ts`), and are not seen until they have their place.
+- **A bar's are in a row over its line of bars**, starting at the bar, with the room as far as the next that has one. One too long for that gets a row of its
+  own. They are never in the bar: where a chord is in it says which beat it is on.
+
+### Lines and bars
+
+Which of the two a section is shown as is each person's, so an annotation is shown in both (`annotations/views.ts`): one on a line is over the bar the line starts in, and one on a bar
+is on the line that bar is in. The chords of the line and of the bars are taken together in order. On the 145 lead sheets of the backup of 2026-12-27, of 3,582
+lines of words, 3,472 were put on the bar that their first chord is of, and 7 on another; the rest have no chord, or start in a pickup that the grid leaves out. One that has no place in a
+view is on the section's title: it is never left out. (Before this, those on a line were not shown at all in the grid.)
+
+- Hidden and collapsed sections hide their annotations. Annotations are shown in lyrics-only and chords-only modes, and on the title of a section shown as its melody.
 
 Typed annotations use a bundled handwriting font. Private annotations are in a pencil colour, shared ones in a
 warm ink. The two never differ by colour alone (colour blindness, and a reader may choose their own colours for
@@ -119,9 +119,9 @@ A setlist can hold an annotation that this version of the app did not make (deci
 
 ## Making annotations
 
-Annotations are made and edited in **edit mode** only, with no separate mode. Long-press (about half a
-second; mouse: long-press or right-click; keyboard: Enter or the context-menu key on a focused
-target) on a section title, a word or a chord opens the annotation editor: text, who sees it
+Annotations are made and edited in **edit mode** only, with no separate mode. A **tap** on the words of a line, on a bar, or on a section's title opens the
+annotation editor (a chord that can be changed is its own to tap, CHART_EDITOR.md, and the arrow beside a title folds the section); on the keyboard, Enter on a line or a bar, and
+the context-menu key on a title. A tap on an annotation opens it. In the editor: text, who sees it
 (Just me or Everyone), delete. Changing who sees it keeps the annotation's id. Outside edit mode annotations are shown,
 not edited. Deleting shows a toast with Undo. An annotation for the whole song is made with the annotation button
 (a speech bubble with +) in the bar under the song's header in edit mode, and shown with the annotations whose place is
@@ -129,10 +129,6 @@ gone, above the sections (nothing is added above them in edit mode, so the song 
 person can change (their own, or everyone's where they control the setlist), the button is not offered, and they edit that
 one. Somebody who can only read the leader's may still write their own. They are always shown:
 there is no preference to hide them.
-
-Where in a line a press lands is worked out from the lyrics as they are drawn, which with chords
-hidden are tidied (hyphens, spaces); `snapOffset` moves it to the nearest start of a word or
-segment of the chart's own lyrics, so the anchor is exact.
 
 ## Handwriting
 
@@ -165,5 +161,4 @@ scales with the font on that musician's own devices.
 
 ## Not built yet
 
-A line of bars only (drawn as aligned measures) cannot be pressed for an annotation; an annotation
-attached to one is drawn on the line as chords. Ink; exporting private annotations.
+Lines of bars that a chart types itself (`[|]`, drawn as aligned measures) are one place: an annotation on any of them is above them all. Ink; exporting private annotations.

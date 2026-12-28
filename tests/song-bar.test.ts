@@ -125,9 +125,9 @@ describe('song-bar', () => {
       asked.push(event as AnnotationRequestEvent)
     )
     box(element, 'annotation').click()
-    expect(asked.map(event => [event.songIndex, event.sectionIndex, event.place])).to.deep.equal([
-      [3, 0, 'song'],
-    ])
+    expect(
+      asked.map(event => [event.songIndex, event.sectionIndex, event.spot.place])
+    ).to.deep.equal([[3, 0, 'song']])
   })
 
   it('does not offer another annotation on a song that has one', async () => {

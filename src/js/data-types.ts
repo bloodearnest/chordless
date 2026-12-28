@@ -15,10 +15,6 @@ import type { TeamRole } from './team-roles.ts'
 export interface ChartSegment {
   chord: string
   lyrics: string
-  /** Annotations that sit at the start of this segment, put there to be drawn (never by the parser) */
-  annotations?: ShownAnnotation[]
-  /** Where it starts in the line's lyrics, put there to be drawn (never by the parser) */
-  offset?: number
   /** Which chord of the lead sheet its chord is, where it can be pressed to change it, put there to be drawn (never by the parser) */
   place?: ChordPlace
   /** Set by transposeSong */
@@ -262,8 +258,8 @@ export type AnnotationAnchor =
    */
   | { kind: 'section'; label: string | null; nth: number; sectionHead?: string }
   /**
-   * A spot in a lyric line: `offset` characters into the line's lyrics (chords left out), and the text
-   * either side. So that the place can be found again after the chart is edited (it is fixed in place
+   * A line of a section. (`offset` is how far into its lyrics the word is that it was made on, before 2026-12-28, when an annotation could be on a
+   * word: 0 since then, and it is drawn on its line whatever it is.) `before` and `after` are the text either side of that. So that the place can be found again after the chart is edited (it is fixed in place
    * and the fix arrives by sync, on devices that never saw the old text), it also keeps a snapshot:
    * the whole line (`lineText`), the lines just above and below it, which of several identical lines
    * it is (`occ`, from 0) and the section's first line. All of those are cut short, and optional
@@ -283,6 +279,11 @@ export type AnnotationAnchor =
       occ?: number
       sectionHead?: string
     }
+  /**
+   * A bar of a section, in the grid of bars: `bar` counts the bars of the lead sheet from the first of the section's part of it (a pickup, before
+   * it, is -1), so that chords that are changed, or bars written out before it, do not move it
+   */
+  | { kind: 'bar'; label: string | null; nth: number; bar: number; sectionHead?: string }
 
 /** Typed text, or (not built yet) a drawing, which is private to one musician and never synced or shared */
 export type AnnotationBody =

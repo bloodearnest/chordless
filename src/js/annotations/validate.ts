@@ -24,6 +24,10 @@ function readAnchor(value: unknown): AnnotationAnchor | null {
   if (value.kind === 'section') {
     return { kind: 'section', label: value.label, nth: value.nth, ...head }
   }
+  if (value.kind === 'bar')
+    return Number.isInteger(value.bar)
+      ? { kind: 'bar', label: value.label, nth: value.nth, bar: value.bar as number, ...head }
+      : null
   if (
     value.kind === 'text' &&
     isCount(value.line) &&
@@ -55,7 +59,7 @@ const SNAPSHOT = ['sectionHead', 'lineText', 'prevLine', 'nextLine']
 /** An anchor of a kind this version knows has all of it; of one it does not, there is only its kind to ask of */
 function isAnchor(value: unknown): value is AnnotationAnchor {
   if (!isRecord(value) || typeof value.kind !== 'string') return false
-  if (!['song', 'section', 'text'].includes(value.kind)) return true
+  if (!['song', 'section', 'text', 'bar'].includes(value.kind)) return true
   return (
     readAnchor(value) !== null &&
     SNAPSHOT.every(name => value[name] === undefined || typeof value[name] === 'string')

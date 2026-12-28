@@ -111,15 +111,9 @@ test('the pictures of the setlist pages and the library', async ({ page }, testI
   await shot(settings, 'song-settings', { also: header })
   await page.keyboard.press('Escape')
 
-  // ---- An annotation, made by holding a word in edit mode
+  // ---- An annotation, made by tapping a line in edit mode
   const chorus = page.locator('#song-0 song-section[data-label="Chorus"]')
-  await chorus.scrollIntoViewIfNeeded()
-  const word = await chorus.locator('.chord-segment', { hasText: 'chorus' }).boundingBox()
-  if (!word) throw new Error('no word to hold')
-  await page.mouse.move(word.x + word.width / 2, word.y + word.height - 4)
-  await page.mouse.down()
-  await page.waitForTimeout(700)
-  await page.mouse.up()
+  await chorus.locator('.lyrics', { hasText: 'chorus' }).click()
   const annotationEditor = page.locator('annotation-editor dialog')
   await expect(annotationEditor).toBeVisible()
   const annotationText = annotationEditor.getByLabel('Annotation text')

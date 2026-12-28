@@ -1,0 +1,190 @@
+// Annotations on a line, and on a bar of the grid (docs/ANNOTATIONS.md): made with a tap in edit mode, and at the same place in the song whichever way
+// a section is shown
+import type { Locator, Page } from '@playwright/test'
+import { makeEntry, makeSetlist, makeSong } from './builders.ts'
+import { enterEditMode, expect, openApp, test } from './fixtures.ts'
+import { measure, melodyOf } from './score-build.ts'
+
+const sung = (n: number, words: string, chords: [number, string][], section?: string) =>
+  measure(
+    n,
+    words.split(' ').map(word => `G4:1:${word}`),
+    { chords, ...(section ? { section } : {}) }
+  )
+const sheet = melodyOf(null, [
+  ...['G', 'C', 'D', 'G'].map((chord, i) =>
+    measure(i + 1, ['r:4'], { chords: [[0, chord]], ...(i ? {} : { section: 'INTRO' }) })
+  ),
+  sung(
+    5,
+    'Morning light is here.',
+    [
+      [0, 'G'],
+      [2, 'D'],
+    ],
+    'VERSE'
+  ),
+  sung(6, 'Every star has gone', [[0, 'Em']]),
+  sung(7, 'far away from me.', [
+    [0, 'C'],
+    [2, 'G'],
+  ]),
+  sung(
+    8,
+    'Sing it out now',
+    [
+      [0, 'C'],
+      [2, 'D'],
+    ],
+    'CHORUS'
+  ),
+])
+
+async function seed(page: Page): Promise<void> {
+  await openApp(page, '/songs')
+  const song = makeSong({
+    uuid: 'sheet-song',
+    id: 'title-morninglight',
+    title: 'Morning Light',
+    titleNormalized: 'morninglight',
+    key: 'G',
+    originalKey: 'G',
+    importSource: 'songselect-lead-sheet',
+    chordproFileId: 'chordpro-sheet',
+  })
+  const setlist = makeSetlist({
+    id: 'sheet-setlist',
+    songs: [makeEntry({ songId: song.id, songUuid: song.uuid, key: 'A' })],
+  })
+  await page.evaluate(
+    async ({ sheet, song, setlist }) => {
+      const { openDefaultSpace } = await import('/js/all-spaces.ts')
+      const { sheetChart } = await import('/js/sheet-chart.ts')
+      const { writeMusicXml } = await import('/js/score-musicxml.ts')
+      const { scoreRecord } = await import('/js/score-record.ts')
+      const db = await openDefaultSpace()
+      await db.saveChordPro({
+        id: song.chordproFileId,
+        content: `{title: ${song.title}}\n{key: G}\n\n${sheetChart(sheet, null, { key: 'G' })}`,
+        contentHash: 'sheet',
+      })
+      await db.saveSong(song)
+      await db.saveScore(scoreRecord(song.uuid, writeMusicXml(sheet), 'G'))
+      await db.saveSetlist(setlist)
+    },
+    { sheet, song, setlist }
+  )
+  await openApp(page, '/setlist/sheet-setlist/song/0')
+  await enterEditMode(page)
+}
+
+const section = (page: Page, label: string) => page.locator(`song-section[data-label="${label}"]`)
+const editor = (page: Page) => page.locator('annotation-editor dialog')
+async function write(page: Page, about: string, text: string) {
+  await expect(editor(page)).toContainText(about)
+  await editor(page).getByRole('textbox').fill(text)
+  await editor(page).getByRole('button', { name: 'Done' }).click()
+  await expect(editor(page)).toBeHidden()
+}
+const boxOf = async (locator: Locator) =>
+  (await locator.boundingBox()) as { x: number; y: number; width: number; height: number }
+
+for (const width of [320, 375, 1100])
+  test(`a line, a bar and a section are annotated with a tap, and are where they were in the other view, at ${width}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 800 })
+    await seed(page)
+    const verse = section(page, 'VERSE')
+    const intro = section(page, 'INTRO')
+    const lines = verse.locator('.chord-line')
+    const before = await boxOf(lines.nth(1))
+
+    await lines.nth(1).locator('.lyrics', { hasText: 'star' }).click()
+    await write(page, 'Every star has gone far away from me', 'drums in')
+    await lines.nth(0).locator('.lyrics', { hasText: 'light' }).click()
+    await write(
+      page,
+      'Morning light is here',
+      'a long one that has far too much to say to go beside any line'
+    )
+    await verse.locator('.section-title').click()
+    await write(page, 'VERSE', 'quietly')
+    await intro
+      .locator('.bar')
+      .nth(2)
+      .click({ position: { x: 8, y: 4 } })
+    await write(page, 'a bar of INTRO', 'big hit')
+    const shot = async (name: string) =>
+      process.env.EDITOR_SHOTS &&
+      page.screenshot({ path: `${process.env.EDITOR_SHOTS}/lines-${name}-${width}.png` })
+    await page.waitForTimeout(200)
+    await shot('words')
+
+    // The short one takes no height where there is room after the last chord of its first row (at 375 there is none), and the long one has a row above
+    const note = lines.nth(1).locator('.annotation')
+    await expect(note).toHaveText('drums in')
+    const taller = (await boxOf(lines.nth(1))).height - before.height
+    if (width === 375) expect(taller).toBeGreaterThan(15)
+    else expect(Math.abs(taller)).toBeLessThanOrEqual(6)
+    const clear = async () => {
+      const own = await boxOf(note.first())
+      for (const chord of await lines.nth(1).locator('.chord-press').all()) {
+        const { x, y, width, height } = await boxOf(chord)
+        const isApart =
+          own.x >= x + width ||
+          own.x + own.width <= x ||
+          own.y >= y + height - 4 ||
+          own.y + own.height <= y + 4
+        expect(isApart).toBe(true)
+      }
+    }
+    await expect(clear).toPass()
+    expect((await boxOf(lines.nth(0).locator('.annotation'))).y).toBeLessThan(
+      (await boxOf(lines.nth(0).locator('.chord-press').first())).y
+    )
+    const overBar = async (grid: Locator, bar: number, text: string) => {
+      const [a, b] = [
+        await boxOf(grid.locator('.annotation', { hasText: text })),
+        await boxOf(grid.locator('.bar').nth(bar)),
+      ]
+      expect(a.y + a.height).toBeLessThanOrEqual(b.y + 2)
+      expect(a.x).toBeGreaterThanOrEqual(b.x - 2)
+      expect(a.x).toBeLessThan(b.x + b.width)
+    }
+    await overBar(intro.locator('bar-grid'), 2, 'big hit')
+
+    // Chords only: each is over the bar its line starts in, and one more is put on a bar
+    await verse.getByRole('button', { name: 'Show chords in VERSE' }).click()
+    const grid = verse.locator('bar-grid')
+    await expect(grid.locator('.bar')).toHaveCount(3)
+    await overBar(grid, 0, 'a long one')
+    await overBar(grid, 1, 'drums in')
+    await grid
+      .locator('.bar')
+      .nth(2)
+      .click({ position: { x: 4, y: 3 } })
+    await write(page, 'a bar of VERSE', 'stop')
+    await overBar(grid, 2, 'stop')
+    await shot('chords')
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)
+    ).toBeLessThanOrEqual(0)
+
+    // And in the words again it is on the line that bar is in
+    await verse
+      .getByRole('button', { name: /^Show (all|lyrics and chords|everything).* in VERSE/i })
+      .click()
+    await expect(lines.nth(1).locator('.annotation')).toHaveText(['drums in', 'stop'])
+    await expect(clear).toPass()
+    await shot('both')
+
+    // A tap on one changes it, and nothing else opens
+    await lines.nth(1).locator('.annotation', { hasText: 'drums' }).click()
+    await expect(editor(page).getByRole('textbox')).toHaveValue('drums in')
+    await editor(page).getByRole('button', { name: 'Delete' }).click()
+    await expect(lines.nth(1).locator('.annotation')).toHaveText(['stop'])
+    await lines.nth(1).locator('.chord-press').first().click()
+    await expect(page.locator('chord-picker dialog')).toBeVisible()
+    await expect(editor(page)).toBeHidden()
+  })
