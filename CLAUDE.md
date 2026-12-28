@@ -15,7 +15,7 @@ Its key features:
 - songs can be reordered
 - smart layout/zoom to maximise the text size.
 - works offline
-- annotations on a chart ("repeat this 4 times", "drop out here": `docs/ANNOTATIONS.md`)
+- annotations on a chart ("drums in", "drop out here": `docs/ANNOTATIONS.md`)
 
 Extra features I would like to add
 
