@@ -19,6 +19,7 @@ import {
   sentAsTheyAre,
 } from './song-fields.ts'
 import { FROM_LIBRARY, songSource } from './song-source.ts'
+import { agreedByUpload, decideSong } from './song-sync-decision.ts'
 import type { ReportSongs } from './song-sync-progress.ts'
 import { chartFields } from './song-utils.ts'
 import type { SpaceSong } from './space-data-types.ts'
@@ -571,21 +572,23 @@ async function syncLibrarySongsNow(
       metadataHash(remoteMetadata(server)),
     ])
     tally('chordless.sync.songs_local_ms', Math.round(performance.now() - localStarted))
-    // What the library holds may be an upload of this device's whose answer was lost: then that is where this device began,
-    // and what it has changed since is its own to send, not a clash with another device's edit
-    const sentChart = sentBefore(song, 'hash', server.contentHash)
-    const sentDetails = sentBefore(song, 'metadata', serverMetaHash)
-    const baseHash = sentChart ? server.contentHash : song.libraryHash
-    if (baseHash && (sentChart || sentDetails)) {
-      // (a song with a library hash has a metadata hash too: they are always saved together)
-      const baseDetails = sentDetails ? serverMetaHash : (song.libraryMetadataHash as string)
-      await saveVersion(db, id, server.version, baseHash, baseDetails)
+    // (what the library holds may be an upload of this device's whose answer was lost)
+    const learnt = agreedByUpload(
+      { chart: song.libraryHash, details: song.libraryMetadataHash },
+      { chart: server.contentHash, details: serverMetaHash },
+      {
+        chart: sentBefore(song, 'hash', server.contentHash),
+        details: sentBefore(song, 'metadata', serverMetaHash),
+      }
+    )
+    if (learnt) {
+      await saveVersion(db, id, server.version, learnt.chart, learnt.details)
       const { libraryAttempts: _answered, ...settled } = song
       song = {
         ...settled,
         version: server.version,
-        libraryHash: baseHash,
-        libraryMetadataHash: baseDetails,
+        libraryHash: learnt.chart,
+        libraryMetadataHash: learnt.details,
       }
     }
     const baseMetaHash = song.libraryMetadataHash
@@ -636,79 +639,55 @@ async function syncLibrarySongsNow(
         'details.server_kept': serverDetailsKept,
       })
     }
-    if (localHash === server.contentHash && localMetaHash === serverMetaHash) {
-      await saveVersion(db, id, server.version, server.contentHash, serverMetaHash, song)
-      verified.set(id, { chart: song.chordproFileId, hash: localHash })
-      return
-    }
-    if (localHash === server.contentHash) {
-      if (baseMetaHash === serverMetaHash) {
-        await upload(root, db, song, bundle, server.version, connection)
-      } else if (localDetailsKept) {
+    const decision = decideSong({
+      chart: { here: localHash, there: server.contentHash },
+      details: {
+        here: localMetaHash,
+        there: serverMetaHash,
+        hereKept: localDetailsKept,
+        thereKept: serverDetailsKept,
+      },
+      agreed: { chart: song.libraryHash, details: baseMetaHash },
+    })
+    switch (decision.do) {
+      case 'settle':
+        // (the charts are the same, so the library's hash is this one)
+        await saveVersion(db, id, server.version, localHash, serverMetaHash, song)
+        verified.set(id, { chart: song.chordproFileId, hash: localHash })
+        return
+      case 'take-details':
         if (!(await applyRemoteMetadata(db, song, server, serverMetaHash)))
           clash(`details changed here meanwhile`, null)
         else verified.set(id, { chart: song.chordproFileId, hash: localHash })
-      } else if (serverDetailsKept) {
-        await upload(root, db, song, bundle, server.version, connection)
-      } else {
-        clash(`details changed on both, chart the same`, 'details')
-      }
-      return
-    }
-    const localMetaChanged = Boolean(baseMetaHash && !localDetailsKept)
-    const serverMetaChanged = Boolean(baseMetaHash && !serverDetailsKept)
-    if (song.libraryHash === server.contentHash) {
-      if (!baseMetaHash && localMetaHash !== serverMetaHash) {
-        clash(`chart edited here, details differ, no common details`, 'details')
+        return
+      case 'upload': {
+        const toSend = decision.takeDetails
+          ? await applyRemoteMetadata(db, song, server, serverMetaHash)
+          : song
+        if (toSend) await upload(root, db, toSend, bundle, server.version, connection)
+        else clash(`details changed here meanwhile (chart edited here)`, null)
         return
       }
-      if (localMetaChanged && serverMetaChanged && localMetaHash !== serverMetaHash) {
-        clash(`chart edited here, details changed on both`, 'details')
+      case 'download': {
+        const result = await callWorker(
+          { path: `${root}/${encodeURIComponent(id)}/bundle` },
+          connection
+        )
+        // (this device's details are kept, and sent by the next pass: which must not be told that the library is as it was)
+        if (decision.keepDetails) unfinished = true
+        replacedCharts.add(song.chordproFileId)
+        await download(
+          db,
+          (await result.json()) as BundleResponse,
+          song,
+          localHash,
+          decision.keepDetails,
+          localMetaHash
+        )
         return
       }
-      let uploadSong = song
-      if (baseMetaHash && !localMetaChanged && serverMetaChanged) {
-        const updated = await applyRemoteMetadata(db, song, server, serverMetaHash)
-        if (!updated) {
-          clash(`details changed here meanwhile (chart edited here)`, null)
-          return
-        }
-        uploadSong = updated
-      }
-      await upload(root, db, uploadSong, bundle, server.version, connection)
-      return
-    }
-    if (song.libraryHash && localHash === song.libraryHash) {
-      if (localMetaChanged && serverMetaChanged && localMetaHash !== serverMetaHash) {
-        clash(`chart taken, details changed on both`, 'details')
-        return
-      }
-      const result = await callWorker(
-        { path: `${root}/${encodeURIComponent(id)}/bundle` },
-        connection
-      )
-      const preserveMetadata = localMetaChanged && !serverMetaChanged
-      // (this device's details are kept, and sent by the next pass: which must not be told that the library is as it was)
-      if (preserveMetadata) unfinished = true
-      replacedCharts.add(song.chordproFileId)
-      await download(
-        db,
-        (await result.json()) as BundleResponse,
-        song,
-        localHash,
-        preserveMetadata,
-        localMetaHash
-      )
-      return
-    }
-    if (
-      !song.libraryHash ||
-      (song.libraryHash !== server.contentHash && localHash !== song.libraryHash)
-    ) {
-      // A new device with an existing local chart, or two edits made offline: keep the local copy.
-      song.libraryHash
-        ? clash('chart edited on both', 'chart')
-        : clash('chart here never synced and differs', 'unsynced')
+      case 'clash':
+        clash(decision.reason, decision.kind)
     }
   }
   await inParallel(pending, SONGS_AT_ONCE, reconcile, completed)
