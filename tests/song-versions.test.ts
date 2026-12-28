@@ -7,7 +7,9 @@ import { expect } from '@open-wc/testing'
 import { detailsOf, withDetails } from '../src/js/chart-details.ts'
 import type { SongRecord } from '../src/js/data-types.ts'
 import { ChordlessDB } from '../src/js/db.ts'
-import { hashText } from '../src/js/song-utils.ts'
+import { ChordProParser } from '../src/js/parser.ts'
+import { buildRuntimeSongs } from '../src/js/setlist/runtime-songs.ts'
+import { createSong, hashText } from '../src/js/song-utils.ts'
 import {
   deleteOnlyVersion,
   deleteVariant,
@@ -115,12 +117,45 @@ describe('the versions of a song', () => {
       expect(entryPlaying(entry, was, now)).to.deep.equal({ ...entry, songUuid: 'two' })
     })
 
-    it('is given those it showed, where it had none and the versions differ', () => {
+    it('is given those it showed, where it had none', () => {
       const entry = makeEntry({ songId: 'ccli-1', songUuid: 'one', key: null, tempo: null })
       expect(entryPlaying(entry, was, now)).to.deep.include({ key: 'G', tempo: 90 })
+      // (though the two are the same: the library's may change)
       const same = plays('two', 'G', 90)
-      expect(entryPlaying(entry, was, same)).to.deep.include({ key: null, tempo: null })
+      expect(entryPlaying(entry, was, same)).to.deep.include({ key: 'G', tempo: 90 })
     })
+  })
+
+  it('are still played by the setlists of the church’s other teams, once the song is folded into another', async () => {
+    const team = async (teamId: string) => {
+      const handle = new ChordlessDB(teamId, 'local', { library: dbName, teamId })
+      await handle.init()
+      return handle
+    }
+    const [sunday, youth] = [await team('sunday'), await team('youth')]
+    const ours = await createSong('{title: Grace}\n{key: G}\n\n[G]Amazing', {}, sunday)
+    const official = await createSong(
+      '{title: Amazing Grace}\n{key: G}\n{ccli: 22025}\n\n[G]Amazing',
+      {},
+      sunday
+    )
+    const songs = [makeEntry({ songId: ours.id, songUuid: ours.uuid, key: 'G' })]
+    await sunday.saveSetlist(makeSetlist({ id: 's', songs }))
+    await youth.saveSetlist(makeSetlist({ id: 'y', songs }))
+
+    await linkSong(sunday, ours.id, official.id)
+
+    for (const [handle, id] of [
+      [sunday, 's'],
+      [youth, 'y'],
+    ] as const) {
+      const setlist = must(await handle.getSetlist(id, { refreshMetadata: true }))
+      const [song] = await buildRuntimeSongs(setlist, { db: handle, parser: new ChordProParser() })
+      expect(song, id).to.include({ songId: official.id, title: 'Grace' })
+      expect(song?.missing, id).to.equal(undefined)
+      expect(song?._canonicalSong.uuid, id).to.equal(ours.uuid)
+    }
+    for (const handle of [sunday, youth]) handle.db?.close()
   })
 
   describe('listing, renaming and the default', () => {

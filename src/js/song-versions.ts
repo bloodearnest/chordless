@@ -9,6 +9,7 @@ import { ownOf } from './credits.ts'
 import type { Setlist, SetlistEntry, SongRecord } from './data-types.ts'
 import type { ChordlessDB, SongUsage } from './db.ts'
 import { isLeadSheetVersion, pairOf } from './derived-rows.ts'
+import { libraryKey, libraryTempo } from './setlist-entry.ts'
 import { listVersions } from './song-choice.ts'
 import { isSongSelects } from './song-source.ts'
 import {
@@ -241,10 +242,7 @@ export async function deleteVariant(db: ChordlessDB, uuid: string): Promise<Song
   return others[0]
 }
 
-type Shown = Pick<SongRecord, 'uuid' | 'id' | 'key' | 'originalKey' | 'tempo'>
-
-/** The key a song is shown in when nothing else says: its own, else the chart's */
-const showsKey = (song: Shown): string | null => song.key || song.originalKey || null
+type Shown = Pick<SongRecord, 'uuid' | 'id' | 'key' | 'originalKey' | 'tempo' | 'originalTempo'>
 
 /**
  * A setlist's entry playing `now` instead of `was`, in the key and tempo it showed: an entry with none of its own used those of the
@@ -255,8 +253,8 @@ export function entryPlaying(entry: SetlistEntry, was: Shown, now: Shown): Setli
     ...entry,
     songUuid: now.uuid,
     songId: now.id,
-    key: entry.key || (showsKey(was) !== showsKey(now) ? showsKey(was) : null),
-    tempo: entry.tempo ?? (was.tempo !== now.tempo ? was.tempo : null),
+    key: entry.key || libraryKey(was),
+    tempo: entry.tempo ?? libraryTempo(was),
   }
 }
 
