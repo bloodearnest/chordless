@@ -640,12 +640,12 @@ export class ChordlessDB {
     return requestResult(tx.objectStore('people').get(id))
   }
 
-  /** Save people, each as given (a person already stored is replaced) */
   /** A church's people are not written on a device, except as a sync brings them */
   #refuseChurchPeople(): void {
     if (this.churchAdmin && this.origin !== 'sync') throw new UserError(t('people-church-online'))
   }
 
+  /** Save people, each as given (a person already stored is replaced) */
   async savePeople(people: Person[]): Promise<void> {
     if (people.length === 0) return
     this.#refuseChurchPeople()

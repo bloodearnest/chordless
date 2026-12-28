@@ -45,11 +45,11 @@ export class AppSpeedTest extends LitElement {
     runTest: { attribute: false },
   }
 
-  /** The chosen space's setlists, newest first (null while they are read) */
   /** The device's spaces (its Teams and Personal space), the default first (null while they are read) */
   declare _spaces: Space[] | null
   /** The space whose setlists are offered: a slow setlist could be in any of them */
   declare _spaceId: string
+  /** The chosen space's setlists, newest first (null while they are read) */
   declare _setlists: Setlist[] | null
   /** The test that has ended, which this page shows */
   declare _finished: FinishedTest | null

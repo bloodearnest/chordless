@@ -289,13 +289,6 @@ export async function getDefaultVariant(
 }
 
 /**
- * Get song with content by deterministic ID (gets default variant)
- *
- * @param songId - Deterministic song ID
- * @param db - Optional database instance
- * @returns Song with parsed content and metadata
- */
-/**
  * The version of a song that a setlist entry plays: the one it names (`songUuid`), or, when that is
  * not among the song's versions (it is not in this library, or it is another song's now), the
  * song's default. An entry points at one version (docs/SONG_VERSIONS.md): a song's other versions are
