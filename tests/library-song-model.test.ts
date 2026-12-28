@@ -938,6 +938,37 @@ describe('an upload whose answer was lost', () => {
     }
   })
 
+  it('that never arrived is not what the library has when another device puts the details back', async () => {
+    const server = new FakeLibrary()
+    const device = new LibraryDevice('d0', server)
+    const other = new LibraryDevice('d1', server)
+    try {
+      await device.open()
+      await other.open()
+      await device.create('s1', 'x')
+      await device.sync()
+      await other.sync()
+      await device.editChart('s1', 'y')
+      device.fault = 'drop'
+      await device.sync()
+      await other.editKey('s1', 'D')
+      await other.sync()
+      // (it takes the other's key, and sends its chart again)
+      device.fault = 'drop'
+      await device.sync()
+      await other.editKey('s1', 'G')
+      await other.sync()
+      await device.sync()
+      await other.sync()
+      expect(device.conflicted || other.conflicted, 'no conflict').to.equal(false)
+      expect(server.songs.get('s1')?.key, 'the key the other device put back').to.equal('G')
+      expect(server.songs.get('s1')?.bundle.chordpro, 'and this one’s chart').to.contain('y')
+    } finally {
+      await device.close()
+      await other.close()
+    }
+  })
+
   it('still tells of a conflict when another device did change the chart after the lost upload', async () => {
     const server = new FakeLibrary()
     const device = new LibraryDevice('d0', server)
