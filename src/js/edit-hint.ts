@@ -5,6 +5,7 @@
 
 import { ChordPressEvent } from '../components/chord-press.ts'
 import { AnnotationRequestEvent } from '../components/song-section.ts'
+import { pressedBy } from './long-press.ts'
 import { getEditHint, setEditHint } from './preferences.ts'
 import { t } from './text.ts'
 import { dismissToast, toast } from './toast.ts'
@@ -19,7 +20,7 @@ export function hideEditHint(): void {
 /** `of`: what can be held on the page */
 export function showEditHint(of: 'line' | 'chord'): void {
   if (!getEditHint()) return
-  shown = t(of === 'line' ? 'edit-hint-line' : 'edit-hint-chord')
+  shown = t(of === 'line' ? 'edit-hint-line' : 'edit-hint-chord', { by: pressedBy() })
   toast(shown, { action: { label: t('edit-hint-off'), run: () => setEditHint(false) } })
   for (const type of [AnnotationRequestEvent.type, ChordPressEvent.type])
     window.addEventListener(type, hideEditHint, { once: true })

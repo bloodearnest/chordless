@@ -12,6 +12,10 @@ const SLOP_PX = 8
 /** Whether a click was made by a finger or a mouse, not by the keyboard or a hold */
 export const isTap = (event: Event): boolean => (event as MouseEvent).detail > 0
 
+/** What to say makes a press here (`$by` of the texts): a right click with a mouse or a trackpad, though a hold does too; else a hold */
+export const pressedBy = (): 'mouse' | 'touch' =>
+  window.matchMedia('(hover: hover) and (pointer: fine)').matches ? 'mouse' : 'touch'
+
 /** `targetOf`: what a press at this event is on, or nothing where it is on none (or not to be pressed now) */
 export function listenForLongPress(
   root: EventTarget,

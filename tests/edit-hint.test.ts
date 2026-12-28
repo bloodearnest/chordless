@@ -1,5 +1,5 @@
 import { expect } from '@open-wc/testing'
-import { ChordPressEvent } from '../src/components/chord-press.ts'
+import { ChordPressEvent, chordPressLabel } from '../src/components/chord-press.ts'
 import { hideEditHint, showEditHint } from '../src/js/edit-hint.ts'
 import { getEditHint } from '../src/js/preferences.ts'
 import { toast } from '../src/js/toast.ts'
@@ -10,8 +10,16 @@ const { describe, it, beforeEach, afterEach } = window
 describe('what edit mode says as it is turned on', () => {
   const bar = () => document.querySelector('app-toast')
   const says = () => (bar()?.isOpen ? bar()?._message : null)
-  beforeEach(() => localStorage.removeItem('edit-hint'))
+  const { matchMedia } = window
+  const withMouse = (matches: boolean) => {
+    window.matchMedia = () => ({ matches }) as MediaQueryList
+  }
+  beforeEach(() => {
+    localStorage.removeItem('edit-hint')
+    withMouse(false)
+  })
   afterEach(() => {
+    window.matchMedia = matchMedia
     bar()?.dismiss()
     localStorage.removeItem('edit-hint')
   })
@@ -29,6 +37,15 @@ describe('what edit mode says as it is turned on', () => {
     expect(getEditHint()).to.equal(false)
     showEditHint('line')
     expect(says()).to.equal(null)
+  })
+
+  it('is to right-click, where there is a mouse', () => {
+    withMouse(true)
+    showEditHint('line')
+    expect(says()).to.equal('Right-click any line to edit it.')
+    showEditHint('chord')
+    expect(says()).to.equal('Right-click a chord to change it.')
+    expect(chordPressLabel()).to.equal('Right-click to change this chord')
   })
 
   it('goes once something was held', () => {

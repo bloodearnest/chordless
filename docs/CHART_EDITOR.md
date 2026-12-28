@@ -95,7 +95,7 @@ edit its charts.
 ### Press and hold, and one editor for a line (the owner, 2026-12-28)
 
 - **Everything on the chart is pressed and held to edit it** (`src/js/long-press.ts`), never tapped: swipes and stray taps opened the editors. A right click does the same, and Enter on
-  the keyboard. As a hold cannot be seen, a toast says so each time edit mode is turned on, with "Don’t show again", which is kept on the device (`src/js/edit-hint.ts`).
+  the keyboard. As a hold cannot be seen, a toast says so ("Right-click", on a device used with a mouse) each time edit mode is turned on, with "Don’t show again", which is kept on the device (`src/js/edit-hint.ts`).
 - **Next: holding a line opens one editor for the whole line**, in place of the chord picker and the annotation editor: the line drawn large, a tap on a chord to change it or take it
   out, a tap on a word to fix it or put a chord on it, and the line's annotation. What was held is chosen as it opens. A bar opens the same for its chords and annotation; a section's
   name, its annotation only. Whoever may not edit charts is given the annotation only. The annotation is saved with Done; chords and words are in view at once, and wait for Save.

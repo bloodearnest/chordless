@@ -231,7 +231,7 @@ for (const width of [320, 1100])
     await openApp(page, '/setlist/sheet-setlist/song/0')
     await enterEditMode(page)
     const hint = page.locator('app-toast .toast')
-    await expect(hint).toContainText('Press and hold any line to edit it.')
+    await expect(hint).toContainText(/(Press and hold|Right-click) any line to edit it\./)
     await shot(page, `hint-${width}`)
     expect(
       await hint.evaluate(

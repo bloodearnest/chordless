@@ -1,5 +1,5 @@
 import { css } from 'lit'
-import { isTap } from '../js/long-press.ts'
+import { isTap, pressedBy } from '../js/long-press.ts'
 import type { ChordPlace } from '../js/sheet-chords.ts'
 import { t } from '../js/text.ts'
 import type { ChordFrame } from '../js/typed-chord.ts'
@@ -30,7 +30,7 @@ export function pressChord(event: Event, place: ChordPlace, frame: ChordFrame): 
 }
 
 /** The name of a chord that can be pressed, for a screen reader */
-export const chordPressLabel = (): string => t('chord-press')
+export const chordPressLabel = (): string => t('chord-press', { by: pressedBy() })
 
 /** A chord that can be pressed: `<button class="chord-press">` in the place of the chord, which it takes no more room than */
 export const chordPressStyles = css`
