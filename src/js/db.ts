@@ -640,12 +640,12 @@ export class ChordlessDB {
     return requestResult(tx.objectStore('people').get(id))
   }
 
-  /** Save people, each as given (a person already stored is replaced) */
   /** A church's people are not written on a device, except as a sync brings them */
   #refuseChurchPeople(): void {
     if (this.churchAdmin && this.origin !== 'sync') throw new UserError(t('people-church-online'))
   }
 
+  /** Save people, each as given (a person already stored is replaced) */
   async savePeople(people: Person[]): Promise<void> {
     if (people.length === 0) return
     this.#refuseChurchPeople()
@@ -1124,58 +1124,10 @@ export function normalizeTitle(title: string): string {
     .trim()
 }
 
-/**
- * Parse tempo string into BPM number and note subdivision
- * Examples:
- *   "150" -> { bpm: 150, note: "1/4" }
- *   "61 bpm" -> { bpm: 61, note: "1/4" }
- *   "150 (1/8)" -> { bpm: 150, note: "1/8" }
- *   "150 (8th note)" -> { bpm: 150, note: "1/8" }
- *
- * @param tempoStr - Tempo string from ChordPro metadata
- * @returns Parsed tempo and note subdivision
- */
-export function parseTempo(tempoStr: TempoInput): { bpm: number | null; note: string } {
-  if (!tempoStr) {
-    return { bpm: null, note: '1/4' }
-  }
-
-  const str = String(tempoStr).trim()
-
-  // Extract base BPM number (first number in the string)
-  const bpmMatch = str.match(/(\d+)/)
-  const bpm = bpmMatch ? parseInt(bpmMatch[1], 10) : null
-
-  // Extract note subdivision from brackets or text
-  let note = '1/4' // Default to quarter note
-
-  // Check for bracketed subdivision like (1/8) or (8th note)
-  const bracketMatch = str.match(/\(([^)]+)\)/)
-  if (bracketMatch) {
-    const bracketContent = bracketMatch[1].trim().toLowerCase()
-
-    // Check for fraction format like "1/8"
-    if (bracketContent.match(/1\/\d+/)) {
-      note = bracketContent
-    }
-    // Check for written format like "8th note" or "16th"
-    else if (bracketContent.includes('8th') || bracketContent.includes('eighth')) {
-      note = '1/8'
-    } else if (bracketContent.includes('16th') || bracketContent.includes('sixteenth')) {
-      note = '1/16'
-    } else if (bracketContent.includes('half')) {
-      note = '1/2'
-    } else if (bracketContent.includes('whole')) {
-      note = '1/1'
-    }
-  }
-
-  return { bpm, note }
-}
-
 /** A tempo (number, or a chart's text such as '72' or '150 (1/8)') as a number of BPM, or null */
-function tempoBpm(tempo: TempoInput): number | null {
-  return parseTempo(tempo).bpm
+export function tempoBpm(tempo: TempoInput): number | null {
+  const [bpm] = (tempo && String(tempo).match(/\d+/)) || []
+  return bpm === undefined ? null : parseInt(bpm, 10)
 }
 
 /**

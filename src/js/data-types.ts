@@ -100,7 +100,6 @@ export interface SectionState {
 /** A tempo as an import or an older record may give it: a number of BPM, or a chart's text */
 export type TempoInput = number | string | null | undefined
 
-/** A song variant: the 'songs' store (metadata only; the chart is in the chordpro store) */
 /** What changed in both places: the chart, the details (the key, the title and the like), or a song this device never agreed on with the library */
 export type LibraryClashKind = 'chart' | 'details' | 'unsynced'
 
@@ -112,6 +111,7 @@ export interface LibraryClash {
   found: string
 }
 
+/** A song variant: the 'songs' store (metadata only; the chart is in the chordpro store) */
 export interface SongRecord {
   deletedAt?: string | null
   /** A local delete or restore that has yet to be acknowledged by the library. */

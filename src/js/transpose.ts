@@ -236,9 +236,6 @@ export interface TransposeResult {
 }
 
 /**
- * Parse a chord string into components
- */
-/**
  * Split off the brackets round a chord. A chord can be wrapped by one pair, or by half of a pair
  * that spans two chords ("[(Gsus] [G)]"): a leading '(' is always a wrapper, and a trailing ')' is
  * one unless it closes a '(' inside the chord, as in "Am7(4)".
@@ -260,6 +257,7 @@ function splitParentheses(text: string): { prefix: string; core: string; suffix:
   return { prefix, core, suffix }
 }
 
+/** Parse a chord string into components */
 export function parseChord(chordString: string): ParsedChord {
   // Skip special non-chord values
   if (

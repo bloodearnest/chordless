@@ -4,15 +4,14 @@
  * sheet's version is changed in place, and an edit of it is kept. These write the local IndexedDB database; the sync takes them to the
  * library.
  */
+import { detailsOf, keyOfChart, withDetails } from './chart-details.ts'
 import { rangeOfChart, withRange } from './chart-range.ts'
 import type { ChordProRecord, SongRecord } from './data-types.ts'
 import type { ChordlessDB } from './db.ts'
 import { type Derived, GENERATOR_VERSION } from './derived-chart.ts'
-import { keyOfChart } from './library-repair.ts'
 import { scoreRecord } from './score-record.ts'
 import { LEAD_SHEET_SOURCE, SONGSELECT } from './song-source.ts'
 import { keepShown, setDefaultVariant } from './song-utils.ts'
-import { detailsOf, withDetails } from './song-versions.ts'
 import { ulid } from './ulid.ts'
 import { hashText } from './utils/hash.ts'
 import { UNNAMED } from './variant-name.ts'

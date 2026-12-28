@@ -552,7 +552,6 @@ export class SetlistEmailImport extends LitElement {
     )
   }
 
-  /** Show an email for review, with what the person had decided about it, if they had */
   /**
    * What other spaces' songs are looked through for, as the space the setlist goes into: by its space id, not
    * its database's name, which is its library's once the device has moved into libraries. So a church team's
@@ -563,6 +562,7 @@ export class SetlistEmailImport extends LitElement {
     return this._spaceId || db.dbName
   }
 
+  /** Show an email for review, with what the person had decided about it, if they had */
   async _review(
     email: ImportedSetlist,
     rows?: Decisions[],

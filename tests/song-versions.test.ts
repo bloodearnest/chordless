@@ -4,21 +4,21 @@
  * that use them look like afterwards.
  */
 import { expect } from '@open-wc/testing'
+import { detailsOf, withDetails } from '../src/js/chart-details.ts'
 import type { SongRecord } from '../src/js/data-types.ts'
 import { ChordlessDB } from '../src/js/db.ts'
 import { hashText } from '../src/js/song-utils.ts'
 import {
   deleteOnlyVersion,
   deleteVariant,
-  detailsOf,
   entryPlaying,
   linkSong,
   makeDefault,
+  ownDetails,
   renameVariant,
   setlistsUsing,
   usageOfShown,
   variantsOf,
-  withDetails,
 } from '../src/js/song-versions.ts'
 import { makeEntry, makeSetlist, makeSong } from './builders.ts'
 import { must } from './must.ts'
@@ -58,6 +58,23 @@ describe('the versions of a song', () => {
       }),
     })
   const get = async (uuid: string) => must(await db.getSong(uuid))
+
+  it('has what its own text says, where it was made from a lead sheet and the chart that came with it is gone', async () => {
+    await db.saveChordPro({
+      id: 'made',
+      content: '{title: Amazing}\n{ccli: 1}\n{arranger: Ann}\n[G]Grace',
+      contentHash: 'made',
+    })
+    const sheet = await add('sheet', {
+      importSource: 'songselect-lead-sheet',
+      chordproFileId: 'made',
+    })
+    expect((await ownDetails(db, [sheet], true)).get('sheet')).to.deep.equal({
+      ccliNumber: '1',
+      arranger: 'Ann',
+      saysNumber: true,
+    })
+  })
 
   it('was played when it was in a setlist, or the chart its lead sheet stands for, and not when another was', async () => {
     const detection = { key: true, sections: [] }

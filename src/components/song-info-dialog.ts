@@ -90,8 +90,7 @@ export class SongInfoDialog extends LitElement {
   declare _data: InfoData | null
 
   _modal: Ref<AppModal>
-  /** What show() was asked for, to load the song again after a change */
-  /** The song's id, its title, and the version of it (its uuid, or '' for the song's default) */
+  /** What show() was asked for, to load the song again after a change: its id, its title, and the version of it (its uuid, or '' for the song's default) */
   _shown: [string, string, string] | null = null
   _load: Task<
     [string, string, string],

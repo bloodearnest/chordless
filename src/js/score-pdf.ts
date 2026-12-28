@@ -81,7 +81,6 @@ const isDigit = (c: string) => /^E08[0-9AB]$/.test(c)
 /** Glyphs the sheet draws that do not change what the notes are */
 const IGNORED = new Set(['E4C0', 'E4C1', 'E07A', 'E1E7', 'E887'])
 
-/** One page of the PDF's drawing as the tree `readScoreTrees` reads, or null if no staff is found */
 /** A shape the page paints: its path data (the font's units for a glyph), the matrix in force, and whether it is stroked (a line) or filled */
 export interface DrawItem {
   d: string

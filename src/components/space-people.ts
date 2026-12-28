@@ -247,7 +247,6 @@ export class SpacePeople extends LitElement {
     this._loaded = true
   }
 
-  /** Change the people in the space's database, then read them again; a failure is said in a toast */
   /** The changes being made, and the questions asked before them: what `whenIdle` waits for */
   readonly #working = new Set<Promise<unknown>>()
 
@@ -268,6 +267,7 @@ export class SpacePeople extends LitElement {
     await this.updateComplete
   }
 
+  /** Change the people in the space's database, then read them again; a failure is said in a toast */
   _change(
     failure: string,
     work: (db: Awaited<ReturnType<typeof openSpace>>) => Promise<unknown>

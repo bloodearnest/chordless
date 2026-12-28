@@ -9,7 +9,7 @@ import type {
   SongRecord,
 } from './data-types.ts'
 import type { ChordlessDB } from './db.ts'
-import { NO_CHANGE, normalizeTitle, parseTempo } from './db.ts'
+import { NO_CHANGE, normalizeTitle, tempoBpm } from './db.ts'
 import { ChordProParser } from './parser.ts'
 import {
   detailsHere,
@@ -218,8 +218,8 @@ async function download(
     author: fields.author ?? null,
     copyright: fields.copyright ?? null,
     originalKey: fields.originalKey ?? null,
-    tempo: previous?.tempo ?? parseTempo(fields.tempo).bpm,
-    originalTempo: previous?.originalTempo ?? parseTempo(fields.originalTempo).bpm,
+    tempo: previous?.tempo ?? tempoBpm(fields.tempo),
+    originalTempo: previous?.originalTempo ?? tempoBpm(fields.originalTempo),
     time: fields.time ?? null,
     importDate: previous?.importDate ?? now,
     importUser: previous?.importUser ?? null,

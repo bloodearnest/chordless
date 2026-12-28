@@ -18,11 +18,11 @@ export class ThemeChangeEvent extends Event {
  * Variables defined here are inherited into shadow DOM components.
  */
 
-/** Called with the theme's name ('light', 'dark' or 'system') when it changes */
 /** The range of the text size setting, as a multiple of what the device picks */
 export const MIN_FONT_SCALE = 0.8
 export const MAX_FONT_SCALE = 1.5
 
+/** Called with the theme's name ('light', 'dark' or 'system') when it changes */
 export type ThemeObserver = (themeName: string) => void
 
 export class ThemeManager {

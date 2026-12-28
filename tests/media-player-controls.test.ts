@@ -559,6 +559,13 @@ describe('the media player', () => {
       expect(normalizeTempoNote('0')).to.equal('1/4')
       expect(normalizeTempoNote('0/4')).to.equal('1/4')
       expect(normalizeTempoNote('quarter')).to.equal('1/4')
+      expect(normalizeTempoNote('8th note')).to.equal('1/8')
+      expect(normalizeTempoNote('150 (Eighth)')).to.equal('1/8')
+      expect(normalizeTempoNote('16th')).to.equal('1/16')
+      expect(normalizeTempoNote('sixteenth notes')).to.equal('1/16')
+      expect(normalizeTempoNote('half note')).to.equal('1/2')
+      expect(normalizeTempoNote('whole note')).to.equal('1/1')
+      expect(normalizeTempoNote('swung')).to.equal('1/4')
     })
   })
 

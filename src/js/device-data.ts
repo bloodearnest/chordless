@@ -6,10 +6,8 @@
  */
 import { ChordlessDB } from './db.ts'
 import { type LibraryRecord, LibraryRegistry } from './libraries-db.ts'
+import { PAD_CACHE_NAME } from './pad-keys.ts'
 import { contentsOf } from './space-transfer.ts'
-
-/** The Cache Storage cache the pad sets' audio is kept in (pad-set-service.ts); every other cache is the app's own files */
-const PAD_CACHE = 'padsets-cache-v1'
 
 export interface DeviceStorage {
   /** What the browser says the site uses in all, or null if it does not say */
@@ -43,7 +41,7 @@ export async function deviceStorage(): Promise<DeviceStorage> {
   if (typeof caches !== 'undefined')
     for (const name of await caches.keys()) {
       const bytes = await cacheBytes(await caches.open(name))
-      if (name === PAD_CACHE) pads += bytes
+      if (name === PAD_CACHE_NAME) pads += bytes
       else appFiles += bytes
     }
   return {

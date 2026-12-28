@@ -1,6 +1,11 @@
 import type { Space } from './data-types.ts'
 import { wantsPads } from './media-player-loader.ts'
-import { extractPadKeyFromFilename, normalizePadKey, PAD_FILE_KEYS } from './pad-keys.ts'
+import {
+  extractPadKeyFromFilename,
+  normalizePadKey,
+  PAD_CACHE_NAME,
+  PAD_FILE_KEYS,
+} from './pad-keys.ts'
 import { listSpaces, onChordless } from './space.ts'
 import { spaceTitle } from './space-label.ts'
 import { serverPadsFor } from './storage/space-storage.ts'
@@ -66,7 +71,6 @@ export class PadSetListUpdatedEvent extends Event {
 
 const PAD_SET_SELECTION_KEY = 'padset-selection'
 const PAD_SET_CACHE_STATE_KEY = 'padset-cache-state'
-const PAD_CACHE_NAME = 'padsets-cache-v1'
 
 // Where the pad sets are kept: each space's own folder, unless a test says otherwise
 let sourcesGiven: PadSource[] | null = null

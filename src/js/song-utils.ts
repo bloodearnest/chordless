@@ -1,3 +1,4 @@
+import { keyOfChart } from './chart-details.ts'
 import { t } from './text.ts'
 import { UserError } from './utils/errors.ts'
 /**
@@ -22,7 +23,6 @@ import type {
 } from './data-types.ts'
 import type { ChordlessDB, SongUsage } from './db.ts'
 import { NO_CHANGE, normalizeTitle } from './db.ts'
-import { keyOfChart } from './library-repair.ts'
 import { ChordProParser } from './parser.ts'
 import type { FormDocument } from './song-form-document.ts'
 import { songSource } from './song-source.ts'
@@ -288,13 +288,6 @@ export async function getDefaultVariant(
   return await database.getDefaultSongVariant(songId)
 }
 
-/**
- * Get song with content by deterministic ID (gets default variant)
- *
- * @param songId - Deterministic song ID
- * @param db - Optional database instance
- * @returns Song with parsed content and metadata
- */
 /**
  * The version of a song that a setlist entry plays: the one it names (`songUuid`), or, when that is
  * not among the song's versions (it is not in this library, or it is another song's now), the

@@ -125,7 +125,6 @@ export class LibraryView extends PageView {
   /** The list is of the songs with no lead sheet only: `?no-lead-sheet` in the URL */
   declare _noLeadSheet: boolean
   declare _heading: string
-  /** Where the open song is from, if not this space's library */
   /** The ids of the spaces whose songs are left out of the list */
   declare _leftOut: string[]
   /** A song is open: the header shows its controls */

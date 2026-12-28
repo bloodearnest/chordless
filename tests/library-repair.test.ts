@@ -5,6 +5,7 @@
  * showed.
  */
 import { expect } from '@open-wc/testing'
+import { keyOfChart } from '../src/js/chart-details.ts'
 import type { SongRecord } from '../src/js/data-types.ts'
 import { ChordlessDB } from '../src/js/db.ts'
 import {
@@ -13,7 +14,6 @@ import {
   chartFingerprint,
   compareCharts,
   hasCcliBumph,
-  keyOfChart,
   licenceOfChart,
   originOfChart,
   planImporters,

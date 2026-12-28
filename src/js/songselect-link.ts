@@ -7,7 +7,7 @@
  *
  * Open it in a new window (target="_blank" rel="noopener"), so the import page stays where it is.
  */
-const ORIGIN = 'https://songselect.ccli.com'
+export const SONGSELECT_ORIGIN = 'https://songselect.ccli.com'
 
 /** Is this a CCLI song number (not a licence number or a stray figure)? */
 export function isCcliNumber(ccli: string | null | undefined): ccli is string {
@@ -15,12 +15,12 @@ export function isCcliNumber(ccli: string | null | undefined): ccli is string {
 }
 
 export function songSelectLink(song: { ccli: string | null; title: string }): string {
-  if (isCcliNumber(song.ccli)) return `${ORIGIN}/songs/${song.ccli}`
+  if (isCcliNumber(song.ccli)) return `${SONGSELECT_ORIGIN}/songs/${song.ccli}`
   // Without the brackets of "Thanksgiving (What Shall We Do)": SongSelect finds either title
   const title = song.title
     .replace(/\([^)]*\)/g, ' ')
     .replace(/\s+/g, ' ')
     .trim()
-  if (!song.title.trim()) return `${ORIGIN}/`
-  return `${ORIGIN}/search/results?search=${encodeURIComponent(title || song.title)}`
+  if (!song.title.trim()) return `${SONGSELECT_ORIGIN}/`
+  return `${SONGSELECT_ORIGIN}/search/results?search=${encodeURIComponent(title || song.title)}`
 }

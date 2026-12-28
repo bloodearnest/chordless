@@ -41,8 +41,7 @@ export class AppDownloadsTest extends LitElement {
   /** Asks for the folder (the browser's picker: tests give their own) */
   declare pick: () => Promise<Folder>
 
-  /** One look at a time: coming back can be said twice */
-  /** The look at the folder that is going on, if one is */
+  /** The look at the folder that is going on, if one is: one at a time, as coming back can be said twice */
   #looking: Promise<void> | null = null
 
   static override styles = [
