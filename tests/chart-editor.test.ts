@@ -103,7 +103,8 @@ describe('chart-editor', () => {
     expect(mine).to.include({ variantLabel: 'Evening', isDefault: false })
     expect(shownToast()?.message).to.equal('Saved as Evening.')
     await waitUntil(() => inList('.edit').length === 2, 'the list to have it')
-    expect(changed).to.equal(1)
+    // (the list is drawn before the change is told of)
+    await waitUntil(() => changed === 1, 'the change to be told of, once')
 
     // Undo: the page is told to show the one there was
     must(shownToast()?.action).run()
