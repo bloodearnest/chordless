@@ -78,7 +78,7 @@ We're all special in our own way.
   or F), and every song is transposed for you.
 - **I know this song backwards!** Even the 3rd verse? Hide the sections you
   don't need to spend screen space on.
-- **Make notes** on a chart to remind you of key information ("repeat 4 times").
+- **Make notes** on a chart to remind you of key information ("drop out here").
   These can be personal, or shared with the team.
 - **Personal sync.** Use multiple devices, and your data and preferences sync
   between them. Fonts and theme are set on each device, because you read a phone
