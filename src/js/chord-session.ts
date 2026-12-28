@@ -1,13 +1,14 @@
 /**
- * The chords a person has changed on a song's lead sheet and not saved (docs/CHART_EDITOR.md, "Changing chords"): the song is shown with them
+ * The chords and words a person has changed on a song's lead sheet and not saved (docs/CHART_EDITOR.md, "Changing chords"): the song is shown with them
  * in every form, and they are kept until the tab is closed, so that no way of leaving the song loses them.
  */
+import type { ChartSection } from './data-types.ts'
 import type { ChordlessDB } from './db.ts'
 import {
   type EditChoices,
   isEditedSheet,
   type SavedEdit,
-  saveChords,
+  saveOnSheet,
   sheetToEdit,
 } from './edited-chart.ts'
 import { ChordProParser } from './parser.ts'
@@ -17,19 +18,27 @@ import {
   type ChordChange,
   type ChordPlace,
   chordId,
+  type SheetChanges,
   type ShownChords,
   type TracedChart,
 } from './sheet-chords.ts'
+import { type LineWord, type WordChange, wordId, wordsOfLine } from './sheet-words.ts'
+
+type Change = ChordChange | WordChange
+const isWord = (change: Change): change is WordChange => 'word' in change
+const isOfChord = (change: Change): change is ChordChange => !isWord(change)
+const idOf = (change: Change) => (isWord(change) ? wordId(change.word) : chordId(change))
+const NONE: SheetChanges = { chords: [], words: [] }
 
 const draftKey = (uuid: string) => `chord-draft:${uuid}`
 
 interface Draft {
   /** The chart they were made on: on another, they are no use */
   before: string
-  log: ChordChange[]
+  log: Change[]
 }
 
-function draftOf(uuid: string, before: string): ChordChange[] {
+function draftOf(uuid: string, before: string): Change[] {
   const kept = sessionStorage.getItem(draftKey(uuid))
   const draft = kept ? (JSON.parse(kept) as Draft) : null
   return draft?.before === before ? draft.log : []
@@ -45,8 +54,8 @@ export class ChordSession {
   readonly db: ChordlessDB
   /** The key the sheet is written in */
   readonly key: string
-  /** The changes as they were made: the last of a chord is what it is now */
-  #log: ChordChange[]
+  /** The changes as they were made: the last of a chord or a word is what it is now */
+  #log: Change[]
   #traced: TracedChart
   #before: string
   #sections: { label: string; chords: number }[]
@@ -76,7 +85,7 @@ export class ChordSession {
     this.inPlace = song.inPlace
     this.isDefault = song.isDefault
     this.#traced = traced
-    this.#before = traced.change([]).text
+    this.#before = traced.change(NONE).text
     const { metadata, sections } = new ChordProParser().parse(this.#before)
     this.key = metadata.key as string
     this.#sections = sections.map(({ label, lines }) => ({
@@ -87,10 +96,19 @@ export class ChordSession {
     this.#log = draftOf(this.uuid, this.#before)
   }
 
-  /** The chords that are not as the sheet has them */
-  get changes(): ChordChange[] {
-    const last = new Map(this.#log.map(change => [chordId(change), change]))
-    return [...last.values()].filter(change => change.to !== this.#traced.textAt(change))
+  /** The chords and words that are not as the sheet and the chart have them */
+  get changes(): SheetChanges {
+    const last = [...new Map(this.#log.map(change => [idOf(change), change])).values()]
+    return {
+      chords: last.filter(isOfChord).filter(at => at.to !== this.#traced.textAt(at)),
+      words: last.filter(isWord).filter(({ to, shown }) => to.join('/') !== shown.join('/')),
+    }
+  }
+
+  /** How many there are */
+  get count(): number {
+    const { chords, words } = this.changes
+    return chords.length + words.length
   }
 
   /** The song with the changes in it: the same object until there is another change */
@@ -101,8 +119,15 @@ export class ChordSession {
 
   #show(): ShownChords {
     const { changes } = this
-    const { text, score, chords, bars } = this.#traced.change(changes)
-    const changed = new Set(changes.map(chordId))
+    const { text, score, chords, bars, words } = this.#traced.change(changes)
+    const changed = new Set(changes.chords.map(chordId))
+    // (none where the words were not found)
+    const { text: withMarks, places } = words ?? { text: '', places: [] }
+    const marked = new ChordProParser().parse(withMarks).sections
+    const wordsIn = (section: ChartSection | undefined): Pick<LineWord, 'parts' | 'at'>[][] =>
+      (section?.lines ?? []).map(({ segments }) =>
+        wordsOfLine(segments.map(({ lyrics }) => lyrics).join(''), places)
+      )
     const placeOf = (at: ChordAt): ChordPlace => ({ at, changed: changed.has(chordId(at)) })
     return {
       text,
@@ -115,6 +140,17 @@ export class ChordSession {
         const at = drawn?.[nth]
         return at && placeOf(at)
       },
+      wordsOf: (section, line) =>
+        (wordsIn(marked[section])[line] ?? []).map(word => ({
+          ...word,
+          sungIn: marked
+            .filter(each =>
+              wordsIn(each).some(own =>
+                own.some(({ at }) => at.length && word.at.length && wordId(at) === wordId(word.at))
+              )
+            )
+            .map(({ label }) => label as string),
+        })),
     }
   }
 
@@ -129,7 +165,7 @@ export class ChordSession {
     })
   }
 
-  #keep(log: ChordChange[]): void {
+  #keep(log: Change[]): void {
     this.#log = log
     this.#shown = null
     try {
@@ -148,6 +184,13 @@ export class ChordSession {
     this.#keep([...this.#log, { ...at, to }])
   }
 
+  /** Put a word in the place of another: `shown` is what is there now, on each of its notes */
+  setWord({ word, shown, to }: WordChange): void {
+    // (what it was at first is what the sheet's own is told by)
+    const first = this.#log.filter(isWord).find(each => wordId(each.word) === wordId(word))
+    this.#keep([...this.#log, { word, shown: first?.shown ?? shown, to }])
+  }
+
   /** Take back the last change */
   undo(): void {
     this.#keep(this.#log.slice(0, -1))
@@ -161,6 +204,6 @@ export class ChordSession {
   }
 
   save(choices: EditChoices): Promise<SavedEdit> {
-    return saveChords(this.db, this.uuid, this.changes, choices)
+    return saveOnSheet(this.db, this.uuid, this.changes, choices)
   }
 }

@@ -14,8 +14,8 @@ import type { Score } from './score.ts'
 import { writeMusicXml } from './score-musicxml.ts'
 import { readMusicXml } from './score-musicxml-read.ts'
 import { scoreRecord } from './score-record.ts'
-import { type ChordChange, type TracedChart, traceChart } from './sheet-chords.ts'
-import { EDITED, EDITED_SHEET, isFromSheet } from './song-source.ts'
+import { type SheetChanges, type TracedChart, traceChart } from './sheet-chords.ts'
+import { EDITED, EDITED_SHEET, isFromSheet, LEAD_SHEET_SOURCE } from './song-source.ts'
 import { formOf, partsOf, withEdited } from './song-structures.ts'
 import { chartIdentity, createSong, overwriteSong } from './song-utils.ts'
 import { makeDefault, renameVariant } from './song-versions.ts'
@@ -230,7 +230,7 @@ export const saveEdit = (
 ): Promise<SavedEdit> => save(library, uuid, EDITED, choices, async () => ({ text }))
 
 /**
- * A variant's lead sheet with its chart, to change its chords (`TracedChart`): null where it was not made from its sheet, or its chords cannot
+ * A variant's lead sheet with its chart, to change its chords and words (`TracedChart`): null where it was not made from its sheet, or its chords cannot
  * be found on it
  */
 export async function sheetToEdit(db: ChordlessDB, song: SongRecord): Promise<TracedChart | null> {
@@ -246,18 +246,26 @@ export async function sheetToEdit(db: ChordlessDB, song: SongRecord): Promise<Tr
   const texts = await Promise.all(
     charts.map(async each => each && (await db.getChordPro(each.chordproFileId))?.content)
   )
+  // (one that was edited is laid out as what it was made from is: with chords and words changed, its own would be laid out another way)
+  const others = isEditedSheet(song)
+    ? versions.filter(({ importSource }) => importSource === LEAD_SHEET_SOURCE)
+    : []
+  const sheets = await Promise.all(
+    others.map(async ({ uuid }) => readMusicXml((await db.getScore(uuid))?.xml ?? ''))
+  )
   return traceChart(
     score,
     text,
-    texts.filter(each => each !== undefined)
+    texts.filter(each => each !== undefined),
+    [...sheets.filter(each => each !== null), score]
   )
 }
 
-/** Save chords changed on a lead sheet: a variant that has the sheet, with them in it, and the chart that goes with it */
-export const saveChords = (
+/** Save chords and words changed on a lead sheet: a variant that has the sheet, with them in it, and the chart that goes with it */
+export const saveOnSheet = (
   library: ChordlessDB,
   uuid: string,
-  changes: ChordChange[],
+  changes: SheetChanges,
   choices: EditChoices
 ): Promise<SavedEdit> =>
   save(library, uuid, EDITED_SHEET, choices, async (db, from) => {

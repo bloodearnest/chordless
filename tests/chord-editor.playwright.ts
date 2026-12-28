@@ -75,7 +75,7 @@ const chords = (page: Page) => page.locator('song-section .placed')
 const lineEditor = (page: Page) => page.locator('annotation-editor dialog')
 const chordBox = (page: Page) =>
   lineEditor(page).getByRole('textbox', { name: 'Chord', exact: true })
-const unfold = (page: Page) => lineEditor(page).getByText('Edit chords').click()
+const unfold = (page: Page) => lineEditor(page).getByText('Edit chords and words').click()
 const done = (page: Page) => lineEditor(page).getByRole('button', { name: 'Done' }).click()
 const shot = async (page: Page, name: string) => {
   if (process.env.EDITOR_SHOTS)
@@ -124,7 +124,7 @@ for (const [width, height] of [
     // It is there in both, before it is saved; and the grid of the intro takes one too
     await expect(verse).toContainText('F#m7')
     await expect(page.locator('song-section[data-label="VERSE 2"]')).toContainText('F#m7')
-    const bar = page.getByRole('region', { name: 'Changed chords' })
+    const bar = page.getByRole('region', { name: 'Changes to the song' })
     await expect(bar).toContainText('1 chord changed')
     const inGrid = page.locator('song-section[data-label="INTRO"] bar-grid .placed')
     await hold(inGrid.nth(1), lineEditor(page))
@@ -194,6 +194,58 @@ test('an annotation stays on its line as a chord of it is taken out, saved as an
   await page.getByRole('button', { name: 'Undo' }).click()
   await expect(chords).toHaveCount(2)
   await expect(line).toContainText('quietly here')
+})
+
+test('a word is put right on a phone, with where it divides asked for, saved, and changed again', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 568 })
+  await seedSheet(page)
+  await openApp(page, '/setlist/sheet-setlist/song/0')
+  await enterEditMode(page)
+  const verse = page.locator('song-section[data-label="VERSE 1"]')
+  const word = (text: string) => lineEditor(page).getByRole('button', { name: text, exact: true })
+  const box = lineEditor(page).getByRole('textbox', { name: 'Word', exact: true })
+  const open = () => hold(verse.locator('.lyrics', { hasText: 'comes' }), lineEditor(page))
+  await open()
+  await unfold(page)
+  await word('light').click()
+  await expect(box).toBeFocused()
+  await box.fill('Glory')
+  await word('Morning').click()
+  await box.fill('Evening')
+  await done(page)
+  await expect(lineEditor(page).getByRole('alert')).toContainText('sung on 2 notes')
+  await shot(page, 'word-divide')
+  // It fits with nothing to scroll to, but for what it says is wrong
+  expect(await lineEditor(page).evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true)
+  await box.fill('Dawn-ing')
+  await expect(word('Dawning')).toBeVisible()
+  await shot(page, 'word')
+  await done(page)
+  await expect(verse).toContainText(/Dawning\s+E\s+Glory\s+comes/)
+  // (the other verse has its own words)
+  await expect(page.locator('song-section[data-label="VERSE 2"]')).toContainText('Evening')
+  const bar = page.getByRole('region', { name: 'Changes to the song' })
+  await expect(bar).toContainText('2 changes')
+  await bar.getByRole('button', { name: 'Save…' }).click()
+  await page.getByRole('button', { name: 'Save as a variant' }).click()
+  const uuid = async () => (await fromDB(page, 'getSetlist', 'sheet-setlist')).songs[0].songUuid
+  await expect.poll(uuid).not.toBe('sheet-song')
+  const { xml } = await fromDB(page, 'getScore', await uuid())
+  expect(xml).toContain('<text>Dawn</text>')
+  expect(xml).toContain('<text>Glory</text>')
+
+  // The variant can be changed again
+  await expect(bar).toBeHidden()
+  await expect(async () => {
+    await open()
+    await expect(word('Glory')).toBeVisible({ timeout: 1000 })
+  }).toPass()
+  await word('Glory').click()
+  await box.fill('light')
+  await done(page)
+  await expect(verse).toContainText(/Dawning\s+E\s+light\s+comes/)
 })
 
 test('the sheet music has the new chords before they are saved, and they are there again after a reload', async ({

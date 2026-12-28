@@ -36,6 +36,9 @@ const chartOf = (score: Score, chordpro: string | null = null, lastRowLastPass =
 const trace = (score: Score, text = chartOf(score), charts: string[] = []) =>
   must(traceChart(score, text, charts))
 
+/** Changes of chords alone */
+const ofChords = (changes: ChordChange[]) => ({ chords: changes, words: [] })
+
 /** The lines of a chart that are not directives */
 const linesOf = (text: string) => text.split('\n').filter(line => line && !line.startsWith('{'))
 const wordsOf = (text: string) => text.replace(/\[[^\]]*\]/g, '').replace(/\s+/g, ' ')
@@ -72,15 +75,15 @@ describe('the chords of a chart on its lead sheet', () => {
   })
 
   it('are changed on the sheet and wherever the chart has them, and nothing else is', () => {
-    const { score, text } = trace(song).change([{ bar: 1, index: 1, to: 'E7/G#' }])
+    const { score, text } = trace(song).change(ofChords([{ bar: 1, index: 1, to: 'E7/G#' }]))
     assert.deepEqual(chordsOf(score), [['C'], ['F', 'E7/G#']])
     assert.equal(text, chartOf(song).replaceAll('[G]', '[E7/G#]'))
     assert.deepEqual(chordsOf(song), [['C'], ['F', 'G']])
-    assert.equal(trace(song).change([]).text, chartOf(song))
+    assert.equal(trace(song).change(ofChords([])).text, chartOf(song))
   })
 
   it('say which of the sheet’s they were, once some are taken out', () => {
-    const { chords, bars } = trace(song).change([{ bar: 1, index: 0, to: null }])
+    const { chords, bars } = trace(song).change(ofChords([{ bar: 1, index: 0, to: null }]))
     assert.deepEqual(bars, [[{ bar: 0, index: 0 }], [{ bar: 1, index: 1 }]])
     assert.deepEqual(chords, [
       { bar: 0, index: 0 },
@@ -90,8 +93,8 @@ describe('the chords of a chart on its lead sheet', () => {
   })
 
   it('are found again once they are changed', () => {
-    const { score, text } = trace(song).change([{ bar: 1, index: 0, to: 'Dm7' }])
-    const again = trace(score, text).change([{ bar: 1, index: 0, to: 'F' }])
+    const { score, text } = trace(song).change(ofChords([{ bar: 1, index: 0, to: 'Dm7' }]))
+    const again = trace(score, text).change(ofChords([{ bar: 1, index: 0, to: 'F' }]))
     assert.equal(again.text, chartOf(song))
   })
 
@@ -117,16 +120,18 @@ describe('the chords of a chart on its lead sheet', () => {
     ])
     const { chords, change } = trace(sheet)
     assert.deepEqual(chords, [{ bar: 0, index: 1 }])
-    assert.deepEqual(chordsOf(change([{ bar: 0, index: 1, to: 'Am' }]).score), [['softly', 'Am']])
+    assert.deepEqual(chordsOf(change(ofChords([{ bar: 0, index: 1, to: 'Am' }])).score), [
+      ['softly', 'Am'],
+    ])
   })
 
   it('are found whichever of the song’s charts laid it out, and on other lines than it has now', () => {
     const chart = '{comment: Verse 1}\nRed and\nblue green\n\n{comment: Verse 2}\nSun and moon star'
     const text = chartOf(song, chart)
     assert.notEqual(text, chartOf(song))
-    assert.equal(trace(song, text, ['{comment: Tag}\nLa', chart]).change([]).text, text)
+    assert.equal(trace(song, text, ['{comment: Tag}\nLa', chart]).change(ofChords([])).text, text)
     // (that chart is gone: the lines stay as they are)
-    const { text: changed } = trace(song, text).change([{ bar: 0, index: 0, to: 'Am' }])
+    const { text: changed } = trace(song, text).change(ofChords([{ bar: 0, index: 0, to: 'Am' }]))
     assert.equal(changed, text.replace('[C]', '[Am]'))
   })
 
@@ -153,7 +158,7 @@ describe('the chords of a chart on its lead sheet', () => {
 
 describe('a chord that is taken out', () => {
   it('leaves the words and the other chords as they were', () => {
-    const { score, text } = trace(song).change([{ bar: 1, index: 1, to: null }])
+    const { score, text } = trace(song).change(ofChords([{ bar: 1, index: 1, to: null }]))
     assert.deepEqual(chordsOf(score), [['C'], ['F']])
     assert.deepEqual(linesOf(text), ['[C]', '[F]Red and blue green', '[F]Sun and moon star'])
   })
@@ -169,7 +174,9 @@ describe('a chord that is taken out', () => {
       }),
     ])
     const without = (...indexes: number[]) =>
-      linesOf(trace(sheet).change(indexes.map(index => ({ bar: 1, index, to: null }))).text)
+      linesOf(
+        trace(sheet).change(ofChords(indexes.map(index => ({ bar: 1, index, to: null })))).text
+      )
     assert.deepEqual(linesOf(chartOf(sheet)), ['[C]Red and blue green [F] [G]'])
     assert.deepEqual(without(0), ['[C]Red and blue green [G]'])
     assert.deepEqual(without(1), ['[C]Red and blue green [F]'])
@@ -185,10 +192,10 @@ describe('a chord that is taken out', () => {
     ])
     assert.deepEqual(linesOf(chartOf(sheet)), ['[C] [C] [C] [C]', '[F]'])
     const five = trace(sheet)
-    assert.deepEqual(linesOf(five.change([{ bar: 4, index: 0, to: null }]).text), [
+    assert.deepEqual(linesOf(five.change(ofChords([{ bar: 4, index: 0, to: null }])).text), [
       '[C] [C] [C] [C]',
     ])
-    const { score, text } = five.change(five.chords.map(at => ({ ...at, to: null })))
+    const { score, text } = five.change(ofChords(five.chords.map(at => ({ ...at, to: null }))))
     assert.deepEqual(linesOf(text), ['[N.C.]'])
     assert.deepEqual(chordsOf(score), [['N.C.'], [], [], [], []])
     // (it is still drawn as bars, and can still be changed)
@@ -246,7 +253,7 @@ describe('any chords of any sheet', () => {
             ...at,
             to: picks[i % picks.length] as string | null,
           }))
-          const changed = traced.change(changes)
+          const changed = traced.change(ofChords(changes))
           assert.equal(wordsOf(changed.text).trimEnd(), wordsOf(text).trimEnd())
           const saved = must(readMusicXml(writeMusicXml(changed.score)))
           assert.deepEqual(chordsOf(saved), chordsOf(changed.score))

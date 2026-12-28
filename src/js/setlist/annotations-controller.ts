@@ -216,7 +216,7 @@ export class AnnotationsController {
       sungIn: at => this.#host.chords.sungIn(song, at),
     })
     if (!result) return
-    if (chords) this.#host.chords.change(song, result.chords, chords.frame)
+    if (chords) this.#host.chords.change(song, result.changes, chords.frame)
 
     if (result.action === 'delete' || !result.text) {
       if (existing)

@@ -4,7 +4,7 @@ import { DEFAULT_ANNOTATION_KIND } from '../js/annotations/store.ts'
 import { tellEdited } from '../js/chart-edited.ts'
 import type { ChordSession } from '../js/chord-session.ts'
 import type { ChordlessDB } from '../js/db.ts'
-import type { TypedChord } from '../js/line-chords.ts'
+import type { LineChanges } from '../js/line-chords.ts'
 import { getSpaceById } from '../js/space.ts'
 import { mayEditCharts } from '../js/team-roles.ts'
 import { reportError } from '../js/telemetry/telemetry.ts'
@@ -150,7 +150,7 @@ export class ChordEditor extends LitElement {
   }
 
   override willUpdate(changed: PropertyValues<this>): void {
-    if (changed.has('session')) this._count = this.session?.changes.length ?? 0
+    if (changed.has('session')) this._count = this.session?.count ?? 0
   }
 
   override updated(): void {
@@ -178,15 +178,21 @@ export class ChordEditor extends LitElement {
   }
 
   #changed(session: ChordSession): void {
-    if (session === this.session) this._count = session.changes.length
+    if (session === this.session) this._count = session.count
     this.dispatchEvent(new ChordsChangedEvent(session))
   }
 
-  /** Put chords in the place of the song's, as they were typed where it is shown in this key */
-  change(session: ChordSession, typed: TypedChord[], frame: ChordFrame, shownKey: string): void {
-    if (!typed.length) return
-    for (const { at, to } of typed)
+  /** Put chords and words in the place of the song's, as they were typed where it is shown in this key */
+  change(
+    session: ChordSession,
+    { chords, words }: LineChanges,
+    frame: ChordFrame,
+    shownKey: string
+  ): void {
+    if (!chords.length && !words.length) return
+    for (const { at, to } of chords)
       session.set(at, to && asWritten(to, frame, getKeyOffset(shownKey, session.key)))
+    for (const word of words) session.setWord(word)
     this.#changed(session)
   }
 
@@ -211,7 +217,7 @@ export class ChordEditor extends LitElement {
       sungIn: at => session.sungIn(at),
       chordsOnly: true,
     })
-    if (result) this.change(session, result.chords, chords.frame, shownKey)
+    if (result) this.change(session, result.changes, chords.frame, shownKey)
   }
 
   #undo(session: ChordSession): void {
@@ -310,7 +316,7 @@ export class ChordEditor extends LitElement {
       ${
         session && this._count
           ? html`<div class="bar" role="region" aria-label=${t('chords-bar')}>
-            <span role="status">${t('chords-changed', { count: this._count })}</span>
+            <span role="status">${t(session.changes.words.length ? 'line-changes' : 'chords-changed', { count: this._count })}</span>
             <button class="btn undo" type="button" @click=${() => this.#undo(session)}>${t('action-undo')}</button>
             <button class="btn primary open-save" type="button" @click=${() => this.#ask(session)}>${t('chords-save')}</button>
           </div>`

@@ -139,7 +139,7 @@ describe('the setlist page: the songs’ chords', () => {
     field.dispatchEvent(new Event('input'))
     inside('.primary').click()
     await waitUntil(() => words().includes('F#msky'), 'the change is shown')
-    expect(must(editor().session).changes).to.deep.equal([{ bar: 0, index: 2, to: 'Em' }])
+    expect(must(editor().session).changes.chords).to.deep.equal([{ bar: 0, index: 2, to: 'Em' }])
     // (and no annotation was made)
     expect(sections().some(each => each.shadowRoot?.querySelector('.annotation'))).to.equal(false)
 
@@ -207,7 +207,7 @@ describe('the setlist page: the songs’ chords', () => {
     expect(must(await rig.db.getSetlist(setlist.id)).songs[0]?.key).to.equal('D')
     rig.page.currentSongIndex = 0
     rig.page.chords.follow()
-    expect(editor().session?.changes).to.have.length(1)
+    expect(editor().session?.count).to.equal(1)
   })
 
   it('are on its lead sheet too', async () => {
@@ -248,8 +248,12 @@ describe('the setlist page: the songs’ chords', () => {
     const other = must(rig.page.songs[1])
     expect(rig.page.chords.sungIn(other, { bar: 1, index: 0 })).to.deep.equal([])
     const frame = { key: 'G', capo: 0, nashville: false, nashvilleMinor: 'tonic' as const }
-    rig.page.chords.change(other, [{ at: { bar: 1, index: 0 }, to: 'E' }], frame)
-    expect(must(editor().session).changes).to.deep.equal([])
+    rig.page.chords.change(
+      other,
+      { chords: [{ at: { bar: 1, index: 0 }, to: 'E' }], words: [] },
+      frame
+    )
+    expect(must(editor().session).changes.chords).to.deep.equal([])
   })
 
   it('are named with the signs the person has chosen, and leave their line’s annotation as it was', async () => {
@@ -285,7 +289,7 @@ describe('the setlist page: the songs’ chords', () => {
     inside<HTMLInputElement>('input[type="radio"]:not(:checked)').click()
     inside('.primary').click()
     await waitUntil(() => kept() !== before, 'everyone sees it')
-    expect(must(editor().session).changes).to.have.length(1)
+    expect(must(editor().session).count).to.equal(1)
   })
 
   it('are left alone where the song was taken out while they were looked for', async () => {

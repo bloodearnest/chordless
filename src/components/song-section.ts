@@ -6,7 +6,7 @@ import { type AnnotationsInView, annotationsInView } from '../js/annotations/vie
 import { collapseEmptyChordRows } from '../js/chord-rows.ts'
 import type { ChartLine, ChartSegment, HideMode } from '../js/data-types.ts'
 import type { IconName } from '../js/icons.ts'
-import { type LineChords, type LinePiece, lineToChange } from '../js/line-chords.ts'
+import { type LineChords, type LinePiece, lineToChange, withWords } from '../js/line-chords.ts'
 import { isTap, listenForLongPress } from '../js/long-press.ts'
 import type { Score } from '../js/score.ts'
 import { chordId, type ShownChords } from '../js/sheet-chords.ts'
@@ -62,7 +62,7 @@ export class AnnotationRequestEvent extends Event {
   readonly annotationId: string | undefined
   /** What was pressed, to open the editor beside */
   readonly element: HTMLElement
-  /** The chords of the line or the bar, where they can be changed (docs/CHART_EDITOR.md, "One editor for a line") */
+  /** The chords and words of the line or the bar, where they can be changed (docs/CHART_EDITOR.md, "Press and hold") */
   readonly chords: LineChords | null
   constructor(
     section: { songIndex: number; sectionIndex: number },
@@ -149,6 +149,7 @@ export class SongSection extends LitElement {
     time: { type: String, attribute: false },
     /** Which chord of the lead sheet the nth of a bar is, where those can be pressed to change them (as a segment's `place` says of the chart's) */
     chordInBar: { attribute: false },
+    wordsOf: { attribute: false },
     /** Which way it is moving, after its fold button or heading was pressed; null when it is still */
     _sliding: { state: true },
   }
@@ -181,6 +182,8 @@ export class SongSection extends LitElement {
   declare placement: Placement | null
   declare time: string
   declare chordInBar: ShownChords['inBar'] | null
+  /** In edit mode, the words of a line that can be changed */
+  declare wordsOf: ShownChords['wordsOf'] | null
   declare _sliding: 'open' | 'closed' | null
 
   _lines: ChartLine[] | undefined
@@ -703,6 +706,7 @@ export class SongSection extends LitElement {
     this.placement = null
     this.time = ''
     this.chordInBar = null
+    this.wordsOf = null
     this._sliding = null
   }
 
@@ -1149,7 +1153,7 @@ export class SongSection extends LitElement {
     })
   }
 
-  /** The chords of a line, over its words, or of a bar: null where there is none that can be changed */
+  /** The chords of a line, over its words, or of a bar: null where there is nothing that can be changed */
   #chordsOf(spot: AnnotationSpot, held: string | undefined): LineChords | null {
     const shown = (chord: string) => {
       const text = shownChord(chord, this)
@@ -1163,16 +1167,19 @@ export class SongSection extends LitElement {
       ])
     }
     const piecesOfLine = (line: number): LinePiece[][] =>
-      groupSegmentsIntoUnits(
-        this.#shownSegments(
-          this._normalizeSegmentLyrics((this._lines as ChartLine[])[line].segments)
-        )
-      ).map(unit =>
-        unit.map(({ lyrics, chord, place }) => ({
-          lyrics,
-          chord: shown(chord),
-          at: place?.at,
-        }))
+      withWords(
+        groupSegmentsIntoUnits(
+          this.#shownSegments(
+            this._normalizeSegmentLyrics((this._lines as ChartLine[])[line].segments)
+          )
+        ).map(unit =>
+          unit.map(({ lyrics, chord, place }) => ({
+            lyrics,
+            chord: shown(chord),
+            at: place?.at,
+          }))
+        ),
+        this.wordsOf?.(this.sectionIndex, line) ?? []
       )
     if (spot.place !== 'line' && spot.place !== 'bar') return null
     const units = spot.place === 'line' ? piecesOfLine(spot.line) : piecesOfBar(spot.bar)
