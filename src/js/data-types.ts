@@ -321,6 +321,10 @@ export interface SetlistEntry {
   order: number
   songId: string
   songUuid: string
+  /**
+   * The key it is played in here. The library's is copied when the song is added (`appendSong`), so a change to that changes no setlist
+   * there is. Null in an entry from before that was so everywhere, and for a song that had no key: the library's is shown
+   */
   key: string | null
   tempo: number | null
   notes: string

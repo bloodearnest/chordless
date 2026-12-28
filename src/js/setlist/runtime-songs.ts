@@ -199,7 +199,8 @@ export async function buildRuntimeSongs(
         songIndex: entry.order,
         currentCapo: 0, // Capo is loaded from localStorage in loadState()
         currentPitch: null, // and so is the song's own pitch
-        songId: entry.songId,
+        // (its id now, which an entry from before it was merged into another does not have)
+        songId: song.id,
         variantLabel: song.variantLabel ?? null,
         importSource: song.importSource,
         badge: await badgeOfSong(song, db),

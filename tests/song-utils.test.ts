@@ -26,6 +26,7 @@ import {
   songOfEntry,
   versionForEntry,
 } from '../src/js/song-utils.ts'
+import { transactionDone } from '../src/js/utils/idb.ts'
 import { makeEntry, makeSetlist, makeSong } from './builders.ts'
 import { must } from './must.ts'
 import { suppressConsoleLogs } from './test-helpers.ts'
@@ -479,6 +480,21 @@ describe('which version of a song a setlist entry plays', () => {
         const played = await songOfEntry(makeEntry({ songId: original.id, songUuid }))
         expect(played.uuid, songUuid).to.equal(original.uuid)
       }
+    })
+
+    it('is the version it names, where that is another song’s now and nothing is left under the id', async () => {
+      const { original } = await twoVersions()
+      const entry = makeEntry({ songId: 'title-merged', songUuid: original.uuid })
+      expect((await songOfEntry(entry)).uuid).to.equal(original.uuid)
+      // (and one the library lists, whose chart is not here yet)
+      const db = await openDefaultSpace()
+      const indexed = must(await db.getSongIndex(original.uuid))
+      const uuid = crypto.randomUUID()
+      const tx = must(db.db).transaction('song_index', 'readwrite')
+      tx.objectStore('song_index').put({ ...indexed, songUuid: uuid })
+      await transactionDone(tx)
+      const listed = await songOfEntry({ songId: 'title-merged', songUuid: uuid })
+      expect(listed).to.include({ uuid, id: original.id, missing: true })
     })
 
     it('says so when there is no such song', async () => {

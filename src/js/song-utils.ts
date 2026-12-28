@@ -24,6 +24,7 @@ import type {
 import type { ChordlessDB, SongUsage } from './db.ts'
 import { NO_CHANGE, normalizeTitle } from './db.ts'
 import { ChordProParser } from './parser.ts'
+import { libraryKey } from './setlist-entry.ts'
 import type { FormDocument } from './song-form-document.ts'
 import { songSource } from './song-source.ts'
 import { formOf } from './song-structures.ts'
@@ -342,6 +343,10 @@ export async function songOfEntry(
       indexed.find(song => song.isDefault) ??
       indexed[0]
     if (found) return getSongWithContent(found.songUuid, database)
+    // (a song that was merged into another, or was given its CCLI number, has another id now. The setlists of the church's other teams
+    // still name the old one, and the version they name is still that song's)
+    if ((await database.getSong(entry.songUuid)) ?? (await database.getSongIndex(entry.songUuid)))
+      return getSongWithContent(entry.songUuid, database)
     throw new Error(`Song not found: ${entry.songId}`)
   }
   return getSongWithContent(version.uuid, database)
@@ -897,11 +902,10 @@ export async function keepShown(
   before: SongRecord,
   after: SongRecord
 ): Promise<void> {
-  const shownKey = (song: SongRecord) => song.key || song.originalKey || null
   const shownTempo = (song: SongRecord) => song.tempo ?? song.originalTempo ?? null
-  const key = shownKey(before)
+  const key = libraryKey(before)
   const tempo = shownTempo(before)
-  const keyMoved = Boolean(key) && key !== shownKey(after)
+  const keyMoved = Boolean(key) && key !== libraryKey(after)
   const tempoMoved = tempo != null && tempo !== shownTempo(after)
   if (!keyMoved && !tempoMoved) return
 

@@ -1,9 +1,16 @@
-import type { Setlist, SetlistEntry, Space } from './data-types.ts'
+import type { Setlist, SetlistEntry, SongRecord, Space } from './data-types.ts'
 import type { ChordlessDB } from './db.ts'
+
+/**
+ * The key the library has a song in: its own, else its chart's. It is copied into the entry when a song goes in a setlist, so that a
+ * change to it in the library changes no setlist there is (docs/DATA_MODEL.md, "Setlist")
+ */
+export const libraryKey = (song: Pick<SongRecord, 'key' | 'originalKey'>): string | null =>
+  song.key || song.originalKey || null
 
 /** What a song is put in a setlist with */
 export interface EntrySettings {
-  /** Written down even where it is the song's own, as the library's may change */
+  /** The key it was chosen in; null for the library's (`libraryKey`), which is then copied */
   key: string | null
   tempo?: number | null
   /** Added for the person alone (docs/PERSONAL_LAYER.md): on this device and their others, and nobody else's */
@@ -13,14 +20,14 @@ export interface EntrySettings {
 /** Put a song at the end of a setlist (a draft of it: `updateSetlist`) */
 export function appendSong(
   setlist: Setlist,
-  song: { id: string; uuid: string },
+  song: Pick<SongRecord, 'id' | 'uuid' | 'key' | 'originalKey'>,
   { key, tempo = null, forMe = false }: EntrySettings
 ): void {
   const entry: SetlistEntry = {
     order: setlist.songs.length,
     songId: song.id,
     songUuid: song.uuid,
-    key,
+    key: key || libraryKey(song),
     tempo,
     notes: '',
     ...(forMe ? { local: true as const } : {}),

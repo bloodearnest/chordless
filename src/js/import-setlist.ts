@@ -8,6 +8,7 @@ import { type ChordlessDB, createSetlist } from './db.ts'
 import type { ImportedSong } from './email-setlist.ts'
 import { type LibrarySong, lyricsOf } from './import-plan.ts'
 import { addToLibrary } from './other-songs.ts'
+import { libraryKey } from './setlist-entry.ts'
 
 /** The words of charts already read, by chart and its content: a chart is read once */
 export type LyricsCache = Map<string, string>
@@ -97,6 +98,12 @@ export interface ReviewedSong {
   library: LibrarySong
 }
 
+/** The key a reviewed song goes in: the email's or the one typed over it, else the library's, copied as for any song that is added */
+const keyFor = async (db: ChordlessDB, { key, library }: ReviewedSong): Promise<string | null> => {
+  const song = key ? undefined : await db.getSong(library.uuid)
+  return key || (song ? libraryKey(song) : null)
+}
+
 /** Save the setlist, with these songs in this order */
 export async function createImportedSetlist(
   db: ChordlessDB,
@@ -104,14 +111,16 @@ export async function createImportedSetlist(
   reviewed: ReviewedSong[]
 ): Promise<Setlist> {
   const setlist = createSetlist(details)
-  setlist.songs = reviewed.map(({ song, key, notes, library }, order) => ({
-    order,
-    songId: library.id,
-    songUuid: library.uuid,
-    key,
-    tempo: song.tempo,
-    notes,
-  }))
+  setlist.songs = await Promise.all(
+    reviewed.map(async (each, order) => ({
+      order,
+      songId: each.library.id,
+      songUuid: each.library.uuid,
+      key: await keyFor(db, each),
+      tempo: each.song.tempo,
+      notes: each.notes,
+    }))
+  )
   await db.saveSetlist(setlist)
   return setlist
 }
@@ -180,17 +189,20 @@ export async function updateImportedSetlist(
 ): Promise<Setlist> {
   const had = new Map(existing.songs.map(entry => [entry.songId, entry]))
   const now = new Set(reviewed.map(each => each.library.id))
-  const songs = reviewed.map(({ song, key, notes, library }) => {
-    const entry = had.get(library.id)
-    return {
-      ...entry,
-      songId: library.id,
-      songUuid: entry?.songUuid ?? library.uuid,
-      key: key ?? entry?.key ?? null,
-      tempo: song.tempo ?? entry?.tempo ?? null,
-      notes: notes || entry?.notes || '',
-    }
-  })
+  const songs = await Promise.all(
+    reviewed.map(async each => {
+      const { song, key, notes, library } = each
+      const entry = had.get(library.id)
+      return {
+        ...entry,
+        songId: library.id,
+        songUuid: entry?.songUuid ?? library.uuid,
+        key: entry ? (key ?? entry.key) : await keyFor(db, each),
+        tempo: song.tempo ?? entry?.tempo ?? null,
+        notes: notes || entry?.notes || '',
+      }
+    })
+  )
   const kept = [...existing.songs]
     .sort((a, b) => a.order - b.order)
     .filter(entry => !now.has(entry.songId) && keep.has(entry.songId))

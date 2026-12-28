@@ -191,6 +191,21 @@ describe('importing a setlist into the library', () => {
       expect((await library.getSetlist(setlist.id))?.name).to.equal('Imported')
     })
 
+    it('copies the library’s key for a song the email names none for, which then stays as it is', async () => {
+      const record = await addChart(library, ALPHA, ADD)
+      const inLibrary = must(record.key)
+      const setlist = await createImportedSetlist(library, { date: '2026-11-03' }, [
+        song(record.id, record.uuid, null),
+        song(record.id, record.uuid, 'Eb'),
+      ])
+      expect(setlist.songs.map(entry => entry.key)).to.deep.equal([inLibrary, 'Eb'])
+      await library.updateSong(record.uuid, stored => {
+        stored.key = 'F#'
+      })
+      const stored = must(await library.getSetlist(setlist.id, { refreshMetadata: true }))
+      expect(stored.songs[0]?.key).to.equal(inLibrary)
+    })
+
     it('gives no song a structure, even one whose form has some: a leader chooses one', async () => {
       const record = await addChart(library, ALPHA, ADD)
       await library.saveSong({
@@ -242,6 +257,17 @@ describe('importing a setlist into the library', () => {
         expect([d.songUuid, d.key, d.tempo]).to.deep.equal(['ud', 'C', 120])
         expect(updated.songs.map(entry => entry.order)).to.deep.equal([0, 1, 2])
         expect((await library.getSetlist('existing'))?.songs).to.have.length(3)
+      })
+
+      it('copies the library’s key for a song it adds, and leaves one it had as it was', async () => {
+        const record = await addChart(library, ALPHA, ADD)
+        const had = existing()
+        had.songs[0] = { ...must(had.songs[0]), key: null }
+        const updated = await updateImportedSetlist(library, had, [
+          song('a', 'ua', null),
+          song(record.id, record.uuid, null),
+        ])
+        expect(updated.songs.map(entry => entry.key)).to.deep.equal([null, must(record.key)])
       })
 
       it('puts the songs only the setlist had, and was told to keep, at the end', async () => {
