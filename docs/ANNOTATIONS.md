@@ -1,6 +1,6 @@
 # ANNOTATIONS
 
-Typed annotations on a chart: dynamics, stops, "repeat 4 times", "drop out here". ("Note" is
+Typed annotations on a chart: dynamics, stops, "drums in", "drop out here". (How many times a section is repeated is the song's structure, and is not suggested as an annotation: the owner, 2026-12-28.) ("Note" is
 confusing in a musical context, so these are annotations.) Status: built in #97, reworked since.
 
 ## What an annotation is

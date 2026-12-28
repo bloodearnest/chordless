@@ -9,6 +9,11 @@ import { shownChord } from '../js/utils/shown-chord.ts'
 
 /** A chord that is on the song's lead sheet, `<span class="placed" data-chord=…>`: marked where it was changed and is not saved */
 export const placedChordStyles = css`
+  /* (as tall as its row, and not as its font: what marks a change keeps clear of what is above) */
+  .placed {
+    display: inline-block;
+  }
+
   .placed.changed {
     border-radius: 3px;
     background: color-mix(in srgb, var(--color-warning, #f1c40f) 35%, transparent);
