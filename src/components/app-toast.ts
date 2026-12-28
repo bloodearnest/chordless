@@ -110,8 +110,11 @@ export class AppToast extends LitElement {
         max-width: min(36rem, calc(100% - 2rem));
         margin: 0 auto;
         display: flex;
+        /* (on a narrow phone the buttons go below, where they would squeeze the message) */
+        flex-wrap: wrap;
+        justify-content: flex-end;
         align-items: flex-start;
-        gap: 0.5rem;
+        gap: 0 0.5rem;
         padding: 0.5rem 0.5rem 0.5rem 1rem;
         border-radius: 6px;
         border-left: 0.35rem solid var(--color-info);
@@ -126,7 +129,7 @@ export class AppToast extends LitElement {
       }
 
       .body {
-        flex: 1;
+        flex: 1 1 9rem;
         min-width: 0;
         padding: 0.6rem 0;
         overflow-wrap: anywhere;

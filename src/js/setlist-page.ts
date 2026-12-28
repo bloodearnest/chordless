@@ -52,6 +52,7 @@ import type {
   Space,
 } from './data-types.ts'
 import { type ChordlessDB, NO_CHANGE, openSpace } from './db.ts'
+import { hideEditHint, showEditHint } from './edit-hint.ts'
 import { goToSection } from './go-to-section.ts'
 import { runningAsIosApp } from './install.ts'
 import { leaderName } from './leaders.ts'
@@ -1389,7 +1390,9 @@ export class SetlistPage {
           // Update all sections based on edit mode
           this.sections.applyAll()
           void this.chords.prepare()
+          showEditHint('line')
         } else {
+          hideEditHint()
           // (each edit saved itself as it was made: this stamps the setlist as modified)
           leaveEditMode(this.root, appHeader, async () => {
             await this.annotations.healShared()

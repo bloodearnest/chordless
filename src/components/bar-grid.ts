@@ -22,7 +22,7 @@ import type { ChordPlace, ShownChords } from '../js/sheet-chords.ts'
 import { DEFAULT_NASHVILLE_MINOR, type NashvilleMinor } from '../js/transpose.ts'
 import { annotationStyles, renderAnnotations } from './chart-annotation.ts'
 import './chord-display.ts'
-import { ChordPressEvent, chordPressLabel, chordPressStyles } from './chord-press.ts'
+import { chordPressLabel, chordPressStyles, pressChord } from './chord-press.ts'
 
 /** Where a bar is in its line of bars */
 interface Place {
@@ -594,16 +594,12 @@ export class BarGrid extends LitElement implements Columned {
       ></chord-display>`
     if (!place) return chord
     const press = (event: Event) =>
-      this.dispatchEvent(
-        new ChordPressEvent(event.currentTarget as HTMLElement, place, {
-          frame: {
-            key: this.displayKey,
-            capo: this.capo,
-            nashville: this.displayAsNashville,
-            nashvilleMinor: this.nashvilleMinor,
-          },
-        })
-      )
+      pressChord(event, place, {
+        key: this.displayKey,
+        capo: this.capo,
+        nashville: this.displayAsNashville,
+        nashvilleMinor: this.nashvilleMinor,
+      })
     return html`<button
       type="button"
       class=${classMap({ 'chord-press': true, changed: place.changed })}

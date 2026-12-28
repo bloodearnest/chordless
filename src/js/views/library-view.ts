@@ -56,6 +56,7 @@ import type { ChordSession } from '../chord-session.ts'
 import type { ParsedChart, SectionState, SongWithContent } from '../data-types.ts'
 import { watchData } from '../data-watcher.ts'
 import { type ChordlessDB, openSpace } from '../db.ts'
+import { hideEditHint, showEditHint } from '../edit-hint.ts'
 import { goToSection } from '../go-to-section.ts'
 import {
   filterByPlace,
@@ -557,6 +558,7 @@ export class LibraryView extends PageView {
   #setEditMode(on: boolean): void {
     setBodyEditMode(on)
     this._editing = on
+    if (!on) hideEditHint()
   }
 
   #toggleEditMode(): void {
@@ -575,6 +577,7 @@ export class LibraryView extends PageView {
     this._chords = session
     // (what was changed before, and not saved, is there again)
     this.#chordsChanged()
+    showEditHint('chord')
   }
 
   /** The open song's chords were changed: it is drawn with them, in the key it is in here */

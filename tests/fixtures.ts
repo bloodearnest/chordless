@@ -1,5 +1,11 @@
 // Shared Playwright set-up: import test and expect from here, not @playwright/test.
-import { type BrowserContext, test as base, expect, type Page } from '@playwright/test'
+import {
+  type BrowserContext,
+  test as base,
+  expect,
+  type Locator,
+  type Page,
+} from '@playwright/test'
 import type { ChordProRecord, SongInput } from '../src/js/data-types.ts'
 import { makeEntry, makeSetlist, makeSong } from './builders.ts'
 
@@ -41,6 +47,10 @@ export const test = base.extend<{ pageErrors: string[]; firstUse: boolean }>({
       await setOffline(offline)
     }
     if (!firstUse) await context.addInitScript(() => localStorage.setItem('setup-done', '1'))
+    // (what edit mode says as it is turned on is over the bottom of the page: chord-editor.playwright.ts turns it on again)
+    await context.addInitScript(() => {
+      if (localStorage.getItem('edit-hint') === null) localStorage.setItem('edit-hint', '0')
+    })
     await use(context)
   },
   // Every test fails if its page throws an uncaught error
@@ -241,6 +251,23 @@ export async function openPrintDialog(page) {
  * Turn on edit mode with the header's toggle. A click that lands before the
  * app is listening does nothing, so click again until it takes.
  */
+/** Press and hold what a tap leaves alone (`long-press.ts`), and let go once `opened` is there */
+export async function hold(target: Locator, opened: Locator, position?: { x: number; y: number }) {
+  const page = target.page()
+  await expect(async () => {
+    // (hover waits until it has stopped moving)
+    await target.hover({ position, timeout: 2000 })
+    await page.mouse.down()
+    try {
+      await expect(opened).toBeVisible({ timeout: 3000 })
+    } finally {
+      await page.mouse.up()
+    }
+  }).toPass()
+  // (letting go closes nothing)
+  await expect(opened).toBeVisible()
+}
+
 export async function enterEditMode(page, selector = '#app-header') {
   const header = page.locator(selector)
   await expect(async () => {

@@ -2,7 +2,7 @@
 // a section is shown
 import type { Locator, Page } from '@playwright/test'
 import { makeEntry, makeSetlist, makeSong } from './builders.ts'
-import { enterEditMode, expect, openApp, test } from './fixtures.ts'
+import { enterEditMode, expect, hold, openApp, test } from './fixtures.ts'
 import { measure, melodyOf } from './score-build.ts'
 
 const sung = (n: number, words: string, chords: [number, string][], section?: string) =>
@@ -90,7 +90,7 @@ const boxOf = async (locator: Locator) =>
   (await locator.boundingBox()) as { x: number; y: number; width: number; height: number }
 
 for (const width of [320, 375, 1100])
-  test(`a line, a bar and a section are annotated with a tap, and are where they were in the other view, at ${width}`, async ({
+  test(`a line, a bar and a section are annotated by holding them, and are where they were in the other view, at ${width}`, async ({
     page,
   }) => {
     await page.setViewportSize({ width, height: 800 })
@@ -100,20 +100,17 @@ for (const width of [320, 375, 1100])
     const lines = verse.locator('.chord-line')
     const before = await boxOf(lines.nth(1))
 
-    await lines.nth(1).locator('.lyrics', { hasText: 'star' }).click()
+    await hold(lines.nth(1).locator('.lyrics', { hasText: 'star' }), editor(page))
     await write(page, 'Every star has gone far away from me', 'drums in')
-    await lines.nth(0).locator('.lyrics', { hasText: 'light' }).click()
+    await hold(lines.nth(0).locator('.lyrics', { hasText: 'light' }), editor(page))
     await write(
       page,
       'Morning light is here',
       'a long one that has far too much to say to go beside any line'
     )
-    await verse.locator('.section-title').click()
+    await hold(verse.locator('.section-title'), editor(page))
     await write(page, 'VERSE', 'quietly')
-    await intro
-      .locator('.bar')
-      .nth(2)
-      .click({ position: { x: 8, y: 4 } })
+    await hold(intro.locator('.bar').nth(2), editor(page), { x: 8, y: 4 })
     await write(page, 'a bar of INTRO', 'big hit')
     const shot = async (name: string) =>
       process.env.EDITOR_SHOTS &&
@@ -167,10 +164,7 @@ for (const width of [320, 375, 1100])
     await expect(grid.locator('.bar')).toHaveCount(3)
     await overBar(grid, 0, 'a long one')
     await overBar(grid, 1, 'drums in')
-    await grid
-      .locator('.bar')
-      .nth(2)
-      .click({ position: { x: 4, y: 3 } })
+    await hold(grid.locator('.bar').nth(2), editor(page), { x: 4, y: 3 })
     await write(page, 'a bar of VERSE', 'stop')
     await overBar(grid, 2, 'stop')
     await shot('chords')
@@ -186,12 +180,11 @@ for (const width of [320, 375, 1100])
     await expect(clear).toPass()
     await shot('both')
 
-    // A tap on one changes it, and nothing else opens
-    await lines.nth(1).locator('.annotation', { hasText: 'drums' }).click()
+    // Holding one changes it, and nothing else opens
+    await hold(lines.nth(1).locator('.annotation', { hasText: 'drums' }), editor(page))
     await expect(editor(page).getByRole('textbox')).toHaveValue('drums in')
     await editor(page).getByRole('button', { name: 'Delete' }).click()
     await expect(lines.nth(1).locator('.annotation')).toHaveText(['stop'])
-    await lines.nth(1).locator('.chord-press').first().click()
-    await expect(page.locator('chord-picker dialog')).toBeVisible()
+    await hold(lines.nth(1).locator('.chord-press').first(), page.locator('chord-picker dialog'))
     await expect(editor(page)).toBeHidden()
   })

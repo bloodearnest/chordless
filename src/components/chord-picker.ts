@@ -12,8 +12,6 @@ export interface ChordRequest {
   element: HTMLElement
   /** The chord as it is shown */
   shown: string
-  /** The word it is on, or none */
-  word: string
   /** The sections it is sung in, where that is more than once: it is printed once, and changes in them all */
   sungIn: string[]
 }
@@ -25,7 +23,7 @@ export type ChordChoice = string | null | undefined
  * What to change a chord to (docs/CHART_EDITOR.md, "Changing chords"): it is typed, as the person sees the chords. A popup beside what was
  * pressed; on a narrow screen it is at the top, clear of the on-screen keyboard.
  *
- *   const chord = await picker.ask({ element, shown: 'G', word: 'grace', sungIn: [] })
+ *   const chord = await picker.ask({ element, shown: 'G', sungIn: [] })
  *
  * @element chord-picker
  */
@@ -174,7 +172,7 @@ export class ChordPicker extends LitElement {
 
   override render() {
     if (!this._request) return nothing
-    const { shown, word, sungIn } = this._request
+    const { shown, sungIn } = this._request
     return html`<dialog
       ${ref(this.#popup.ref)}
       aria-labelledby="heading"
@@ -182,7 +180,7 @@ export class ChordPicker extends LitElement {
       @close=${this.#closed}
     >
       <form @submit=${(event: Event) => this.#use(event)}>
-        <h2 id="heading">${word ? t('chord-heading-on', { chord: shown, word }) : t('chord-heading', { chord: shown })}</h2>
+        <h2 id="heading">${t('chord-heading', { chord: shown })}</h2>
         ${sungIn.length > 1 ? html`<p class="sung-in">${t('chord-sung-in', { sections: nameList([...new Set(sungIn)]) })}</p>` : nothing}
         <input
           class="field"

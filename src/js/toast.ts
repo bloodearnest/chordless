@@ -26,3 +26,8 @@ export function toast(message: string, options: ToastOptions = {}): void {
   }
   element.show(message, options)
 }
+
+/** Take a message away, if it is the one showing */
+export function dismissToast(message: string): void {
+  if (element?._message === message) element.dismiss()
+}

@@ -45,7 +45,7 @@ were the same after being written as MusicXML and read again. Not tried: adding 
 
 ### Changing words
 
-A tap on the words of a line opens its annotation editor (ANNOTATIONS.md); changing a word is to be offered there. (It was to be a long press: there is none since 2026-12-28.) A word with as many syllables as the old one goes onto the same notes. One of another length is
+In the line editor (below). A word with as many syllables as the old one goes onto the same notes. One of another length is
 for the text: the notes would have to change.
 
 ### Slices, in place of 1 and 2 below
@@ -75,14 +75,14 @@ or anyone in their own space.
 **Slice 2, as built.** In edit mode, on the setlist page and in the library, a song made from its lead sheet has a dashed outline on each chord, on the chart and in the bar grid. For whoever may
 edit its charts.
 
-- **A tap** opens the picker (`<chord-picker>`). The chord is **typed**, as the person sees the chords (`src/js/typed-chord.ts`): in the setlist's key,
+- **Pressing and holding** a chord opens the picker (`<chord-picker>`). The chord is **typed**, as the person sees the chords (`src/js/typed-chord.ts`): in the setlist's key,
   with their capo, or as a number. No chords are suggested (the owner, 2026-12-28). "No chord" takes it out.
 - **A chord printed once and sung more than once** changes in all of them, and the picker names them. **"Just this verse" is next** (below).
 - **The changes are in view at once in every form**, the sheet music too, and are not saved until Save, in a bar along the bottom that counts them and undoes them one at a time. They are
   kept until the tab is closed (`sessionStorage`; `src/js/chord-session.ts`), and are there when edit mode is opened on the song again.
 - **Saving** asks for a name, and whether it is to be the default; it says and undoes what the text editor does (`src/js/chart-edited.ts`), and the setlist plays the variant.
 - **Annotations** are on lines and bars, and not on chords (ANNOTATIONS.md), so one stays where it is whatever becomes of the chords, and goes with the song to the variant that is
-  saved. A tap on a chord changes the chord, and one on the words of its line annotates the line.
+  saved. Holding a chord changes the chord, and holding the words of its line annotates the line.
 - The code: `<chord-editor>` is the picker, the bar and the saving, one for each page; `setlist/chords-controller.ts` and `library-view.ts` draw the song with what it has. Finding the chords
   is `src/js/sheet-chords.ts`, saving them `saveChords` (`src/js/edited-chart.ts`).
 - The variant has the lead sheet, its source is `edited-lead-sheet`, and its sections, order, key and tempo are those of the one it was made from. Changing its chords again changes that variant;
@@ -91,6 +91,15 @@ edit its charts.
 - Tried on every lead sheet version in the backup of 2026-12-27 (145): every chord of the charts was found; with all of them changed, no word moved, the bar grid had the same bars, and the
   score was the same after being written and read. After chords were taken out (all, or every 2nd, 3rd or 5th), one song in two of the 580 tries (Refiner's Fire) could not be changed a second time: then its text can be.
 - 10 SongSelect charts still have a sheet of their own, from before there were two versions. They were not made from it, so they are for the text.
+
+### Press and hold, and one editor for a line (the owner, 2026-12-28)
+
+- **Everything on the chart is pressed and held to edit it** (`src/js/long-press.ts`), never tapped: swipes and stray taps opened the editors. A right click does the same, and Enter on
+  the keyboard. As a hold cannot be seen, a toast says so ("Right-click", on a device used with a mouse) each time edit mode is turned on, with "Don’t show again", which is kept on the device (`src/js/edit-hint.ts`).
+- **Next: holding a line opens one editor for the whole line**, in place of the chord picker and the annotation editor: the line drawn large, a tap on a chord to change it or take it
+  out, a tap on a word to fix it or put a chord on it, and the line's annotation. What was held is chosen as it opens. A bar opens the same for its chords and annotation; a section's
+  name, its annotation only. Whoever may not edit charts is given the annotation only. The annotation is saved with Done; chords and words are in view at once, and wait for Save.
+- **In this order**: the line editor with chords and annotations as they are now; fixing words; adding chords; then "just this verse" (next), which is asked in the line editor.
 
 ### Next: every verse, or just this one (the owner, 2026-12-28)
 
@@ -134,7 +143,7 @@ fragment back into the source text (a pure function, tested alone), then saves t
 changed edit asks first. An empty or unparseable result is refused (an empty text area must not wipe a song). Names typed as plain lines are
 marked as sections, and a chart is not left with none, as at import (`src/js/mark-sections.ts`; IMPORT_WIZARD.md, "A chart with no sections").
 
-(**There is no long press since 2026-12-28**: a tap on a line, a bar or a title annotates it, and one on a chord changes it. What follows is from before that.)
+(What follows is from before 2026-12-28: see "Press and hold" above for what a hold does.)
 
 **Long press** is the annotation press (`docs/ANNOTATIONS.md`, "Making annotations": about half a second, right-click,
 Enter or the context-menu key; the same targets, and `snapOffset` to find the word). Its menu becomes: *Annotate*, *Edit
