@@ -273,7 +273,12 @@ describe('the setlist page: the songs’ chords', () => {
     expect(before).to.contain('softly')
 
     await holdIt(annotation())
+    // (it answers as its dialog tells of having closed, which is later)
+    const closed = new Promise(resolve =>
+      inside('dialog').addEventListener('close', resolve, { once: true })
+    )
     inside('.primary').click()
+    await closed
     await settle()
     expect(kept()).to.equal(before)
     await holdIt(annotation())
