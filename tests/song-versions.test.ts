@@ -14,6 +14,7 @@ import {
   entryPlaying,
   linkSong,
   makeDefault,
+  ownDetails,
   renameVariant,
   setlistsUsing,
   usageOfShown,
@@ -57,6 +58,23 @@ describe('the versions of a song', () => {
       }),
     })
   const get = async (uuid: string) => must(await db.getSong(uuid))
+
+  it('has what its own text says, where it was made from a lead sheet and the chart that came with it is gone', async () => {
+    await db.saveChordPro({
+      id: 'made',
+      content: '{title: Amazing}\n{ccli: 1}\n{arranger: Ann}\n[G]Grace',
+      contentHash: 'made',
+    })
+    const sheet = await add('sheet', {
+      importSource: 'songselect-lead-sheet',
+      chordproFileId: 'made',
+    })
+    expect((await ownDetails(db, [sheet], true)).get('sheet')).to.deep.equal({
+      ccliNumber: '1',
+      arranger: 'Ann',
+      saysNumber: true,
+    })
+  })
 
   it('was played when it was in a setlist, or the chart its lead sheet stands for, and not when another was', async () => {
     const detection = { key: true, sections: [] }
