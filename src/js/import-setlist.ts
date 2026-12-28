@@ -3,12 +3,12 @@
  * library, and the setlist with its details. The page that reviews the email is
  * components/setlist-email-import.ts; what it decides is passed in here.
  */
-import type { Setlist, SongRecord, SongWithContent } from './data-types.ts'
+import type { Setlist, SetlistEntry, SongRecord, SongWithContent } from './data-types.ts'
 import { type ChordlessDB, createSetlist } from './db.ts'
 import type { ImportedSong } from './email-setlist.ts'
 import { type LibrarySong, lyricsOf } from './import-plan.ts'
 import { addToLibrary } from './other-songs.ts'
-import { libraryKey } from './setlist-entry.ts'
+import { libraryKey, libraryTempo } from './setlist-entry.ts'
 
 /** The words of charts already read, by chart and its content: a chart is read once */
 export type LyricsCache = Map<string, string>
@@ -98,10 +98,19 @@ export interface ReviewedSong {
   library: LibrarySong
 }
 
-/** The key a reviewed song goes in: the email's or the one typed over it, else the library's, copied as for any song that is added */
-const keyFor = async (db: ChordlessDB, { key, library }: ReviewedSong): Promise<string | null> => {
-  const song = key ? undefined : await db.getSong(library.uuid)
-  return key || (song ? libraryKey(song) : null)
+/**
+ * The key and tempo a reviewed song goes in with: the email's (or the key typed over it), else the library's, copied as for any song that
+ * is added
+ */
+async function settingsFor(
+  db: ChordlessDB,
+  { song: { tempo }, key, library }: ReviewedSong
+): Promise<Pick<SetlistEntry, 'key' | 'tempo'>> {
+  const song = await db.getSong(library.uuid)
+  return {
+    key: key || (song ? libraryKey(song) : null),
+    tempo: tempo ?? (song ? libraryTempo(song) : null),
+  }
 }
 
 /** Save the setlist, with these songs in this order */
@@ -116,8 +125,7 @@ export async function createImportedSetlist(
       order,
       songId: each.library.id,
       songUuid: each.library.uuid,
-      key: await keyFor(db, each),
-      tempo: each.song.tempo,
+      ...(await settingsFor(db, each)),
       notes: each.notes,
     }))
   )
@@ -197,8 +205,9 @@ export async function updateImportedSetlist(
         ...entry,
         songId: library.id,
         songUuid: entry?.songUuid ?? library.uuid,
-        key: entry ? (key ?? entry.key) : await keyFor(db, each),
-        tempo: song.tempo ?? entry?.tempo ?? null,
+        ...(entry
+          ? { key: key ?? entry.key, tempo: song.tempo ?? entry.tempo }
+          : await settingsFor(db, each)),
         notes: notes || entry?.notes || '',
       }
     })

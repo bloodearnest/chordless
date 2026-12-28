@@ -159,7 +159,7 @@ describe('an import is saved whole', function () {
     return openSpace(id)
   }
 
-  /** A library with what a case starts from, and a setlist that plays it in no key of its own */
+  /** A library with what a case starts from, and a setlist that plays it in no key or tempo of its own */
   async function started({ has, comes, choices }: Case) {
     const db = await library()
     const setlist = createSetlist({ date: '2027-01-03' } as never)
@@ -167,9 +167,9 @@ describe('an import is saved whole', function () {
     if (has) {
       const song = await createSong(has, { importSource: 'songselect' }, db)
       await addToSetlist(db, setlist.id, [{ song, key: null }])
-      // (as setlists were made before the library's key was copied into them, and as many still are)
+      // (as setlists were made before the library's key and tempo were copied into them, and as many still are)
       await db.updateSetlist(setlist.id, draft => {
-        for (const entry of draft.songs) entry.key = null
+        for (const entry of draft.songs) Object.assign(entry, { key: null, tempo: null })
       })
     }
     const preview = await previewImport(comes as WaitingImport & { chordpro: string }, db)

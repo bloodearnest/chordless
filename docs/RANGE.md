@@ -190,7 +190,7 @@ repair (`planSources`, docs/SONG_VERSIONS.md, "The versions list, and merging") 
 **What an update does** (`replaceSong`): the song keeps its identity and its place in every setlist;
 its chart is replaced; and **the new chart's key and tempo become the song's own** (the key it is in
 by default, and the original that the key picker marks and a reset goes back to). A setlist entry
-has a key of its own from when the song is added (DATA_MODEL.md, "Setlist"), but an older one may not. One
+has a key and tempo of its own from when the song is added (DATA_MODEL.md, "Setlist"), but an older one may not. One
 with no key or tempo of its own shows the song's, so moving the song would move every such setlist,
 old services included: **the entries that would change are given the key and tempo they showed**
 (`keepShown`, as merging two songs already does), and only those are written. A setlist that has

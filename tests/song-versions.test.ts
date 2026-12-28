@@ -120,9 +120,9 @@ describe('the versions of a song', () => {
     it('is given those it showed, where it had none', () => {
       const entry = makeEntry({ songId: 'ccli-1', songUuid: 'one', key: null, tempo: null })
       expect(entryPlaying(entry, was, now)).to.deep.include({ key: 'G', tempo: 90 })
-      // (the key though the two are in the same one: the library's may change)
+      // (though the two are the same: the library's may change)
       const same = plays('two', 'G', 90)
-      expect(entryPlaying(entry, was, same)).to.deep.include({ key: 'G', tempo: null })
+      expect(entryPlaying(entry, was, same)).to.deep.include({ key: 'G', tempo: 90 })
     })
   })
 

@@ -259,6 +259,24 @@ describe('importing a setlist into the library', () => {
         expect((await library.getSetlist('existing'))?.songs).to.have.length(3)
       })
 
+      it('copies the library’s tempo for a song it adds, unless the email gives one', async () => {
+        const record = await addChart(library, ALPHA, ADD)
+        await library.updateSong(record.uuid, stored => {
+          stored.tempo = 72
+        })
+        const tempos = async (tempo: number | null) => {
+          const added = song(record.id, record.uuid, null, '', tempo)
+          const made = await createImportedSetlist(library, { date: '2026-11-04' }, [added])
+          const updated = await updateImportedSetlist(library, existing(), [
+            song('b', 'ub', null),
+            added,
+          ])
+          return [...made.songs, ...updated.songs].map(entry => entry.tempo)
+        }
+        expect(await tempos(null)).to.deep.equal([72, null, 72])
+        expect(await tempos(100)).to.deep.equal([100, null, 100])
+      })
+
       it('copies the library’s key for a song it adds, and leaves one it had as it was', async () => {
         const record = await addChart(library, ALPHA, ADD)
         const had = existing()

@@ -24,7 +24,7 @@ import type {
 import type { ChordlessDB, SongUsage } from './db.ts'
 import { NO_CHANGE, normalizeTitle } from './db.ts'
 import { ChordProParser } from './parser.ts'
-import { libraryKey } from './setlist-entry.ts'
+import { libraryKey, libraryTempo } from './setlist-entry.ts'
 import type { FormDocument } from './song-form-document.ts'
 import { songSource } from './song-source.ts'
 import { formOf } from './song-structures.ts'
@@ -902,11 +902,10 @@ export async function keepShown(
   before: SongRecord,
   after: SongRecord
 ): Promise<void> {
-  const shownTempo = (song: SongRecord) => song.tempo ?? song.originalTempo ?? null
   const key = libraryKey(before)
-  const tempo = shownTempo(before)
+  const tempo = libraryTempo(before)
   const keyMoved = Boolean(key) && key !== libraryKey(after)
-  const tempoMoved = tempo != null && tempo !== shownTempo(after)
+  const tempoMoved = tempo != null && tempo !== libraryTempo(after)
   if (!keyMoved && !tempoMoved) return
 
   const needsKey = (entry: SetlistEntry) => keyMoved && !entry.key

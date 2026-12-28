@@ -54,8 +54,8 @@ A score is derived: it can be read again from its PDF or MusicXML. It is kept as
 
 An entry names a song (`songId`), the version chosen (`songUuid`), and what is this setlist's own: its place, key, tempo, `structure` and shared `annotations`. A song's chart is never copied into it.
 
-- **`key` is copied from the library when the song goes in** (`libraryKey`, `setlist-entry.ts`), whatever adds it, so that changing a song's key in the library changes no setlist there is (decided 2026-12-28).
-  It is null in an entry from before that was so everywhere, and where the song had no key: such an entry shows the library's, and `replaceSong` gives it the key it showed before it changes that (`keepShown`).
+- **`key` and `tempo` are copied from the library when the song goes in** (`libraryKey` and `libraryTempo`, `setlist-entry.ts`), whatever adds it, so that changing a song's in the library changes no setlist there is (decided 2026-12-28).
+  Either is null in an entry from before that was so everywhere, and where the song had none: such an entry shows the library's, and `replaceSong` gives it what it showed before it changes that (`keepShown`).
 - **`songUuid` is what an entry plays, and `songId` may be out of date**: a song that is merged into another takes its id, and the setlists of the church's other teams still name the old one.
   An entry whose id has no song is played by its uuid (`songOfEntry`).
 

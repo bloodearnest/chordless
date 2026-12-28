@@ -326,6 +326,7 @@ export interface SetlistEntry {
    * there is. Null in an entry from before that was so everywhere, and for a song that had no key: the library's is shown
    */
   key: string | null
+  /** The tempo it is played at here, copied and null as the key is */
   tempo: number | null
   notes: string
   /** Annotations on the chart that everyone with the setlist sees (docs/ANNOTATIONS.md) */
