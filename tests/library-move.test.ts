@@ -181,6 +181,21 @@ describe('moving spaces into libraries', () => {
     ])
   })
 
+  it('names a church’s library after the church, or after a team if none says the church’s name', async () => {
+    const named = await team('team-a', { name: 'Sunday' })
+    const other = await team('team-b', { name: 'Youth' })
+    must(other.space.team).churchName = 'Gateway Church'
+    await moveToLibraries([named.space, other.space], registry)
+    expect((await registry.getLibrary(churchLibraryName(church)))?.name).to.equal('Gateway Church')
+
+    const elsewhere = `${church}-2`
+    names.push(churchLibraryName(elsewhere))
+    const alone = await team('team-c', { name: 'Evening' })
+    must(alone.space.team).churchId = elsewhere
+    await moveToLibraries([alone.space], registry)
+    expect((await registry.getLibrary(churchLibraryName(elsewhere)))?.name).to.equal('Evening')
+  })
+
   it('keeps the copy of a song that has a waiting edit, and drops the other copy’s edit and the older one', async () => {
     const a = await team('team-a')
     const b = await team('team-b')

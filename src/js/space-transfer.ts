@@ -337,15 +337,20 @@ export interface Contents {
 /** The setlists that are the space's own to bring: not deleted, not received by a share link */
 const bringable = (setlist: Setlist): boolean => !setlist.deletedAt && !setlist.received
 
-/** What there is to bring from a space, and how big it is (the charts' text, the setlists' JSON) */
+/**
+ * What there is to bring from a space, and how big it is (the charts' text, the setlists' JSON). A song is counted once, with
+ * the size of all its variants: each variant is a record of its own, with the song's id.
+ */
 export async function contentsOf(source: TransferSource): Promise<Contents> {
   const songs: Amount = { count: 0, bytes: 0 }
+  const counted = new Set<string>()
   for (const song of await source.getAllSongs()) {
     const chordpro = await source.getChordPro(song.chordproFileId)
     if (!chordpro) continue
-    songs.count++
+    counted.add(song.id)
     songs.bytes += new Blob([chordpro.content]).size
   }
+  songs.count = counted.size
   const setlists: Amount = { count: 0, bytes: 0 }
   for (const setlist of (await source.getAllSetlists()).filter(bringable)) {
     setlists.count++

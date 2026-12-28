@@ -446,6 +446,17 @@ describe('Copying and moving between spaces', () => {
       })
     })
 
+    it('counts a song once, with the size of all its variants', async () => {
+      const alpha = await addChart(source, ALPHA, ADD)
+      const variant = await addChart(source, ALPHA_EDITED, { ...ADD, variantLabel: 'Second' })
+      expect(variant.uuid).not.to.equal(alpha.uuid)
+      expect(variant.id).to.equal(alpha.id)
+      expect((await contentsOf(source)).songs).to.deep.equal({
+        count: 1,
+        bytes: new Blob([ALPHA]).size + new Blob([ALPHA_EDITED]).size,
+      })
+    })
+
     it('does not count a chart whose text is missing', async () => {
       const alpha = await addChart(source, ALPHA, ADD)
       const sparse = {
