@@ -23,7 +23,7 @@ import {
   variantsOf,
 } from '../js/song-versions.ts'
 import { getSpaceById } from '../js/space.ts'
-import { mayChangeSong, mayDeleteSong } from '../js/team-roles.ts'
+import { mayChangeSong, mayDeleteSong, mayEditCharts } from '../js/team-roles.ts'
 import { t } from '../js/text.ts'
 import { toast } from '../js/toast.ts'
 import { errorMessage } from '../js/utils/errors.ts'
@@ -258,7 +258,7 @@ export class SongVersions extends LitElement {
       this._church = churchChanged(space)
       this._mayDeleteSong = mayDeleteSong(role)
       this._mayChange = mayChangeSong(role)
-      this._mayEdit = this._mayChange && Boolean(space && !space.readOnly)
+      this._mayEdit = mayEditCharts(space)
       // (before the versions, which are drawn with it)
       this._own = await ownDetails(db, variants, this._mayChange)
       this._variants = variants.map(variant => ({

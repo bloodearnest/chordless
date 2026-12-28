@@ -21,6 +21,9 @@ import '../../components/app-header.ts'
 import type { AddToSetlistDialog } from '../../components/add-to-setlist-dialog.ts'
 import '../../components/add-to-setlist-dialog.ts'
 import '../../components/song-sync-progress.ts'
+import type { ChordEditor } from '../../components/chord-editor.ts'
+import '../../components/chord-editor.ts'
+import type { ChordPressEvent } from '../../components/chord-press.ts'
 import type { KeyChangeEvent, KeySelector } from '../../components/key-selector.ts'
 import '../../components/key-selector.ts'
 import '../../components/song-clash-banner.ts'
@@ -33,7 +36,6 @@ import '../../components/sheetless-songs.ts'
 import '../../components/song-card.ts'
 import '../../components/song-bar.ts'
 import '../../components/song-content.ts'
-import type { ChartEditedEvent } from '../../components/chart-editor.ts'
 import type { SongInfoDialog, SongRangeChangedEvent } from '../../components/song-info-dialog.ts'
 import type { SongVersionDialog } from '../../components/song-version-dialog.ts'
 import '../../components/song-version-dialog.ts'
@@ -49,6 +51,8 @@ import type { SongDisplayChangeEvent } from '../../components/song-settings-popo
 import type { StructureJumpEvent } from '../../components/structure-viewer.ts'
 import '../../components/status-message.ts'
 import { findSong, withSpace } from '../all-spaces.ts'
+import type { ChartEditedEvent } from '../chart-edited.ts'
+import type { ChordSession } from '../chord-session.ts'
 import type { ParsedChart, SectionState, SongWithContent } from '../data-types.ts'
 import { watchData } from '../data-watcher.ts'
 import { type ChordlessDB, openSpace } from '../db.ts'
@@ -63,6 +67,7 @@ import {
 } from '../library-spaces.ts'
 import { goTo } from '../navigation.ts'
 import { withSongsFromElsewhere, withSpaceName } from '../other-songs.ts'
+import { ChordProParser } from '../parser.ts'
 import {
   getDevicePitchUp,
   getNashvilleMinor,
@@ -118,6 +123,7 @@ export class LibraryView extends PageView {
     _parsed: { state: true },
     _states: { state: true },
     _score: { state: true },
+    _chords: { state: true },
     _asSheet: { state: true },
     _clash: { state: true },
   }
@@ -140,6 +146,8 @@ export class LibraryView extends PageView {
   declare _states: (SectionState | undefined)[]
   /** The open song's lead sheet and the key it is written in, null where it has none (or it is looked for) */
   declare _score: { melody: Score; key: string } | null
+  /** Changing the open song's chords, once edit mode has found them on its lead sheet */
+  declare _chords: ChordSession | null
   /** The open song is shown as its lead sheet and not its chart, if it has one: `?melody` in the URL */
   declare _asSheet: boolean
   /** The open song is changed in two places and waits for a choice: its uuid, for the banner over it (docs/SONG_CLASH.md) */
@@ -149,6 +157,7 @@ export class LibraryView extends PageView {
   #songView = createRef<HTMLElement>()
   #content = createRef<HTMLElement>()
   #infoDialog = createRef<SongInfoDialog>()
+  #chordEditor = createRef<ChordEditor>()
   #versionDialog = createRef<SongVersionDialog>()
   #addDialog = createRef<AddToSetlistDialog>()
   #keySelector = createRef<KeySelector>()
@@ -172,6 +181,7 @@ export class LibraryView extends PageView {
     this._parsed = null
     this._states = []
     this._score = null
+    this._chords = null
     this._asSheet = false
     this._clash = null
     // Songs, their charts and lead sheets, or the setlists using them were written (by the page, a sync, another
@@ -502,6 +512,7 @@ export class LibraryView extends PageView {
     const { parsed } = song
     this.#stored = parsed
     this._parsed = parsed
+    this._chords = null
     this._states = []
     this._score = null
     this._asSheet = Boolean(this.#route.melody)
@@ -520,6 +531,7 @@ export class LibraryView extends PageView {
     this.#content.value?.scrollTo({ top: 0, behavior: 'instant' })
     this.#scrollTo(this.#songView.value)
     await this.#findScore(song)
+    await this.#prepareChords()
   }
 
   #closeSong(): void {
@@ -528,6 +540,7 @@ export class LibraryView extends PageView {
     this._songOpen = false
     this._heading = t('menu-library')
     this.#setEditMode(false)
+    this._chords = null
     this.#song = null
     this._clash = null
   }
@@ -548,6 +561,26 @@ export class LibraryView extends PageView {
 
   #toggleEditMode(): void {
     this.#setEditMode(!this.#editMode)
+    void this.#prepareChords()
+  }
+
+  // ==================== Its chords ====================
+
+  /** In edit mode, find the open song's chords on its lead sheet, once, so that they can be pressed (docs/CHART_EDITOR.md) */
+  async #prepareChords(): Promise<void> {
+    const song = this.#song
+    if (!song || !this.#editMode || this._chords) return
+    const session = await this.#chordEditor.value?.start(song.uuid, await this.#dbFor(song))
+    if (!session || this.#song !== song || this._chords) return
+    this._chords = session
+    // (what was changed before, and not saved, is there again)
+    this.#chordsChanged()
+  }
+
+  /** The open song's chords were changed: it is drawn with them, in the key it is in here */
+  #chordsChanged(): void {
+    this.#showInKey(this._parsed?.metadata.key)
+    this.requestUpdate()
   }
 
   // ==================== Key ====================
@@ -576,6 +609,8 @@ export class LibraryView extends PageView {
     // Transpose a copy from the song's own key: transposeSong changes the chart
     // in place, and the stored one (shared with the parse cache) must stay as is
     const parsed = structuredClone(this.#stored as ParsedChart)
+    if (this._chords?.changes.length)
+      parsed.sections = new ChordProParser().parse(this._chords.shown.text).sections
     const originalKey = parsed.metadata.key
     if (originalKey && targetKey && targetKey !== originalKey) {
       transposeSong(parsed, originalKey, targetKey, getNashvilleMinor())
@@ -727,6 +762,10 @@ export class LibraryView extends PageView {
     const parsed = this._parsed
     const states = parsed ? this.#statesOf(parsed) : []
     const asSheet = this._asSheet && Boolean(this._score)
+    const score =
+      this._score && this._chords?.changes.length
+        ? { ...this._score, melody: this._chords.shown.score }
+        : this._score
     return html`
       <app-header
         id="library-app-header"
@@ -841,6 +880,8 @@ export class LibraryView extends PageView {
               class="library-song-content"
               ${ref(this.#content)}
               @song-section:action=${(event: SectionActionEvent) => this.#act(event)}
+              @chord:press=${(event: ChordPressEvent) =>
+                this.#chordEditor.value?.press(event, parsed?.metadata.key ?? '')}
               @structure-viewer:jump=${(event: StructureJumpEvent) =>
                 goToSection(event.currentTarget as HTMLElement, event.sectionIndex)}
             >
@@ -853,7 +894,8 @@ export class LibraryView extends PageView {
                         .states=${states}
                         .editMode=${this._editing}
                         .entries=${this.#entries(parsed)}
-                        .score=${this._score}
+                        .chords=${this._editing ? (this._chords?.shown ?? null) : null}
+                        .score=${score}
                         .sheetKey=${transposeKeyName(parsed.metadata.key || this._score?.key || '', getDevicePitchUp())}
                         .asSheet=${this._asSheet}
                       ></song-content>`
@@ -874,6 +916,12 @@ export class LibraryView extends PageView {
         @chart-editor:edited=${(event: ChartEditedEvent) => this.#chartEdited(event.uuid)}
         @song-info-dialog:range-changed=${(event: SongRangeChangedEvent) => this.#rangeChanged(event)}
       ></song-info-dialog>
+      <chord-editor
+        ${ref(this.#chordEditor)}
+        .session=${this._chords}
+        @chord-editor:changed=${() => this.#chordsChanged()}
+        @chart-editor:edited=${(event: ChartEditedEvent) => this.#chartEdited(event.uuid)}
+      ></chord-editor>
       <song-version-dialog ${ref(this.#versionDialog)}></song-version-dialog>
       <add-to-setlist-dialog ${ref(this.#addDialog)}></add-to-setlist-dialog>
     `

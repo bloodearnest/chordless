@@ -1,29 +1,15 @@
 import { css, html, LitElement, nothing } from 'lit'
 import { createRef, type Ref, ref } from 'lit/directives/ref.js'
+import { tellEdited } from '../js/chart-edited.ts'
 import type { SongRecord } from '../js/data-types.ts'
 import type { ChordlessDB } from '../js/db.ts'
-import type { EditProblem, SavedEdit } from '../js/edited-chart.ts'
+import type { EditProblem } from '../js/edited-chart.ts'
 import { t } from '../js/text.ts'
 import { toast } from '../js/toast.ts'
 import { errorMessage } from '../js/utils/errors.ts'
 import type { AppModal, ModalCloseEvent } from './app-modal.ts'
 import './app-modal.ts'
 import { buttonStyles, fieldStyles } from './shared-styles.ts'
-
-/** A chart was edited, or an edit undone: this is the variant to show now */
-export class ChartEditedEvent extends Event {
-  static readonly type = 'chart-editor:edited'
-  readonly uuid: string
-  /** The variant whose chart was edited; none where an edit was undone */
-  readonly from: string | null
-  /** Whoever hears it can do something more, such as have a setlist play it: what came of that is said with the saving, and undone with it */
-  also: Promise<{ said: string; undo?: () => Promise<void> } | null> | null = null
-  constructor(uuid: string, from: string | null = null) {
-    super(ChartEditedEvent.type, { bubbles: true, composed: true })
-    this.uuid = uuid
-    this.from = from
-  }
-}
 
 /** What each problem says: the messages are named here, so that the catalogue can be checked against the code */
 const PROBLEM_TEXT: Record<EditProblem, Parameters<typeof t>[0]> = {
@@ -270,64 +256,12 @@ export class ChartEditor extends LitElement {
       const modal = this._modal.value
       this._editing = null
       modal?.close()
-      const event = new ChartEditedEvent(saved.song.uuid, song.uuid)
-      this.dispatchEvent(event)
-      void this.#say(saved, label, event.also, this._byDefault ? db : null)
+      tellEdited(this, saved, { from: song.uuid, label, defaultIn: this._byDefault ? db : null })
     } catch (error) {
       console.error('[ChartEditor] Could not save the chart:', error)
       this._problem = t('chart-edit-failed', { reason: errorMessage(error) })
     } finally {
       this._saving = false
-    }
-  }
-
-  /** Say that it is saved, at once; and then what more came of it, with one Undo for both */
-  async #say(
-    saved: SavedEdit,
-    variant: string,
-    also: ChartEditedEvent['also'],
-    /** The library, where the edit was made the song's default: setlists go on playing what they name */
-    defaultIn: ChordlessDB | null
-  ): Promise<void> {
-    let undone = false
-    const said = t('toast-chart-saved', { variant })
-    const undo = (more?: () => Promise<void>) => ({
-      action: {
-        label: t('action-undo'),
-        run: () => {
-          undone = true
-          void this.#undo(saved, more)
-        },
-      },
-    })
-    toast(said, undo())
-    try {
-      const more = await also
-      // (undone while the setlist was being changed: that goes back too)
-      if (undone) {
-        await more?.undo?.()
-        return
-      }
-      const { playingAnother, setlistsOnAnother } = await import('../js/setlist-versions.ts')
-      const others = defaultIn && (await setlistsOnAnother(defaultIn, saved.song.id))
-      const count = others ? playingAnother(others, saved.song).length : 0
-      const words = [more?.said, count ? t('chart-edit-other-setlists', { count }) : null]
-      if (!undone && words.some(Boolean))
-        toast([said, ...words].filter(Boolean).join(' '), undo(more?.undo))
-    } catch (error) {
-      console.error('[ChartEditor] The setlist could not play the edited chart:', error)
-      toast(t('toast-setlist-version-failed'), { kind: 'error', details: errorMessage(error) })
-    }
-  }
-
-  async #undo(saved: SavedEdit, more?: () => Promise<void>): Promise<void> {
-    try {
-      // (the setlist first: it is not to play a variant that has gone)
-      await more?.()
-      this.dispatchEvent(new ChartEditedEvent(await saved.undo()))
-    } catch (error) {
-      console.error('[ChartEditor] Could not undo the edit:', error)
-      toast(t('toast-chart-undo-failed'), { kind: 'error', details: errorMessage(error) })
     }
   }
 
@@ -407,8 +341,5 @@ customElements.define('chart-editor', ChartEditor)
 declare global {
   interface HTMLElementTagNameMap {
     'chart-editor': ChartEditor
-  }
-  interface GlobalEventHandlersEventMap {
-    [ChartEditedEvent.type]: ChartEditedEvent
   }
 }

@@ -6,7 +6,6 @@ import {
 } from '../components/app-header.ts'
 import type { AppModal } from '../components/app-modal.ts'
 import { CapoChangeEvent, type CapoSelector } from '../components/capo-selector.ts'
-import { ChartEditedEvent } from '../components/chart-editor.ts'
 import { ChooseReplacementEvent, ReplaceDeletedSongEvent } from '../components/deleted-song-note.ts'
 import { KeyChangeEvent, type KeySelector } from '../components/key-selector.ts'
 import {
@@ -42,6 +41,7 @@ import { StructureJumpEvent } from '../components/structure-viewer.ts'
 import { findSetlistSpace, openDefaultSpace } from './all-spaces.ts'
 import { withAnnotations } from './annotations/store.ts'
 import { DoubleClickToggleEvent, SongChangeEvent } from './app-events.ts'
+import { ChartEditedEvent } from './chart-edited.ts'
 import { DataChangeEvent, touches } from './data-changes.ts'
 import type {
   Setlist,
@@ -73,6 +73,7 @@ import { AccessController } from './setlist/access-controller.ts'
 import { AddSongModal } from './setlist/add-song-modal.ts'
 import { AnnotationsController } from './setlist/annotations-controller.ts'
 import { onlyKeysChanged, placeOfViewed } from './setlist/changed-setlist.ts'
+import { ChordsController } from './setlist/chords-controller.ts'
 import { DetailsController } from './setlist/details-controller.ts'
 import { DrawingController } from './setlist/drawing-controller.ts'
 import { enterEditMode, isEditMode, leaveEditMode } from './setlist/edit-mode-ui.ts'
@@ -197,6 +198,8 @@ export class SetlistPage {
   /** The capo, tuning and instrument pitch the person plays it with */
   instrument: InstrumentController
   annotations: AnnotationsController
+  /** Changing the songs' chords on their lead sheets */
+  chords: ChordsController
   /** Which songs have their chart in the page: the ones near the one in view (docs/LAZY_SONGS.md) */
   drawing: DrawingController
   /** What the header shows */
@@ -273,6 +276,7 @@ export class SetlistPage {
     this.details = new DetailsController(this)
     this.variants = new VariantsController(this)
     this.annotations = new AnnotationsController(this)
+    this.chords = new ChordsController(this)
     this.drawing = new DrawingController(this)
     this.header = new SetlistHeader(this)
     this.sectionObserver = null
@@ -679,6 +683,7 @@ export class SetlistPage {
         // Set up section control buttons
         this.sections.listen()
         this.annotations.listen(this._abort.signal)
+        this.chords.listen(this._abort.signal)
 
         // Set up key selector
         this.header.showCurrentKey()
@@ -725,13 +730,15 @@ export class SetlistPage {
     content.annotatable = true
     content.annotations = this.annotations.chartAnnotations(index)
     Object.assign(content, this.instrument.chordsFor(song))
+    this.chords.give(content, song)
     this.#giveSheet(content, song, index)
     this.#showDeleted(song, index)
   }
 
   /** Its lead sheet, whether it is shown as it, and the order beside it, which is another then */
   #giveSheet(content: SongContent, song: RuntimeSong, index: number): void {
-    const score = this.#scores.get(song) ?? null
+    const kept = this.#scores.get(song)
+    const score = kept ? { ...kept, melody: this.chords.sheetOf(song, kept.melody) } : null
     const asSheet = this._melodyOn.has(index)
     content.score = score
     content.asSheet = asSheet
@@ -1090,6 +1097,7 @@ export class SetlistPage {
 
   dispatchSongChange(song: RuntimeSong | null) {
     this._reportSong()
+    this.chords.follow()
     // Dispatch custom event for media player to listen to
     const prefs = song ? getSongUserPrefs(song.songId, this._database().spaceId) : null
     const event = new SongChangeEvent(song, {
@@ -1374,6 +1382,7 @@ export class SetlistPage {
           })
           // Update all sections based on edit mode
           this.sections.applyAll()
+          void this.chords.prepare()
         } else {
           // (each edit saved itself as it was made: this stamps the setlist as modified)
           leaveEditMode(this.root, appHeader, async () => {
@@ -2079,6 +2088,8 @@ export class SetlistPage {
     this.overview.refreshSongs()
     this.updateNavigationMenu()
     if (this.currentSongIndex !== index) return
+    this.chords.follow()
+    void this.chords.prepare()
     // (its bars, for the click and the pads; and its lead sheet, if it is shown as that and has one)
     await this.applyMelodyMode(index)
     void this.header.show(song, true)

@@ -5,6 +5,7 @@ import type { ParsedChart, SectionState } from '../js/data-types.ts'
 import type { PitchId } from '../js/instrument-pitch.ts'
 import type { Score } from '../js/score.ts'
 import { type SongCues, songCues } from '../js/score-section.ts'
+import type { ShownChords } from '../js/sheet-chords.ts'
 import type { ViewerEntry } from '../js/structure-viewer.ts'
 import type { SungOrder } from '../js/sung-order.ts'
 import type { Tuning } from '../js/tuning.ts'
@@ -25,6 +26,7 @@ type ShownSheet = { melody: Score; key: string } | null
  * @element song-content
  * @fires SectionActionEvent - One of a section's controls was pressed
  * @fires StructureJumpEvent - A section was tapped in the order beside the song
+ * @fires ChordPressEvent - In edit mode, a chord that can be changed was pressed
  * @fires AnnotationRequestEvent - In edit mode, an annotation is asked for, or one is pressed to change it
  */
 export class SongContent extends LitElement {
@@ -36,6 +38,7 @@ export class SongContent extends LitElement {
     editMode: { attribute: false },
     annotations: { attribute: false },
     annotatable: { attribute: false },
+    chords: { attribute: false },
     capo: { attribute: false },
     tuning: { attribute: false },
     pitch: { attribute: false },
@@ -62,6 +65,8 @@ export class SongContent extends LitElement {
   /** Its annotations, and whether it takes new ones: a song of a setlist does, and one looked at in the library has nowhere to keep them */
   declare annotations: ChartAnnotations | null
   declare annotatable: boolean
+  /** Its chords that can be pressed to change them, in edit mode (docs/CHART_EDITOR.md): null where none can */
+  declare chords: ShownChords | null
   /** What its chords are written for: a capo, and the tuning and instrument pitch it has here (null: the device's) */
   declare capo: number
   declare tuning: Tuning | null
@@ -88,6 +93,7 @@ export class SongContent extends LitElement {
     this.editMode = false
     this.annotations = null
     this.annotatable = false
+    this.chords = null
     this.capo = 0
     this.tuning = null
     this.pitch = null
@@ -137,6 +143,7 @@ export class SongContent extends LitElement {
         .editMode=${this.editMode}
         .annotations=${this.annotations}
         .annotatable=${this.annotatable}
+        .chords=${this.chords}
         .capo=${this.capo}
         .tuning=${this.tuning}
         .pitch=${this.pitch}

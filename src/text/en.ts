@@ -367,6 +367,12 @@ help-song-edit-mode-the-whole-song-tempo-bpm-label = Tempo (BPM)
 help-song-edit-mode-the-whole-song-tempo-bpm-text = Slow the song down or speed it up, for the click track.
 help-song-edit-mode-the-whole-song-reset-label = Reset to Defaults
 help-song-edit-mode-the-whole-song-reset-text = Put the song back as it was: its key, tempo, capo and which sections are shown. It asks first.
+help-song-edit-mode-chords-heading = Edit mode: new chords
+help-song-edit-mode-chords-intro = Change the chords of a song that has a lead sheet, if you are a worship leader, or the song is in your own space. The chords you can change have a dashed outline.
+help-song-edit-mode-chords-tap-label = Tap a chord
+help-song-edit-mode-chords-tap-text = Type the new one, as you see the chords: in the key you are playing in, with your capo. Verses that share a line of music on the lead sheet share their chords, so they change together.
+help-song-edit-mode-chords-save-label = Save
+help-song-edit-mode-chords-save-text = Changed chords are shown on this device until you press Save. They are then a new variant of the song, with its chart, its bars and its sheet music, and the setlist you are in plays it. The one you started from stays as it was.
 help-song-edit-mode-annotations-heading = Edit mode: annotations
 help-song-edit-mode-annotations-intro = Write an annotation on the chart: how to play a part, where to drop out, how many times to repeat. It is set in handwriting, above the word it is on, or beside the name of a section. Annotations are shown when you are not editing too. An annotation belongs to this song in this setlist.
 help-song-edit-mode-annotations-press-and-hold-label = Press and hold
@@ -2286,6 +2292,30 @@ chart-edit-other-setlists = { $count ->
    *[other] { $count } setlists to come play
   } another variant: change them in the song’s details.
 chart-edit-setlist-waits = This setlist can play it once it is in the church’s library: choose it there with the variant button.
+# --- Changing chords on the lead sheet (docs/CHART_EDITOR.md, "Changing chords") ---
+
+chord-press = Change this chord
+# $chord: the chord as it is shown
+chord-heading = Change { $chord }
+# $word: the word it is on
+chord-heading-on = Change { $chord } on “{ $word }”
+# $sections: "Verse 1 and Verse 2"
+chord-sung-in = The lead sheet prints it once, so it changes everywhere it is sung: { $sections }.
+chord-label = The new chord
+chord-wrong = That is not a chord. Try something like Am7, Gsus4 or D/F#.
+chord-none = No chord
+chord-use = Change
+chords-bar = Changed chords
+# $count: how many
+chords-changed = { $count ->
+    [one] 1 chord changed
+   *[other] { $count } chords changed
+}
+chords-save = Save…
+chords-save-heading = Save the new chords
+chords-save-everywhere = The chart, the bar grid and the sheet music all have the new chords.
+chords-discard = Discard them
+toast-chords-discarded = The chords are as they were.
 toast-chart-open-failed = Could not open the chart.
 toast-chart-not-saved = Your changes to the chart are not saved yet. Press Edit chart again to go on with them.
 # { $variant } is the name of the variant.

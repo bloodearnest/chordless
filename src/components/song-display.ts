@@ -7,11 +7,18 @@ import {
   type ChartAnnotations,
   type LineAnnotation,
 } from '../js/annotations/shown.ts'
-import type { ChartSection, ParsedChart, SectionState, ShownAnnotation } from '../js/data-types.ts'
+import type {
+  ChartLine,
+  ChartSection,
+  ParsedChart,
+  SectionState,
+  ShownAnnotation,
+} from '../js/data-types.ts'
 import { displayPreferencesContext } from '../js/display-preferences.ts'
 import { type PitchId, pitchSemitones } from '../js/instrument-pitch.ts'
 import type { SongCues } from '../js/score-section.ts'
 import { SHOWN } from '../js/section-rules.ts'
+import type { ShownChords } from '../js/sheet-chords.ts'
 import type { SungOrder } from '../js/sung-order.ts'
 import { t } from '../js/text.ts'
 import { DEFAULT_NASHVILLE_MINOR, transposeKeyName } from '../js/transpose.ts'
@@ -67,6 +74,8 @@ export class SongDisplay extends LitElement {
     annotatable: { type: Boolean, attribute: false },
     /** The order its sections are drawn in, those not sung last; null: as the chart is written (docs/RECONCILE.md) */
     order: { attribute: false },
+    /** Its chords that can be pressed to change them, in edit mode (docs/CHART_EDITOR.md): null where none can */
+    chords: { attribute: false },
     /** On paper: the sections that are not sung come under a heading that says so, and look it (docs/PRINTING.md) */
     marksNotSung: { type: Boolean, attribute: false },
   }
@@ -82,7 +91,11 @@ export class SongDisplay extends LitElement {
   declare editMode: boolean
   declare annotatable: boolean
   declare order: SungOrder | null
+  declare chords: ShownChords | null
   declare marksNotSung: boolean
+
+  /** The sections' lines with the place of each chord on them, for the chords they were made with */
+  #placed: { chords: ShownChords; parsed: ParsedChart; lines: ChartLine[][] } | null = null
 
   _display: ContextConsumer<typeof displayPreferencesContext, SongDisplay>
 
@@ -147,6 +160,7 @@ export class SongDisplay extends LitElement {
     this.editMode = false
     this.annotatable = true
     this.order = null
+    this.chords = null
     this.marksNotSung = false
     // How chords are shown (Nashville numbers, unicode accidentals), passed
     // down to the sections; re-renders when a preference changes
@@ -219,6 +233,25 @@ export class SongDisplay extends LitElement {
     )
   }
 
+  /** A section's lines, each chord saying which of the lead sheet's it is where it can be pressed */
+  #linesOf(index: number): ChartLine[] {
+    const { chords } = this
+    const parsed = this.parsed as ParsedChart
+    if (!chords || !this.editMode) return (parsed.sections[index] as ChartSection).lines
+    if (this.#placed?.chords !== chords || this.#placed.parsed !== parsed) {
+      let n = 0
+      const lines = parsed.sections.map(section =>
+        section.lines.map(line => ({
+          segments: line.segments.map(segment =>
+            segment.chord ? { ...segment, place: chords.inText[n++] } : segment
+          ),
+        }))
+      )
+      this.#placed = { chords, parsed, lines }
+    }
+    return this.#placed.lines[index] as ChartLine[]
+  }
+
   _renderSection(section: ChartSection, index: number, last?: ChartSection) {
     /* v8 ignore next 2 -- the page provides these as soon as display-preferences loads */
     const { nashville, nashvilleMinor, unicodeAccidentals, noteNames, tuning, pitch } =
@@ -241,7 +274,8 @@ export class SongDisplay extends LitElement {
     const { hideMode, isCollapsed, isHidden } = this.sectionStates[index] ?? SHOWN
     return html`
       <song-section
-        .lines=${attachAnnotations(section.lines, annotations.lines)}
+        .lines=${attachAnnotations(this.#linesOf(index), annotations.lines)}
+        .chordInBar=${this.editMode ? (this.chords?.inBar ?? null) : null}
         .titleAnnotations=${annotations.title}
         .hideMode=${hideMode}
         .isCollapsed=${isCollapsed}

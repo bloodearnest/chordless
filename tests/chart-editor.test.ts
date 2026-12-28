@@ -3,9 +3,10 @@
  * typed is lost. What saving writes is in edited-chart.test.ts.
  */
 import { expect, fixture, html } from '@open-wc/testing'
-import { ChartEditedEvent, type ChartEditor } from '../src/components/chart-editor.ts'
+import type { ChartEditor } from '../src/components/chart-editor.ts'
 import '../src/components/chart-editor.ts'
 import { type SongVersions, SongVersionsChangedEvent } from '../src/components/song-versions.ts'
+import { ChartEditedEvent } from '../src/js/chart-edited.ts'
 import '../src/components/song-versions.ts'
 import type { SongRecord } from '../src/js/data-types.ts'
 import { type ChordlessDB, openSpace } from '../src/js/db.ts'

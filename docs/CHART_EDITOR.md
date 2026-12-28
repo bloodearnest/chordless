@@ -1,6 +1,6 @@
 # The chart editor: changing a chart, and where the change is kept
 
-Status: **the fallback is built** (editing the whole chart as text: slice 1 of the first table below, but for what it says is left); the rest is a design. Settled with the user on 2026-12-05, and **changed on 2026-12-23**: SONG_VERSIONS.md, "Editing makes a version", comes first where the two differ.
+Status: **built**: editing the whole chart as text, and changing the chords of a lead sheet (slices 1 and 2 of the first table below, but for what they say is left). The rest is a design. Settled with the user on 2026-12-05, and **changed on 2026-12-23**: SONG_VERSIONS.md, "Editing makes a version", comes first where the two differ.
 
 - **An edit always makes a version.** An import is never changed in place, so "Fix the song" below is an edited version that is then made the default.
 - Later edits change that version in place, for those who may.
@@ -72,15 +72,30 @@ or anyone in their own space.
 - What is typed and not saved is kept until the tab is closed (`sessionStorage`, on this device), and is there when the chart is opened again. Saved, it offers Undo, which puts back the setlist too.
 - Tried on every chart in the backup of 2026-12-22 (1,004 texts, those made from lead sheets among them): none was refused, and each had a structure.
 
-**Slice 2, what is built**: finding the chords and saving them (`src/js/sheet-chords.ts`; `sheetToEdit` and `saveChords` in `src/js/edited-chart.ts`). Nothing on the page uses it yet: pressing
-a chord and the picker are next.
+**Slice 2, as built.** In edit mode, on the setlist page and in the library, a song made from its lead sheet has a dashed outline on each chord, on the chart and in the bar grid. For whoever may
+edit its charts.
 
+- **A tap** opens the picker (`<chord-picker>`); a long press is still for an annotation. The chord is **typed**, as the person sees the chords (`src/js/typed-chord.ts`): in the setlist's key,
+  with their capo, or as a number. No chords are suggested (the owner, 2026-12-28). "No chord" takes it out.
+- **A chord printed once and sung more than once** changes in all of them, and the picker names them. **"Just this verse" is next** (below).
+- **The changes are in view at once in every form**, the sheet music too, and are not saved until Save, in a bar along the bottom that counts them and undoes them one at a time. They are
+  kept until the tab is closed (`sessionStorage`; `src/js/chord-session.ts`), and are there when edit mode is opened on the song again.
+- **Saving** asks for a name, and whether it is to be the default; it says and undoes what the text editor does (`src/js/chart-edited.ts`), and the setlist plays the variant.
+- The code: `<chord-editor>` is the picker, the bar and the saving, one for each page; `setlist/chords-controller.ts` and `library-view.ts` draw the song with what it has. Finding the chords
+  is `src/js/sheet-chords.ts`, saving them `saveChords` (`src/js/edited-chart.ts`).
 - The variant has the lead sheet, its source is `edited-lead-sheet`, and its sections, order, key and tempo are those of the one it was made from. Changing its chords again changes that variant;
   editing its *text* makes another, with no sheet.
 - **"No chord" on the last chord of a section with no words leaves "N.C."**, a bar of rest: with none it would be no section. A pickup bar left with no chord goes from the bar grid.
 - Tried on every lead sheet version in the backup of 2026-12-27 (145): every chord of the charts was found; with all of them changed, no word moved, the bar grid had the same bars, and the
   score was the same after being written and read. After chords were taken out (all, or every 2nd, 3rd or 5th), one song in two of the 580 tries (Refiner's Fire) could not be changed a second time: then its text can be.
 - 10 SongSelect charts still have a sheet of their own, from before there were two versions. They were not made from it, so they are for the text.
+
+### Next: every verse, or just this one (the owner, 2026-12-28)
+
+For a chord that is printed once and sung in several verses, the picker is to ask: **every verse** (chosen at first), or **just this verse**. The sheet has one place for that chord, so for one verse
+its section is written out in the score, once for each row of words, with its own bars; the rest of the sheet stays as printed, and all forms still agree. From then on those verses are apart, and
+a later change is of the one pressed. Where a section cannot be written out safely (1st and 2nd endings, words that begin in the bar before), only "every verse" is offered, and the picker says why.
+It is to be tried on all the songs with such chords (101 of 145 in the backup of 2026-12-27, 1,417 chords) before there is anything to press.
 
 **Left**: a hidden section is kept by its number, so adding or taking out a section of a variant that is edited again can hide another one, on each device that hid one.
 

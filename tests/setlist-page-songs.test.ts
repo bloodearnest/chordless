@@ -16,7 +16,6 @@ import { deleteDatabase, waitUntil } from './test-helpers.ts'
 import { expect } from '@open-wc/testing'
 import type { AppModal } from '../src/components/app-modal.ts'
 import { CapoChangeEvent } from '../src/components/capo-selector.ts'
-import { ChartEditedEvent } from '../src/components/chart-editor.ts'
 import { KeyChangeEvent } from '../src/components/key-selector.ts'
 import type { SongInfoDialog } from '../src/components/song-info-dialog.ts'
 import { SectionActionEvent, type SongSection } from '../src/components/song-section.ts'
@@ -27,6 +26,7 @@ import {
   type SongSettingsPopover,
 } from '../src/components/song-settings-popover.ts'
 import { DoubleClickToggleEvent, SongChangeEvent } from '../src/js/app-events.ts'
+import { ChartEditedEvent } from '../src/js/chart-edited.ts'
 import {
   CapoPreferenceEvent,
   SectionDefaultsEvent,
