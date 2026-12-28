@@ -33,7 +33,8 @@ doing is not one either (`legacyMetadataHash`).
   before, and is not recorded.
 - **`resolvePersonalSongClash`** (`library-song-sync.ts`), over the library's current version: `device` sends this device's
   version, based on the library's current one; `library` takes the library's, and with `keepDevice` (the default) first keeps this
-  device's chart as another version of the song, labelled "From this device", when it differs (`copyAsVariant`). It is refused
+  device's chart as another version of the song, labelled "From this device", when it differs (`copyAsVariant`), with the order it is
+  sung in, its key and tempo and its lead sheet as they are here. It is refused
   with `LibraryClashChanged` when `shownVersion` is not the library's, and leaves everything as it was. The page calls
   `resolveSongClash`, which is the same for a church's library.
 - **A clash no longer holds up the space's setlists.** The songs were synced first, and a clash ended the sync there with an

@@ -6,6 +6,8 @@
 import type { SongRecord } from './data-types.ts'
 import type { ChordlessDB } from './db.ts'
 import { refreshDetection } from './detection-gate.ts'
+import { saveTogether } from './library-draft.ts'
+import { scoreRecord } from './score-record.ts'
 import { createSong } from './song-utils.ts'
 import { sha256Hex } from './utils/bytes.ts'
 import { hashText } from './utils/hash.ts'
@@ -82,24 +84,32 @@ export async function keepEdits(db: ChordlessDB, uuid: string): Promise<void> {
 
 /**
  * A proper variant: a copy of what the row shows now, made on purpose and named, a variant of the row (copy on write, docs/SONG_VERSIONS.md).
- * The row keeps its edit, so it can still be reset.
+ * It is the song as this device has it: the order it is sung in, the key and tempo it was given and its lead sheet go with the text. The
+ * row keeps its edit, so it can still be reset.
  */
 export async function copyAsVariant(
   db: ChordlessDB,
   uuid: string,
   label: string
 ): Promise<SongRecord> {
-  const found = await chartOf(db, uuid)
-  if (!found) throw new Error(`Song not found: ${uuid}`)
-  return createSong(
-    found.chart.content,
-    {
-      variantOf: uuid,
-      variantLabel: label,
-      ccliNumber: found.song.ccliNumber,
-      title: found.song.title,
-      forceNew: true,
-    },
-    db
-  )
+  return saveTogether(db, async draft => {
+    const found = await chartOf(draft, uuid)
+    if (!found) throw new Error(`Song not found: ${uuid}`)
+    const { song, chart } = found
+    const added = await createSong(
+      chart.content,
+      {
+        variantOf: uuid,
+        variantLabel: label,
+        ccliNumber: song.ccliNumber,
+        title: song.title,
+        forceNew: true,
+      },
+      draft
+    )
+    const score = await draft.getScore(uuid)
+    if (score) await draft.saveScore(scoreRecord(added.uuid, score.xml, score.key))
+    const { key, tempo, form, licence } = song
+    return draft.saveSong({ ...added, key, tempo, form, licence })
+  })
 }
