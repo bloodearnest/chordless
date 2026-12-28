@@ -59,6 +59,7 @@ describe('a handle on one team of a church’s library', () => {
     )
 
     expect(await youth.getSetlist('a')).to.equal(undefined)
+    expect(await youth.getSetlist('a', { refreshMetadata: true })).to.equal(undefined)
     expect(must(await sunday.getSetlist('a')).id).to.equal('a')
     expect(
       await youth.updateSetlist('a', setlist => {

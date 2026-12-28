@@ -9,6 +9,7 @@ import { ownOf } from './credits.ts'
 import type { Setlist, SetlistEntry, SongRecord } from './data-types.ts'
 import type { ChordlessDB, SongUsage } from './db.ts'
 import { isLeadSheetVersion, pairOf } from './derived-rows.ts'
+import { saveTogether } from './library-draft.ts'
 import { libraryKey, libraryTempo } from './setlist-entry.ts'
 import { listVersions } from './song-choice.ts'
 import { isSongSelects } from './song-source.ts'
@@ -101,13 +102,24 @@ export async function renameVariant(
  * tempo, time) their charts give: each fills what the other lacks, and one that is there is not
  * changed. But where one is from SongSelect, which is the authority on them, its chart is never
  * changed, and the other is given its details, replacing any that differ.
+ * All of it is one write: broken off, it leaves two songs, as they were.
  */
-export async function linkSong(
-  db: ChordlessDB,
+export function linkSong(
+  library: ChordlessDB,
   fromSongId: string,
   intoSongId: string,
   label = '',
   { fillGaps = true }: { fillGaps?: boolean } = {}
+): Promise<void> {
+  return saveTogether(library, db => foldInto(db, fromSongId, intoSongId, label, fillGaps))
+}
+
+async function foldInto(
+  db: ChordlessDB,
+  fromSongId: string,
+  intoSongId: string,
+  label: string,
+  fillGaps: boolean
 ): Promise<void> {
   if (fromSongId === intoSongId) throw new Error('A song cannot be folded into itself')
   const into = await variantsOf(db, intoSongId)

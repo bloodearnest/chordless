@@ -1,5 +1,5 @@
 /**
- * An import is saved whole or not at all (docs/IMPORT_WIZARD.md, "Saved whole"): nothing is written before it is saved, and wherever saving
+ * An import, or a song folded into another, is saved whole or not at all (docs/IMPORT_WIZARD.md, "Saved whole"): nothing is written before it is saved, and wherever saving
  * is broken off, the library on this device is as it was, record for record. Over real databases, with the writes themselves made to fail.
  */
 import { expect, fixture, html } from '@open-wc/testing'
@@ -18,6 +18,7 @@ import {
 } from '../src/js/save-waiting.ts'
 import type { WaitingImport } from '../src/js/song-imports.ts'
 import { createSong } from '../src/js/song-utils.ts'
+import { linkSong } from '../src/js/song-versions.ts'
 import { createSpace, deleteSpace, getSpaceById } from '../src/js/space.ts'
 import { must } from './must.ts'
 import { clearToasts, shownToast, suppressConsoleLogs, waitUntil } from './test-helpers.ts'
@@ -219,6 +220,55 @@ describe('an import is saved whole', function () {
     )
     await save()
     expect(must(await db.getSetlist(setlistId)).songs.map(({ key }) => key)).to.deep.equal(['D'])
+  })
+
+  /** A song under two ids, each with details the other lacks, the one to be folded in having a variant and a setlist that plays it */
+  async function twoOfASong() {
+    const db = await library()
+    const verse = '\n\n{comment: Verse 1}\n[G]Amazing grace'
+    const mine = await createSong(`{title: Grace}\n{key: G}\n{artist: Ann}${verse}`, {}, db)
+    const uuid = crypto.randomUUID()
+    await db.saveSong({ ...mine, uuid, isDefault: false, variantLabel: 'Slow' })
+    const official = await createSong(
+      `{title: Amazing Grace}\n{key: G}\n{ccli: 22025}\n{tempo: 80}${verse}`,
+      {},
+      db
+    )
+    const setlist = createSetlist({ date: '2027-01-03' } as never)
+    await db.addSetlist(setlist)
+    await addToSetlist(db, setlist.id, [{ song: mine, key: 'G' }])
+    return { db, mine, official, setlist, merge: () => linkSong(db, mine.id, official.id) }
+  }
+
+  it('folds a song into another in one write, and with nothing left of it wherever that is broken off', async () => {
+    const whole = await twoOfASong()
+    const { seen } = await whileWritesAreWatched(0, whole.merge)
+    expect(seen.transactions).to.equal(1)
+    expect(await whole.db.getSongVariants(whole.mine.id)).to.have.length(0)
+    const versions = await whole.db.getSongVariants(whole.official.id)
+    expect(versions).to.have.length(3)
+    expect(versions.filter(song => song.isDefault).map(song => song.uuid)).to.deep.equal([
+      whole.official.uuid,
+    ])
+    expect(must(await whole.db.getSong(whole.mine.uuid)).tempo).to.equal(80)
+    expect(must(await whole.db.getSong(whole.official.uuid)).author).to.equal('Ann')
+    const played = must(await whole.db.getSetlist(whole.setlist.id)).songs
+    expect(played.map(({ songId, songUuid }) => [songId, songUuid])).to.deep.equal([
+      [whole.official.id, whole.mine.uuid],
+    ])
+
+    const broken = await twoOfASong()
+    const was = await everything(broken.db)
+    for (let at = 1; at <= seen.writes; at++) {
+      let said = ''
+      await whileWritesAreWatched(at, broken.merge).catch(error => {
+        said = error.message
+      })
+      expect(said, `write ${at}`).to.equal('broken off')
+      expect(await everything(broken.db), `after write ${at}`).to.equal(was)
+    }
+    await broken.merge()
+    expect(await broken.db.getSongVariants(broken.official.id)).to.have.length(3)
   })
 
   /** The steps of a song in the default library, with what happens to it */
