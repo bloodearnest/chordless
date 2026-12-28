@@ -68,7 +68,10 @@ export function indexChart(chordpro: string): ChartIndex {
       if (/alt(ernate|\.)?\s*lyrics/i.test(text)) continue
       const words = text
         .replace(DIRECTION, ' ')
-        .replace(/\s-\s/g, '')
+        // (a word that is sung on: "fin   -   ished")
+        .split(/\s-+\s/)
+        .map(part => part.trim())
+        .join('')
         .split(/\s+/)
         // (a chord whose bracket is not closed is part of the word after it: no spelling to take)
         .filter(w => lettersOf(w) && !w.includes('['))
@@ -117,7 +120,10 @@ function wordsOf(section: DerivedSection): { words: Word[]; ends: boolean[] } {
 const follows = (chart: ChartIndex, a: string, b: string) =>
   chart.insideLines.has(`${a} ${b}`) || chart.lineEnds.has(`${a} ${b}`)
 
-/** A word the sheet prints in two pieces ("king dom") is one, when the ChordPro has it so and never has the two side by side */
+/**
+ * A word the sheet prints in two pieces ("king dom") is one, when the ChordPro has it so and never has the two side by side. A line can have been
+ * ended between them, as the first is held long ("fin", "ished"): it ends after the word
+ */
 function joinSplitWords(words: Word[], ends: boolean[], chart: ChartIndex) {
   const out: Word[] = []
   const outEnds: boolean[] = []
@@ -126,7 +132,6 @@ function joinSplitWords(words: Word[], ends: boolean[], chart: ChartIndex) {
     const next = words[i + 1]
     if (
       next &&
-      !ends[i] &&
       !follows(chart, unelide(word.raw), unelide(next.raw)) &&
       chart.vocabulary.has(unelide(word.raw + next.raw))
     ) {
