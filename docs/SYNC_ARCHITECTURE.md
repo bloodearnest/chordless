@@ -83,7 +83,7 @@ instance by asking for everything before it drops one).
 
 ## The songs of a library
 
-A library's songs sync apart from the setlists (`library-song-sync.ts`): a chart and its lead sheet are one bundle with a hash, and a
+A library's songs sync apart from the setlists (`library-song-sync.ts`; what is done with a song that is in both places is decided by `decideSong`, `song-sync-decision.ts`, from hashes alone): a chart and its lead sheet are one bundle with a hash, and a
 song's details (its key, title, variant) have a hash of their own; the device remembers the hashes the library had when it last
 agreed with it, and compares three ways. A change on one side alone is taken or sent; a change to the chart on both is a
 conflict, the device's own kept, and told (`LibrarySongSyncConflict`; the clash is recorded on the song, and the person is asked which to use:
