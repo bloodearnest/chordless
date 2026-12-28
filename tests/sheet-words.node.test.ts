@@ -11,10 +11,11 @@ import {
   fitTo,
   markChart,
   type WordChange,
+  withWordsOf,
   wordId,
   wordsOfLine,
 } from '../src/js/sheet-words.ts'
-import { markOf } from '../src/js/syllable-marks.ts'
+import { markOf, syllableAt } from '../src/js/syllable-marks.ts'
 import { must } from './must.ts'
 import { measure, melodyOf } from './score-build.ts'
 
@@ -129,9 +130,29 @@ describe('the words of a chart, on its sheet', () => {
     assert.equal(markChart('[G]Red', made, none), null)
     assert.equal(markChart('Red [G]sky', made, none), null)
     assert.equal(markChart('[G]Red sun', made, none), null)
+    assert.equal(markChart('[G]red – sky', made, none), `[G]${markOf(0)}red – ${markOf(1)}sky`)
     // (one with no mark is on no note)
     assert.equal(markChart('[G]Red sky', `[G]Red ${markOf(1)}sky`, none), `[G]Red ${markOf(1)}sky`)
     assert.deepEqual(wordsOfLine('Red', []), [{ parts: [], at: [] }])
+  })
+})
+
+describe('another sheet’s words', () => {
+  const bar = (...notes: string[]) => melodyOf(null, [measure(1, notes, {})])
+  it('are put on the same notes, and only on those', () => {
+    const own = bar('G4:2:Red', 'r:1', 'A4:1:sky')
+    const words = must(withWordsOf(own, bar('C4:2:Blue', 'r:1', 'C4:1:sea')))
+    assert.deepEqual(syllablesOf(words), [['Blue'], ['sea']])
+    assert.equal(withWordsOf(own, bar('G4:2:Red', 'A4:2:sky')), null)
+    const { voices } = must(own.measures[0])
+    const parted = { ...must(own.measures[0]), voices: must(voices[0]).map(each => [each]) }
+    assert.equal(withWordsOf(own, { ...own, measures: [parted] }), null)
+  })
+
+  it('can be in a row that this one has none in', () => {
+    const own = bar('G4:4:Red')
+    assert.equal(syllableAt(own, { bar: 0, voice: 0, event: 0, row: 0 }), 'Red')
+    assert.equal(syllableAt(own, { bar: 0, voice: 0, event: 0, row: 3 }), '')
   })
 })
 

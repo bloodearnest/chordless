@@ -121,10 +121,12 @@ export class ChordSession {
     const { changes } = this
     const { text, score, chords, bars, words } = this.#traced.change(changes)
     const changed = new Set(changes.chords.map(chordId))
-    const marked = words && new ChordProParser().parse(words.text).sections
+    // (none where the words were not found)
+    const { text: withMarks, places } = words ?? { text: '', places: [] }
+    const marked = new ChordProParser().parse(withMarks).sections
     const wordsIn = (section: ChartSection | undefined): Pick<LineWord, 'parts' | 'at'>[][] =>
       (section?.lines ?? []).map(({ segments }) =>
-        wordsOfLine(segments.map(({ lyrics }) => lyrics).join(''), words?.places ?? [])
+        wordsOfLine(segments.map(({ lyrics }) => lyrics).join(''), places)
       )
     const placeOf = (at: ChordAt): ChordPlace => ({ at, changed: changed.has(chordId(at)) })
     return {
@@ -139,9 +141,9 @@ export class ChordSession {
         return at && placeOf(at)
       },
       wordsOf: (section, line) =>
-        (wordsIn(marked?.[section])[line] ?? []).map(word => ({
+        (wordsIn(marked[section])[line] ?? []).map(word => ({
           ...word,
-          sungIn: (marked ?? [])
+          sungIn: marked
             .filter(each =>
               wordsIn(each).some(own =>
                 own.some(({ at }) => at.length && word.at.length && wordId(at) === wordId(word.at))

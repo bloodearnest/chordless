@@ -2,7 +2,7 @@
  * Changing the words of a song on its lead sheet (docs/CHART_EDITOR.md, "Changing words"): which notes each word of the chart is on, and a word
  * that was typed in the place of another. A word goes onto the notes the old one had.
  */
-import type { Score } from './score.ts'
+import type { Score, ScoreNote } from './score.ts'
 import {
   MARKED,
   markNumber,
@@ -191,7 +191,9 @@ export const wordsOfLine = (text: string, places: SyllableAt[]): Pick<LineWord, 
 /** Another score's words, on the notes of this one: null where it has others */
 export function withWordsOf(score: Score, other: Score): Score | null {
   const shape = ({ measures }: Score) =>
-    measures.map(({ voices }) => voices.map(events => events.map(({ kind }) => kind))).join('|')
+    JSON.stringify(
+      measures.map(({ voices }) => voices.map(events => events.map(({ kind }) => kind)))
+    )
   if (shape(score) !== shape(other)) return null
   return {
     ...score,
@@ -199,10 +201,8 @@ export function withWordsOf(score: Score, other: Score): Score | null {
       ...measure,
       voices: measure.voices.map((events, voice) =>
         events.map((each, event) => {
-          const from = other.measures[bar]?.voices[voice]?.[event]
-          return each.kind === 'note' && from?.kind === 'note'
-            ? { ...each, syllables: from.syllables }
-            : each
+          const from = other.measures[bar]?.voices[voice]?.[event] as ScoreNote
+          return each.kind === 'note' ? { ...each, syllables: from.syllables } : each
         })
       ),
     })),

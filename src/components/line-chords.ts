@@ -258,8 +258,8 @@ export class LineChordsEditor extends LitElement {
     void this.edit()
   }
 
-  #typedFor(id: string | undefined): string | undefined {
-    return id === undefined ? undefined : this._typed.get(id)?.trim()
+  #typedFor(id: string): string | undefined {
+    return this._typed.get(id)?.trim()
   }
 
   #chordOf({ chord, at }: LinePiece) {

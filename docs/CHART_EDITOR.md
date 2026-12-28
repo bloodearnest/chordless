@@ -56,7 +56,7 @@ In the line's editor ("Press and hold", below), under the chords: a tap on a wor
 - **How a word is found**: each syllable of the score is marked with a character that nothing that compares words sees (a private use one: `src/js/syllable-marks.ts`), and the chart is made again. Its
   words are matched with those of the text one by one, in order, so it does not matter where the lines end now.
 - **An edited variant is laid out by the sheet of the one it was made from** (`sheetToEdit`): where lines end, and which section words are in, goes by the words and the chords, so its own would be laid out another way.
-- **Tried on every lead sheet in the backup of 2026-12-27** (145, 25,285 words): every word was found. Of 1,160 words changed, all were found again on the same notes, and so were they with a third of
+- **Tried on every lead sheet in the backup of 2026-12-27** (145, 25,285 words): every word was found. Of 1,138 words changed (in 22 more tries the person would have been asked for the hyphens), all were found again on the same notes, and so were they with a third of
   the chords taken out too. A mistake that is only in the text ("vleil", in To The One, which the sheet has right) can be put right.
 
 ### Slices, in place of 1 and 2 below

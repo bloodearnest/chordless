@@ -147,6 +147,16 @@ describe('changing chords', () => {
       expect(session.shown.wordsOf(9, 9)).to.deep.equal([])
     })
 
+    it('are not to be changed where they are not those of the sheet, and its chords still are', async () => {
+      const text = RED_SKY.replace('night', 'light').replace('Red Sky', 'Red Light')
+      const other = await createSong(text, { importSource: 'songselect-lead-sheet' }, db)
+      await db.saveScore({ ...must(await db.getScore(song.uuid)), uuid: other.uuid })
+      const session = await start(other.uuid)
+      expect(session.shown.wordsOf(2, 0)).to.deep.equal([])
+      session.set(D, 'Em')
+      expect(session.shown.text).to.contain('[Em]light')
+    })
+
     it('that are changed are in the chart and the sheet, counted, taken back, and there when it is come back to', async () => {
       const session = await start()
       const sky = () => must(session.shown.wordsOf(0, 0)[1])

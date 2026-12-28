@@ -304,7 +304,9 @@ export class AnnotationEditor extends LitElement {
         ? t('annotation-hint-shared')
         : ''
     const { chords, sungIn = () => [], chordsOnly = false } = request
-    const fold = chords && hasWords(chords) ? 'line-words' : 'line-chords'
+    const isWorded = chords && hasWords(chords)
+    const fold = isWorded ? 'line-words' : 'line-chords'
+    const heading = isWorded ? 'line-words-heading' : 'line-chords-heading'
     const line = chords
       ? html`<line-chords
           .line=${chords}
@@ -327,7 +329,7 @@ export class AnnotationEditor extends LitElement {
         @click=${this.#popup.onClick}
         @close=${this.#closed}
       >
-        <h2>${t(chordsOnly ? `${fold}-heading` : request.isNew ? 'annotation-heading-new' : 'annotation-heading', { about: request.about })}</h2>
+        <h2>${t(chordsOnly ? heading : request.isNew ? 'annotation-heading-new' : 'annotation-heading', { about: request.about })}</h2>
         ${
           chordsOnly
             ? line
