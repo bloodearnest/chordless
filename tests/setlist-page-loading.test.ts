@@ -3,7 +3,6 @@
  * whatever is saved meanwhile (docs/STATE.md).
  */
 import { expect } from '@open-wc/testing'
-import type { ChordEditor } from '../src/components/chord-editor.ts'
 import { DataChangeEvent } from '../src/js/data-changes.ts'
 import type { Setlist } from '../src/js/data-types.ts'
 import { SetlistStateTakenEvent } from '../src/js/setlist/local-state.ts'
@@ -95,18 +94,17 @@ describe('the setlist page: drawing its setlist', () => {
     expect(rig.page.currentSongIndex).to.equal(1)
   })
 
-  it('hears each press of a chord once, however often it was drawn', async () => {
+  it('hears once of chords that were saved, however often it was drawn', async () => {
     const { id } = await rig.open(2)
     for (const _ of [1, 2]) {
       await rig.page.renderSetlist(id)
       await rig.flush()
     }
-    const editor = must(rig.$<ChordEditor>('chord-editor'))
-    let presses = 0
-    editor.press = async () => {
-      presses++
+    let heard = 0
+    rig.page.chartEdited = () => {
+      heard++
     }
-    rig.root.dispatchEvent(new Event('chord:press'))
-    expect(presses).to.equal(1)
+    must(rig.$('chord-editor')).dispatchEvent(new Event('chart-editor:edited'))
+    expect(heard).to.equal(1)
   })
 })
