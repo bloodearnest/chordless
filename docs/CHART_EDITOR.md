@@ -15,8 +15,8 @@ rare; and **another language** for a section, which is a thing of its own (SONG_
 Until now an edit of a lead sheet version was to make a *chart* version, with no notation and no bar grid. Most of the church's songs play their
 lead sheet version, so one wrong word put right for everyone would have taken the sheet music from everyone. Instead:
 
-- **An edit of a lead sheet version makes a lead sheet version.** What is changed is the score. The chart's text is made from it again, as it was the first
-  time, so the words, chords, bar grid and sheet music cannot disagree, and "a version has one source" (SONG_VERSIONS.md) stays true.
+- **An edit of a lead sheet version makes a lead sheet version.** What is changed is the score, and the same chords in the chart's text with it, so the words,
+  chords, bar grid and sheet music cannot disagree, and "a version has one source" (SONG_VERSIONS.md) stays true.
 - **The fallback, for any song: edit the text, and save it as a variant with no lead sheet** (the owner). It does what the sheet cannot: a chord for one verse
   alone, a word of another length, a section added or taken out. Before saving, the page says that the variant has no sheet music, and no bar grid.
 
@@ -32,6 +32,8 @@ In edit mode, on the chart or the bar grid:
 
 - **Nothing is matched by guessing.** The text is made from the score, so which chord of the score each chord of the text is can be worked out by making it again
   with every chord marked. Nothing new is stored for it.
+- **The text is not made again from the changed score** (2026-12-28, when it was built): which line some words are on, and even which section, goes by the chords on them, so
+  taking chords out moved or lost words in 3 of 145 songs. Only the chords are changed in the text there is.
 - **A chord printed once and sung more than once** (verses 1 and 2 over the same bars) changes for all of them, and the picker says so: "Also in Verse 1". For one
   verse alone, the person edits the text.
 - **The key.** The picker shows chords as the person sees them (the setlist's key, their capo and pitch) and writes them in the sheet's own.
@@ -69,6 +71,16 @@ or anyone in their own space.
 - **Made the default**, it says how many setlists to come play another variant. They are moved from the song's details (`<setlists-on-another>`).
 - What is typed and not saved is kept until the tab is closed (`sessionStorage`, on this device), and is there when the chart is opened again. Saved, it offers Undo, which puts back the setlist too.
 - Tried on every chart in the backup of 2026-12-22 (1,004 texts, those made from lead sheets among them): none was refused, and each had a structure.
+
+**Slice 2, what is built**: finding the chords and saving them (`src/js/sheet-chords.ts`; `sheetToEdit` and `saveChords` in `src/js/edited-chart.ts`). Nothing on the page uses it yet: pressing
+a chord and the picker are next.
+
+- The variant has the lead sheet, its source is `edited-lead-sheet`, and its sections, order, key and tempo are those of the one it was made from. Changing its chords again changes that variant;
+  editing its *text* makes another, with no sheet.
+- **"No chord" on the last chord of a section with no words leaves "N.C."**, a bar of rest: with none it would be no section. A pickup bar left with no chord goes from the bar grid.
+- Tried on every lead sheet version in the backup of 2026-12-27 (145): every chord of the charts was found; with all of them changed, no word moved, the bar grid had the same bars, and the
+  score was the same after being written and read. After chords were taken out (all, or every 2nd, 3rd or 5th), one song in two of the 580 tries (Refiner's Fire) could not be changed a second time: then its text can be.
+- 10 SongSelect charts still have a sheet of their own, from before there were two versions. They were not made from it, so they are for the text.
 
 **Left**: a hidden section is kept by its number, so adding or taking out a section of a variant that is edited again can hide another one, on each device that hid one.
 

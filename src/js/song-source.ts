@@ -16,6 +16,9 @@ export const LEAD_SHEET_SOURCE = 'songselect-lead-sheet'
 /** The source of a variant a person made by editing a chart (docs/CHART_EDITOR.md) */
 export const EDITED = 'edited'
 
+/** The source of a variant a person made by editing a lead sheet's version on its sheet, which it still has (docs/CHART_EDITOR.md) */
+export const EDITED_SHEET = 'edited-lead-sheet'
+
 /** What a download from a library writes where the library does not say where the song came from */
 export const FROM_LIBRARY = 'central-library'
 
@@ -45,6 +48,12 @@ function createdOf(song: Provenance): { at?: string | null; by: string | null } 
   return { at: song.importDate, by: song.importUser ?? null }
 }
 
+/** Whether a chart was made from a lead sheet that it has: SongSelect's own, or one a person changed */
+export function isFromSheet(song: { importSource?: string | null }): boolean {
+  const source = songSource(song.importSource)
+  return source === LEAD_SHEET_SOURCE || source === EDITED_SHEET
+}
+
 /** Whether a chart is SongSelect's own: its ChordPro, or what its lead sheet makes */
 export function isSongSelects(song: { importSource?: string | null }): boolean {
   const source = songSource(song.importSource)
@@ -67,7 +76,7 @@ export function describeOrigin(song: Provenance, { tagged = false } = {}): strin
         : date
           ? t('origin-added-on', { date })
           : t('origin-unknown'),
-    source && !['file', 'paste', 'manual', EDITED].includes(source) ? source : '',
+    source && !['file', 'paste', 'manual', EDITED, EDITED_SHEET].includes(source) ? source : '',
   ]
     .filter(Boolean)
     .join(', ')
