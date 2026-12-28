@@ -170,7 +170,8 @@ In a song's details (`src/components/song-versions.ts`, `src/js/song-versions.ts
   or title (`replacementFor`). It suggests one with the CCLI number of the one deleted, or else the default, and "Choose another variant" opens the list of them (`<song-version-dialog>`). It is changed as by the version button, with the same Undo.
 - **Merge another song into this one** (`linkSong`): all of it is one write (`saveTogether`; IMPORT_WIZARD.md, "Saved whole"), so one that is broken off leaves the two songs as they were. every version of the other takes this song's id and title, and its CCLI number if it has none. Their details (artist, copyright, tempo, time) are shared unless that is unticked: each fills in what the other lacks. A chart from
   SongSelect is the authority on them and is never changed by this.
-- **The library repair** (`/dev/library-repair.html`, not in the app) merges charts with one fingerprint, moving the setlists' entries to the one kept, and links a song with no CCLI number to the one CCLI song of exactly its title.
+- **Making another version the default** (`makeDefault`) is one write too, so that a song is never left without one.
+- **The library repair** (`/dev/library-repair.html`, not in the app) merges charts with one fingerprint, moving the setlists' entries to the one kept, and links a song with no CCLI number to the one CCLI song of exactly its title. It is one write.
 
 ## Editing makes a version
 

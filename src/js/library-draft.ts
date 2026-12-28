@@ -118,6 +118,17 @@ class LibraryDraft extends ChordlessDB {
     return this.saveSong(song)
   }
 
+  override async deleteSong(uuid: string) {
+    const song = await this.getSong(uuid)
+    if (!song) return
+    await this.#songs.write(uuid, null, () => super.getSong(uuid))
+    // (the chart goes too, unless another song uses it)
+    const others = await this.getAllSongs({ includeDeleted: true })
+    if (!others.some(other => other.chordproFileId === song.chordproFileId))
+      await this.#writeChart(song.chordproFileId, null)
+    if (await this.getScore(uuid)) await this.deleteScore(uuid)
+  }
+
   override async saveLibraryBundle(
     song: SongRecord,
     chart: ChordProRecord,
@@ -191,11 +202,13 @@ class LibraryDraft extends ChordlessDB {
 /**
  * Do `work` on a draft of a library, and then write what it did as one: the library has all of it, or, if anything fails or the app is
  * closed, none. It is done again from the start if a record it read and changed was changed meanwhile, so it must have no other effects.
+ * On a draft it is part of what that is for, and is written with the rest of it.
  */
 export async function saveTogether<T>(
   library: ChordlessDB,
   work: (draft: ChordlessDB) => Promise<T>
 ): Promise<T> {
+  if (library instanceof LibraryDraft) return work(library)
   for (let left = TRIES; left > 0; left--) {
     const draft = new LibraryDraft(library)
     const result = await work(draft)

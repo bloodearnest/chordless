@@ -1,5 +1,5 @@
 /**
- * An import, or a song folded into another, is saved whole or not at all (docs/IMPORT_WIZARD.md, "Saved whole"): nothing is written before it is saved, and wherever saving
+ * An import, or a change to several of the library's records, is saved whole or not at all (docs/IMPORT_WIZARD.md, "Saved whole"): nothing is written before it is saved, and wherever saving
  * is broken off, the library on this device is as it was, record for record. Over real databases, with the writes themselves made to fail.
  */
 import { expect, fixture, html } from '@open-wc/testing'
@@ -8,6 +8,7 @@ import '../src/components/import-steps.ts'
 import { type ChordlessDB, createSetlist, openSpace } from '../src/js/db.ts'
 import { getDefaultSpaceId, setDefaultSpaceId } from '../src/js/default-space.ts'
 import { saveTogether } from '../src/js/library-draft.ts'
+import { applyRepair, planRepair } from '../src/js/library-repair.ts'
 import { setRouter } from '../src/js/navigation.ts'
 import { previewImport } from '../src/js/preview-import.ts'
 import {
@@ -18,7 +19,7 @@ import {
 } from '../src/js/save-waiting.ts'
 import type { WaitingImport } from '../src/js/song-imports.ts'
 import { createSong } from '../src/js/song-utils.ts'
-import { linkSong } from '../src/js/song-versions.ts'
+import { linkSong, makeDefault } from '../src/js/song-versions.ts'
 import { createSpace, deleteSpace, getSpaceById } from '../src/js/space.ts'
 import { must } from './must.ts'
 import { clearToasts, shownToast, suppressConsoleLogs, waitUntil } from './test-helpers.ts'
@@ -200,15 +201,7 @@ describe('an import is saved whole', function () {
       }
 
       const broken = await started(each)
-      const was = await everything(broken.db)
-      for (let at = 1; at <= seen.writes; at++) {
-        let said = ''
-        await whileWritesAreWatched(at, broken.save).catch(error => {
-          said = error.message
-        })
-        expect(said, `write ${at}`).to.equal('broken off')
-        expect(await everything(broken.db), `after write ${at}`).to.equal(was)
-      }
+      await expectNothingLeft(broken.db, broken.save, seen.writes)
       // (and it can then be saved, as if nothing had happened)
       await broken.save()
       expect(await broken.db.getAllSongs()).to.have.length(each.leaves.length)
@@ -221,6 +214,27 @@ describe('an import is saved whole', function () {
     await save()
     expect(must(await db.getSetlist(setlistId)).songs.map(({ key }) => key)).to.deep.equal(['D'])
   })
+
+  /** What `change` writes, to a library like the one it is then broken off in */
+  const writesOf = async <T>(there: T, change: (there: T) => Promise<unknown>) =>
+    (await whileWritesAreWatched(0, () => change(there))).seen
+
+  /** Break off each of the writes of `change` in turn: the library is as it was after every one */
+  async function expectNothingLeft(
+    db: ChordlessDB,
+    change: () => Promise<unknown>,
+    writes: number
+  ) {
+    const was = await everything(db)
+    for (let at = 1; at <= writes; at++) {
+      let said = ''
+      await whileWritesAreWatched(at, change).catch(error => {
+        said = error.message
+      })
+      expect(said, `write ${at}`).to.equal('broken off')
+      expect(await everything(db), `after write ${at}`).to.equal(was)
+    }
+  }
 
   /** A song under two ids, each with details the other lacks, the one to be folded in having a variant and a setlist that plays it */
   async function twoOfASong() {
@@ -258,17 +272,73 @@ describe('an import is saved whole', function () {
     ])
 
     const broken = await twoOfASong()
-    const was = await everything(broken.db)
-    for (let at = 1; at <= seen.writes; at++) {
-      let said = ''
-      await whileWritesAreWatched(at, broken.merge).catch(error => {
-        said = error.message
-      })
-      expect(said, `write ${at}`).to.equal('broken off')
-      expect(await everything(broken.db), `after write ${at}`).to.equal(was)
-    }
+    await expectNothingLeft(broken.db, broken.merge, seen.writes)
     await broken.merge()
     expect(await broken.db.getSongVariants(broken.official.id)).to.have.length(3)
+  })
+
+  it('makes another version the default in one write, so that a song is never without one', async () => {
+    const { db, mine } = await twoOfASong()
+    const [slow] = (await db.getSongVariants(mine.id)).filter(song => !song.isDefault)
+    const change = () => makeDefault(db, must(slow).uuid)
+    const { transactions, writes } = await writesOf(await twoOfASong(), async other => {
+      const [version] = (await other.db.getSongVariants(other.mine.id)).filter(
+        song => !song.isDefault
+      )
+      await makeDefault(other.db, must(version).uuid)
+    })
+    expect(transactions).to.equal(1)
+    await expectNothingLeft(db, change, writes)
+    await change()
+    const defaults = (await db.getSongVariants(mine.id)).filter(song => song.isDefault)
+    expect(defaults.map(song => song.uuid)).to.deep.equal([must(slow).uuid])
+  })
+
+  /** A library with something of each kind to repair: a copy of a song, which has the melody and a setlist, and the song under another id */
+  async function toRepair() {
+    const db = await library()
+    const text = chartText('Song', { head: '{ccli: 111}' })
+    const kept = await createSong(text, { importSource: 'songselect' }, db)
+    const copy = { ...kept, uuid: crypto.randomUUID(), chordproFileId: `chordpro-${kept.uuid}` }
+    const chart = must(await db.getChordPro(kept.chordproFileId))
+    await db.saveChordPro({ ...chart, id: copy.chordproFileId })
+    await db.saveSong({ ...copy, isDefault: false, variantOf: kept.uuid })
+    const at = '2026-10-11T10:00:00.000Z'
+    const melody = { xml: '<a/>', key: 'C', createdDate: at, modifiedDate: at, contentHash: 'h' }
+    for (const { uuid } of [kept, copy]) await db.saveScore({ ...melody, uuid })
+    await createSong(
+      chartText('Song', { chord: 'G' }),
+      { importSource: 'file', forceNew: true },
+      db
+    )
+    const setlist = createSetlist({ date: '2027-01-03' } as never)
+    await db.addSetlist(setlist)
+    for (const song of [kept, copy]) await addToSetlist(db, setlist.id, [{ song, key: 'G' }])
+    const plan = await planRepair(db, 'Ann')
+    expect([plan.merges.length, plan.links.length]).to.deep.equal([1, 1])
+    return { db, plan, setlistId: setlist.id }
+  }
+
+  it('repairs a library in one write', async () => {
+    const { transactions, writes } = await writesOf(await toRepair(), ({ db, plan }) =>
+      applyRepair(db, plan)
+    )
+    expect(transactions).to.equal(1)
+    const { db, plan, setlistId } = await toRepair()
+    await expectNothingLeft(db, () => applyRepair(db, plan), writes)
+
+    const report = await applyRepair(db, plan)
+    expect(report).to.include({ songsRemoved: 1, entriesMoved: 1, songsLinked: 1 })
+    const [gone] = must(plan.merges[0]).remove
+    const { uuid, chordproFileId } = must(gone)
+    expect(await db.getSong(uuid)).to.equal(undefined)
+    expect(await db.getSongIndex(uuid)).to.equal(undefined)
+    expect(await db.getChordPro(chordproFileId)).to.equal(undefined)
+    expect(await db.getScore(uuid)).to.equal(undefined)
+    expect(await db.getAllSongs()).to.have.length(2)
+    const played = must(await db.getSetlist(setlistId)).songs.map(entry => entry.songUuid)
+    const keep = must(plan.merges[0]).keep.uuid
+    expect(played).to.deep.equal([keep, keep])
   })
 
   /** The steps of a song in the default library, with what happens to it */

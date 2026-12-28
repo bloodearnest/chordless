@@ -456,15 +456,15 @@ describe('song-versions', () => {
     await add('default')
     await add('variant', { isDefault: false, variantOf: 'default' })
     const el = await show()
-    const real = db.saveSong.bind(db)
-    db.saveSong = async () => {
+    const real = db.saveChanges.bind(db)
+    db.saveChanges = async () => {
       throw new Error('disk full')
     }
     try {
       all(el, 'li')[1].querySelector<HTMLElement>('.make-default')?.click()
       await new Promise(resolve => setTimeout(resolve, 50))
     } finally {
-      db.saveSong = real
+      db.saveChanges = real
     }
     expect(shownToast()?.message).to.contain("Couldn't make it the default")
     expect(must(await db.getSong('variant')).isDefault).to.equal(false)
