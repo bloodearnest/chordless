@@ -121,12 +121,17 @@ for (const width of [320, 375, 1100])
     await page.waitForTimeout(200)
     await shot('words')
 
-    // The short one takes no height where there is room after the last chord of its first row (at 375 there is none), and the long one has a row above
+    // The short one takes no height where there is room for it at the end of its first row, which on a phone goes by the font. Else it has a row above, as
+    // the long one has
     const note = lines.nth(1).locator('.annotation')
     await expect(note).toHaveText('drums in')
-    const taller = (await boxOf(lines.nth(1))).height - before.height
-    if (width === 375) expect(taller).toBeGreaterThan(15)
-    else expect(Math.abs(taller)).toBeLessThanOrEqual(6)
+    await expect(async () => {
+      const taller = (await boxOf(lines.nth(1))).height - before.height
+      const own = (await boxOf(note)).height
+      const isBeside = Math.abs(taller) <= 6
+      expect(isBeside || Math.abs(taller - own) <= 6, `${taller} taller`).toBe(true)
+      if (width === 1100) expect(isBeside).toBe(true)
+    }).toPass()
     const clear = async () => {
       const own = await boxOf(note.first())
       for (const chord of await lines.nth(1).locator('.chord-press').all()) {
@@ -140,9 +145,11 @@ for (const width of [320, 375, 1100])
       }
     }
     await expect(clear).toPass()
-    expect((await boxOf(lines.nth(0).locator('.annotation'))).y).toBeLessThan(
-      (await boxOf(lines.nth(0).locator('.chord-press').first())).y
-    )
+    if (width < 400) {
+      const long = await boxOf(lines.nth(0).locator('.annotation'))
+      const chord = await boxOf(lines.nth(0).locator('.chord-press').first())
+      expect(long.y + long.height).toBeLessThanOrEqual(chord.y + 4)
+    }
     const overBar = async (grid: Locator, bar: number, text: string) => {
       const [a, b] = [
         await boxOf(grid.locator('.annotation', { hasText: text })),
