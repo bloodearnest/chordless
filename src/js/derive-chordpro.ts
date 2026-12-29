@@ -31,6 +31,8 @@ export interface DerivedSection {
   lines: DerivedWord[][]
   /** Whether it has words: a section that has none is its chords, in one line */
   lyrical: boolean
+  /** How many of its last words lead back into the repeat: they are in an ending that goes back, after a rest */
+  leadsBack?: number
   /** The chords played after its last word, about four bars to a line: only where the sheet is read to be drawn (`forDrawing`) */
   after?: string[][]
   /**
@@ -106,16 +108,52 @@ const sungNotes = (m: ScoreMeasure): ScoreNote[] =>
 /** The numbers of the ending a measure is under (none if it is under none) */
 const endingNumbers = (m: ScoreMeasure): number[] => m.ending?.label.split(',').map(Number) ?? []
 
+/** The rows of words that some measures have */
+const rowsIn = (measures: ScoreMeasure[]): number =>
+  Math.max(
+    0,
+    ...measures
+      .flatMap(sungNotes)
+      .map(({ syllables }) => syllables.findLastIndex(syllable => syllable.trim()) + 1)
+  )
+
+/**
+ * The row of a measure that has the words of a verse (0 is the first), of so many. It is the verse's own, but in an ending for some of the times
+ * through ("2,3") that has a row for each of them, and no more: its first is then for the first of those, whichever verse that is. (Man Of Sorrows: the
+ * rows "thorns" and "tree" are the 2nd verse's last word and the 3rd's.) Only where each time through is a verse of its own: Spirit Break Out sings
+ * two three times, and the rows of its "2,3" are the two
+ */
+function rowOf(measures: ScoreMeasure[], index: number, verse: number, verses: number): number {
+  const label = item(measures, index).ending?.label
+  const nums = endingNumbers(item(measures, index))
+  const nth = nums.indexOf(verse + 1)
+  if (nth < 0 || Math.max(...nums) > verses) return verse
+  // (all of the ending's bars: one of them can have a word that every verse sings)
+  let [from, to] = [index, index + 1]
+  while (measures[from - 1]?.ending?.label === label) from--
+  while (measures[to]?.ending?.label === label) to++
+  return rowsIn(measures.slice(from, to)) === nums.length ? nth : verse
+}
+
 /** Whether the measure is in a numbered ending that is not the first (the verses after the first play it) */
 function laterEnding(m: ScoreMeasure): boolean {
   const nums = endingNumbers(m)
   return nums.length > 0 && Math.min(...nums) > 1
 }
 
-/** Whether a measure is under a numbered ending that is not the last of its group, so the music goes back and does not leave the section there */
+/**
+ * Whether the music goes back after a measure, and does not leave the section there: it is under a numbered ending that is not the last of its group. But
+ * for one that the next section follows, with nothing that sends it back, after one that is for a later time too: Holy Forever's chorus goes back after its
+ * "1,3", and on after its 2
+ */
 function staysInRepeat(measures: ScoreMeasure[], i: number): boolean {
+  const { barline, directions } = item(measures, i)
   const nums = endingNumbers(item(measures, i))
-  return nums.length > 0 && !nums.includes(topEnding(measures, i))
+  if (!nums.length || nums.includes(topEnding(measures, i))) return false
+  const goesBack =
+    barline === 'repeat-end' ||
+    directions.some(({ kind }) => kind === 'da-capo' || kind === 'da-segno')
+  return goesBack || !measures[i + 1]?.section || Boolean(measures[i + 1]?.ending)
 }
 
 /** The highest ending number of the bracket group a measure is in */
@@ -155,6 +193,15 @@ function pickupAt(m: ScoreMeasure, least: number): number | null {
     return after.some(e => e.kind === 'note' && e.syllables.some(x => x.trim())) ? n.start : null
   }
   return null
+}
+
+/** How many of the last words lead back into the repeat (`leadsBack`) */
+function wordsBack(measures: ScoreMeasure[], tokens: Token[]): number {
+  const { measure } = tokens.at(-1) as Token
+  const m = item(measures, measure)
+  const at = m.ending && m.barline === 'repeat-end' ? pickupAt(m, LEAD_IN_REST) : null
+  if (at === null) return 0
+  return tokens.filter(t => t.measure === measure && t.at >= at - EPS && !t.join).length
 }
 
 /** Whether the last word sung before a point is not finished there (its syllable ends in a hyphen), so what follows is its end, not a lead-in */
@@ -266,15 +313,18 @@ function tokensOf(
   shared: Set<number> | null = null
 ): Token[] {
   const tokens: Token[] = []
+  const verses = rowsIn(windows.map(w => item(measures, w.index)).filter(({ ending }) => !ending))
   for (const [place, w] of windows.entries()) {
     const m = item(measures, w.index)
     const notes = sungNotes(m)
+    // (the words that lead into a section are in its own rows, though they are printed in an ending of the one before)
+    const line = w.pickup ? row : rowOf(measures, w.index, row, verses)
     // (a numbered ending with no words of its own for this verse shares the first it has)
     const own =
-      m.ending || shared?.has(w.index) ? notes.some(e => (e.syllables[row] ?? '').trim()) : true
+      m.ending || shared?.has(w.index) ? notes.some(e => (e.syllables[line] ?? '').trim()) : true
     for (const e of notes) {
       if (e.start < w.from - EPS || e.start >= w.to - EPS) continue
-      const s = (own ? e.syllables[row] : e.syllables.find(x => x.trim())) ?? ''
+      const s = (own ? e.syllables[line] : e.syllables.find(x => x.trim())) ?? ''
       if (!s.trim()) continue
       tokens.push({
         measure: w.index,
@@ -555,6 +605,7 @@ export function deriveSections(
       for (const w of mine) if (afterEndings(w) && comesTo(r, w)) shared?.add(w.index)
       const tokens = tokensOf(ms, mine, row, shared)
       if (!tokens.length) continue
+      const leadsBack = wordsBack(ms, tokens)
       const after: ReturnType<typeof chordsIn> = []
       for (const c of chordsIn(ms, mine)) {
         // (the chord goes on the first word at or after it)
@@ -572,6 +623,7 @@ export function deriveSections(
         lines: linesOf(tokens),
         lyrical: true,
         bars: barsIn(ms, mine, isOwn),
+        ...(leadsBack ? { leadsBack } : {}),
         ...(drawing && after.length ? { after: chordLines(mine, after) } : {}),
       })
     }
