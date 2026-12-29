@@ -235,14 +235,20 @@ jobs:
           if [ "$live" = "$HASH" ] && [ "$FORCE" != true ]; then
             echo "deploy=false" >>"$GITHUB_OUTPUT"
             echo "The live site already runs this build (${HASH:0:12}): nothing to deploy." | tee -a "$GITHUB_STEP_SUMMARY"
+            # (a migration alone is no other build: it is applied by itself, below)
+            migrate=$(scripts/ci/migrations-changed.sh)
+            echo "migrate=$migrate" >>"$GITHUB_OUTPUT"
+            if [ "$migrate" = true ]; then
+              echo "The migrations are not those of the live build: applying any that are new." | tee -a "$GITHUB_STEP_SUMMARY"
+            fi
           else
             echo "deploy=true" >>"$GITHUB_OUTPUT"
             echo "Live: ${live:0:12}; deploying: ${HASH:0:12}"
           fi
-      - if: steps.live.outputs.deploy == 'true'
+      - if: steps.live.outputs.deploy == 'true' || steps.live.outputs.migrate == 'true'
         run: scripts/ci/setup-tools.sh node just github:oasdiff/oasdiff
       # (no cache: the job with the token runs what it installs itself)
-      - if: steps.live.outputs.deploy == 'true'
+      - if: steps.live.outputs.deploy == 'true' || steps.live.outputs.migrate == 'true'
         run: mise exec -- npm ci
       - if: steps.live.outputs.deploy == 'true'
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -307,6 +313,18 @@ jobs:
       # follows. The Worker writes to the register best effort, so the moments before it are safe.
       - if: steps.live.outputs.deploy == 'true'
         run: scripts/ci/retry-transient.sh mise exec -- npx wrangler d1 migrations apply chordless-teams --remote --config dist/chordless/wrangler.json
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+      # The same with no deploy, for a migration that came alone. The Worker is the one that ran before, which a migration only adds to
+      # (docs/MIGRATIONS.md), so there is no version to go back to: a smoke test that fails here fails the run, and rolls nothing back
+      - if: steps.live.outputs.migrate == 'true'
+        shell: bash
+        run: |
+          scripts/ci/retry-transient.sh mise exec -- npx wrangler d1 time-travel info chordless-teams | tee -a "$GITHUB_STEP_SUMMARY" ||
+            echo "::warning::No restore point was noted before the migrations. By time: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          scripts/ci/retry-transient.sh mise exec -- npx wrangler d1 migrations apply chordless-teams --remote
+          scripts/ci/smoke.sh "$HASH"
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}

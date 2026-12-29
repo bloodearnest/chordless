@@ -121,6 +121,10 @@ for any migration, so it is merged when the owner is ready for that.
 migration adds the new tables and columns and fills them from the old, the new Worker writes both, and a later migration drops the old
 columns once nothing that could be rolled back to reads them (`0031_drop_drive.sql` did, for everything only Google Drive used).
 
+**A migration merged alone** changes no build, and the deploy does not put out again a build that is live. It then applies the migrations by
+themselves (`scripts/ci/migrations-changed.sh`). Before the code that needs one is merged, see that it is there, and not only that the deploy
+is green: `wrangler d1 execute chordless-teams --remote --command "SELECT name FROM d1_migrations ORDER BY id DESC LIMIT 1"`.
+
 **Backing up first.** The deploy applies a migration by itself, so the database is backed up before a pull
 request that adds one is merged:
 - `just db-backup` writes the whole database to `.backups/` (`wrangler d1 export --remote`; git-ignored,
