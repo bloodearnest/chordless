@@ -383,7 +383,7 @@ describe('D1 device data sync and outbox', () => {
     await db.saveSong(makeSong({ uuid: 'held-uuid', id: 'ccli-1' }))
     const record = remote({
       setlistId: 'old-setlist',
-      songs: [entry('ccli-1', 'G'), entry('placeholder-hash-1')],
+      songs: [entry('ccli-1', 'G'), entry('ccli-not-held')],
     })
     const tx = must(db.db).transaction('space_outbox', 'readwrite')
     tx.objectStore('space_outbox').put({
@@ -397,11 +397,58 @@ describe('D1 device data sync and outbox', () => {
       must((await store.pending()).find(waiting => waiting.change.kind === 'setlist'))
     const sent = await setlistOf()
     const songs = (sent.change.record as SpaceSetlist).songs
-    expect(songs.map(song => song.songUuid)).to.deep.equal(['held-uuid', 'placeholder-hash-1'])
+    expect(songs.map(song => song.songUuid)).to.deep.equal(['held-uuid', 'ccli-not-held'])
     expect(songs[0]).to.include({ songId: 'ccli-1', key: 'G' })
     expect(sent.refusal).to.equal(undefined)
     // (kept so: the next look is the same, and a song not held is not asked about again)
     expect(await setlistOf()).to.deep.equal(sent)
+  })
+
+  it('takes an entry of no song, left by the first folder import, out of a setlist that was refused for it, and sends the rest', async () => {
+    const song = (songId: string, over = {}) => ({
+      ...entry(songId),
+      songUuid: `uuid-${songId}`,
+      ...over,
+    })
+    const there = remote({ version: 6, songs: [song('ccli-1')] })
+    const { db, store } = await ready(spaceData([there]))
+    const dead = { ...entry('placeholder-hash-17a4d81'), notes: 'ChordPro inline: 4-My-Hope-D.txt' }
+    const noted = { ...entry('placeholder-hash-2'), notes: 'Sing it twice' }
+    const refused = async (id: string, songs: SpaceSetlist['songs']) => {
+      const tx = must(db.db).transaction('space_outbox', 'readwrite')
+      tx.objectStore('space_outbox').put({
+        id,
+        base: there,
+        change: {
+          kind: 'setlist',
+          id: 'setlist-1',
+          op: 'put',
+          baseVersion: 6,
+          record: { ...there, name: 'Mine', songs },
+        },
+        refusal: { status: 'invalid', reason: 'a song that the church library does not have yet' },
+      })
+      await transactionDone(tx)
+    }
+
+    // (sent by the next sync, with nobody asking for it: what else was changed here goes with it)
+    await refused('old', [dead, song('ccli-1', { key: 'D' })])
+    const server = new Server()
+    server.data = spaceData([there])
+    await engine(store, server).sync()
+    expect(server.writes).to.have.length(1)
+    const sent = must(server.writes[0]?.[0]).record as SpaceSetlist
+    expect(sent.name).to.equal('Mine')
+    expect(sent.songs).to.deep.equal([song('ccli-1', { key: 'D' })])
+    expect(await store.pending()).to.deep.equal([])
+    const kept = must(await db.getSetlist('setlist-1'))
+    expect(kept.songs.map(each => each.songId)).to.deep.equal(['ccli-1'])
+
+    // One that a person wrote a note on is theirs to take out
+    await refused('noted', [noted])
+    const [waiting] = await store.pending()
+    expect(must(waiting).refusal).to.exist
+    expect((must(waiting).change.record as SpaceSetlist).songs).to.deep.equal([noted])
   })
 
   it('does not retry or disclose a record whose id belongs to another space', async () => {

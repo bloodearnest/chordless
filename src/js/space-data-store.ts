@@ -182,9 +182,17 @@ export function validRecord(kind: SpaceRecordKind, record: SpaceRecord): boolean
 }
 
 /**
+ * Whether an entry is one that the first import of setlists from folders (removed 2026-10-09) made for a file with no chart in it. It names no
+ * song there is, and its note is the import's, that says which file it was. One with a note of a person's own is left alone
+ */
+const isOfNoSong = ({ songId, notes }: SpaceSetlist['songs'][number]): boolean =>
+  songId.startsWith('placeholder-hash-') && (!notes || notes.startsWith('ChordPro inline: '))
+
+/**
  * A setlist waiting to be sent whose songs were named by id alone (an older entry: its record has the id where the uuid
  * goes) names each song the library holds by its uuid, the default variant's, as saving it does now. The server refuses a
- * setlist with a song it does not know, so one refused for this is sent again; a song not held here stays as it is.
+ * setlist with a song it does not know, so one refused for this is sent again; a song not held here stays as it is, but for one that is of
+ * no song (`isOfNoSong`), which is taken out: the setlist is refused for as long as it is there.
  */
 async function withSongUuids(
   tx: IDBTransaction,
@@ -197,6 +205,10 @@ async function withSongUuids(
   let changed = false
   const songs: SpaceSetlist['songs'] = []
   for (const song of record.songs) {
+    if (isOfNoSong(song)) {
+      changed = true
+      continue
+    }
     if (song.songUuid !== song.songId) {
       songs.push(song)
       continue
