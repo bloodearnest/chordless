@@ -9,6 +9,7 @@ import {
   requestRefresh,
 } from './background-setlists.ts'
 import { DataChangeEvent } from './data-changes.ts'
+import type { Space } from './data-types.ts'
 import { type ChordlessDB, openSpace } from './db.ts'
 import { getStoredBlob } from './google-auth.ts'
 import { recordSync } from './last-sync.ts'
@@ -358,25 +359,7 @@ export async function syncSpaceDataFor(
         )
       }
     )
-    const delivery = deliveryFor(space, account, signIn.updated_at, 'refresh')
-    if (
-      delivery &&
-      db.dbName === libraryName(delivery) &&
-      db.teamId === (delivery.teamId ?? undefined)
-    ) {
-      void requestRefresh(
-        delivery,
-        () => navigator.serviceWorker.getRegistration(),
-        async () =>
-          (
-            await navigator.permissions.query({
-              name: 'periodic-background-sync' as PermissionName,
-            })
-          ).state
-      )
-      if (deliveryFor(space, account, signIn.updated_at)) confirmed.set(spaceId, delivery)
-      else confirmed.delete(spaceId)
-    } else confirmed.delete(spaceId)
+    allowBackground(space, db, account, signIn.updated_at)
     unsent.synced(spaceId, latestAtStart, (await store.pending()).length > 0)
   } catch (error) {
     // The Personal space was moved as another account, and this device is signed in as this one (lost-library.ts)
@@ -468,14 +451,41 @@ export async function moveSpaceToServerNow(
   )
 }
 
+/* v8 ignore start -- the browser's own background sync, which there is none of in a unit test: tests/background-upload.playwright.ts */
 /** Confirmed by this page's last successful read. A cold offline launch leaves uploads to foreground sync. */
 const confirmed = new Map<string, Delivery>()
+
+/** A space was synced: the browser may refresh it, and send what is made in it, with the app closed (background-setlists.ts) */
+function allowBackground(space: Space, db: ChordlessDB, account: string, signedInAt: string): void {
+  const delivery = deliveryFor(space, account, signedInAt, 'refresh')
+  if (
+    !delivery ||
+    db.dbName !== libraryName(delivery) ||
+    db.teamId !== (delivery.teamId ?? undefined)
+  ) {
+    confirmed.delete(space.id)
+    return
+  }
+  void requestRefresh(
+    delivery,
+    () => navigator.serviceWorker.getRegistration(),
+    async () =>
+      (
+        await navigator.permissions.query({
+          name: 'periodic-background-sync' as PermissionName,
+        })
+      ).state
+  )
+  if (deliveryFor(space, account, signedInAt)) confirmed.set(space.id, delivery)
+  else confirmed.delete(space.id)
+}
 
 function scheduleUpload(id: string) {
   const delivery = confirmed.get(id)
   if (delivery && !apiCompatibility.retired)
     void requestDelivery(delivery, () => navigator.serviceWorker.getRegistration())
 }
+/* v8 ignore stop */
 
 /** Network failures retain the outbox; ticks, reconnect, and an explicit retry can send it later. */
 function send(spaceId: string | undefined, trigger: SyncTrigger): void {

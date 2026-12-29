@@ -5,6 +5,7 @@
  * they are put together, and what is said when one of them fails.
  */
 import { expect } from '@open-wc/testing'
+import { LostLibraryChoiceEvent } from '../src/components/lost-library-dialog.ts'
 import { withSpace } from '../src/js/all-spaces.ts'
 import { apiCompatibility } from '../src/js/api-compatibility.ts'
 import { deleteBlob, storeBlob } from '../src/js/auth-db.ts'
@@ -382,6 +383,19 @@ describe('the sync of a space', () => {
       expect(asked).to.include('GET /api/account/setlists')
     })
 
+    it('says nothing of a sync that failed as the app became too old for the server, which is told apart', async () => {
+      await personal()
+      instead = request => {
+        if (!request.startsWith('GET /api/account/setlists')) return null
+        apiCompatibility.setRetired(true)
+        return json(500, { error: 'Too old' })
+      }
+      start()
+      await waitUntil(() => apiCompatibility.retired, 'the sync to fail')
+      await new Promise(resolve => setTimeout(resolve, 100))
+      expect(shownToast()).to.equal(null)
+    })
+
     it('says nothing, and asks nothing, once the app is too old for the server', async () => {
       const id = await personal()
       apiCompatibility.setRetired(true)
@@ -455,6 +469,35 @@ describe('the sync of a space', () => {
       said = error
     })
     expect((said as Error).message).to.equal('Gone')
+  })
+
+  it('starts again, empty, where the library is another account’s and the person chooses that', async () => {
+    const id = await personal()
+    await add(id)
+    instead = request =>
+      request.includes('/api/libraries/') ? json(404, { error: 'No such library' }) : null
+    const syncing = syncSpaceDataFor(id)
+    const dialog = () => document.querySelector('lost-library-dialog')
+    await waitUntil(dialog, 'the person to be asked')
+    instead = () => null
+    must(dialog()).dispatchEvent(new LostLibraryChoiceEvent('empty'))
+    await syncing
+    expect(dialog()).to.equal(null)
+    expect(await setlistsOf(id)).to.deep.equal([])
+    expect([...library.songs.keys()], 'nothing of the other’s is sent').to.deep.equal([])
+  })
+
+  it('takes the page going to the background, and an edit made there', async () => {
+    const id = await personal()
+    start()
+    await waitUntil(() => lastSyncOf(id), 'the sync as the app opens')
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => true })
+    try {
+      const { setlist } = await add(id)
+      await waitUntil(() => setlists.setlists.has(setlist.id), 'the edit to be sent')
+    } finally {
+      delete (document as unknown as Record<string, unknown>).hidden
+    }
   })
 
   describe('that is moved to the server', () => {
