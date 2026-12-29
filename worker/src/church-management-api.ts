@@ -6,7 +6,6 @@ import {
   joinChurch,
   listChurches,
   listInvites,
-  MOST_TEAMS_PER_INVITE,
   manageMembers,
   manageTeams,
   matches,
@@ -17,6 +16,16 @@ import {
   teamPerson,
 } from './church.ts'
 import type { ChurchOperation, ChurchRequest } from './church-api.ts'
+import {
+  churchSettings,
+  invitation,
+  joining,
+  licenceSearch,
+  memberRole,
+  teamColour,
+  teamInvitation,
+  teamName,
+} from './church-contract.ts'
 
 const churches = '/api/churches'
 const church = `${churches}/{churchId}`
@@ -29,20 +38,8 @@ const invites = `${church}/invites`
 const invite = `${invites}/{inviteId}`
 
 const text = z.string()
-const field = text.min(1).max(200)
-const optional = field.nullish()
 const role = z.enum(['admin', 'writer', 'reader'])
 const licences = z.record(text, z.unknown())
-const settings = z
-  .object({
-    name: field,
-    country: text.regex(/^[A-Z]{2}$/),
-    city: field,
-    postcode: optional,
-    ccliLicence: optional,
-    licences: licences.nullish().describe('At most 64 KiB of UTF-8 JSON.'),
-  })
-  .meta({ id: 'ChurchSettings' })
 const churchInfo = z
   .strictObject({
     id: text,
@@ -75,8 +72,7 @@ const teamInfo = z.strictObject({
 const id = z.strictObject({ id: text })
 const changed = { description: 'Change applied' }
 const conflict = { description: 'The last admin must remain', content: errorBody }
-const inviteBody = z.object({ role, email: field })
-const invitation = answer(
+const invited = answer(
   'One-use invitation',
   z
     .strictObject({ code: text, expiresAt: text, emailed: z.boolean() })
@@ -125,7 +121,7 @@ export const churchOperations: ChurchOperation[] = [
     path: churches,
     operationId: 'createChurch',
     handler: save,
-    request: body(settings),
+    request: body(churchSettings),
     responses: { 201: answer('Created church', id), 400: invalid },
   },
   // Register the literal path ahead of the churchId parameter.
@@ -134,7 +130,7 @@ export const churchOperations: ChurchOperation[] = [
     path: `${churches}/matches`,
     operationId: 'matchChurches',
     handler: ({ request, db }) => matches(request, db),
-    request: { query: z.object({ licence: field }) },
+    request: { query: licenceSearch },
     responses: {
       200: answer(
         'Up to ten matches',
@@ -155,7 +151,7 @@ export const churchOperations: ChurchOperation[] = [
     path: church,
     operationId: 'updateChurch',
     handler: save,
-    request: body(settings),
+    request: body(churchSettings),
     responses: { 200: answer('Updated church', id), 400: invalid },
   },
   {
@@ -172,7 +168,7 @@ export const churchOperations: ChurchOperation[] = [
     operationId: 'setChurchRole',
     handler: membership,
     fallback: membership,
-    request: body(z.object({ role })),
+    request: body(memberRole),
     responses: { 204: changed, 400: invalid, 409: conflict },
   },
   {
@@ -197,7 +193,7 @@ export const churchOperations: ChurchOperation[] = [
     operationId: 'createChurchTeam',
     handler: teamChange,
     fallback: teamChange,
-    request: body(z.object({ name: field })),
+    request: body(teamName),
     responses: { 201: answer('Created team', id), 400: invalid },
   },
   {
@@ -229,7 +225,7 @@ export const churchOperations: ChurchOperation[] = [
     operationId: 'setTeamColour',
     handler: ({ request, db, params, identity }) =>
       setTeamColour(request, db, params.churchId, params.teamId, identity.sub),
-    request: body(z.object({ colour: text.regex(/^#[a-fA-F0-9]{6}$/).nullable() })),
+    request: body(teamColour),
     responses: { 204: changed, 400: invalid },
   },
   {
@@ -238,7 +234,7 @@ export const churchOperations: ChurchOperation[] = [
     operationId: 'renameTeam',
     handler: ({ request, db, params, identity }) =>
       renameTeam(request, db, params.churchId, params.teamId, identity.sub),
-    request: body(z.object({ name: field })),
+    request: body(teamName),
     responses: { 204: changed, 400: invalid },
   },
   {
@@ -269,8 +265,8 @@ export const churchOperations: ChurchOperation[] = [
     aliases: [invite],
     operationId: 'createChurchInvite',
     handler: sendInvite,
-    request: body(inviteBody.extend({ teams: z.array(field).min(1).max(MOST_TEAMS_PER_INVITE) })),
-    responses: { 201: invitation, 400: invalid },
+    request: body(invitation),
+    responses: { 201: invited, 400: invalid },
   },
   {
     method: 'post',
@@ -278,8 +274,8 @@ export const churchOperations: ChurchOperation[] = [
     operationId: 'createTeamInvite',
     deprecated: true,
     handler: sendInvite,
-    request: body(inviteBody),
-    responses: { 201: invitation, 400: invalid },
+    request: body(teamInvitation),
+    responses: { 201: invited, 400: invalid },
   },
   {
     method: 'delete',
@@ -294,7 +290,7 @@ export const churchOperations: ChurchOperation[] = [
     path: '/api/church-invites/join',
     operationId: 'joinChurch',
     handler: ({ request, env, db, identity }) => joinChurch(request, env, db, identity),
-    request: body(z.object({ code: field, teamId: optional })),
+    request: body(joining),
     responses: {
       200: answer(
         'Church and joined teams',

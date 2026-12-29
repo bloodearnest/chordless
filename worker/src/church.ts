@@ -1,19 +1,30 @@
 /**
  * Church creation and settings: its teams, people, invitations and colours.
  */
-import { isColour, nextTeamColour } from '../../src/js/spaces/colour.ts'
-import { isCountryCode } from '../../src/js/spaces/countries.ts'
+import { nextTeamColour } from '../../src/js/spaces/colour.ts'
 import { newShortCode, normalizeInviteCode } from '../../src/js/spaces/invite-code.ts'
 import type { MemberRole } from '../../src/js/spaces/team-roles.ts'
 import { ulid } from '../../src/js/ulid.ts'
 import { sha256Hex } from '../../src/js/utils/bytes.ts'
 import { nameList } from '../../src/js/utils/name-list.ts'
+import {
+  churchSettings,
+  invitation,
+  invitationCode,
+  joining,
+  licenceSearch,
+  memberRole,
+  teamColour,
+  teamInvitation,
+  teamName,
+} from './church-contract.ts'
 import type { D1Db } from './d1.ts'
 import type { Env } from './env.ts'
-import { isRecord, jsonResponse, limitedJson, Refusal, readJson } from './http.ts'
+import { jsonResponse, Refusal } from './http.ts'
 import type { Identity } from './identity.ts'
 import { sendInviteEmail } from './invite-email.ts'
 import { peopleEntry } from './library-activity.ts'
+import { readBody, readQuery } from './request.ts'
 import { insertInto, query, type Sql, sql } from './sql.ts'
 
 /**
@@ -24,20 +35,8 @@ const isAdmin = (church: string, account: string): Sql =>
   sql`EXISTS (SELECT 1 FROM church_members m JOIN churches c ON c.church_id = m.church_id
     WHERE m.church_id = ${church} AND m.account_id = ${account} AND m.role = 'admin' AND c.ended_at IS NULL)`
 
-function field(value: unknown, name: string, optional = false): string | null {
-  if (optional && (value === null || value === undefined || value === '')) return null
-  if (
-    typeof value !== 'string' ||
-    value.trim().length === 0 ||
-    value.length > 200 ||
-    /\p{Cc}/u.test(value)
-  )
-    throw new Refusal(400, `Invalid ${name}`)
-  return value.trim()
-}
-
 export async function matches(request: Request, db: D1Db) {
-  const licence = field(new URL(request.url).searchParams.get('licence'), 'CCLI licence')
+  const { licence } = readQuery(request, licenceSearch)
   const { results } = await query(
     db,
     sql`SELECT name, city, country
@@ -95,22 +94,15 @@ export async function saveChurch(
     const member = await requireChurchMember(db, id, identity.sub)
     if (member.role !== 'admin') throw new Refusal(403, 'Only an admin can change church settings')
   }
-  const body = await readJson(request)
-  const name = field(body.name, 'name')
-  // (a two-letter country code: the form offers a list, and a church made before it kept words, which are saved again as a code)
-  const country = field(body.country, 'country')
-  if (!isCountryCode(country)) throw new Refusal(400, 'Invalid country')
-  const city = field(body.city, 'city')
-  const postcode = field(body.postcode, 'postcode', true)
-  const licence = field(body.ccliLicence, 'CCLI licence', true)
-  const licences = body.licences ?? {}
-  const licencesJson = isRecord(licences) ? limitedJson(licences, 64 * 1024) : null
-  if (licencesJson === null) throw new Refusal(400, 'Invalid licences')
+  const { name, country, city, postcode, ccliLicence, licences } = await readBody(
+    request,
+    churchSettings
+  )
   const now = new Date().toISOString()
   if (id) {
     const changed = await query(
       db,
-      sql`UPDATE churches SET name = ${name}, country = ${country}, city = ${city}, postcode = ${postcode}, ccli_licence = ${licence}, licences = ${licencesJson}, updated_at = ${now}
+      sql`UPDATE churches SET name = ${name}, country = ${country}, city = ${city}, postcode = ${postcode}, ccli_licence = ${ccliLicence}, licences = ${licences}, updated_at = ${now}
       WHERE church_id = ${id} AND ended_at IS NULL AND EXISTS (SELECT 1 FROM church_members WHERE church_id = ${id} AND account_id = ${identity.sub} AND role = 'admin')`
     ).run()
     if (!changed.meta.changes) throw new Refusal(403, 'Only an admin can change church settings')
@@ -128,8 +120,8 @@ export async function saveChurch(
         country,
         city,
         postcode,
-        ccli_licence: licence,
-        licences: licencesJson,
+        ccli_licence: ccliLicence,
+        licences,
         created_at: now,
         updated_at: now,
       })
@@ -195,9 +187,7 @@ export async function manageMembers(
     sql`SELECT role FROM church_members WHERE church_id = ${church} AND account_id = ${target}`
   ).first<{ role: string }>()
   if (!existing) throw new Refusal(404, 'No such member')
-  const role = request.method === 'PUT' ? (await readJson(request)).role : null
-  if (request.method === 'PUT' && !['admin', 'writer', 'reader'].includes(String(role)))
-    throw new Refusal(400, 'Invalid role')
+  const role = request.method === 'PUT' ? (await readBody(request, memberRole)).role : null
   /** Only an admin's to do, and a church keeps one: `next` is the role the person is to have, if any */
   const safeguard = (next: string | null) =>
     sql`${isAdmin(church, account)} AND (role <> 'admin' OR ${next} = 'admin' OR EXISTS (
@@ -207,7 +197,7 @@ export async function manageMembers(
   const mutation = query(
     db,
     request.method === 'PUT'
-      ? sql`UPDATE church_members SET role = ${role as string} WHERE ${membership} AND ${safeguard(role as string)}`
+      ? sql`UPDATE church_members SET role = ${role} WHERE ${membership} AND ${safeguard(role)}`
       : actor.role === 'admin'
         ? sql`DELETE FROM church_members WHERE ${membership} AND ${safeguard(null)}`
         : // (a member who is not an admin leaves: only their own membership, and no one is left without an admin by it)
@@ -271,7 +261,7 @@ export async function manageTeams(
   if (actor.role !== 'admin') throw new Refusal(403, 'Only an admin can manage teams')
   const now = new Date().toISOString()
   if (!target && request.method === 'POST') {
-    const name = field((await readJson(request)).name, 'name')
+    const { name } = await readBody(request, teamName)
     const id = ulid()
     // (it starts with the palette's next colour that the church's other teams do not have; an admin may change it to any)
     const { results: others } = await query(
@@ -342,9 +332,6 @@ async function liveTeams(
   return [...results].sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id))
 }
 
-/** The most teams one invitation names (a church has a few) */
-export const MOST_TEAMS_PER_INVITE = 50
-
 /**
  * Create a one-use invite to a church, onto one or more of its teams, and email it to the address it is for; the secret
  * itself is never stored. The teams are `body.teams`, or the one the route names (the route of before an invitation could
@@ -360,15 +347,14 @@ export async function createInvite(
   routeTeam: string | undefined,
   actor: Identity
 ): Promise<Response> {
-  const body = await readJson(request)
-  const role = body.role
-  if (!['admin', 'writer', 'reader'].includes(String(role))) throw new Refusal(400, 'Invalid role')
-  const email = field(body.email, 'email')?.toLowerCase()
-  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Refusal(400, 'Invalid email')
-  const asked: unknown = routeTeam ? [routeTeam] : body.teams
-  if (!Array.isArray(asked) || asked.length === 0 || asked.length > MOST_TEAMS_PER_INVITE)
-    throw new Refusal(400, 'Invalid teams')
-  const teams = [...new Set(asked.map(each => field(each, 'team') as string))]
+  const {
+    role,
+    email,
+    teams: asked,
+  } = routeTeam
+    ? { ...(await readBody(request, teamInvitation)), teams: [routeTeam] }
+    : await readBody(request, invitation)
+  const teams = [...new Set(asked)]
   const now = new Date()
   const expires = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000).toISOString()
   await query(db, sql`DELETE FROM church_invites WHERE expires_at < ${now.toISOString()}`).run()
@@ -386,7 +372,7 @@ export async function createInvite(
           query(
             db,
             sql`INSERT INTO church_invites (id, church_id, teams, email, role, created_by, created_at, expires_at)
-              SELECT ${hash}, c.church_id, ${listed}, ${email}, ${role as string}, ${actor.email.toLowerCase()}, ${now.toISOString()}, ${expires}
+              SELECT ${hash}, c.church_id, ${listed}, ${email}, ${role}, ${actor.email.toLowerCase()}, ${now.toISOString()}, ${expires}
               FROM churches c JOIN church_members m ON m.church_id = c.church_id
               WHERE c.church_id = ${church} AND c.ended_at IS NULL AND m.account_id = ${actor.sub} AND m.role = 'admin'
                 AND (SELECT COUNT(*) FROM teams t WHERE t.church_id = c.church_id AND t.ended_at IS NULL
@@ -419,7 +405,7 @@ export async function createInvite(
       origin: new URL(request.url).origin,
       spaceId: teams[0],
       teamName: nameList(named.map(team => team.name)),
-      role: role as MemberRole,
+      role,
       to: email,
       by: actor,
       code,
@@ -527,7 +513,7 @@ async function liveInvite(db: D1Db, hash: string, now: string) {
 export async function lookupInvite(request: Request, env: Env, db: D1Db): Promise<Response> {
   if (!(await allowInviteLookup(request, env)))
     throw new Refusal(429, 'Too many tries: wait a minute')
-  const code = normalizeInviteCode(field((await readJson(request)).code, 'code') as string)
+  const code = normalizeInviteCode((await readBody(request, invitationCode)).code)
   if (!code) throw new Refusal(404, 'This invite is not valid')
   const invite = await liveInvite(db, await sha256Hex(code), new Date().toISOString())
   const teams = invite ? await liveTeams(db, invite.church_id, invite.teams) : []
@@ -552,9 +538,8 @@ export async function joinChurch(
   db: D1Db,
   identity: Identity
 ): Promise<Response> {
-  const body = await readJson(request)
-  const given = field(body.teamId, 'team', true)
-  const code = normalizeInviteCode(field(body.code, 'code') as string)
+  const { teamId: given, code: typed } = await readBody(request, joining)
+  const code = normalizeInviteCode(typed)
   if (!code) throw new Refusal(404, 'Invalid or expired invitation')
   const hash = await sha256Hex(code)
   // (a code on its own, typed in, is found by its hash: that is a way to guess, so it is limited as a lookup is)
@@ -633,12 +618,10 @@ export async function setTeamColour(
   team: string,
   account: string
 ): Promise<Response> {
-  const { colour } = await readJson(request)
-  if (colour !== null && !(typeof colour === 'string' && isColour(colour)))
-    throw new Refusal(400, 'Invalid colour')
+  const { colour } = await readBody(request, teamColour)
   const result = await query(
     db,
-    sql`UPDATE teams SET colour = ${colour === null ? null : (colour as string).toLowerCase()}, updated_at = ${new Date().toISOString()}
+    sql`UPDATE teams SET colour = ${colour}, updated_at = ${new Date().toISOString()}
       WHERE space_id = ${team} AND church_id = ${church} AND ended_at IS NULL AND ${isAdmin(church, account)}`
   ).run()
   if (!result.meta.changes) throw new Refusal(404, 'No such team')
@@ -657,7 +640,7 @@ export async function renameTeam(
   team: string,
   account: string
 ): Promise<Response> {
-  const name = field((await readJson(request)).name, 'name')
+  const { name } = await readBody(request, teamName)
   const result = await query(
     db,
     sql`UPDATE teams SET name = ${name}, updated_at = ${new Date().toISOString()}

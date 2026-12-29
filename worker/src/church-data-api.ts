@@ -1,8 +1,8 @@
 import { z } from 'zod'
 import { answer, body, conditionalRead, invalid, json } from './api-contract.ts'
-import { churchActivity, MAX_SONG_SEARCH } from './church-activity.ts'
+import { churchActivity } from './church-activity.ts'
 import type { ChurchOperation } from './church-api.ts'
-import { ENTRY_ID } from './library-activity.ts'
+import { activitySearch, digestSetting, seenEntry } from './church-contract.ts'
 import { personalChanges, personalList, personalResults } from './personal-contract.ts'
 import {
   backgroundRequest,
@@ -32,7 +32,6 @@ const digest = answer(
   'Daily digest preference',
   z.strictObject({ enabled: z.boolean(), mayEnable: z.boolean() })
 )
-const entry = text.regex(ENTRY_ID)
 export const activityOperations: ChurchOperation[] = [
   {
     method: 'get',
@@ -40,20 +39,7 @@ export const activityOperations: ChurchOperation[] = [
     operationId: 'listChurchActivity',
     handler: input => churchActivity(input, 'feed'),
     request: {
-      query: z.object({
-        limit: text
-          .describe(
-            'Page size, rounded down and clamped to 1–100. Missing, zero or nonnumeric values use 30.'
-          )
-          .optional(),
-        before: entry.optional(),
-        kinds: text.describe('Comma-separated activity kinds. Duplicates are ignored.').optional(),
-        song: text
-          .max(MAX_SONG_SEARCH)
-          .describe('Literal substring of the song title. ASCII letters match regardless of case.')
-          .optional(),
-        person: text.optional(),
-      }),
+      query: activitySearch,
     },
     responses: {
       200: answer(
@@ -82,7 +68,7 @@ export const activityOperations: ChurchOperation[] = [
     path: `${feed}/seen`,
     operationId: 'markChurchActivitySeen',
     handler: input => churchActivity(input, 'seen'),
-    request: body(z.object({ entry })),
+    request: body(seenEntry),
     responses: { 200: answer('Latest entry seen', z.strictObject({ seen: text })), 400: invalid },
   },
   {
@@ -97,7 +83,7 @@ export const activityOperations: ChurchOperation[] = [
     path: `${feed}/digest`,
     operationId: 'setChurchDigest',
     handler: input => churchActivity(input, 'digest'),
-    request: body(z.object({ enabled: z.boolean() })),
+    request: body(digestSetting),
     responses: { 200: digest, 400: invalid },
   },
 ]

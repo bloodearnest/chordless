@@ -1,0 +1,13 @@
+language js
+
+// A route reads its body with readBody, by the schema that it publishes (worker/src/request.ts; docs/API.md, "What a request may say"): then the
+// contract is the check. A body read by hand is checked by rules of its own, and the two come to say different things. The files that do so still
+// are left out in biome.json, and their routes named in tests/request-contracts.node.test.ts: take them out as they are moved, and add none.
+or {
+  `readJson($...)` as $call where {
+    register_diagnostic(span=$call, message="Read the body by the schema that the route publishes: readBody (worker/src/request.ts)", severity="error")
+  },
+  `$request.json()` as $call where {
+    register_diagnostic(span=$call, message="Read the body by the schema that the route publishes: readBody (worker/src/request.ts)", severity="error")
+  }
+}

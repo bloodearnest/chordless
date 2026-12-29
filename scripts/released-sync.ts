@@ -357,14 +357,8 @@ async function exercise(dir: string) {
       .prepare(`INSERT INTO library_songs (library_id, song_uuid, song_id, title, is_default, modified_at)
       SELECT library_id, 'uuid-song', 'song', 'Song', 1, ? FROM libraries WHERE church_id = ?`)
       .run(now, church)
-    // (one from before asks whether the team is a church's: they all are)
-    const oldTeam = (
-      released.spaceDataTransport as unknown as (
-        team: string,
-        connection: WorkerConnection,
-        church: boolean
-      ) => SpaceDataTransport
-    )(team, writer, true)
+    // (a version from before asks third whether the team is a church's, which this says too: a function is true)
+    const oldTeam = released.spaceDataTransport(team, writer, () => undefined)
     const currentTeam = spaceDataTransport(team, connection)
     const service = { ...first, songs: [entryFor('song', { key: 'D' })] }
     await replay(oldTeam, currentTeam, service, mergeSpaceRecord, 'me')
