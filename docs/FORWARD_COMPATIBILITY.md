@@ -41,8 +41,8 @@ and `just released-sync` says when every version it tests keeps it.
   device, each edit, a merge and the Worker. All of them must be there after.
 - `just released-sync` (in `just ci`): one of everything this version writes (`tests/everything.ts`) goes through each protected published
   version, is changed there and sent back. The fixtures are `Required<…>` of the types, so a field that is added has to be given a value, and
-  is then tested. It covers the last two publications, which at a dozen releases a day is a few hours: before writing a new field, run it for
-  older ones too (`just released-sync "BETA STABLE PREVIOUS ROLLBACK…"`), chosen by what devices run (`service.version` in Honeycomb).
+  is then tested. The versions are the protected ones, and the last of each day for two weeks (`oneADay`, `scripts/released-api.ts`). Before
+  writing a new field, look at what devices run too (`service.version` in Honeycomb): one that was away for longer is older.
 - `tests/space-data-sync.test.ts`, `library-song-sync-*.node.test.ts`: records that cannot be read, and what is read again after an update.
 
 ## What does not keep it, on purpose

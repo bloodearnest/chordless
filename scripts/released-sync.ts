@@ -22,7 +22,7 @@ import { FakeOverlays } from '../tests/overlay-server-fake.ts'
 import { harness } from '../tests/song-sync-harness.ts'
 import { entryFor } from '../tests/space-server-fake.ts'
 import { signAccessToken } from '../worker/src/session-tokens.ts'
-import { protectedReleases } from './released-api.ts'
+import { syncedReleases } from './released-api.ts'
 
 const key = () => Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('base64')
 
@@ -371,7 +371,7 @@ async function exercise(dir: string) {
 }
 
 const waiting = new Set<string>()
-for (const { version } of protectedReleases(process.argv.slice(2))) {
+for (const version of syncedReleases(process.argv.slice(2))) {
   console.log(`Testing settings and setlist sync from client ${version}`)
   // Keep relative imports in the released tree. Bare package imports resolve to the checkout's dependencies.
   const dir = mkdtempSync('.released-sync-')
