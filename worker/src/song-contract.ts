@@ -29,8 +29,10 @@ export const bundle = z
     musicxml: text,
     base: z.string().optional(),
     editedFrom: z.string().min(1).max(128).optional(),
+    baseMusicxml: z.string().optional(),
   })
   .meta({
     id: 'SongBundle',
-    description: 'At most 8 MiB serialized. Include base and editedFrom together for edits.',
+    description:
+      'At most 8 MiB serialized. Include base and editedFrom together for edits, and baseMusicxml where the score was edited too. Fields that are not listed are kept.',
   })

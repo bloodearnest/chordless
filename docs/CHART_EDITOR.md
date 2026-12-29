@@ -119,6 +119,10 @@ editor for a day, and that was not a good idea (the owner). So holding a line in
   the keyboard. As a hold cannot be seen, a toast says so ("Right-click", on a device used with a mouse) each time edit mode is turned on, with "Don’t show again", which is kept on the device (`src/js/edit-hint.ts`).
 - **Next: it asks first what one is doing**: *fixing a mistake*, which is put right in the song itself, in every setlist that has it, with the original kept to go back to; or *making a
   new variant*. This changes the rule that an import is never changed ("An edit always makes a version", above), as a wrong word is not another variant: the owner, 2026-12-28.
+- **How a fix is kept** (the owner, 2026-12-29). *A small one*, words and chords on the notes there are, is a list of what was changed, in the MusicXML itself (a `miscellaneous-field`), so it can be
+  taken back, and put on again when the chart is made again or comes again from an import. *A larger one*, that changes the notes or the bars, is a fork: the whole changed sheet, copy on write, with the whole
+  original beside it (`baseMusicxml` in the song's bundle, CENTRAL_STORAGE.md). Either keeps the chart's text from before in `base`. Devices keep `baseMusicxml`, and any field they do not know, since 2026-12-29:
+  before, one that did not know a field sent the song back without it.
 - **Then**: adding a chord to a word; then "just this verse" (below), which is asked there too.
 
 ### Next: every verse, or just this one (the owner, 2026-12-28)

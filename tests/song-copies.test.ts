@@ -7,6 +7,7 @@ import { expect } from '@open-wc/testing'
 import type { ChordProRecord, SongRecord } from '../src/js/data-types.ts'
 import type { ChordlessDB } from '../src/js/db.ts'
 import { syncLibrarySongs } from '../src/js/library-song-sync.ts'
+import { scoreRecord } from '../src/js/score-record.ts'
 import { hashText } from '../src/js/song-utils.ts'
 import { createExport, importIntoSpace, readExport } from '../src/js/space-export.ts'
 import { planReset, resetToExport } from '../src/js/space-restore.ts'
@@ -85,7 +86,10 @@ const CHART: Required<ChordProRecord> = {
   lastModified: 1,
   base: BEFORE,
   editedFrom: 'hash-of-before',
+  unknown: { fork: { of: 'alpha' } },
 }
+
+const SHEET = { xml: '<score-partwise>edited</score-partwise>', base: '<score-partwise/>' }
 
 /** Between this device and the library it is in: no part of the song */
 const THE_LIBRARYS = {
@@ -108,6 +112,7 @@ const NEW_CHART = {
   createdDate: 'when it was copied',
   modifiedDate: 'when it was copied',
   lastModified: 'no longer written',
+  unknown: 'a newer app’s, for the library it is in',
 }
 
 type Lost<T> = Partial<Record<keyof T, string>>
@@ -130,6 +135,8 @@ async function expectWhole(
   const chart = must(await db.getChordPro(song.chordproFileId))
   expect(changed<SongRecord>(SONG, song, lost), 'of the song').to.deep.equal([])
   expect(changed<ChordProRecord>(CHART, chart, lostOfChart), 'of its chart').to.deep.equal([])
+  const { xml, base } = must(await db.getScore(uuid))
+  expect({ xml, base }, 'of its lead sheet').to.deep.equal(SHEET)
 }
 
 describe('A song that is copied, backed up or put back', () => {
@@ -139,6 +146,7 @@ describe('A song that is copied, backed up or put back', () => {
     const { db } = await makeDevice('phone')
     await db.saveChordPro(structuredClone(CHART))
     await db.saveSong({ ...structuredClone(SONG), ...song })
+    await db.saveScore({ ...scoreRecord('alpha', SHEET.xml, 'G'), base: SHEET.base })
     return db
   }
   const fileOf = async (db: ChordlessDB) => readExport(await createExport(db, 'Space'))
@@ -279,13 +287,14 @@ describe('A song that is copied, backed up or put back', () => {
     const { readZip, writeZip } = await import('../src/js/utils/zip.ts')
     const zip = await readZip(await createExport(await deviceWithSong(), 'Space'))
     const kept = zip.entries.filter(entry => !entry.fileName.includes('before-edit'))
-    expect(zip.entries.length - kept.length).to.equal(1)
+    expect(zip.entries.length - kept.length).to.equal(2)
     const files = await Promise.all(
       kept.map(async entry => ({ name: entry.fileName, data: await zip.read(entry) }))
     )
     const file = await readExport(await writeZip(files))
     expect(file.edits.size).to.equal(0)
     expect(file.songs).to.have.length(1)
+    expect(file.scores.map(({ xml, base }) => [xml, base])).to.deep.equal([[SHEET.xml, undefined]])
   })
 
   it('is sent to its library as an edit of the song once it is put back, and is no clash', async () => {

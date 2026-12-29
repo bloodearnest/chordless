@@ -89,6 +89,8 @@ interface ExportScore {
   uuid: string
   key: string | null
   file: string
+  /** Of an edited one: the file of it before the edit */
+  before?: string
 }
 
 /** An export file read into memory */
@@ -173,9 +175,17 @@ export async function createExport(
   for (const record of await db.getAllScores()) {
     const song = exportedSongs.get(record.uuid)
     if (!song) continue
-    const file = `scores/${slug(song.title)}-${shortId(record.uuid)}.lead-sheet.musicxml`
+    const name = `scores/${slug(song.title)}-${shortId(record.uuid)}`
+    const file = `${name}.lead-sheet.musicxml`
     files.push({ name: file, data: record.xml })
-    scores.push({ uuid: record.uuid, key: record.key, file })
+    const before = `${name}.before-edit.musicxml`
+    if (record.base !== undefined) files.push({ name: before, data: record.base })
+    scores.push({
+      uuid: record.uuid,
+      key: record.key,
+      file,
+      ...(record.base === undefined ? {} : { before }),
+    })
   }
 
   let setlistCount = 0
@@ -293,7 +303,10 @@ export async function readExport(file: Blob): Promise<SpaceExport> {
   if (byName.has('scores.json')) {
     for (const score of JSON.parse(await text('scores.json')) as ExportScore[]) {
       if (!byName.has(score.file)) continue
-      scores.push(scoreRecord(score.uuid, await text(score.file), score.key))
+      scores.push({
+        ...scoreRecord(score.uuid, await text(score.file), score.key),
+        ...(score.before && byName.has(score.before) ? { base: await text(score.before) } : {}),
+      })
     }
   }
 

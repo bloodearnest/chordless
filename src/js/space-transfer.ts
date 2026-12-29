@@ -162,7 +162,11 @@ async function copyScores(
   for (const record of (await source.getAllScores?.()) ?? []) {
     const to = songs.get(record.uuid)
     if (!to || (await destination.getScore(to))) continue
-    await destination.saveScore(scoreRecord(to, record.xml, record.key))
+    const { base } = record
+    await destination.saveScore({
+      ...scoreRecord(to, record.xml, record.key),
+      ...(base === undefined ? {} : { base }),
+    })
     report.scoresAdded++
   }
 }

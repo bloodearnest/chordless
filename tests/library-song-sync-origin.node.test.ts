@@ -271,6 +271,44 @@ test('an edited chart keeps the text before the edit, with its hash, in the bund
   assert.equal(two.chart().editedFrom, 'abc123')
 })
 
+/** A song that a newer app put in the library, with an edited sheet and a field that this one does not know */
+const NEWER = {
+  format: 1,
+  chordpro: '{title: Song}\n[A]Holy',
+  musicxml: '<score-partwise>edited</score-partwise>',
+  base: CHART,
+  editedFrom: 'abc123',
+  baseMusicxml: '<score-partwise/>',
+  fork: { of: 'song-2', sheet: true },
+}
+
+test('the lead sheet before an edit, and what a newer app added, are kept: the song is not sent again for them', async () => {
+  const one = harness(song())
+  await syncLibrarySongs('team-1', one.db, one.connection)
+  const device = harness(null)
+  device.library.song = {
+    ...(one.library.song as SpaceSong),
+    contentHash: await sha256Hex(JSON.stringify(NEWER)),
+  }
+  device.library.bundle = NEWER
+  for (const _ of [1, 2]) await syncLibrarySongs('team-1', device.db, device.connection)
+  assert.deepEqual(device.chart().unknown, { fork: NEWER.fork })
+  assert.equal((await device.db.getScore('song-1'))?.base, NEWER.baseMusicxml)
+  assert.equal(device.puts.length, 0)
+
+  // Changed here, it is sent with all of that, in the order it came in
+  const chart = device.chart()
+  chart.content = '{title: Song}\n[D]Holy'
+  chart.contentHash = hashText(chart.content)
+  ;(device.local() as SongRecord).modifiedDate = new Date().toISOString()
+  await syncLibrarySongs('team-1', device.db, device.connection)
+  assert.equal(device.puts.length, 1)
+  assert.equal(
+    JSON.stringify(device.puts[0]?.bundle),
+    JSON.stringify({ ...NEWER, chordpro: chart.content })
+  )
+})
+
 test('a bundle with a base that is not text is refused', async () => {
   const device = harness(null)
   device.library.song = {
