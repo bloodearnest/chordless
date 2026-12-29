@@ -51,7 +51,13 @@ import type { StructureJumpEvent } from '../../components/structure-viewer.ts'
 import '../../components/status-message.ts'
 import { findSong, withSpace } from '../all-spaces.ts'
 import type { ChartEditedEvent } from '../chart-edited.ts'
-import type { ParsedChart, SectionState, SongWithContent } from '../data-types.ts'
+import type {
+  ParsedChart,
+  SectionState,
+  SongIndexRecord,
+  SongWithContent,
+  Space,
+} from '../data-types.ts'
 import { watchData } from '../data-watcher.ts'
 import { type ChordlessDB, openSpace } from '../db.ts'
 import { goToSection } from '../go-to-section.ts'
@@ -103,6 +109,9 @@ const PREFERENCES = [
   SectionDefaultsEvent,
   StructureViewerEvent,
 ]
+
+/** A song in the list of those deleted: with its space, and what kind of version it is */
+type DeletedSong = SongIndexRecord & { space: Space; kind: string }
 
 export class LibraryView extends PageView {
   /** The pause in typing before the search goes in the URL (a property for tests to shorten) */
@@ -233,7 +242,7 @@ export class LibraryView extends PageView {
 
   #deleted = new Task(this, {
     args: () => [this._editing],
-    task: async ([editing]) => {
+    task: async ([editing]): Promise<DeletedSong[]> => {
       if (!editing) return []
       const { onePerLibrary } = await import('../library-scope.ts')
       const spaces = (await listSpaces()).filter(
@@ -255,6 +264,25 @@ export class LibraryView extends PageView {
       return deleted.flat().sort((a, b) => a.title.localeCompare(b.title))
     },
   })
+
+  #renderDeleted(deleted: DeletedSong[]) {
+    if (!deleted.length) return ''
+    return html`
+      <details class="deleted-songs">
+        <summary>${t('library-deleted-songs')}</summary>
+        <ul>${deleted.map(
+          song => html`
+          <li>
+            ${song.title}
+            <span>${[spaceTitle(song.space), givenName(song), song.kind].filter(Boolean).join(' · ')}</span>
+            <button type="button" class="btn" aria-label=${t('library-restore-song', { title: song.title })}
+              @click=${() => this.#restoreSong(song.space.id, song.songUuid)}>${t('library-restore')}</button>
+          </li>
+        `
+        )}</ul>
+      </details>
+    `
+  }
 
   async #restoreSong(spaceId: string, songUuid: string): Promise<void> {
     try {
@@ -818,24 +846,9 @@ export class LibraryView extends PageView {
             ${
               this._editing
                 ? this.#deleted.render({
-                    complete: deleted =>
-                      deleted.length
-                        ? html`
-                <details class="deleted-songs">
-                  <summary>${t('library-deleted-songs')}</summary>
-                  <ul>${deleted.map(
-                    song => html`
-                    <li>
-                      ${song.title}
-                      <span>${[spaceTitle(song.space), givenName(song), song.kind].filter(Boolean).join(' · ')}</span>
-                      <button type="button" class="btn" aria-label=${t('library-restore-song', { title: song.title })}
-                        @click=${() => this.#restoreSong(song.space.id, song.songUuid)}>${t('library-restore')}</button>
-                    </li>
-                  `
-                  )}</ul>
-                </details>
-              `
-                        : '',
+                    // (while it is read again it stays as it was, open if it was)
+                    pending: () => this.#renderDeleted(this.#deleted.value ?? []),
+                    complete: deleted => this.#renderDeleted(deleted),
                   })
                 : ''
             }
