@@ -462,7 +462,7 @@ export async function putSong(
   const songWrite = query(
     db,
     current
-      ? sql`UPDATE library_songs SET ${setting(columns)}, version = version + 1
+      ? sql`UPDATE library_songs SET ${setting({ ...columns, version: sql`version + 1` })}
           WHERE library_id = ${libraryId} AND song_uuid = ${songId} AND version = ${current.version}
             AND EXISTS (SELECT 1 FROM libraries l WHERE l.library_id = library_songs.library_id AND ${mayWrite})`
       : insertInto(

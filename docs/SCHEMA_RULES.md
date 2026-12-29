@@ -110,7 +110,7 @@ parameters, so a statement with `.bind(…)` beside it has to be counted, and on
 - **A row is put in with `insertInto(table, { column: value }, where?)`, and changed with `SET ${setting({ column: value })}`**, so that no value is beside the wrong column.
 - **SQL stays beside the code that uses it**: of 166 statements 156 were different (2026-12-29), so a module of them all would only take each away from its reader.
 
-Being moved over a file at a time, from `.prepare(…).bind(…)`: `church.ts`, `library-songs.ts`, `library-history.ts` and `library-activity.ts` are. When all are, a lint rule refuses the old way.
+Being moved over a file at a time, from `.prepare(…).bind(…)`: those of churches, the library, setlists, shares and overlays are. When all are, a lint rule refuses the old way.
 
 ## The diagram
 

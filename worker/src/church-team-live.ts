@@ -13,6 +13,7 @@ import { jsonResponse } from './http.ts'
 import { authenticate, SESSION_PROVIDER, sessionProvider } from './identity.ts'
 import { type LiveAttachment, tokenFromProtocol } from './live-relay.ts'
 import { cookieHeaders } from './session-cookie.ts'
+import { query, sql } from './sql.ts'
 
 const PATH = /^\/api\/teams\/([A-Za-z0-9_-]{1,64})\/live$/
 
@@ -27,14 +28,12 @@ export async function churchTeamRole(
   team: string,
   account: string
 ): Promise<MemberRole | null> {
-  const row = await db
-    .prepare(
-      `SELECT m.role FROM teams t JOIN churches c ON c.church_id = t.church_id
+  const row = await query(
+    db,
+    sql`SELECT m.role FROM teams t JOIN churches c ON c.church_id = t.church_id
       JOIN church_members m ON m.church_id = c.church_id
-      WHERE t.space_id = ? AND m.account_id = ? AND t.ended_at IS NULL AND c.ended_at IS NULL`
-    )
-    .bind(team, account)
-    .first<{ role: MemberRole }>()
+      WHERE t.space_id = ${team} AND m.account_id = ${account} AND t.ended_at IS NULL AND c.ended_at IS NULL`
+  ).first<{ role: MemberRole }>()
   return row?.role ?? null
 }
 
