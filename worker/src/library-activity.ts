@@ -5,6 +5,7 @@
  */
 import { ulid } from '../../src/js/ulid.ts'
 import type { D1Db, D1Statement } from './d1.ts'
+import { insertInto, query, type Sql, sql } from './sql.ts'
 
 /** What an entry says happened. Not a list the table checks (a new kind is no migration), so this is where it is kept */
 export const ACTIVITY_KINDS = [
@@ -87,45 +88,48 @@ export interface SongWrite {
   summary?: Record<string, unknown>
 }
 
-const ENTRY = `INSERT INTO activity (activity_id, library_id, kind, actor_account_id, at, song_uuid, version, content_hash, batch_id, summary)
-  SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?`
 // Two writers can target the same version in the same millisecond. The winner
 // records its entry in its own atomic batch, so a later batch must also check
 // that this version has no entry before claiming it.
-const WHEN_WRITTEN = `WHERE EXISTS (
-  SELECT 1 FROM library_songs s
-  WHERE s.library_id = ? AND s.song_uuid = ? AND s.version = ? AND s.modified_at = ?
-    AND NOT EXISTS (SELECT 1 FROM activity a
-      WHERE a.library_id = s.library_id AND a.song_uuid = s.song_uuid AND a.version = s.version)
-)`
+const whenWritten = ({ libraryId, songUuid, version, modifiedAt }: SongWrite): Sql =>
+  sql`EXISTS (
+    SELECT 1 FROM library_songs s
+    WHERE s.library_id = ${libraryId} AND s.song_uuid = ${songUuid} AND s.version = ${version} AND s.modified_at = ${modifiedAt}
+      AND NOT EXISTS (SELECT 1 FROM activity a
+        WHERE a.library_id = s.library_id AND a.song_uuid = s.song_uuid AND a.version = s.version)
+  )`
 
 /**
  * The statements to run in the batch, after the song's own write: a baseline entry first when the song has no history yet (the chart as it was
  * just before, so the first edit can be undone), then the entry for this write. Ids are ULIDs made here, in order.
  */
 export function songActivity(db: D1Db, write: SongWrite) {
-  const guard = [write.libraryId, write.songUuid, write.version, write.modifiedAt]
+  const about = {
+    library_id: write.libraryId,
+    at: write.modifiedAt,
+    song_uuid: write.songUuid,
+  }
   const statements: D1Statement[] = []
   if (write.before && write.beforeVersion !== null) {
     statements.push(
-      db
-        .prepare(`${ENTRY} ${WHEN_WRITTEN}
-        AND NOT EXISTS (SELECT 1 FROM activity WHERE library_id = ? AND song_uuid = ?)`)
-        .bind(
-          ulid(),
-          write.libraryId,
-          'baseline',
-          null,
-          write.modifiedAt,
-          write.songUuid,
-          write.beforeVersion,
-          write.before.contentHash,
-          null,
-          '{}',
-          ...guard,
-          write.libraryId,
-          write.songUuid
+      query(
+        db,
+        insertInto(
+          'activity',
+          {
+            ...about,
+            activity_id: ulid(),
+            kind: 'baseline',
+            actor_account_id: null,
+            version: write.beforeVersion,
+            content_hash: write.before.contentHash,
+            batch_id: null,
+            summary: '{}',
+          },
+          sql`${whenWritten(write)}
+            AND NOT EXISTS (SELECT 1 FROM activity WHERE library_id = ${write.libraryId} AND song_uuid = ${write.songUuid})`
         )
+      )
     )
   }
   const { kind, summary } = write.kind
@@ -133,21 +137,23 @@ export function songActivity(db: D1Db, write: SongWrite) {
     : classifyWrite(write.before, write.after)
   const activityId = ulid()
   statements.push(
-    db
-      .prepare(`${ENTRY} ${WHEN_WRITTEN}`)
-      .bind(
-        activityId,
-        write.libraryId,
-        kind,
-        write.actorAccountId,
-        write.modifiedAt,
-        write.songUuid,
-        write.version,
-        write.after.contentHash,
-        write.batchId,
-        JSON.stringify(summary),
-        ...guard
+    query(
+      db,
+      insertInto(
+        'activity',
+        {
+          ...about,
+          activity_id: activityId,
+          kind,
+          actor_account_id: write.actorAccountId,
+          version: write.version,
+          content_hash: write.after.contentHash,
+          batch_id: write.batchId,
+          summary: JSON.stringify(summary),
+        },
+        whenWritten(write)
       )
+    )
   )
   return { activityId, statements }
 }
@@ -159,8 +165,8 @@ export type PeopleKind = 'invited' | 'joined' | 'removed' | 'left'
 export const INVITE_ADDRESS_DAYS = 30
 
 /**
- * An entry about the church's people, to go in the same batch as the change it records, and made only where `guard` (a condition in SQL,
- * with its values) holds, so that a change that did not take leaves none. The person it is about is `subject` (null for an invitation, whose
+ * An entry about the church's people, to go in the same batch as the change it records, and made only where `guard`
+ * holds, so that a change that did not take leaves none. The person it is about is `subject` (null for an invitation, whose
  * person has no account yet); what is kept of them is that, the role, and, for an invitation, the address (see `INVITE_ADDRESS_DAYS`).
  */
 export function peopleEntry(
@@ -173,31 +179,33 @@ export function peopleEntry(
     summary: Record<string, unknown>
     at: string
   },
-  guard: { sql: string; values: readonly unknown[] }
+  guard: Sql
 ): D1Statement {
-  return db
-    .prepare(`INSERT INTO activity (activity_id, church_id, kind, actor_account_id, subject_account_id, at, summary)
-      SELECT ?, ?, ?, ?, ?, ?, ? WHERE ${guard.sql}`)
-    .bind(
-      ulid(),
-      entry.church,
-      entry.kind,
-      entry.actor,
-      entry.subject,
-      entry.at,
-      JSON.stringify(entry.summary),
-      ...guard.values
+  return query(
+    db,
+    insertInto(
+      'activity',
+      {
+        activity_id: ulid(),
+        church_id: entry.church,
+        kind: entry.kind,
+        actor_account_id: entry.actor,
+        subject_account_id: entry.subject,
+        at: entry.at,
+        summary: JSON.stringify(entry.summary),
+      },
+      guard
     )
+  )
 }
 
 /** The daily run takes the address out of invitations older than `INVITE_ADDRESS_DAYS`; how many it blanked */
 export async function blankOldInviteAddresses(db: D1Db, now: Date = new Date()): Promise<number> {
   const before = new Date(now.getTime() - INVITE_ADDRESS_DAYS * 24 * 60 * 60 * 1000).toISOString()
-  const result = await db
-    .prepare(
-      "UPDATE activity SET summary = json_remove(summary, '$.email') WHERE kind = 'invited' AND at < ? AND json_extract(summary, '$.email') IS NOT NULL"
-    )
-    .bind(before)
-    .run()
+  const result = await query(
+    db,
+    sql`UPDATE activity SET summary = json_remove(summary, '$.email')
+      WHERE kind = 'invited' AND at < ${before} AND json_extract(summary, '$.email') IS NOT NULL`
+  ).run()
   return result.meta.changes
 }

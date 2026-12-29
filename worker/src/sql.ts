@@ -61,6 +61,13 @@ export function insertInto(table: string, row: Record<string, SqlValue>, where?:
   return where ? sql`${into} SELECT ${list} WHERE ${where}` : sql`${into} VALUES (${list})`
 }
 
+/** What an UPDATE sets, each value beside the name of its column */
+export function setting(row: Record<string, SqlValue>): Sql {
+  const columns = Object.keys(row)
+  for (const name of columns) if (!NAME.test(name)) throw new Error(`Not a name: ${name}`)
+  return new Sql(columns.map(name => `${name} = ?`).join(', '), Object.values(row))
+}
+
 /** The statement, to run or to put in a batch */
 export const query = (db: D1Db, { sql: text, values }: Sql): D1Statement =>
   values.length ? db.prepare(text).bind(...values) : db.prepare(text)

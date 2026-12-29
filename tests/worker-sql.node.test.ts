@@ -9,7 +9,7 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 import fc from 'fast-check'
-import { insertInto, query, Sql, type SqlValue, sql } from '../worker/src/sql.ts'
+import { insertInto, query, Sql, type SqlValue, setting, sql } from '../worker/src/sql.ts'
 import { d1Db } from './d1-db.ts'
 
 const params = {
@@ -173,9 +173,32 @@ describe('a row to insert', () => {
     )
   })
 
+  test('is changed with each value beside its column, and the rest of it left', async () => {
+    const { db, sql: raw } = d1Db()
+    raw.exec('CREATE TABLE things (id INTEGER, name TEXT, note TEXT) STRICT')
+    const was = { id: 1, name: 'one', note: 'two' }
+    const change = fc.record({ name: text, note: fc.option(text) }, { requiredKeys: [], noNullPrototype: true }) // biome-ignore format: one line
+    await fc.assert(
+      fc.asyncProperty(change, async to => {
+        fc.pre(Object.keys(to).length > 0)
+        raw.exec(
+          "DELETE FROM things; INSERT INTO things VALUES (1, 'one', 'two'), (2, 'one', 'two')"
+        )
+        await query(db, sql`UPDATE things SET ${setting(to)} WHERE id = ${1}`).run()
+        const { results } = await query(db, sql`SELECT * FROM things ORDER BY id`).all()
+        assert.deepEqual(results, [
+          { ...was, ...to },
+          { ...was, id: 2 },
+        ])
+      }),
+      { ...params, numRuns: Math.min(params.numRuns, 300) }
+    )
+  })
+
   test('has no name but a plain one, as a name becomes part of the text', () => {
     for (const bad of ['a; DROP TABLE teams', 'A', '1a', 'a b', '', 'a"'])
-      assert.throws(() => insertInto('things', { [bad]: 1 }), /Not a name/)
+      for (const make of [() => insertInto('things', { [bad]: 1 }), () => setting({ [bad]: 1 })])
+        assert.throws(make, /Not a name/)
     assert.throws(() => insertInto('things)', { a: 1 }), /Not a name/)
   })
 })

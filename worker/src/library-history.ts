@@ -11,8 +11,9 @@ import { sha256Hex } from '../../src/js/utils/bytes.ts'
 import { isRecord, jsonResponse, Refusal, readJson } from './http.ts'
 import { songActivity } from './library-activity.ts'
 import type { LibraryRequest } from './library-api.ts'
-import { type SongRow, sideOf, song } from './library-songs.ts'
+import { librarySong, sideOf, song } from './library-songs.ts'
 import { notifySongShares } from './share-notify.ts'
+import { insertInto, query, sql } from './sql.ts'
 
 /** The most entries one answer lists: a song's history is a few dozen, so this is a limit and not a page */
 const LIMIT = 200
@@ -62,21 +63,18 @@ export async function history(
 ) {
   const { songId: songUuid, entryId } = params
   const { db, bucket, accountId, libraryId, permitted } = access
-  const current = await db
-    .prepare('SELECT * FROM library_songs WHERE library_id = ? AND song_uuid = ?')
-    .bind(libraryId, songUuid)
-    .first<SongRow>()
+  const current = await librarySong(db, libraryId, songUuid)
   if (!current) throw new Refusal(404, 'No such song')
   const mayRestore = permitted.account_id !== null || permitted.role === 'admin'
 
   if (action === 'list') {
-    const rows = await db
-      .prepare(`SELECT a.activity_id AS id, a.kind, a.at, a.version, a.content_hash AS hash, a.batch_id AS batch, a.summary,
+    const rows = await query(
+      db,
+      sql`SELECT a.activity_id AS id, a.kind, a.at, a.version, a.content_hash AS hash, a.batch_id AS batch, a.summary,
           a.actor_account_id AS actorId, p.name AS actorName
           FROM activity a LEFT JOIN accounts p ON p.account_id = a.actor_account_id
-          WHERE a.library_id = ? AND a.song_uuid = ? ORDER BY a.activity_id DESC LIMIT ${LIMIT}`)
-      .bind(libraryId, songUuid)
-      .all<EntryRow>()
+          WHERE a.library_id = ${libraryId} AND a.song_uuid = ${songUuid} ORDER BY a.activity_id DESC LIMIT ${LIMIT}`
+    ).all<EntryRow>()
     return jsonResponse({
       song: song(current),
       mayRestore,
@@ -85,12 +83,12 @@ export async function history(
   }
 
   const found = entryId
-    ? await db
-        .prepare(
-          'SELECT activity_id AS id, content_hash AS hash FROM activity WHERE activity_id = ? AND library_id = ? AND song_uuid = ?'
-        )
-        .bind(entryId, libraryId, songUuid)
-        .first<{ id: string; hash: string | null }>()
+    ? await query(
+        db,
+        sql`SELECT activity_id AS id, content_hash AS hash
+      FROM activity
+      WHERE activity_id = ${entryId} AND library_id = ${libraryId} AND song_uuid = ${songUuid}`
+      ).first<{ id: string; hash: string | null }>()
     : null
   if (entryId && !found) throw new Refusal(404, 'No such entry')
 
@@ -147,22 +145,13 @@ export async function history(
       })
     }
 
-    const restore = db
-      .prepare(`UPDATE library_songs SET content_hash = ?, bundle_ref = ?, has_score = ?, detection = NULL, version = version + 1, modified_at = ?
-        WHERE library_id = ? AND song_uuid = ? AND version = ? AND EXISTS (SELECT 1 FROM libraries l WHERE l.library_id = library_songs.library_id
-          AND (l.account_id = ? OR EXISTS (SELECT 1 FROM church_members m JOIN churches c ON c.church_id = m.church_id
-            WHERE m.church_id = l.church_id AND m.account_id = ? AND m.role = 'admin' AND c.ended_at IS NULL)))`)
-      .bind(
-        found.hash,
-        bundleKey(libraryId, songUuid, found.hash),
-        previous.bundle.musicxml === null ? 0 : 1,
-        now,
-        libraryId,
-        songUuid,
-        base,
-        accountId,
-        accountId
-      )
+    const restore = query(
+      db,
+      sql`UPDATE library_songs SET content_hash = ${found.hash}, bundle_ref = ${bundleKey(libraryId, songUuid, found.hash)}, has_score = ${previous.bundle.musicxml === null ? 0 : 1}, detection = NULL, version = version + 1, modified_at = ${now}
+        WHERE library_id = ${libraryId} AND song_uuid = ${songUuid} AND version = ${current.version} AND EXISTS (SELECT 1 FROM libraries l WHERE l.library_id = library_songs.library_id
+          AND (l.account_id = ${accountId} OR EXISTS (SELECT 1 FROM church_members m JOIN churches c ON c.church_id = m.church_id
+            WHERE m.church_id = l.church_id AND m.account_id = ${accountId} AND m.role = 'admin' AND c.ended_at IS NULL)))`
+    )
     const revert = songActivity(db, {
       libraryId,
       songUuid,
@@ -187,33 +176,39 @@ export async function history(
       }
       // Only this restore's own history entry can authorize keeping its variant.
       statements.push(
-        db
-          .prepare(`INSERT INTO library_songs (library_id, song_uuid, song_id, title, ccli, song_key, licence, is_default, variant_of, variant_label, import_source, has_score, generator, detection, form, unknown, content_hash, bundle_ref, version, modified_at)
-            SELECT ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?
-            WHERE EXISTS (SELECT 1 FROM activity WHERE activity_id = ?)`)
-          .bind(
-            libraryId,
-            variantUuid,
-            current.song_id,
-            current.title,
-            current.ccli,
-            current.song_key,
-            current.licence,
-            after.variantOf,
-            label,
-            current.import_source,
-            current.has_score,
-            current.generator,
-            current.detection,
-            // (the version kept as a variant keeps its form: it describes this content. The song reverted keeps its own,
-            // which says what it was worked out from, and so is worked out again as stale, keeping what a person decided)
-            current.form,
-            current.unknown,
-            current.content_hash,
-            current.content_hash ? bundleKey(libraryId, variantUuid, current.content_hash) : null,
-            now,
-            revert.activityId
-          ),
+        query(
+          db,
+          insertInto(
+            'library_songs',
+            {
+              library_id: libraryId,
+              song_uuid: variantUuid,
+              song_id: current.song_id,
+              title: current.title,
+              ccli: current.ccli,
+              song_key: current.song_key,
+              licence: current.licence,
+              is_default: 0,
+              variant_of: after.variantOf,
+              variant_label: label,
+              import_source: current.import_source,
+              has_score: current.has_score,
+              generator: current.generator,
+              detection: current.detection,
+              // (the version kept as a variant keeps its form: it describes this content. The song reverted keeps its own,
+              // which says what it was worked out from, and so is worked out again as stale, keeping what a person decided)
+              form: current.form,
+              unknown: current.unknown,
+              content_hash: current.content_hash,
+              bundle_ref: current.content_hash
+                ? bundleKey(libraryId, variantUuid, current.content_hash)
+                : null,
+              version: 1,
+              modified_at: now,
+            },
+            sql`EXISTS (SELECT 1 FROM activity WHERE activity_id = ${revert.activityId})`
+          )
+        ),
         ...songActivity(db, {
           libraryId,
           songUuid: variantUuid,
@@ -229,24 +224,13 @@ export async function history(
     }
     const [result] = await db.batch(statements)
     if (!result.meta.changes) {
-      const fresh = await db
-        .prepare('SELECT * FROM library_songs WHERE library_id = ? AND song_uuid = ?')
-        .bind(libraryId, songUuid)
-        .first<SongRow>()
+      const fresh = await librarySong(db, libraryId, songUuid)
       if (fresh && fresh.version !== base)
         return jsonResponse({ error: 'Song changed elsewhere', current: song(fresh) }, 409)
       throw new Refusal(403, 'Access changed')
     }
-    const saved = await db
-      .prepare('SELECT * FROM library_songs WHERE library_id = ? AND song_uuid = ?')
-      .bind(libraryId, songUuid)
-      .first<SongRow>()
-    const kept = variantUuid
-      ? await db
-          .prepare('SELECT * FROM library_songs WHERE library_id = ? AND song_uuid = ?')
-          .bind(libraryId, variantUuid)
-          .first<SongRow>()
-      : null
+    const saved = await librarySong(db, libraryId, songUuid)
+    const kept = variantUuid ? await librarySong(db, libraryId, variantUuid) : null
     /* v8 ignore next -- a successful conditional D1 write must be readable in the same database */
     if (!saved) throw new Refusal(503, 'Song could not be saved')
     // (a link to a setlist shows the song as it is now)
