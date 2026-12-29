@@ -11,6 +11,7 @@ import { parseBatchId, songActivity, type WriteSide } from './library-activity.t
 import { mayLeaveOut, putBack } from './put-back.ts'
 import { notifySongShares } from './share-notify.ts'
 import { bundle as bundleSchema, metadata } from './song-contract.ts'
+import { insertInto, query, setting, sql } from './sql.ts'
 
 const MAX_BUNDLE_BYTES = 8 * 1024 * 1024
 /** What the detector's result may come to as JSON: a song with a hundred sections is a few KB */
@@ -140,15 +141,15 @@ export function canWrite(access: LibraryAccess): boolean {
 }
 
 async function access(db: D1Db, library: string, account: string): Promise<LibraryAccess | null> {
-  return db
-    .prepare(`SELECT l.library_id, l.church_id, l.account_id, m.role
+  return query(
+    db,
+    sql`SELECT l.library_id, l.church_id, l.account_id, m.role
     FROM libraries l
     LEFT JOIN churches c ON c.church_id = l.church_id AND c.ended_at IS NULL
-    LEFT JOIN church_members m ON m.church_id = l.church_id AND m.account_id = ?
-    WHERE l.library_id = ? AND ((l.account_id = ? AND l.church_id IS NULL) OR
-      (l.church_id IS NOT NULL AND c.church_id IS NOT NULL AND m.account_id IS NOT NULL))`)
-    .bind(account, library, account)
-    .first<LibraryAccess>()
+    LEFT JOIN church_members m ON m.church_id = l.church_id AND m.account_id = ${account}
+    WHERE l.library_id = ${library} AND ((l.account_id = ${account} AND l.church_id IS NULL) OR
+      (l.church_id IS NOT NULL AND c.church_id IS NOT NULL AND m.account_id IS NOT NULL))`
+  ).first<LibraryAccess>()
 }
 
 /** A signed-in account's access to a library, named by its id or by a team of its church: a refusal if it has none */
@@ -171,12 +172,12 @@ export async function authorizeLibrary(
   const libraryId =
     scope === 'teams'
       ? (
-          await db
-            .prepare(`SELECT l.library_id FROM teams t JOIN churches c ON c.church_id = t.church_id
+          await query(
+            db,
+            sql`SELECT l.library_id FROM teams t JOIN churches c ON c.church_id = t.church_id
           JOIN libraries l ON l.church_id = c.church_id JOIN church_members m ON m.church_id = c.church_id
-          WHERE t.space_id = ? AND c.ended_at IS NULL AND m.account_id = ?`)
-            .bind(scopeId, identity.sub)
-            .first<{ library_id: string }>()
+          WHERE t.space_id = ${scopeId} AND c.ended_at IS NULL AND m.account_id = ${identity.sub}`
+          ).first<{ library_id: string }>()
         )?.library_id
       : scopeId
   if (!libraryId) throw new Refusal(404, 'No such library')
@@ -188,10 +189,10 @@ export async function authorizeLibrary(
 export type Authorized = Awaited<ReturnType<typeof authorizeLibrary>>
 
 export async function listSongs({ db, libraryId }: Authorized, request: Request) {
-  const rows = await db
-    .prepare('SELECT * FROM library_songs WHERE library_id = ? ORDER BY title, song_uuid')
-    .bind(libraryId)
-    .all<SongRow>()
+  const rows = await query(
+    db,
+    sql`SELECT * FROM library_songs WHERE library_id = ${libraryId} ORDER BY title, song_uuid`
+  ).all<SongRow>()
   // The app asks for this every minute: with its ETag, a library that has not changed is a 304 (and the app has
   // nothing to compare: library-song-sync.ts)
   const data = { songs: rows.results.map(song) }
@@ -206,15 +207,15 @@ export async function listSongs({ db, libraryId }: Authorized, request: Request)
  */
 export async function listSongCreators({ db, libraryId }: Authorized) {
   // (one row of the `activity_song` index is read for each song)
-  const rows = await db
-    .prepare(`SELECT s.song_uuid AS songUuid, CASE WHEN a.kind = 'baseline' THEN json_extract(a.summary, '$.addedAt') ELSE a.at END AS at, p.name AS by FROM library_songs s
+  const rows = await query(
+    db,
+    sql`SELECT s.song_uuid AS songUuid, CASE WHEN a.kind = 'baseline' THEN json_extract(a.summary, '$.addedAt') ELSE a.at END AS at, p.name AS by FROM library_songs s
       JOIN activity a ON a.activity_id = (SELECT x.activity_id FROM activity x
         WHERE x.library_id = s.library_id AND x.song_uuid = s.song_uuid ORDER BY x.activity_id LIMIT 1)
         AND CASE WHEN a.kind = 'baseline' THEN a.actor_account_id IS NOT NULL ELSE a.version = 1 END
       LEFT JOIN accounts p ON p.account_id = a.actor_account_id
-      WHERE s.library_id = ? AND s.deleted_at IS NULL ORDER BY s.song_uuid`)
-    .bind(libraryId)
-    .all<{ songUuid: string; at: string | null; by: string | null }>()
+      WHERE s.library_id = ${libraryId} AND s.deleted_at IS NULL ORDER BY s.song_uuid`
+  ).all<{ songUuid: string; at: string | null; by: string | null }>()
   return Response.json({ creators: rows.results })
 }
 
@@ -247,10 +248,7 @@ async function withLeftOut(
 }
 
 export async function readSongBundle({ db, bucket, libraryId }: Authorized, songId: string) {
-  const row = await db
-    .prepare('SELECT * FROM library_songs WHERE library_id = ? AND song_uuid = ?')
-    .bind(libraryId, songId)
-    .first<SongRow>()
+  const row = await librarySong(db, libraryId, songId)
   if (!row?.bundle_ref) throw new Refusal(404, 'Song content is not available')
   const object = await bucket.get(row.bundle_ref)
   if (!object) throw new Refusal(503, 'Song content is temporarily unavailable')
@@ -266,6 +264,13 @@ export async function readSongBundle({ db, bucket, libraryId }: Authorized, song
   return jsonResponse({ song: song(row), bundle })
 }
 
+/** A song of a library, deleted ones too */
+export const librarySong = (db: D1Db, library: string, songUuid: string): Promise<SongRow | null> =>
+  query(
+    db,
+    sql`SELECT * FROM library_songs WHERE library_id = ${library} AND song_uuid = ${songUuid}`
+  ).first<SongRow>()
+
 export async function changeSongState(
   { db, accountId, libraryId, permitted }: Authorized,
   songId: string,
@@ -277,49 +282,37 @@ export async function changeSongState(
   const { deleted, baseVersion } = await readJson(request)
   if (typeof deleted !== 'boolean' || !Number.isInteger(baseVersion) || Number(baseVersion) < 1)
     throw new Refusal(400, 'A song deletion needs a state and a version')
-  const current = await db
-    .prepare('SELECT * FROM library_songs WHERE library_id = ? AND song_uuid = ?')
-    .bind(libraryId, songId)
-    .first<SongRow>()
+  const current = await librarySong(db, libraryId, songId)
   if (!current) throw new Refusal(404, 'No such song')
   if (Boolean(current.deleted_at) === deleted) return jsonResponse({ song: song(current) })
   if (current.version !== baseVersion) throw new Refusal(409, 'Song changed elsewhere')
   const now = new Date().toISOString()
   // A writer can delete a variant while another active version remains. Recheck that
   // rule and membership in the write, since both can change after the read.
-  const updateStatement = db
-    .prepare(`UPDATE library_songs AS target
-        SET deleted_at = ?, modified_at = ?, version = version + 1,
-          is_default = CASE WHEN ? = 0 AND EXISTS (
+  const updateStatement = query(
+    db,
+    sql`UPDATE library_songs AS target
+        SET deleted_at = ${deleted ? now : null}, modified_at = ${now}, version = version + 1,
+          is_default = CASE WHEN ${Number(deleted)} = 0 AND EXISTS (
             SELECT 1 FROM library_songs sibling
             WHERE sibling.library_id = target.library_id AND sibling.song_id = target.song_id
               AND sibling.song_uuid <> target.song_uuid AND sibling.deleted_at IS NULL
               AND sibling.is_default = 1
           ) THEN 0 ELSE is_default END
-        WHERE library_id = ? AND song_uuid = ? AND version = ? AND EXISTS (
+        WHERE library_id = ${libraryId} AND song_uuid = ${songId} AND version = ${baseVersion} AND EXISTS (
           SELECT 1 FROM libraries l WHERE l.library_id = target.library_id AND (
-            l.account_id = ? OR EXISTS (
+            l.account_id = ${accountId} OR EXISTS (
               SELECT 1 FROM church_members m JOIN churches c ON c.church_id = m.church_id
-              WHERE m.church_id = l.church_id AND c.ended_at IS NULL AND m.account_id = ?
-                AND (m.role = 'admin' OR (m.role = 'writer' AND ? = 1 AND EXISTS (
+              WHERE m.church_id = l.church_id AND c.ended_at IS NULL AND m.account_id = ${accountId}
+                AND (m.role = 'admin' OR (m.role = 'writer' AND ${Number(deleted)} = 1 AND EXISTS (
                   SELECT 1 FROM library_songs sibling
                   WHERE sibling.library_id = target.library_id AND sibling.song_id = target.song_id
                     AND sibling.song_uuid <> target.song_uuid AND sibling.deleted_at IS NULL
                 )))
             )
           )
-        ) RETURNING *`)
-    .bind(
-      deleted ? now : null,
-      now,
-      Number(deleted),
-      libraryId,
-      songId,
-      baseVersion,
-      accountId,
-      accountId,
-      Number(deleted)
-    )
+        ) RETURNING *`
+  )
   // A deletion or restore is a write of the song too, so it is in the history in the same batch
   const [change] = await db.batch([
     updateStatement,
@@ -338,10 +331,10 @@ export async function changeSongState(
   ])
   const updated = (change.results[0] as SongRow | undefined) ?? null
   if (!updated) {
-    const latest = await db
-      .prepare('SELECT version FROM library_songs WHERE library_id = ? AND song_uuid = ?')
-      .bind(libraryId, songId)
-      .first<{ version: number }>()
+    const latest = await query(
+      db,
+      sql`SELECT version FROM library_songs WHERE library_id = ${libraryId} AND song_uuid = ${songId}`
+    ).first<{ version: number }>()
     if (latest?.version !== current.version) throw new Refusal(409, 'Song changed elsewhere')
     throw new Refusal(
       403,
@@ -371,10 +364,7 @@ export async function putSong(
   const parsedBundle = parseBundle(body.bundle)
   const sentHash = await sha256Hex(parsedBundle.serialized)
   const now = new Date().toISOString()
-  const current = await db
-    .prepare('SELECT * FROM library_songs WHERE library_id = ? AND song_uuid = ?')
-    .bind(libraryId, songId)
-    .first<SongRow>()
+  const current = await librarySong(db, libraryId, songId)
   if (current && current.version !== base)
     return jsonResponse({ error: 'Song changed elsewhere', current: song(current) }, 409)
   if (!current && base !== null)
@@ -407,12 +397,13 @@ export async function putSong(
   const deleted = base === null && body.deleted === true
   const church = permitted.account_id === null && !deleted
   const twinOf = () =>
-    db
-      .prepare(
-        'SELECT * FROM library_songs WHERE library_id = ? AND content_hash = ? AND song_uuid <> ? AND deleted_at IS NULL ORDER BY modified_at, song_uuid LIMIT 1'
-      )
-      .bind(libraryId, hash, songId)
-      .first<SongRow>()
+    query(
+      db,
+      sql`SELECT *
+      FROM library_songs
+      WHERE library_id = ${libraryId} AND content_hash = ${hash} AND song_uuid <> ${songId} AND deleted_at IS NULL
+      ORDER BY modified_at, song_uuid LIMIT 1`
+    ).first<SongRow>()
   if (!current && church) {
     const twin = await twinOf()
     if (twin) return jsonResponse({ song: song(twin), mergedInto: twin.song_uuid }, 200)
@@ -444,69 +435,50 @@ export async function putSong(
       httpMetadata: { contentType: 'application/json; charset=utf-8' },
     })
   }
-  const role =
+  const mayWrite =
     permitted.account_id !== null
-      ? 'l.account_id = ?'
-      : "EXISTS (SELECT 1 FROM church_members m JOIN churches c ON c.church_id = m.church_id WHERE m.church_id = l.church_id AND m.account_id = ? AND m.role IN ('writer','admin') AND c.ended_at IS NULL)"
-  const songWrite = current
-    ? db
-        .prepare(`UPDATE library_songs SET song_id = ?, title = ?, ccli = ?, song_key = ?, licence = ?, is_default = ?, variant_of = ?, variant_label = ?, import_source = ?, has_score = ?, generator = ?, detection = ?, form = ?, unknown = ?, content_hash = ?, bundle_ref = ?, version = version + 1, modified_at = ?
-            WHERE library_id = ? AND song_uuid = ? AND version = ? AND EXISTS (SELECT 1 FROM libraries l WHERE l.library_id = library_songs.library_id AND ${role})`)
-        .bind(
-          meta.songId,
-          meta.title,
-          meta.ccli,
-          meta.key,
-          meta.licence,
-          meta.isDefault ? 1 : 0,
-          meta.variantOf,
-          meta.variantLabel,
-          importSource,
-          hasScore,
-          generator,
-          detection,
-          form,
-          kept,
-          hash,
-          key,
-          now,
-          libraryId,
-          songId,
-          base,
-          accountId
+      ? sql`l.account_id = ${accountId}`
+      : sql`EXISTS (SELECT 1 FROM church_members m JOIN churches c ON c.church_id = m.church_id
+          WHERE m.church_id = l.church_id AND m.account_id = ${accountId} AND m.role IN ('writer','admin') AND c.ended_at IS NULL)`
+  const columns = {
+    song_id: meta.songId,
+    title: meta.title,
+    ccli: meta.ccli,
+    song_key: meta.key,
+    licence: meta.licence,
+    is_default: meta.isDefault ? 1 : 0,
+    variant_of: meta.variantOf,
+    variant_label: meta.variantLabel,
+    import_source: importSource,
+    has_score: hasScore,
+    generator,
+    detection,
+    form,
+    unknown: kept,
+    content_hash: hash,
+    bundle_ref: key,
+    modified_at: now,
+  }
+  const songWrite = query(
+    db,
+    current
+      ? sql`UPDATE library_songs SET ${setting({ ...columns, version: sql`version + 1` })}
+          WHERE library_id = ${libraryId} AND song_uuid = ${songId} AND version = ${current.version}
+            AND EXISTS (SELECT 1 FROM libraries l WHERE l.library_id = library_songs.library_id AND ${mayWrite})`
+      : insertInto(
+          'library_songs',
+          {
+            library_id: libraryId,
+            song_uuid: songId,
+            ...columns,
+            version: 1,
+            deleted_at: deleted ? now : null,
+          },
+          sql`EXISTS (SELECT 1 FROM libraries l WHERE l.library_id = ${libraryId} AND ${mayWrite})
+            AND (${church ? 1 : 0} = 0 OR NOT EXISTS (SELECT 1 FROM library_songs t
+              WHERE t.library_id = ${libraryId} AND t.content_hash = ${hash} AND t.song_uuid <> ${songId} AND t.deleted_at IS NULL))`
         )
-    : db
-        .prepare(`INSERT INTO library_songs (library_id, song_uuid, song_id, title, ccli, song_key, licence, is_default, variant_of, variant_label, import_source, has_score, generator, detection, form, unknown, content_hash, bundle_ref, version, modified_at, deleted_at)
-            SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ? WHERE EXISTS (SELECT 1 FROM libraries l WHERE l.library_id = ? AND ${role})
-            AND (? = 0 OR NOT EXISTS (SELECT 1 FROM library_songs t WHERE t.library_id = ? AND t.content_hash = ? AND t.song_uuid <> ? AND t.deleted_at IS NULL))`)
-        .bind(
-          libraryId,
-          songId,
-          meta.songId,
-          meta.title,
-          meta.ccli,
-          meta.key,
-          meta.licence,
-          meta.isDefault ? 1 : 0,
-          meta.variantOf,
-          meta.variantLabel,
-          importSource,
-          hasScore,
-          generator,
-          detection,
-          form,
-          kept,
-          hash,
-          key,
-          now,
-          deleted ? now : null,
-          libraryId,
-          accountId,
-          church ? 1 : 0,
-          libraryId,
-          hash,
-          songId
-        )
+  )
   // The history is written in the same batch (docs/LIBRARY_HISTORY.md): an entry is only made where this write took, so a refused one leaves none
   const [result] = await db.batch([
     songWrite,
@@ -533,20 +505,14 @@ export async function putSong(
     }).statements,
   ])
   if (!result.meta.changes) {
-    const fresh = await db
-      .prepare('SELECT * FROM library_songs WHERE library_id = ? AND song_uuid = ?')
-      .bind(libraryId, songId)
-      .first<SongRow>()
+    const fresh = await librarySong(db, libraryId, songId)
     if (fresh) return jsonResponse({ error: 'Song changed elsewhere', current: song(fresh) }, 409)
     // (another sender put the same chart there between the look and the write)
     const twin = church ? await twinOf() : null
     if (twin) return jsonResponse({ song: song(twin), mergedInto: twin.song_uuid }, 200)
     throw new Refusal(403, 'Access changed')
   }
-  const saved = await db
-    .prepare('SELECT * FROM library_songs WHERE library_id = ? AND song_uuid = ?')
-    .bind(libraryId, songId)
-    .first<SongRow>()
+  const saved = await librarySong(db, libraryId, songId)
   /* v8 ignore next -- a successful conditional D1 write must be readable in the same database */
   if (!saved) throw new Refusal(503, 'Song could not be saved')
   await notifySongShares(env, songId)

@@ -19,6 +19,7 @@ import type { D1Db } from './d1.ts'
 import type { Env } from './env.ts'
 import { etagMatches, jsonResponse, Refusal, readJson } from './http.ts'
 import { SETLIST_ID } from './personal-contract.ts'
+import { insertInto, query, sql } from './sql.ts'
 
 const DAY = 24 * 60 * 60 * 1000
 /** A share lasts two weeks after its setlist's date */
@@ -43,7 +44,7 @@ function expiryFor(date: string, now: Date): string {
 }
 
 // The original deadline is a minimum. Moving the service later extends every view of the link.
-const shareDates = `SELECT sh.*, MAX(sh.expires_at, COALESCE(date(s.date, '+${LIFETIME_DAYS} days') || 'T23:59:59.999Z', sh.expires_at)) AS ends
+const shareDates = sql`SELECT sh.*, MAX(sh.expires_at, COALESCE(date(s.date, ${`+${LIFETIME_DAYS} days`}) || 'T23:59:59.999Z', sh.expires_at)) AS ends
   FROM shares sh JOIN setlists s ON s.setlist_id = sh.setlist_id`
 
 interface ShareRow {
@@ -58,14 +59,14 @@ async function writableSetlist(
   account: string,
   setlistId: string
 ): Promise<{ date: string } | null> {
-  return db
-    .prepare(`SELECT s.date FROM setlists s WHERE s.setlist_id = ? AND (s.account_id = ? OR EXISTS (
+  return query(
+    db,
+    sql`SELECT s.date FROM setlists s WHERE s.setlist_id = ${setlistId} AND (s.account_id = ${account} OR EXISTS (
       SELECT 1 FROM teams t JOIN churches c ON c.church_id = t.church_id
       JOIN church_members m ON m.church_id = c.church_id
       WHERE t.space_id = s.space_id AND t.ended_at IS NULL AND c.ended_at IS NULL
-        AND m.account_id = ? AND m.role IN ('admin', 'writer')))`)
-    .bind(setlistId, account, account)
-    .first<{ date: string }>()
+        AND m.account_id = ${account} AND m.role IN ('admin', 'writer')))`
+  ).first<{ date: string }>()
 }
 
 interface SetlistRead {
@@ -99,26 +100,26 @@ interface SongRead {
 
 /** What a share shows: the setlist, with its leader's name, and each of its songs with its chart */
 async function read(db: D1Db, setlistId: string) {
-  const setlist = await db
-    .prepare(`SELECT s.setlist_id, s.date, s.time, s.type, s.name, s.leader_name, a.name AS leader_account_name,
+  const setlist = await query(
+    db,
+    sql`SELECT s.setlist_id, s.date, s.time, s.type, s.name, s.leader_name, a.name AS leader_account_name,
       s.body, s.songs, s.version, l.library_id
       FROM setlists s LEFT JOIN accounts a ON a.account_id = s.leader_id
       JOIN libraries l ON l.account_id = s.account_id OR l.church_id = (
         SELECT t.church_id FROM teams t WHERE t.space_id = s.space_id)
-      WHERE s.setlist_id = ?`)
-    .bind(setlistId)
-    .first<SetlistRead>()
+      WHERE s.setlist_id = ${setlistId}`
+  ).first<SetlistRead>()
   if (!setlist) return null
   const entries = JSON.parse(setlist.songs) as Record<string, unknown>[]
   // (the leader's note is for everyone; nothing else in the body leaves the space)
   const { note } = JSON.parse(setlist.body) as { note?: unknown }
   const uuids = [...new Set(entries.map(entry => String(entry.songUuid)))]
   const { results } = uuids.length
-    ? await db
-        .prepare(`SELECT song_uuid, song_id, title, ccli, song_key, licence, is_default, variant_of, variant_label, bundle_ref, version, deleted_at
-          FROM library_songs WHERE library_id = ? AND song_uuid IN (SELECT value FROM json_each(?))`)
-        .bind(setlist.library_id, JSON.stringify(uuids))
-        .all<SongRead>()
+    ? await query(
+        db,
+        sql`SELECT song_uuid, song_id, title, ccli, song_key, licence, is_default, variant_of, variant_label, bundle_ref, version, deleted_at
+          FROM library_songs WHERE library_id = ${setlist.library_id} AND song_uuid IN (SELECT value FROM json_each(${JSON.stringify(uuids)}))`
+      ).all<SongRead>()
     : { results: [] }
   return {
     setlist: {
@@ -166,10 +167,7 @@ export async function readShare(
   shareId: string,
   now: Date
 ) {
-  const row = await db
-    .prepare(`${shareDates} WHERE sh.share_id = ?`)
-    .bind(shareId)
-    .first<ShareRow>()
+  const row = await query(db, sql`${shareDates} WHERE sh.share_id = ${shareId}`).first<ShareRow>()
   if (!row) throw new Refusal(404, 'No such share')
   if (row.stopped_at !== null || row.ends <= now.toISOString())
     throw new Refusal(410, 'This share has ended')
@@ -201,12 +199,10 @@ export async function findShare(db: D1Db, account: string, request: Request, now
   const setlistId = url.searchParams.get('setlistId') ?? ''
   if (!SETLIST_ID.test(setlistId) || !(await writableSetlist(db, account, setlistId)))
     throw new Refusal(404, 'No such setlist')
-  const row = await db
-    .prepare(
-      `SELECT * FROM (${shareDates}) WHERE setlist_id = ? AND stopped_at IS NULL AND ends > ?`
-    )
-    .bind(setlistId, now.toISOString())
-    .first<ShareRow>()
+  const row = await query(
+    db,
+    sql`SELECT * FROM (${shareDates}) WHERE setlist_id = ${setlistId} AND stopped_at IS NULL AND ends > ${now.toISOString()}`
+  ).first<ShareRow>()
   if (!row) throw new Refusal(404, 'This setlist is not shared')
   return jsonResponse({ shareId: row.share_id, expiresAt: row.ends })
 }
@@ -219,20 +215,27 @@ export async function createShare(db: D1Db, account: string, request: Request, n
   const id = newShareId()
   const expiresAt = expiryFor(setlist.date, now)
   const [, inserted] = await db.batch([
-    db
-      .prepare(`UPDATE shares SET stopped_at = ? WHERE share_id IN
-          (SELECT share_id FROM (${shareDates}) WHERE setlist_id = ? AND stopped_at IS NULL AND ends <= ?)`)
-      .bind(now.toISOString(), setlistId, now.toISOString()),
-    db
-      .prepare(`INSERT INTO shares (share_id, setlist_id, created_by, created_at, expires_at)
-          VALUES (?, ?, ?, ?, ?) ON CONFLICT(setlist_id) WHERE stopped_at IS NULL DO NOTHING`)
-      .bind(id, setlistId, account, now.toISOString(), expiresAt),
+    query(
+      db,
+      sql`UPDATE shares SET stopped_at = ${now.toISOString()} WHERE share_id IN
+          (SELECT share_id FROM (${shareDates}) WHERE setlist_id = ${setlistId} AND stopped_at IS NULL AND ends <= ${now.toISOString()})`
+    ),
+    query(
+      db,
+      sql`${insertInto('shares', {
+        share_id: id,
+        setlist_id: setlistId,
+        created_by: account,
+        created_at: now.toISOString(),
+        expires_at: expiresAt,
+      })} ON CONFLICT(setlist_id) WHERE stopped_at IS NULL DO NOTHING`
+    ),
   ])
   if (!inserted.meta.changes) {
-    const existing = await db
-      .prepare(`${shareDates} WHERE sh.setlist_id = ? AND sh.stopped_at IS NULL`)
-      .bind(setlistId)
-      .first<ShareRow>()
+    const existing = await query(
+      db,
+      sql`${shareDates} WHERE sh.setlist_id = ${setlistId} AND sh.stopped_at IS NULL`
+    ).first<ShareRow>()
     /* v8 ignore next -- the winning share was stopped between the conditional insert and the lookup */
     if (!existing) throw new Refusal(409, 'The share changed. Try again')
     return jsonResponse(
@@ -256,16 +259,17 @@ export async function stopShare(
   stop: boolean
 ) {
   const row = shareId
-    ? await db.prepare('SELECT * FROM shares WHERE share_id = ?').bind(shareId).first<ShareRow>()
+    ? await query(db, sql`SELECT * FROM shares WHERE share_id = ${shareId}`).first<ShareRow>()
     : null
   // (a share is not described to someone who may not write its setlist)
   if (!row || !(await writableSetlist(db, account, row.setlist_id)))
     throw new Refusal(404, 'No such share')
   if (stop) {
-    await db
-      .prepare('UPDATE shares SET stopped_at = ? WHERE share_id = ? AND stopped_at IS NULL')
-      .bind(now.toISOString(), row.share_id)
-      .run()
+    await query(
+      db,
+      sql`UPDATE shares SET stopped_at = ${now.toISOString()}
+      WHERE share_id = ${row.share_id} AND stopped_at IS NULL`
+    ).run()
     return new Response(null, { status: 204 })
   }
   throw new Refusal(404, 'Not found')
@@ -277,11 +281,9 @@ export async function stopShare(
  */
 export async function removeEndedShares(db: D1Db, now = new Date()): Promise<number> {
   const old = new Date(now.getTime() - 7 * DAY).toISOString()
-  const removed = await db
-    .prepare(
-      `DELETE FROM shares WHERE stopped_at <= ? OR share_id IN (SELECT share_id FROM (${shareDates}) WHERE stopped_at IS NULL AND ends <= ?)`
-    )
-    .bind(old, old)
-    .run()
+  const removed = await query(
+    db,
+    sql`DELETE FROM shares WHERE stopped_at <= ${old} OR share_id IN (SELECT share_id FROM (${shareDates}) WHERE stopped_at IS NULL AND ends <= ${old})`
+  ).run()
   return removed.meta.changes
 }

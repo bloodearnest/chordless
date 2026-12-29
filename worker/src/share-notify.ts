@@ -10,6 +10,7 @@ import type { SpaceOpResult } from '../../src/js/space-data-types.ts'
 import type { D1Db } from './d1.ts'
 import type { Env } from './env.ts'
 import { isRecord } from './http.ts'
+import { query, sql } from './sql.ts'
 import { recordError } from './trace.ts'
 
 /** The setlists a batch changed: those of its writes that were made */
@@ -22,25 +23,24 @@ export function changedSetlists(ops: unknown[], results: SpaceOpResult[]): strin
 /** The live shares of these setlists */
 async function sharesOfSetlists(db: D1Db, setlistIds: string[]): Promise<string[]> {
   if (!setlistIds.length) return []
-  const { results } = await db
-    .prepare(
-      `SELECT share_id FROM shares WHERE stopped_at IS NULL AND setlist_id IN (SELECT value FROM json_each(?))`
-    )
-    .bind(JSON.stringify(setlistIds))
-    .all<{ share_id: string }>()
+  const { results } = await query(
+    db,
+    sql`SELECT share_id
+      FROM shares
+      WHERE stopped_at IS NULL AND setlist_id IN (SELECT value
+      FROM json_each(${JSON.stringify(setlistIds)}))`
+  ).all<{ share_id: string }>()
   return results.map(row => row.share_id)
 }
 
 /** The live shares of the setlists that have this song in them */
 async function sharesOfSong(db: D1Db, songUuid: string): Promise<string[]> {
-  const { results } = await db
-    .prepare(
-      `SELECT sh.share_id FROM shares sh JOIN setlists s ON s.setlist_id = sh.setlist_id
+  const { results } = await query(
+    db,
+    sql`SELECT sh.share_id FROM shares sh JOIN setlists s ON s.setlist_id = sh.setlist_id
        WHERE sh.stopped_at IS NULL AND EXISTS (
-         SELECT 1 FROM json_each(s.songs) j WHERE json_extract(j.value, '$.songUuid') = ?)`
-    )
-    .bind(songUuid)
-    .all<{ share_id: string }>()
+         SELECT 1 FROM json_each(s.songs) j WHERE json_extract(j.value, '$.songUuid') = ${songUuid})`
+  ).all<{ share_id: string }>()
   return results.map(row => row.share_id)
 }
 
