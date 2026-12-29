@@ -1,4 +1,4 @@
-import { css, html, LitElement, nothing, type PropertyValues } from 'lit'
+import { css, html, LitElement, nothing, type PropertyValues, type TemplateResult } from 'lit'
 import { classMap } from 'lit/directives/class-map.js'
 import { placeLineNote } from '../js/annotations/line-note.ts'
 import type { SectionAnnotations } from '../js/annotations/shown.ts'
@@ -73,6 +73,28 @@ export class AnnotationRequestEvent extends Event {
   }
 }
 
+/** A line was chosen, to be changed: `to` is the line after it, or after the last of a grid of bars, which is chosen whole */
+export class LineChosenEvent extends Event {
+  static readonly type = 'song-section:line-chosen'
+  readonly sectionIndex: number
+  readonly from: number
+  readonly to: number
+  constructor(sectionIndex: number, from: number, to: number) {
+    super(LineChosenEvent.type, { bubbles: true, composed: true })
+    this.sectionIndex = sectionIndex
+    this.from = from
+    this.to = to
+  }
+}
+
+/** Its lines are there to be chosen from, to change one (the song editor), and nothing else in it is pressed */
+export interface LineChoice {
+  /** Those that are not as they were */
+  changed: ReadonlySet<number>
+  /** The one that is being changed: what changes it is in the slot `open` */
+  open: number | null
+}
+
 /** What a section renders: a line of lyrics and chords, or a run of bar-only lines laid out together */
 type ContentBlock =
   | { type: 'bar-group'; data: BarGroupData; from: number; to: number }
@@ -89,7 +111,9 @@ type RenderedSegment = ChartSegment & { __joinWithPrev?: boolean }
  * Supports collapsing, hiding chords/lyrics, and special bar notation rendering.
  *
  * @element song-section
+ * @slot open - What the line that is open is changed with (`choosing`)
  * @fires SectionActionEvent - When a Show option, or the fold button or heading ('collapse'), is pressed
+ * @fires LineChosenEvent - With `choosing`, when a line is pressed
  */
 export class SongSection extends LitElement {
   static override properties = {
@@ -140,6 +164,7 @@ export class SongSection extends LitElement {
     placement: { attribute: false },
     /** The song's time signature as its chart gives it ("4/4"), for the bars to show where it changes */
     time: { type: String, attribute: false },
+    choosing: { attribute: false },
     /** Which way it is moving, after its fold button or heading was pressed; null when it is still */
     _sliding: { state: true },
   }
@@ -171,6 +196,8 @@ export class SongSection extends LitElement {
   declare melodyMeasures: number[] | null
   declare placement: Placement | null
   declare time: string
+  /** Its lines are to be chosen from: null where they are only shown */
+  declare choosing: LineChoice | null
   declare _sliding: 'open' | 'closed' | null
 
   _lines: ChartLine[] | undefined
@@ -554,6 +581,55 @@ export class SongSection extends LitElement {
       border-radius: 3px;
     }
 
+    .choosing .section-content {
+      gap: 0.4rem;
+      margin: 0.25rem 0 0.75rem;
+    }
+
+    .choice {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      box-sizing: border-box;
+      width: 100%;
+      min-height: 2.75rem;
+      padding: 0.3rem 0.5rem;
+      border: 1px solid var(--border-color, #d5dbdb);
+      border-radius: 8px;
+      background: var(--bg-secondary, #f9f9f9);
+      color: inherit;
+      font: inherit;
+      text-align: left;
+      cursor: pointer;
+    }
+
+    .choice .chosen-from {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .choice .chord-line {
+      margin-bottom: 0;
+    }
+
+    .choice app-icon {
+      flex: none;
+      color: var(--text-secondary, #5f6b6d);
+    }
+
+    .choice:hover {
+      border-color: var(--focus-ring, #3498db);
+    }
+
+    .choice:focus-visible {
+      outline: 2px solid var(--focus-ring, #3498db);
+      outline-offset: 1px;
+    }
+
+    .choice.changed {
+      background: color-mix(in srgb, var(--color-warning, #f1c40f) 22%, transparent);
+    }
+
     .song-section-wrapper .plain-annotations {
       margin-bottom: 0.1rem;
     }
@@ -690,6 +766,7 @@ export class SongSection extends LitElement {
     this.pitchUp = 0
     this.melodyMeasures = null
     this.placement = null
+    this.choosing = null
     this.time = ''
     this._sliding = null
   }
@@ -915,6 +992,15 @@ export class SongSection extends LitElement {
   }
 
   _renderLabeledSection(label: string) {
+    if (this.choosing)
+      return html`<div class="song-section choosing">
+        <div class="section-title-wrapper">
+          <h3 class="section-title">${label}</h3>
+          ${this.note ? html`<span class="section-note">${this.note}</span>` : nothing}
+          ${this._renderKeyChange()}
+        </div>
+        <div class="section-content">${this._renderContent()}</div>
+      </div>`
     const detailsOpen = this._shouldDetailsBeOpen()
     return html`
       <details class="song-section" ?open=${detailsOpen}>
@@ -1072,7 +1158,7 @@ export class SongSection extends LitElement {
       ></score-view>`
     }
     if (this.placement && this._showsGrid()) {
-      return html`<bar-grid
+      const grid = html`<bar-grid
         .bars=${this.placement.bars}
         .notes=${this.#notes.at}
         .annotatable=${this.#canBeHeld}
@@ -1085,6 +1171,8 @@ export class SongSection extends LitElement {
         .capo=${this.capo}
         .capoKey=${this.capoKey}
       ></bar-grid>`
+      // (the bars stay in view over the chords of them, which are changed as a row)
+      return this.#toChoose(0, (this._lines as ChartLine[]).length, grid, { stays: true })
     }
     if (!this._contentBlocks || this._contentBlocks.length === 0) {
       return nothing
@@ -1100,7 +1188,7 @@ export class SongSection extends LitElement {
           ? html`<div class="plain-annotations">${renderAnnotations(notes)}</div>`
           : nothing
         if (this.hideMode === 'chords') return above
-        return html`<div
+        const bars = html`<div
           class="bar-lines"
           data-line=${block.from}
           tabindex=${this.#canBeHeld ? '0' : nothing}
@@ -1114,9 +1202,37 @@ export class SongSection extends LitElement {
           .capo=${this.capo}
           .capoKey=${this.capoKey}
         ></bar-group></div>`
+        return this.#toChoose(block.from, block.to, bars, { stays: true })
       }
-      return this._renderLine(block.line, index, block.lineIndex)
+      const { line, lineIndex } = block
+      return this.#toChoose(lineIndex, lineIndex + 1, this._renderLine(line, index, lineIndex))
     })
+  }
+
+  /** A line as one to choose, or what changes it where it is open */
+  #toChoose(
+    from: number,
+    to: number,
+    content: TemplateResult | typeof nothing,
+    { stays = false } = {}
+  ) {
+    if (!this.choosing || content === nothing) return content
+    const { changed, open } = this.choosing
+    if (open === from) return html`${stays ? content : nothing}<slot name="open"></slot>`
+    const isChanged = Array.from({ length: to - from }, (_, i) => from + i).some(line =>
+      changed.has(line)
+    )
+    return html`<button
+      type="button"
+      class=${classMap({ choice: true, changed: isChanged })}
+      data-choice=${from}
+      @click=${() => this.dispatchEvent(new LineChosenEvent(this.sectionIndex, from, to))}
+    ><span class="chosen-from">${content}</span><app-icon name="edit" size="18"></app-icon></button>`
+  }
+
+  /** Go to a line that can be chosen */
+  focusLine(from: number): void {
+    this.renderRoot.querySelector<HTMLElement>(`[data-choice="${from}"]`)?.focus()
   }
 
   /** What each segment shows (lyrics that are only hyphens or spaces show none) */

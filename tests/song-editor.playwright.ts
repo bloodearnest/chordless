@@ -71,7 +71,7 @@ async function seedSheet(page: Page): Promise<void> {
 }
 
 const editor = (page: Page) => page.locator('song-editor app-modal[open]')
-const line = (page: Page, nth: number) => editor(page).locator('.line').nth(nth)
+const line = (page: Page, nth: number) => editor(page).locator('.choice').nth(nth)
 const words = (page: Page) => editor(page).getByRole('textbox', { name: 'Words', exact: true })
 const chordBox = (page: Page) => editor(page).getByRole('textbox', { name: 'Chord', exact: true })
 const button = (page: Page, name: string) => editor(page).getByRole('button', { name, exact: true })

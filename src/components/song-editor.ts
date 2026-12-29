@@ -1,10 +1,12 @@
 import { css, html, LitElement, nothing } from 'lit'
 import { createRef, type Ref, ref } from 'lit/directives/ref.js'
 import { tellEdited } from '../js/chart-edited.ts'
-import type { ChangedLine, ChordSession } from '../js/chord-session.ts'
-import type { SongRecord } from '../js/data-types.ts'
+import type { ChangedLine, ChordSession, EditedSong } from '../js/chord-session.ts'
+import type { ParsedChart, SongRecord } from '../js/data-types.ts'
 import type { ChordlessDB } from '../js/db.ts'
 import type { LineChords } from '../js/line-chords.ts'
+import { type SongCues, songCues } from '../js/score-section.ts'
+import type { SungOrder } from '../js/sung-order.ts'
 import { reportError } from '../js/telemetry/telemetry.ts'
 import { t } from '../js/text.ts'
 import { toast } from '../js/toast.ts'
@@ -12,6 +14,7 @@ import {
   DEFAULT_NASHVILLE_MINOR,
   getKeyOffset,
   transposeChordBySemitones,
+  transposeSong,
 } from '../js/transpose.ts'
 import { asWritten } from '../js/typed-chord.ts'
 import { errorMessage } from '../js/utils/errors.ts'
@@ -22,6 +25,9 @@ import './chart-editor.ts'
 import type { LineChordsEditor } from './line-chords.ts'
 import './line-chords.ts'
 import { buttonStyles, fieldStyles } from './shared-styles.ts'
+import type { SongDisplay } from './song-display.ts'
+import './song-display.ts'
+import type { LineChosenEvent } from './song-section.ts'
 
 /** Where the song is edited from */
 export interface EditFrom {
@@ -29,6 +35,8 @@ export interface EditFrom {
   key?: string | undefined
   /** It is a setlist's, which can play the new variant */
   inSetlist?: boolean
+  /** The order its sections are drawn in there: as the chart is written, where it says none */
+  order?: SungOrder | null
 }
 
 /** A song that is to be edited, and what of it can be */
@@ -55,10 +63,11 @@ interface Editing extends EditFrom {
   resumed: boolean
 }
 
-/** A chart's line, by its section and its place there */
+/** A line of the chart, by its section and its place there; or a grid of bars, which is all the lines up to `to` */
 interface Place {
   section: number
-  line: number
+  from: number
+  to: number
 }
 
 /**
@@ -102,6 +111,8 @@ export class SongEditor extends LitElement {
   #modal: Ref<AppModal> = createRef()
   #text: Ref<ChartEditor> = createRef()
   #line: Ref<LineChordsEditor> = createRef()
+  #display: Ref<SongDisplay> = createRef()
+  #drawn: { of: EditedSong; key: string; parsed: ParsedChart; cues: SongCues | null } | null = null
 
   static override styles = [
     buttonStyles,
@@ -121,67 +132,11 @@ export class SongEditor extends LitElement {
         color: var(--text-secondary);
       }
 
-      h3 {
-        margin: 1.25rem 0 0.25rem;
-        padding-left: 0.4rem;
+      .hint {
+        margin: 0 0 0.25rem;
         font-size: var(--font-ui);
-        font-style: italic;
-        color: var(--text-secondary);
-      }
-
-      h3:first-of-type {
-        margin-top: 0;
-      }
-
-      .line {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: flex-end;
-        width: 100%;
-        min-height: 2.75rem;
-        padding: 0.3rem 0.4rem;
-        box-sizing: border-box;
-        border: 1px solid transparent;
-        border-radius: 6px;
-        background: none;
-        color: inherit;
-        font: inherit;
-        font-size: var(--font-ui);
-        text-align: left;
-        cursor: pointer;
-      }
-
-      .line:hover {
-        border-color: var(--border-color, #d5dbdb);
-      }
-
-      .line:focus-visible {
-        outline: 2px solid var(--focus-ring, #3498db);
-      }
-
-      .line.changed {
-        background: color-mix(in srgb, var(--color-warning, #f1c40f) 22%, transparent);
-      }
-
-      .piece {
-        display: inline-flex;
-        flex-direction: column;
-        justify-content: flex-end;
-      }
-
-      .unit {
-        display: inline-flex;
-      }
-
-      .chord {
-        min-height: 1.3em;
-        padding-right: 0.4rem;
-        font-weight: 700;
-        color: var(--chord-color);
-      }
-
-      .lyrics {
-        white-space: pre;
+        font-weight: 600;
+        color: var(--text-color);
       }
 
       .more {
@@ -339,6 +294,13 @@ export class SongEditor extends LitElement {
     this._problem = ''
   }
 
+  /** It is drawn once the song is */
+  override async getUpdateComplete(): Promise<boolean> {
+    const done = await super.getUpdateComplete()
+    await this.#display.value?.updateComplete
+    return done
+  }
+
   /** Open a variant of a song, to be changed. One that was made by an edit is itself changed; of any other, it is asked what for */
   async edit(song: SongRecord, db: ChordlessDB, from: EditFrom = {}): Promise<void> {
     const session = await this.#sessionOf(song, db)
@@ -357,8 +319,9 @@ export class SongEditor extends LitElement {
     if (!session) return this.#text.value?.edit(song, db, { isFix })
     const { setlistsUsing } = await import('../js/song-versions.ts')
     const used = isFix ? await setlistsUsing(db, song.uuid) : 0
-    const { key, inSetlist } = asking
-    this._editing = { song, db, session, key, inSetlist, isFix, used, resumed: session.count > 0 }
+    const { key, inSetlist, order } = asking
+    const resumed = session.count > 0
+    this._editing = { song, db, session, key, inSetlist, order, isFix, used, resumed }
     this._open = null
     this._isReviewing = false
     this._label = session.inPlace ? session.label : t('chart-edit-name-default')
@@ -430,12 +393,10 @@ export class SongEditor extends LitElement {
 
   /** Close the line, and be on it again */
   async #leaveLine(): Promise<void> {
-    const { section, line } = this._open as Place
+    const { section, from } = this._open as Place
     this._open = null
     await this.updateComplete
-    this.renderRoot
-      .querySelector<HTMLElement>(`.line[data-section="${section}"][data-line="${line}"]`)
-      ?.focus()
+    this.#display.value?.focusLine(section, from)
   }
 
   #done(): void {
@@ -510,27 +471,49 @@ export class SongEditor extends LitElement {
     }
   }
 
-  #lineButton(editing: Editing, line: LineChords, place: Place, isChanged: boolean) {
-    const { units } = this.#shownIn(editing, line)
-    const hasChords = units.some(unit => unit.some(({ chord }) => chord))
-    const hasLyrics = units.some(unit => unit.some(({ lyrics }) => lyrics.trim()))
-    return html`<button
-      type="button"
-      class="line ${isChanged ? 'changed' : ''}"
-      data-section=${place.section}
-      data-line=${place.line}
-      @click=${() => this.#openLine(place)}
-    >${units.map(
-      unit =>
-        html`<span class="unit">${unit.map(
-          ({ chord, lyrics }) =>
-            html`<span class="piece">${hasChords ? html`<span class="chord">${chord}</span>` : nothing}${hasLyrics ? html`<span class="lyrics">${lyrics}</span>` : nothing}</span>`
-        )}</span>`
-    )}</button>`
+  /** The song as the page draws it: in the key it is shown in, with the bars of its sheet. Worked out once for each change */
+  #draw(editing: Editing): { parsed: ParsedChart; cues: SongCues | null } {
+    const { session } = editing
+    const [of, key] = [session.shown, this.#keyOf(editing)]
+    if (this.#drawn?.of !== of || this.#drawn.key !== key) {
+      const parsed = structuredClone(of.parsed)
+      transposeSong(parsed, session.key, key)
+      parsed.metadata.key = key
+      const cues = songCues({ melody: of.score, key: session.key }, parsed)
+      this.#drawn = { of, key, parsed, cues }
+    }
+    return this.#drawn
+  }
+
+  /** The lines that are not as they were, by their section */
+  #changedLines({ session }: Editing): Map<number, Set<number>> {
+    // (a space can be on either side of a chord)
+    const bare = (text: string) => text.replace(/\s/g, '')
+    const changed = new Set(session.lines.map(({ section, to }) => `${section} ${bare(to)}`))
+    return new Map(
+      session.shown.sections.map(({ label, lines }, section) => [
+        section,
+        new Set(
+          [...lines.keys()].filter(i =>
+            changed.has(`${label} ${bare(textOf(lines[i] as LineChords))}`)
+          )
+        ),
+      ])
+    )
+  }
+
+  /** What is open: a line, or those of a grid of bars as one */
+  #lineAt({ session }: Editing, { section, from, to }: Place): LineChords {
+    const shown = session.shown.sections[section] as EditedSong['sections'][number]
+    const lines = shown.lines.slice(from, to)
+    return {
+      units: lines.flatMap(({ units }) => units),
+      words: lines.flatMap(({ words }) => words),
+    }
   }
 
   #openedLine(editing: Editing, line: LineChords) {
-    return html`<div class="open">
+    return html`<div class="open" slot="open">
       <line-chords
         ${ref(this.#line)}
         .line=${this.#shownIn(editing, line)}
@@ -551,12 +534,11 @@ export class SongEditor extends LitElement {
 
   #song(editing: Editing) {
     const { session, resumed } = editing
-    // (a space can be on either side of a chord)
-    const bare = (text: string) => text.replace(/\s/g, '')
-    const changed = new Set(session.lines.map(({ section, to }) => `${section} ${bare(to)}`))
-    const { sections } = session.shown
+    const { parsed, cues } = this.#draw(editing)
+    const open = this._open
     return html`
-      <p>${t('song-editor-hint', { key: this.#keyOf(editing) })}</p>
+      <p class="hint">${t('song-editor-hint')}</p>
+      <p class="key">${t('song-editor-key', { key: this.#keyOf(editing) })}</p>
       ${
         resumed && session.count
           ? html`<p class="resumed">
@@ -565,19 +547,18 @@ export class SongEditor extends LitElement {
             </p>`
           : nothing
       }
-      ${sections.map(
-        ({ label, lines }, section) => html`<h3>${label}</h3>
-          ${lines.map((line, i) =>
-            this._open?.section === section && this._open.line === i
-              ? this.#openedLine(editing, line)
-              : this.#lineButton(
-                  editing,
-                  line,
-                  { section, line: i },
-                  changed.has(`${label} ${bare(textOf(line))}`)
-                )
-          )}`
-      )}
+      <song-display
+        ${ref(this.#display)}
+        .parsed=${parsed}
+        .cues=${cues}
+        .order=${editing.order ?? null}
+        .annotatable=${false}
+        .tuning=${0}
+        .pitch=${'concert'}
+        .choosing=${{ changed: this.#changedLines(editing), open }}
+        @song-section:line-chosen=${({ sectionIndex, from, to }: LineChosenEvent) =>
+          this.#openLine({ section: sectionIndex, from, to })}
+      >${open ? this.#openedLine(editing, this.#lineAt(editing, open)) : nothing}</song-display>
       <p class="more">
         ${t('song-editor-more')}
         <button class="btn as-text" type="button" @click=${() => this.#editText(editing)}>${t('song-editor-as-text')}</button>

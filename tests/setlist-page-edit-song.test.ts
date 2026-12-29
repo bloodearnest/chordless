@@ -56,7 +56,7 @@ describe('the setlist page: changing a song itself', () => {
     editor().edit = async ({ uuid }, _db, from) => void asked.push([uuid, from])
     must(bar().shadowRoot?.querySelector<HTMLElement>('[data-menu="edit"]')).click()
     await waitUntil(() => asked.length, 'the editor is asked for')
-    expect(asked).to.deep.equal([[song.uuid, { key: 'A', inSetlist: true }]])
+    expect(asked).to.deep.equal([[song.uuid, { key: 'A', inSetlist: true, order: null }]])
     rig.page.currentSongIndex = -1
     await rig.page.editSong()
     expect(asked).to.have.length(1)

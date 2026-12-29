@@ -1,9 +1,12 @@
 /** Changing a song itself, in a dialog over the page (song-editor.ts). What typing in a line does is in line-chords.test.ts, and the changes in chord-session.test.ts */
 import { expect, fixture, html } from '@open-wc/testing'
+import type { BarGrid } from '../src/components/bar-grid.ts'
 import type { ChartEditor } from '../src/components/chart-editor.ts'
+import { ChordDisplay } from '../src/components/chord-display.ts'
 import type { LineChordsEditor } from '../src/components/line-chords.ts'
 import type { EditFrom, SongEditor } from '../src/components/song-editor.ts'
 import '../src/components/song-editor.ts'
+import type { SongSection } from '../src/components/song-section.ts'
 import { ChartEditedEvent } from '../src/js/chart-edited.ts'
 import type { SongRecord } from '../src/js/data-types.ts'
 import { type ChordlessDB, openSpace } from '../src/js/db.ts'
@@ -45,8 +48,22 @@ describe('song-editor', () => {
   const $ = <T extends HTMLElement>(selector: string) =>
     must(editor.shadowRoot).querySelector<T>(selector)
   const isOpen = () => Boolean($<HTMLElement & { open: boolean }>('app-modal')?.open)
-  const lines = () => [...must(editor.shadowRoot).querySelectorAll<HTMLElement>('.line')]
-  const shown = () => lines().map(line => line.textContent?.replace(/\s+/g, ' ').trim())
+  /** What is in an element, and in the components in it */
+  const within = (root: ParentNode, selector: string): HTMLElement[] =>
+    [...root.querySelectorAll<HTMLElement>('*')].flatMap(each => [
+      ...(each.matches(selector) ? [each] : []),
+      ...(each.shadowRoot ? within(each.shadowRoot, selector) : []),
+    ])
+  const drawn = () => within(must(editor.shadowRoot), 'song-section') as SongSection[]
+  const lines = () => within(must(editor.shadowRoot), '.choice')
+  /** The words of a line, each with the chord that is over it */
+  const shown = () =>
+    lines().map(line =>
+      within(line, 'chord-display, .lyrics')
+        .map(each => (each instanceof ChordDisplay ? each.chord : each.textContent))
+        .join('')
+        .trim()
+    )
   const press = async (selector: string) => {
     must($(selector)).click()
     await editor.updateComplete
@@ -96,11 +113,38 @@ describe('song-editor', () => {
     expect(isOpen()).to.equal(true)
     await expect(editor).to.be.accessible(A11Y)
     expect(shown()).to.deep.equal(['ARed Dsky', 'ABlue Dsea', 'Enight'])
-    expect($('p')?.textContent).to.contain('The chords are in A.')
+    expect($('.hint')?.textContent).to.equal('Tap the line you want to change')
+    expect($('.key')?.textContent).to.equal('The chords are in A.')
     expect(isDisabled('.next')).to.equal(true)
     expect(isDisabled('.undo')).to.equal(true)
     await open()
     expect(shown()[0]).to.equal('GRed Csky')
+  })
+
+  it('draws the song as the page does: an intro in its bars, which are changed together, under them', async () => {
+    await open({}, await addStars(db))
+    const grid = () => within(must(editor.shadowRoot), 'bar-grid')[0] as BarGrid
+    // (which are laid out apart from those of the page behind)
+    expect(grid().group).to.equal('editor')
+    expect(lines()[0]?.contains(grid())).to.equal(true)
+    await openLine(0)
+    expect(grid().isConnected).to.equal(true)
+    expect(inLine().shadowRoot?.querySelectorAll('button.chord')).to.have.length(2)
+    await type(box('input'), 'Em')
+    await press('.done')
+    expect(shown()[0]).to.contain('Em')
+    expect(lines().map(line => line.classList.contains('changed'))).to.deep.equal([
+      true,
+      false,
+      false,
+    ])
+  })
+
+  it('has the sections in the order of the setlist it is opened from, those not sung too', async () => {
+    await open({ order: { sung: [2, 0], notSung: [1] } })
+    expect(drawn().map(({ label }) => label)).to.deep.equal(['CHORUS', 'VERSE 1', 'VERSE 2'])
+    await openLine(0)
+    expect(box('textarea').value).to.equal('night')
   })
 
   it('opens a line with a tap, and takes its words and chords together, marked and counted', async () => {
@@ -123,7 +167,7 @@ describe('song-editor', () => {
       false,
     ])
     expect($('.count')?.textContent).to.equal('2 changes')
-    await waitUntil(() => must(editor.shadowRoot).activeElement === lines()[0], 'it is on the line')
+    await waitUntil(() => drawn()[0]?.shadowRoot?.activeElement === lines()[0], 'it is on the line')
     await press('.undo')
     await press('.undo')
     expect(shown()[0]).to.equal('ARed Dsky')
@@ -139,7 +183,7 @@ describe('song-editor', () => {
     must(root.querySelector<HTMLElement>('.none')).click()
     await press('.done')
     expect(shown()[2]).to.equal('night')
-    expect(lines()[2]?.querySelector('.chord')).to.equal(null)
+    expect(within(must(lines()[2]), 'chord-display')).to.deep.equal([])
   })
 
   it('goes from one line to the next, but not from one that says something that cannot be', async () => {
