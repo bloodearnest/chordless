@@ -48,6 +48,7 @@ import {
 } from './setlist-account.ts'
 import { registerShares } from './share-api.ts'
 import { registerSongImports } from './song-import-api.ts'
+import { query, sql } from './sql.ts'
 import { captureRoute } from './trace.ts'
 
 const overlaysPath = '/api/account/overlays'
@@ -204,10 +205,10 @@ signedInRoute(putAccount, async c => {
   const parsed = rename.safeParse(await readJson(c.req.raw))
   const name = parsed.success && cleanName(parsed.data.name)
   if (!name) return jsonResponse({ error: 'A name is needed' }, 400)
-  await c.var.db
-    .prepare('UPDATE accounts SET name = ? WHERE account_id = ?')
-    .bind(name, c.var.accountId)
-    .run()
+  await query(
+    c.var.db,
+    sql`UPDATE accounts SET name = ${name} WHERE account_id = ${c.var.accountId}`
+  ).run()
   return jsonResponse(await accountInfo(c.env, c.var.accountId))
 })
 

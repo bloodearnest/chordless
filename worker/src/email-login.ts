@@ -19,6 +19,7 @@ import type { Env } from './env.ts'
 import { jsonResponse, readJson, refusing } from './http.ts'
 import { withSessionCookie } from './session-cookie.ts'
 import { issueSession } from './session-tokens.ts'
+import { insertInto, query, sql } from './sql.ts'
 import { accountOf } from './team-state.ts'
 import { annotateRequest, recordError } from './trace.ts'
 
@@ -135,11 +136,10 @@ export function handleEmailStart(
     }
 
     const key = await hashed(env, 'address', address)
-    const row = await env.DB.prepare(
-      'SELECT window_start, sent FROM login_codes WHERE address_hash = ?'
-    )
-      .bind(key)
-      .first<{ window_start: string; sent: number }>()
+    const row = await query(
+      env.DB,
+      sql`SELECT window_start, sent FROM login_codes WHERE address_hash = ${key}`
+    ).first<{ window_start: string; sent: number }>()
     const at = now.toISOString()
     const inWindow = !!row && now.getTime() - Date.parse(row.window_start) < HOUR_MS
     if (row && inWindow && row.sent >= MAX_CODES_PER_HOUR) {
@@ -150,31 +150,30 @@ export function handleEmailStart(
     const code = newCode()
     const id = newLinkId()
     // (what has run out goes, so addresses do not stay in a table that has no other reason to keep them)
-    await env.DB.prepare('DELETE FROM login_codes WHERE expires_at < ?').bind(at).run()
-    await env.DB.prepare(
-      `INSERT INTO login_codes (address_hash, code_hash, created_at, expires_at, attempts, window_start, sent,
-          link_hash, address, code, next)
-        VALUES (?, ?, ?, ?, 0, ?, 1, ?, ?, ?, ?)
+    await query(env.DB, sql`DELETE FROM login_codes WHERE expires_at < ${at}`).run()
+    const made = insertInto('login_codes', {
+      address_hash: key,
+      code_hash: await hashed(env, 'code', address, code),
+      created_at: at,
+      expires_at: new Date(now.getTime() + CODE_TTL_MS).toISOString(),
+      attempts: 0,
+      window_start: at,
+      sent: 1,
+      link_hash: await hashed(env, 'link', id),
+      address,
+      code,
+      next: next ?? null,
+    })
+    const again = inWindow ? 1 : 0
+    await query(
+      env.DB,
+      sql`${made}
         ON CONFLICT (address_hash) DO UPDATE SET code_hash = excluded.code_hash, created_at = excluded.created_at,
           expires_at = excluded.expires_at, attempts = 0,
-          window_start = CASE WHEN ? THEN window_start ELSE excluded.window_start END,
-          sent = CASE WHEN ? THEN sent + 1 ELSE 1 END,
+          window_start = CASE WHEN ${again} THEN window_start ELSE excluded.window_start END,
+          sent = CASE WHEN ${again} THEN sent + 1 ELSE 1 END,
           link_hash = excluded.link_hash, address = excluded.address, code = excluded.code, next = excluded.next`
-    )
-      .bind(
-        key,
-        await hashed(env, 'code', address, code),
-        at,
-        new Date(now.getTime() + CODE_TTL_MS).toISOString(),
-        at,
-        await hashed(env, 'link', id),
-        address,
-        code,
-        next ?? null,
-        inWindow ? 1 : 0,
-        inWindow ? 1 : 0
-      )
-      .run()
+    ).run()
 
     try {
       await env.EMAIL.send({
@@ -230,27 +229,26 @@ export function handleEmailVerify(
       return jsonResponse({ error: 'invalid_code', reason }, 401)
     }
     const key = await hashed(env, 'address', address)
-    const row = await env.DB.prepare(
-      'SELECT code_hash, expires_at, attempts FROM login_codes WHERE address_hash = ?'
-    )
-      .bind(key)
-      .first<{ code_hash: string; expires_at: string; attempts: number }>()
+    const row = await query(
+      env.DB,
+      sql`SELECT code_hash, expires_at, attempts FROM login_codes WHERE address_hash = ${key}`
+    ).first<{ code_hash: string; expires_at: string; attempts: number }>()
     if (!row || row.expires_at <= now.toISOString()) return refused('expired')
     if (row.attempts >= MAX_TRIES) return refused('too_many')
 
     const given = await hashed(env, 'code', address, code)
     if (given !== row.code_hash) {
-      await env.DB.prepare('UPDATE login_codes SET attempts = attempts + 1 WHERE address_hash = ?')
-        .bind(key)
-        .run()
+      await query(
+        env.DB,
+        sql`UPDATE login_codes SET attempts = attempts + 1 WHERE address_hash = ${key}`
+      ).run()
       return refused(row.attempts + 1 >= MAX_TRIES ? 'too_many' : 'wrong')
     }
     // (once: of two requests with the right code, the one that deletes it signs in)
-    const used = await env.DB.prepare(
-      'DELETE FROM login_codes WHERE address_hash = ? AND code_hash = ?'
-    )
-      .bind(key, given)
-      .run()
+    const used = await query(
+      env.DB,
+      sql`DELETE FROM login_codes WHERE address_hash = ${key} AND code_hash = ${given}`
+    ).run()
     if (used.meta.changes === 0) return refused('expired')
 
     const accountId = await accountOfMailbox(env.DB, address, now)
@@ -275,11 +273,10 @@ interface LinkRow {
 /** The row a link's id names, if it has not run out */
 async function linkRow(env: Env, id: unknown, now: Date): Promise<LinkRow | null> {
   if (typeof id !== 'string' || !/^[A-Za-z0-9_-]{16,64}$/.test(id) || !env.DB) return null
-  const row = await env.DB.prepare(
-    'SELECT address_hash, address, code, next, expires_at FROM login_codes WHERE link_hash = ?'
-  )
-    .bind(await hashed(env, 'link', id))
-    .first<LinkRow>()
+  const row = await query(
+    env.DB,
+    sql`SELECT address_hash, address, code, next, expires_at FROM login_codes WHERE link_hash = ${await hashed(env, 'link', id)}`
+  ).first<LinkRow>()
   return row?.address && row.expires_at > now.toISOString() ? row : null
 }
 
@@ -303,9 +300,10 @@ export function handleEmailLink(
       return jsonResponse({ error: 'invalid_link' }, 401)
     }
     // (once: of two requests with the link, the one that deletes the row signs in)
-    const used = await env.DB.prepare('DELETE FROM login_codes WHERE address_hash = ? AND code = ?')
-      .bind(row.address_hash, row.code)
-      .run()
+    const used = await query(
+      env.DB,
+      sql`DELETE FROM login_codes WHERE address_hash = ${row.address_hash} AND code = ${row.code}`
+    ).run()
     if (used.meta.changes === 0) return jsonResponse({ error: 'invalid_link' }, 401)
     const accountId = await accountOfMailbox(env.DB, row.address, now)
     const session = await issueSession(env.DB, env, { accountId, email: row.address }, now)

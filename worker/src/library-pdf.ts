@@ -20,6 +20,7 @@ import type { LibraryRequest } from './library-api.ts'
 import { canWrite } from './library-songs.ts'
 import { MAX_PDF_BYTES, readLeadSheet, textOfPdf } from './read-pdf.ts'
 import { pdfOfImport } from './song-imports.ts'
+import { query, sql } from './sql.ts'
 import { recordError } from './trace.ts'
 
 /** A staged PDF nobody imported is taken away after this long */
@@ -121,10 +122,12 @@ export async function songPdf(
 ) {
   const url = new URL(request.url)
   const { db, bucket, accountId, libraryId, permitted } = access
-  const song = await db
-    .prepare('SELECT song_id, bundle_ref FROM library_songs WHERE library_id = ? AND song_uuid = ?')
-    .bind(libraryId, songId)
-    .first<{ song_id: string; bundle_ref: string | null }>()
+  const song = await query(
+    db,
+    sql`SELECT song_id, bundle_ref
+      FROM library_songs
+      WHERE library_id = ${libraryId} AND song_uuid = ${songId}`
+  ).first<{ song_id: string; bundle_ref: string | null }>()
   if (!song) throw new Refusal(404, 'No such song')
   // (encoded: a song's id is built from its title, and a slash in it must not be a step in the key)
   const prefix = `library/${libraryId}/song-pdfs/${encodeURIComponent(song.song_id)}/`

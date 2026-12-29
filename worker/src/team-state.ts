@@ -5,6 +5,7 @@
  */
 import type { D1Db } from './d1.ts'
 import { type Identity, SESSION_PROVIDER } from './identity.ts'
+import { insertInto, query, sql } from './sql.ts'
 
 /** The live room of a space, which holds its sockets (team-room.ts): the part the state uses */
 export interface LiveSockets {
@@ -23,10 +24,10 @@ function newAccountId(): string {
 
 /** The account that owns an address (docs/ACCOUNT.md: one account to an address), if any does */
 export async function ownerOfAddress(db: D1Db, email: string): Promise<string | null> {
-  const row = await db
-    .prepare('SELECT account_id FROM account_emails WHERE email = ?')
-    .bind(email.toLowerCase())
-    .first<{ account_id: string }>()
+  const row = await query(
+    db,
+    sql`SELECT account_id FROM account_emails WHERE email = ${email.toLowerCase()}`
+  ).first<{ account_id: string }>()
   return row?.account_id ?? null
 }
 
@@ -42,12 +43,10 @@ export async function claimAddress(
   now: Date
 ): Promise<string> {
   const address = email.toLowerCase()
-  await db
-    .prepare(
-      'INSERT OR IGNORE INTO account_emails (email, account_id, created_at) VALUES (?, ?, ?)'
-    )
-    .bind(address, accountId, now.toISOString())
-    .run()
+  await query(
+    db,
+    sql`INSERT OR IGNORE INTO account_emails (email, account_id, created_at) VALUES (${address}, ${accountId}, ${now.toISOString()})`
+  ).run()
   return (await ownerOfAddress(db, address)) as string
 }
 
@@ -70,21 +69,22 @@ export async function accountOf(
 ): Promise<string | null> {
   if (identity.provider === SESSION_PROVIDER) return identity.sub
   const find = () =>
-    db
-      .prepare('SELECT account_id FROM account_identities WHERE provider = ? AND sub = ?')
-      .bind(identity.provider, identity.sub)
-      .first<{ account_id: string }>()
+    query(
+      db,
+      sql`SELECT account_id
+      FROM account_identities
+      WHERE provider = ${identity.provider} AND sub = ${identity.sub}`
+    ).first<{ account_id: string }>()
   const found = await find()
   const at = now.toISOString()
   const email = identity.email.toLowerCase()
   if (found) {
     if (create) {
-      await db
-        .prepare(
-          'UPDATE account_identities SET email = ?, last_seen_at = ? WHERE provider = ? AND sub = ?'
-        )
-        .bind(email, at, identity.provider, identity.sub)
-        .run()
+      await query(
+        db,
+        sql`UPDATE account_identities SET email = ${email}, last_seen_at = ${at}
+      WHERE provider = ${identity.provider} AND sub = ${identity.sub}`
+      ).run()
       // (a changed address is added to the account unless another has it: nothing is merged here)
       if (claim) await claimAddress(db, found.account_id, email, now)
     }
@@ -92,12 +92,11 @@ export async function accountOf(
   }
   if (!create) return null
   const insertLogin = (accountId: string) =>
-    db
-      .prepare(
-        `INSERT OR IGNORE INTO account_identities (provider, sub, account_id, email, created_at, last_seen_at)
-          VALUES (?, ?, ?, ?, ?, ?)`
-      )
-      .bind(identity.provider, identity.sub, accountId, email, at, at)
+    query(
+      db,
+      sql`INSERT OR IGNORE INTO account_identities (provider, sub, account_id, email, created_at, last_seen_at)
+          VALUES (${identity.provider}, ${identity.sub}, ${accountId}, ${email}, ${at}, ${at})`
+    )
   const owner = claim ? await ownerOfAddress(db, email) : null
   if (owner) {
     await insertLogin(owner).run()
@@ -105,13 +104,13 @@ export async function accountOf(
   }
   const made = newAccountId()
   await db.batch([
-    db.prepare('INSERT INTO accounts (account_id, created_at) VALUES (?, ?)').bind(made, at),
+    query(db, insertInto('accounts', { account_id: made, created_at: at })),
     insertLogin(made),
   ])
   const winner = ((await find()) as { account_id: string }).account_id
   // (two requests made the login's account at once: the one that lost leaves no orphan)
   if (winner !== made) {
-    await db.prepare('DELETE FROM accounts WHERE account_id = ?').bind(made).run()
+    await query(db, sql`DELETE FROM accounts WHERE account_id = ${made}`).run()
     return winner
   }
   if (!claim) return made
@@ -119,10 +118,11 @@ export async function accountOf(
   // moment, this brand new account has nothing else yet, so its login moves to the account that has it)
   const holder = await claimAddress(db, made, email, now)
   if (holder === made) return made
-  await db
-    .prepare('UPDATE account_identities SET account_id = ? WHERE provider = ? AND sub = ?')
-    .bind(holder, identity.provider, identity.sub)
-    .run()
-  await db.prepare('DELETE FROM accounts WHERE account_id = ?').bind(made).run()
+  await query(
+    db,
+    sql`UPDATE account_identities SET account_id = ${holder}
+      WHERE provider = ${identity.provider} AND sub = ${identity.sub}`
+  ).run()
+  await query(db, sql`DELETE FROM accounts WHERE account_id = ${made}`).run()
   return holder
 }

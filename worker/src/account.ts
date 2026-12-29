@@ -3,6 +3,7 @@
  * with. `GET /api/account` says them; `PUT /api/account {name}` sets the name. Both need a Chordless session.
  */
 import type { Env } from './env.ts'
+import { query, sql } from './sql.ts'
 
 export interface AccountInfo {
   /** The name they gave, or Google gave when they first signed in with it; null if they have none yet */
@@ -16,21 +17,22 @@ export interface AccountInfo {
 /** What this account holds about its person */
 export async function accountInfo(env: Env, accountId: string): Promise<AccountInfo> {
   const db = env.DB as NonNullable<Env['DB']>
-  const account = await db
-    .prepare('SELECT name FROM accounts WHERE account_id = ?')
-    .bind(accountId)
-    .first<{ name: string | null }>()
+  const account = await query(
+    db,
+    sql`SELECT name FROM accounts WHERE account_id = ${accountId}`
+  ).first<{ name: string | null }>()
   // (the addresses the account owns; and a login's own, if another account has its address, so it still shows)
-  const { results: owned } = await db
-    .prepare('SELECT email FROM account_emails WHERE account_id = ? ORDER BY created_at, email')
-    .bind(accountId)
-    .all<{ email: string }>()
-  const { results: logins } = await db
-    .prepare(
-      'SELECT provider, email FROM account_identities WHERE account_id = ? ORDER BY created_at, provider'
-    )
-    .bind(accountId)
-    .all<{ provider: string; email: string }>()
+  const { results: owned } = await query(
+    db,
+    sql`SELECT email FROM account_emails WHERE account_id = ${accountId} ORDER BY created_at, email`
+  ).all<{ email: string }>()
+  const { results: logins } = await query(
+    db,
+    sql`SELECT provider, email
+      FROM account_identities
+      WHERE account_id = ${accountId}
+      ORDER BY created_at, provider`
+  ).all<{ provider: string; email: string }>()
   const googleEmail = logins.find(row => row.provider === 'google')?.email || null
   const addresses = [
     ...new Set([...owned.map(row => row.email), ...logins.map(row => row.email)]),

@@ -9,7 +9,7 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 import fc from 'fast-check'
-import { insertInto, query, Sql, type SqlValue, setting, sql } from '../worker/src/sql.ts'
+import { insertInto, listOf, query, Sql, type SqlValue, setting, sql } from '../worker/src/sql.ts'
 import { d1Db } from './d1-db.ts'
 
 const params = {
@@ -101,10 +101,7 @@ describe('SQL with its values where they are used', () => {
     const { db } = d1Db()
     await fc.assert(
       fc.asyncProperty(fc.array(value, { minLength: 1, maxLength: 20 }), async values => {
-        const row = values.reduce<Sql>(
-          (all, each, at) => (at ? sql`${all}, ${each}` : sql`SELECT ${each}`),
-          sql``
-        )
+        const row = sql`SELECT ${listOf(values)}`
         const named = await query(db, sql`SELECT * FROM (${row})`).first<Record<string, SqlValue>>()
         // (SQLite gives a column with no name one of its own, in their order)
         assert.deepEqual(Object.values(named ?? {}), values)

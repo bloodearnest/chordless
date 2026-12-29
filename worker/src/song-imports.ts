@@ -19,6 +19,7 @@ import type { D1Db } from './d1.ts'
 import type { SongBucket } from './env.ts'
 import { jsonResponse, mediaType, Refusal, readCapped } from './http.ts'
 import { MAX_PDF_BYTES, readLeadSheet, textOfPdf } from './read-pdf.ts'
+import { insertInto, query, setting, sql } from './sql.ts'
 import { annotateRequest } from './trace.ts'
 
 /** How long a song waits after it was last changed */
@@ -80,7 +81,7 @@ interface Arrival {
 }
 
 const EXTENSION: Record<Part, string> = { chart: 'cho', sheet: 'pdf' }
-const COLUMNS = 'import_id, body, version, created_at, expires_at'
+const COLUMNS = sql`import_id, body, version, created_at, expires_at`
 
 const folderOf = (accountId: string, importId: string) =>
   `account/${encodeURIComponent(accountId)}/imports/${importId}/`
@@ -108,24 +109,20 @@ function shown(row: Row) {
 }
 
 async function waitingOf(db: D1Db, accountId: string): Promise<Row[]> {
-  const { results } = await db
-    .prepare(
-      `SELECT ${COLUMNS} FROM account_song_imports
-        WHERE account_id = ? AND expires_at > ? ORDER BY import_id DESC`
-    )
-    .bind(accountId, new Date().toISOString())
-    .all<Row>()
+  const { results } = await query(
+    db,
+    sql`SELECT ${COLUMNS} FROM account_song_imports
+      WHERE account_id = ${accountId} AND expires_at > ${new Date().toISOString()} ORDER BY import_id DESC`
+  ).all<Row>()
   return results
 }
 
 async function rowOf(db: D1Db, accountId: string, importId: string): Promise<Row> {
-  const row = await db
-    .prepare(
-      `SELECT ${COLUMNS} FROM account_song_imports
-        WHERE account_id = ? AND import_id = ? AND expires_at > ?`
-    )
-    .bind(accountId, importId, new Date().toISOString())
-    .first<Row>()
+  const row = await query(
+    db,
+    sql`SELECT ${COLUMNS} FROM account_song_imports
+      WHERE account_id = ${accountId} AND import_id = ${importId} AND expires_at > ${new Date().toISOString()}`
+  ).first<Row>()
   if (!row) throw new Refusal(404, 'That song is not waiting any more')
   return row
 }
@@ -283,19 +280,17 @@ async function arrivalOf(request: Request, said: Said): Promise<Arrival> {
 async function keep(db: D1Db, accountId: string, row: Row, isNew: boolean): Promise<boolean> {
   const { import_id, body, version, created_at, expires_at } = row
   const statement = isNew
-    ? db
-        .prepare(
-          `INSERT INTO account_song_imports (account_id, import_id, body, version, created_at, expires_at)
-            VALUES (?, ?, ?, ?, ?, ?)`
-        )
-        .bind(accountId, import_id, body, version, created_at, expires_at)
-    : db
-        .prepare(
-          `UPDATE account_song_imports SET body = ?, version = ?, expires_at = ?
-            WHERE account_id = ? AND import_id = ? AND version = ?`
-        )
-        .bind(body, version, expires_at, accountId, import_id, version - 1)
-  return (await statement.run()).meta.changes > 0
+    ? insertInto('account_song_imports', {
+        account_id: accountId,
+        import_id,
+        body,
+        version,
+        created_at,
+        expires_at,
+      })
+    : sql`UPDATE account_song_imports SET ${setting({ body, version, expires_at })}
+        WHERE account_id = ${accountId} AND import_id = ${import_id} AND version = ${version - 1}`
+  return (await query(db, statement).run()).meta.changes > 0
 }
 
 /** Take a file that has come: into the song `import` names, or else the one that waits for it, or a new one */
@@ -431,10 +426,10 @@ export async function removeSongImport(
   importId: string
 ): Promise<Response> {
   // (the row first: files that are left behind have no row, and the daily sweep takes them)
-  const { meta } = await db
-    .prepare('DELETE FROM account_song_imports WHERE account_id = ? AND import_id = ?')
-    .bind(accountId, importId)
-    .run()
+  const { meta } = await query(
+    db,
+    sql`DELETE FROM account_song_imports WHERE account_id = ${accountId} AND import_id = ${importId}`
+  ).run()
   if (meta.changes) await deleteFiles(bucket, accountId, importId)
   return jsonResponse({ ok: true })
 }
@@ -445,10 +440,10 @@ export async function sweepSongImports(
   bucket: SongBucket,
   now = new Date()
 ): Promise<{ expired: number; orphans: number }> {
-  const { meta } = await db
-    .prepare('DELETE FROM account_song_imports WHERE expires_at <= ?')
-    .bind(now.toISOString())
-    .run()
+  const { meta } = await query(
+    db,
+    sql`DELETE FROM account_song_imports WHERE expires_at <= ${now.toISOString()}`
+  ).run()
   // (the files are listed before the rows are read, so that a song that comes meanwhile is not taken for one with none)
   const files: string[] = []
   let cursor: string | undefined
@@ -458,9 +453,10 @@ export async function sweepSongImports(
       if (uploaded && now.getTime() - uploaded.getTime() > ORPHAN_AFTER_MS) files.push(key)
     cursor = page.truncated ? page.cursor : undefined
   } while (cursor)
-  const { results } = await db
-    .prepare('SELECT account_id, import_id FROM account_song_imports')
-    .all<{ account_id: string; import_id: string }>()
+  const { results } = await query(
+    db,
+    sql`SELECT account_id, import_id FROM account_song_imports`
+  ).all<{ account_id: string; import_id: string }>()
   const folders = new Set(results.map(row => folderOf(row.account_id, row.import_id)))
   const orphans = files.filter(
     key => key.includes('/imports/') && !folders.has(key.slice(0, key.lastIndexOf('/') + 1))

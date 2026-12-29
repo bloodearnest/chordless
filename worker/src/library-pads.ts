@@ -16,6 +16,7 @@ import type { D1Db } from './d1.ts'
 import type { SongBucket } from './env.ts'
 import { jsonResponse, Refusal, readJson } from './http.ts'
 import type { LibraryRequest } from './library-api.ts'
+import { query, sql } from './sql.ts'
 import { padAudio, setName } from './team-pads.ts'
 
 /**
@@ -57,10 +58,10 @@ class LibraryPads implements PadStorage {
   /** The library's sets, and the version they were read at */
   async #sets(): Promise<{ sets: PadSetRecord[]; version: number }> {
     // (the library is one the person was let into, so it is there)
-    const row = (await this.#db
-      .prepare('SELECT pad_sets, pad_sets_version FROM libraries WHERE library_id = ?')
-      .bind(this.#library)
-      .first<{ pad_sets: string; pad_sets_version: number }>()) as {
+    const row = (await query(
+      this.#db,
+      sql`SELECT pad_sets, pad_sets_version FROM libraries WHERE library_id = ${this.#library}`
+    ).first<{ pad_sets: string; pad_sets_version: number }>()) as {
       pad_sets: string
       pad_sets_version: number
     }
@@ -78,12 +79,11 @@ class LibraryPads implements PadStorage {
       const { sets, version } = await this.#sets()
       const next = change(sets)
       if (next.sets === sets) return next.result
-      const written = await this.#db
-        .prepare(
-          'UPDATE libraries SET pad_sets = ?, pad_sets_version = pad_sets_version + 1 WHERE library_id = ? AND pad_sets_version = ?'
-        )
-        .bind(JSON.stringify(next.sets), this.#library, version)
-        .run()
+      const written = await query(
+        this.#db,
+        sql`UPDATE libraries SET pad_sets = ${JSON.stringify(next.sets)}, pad_sets_version = pad_sets_version + 1
+      WHERE library_id = ${this.#library} AND pad_sets_version = ${version}`
+      ).run()
       /* v8 ignore next 4 -- the version moved under it: another request wrote first, and five times in a row is rarer */
       if (written.meta.changes) return next.result
       if (attempt === 5) throw new Refusal(409, 'The pad sets are being changed: try again')

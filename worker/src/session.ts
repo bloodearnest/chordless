@@ -19,6 +19,7 @@ import {
   type SessionTokens,
   verifyAccessToken,
 } from './session-tokens.ts'
+import { query, sql } from './sql.ts'
 import { accountOf, claimAddress } from './team-state.ts'
 import { annotateRequest } from './trace.ts'
 
@@ -49,15 +50,15 @@ async function accountOfGoogle(
   const at = now.toISOString()
   const email = who.email.toLowerCase()
   if (linkTo) {
-    await db
-      .prepare(`INSERT OR IGNORE INTO account_identities (provider, sub, account_id, email, created_at, last_seen_at)
-          VALUES ('google', ?, ?, ?, ?, ?)`)
-      .bind(who.sub, linkTo, email, at, at)
-      .run()
-    const owner = await db
-      .prepare("SELECT account_id FROM account_identities WHERE provider = 'google' AND sub = ?")
-      .bind(who.sub)
-      .first<{ account_id: string }>()
+    await query(
+      db,
+      sql`INSERT OR IGNORE INTO account_identities (provider, sub, account_id, email, created_at, last_seen_at)
+          VALUES ('google', ${who.sub}, ${linkTo}, ${email}, ${at}, ${at})`
+    ).run()
+    const owner = await query(
+      db,
+      sql`SELECT account_id FROM account_identities WHERE provider = 'google' AND sub = ${who.sub}`
+    ).first<{ account_id: string }>()
     if (owner?.account_id !== linkTo) throw new Refusal(409, 'google_in_use')
   }
   // (a login that is new joins the account that owns its address, if Google verified the address: the same
@@ -75,10 +76,10 @@ async function accountOfGoogle(
   // (the name Google gave is the name they have until they give another: it never replaces one they gave)
   const name = cleanName(who.name)
   if (name) {
-    await db
-      .prepare('UPDATE accounts SET name = ? WHERE account_id = ? AND name IS NULL')
-      .bind(name, accountId)
-      .run()
+    await query(
+      db,
+      sql`UPDATE accounts SET name = ${name} WHERE account_id = ${accountId} AND name IS NULL`
+    ).run()
   }
   return accountId
 }

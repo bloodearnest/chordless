@@ -56,10 +56,14 @@ export function insertInto(table: string, row: Record<string, SqlValue>, where?:
   // (names cannot be bound: they are the code's own, and these are the only ones that become part of the text)
   for (const name of [table, ...columns])
     if (!NAME.test(name)) throw new Error(`Not a name: ${name}`)
-  const list = new Sql(columns.map(() => '?').join(', '), Object.values(row))
+  const list = listOf(Object.values(row))
   const into = new Sql(`INSERT INTO ${table} (${columns.join(', ')})`, [])
   return where ? sql`${into} SELECT ${list} WHERE ${where}` : sql`${into} VALUES (${list})`
 }
+
+/** Values for `IN (…)`. D1 binds at most 100 in a statement, so a list that may be long goes as JSON, to `json_each` */
+export const listOf = (values: readonly SqlValue[]): Sql =>
+  new Sql(values.map(() => '?').join(', '), values)
 
 /** What an UPDATE sets, each value beside the name of its column: a value, or SQL that works it out (`version: sql\`version + 1\``) */
 export function setting(row: Record<string, SqlValue | Sql>): Sql {
