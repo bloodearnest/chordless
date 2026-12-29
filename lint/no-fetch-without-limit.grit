@@ -1,0 +1,16 @@
+language js
+
+// A plain fetch waits for as long as the browser likes on a connection that carries nothing, and a sync holds a lock
+// meanwhile. The app fetches with fetchInTime (src/js/utils/fetch-in-time.ts), or through callWorker, which does. The files
+// that hand the browser's own fetch on, or run outside the app, are left out in biome.json.
+or {
+  `fetch($...)` as $call where {
+    register_diagnostic(span=$call, message="A fetch with no time limit: use fetchInTime (utils/fetch-in-time.ts), or callWorker", severity="error")
+  },
+  or {
+    `window.fetch($...)`,
+    `globalThis.fetch($...)`
+  } as $call where {
+    register_diagnostic(span=$call, message="A fetch with no time limit: use fetchInTime (utils/fetch-in-time.ts), or callWorker", severity="error")
+  }
+}

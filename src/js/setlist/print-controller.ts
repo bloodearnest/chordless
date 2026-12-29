@@ -228,6 +228,8 @@ async function makePdfNow(
     {
       method: 'POST',
       path: '/api/print/pdf',
+      // (the Worker opens a browser and draws every page before it answers)
+      limits: { answer: 2 * 60_000, whole: 5 * 60_000 },
       body: {
         mode: options.mode,
         blackAndWhite: options.blackAndWhite,

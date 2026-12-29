@@ -6,6 +6,7 @@
 import type { Attributes } from '@opentelemetry/api'
 import { getBlob } from '../auth-db.ts'
 import { type LaunchReport, launchReport } from '../storage-survival.ts'
+import { fetchInTime } from '../utils/fetch-in-time.ts'
 import { recordSpan } from './telemetry.ts'
 
 /** Whether the sign-in's record is in the device's storage; null where it cannot be read */
@@ -31,7 +32,7 @@ export async function sessionCookieValid(
   // (not asked offline: nothing could answer, and WebKit reports the failed request as an uncaught error of the page)
   if (!online) return null
   try {
-    const response = await fetch('/session/cookie', {
+    const response = await fetchInTime('/session/cookie', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: '{}',

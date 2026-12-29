@@ -9,13 +9,14 @@
 import { type ChordlessDB, openSpace } from './db.ts'
 import { ensureDefaultSpace, ensurePersonalSpace, listSpaces } from './space.ts'
 import { importIntoSpace, readExport } from './space-export.ts'
+import { fetchInTime, within } from './utils/fetch-in-time.ts'
 
 export const SEED_URL = '/__preview-seed.zip'
 
 /** The songs and setlists added, or null where there was no seed to use or the space already had songs */
 export async function seedFromPreview(
   fetchSeed: () => Promise<Response> = () =>
-    fetch(SEED_URL, { cache: 'no-store', signal: AbortSignal.timeout(5000) }),
+    fetchInTime(SEED_URL, { cache: 'no-store' }, within(5000)),
   findPersonalSpace: () => Promise<string> = personalSpaceId
 ): Promise<{ songs: number; setlists: number } | null> {
   const response = await fetchSeed().catch(() => null)

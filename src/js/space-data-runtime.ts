@@ -45,6 +45,7 @@ import { phase, reportError, tally, traced } from './telemetry/telemetry.ts'
 import { t } from './text.ts'
 import { toast } from './toast.ts'
 import { errorMessage, UserError } from './utils/errors.ts'
+import { isTimeout } from './utils/fetch-in-time.ts'
 import type { WorkerConnection } from './worker-call.ts'
 import { workerConnection } from './worker-connection.ts'
 
@@ -183,11 +184,12 @@ export const NETWORK_FAILURES_BEFORE_TOAST = 3
  */
 export const NETWORK_FAILURES_SPAN_MS = 2 * 60 * 1000
 
-/** The browser's wording for a request that did not get to the server (Chrome, Safari, Firefox) */
+/** A request that did not get to the server, in the browser's wording (Chrome, Safari, Firefox), or was given up after too long */
 export function isNetworkFailure(error: unknown): boolean {
   return (
-    error instanceof TypeError &&
-    /failed to fetch|load failed|networkerror|network request/i.test(error.message)
+    isTimeout(error) ||
+    (error instanceof TypeError &&
+      /failed to fetch|load failed|networkerror|network request/i.test(error.message))
   )
 }
 

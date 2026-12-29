@@ -228,6 +228,18 @@
       ]
     },
     {
+      "path": "lint/no-fetch-without-limit.grit",
+      "includes": [
+        "**/src/components/**",
+        "**/src/js/**",
+        "!**/src/js/utils/fetch-in-time.ts",
+        "!**/src/js/telemetry/telemetry.ts",
+        "!**/src/js/worker-connection.ts",
+        "!**/src/js/songselect-bookmarklet.ts",
+        "!**/src/js/copy-editor.ts"
+      ]
+    },
+    {
       "path": "lint/no-sql-by-position.grit",
       "includes": ["**/worker/src/**", "!**/worker/src/sql.ts", "!**/worker/src/storage-trace.ts"]
     }

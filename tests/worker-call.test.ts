@@ -3,6 +3,7 @@
  * a refusal as from no one is a sign-out only when the session has ended.
  */
 import { expect } from '@open-wc/testing'
+import { CALL_LIMITS, FILE_LIMITS, isTimeout, within } from '../src/js/utils/fetch-in-time.ts'
 import {
   callWorker,
   SignedOutError,
@@ -76,6 +77,44 @@ describe('callWorker', () => {
     expect(sent).to.have.length(0)
     await callWorker({ path: '/api/x' }, { ...connection, signedIn: async () => true })
     expect(sent).to.have.length(1)
+  })
+
+  /** A connection that is there and carries nothing: a call is over only when it is given up */
+  const stalled: WorkerConnection = {
+    origin: 'https://chordless.test',
+    fetch: ((_input: RequestInfo | URL, init?: RequestInit) =>
+      new Promise((_resolve, reject) => {
+        init?.signal?.addEventListener('abort', () => reject(init.signal?.reason))
+      })) as typeof fetch,
+  }
+
+  it('is given up when nothing answers, and lets go of the lock its caller holds', async () => {
+    const lock = `worker-call-${crypto.randomUUID()}`
+    const sync = () =>
+      navigator.locks.request(lock, () =>
+        callWorker({ path: '/api/x', limits: within(50) }, stalled)
+      )
+    const [first, second] = await Promise.all([failure(sync()), failure(sync())])
+    expect(isTimeout(first)).to.equal(true)
+    expect(isTimeout(second)).to.equal(true)
+  })
+
+  it('has a longer limit for a file than for records', async () => {
+    const real = window.setTimeout
+    const asked: (number | undefined)[] = []
+    window.setTimeout = ((work: TimerHandler, ms?: number) => {
+      asked.push(ms)
+      return real(work, ms)
+    }) as typeof window.setTimeout
+    try {
+      const { connection } = answering(200, { ok: true })
+      await callWorker({ method: 'PUT', path: '/api/x', body: { a: 1 } }, connection)
+      await callWorker({ method: 'PUT', path: '/api/x', body: new Blob(['a']) }, connection)
+    } finally {
+      window.setTimeout = real
+    }
+    expect(asked).to.include(CALL_LIMITS.answer)
+    expect(asked).to.include(FILE_LIMITS.answer)
   })
 
   it('does not ask about the session for any other refusal', async () => {
