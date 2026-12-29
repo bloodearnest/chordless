@@ -35,10 +35,12 @@ church's, or the person's.
 
 ## Song content and immutable PDFs
 
-A song's content is one JSON **bundle**: `format: 1`, its `chordpro` and its `musicxml` (or null), and for a chart that was edited, `base` and `editedFrom`. D1 keeps the bundle's SHA-256, its key and a version.
+A song's content is one JSON **bundle**: `format: 1`, its `chordpro` and its `musicxml` (or null), and for a song that was edited, `base` and `editedFrom` (the chart before the edit, and its hash) and `baseMusicxml` (the lead sheet before it). An edit is copy on write: the edited chart and sheet are whole, beside the whole of the originals. D1 keeps the bundle's SHA-256, its key and a version.
 
 - **Bundles are never overwritten.** The key is the hash of what is in it. The object is written first and then the row, only if its version is the one expected, so a write that fails or loses a race leaves an object
   nobody refers to, and never a row that points at nothing. Every version stays, which is what the history restores from.
+- **A device keeps the fields of a bundle that it does not know**, and sends them again as they came (`ChordProRecord.unknown`; 2026-12-29). Until then it made the bundle again from those it knew, so a song with a new
+  field looked changed there, and was sent with the field gone. The hash goes by the order of the fields: a new one goes last.
 - One bundle for a song means that editing its chart and its lead sheet at the same time is a clash (SONG_CLASH.md). That is accepted.
 - A device that lacks a chart shows the song as missing. It does not remove it.
 

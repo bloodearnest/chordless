@@ -361,10 +361,13 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 128
+          },
+          "baseMusicxml": {
+            "type": "string"
           }
         },
         "required": ["format", "chordpro", "musicxml"],
-        "description": "At most 8 MiB serialized. Include base and editedFrom together for edits."
+        "description": "At most 8 MiB serialized. Include base and editedFrom together for edits, and baseMusicxml where the score was edited too. Fields that are not listed are kept."
       },
       "SavedSong": {
         "type": "object",

@@ -193,6 +193,8 @@ export interface ScoreRecord {
   uuid: string
   /** The MusicXML score */
   xml: string
+  /** The score before the edit that `xml` is: only where it was edited, so that it can be given back (as `ChordProRecord.base`) */
+  base?: string
   /** The key the melody is written in, as the chart names it (the sheet has a key signature, not a name) */
   key: string | null
   createdDate: string
@@ -235,6 +237,11 @@ export interface ChordProRecord {
    */
   base?: string
   editedFrom?: string
+  /**
+   * What the song's bundle in the library has that this version of the app does not know: kept, and sent again as it came. Without them the
+   * song would look changed here, and be sent with them gone (docs/CENTRAL_STORAGE.md)
+   */
+  unknown?: Record<string, unknown>
 }
 
 /** What an edited chart keeps of the text before the edit: both, or neither */

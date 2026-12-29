@@ -43,7 +43,26 @@ interface SongBundle {
   /** The text before an edit, and its hash then: only on an edited chart */
   base?: string
   editedFrom?: string
+  /** The score before an edit: only of an edited one */
+  baseMusicxml?: string
 }
+
+/** The fields of a bundle that this version of the app knows. The hash goes by their order, so a new one goes last (docs/CENTRAL_STORAGE.md) */
+const BUNDLE_FIELDS: readonly string[] = [
+  'format',
+  'chordpro',
+  'musicxml',
+  'base',
+  'editedFrom',
+  'baseMusicxml',
+]
+
+/** What a bundle has that this version of the app does not know, to be sent again as it came */
+function unknownIn(bundle: SongBundle): Pick<ChordProRecord, 'unknown'> {
+  const unknown = Object.entries(bundle).filter(([field]) => !BUNDLE_FIELDS.includes(field))
+  return unknown.length ? { unknown: Object.fromEntries(unknown) } : {}
+}
+
 /** Who added a song to the library (null: no name given, or gone) and when (null: not known) */
 interface SongCreator {
   songUuid: string
@@ -100,6 +119,8 @@ function bundleOf(
     ...(chart.base !== undefined && chart.editedFrom !== undefined
       ? { base: chart.base, editedFrom: chart.editedFrom }
       : {}),
+    ...(score?.base !== undefined ? { baseMusicxml: score.base } : {}),
+    ...chart.unknown,
   }
 }
 
@@ -203,7 +224,8 @@ async function download(
     typeof bundle.chordpro !== 'string' ||
     !(bundle.musicxml === null || typeof bundle.musicxml === 'string') ||
     !(bundle.base === undefined || typeof bundle.base === 'string') ||
-    !(bundle.editedFrom === undefined || typeof bundle.editedFrom === 'string')
+    !(bundle.editedFrom === undefined || typeof bundle.editedFrom === 'string') ||
+    !(bundle.baseMusicxml === undefined || typeof bundle.baseMusicxml === 'string')
   )
     throw new Error('The library returned an invalid song bundle')
   if ((await bundleHash(bundle)) !== remote.contentHash)
@@ -252,6 +274,7 @@ async function download(
     ...(bundle.base !== undefined && bundle.editedFrom !== undefined
       ? { base: bundle.base, editedFrom: bundle.editedFrom }
       : {}),
+    ...unknownIn(bundle),
     ...(previous ? {} : { createdDate: now }),
     modifiedDate: now,
   }
@@ -262,6 +285,7 @@ async function download(
       : {
           uuid: remote.songUuid,
           xml: bundle.musicxml,
+          ...(bundle.baseMusicxml !== undefined ? { base: bundle.baseMusicxml } : {}),
           key: fields.key ?? null,
           createdDate: oldScore?.createdDate ?? now,
           modifiedDate: now,

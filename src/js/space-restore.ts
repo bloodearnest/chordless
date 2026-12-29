@@ -187,6 +187,7 @@ export async function resetToExport(exported: SpaceExport, db: ChordlessDB): Pro
     await db.saveChordPro({
       id: chordproFileId,
       ...(edit ?? (chart && sameText ? editOf(chart) : undefined)),
+      ...(chart?.unknown ? { unknown: chart.unknown } : {}),
       content,
       contentHash: there.contentHash,
       createdDate: chart?.createdDate ?? now,
