@@ -1,0 +1,23 @@
+language js
+
+// The Worker writes each SQL value where it is used: query(db, sql`… WHERE space_id = ${team}`)
+// (worker/src/sql.ts; docs/SCHEMA_RULES.md, "SQL in the Worker"). A statement with its values beside it, in the
+// order of its question marks, has to be counted. sql.ts makes the statement, and storage-trace.ts wraps D1
+// to time it: they are left out in biome.json.
+or {
+  or {
+    `$db.prepare($...)`,
+    `$db?.prepare($...)`
+  } where {
+    register_diagnostic(span=$db, message="Write each SQL value where it is used: query(db, sql`…${value}…`), not .prepare(…) (worker/src/sql.ts)", severity="error")
+  },
+  or {
+    `$statement.bind($...)`,
+    `$statement?.bind($...)`
+  } where {
+    register_diagnostic(span=$statement, message="Write each SQL value where it is used: query(db, sql`…${value}…`), not .bind(…) (worker/src/sql.ts)", severity="error")
+  },
+  `new Sql($...)` as $made where {
+    register_diagnostic(span=$made, message="Make a piece of SQL with sql`…`, which binds its values, not new Sql(…) (worker/src/sql.ts)", severity="error")
+  }
+}

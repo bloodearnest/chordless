@@ -226,6 +226,10 @@
         "**/src/js/people.ts",
         "**/src/js/share-manager.ts"
       ]
+    },
+    {
+      "path": "lint/no-sql-by-position.grit",
+      "includes": ["**/worker/src/**", "!**/worker/src/sql.ts", "!**/worker/src/storage-trace.ts"]
     }
   ]
 }

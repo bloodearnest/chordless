@@ -18,6 +18,7 @@ import * as jose from 'jose'
 import { toBase64Url } from '../../src/js/base64url.ts'
 import { sha256Hex } from '../../src/js/utils/bytes.ts'
 import type { D1Db } from './d1.ts'
+import { insertInto, query, sql } from './sql.ts'
 
 /** The `iss` of an access token: how a bearer token is told from a provider's (identity.ts) */
 export const SESSION_ISSUER = 'chordless'
@@ -142,30 +143,29 @@ export async function issueSession(
 ): Promise<SessionTokens> {
   // (sessions that have run out, and ones revoked a month ago, go when the next is made; a revoked session is kept
   // for a while so that its tokens are refused as revoked, not as unknown)
-  await db
-    .prepare('DELETE FROM sessions WHERE expires_at < ? OR revoked_at < ?')
-    .bind(now.toISOString(), new Date(now.getTime() - REVOKED_KEPT_MS).toISOString())
-    .run()
+  await query(
+    db,
+    sql`DELETE
+      FROM sessions
+      WHERE expires_at < ${now.toISOString()} OR revoked_at < ${new Date(now.getTime() - REVOKED_KEPT_MS).toISOString()}`
+  ).run()
   const sessionId = [...crypto.getRandomValues(new Uint8Array(16))]
     .map(byte => byte.toString(16).padStart(2, '0'))
     .join('')
   const secret = newSecret()
   const at = now.toISOString()
-  await db
-    .prepare(
-      `INSERT INTO sessions (session_id, account_id, email, token_hash, created_at, last_used_at, expires_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?)`
-    )
-    .bind(
-      sessionId,
-      who.accountId,
-      who.email.toLowerCase(),
-      await sha256Hex(secret),
-      at,
-      at,
-      new Date(now.getTime() + REFRESH_TTL_MS).toISOString()
-    )
-    .run()
+  await query(
+    db,
+    insertInto('sessions', {
+      session_id: sessionId,
+      account_id: who.accountId,
+      email: who.email.toLowerCase(),
+      token_hash: await sha256Hex(secret),
+      created_at: at,
+      last_used_at: at,
+      expires_at: new Date(now.getTime() + REFRESH_TTL_MS).toISOString(),
+    })
+  ).run()
   return pair(
     env,
     { accountId: who.accountId, sessionId, email: who.email.toLowerCase() },
@@ -192,13 +192,11 @@ export async function refreshSession(
 ): Promise<Refresh> {
   const given = parts(refreshToken)
   if (!given) return { ok: false, why: 'invalid' }
-  const row = await db
-    .prepare(
-      `SELECT session_id, account_id, email, token_hash, previous_hash, expires_at, revoked_at
-        FROM sessions WHERE session_id = ?`
-    )
-    .bind(given.sessionId)
-    .first<SessionRow>()
+  const row = await query(
+    db,
+    sql`SELECT session_id, account_id, email, token_hash, previous_hash, expires_at, revoked_at
+        FROM sessions WHERE session_id = ${given.sessionId}`
+  ).first<SessionRow>()
   const at = now.toISOString()
   if (!row || row.revoked_at || row.expires_at <= at) return { ok: false, why: 'invalid' }
 
@@ -207,13 +205,11 @@ export async function refreshSession(
   const previous = row.previous_hash !== null && same(hash, row.previous_hash)
   if (!current && !previous) return { ok: false, why: 'invalid' }
   // (a session from when tokens were replaced: the one this device holds becomes its only one, whichever it is)
-  await db
-    .prepare(
-      `UPDATE sessions SET token_hash = ?, previous_hash = NULL, rotated_at = NULL, last_used_at = ?, expires_at = ?
-        WHERE session_id = ? AND revoked_at IS NULL`
-    )
-    .bind(hash, at, new Date(now.getTime() + REFRESH_TTL_MS).toISOString(), row.session_id)
-    .run()
+  await query(
+    db,
+    sql`UPDATE sessions SET token_hash = ${hash}, previous_hash = NULL, rotated_at = NULL, last_used_at = ${at}, expires_at = ${new Date(now.getTime() + REFRESH_TTL_MS).toISOString()}
+        WHERE session_id = ${row.session_id} AND revoked_at IS NULL`
+  ).run()
   return {
     ok: true,
     accountId: row.account_id,
@@ -242,13 +238,11 @@ export async function lookupSession(
 ): Promise<SessionClaims | null> {
   const given = parts(refreshToken)
   if (!given) return null
-  const row = await db
-    .prepare(
-      `SELECT session_id, account_id, email, token_hash, previous_hash, last_used_at, expires_at, revoked_at
-        FROM sessions WHERE session_id = ?`
-    )
-    .bind(given.sessionId)
-    .first<SessionRow & { last_used_at: string }>()
+  const row = await query(
+    db,
+    sql`SELECT session_id, account_id, email, token_hash, previous_hash, last_used_at, expires_at, revoked_at
+        FROM sessions WHERE session_id = ${given.sessionId}`
+  ).first<SessionRow & { last_used_at: string }>()
   if (!row || row.revoked_at || row.expires_at <= now.toISOString()) return null
   const hash = await sha256Hex(given.secret)
   if (
@@ -258,14 +252,11 @@ export async function lookupSession(
     return null
   }
   if (now.getTime() - Date.parse(row.last_used_at) >= TOUCH_EVERY_MS) {
-    await db
-      .prepare('UPDATE sessions SET last_used_at = ?, expires_at = ? WHERE session_id = ?')
-      .bind(
-        now.toISOString(),
-        new Date(now.getTime() + REFRESH_TTL_MS).toISOString(),
-        row.session_id
-      )
-      .run()
+    await query(
+      db,
+      sql`UPDATE sessions SET last_used_at = ${now.toISOString()}, expires_at = ${new Date(now.getTime() + REFRESH_TTL_MS).toISOString()}
+      WHERE session_id = ${row.session_id}`
+    ).run()
   }
   return { accountId: row.account_id, sessionId: row.session_id, email: row.email }
 }
@@ -278,10 +269,10 @@ export async function revokeSession(
 ): Promise<boolean> {
   const given = parts(refreshToken)
   if (!given) return false
-  const row = await db
-    .prepare('SELECT token_hash, previous_hash FROM sessions WHERE session_id = ?')
-    .bind(given.sessionId)
-    .first<{ token_hash: string; previous_hash: string | null }>()
+  const row = await query(
+    db,
+    sql`SELECT token_hash, previous_hash FROM sessions WHERE session_id = ${given.sessionId}`
+  ).first<{ token_hash: string; previous_hash: string | null }>()
   if (!row) return false
   const hash = await sha256Hex(given.secret)
   if (
@@ -290,9 +281,10 @@ export async function revokeSession(
   ) {
     return false
   }
-  const ended = await db
-    .prepare('UPDATE sessions SET revoked_at = ? WHERE session_id = ? AND revoked_at IS NULL')
-    .bind(now.toISOString(), given.sessionId)
-    .run()
+  const ended = await query(
+    db,
+    sql`UPDATE sessions SET revoked_at = ${now.toISOString()}
+      WHERE session_id = ${given.sessionId} AND revoked_at IS NULL`
+  ).run()
   return ended.meta.changes > 0
 }

@@ -20,6 +20,7 @@ import type { D1Db } from './d1.ts'
 import type { Env } from './env.ts'
 import { jsonResponse, privateResponse, Refusal, refusing } from './http.ts'
 import { requireSession } from './identity.ts'
+import { insertInto, query, sql } from './sql.ts'
 
 /** How long one is kept for */
 export const KEPT_FOR_MS = 7 * 24 * 60 * 60 * 1000
@@ -32,7 +33,7 @@ const MOST_BYTES = 256 * 1024
 
 /** Those whose week is over are removed */
 async function sweep(db: D1Db, now: Date): Promise<void> {
-  await db.prepare('DELETE FROM email_imports WHERE expires_at <= ?').bind(now.toISOString()).run()
+  await query(db, sql`DELETE FROM email_imports WHERE expires_at <= ${now.toISOString()}`).run()
 }
 
 /**
@@ -52,13 +53,11 @@ export async function isHeld(
   key: string,
   now = new Date()
 ): Promise<boolean> {
-  const row = await db
-    .prepare(
-      `SELECT 1 AS held FROM email_imports
-        WHERE sender_email = ? AND expires_at > ? AND json_extract(body, '$.messageKey') = ?`
-    )
-    .bind(sender.toLowerCase(), now.toISOString(), key)
-    .first<{ held: number }>()
+  const row = await query(
+    db,
+    sql`SELECT 1 AS held FROM email_imports
+        WHERE sender_email = ${sender.toLowerCase()} AND expires_at > ${now.toISOString()} AND json_extract(body, '$.messageKey') = ${key}`
+  ).first<{ held: number }>()
   return row !== null
 }
 
@@ -79,24 +78,22 @@ export async function holdImport(
   const id = ulid(now.getTime())
   const address = sender.toLowerCase()
   await db.batch([
-    db
-      .prepare(
-        'INSERT INTO email_imports (sender_email, import_id, body, created_at, expires_at) VALUES (?, ?, ?, ?, ?)'
-      )
-      .bind(
-        address,
-        id,
+    query(
+      db,
+      insertInto('email_imports', {
+        sender_email: address,
+        import_id: id,
         body,
-        now.toISOString(),
-        new Date(now.getTime() + KEPT_FOR_MS).toISOString()
-      ),
+        created_at: now.toISOString(),
+        expires_at: new Date(now.getTime() + KEPT_FOR_MS).toISOString(),
+      })
+    ),
     // (the oldest go once an address has more than it should)
-    db
-      .prepare(
-        `DELETE FROM email_imports WHERE sender_email = ? AND import_id NOT IN
-          (SELECT import_id FROM email_imports WHERE sender_email = ? ORDER BY import_id DESC LIMIT ?)`
-      )
-      .bind(address, address, MOST_PER_SENDER),
+    query(
+      db,
+      sql`DELETE FROM email_imports WHERE sender_email = ${address} AND import_id NOT IN
+          (SELECT import_id FROM email_imports WHERE sender_email = ${address} ORDER BY import_id DESC LIMIT ${MOST_PER_SENDER})`
+    ),
   ])
   return id
 }
@@ -107,8 +104,9 @@ interface Row {
   created_at: string
 }
 
-/** The imports from every address of this account */
-const OWN = `sender_email IN (SELECT email FROM account_emails WHERE account_id = ?) AND expires_at > ?`
+/** The imports from every address of this account that are still waiting */
+const waitingFor = (account: string, at: string) =>
+  sql`sender_email IN (SELECT email FROM account_emails WHERE account_id = ${account}) AND expires_at > ${at}`
 
 function summary(row: Row) {
   const setlist = JSON.parse(row.body) as Partial<ImportedSetlist>
@@ -133,45 +131,39 @@ export function handleEmailImports(
     // Hono dispatches HEAD to GET. The original API authenticates it, then refuses it.
     if (request.method === 'HEAD') throw new Refusal(404, 'Not found')
     const db = env.DB
-    const at = new Date().toISOString()
+    const own = waitingFor(identity.sub, new Date().toISOString())
 
     if (action === 'leader') {
       // A church's team is led only by its worship leaders, whose addresses a device is never given (team-setlists.ts): so
       // the Worker says which of them the email's leader is. Only for an import of the person's own, and a team of a church
       // they are in, so that it says nothing of an address they did not have already in an email they forwarded.
       const team = new URL(request.url).searchParams.get('team') ?? ''
-      const row = await db
-        .prepare(
-          `SELECT lead.account_id AS leader FROM email_imports i
+      const row = await query(
+        db,
+        sql`SELECT lead.account_id AS leader FROM email_imports i
             JOIN account_emails e ON e.email = lower(trim(json_extract(i.body, '$.leader.email')))
-            JOIN teams t ON t.space_id = ? AND t.ended_at IS NULL
+            JOIN teams t ON t.space_id = ${team} AND t.ended_at IS NULL
             JOIN churches c ON c.church_id = t.church_id AND c.ended_at IS NULL
-            JOIN church_members me ON me.church_id = c.church_id AND me.account_id = ?
+            JOIN church_members me ON me.church_id = c.church_id AND me.account_id = ${identity.sub}
             JOIN church_members lead ON lead.church_id = c.church_id AND lead.account_id = e.account_id
               AND lead.role IN ('writer', 'admin')
-            WHERE i.import_id = ? AND ${OWN}`
-        )
-        .bind(team, identity.sub, id, identity.sub, at)
-        .first<{ leader: string }>()
+            WHERE i.import_id = ${id} AND ${own}`
+      ).first<{ leader: string }>()
       return jsonResponse({ leaderId: row?.leader ?? null })
     }
 
     if (action === 'list') {
-      const { results } = await db
-        .prepare(
-          `SELECT import_id, body, created_at FROM email_imports WHERE ${OWN} ORDER BY import_id DESC`
-        )
-        .bind(identity.sub, at)
-        .all<Row>()
+      const { results } = await query(
+        db,
+        sql`SELECT import_id, body, created_at FROM email_imports WHERE ${own} ORDER BY import_id DESC`
+      ).all<Row>()
       return jsonResponse({ imports: results.map(summary) })
     }
     if (action === 'read') {
-      const row = await db
-        .prepare(
-          `SELECT import_id, body, created_at FROM email_imports WHERE import_id = ? AND ${OWN}`
-        )
-        .bind(id, identity.sub, at)
-        .first<Row>()
+      const row = await query(
+        db,
+        sql`SELECT import_id, body, created_at FROM email_imports WHERE import_id = ${id} AND ${own}`
+      ).first<Row>()
       if (!row) throw new Refusal(404, 'That setlist is not waiting any more')
       return jsonResponse({
         id: row.import_id,
@@ -180,10 +172,7 @@ export function handleEmailImports(
       })
     }
     if (action === 'delete') {
-      await db
-        .prepare(`DELETE FROM email_imports WHERE import_id = ? AND ${OWN}`)
-        .bind(id, identity.sub, at)
-        .run()
+      await query(db, sql`DELETE FROM email_imports WHERE import_id = ${id} AND ${own}`).run()
       return jsonResponse({ ok: true })
     }
     throw new Refusal(404, 'Not found')

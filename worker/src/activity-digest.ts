@@ -10,6 +10,7 @@
  */
 import type { D1Db } from './d1.ts'
 import type { Env } from './env.ts'
+import { query, sql } from './sql.ts'
 import { recordError } from './trace.ts'
 
 /** Who the summary comes from: the same Email Sending subdomain as the sign-in codes and invites (infra/cloudflare) */
@@ -106,38 +107,36 @@ async function digestFor(
   recipient: Recipient,
   origin: string
 ): Promise<'sent' | 'nothing' | 'failed'> {
-  const newest = await db
-    .prepare('SELECT max(activity_id) AS id FROM activity WHERE library_id = ? OR church_id = ?')
-    .bind(recipient.library, recipient.church)
-    .first<{ id: string | null }>()
+  const newest = await query(
+    db,
+    sql`SELECT max(activity_id) AS id
+      FROM activity
+      WHERE library_id = ${recipient.library} OR church_id = ${recipient.church}`
+  ).first<{ id: string | null }>()
   const upTo = (newest as { id: string | null }).id
   if (upTo === null || upTo === recipient.after) return 'nothing'
-  const { results } = await db
-    .prepare(`SELECT a.kind, s.title,
+  const { results } = await query(
+    db,
+    sql`SELECT a.kind, s.title,
       CASE WHEN a.batch_id IS NULL THEN 1 ELSE (SELECT count(*) FROM activity b WHERE b.library_id = a.library_id AND b.batch_id = a.batch_id) END AS count
       FROM activity a LEFT JOIN library_songs s ON s.library_id = a.library_id AND s.song_uuid = a.song_uuid
-      WHERE (a.library_id = ? OR a.church_id = ?) AND a.activity_id <= ? AND (? IS NULL OR a.activity_id > ?) AND a.kind <> 'baseline'
-        AND (a.actor_account_id IS NULL OR a.actor_account_id <> ?)
+      WHERE (a.library_id = ${recipient.library} OR a.church_id = ${recipient.church}) AND a.activity_id <= ${upTo}
+        AND (${recipient.after} IS NULL OR a.activity_id > ${recipient.after}) AND a.kind <> 'baseline'
+        AND (a.actor_account_id IS NULL OR a.actor_account_id <> ${recipient.account})
         AND (a.batch_id IS NULL OR a.activity_id = (SELECT max(b.activity_id) FROM activity b WHERE b.library_id = a.library_id AND b.batch_id = a.batch_id))
-      ORDER BY a.activity_id LIMIT ${MAX_ITEMS}`)
-    .bind(
-      recipient.library,
-      recipient.church,
-      upTo,
-      recipient.after,
-      recipient.after,
-      recipient.account
-    )
-    .all<DigestItem>()
+      ORDER BY a.activity_id LIMIT ${MAX_ITEMS}`
+  ).all<DigestItem>()
   const email = digestEmail(origin, { id: recipient.church, name: recipient.name }, results)
   if (email) {
     // (only an address that is proved to be theirs: a login's may not be. The one they last signed in with, if it is)
-    const address = await db
-      .prepare(
-        'SELECT e.email FROM account_emails e LEFT JOIN account_identities i ON i.account_id = e.account_id AND lower(i.email) = e.email WHERE e.account_id = ? ORDER BY i.last_seen_at DESC, e.created_at, e.email LIMIT 1'
-      )
-      .bind(recipient.account)
-      .first<{ email: string }>()
+    const address = await query(
+      db,
+      sql`SELECT e.email
+      FROM account_emails e
+      LEFT JOIN account_identities i ON i.account_id = e.account_id AND lower(i.email) = e.email
+      WHERE e.account_id = ${recipient.account}
+      ORDER BY i.last_seen_at DESC, e.created_at, e.email LIMIT 1`
+    ).first<{ email: string }>()
     if (!address || !env.EMAIL) return 'failed'
     try {
       await env.EMAIL.send({ to: address.email, from: DIGEST_SENDER, ...email })
@@ -152,12 +151,11 @@ async function digestFor(
     }
   }
   // (what was covered, own changes and baselines too: only once the email is away, so a failed one is tried again tomorrow)
-  await db
-    .prepare(
-      'UPDATE church_members SET activity_digest_id = ? WHERE church_id = ? AND account_id = ? AND activity_digest = 1'
-    )
-    .bind(upTo, recipient.church, recipient.account)
-    .run()
+  await query(
+    db,
+    sql`UPDATE church_members SET activity_digest_id = ${upTo}
+      WHERE church_id = ${recipient.church} AND account_id = ${recipient.account} AND activity_digest = 1`
+  ).run()
   return email ? 'sent' : 'nothing'
 }
 
@@ -169,12 +167,13 @@ export async function runActivityDigests(
   const db = env.DB
   const counts = { sent: 0, failed: 0 }
   if (!db) return counts
-  const { results } = await db
-    .prepare(`SELECT m.church_id AS church, m.account_id AS account, m.activity_digest_id AS after, c.name, l.library_id AS library
+  const { results } = await query(
+    db,
+    sql`SELECT m.church_id AS church, m.account_id AS account, m.activity_digest_id AS after, c.name, l.library_id AS library
       FROM church_members m JOIN churches c ON c.church_id = m.church_id JOIN libraries l ON l.church_id = m.church_id
       WHERE m.activity_digest = 1 AND m.role = 'admin' AND c.ended_at IS NULL
-      ORDER BY m.church_id, m.account_id LIMIT ${MAX_RECIPIENTS}`)
-    .all<Recipient>()
+      ORDER BY m.church_id, m.account_id LIMIT ${MAX_RECIPIENTS}`
+  ).all<Recipient>()
   for (const recipient of results) {
     try {
       const outcome = await digestFor(env, db, recipient, origin)

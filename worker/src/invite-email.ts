@@ -13,6 +13,7 @@ import type { MemberRole } from '../../src/js/team-roles.ts'
 import type { D1Db } from './d1.ts'
 import type { Env } from './env.ts'
 import type { Identity } from './identity.ts'
+import { query, sql } from './sql.ts'
 import { annotateRequest, recordError } from './trace.ts'
 
 /** Who invitations come from: the same Email Sending subdomain as the sign-in codes (infra/cloudflare) */
@@ -94,10 +95,10 @@ async function allowed(env: Env, to: string, by: Identity, now: Date): Promise<b
     // (a limit that cannot be asked is no reason to refuse)
   }
   const since = new Date(now.getTime() - 60 * 60 * 1000).toISOString()
-  const row = await (env.DB as D1Db)
-    .prepare('SELECT COUNT(*) AS n FROM church_invites WHERE email = ? AND created_at > ?')
-    .bind(to, since)
-    .first<{ n: number }>()
+  const row = await query(
+    env.DB as D1Db,
+    sql`SELECT COUNT(*) AS n FROM church_invites WHERE email = ${to} AND created_at > ${since}`
+  ).first<{ n: number }>()
   // (the invite just made is one of them)
   return (row as { n: number }).n <= MAX_INVITES_PER_ADDRESS_PER_HOUR
 }
