@@ -19,7 +19,13 @@ import {
   sentAsTheyAre,
 } from './song-fields.ts'
 import { FROM_LIBRARY, songSource } from './song-source.ts'
-import { agreedByUpload, decideSong } from './song-sync-decision.ts'
+import {
+  agreedByUpload,
+  decideDeletion,
+  decideSong,
+  type SongDecision,
+  whatToTrust,
+} from './song-sync-decision.ts'
 import type { ReportSongs } from './song-sync-progress.ts'
 import { chartFields } from './song-utils.ts'
 import type { SpaceSong } from './space-data-types.ts'
@@ -452,6 +458,30 @@ async function syncLibrarySongsAt(
   }
 }
 
+/** One pass over a library's songs: what it is of, and what it has found so far */
+interface SongPass {
+  readonly root: string
+  readonly db: ChordlessDB
+  readonly connection: WorkerConnection
+  /** The songs when it began, here (those deleted too) and in the library's index */
+  readonly local: ReadonlyMap<string, SongRecord>
+  readonly remote: ReadonlyMap<string, SpaceSong>
+  /** The songs whose charts are known to be the library's */
+  readonly verified: Map<string, VerifiedBundle>
+  /** The charts written over by the library's */
+  readonly replacedCharts: Set<string>
+  /** Each clash, as it is told */
+  readonly conflicts: string[]
+  /** The songs that clash, by what the clash is: recorded on each at the end of the pass */
+  readonly found: Map<string, LibraryClash>
+  /** Songs where a clash was only a race with a change made here while the pass ran: neither recorded nor cleared */
+  readonly racing: Set<string>
+  /** Everything the compare knew of a song when it found it clashing: hashes and versions, never titles or chart text */
+  readonly clashes: Record<string, string | number | boolean>[]
+  /** Whether it left something of this device's to send (a song's details kept while its chart was taken from the library) */
+  unfinished: boolean
+}
+
 async function syncLibrarySongsNow(
   root: string,
   key: string,
@@ -481,25 +511,25 @@ async function syncLibrarySongsNow(
   compared.delete(key)
   const index = (await response.json()) as SongIndex
   if (!Array.isArray(index.songs)) throw new Error('The library returned an invalid song index')
-  const remote = new Map(index.songs.map(song => [song.songUuid, song]))
-  const local = new Map(
-    (await db.getAllSongs({ includeDeleted: true })).map(song => [song.uuid, song])
-  )
-  const conflicts: string[] = []
-  /** The songs that clash, by what the clash is: recorded on each at the end of the pass */
-  const found = new Map<string, LibraryClash>()
-  /** Songs where a clash was only a race with a change made here while the pass ran: neither recorded nor cleared */
-  const racing = new Set<string>()
-  // (everything the compare knew of a song when it found it clashing: hashes and versions, never titles or chart text)
-  const clashes: Record<string, string | number | boolean>[] = []
-  // Whether this pass left something of this device's to send (a song's details kept while its chart was taken from the library)
-  let unfinished = false
+  const pass: SongPass = {
+    root,
+    db,
+    connection,
+    remote: new Map(index.songs.map(song => [song.songUuid, song])),
+    local: new Map((await db.getAllSongs({ includeDeleted: true })).map(song => [song.uuid, song])),
+    verified: new Map(),
+    replacedCharts: new Set(),
+    conflicts: [],
+    found: new Map(),
+    racing: new Set(),
+    clashes: [],
+    unfinished: false,
+  }
+  const { local, remote, verified } = pass
   // (what this device spends on the songs itself, apart from the calls: the numbers a slow sync is looked at by)
   tally('chordless.sync.songs_index_ms', Math.round(performance.now() - indexStarted))
   tally('chordless.sync.song_index_rows', remote.size)
   if (!previous) tally('chordless.sync.song_full_comparisons')
-  const verified = new Map<string, VerifiedBundle>()
-  const replacedCharts = new Set<string>()
   // Count the songs that need work. Reusing a verified bundle should not move the bar.
   const pending = [...remote].filter(([id, server]) => {
     const checked = unchangedBundle(previous, local.get(id), server)
@@ -516,193 +546,271 @@ async function syncLibrarySongsNow(
   if (total) report?.(0, total)
 
   // Each UUID occurs once. Finish reconciling these songs before sending any new local ones.
-  const reconcile = async ([id, indexed]: [string, SpaceSong]) => {
-    let server = indexed
-    let song = local.get(id)
-    if (song && (song.deletionChange || (song.deletedAt ?? null) !== (server.deletedAt ?? null))) {
-      const change = song.deletionChange
-      let refused: TeamError | undefined
-      if (change && Boolean(song.deletedAt) !== Boolean(server.deletedAt)) {
-        try {
-          const result = await callWorker(
-            {
-              path: `${root}/${encodeURIComponent(id)}`,
-              method: 'PATCH',
-              body: { deleted: Boolean(song.deletedAt), baseVersion: server.version },
-            },
-            connection
-          )
-          server = ((await result.json()) as { song: SpaceSong }).song
-        } catch (error) {
-          if (!(error instanceof TeamError) || error.status !== 403) throw error
-          refused = error
-        }
-      }
-      const updated = await db.updateSong(id, current => {
-        if (current.deletionChange !== change) return NO_CHANGE
-        current.deletedAt = server.deletedAt ?? null
-        if (change && !current.deletedAt) current.isDefault = server.isDefault
-        delete current.deletionChange
-      })
-      if (refused) throw refused
-      if (!updated) return
-      song = updated
-    }
-    if (!song) {
-      const result = await callWorker(
-        { path: `${root}/${encodeURIComponent(id)}/bundle` },
-        connection
-      )
-      const added = await download(db, (await result.json()) as BundleResponse)
-      verified.set(id, added)
-      return
-    }
-    const localStarted = performance.now()
-    const bundle = await localBundle(db, song)
-    if (!bundle) {
-      tally('chordless.sync.songs_local_ms', Math.round(performance.now() - localStarted))
-      const result = await callWorker(
-        { path: `${root}/${encodeURIComponent(id)}/bundle` },
-        connection
-      )
-      replacedCharts.add(song.chordproFileId)
-      await download(db, (await result.json()) as BundleResponse, song, null)
-      return
-    }
-    const [localHash, localMetaHash, serverMetaHash] = await Promise.all([
-      bundleHash(bundle),
-      metadataHash(metadata(song)),
-      metadataHash(remoteMetadata(server)),
-    ])
+  await inParallel(pending, SONGS_AT_ONCE, song => reconcileSong(pass, song), completed)
+  const { sent, merged } = await sendNewSongs(pass, additions, completed, progress)
+  await recordClashes(db, pass.found, pass.racing, local, remote)
+  // (a library with no songs has nobody to name)
+  if ((remote.size || sent) && !(await recordCreated(root, db, local, connection)))
+    pass.unfinished = true
+  if (pass.conflicts.length) {
+    tellOfClashes(pass, pending.length, second)
+    throw new LibrarySongSyncConflict(pass.conflicts)
+  }
+  // (songs that were the church's already are downloaded in place of this device's own, once more through)
+  if (merged && !second) return syncLibrarySongsNow(root, key, db, connection, { report }, true)
+  const next = whatToTrust({
+    etag: response.headers.get('ETag'),
+    settled: changes === changesBefore && !pass.unfinished,
+    charts: [...verified.values()].map(bundle => bundle.chart),
+    replacedCharts: pass.replacedCharts,
+  })
+  if (next) compared.set(key, { etag: next.etag, verified, changedCharts: pass.replacedCharts })
+}
+
+/** The library's chart and lead sheet of a song */
+async function bundleThere({ root, connection }: SongPass, id: string): Promise<BundleResponse> {
+  const result = await callWorker({ path: `${root}/${encodeURIComponent(id)}/bundle` }, connection)
+  return (await result.json()) as BundleResponse
+}
+
+/** Bring a song that the library has, and this device may have, to be the same in both, or find that it clashes */
+async function reconcileSong(pass: SongPass, [id, indexed]: [string, SpaceSong]): Promise<void> {
+  const { db } = pass
+  const here = pass.local.get(id)
+  if (!here) {
+    pass.verified.set(id, await download(db, await bundleThere(pass, id)))
+    return
+  }
+  const agreed = await settleDeletion(pass, here, indexed)
+  if (!agreed) return
+  const { song, server } = agreed
+  const localStarted = performance.now()
+  const spent = () =>
     tally('chordless.sync.songs_local_ms', Math.round(performance.now() - localStarted))
-    // (what the library holds may be an upload of this device's whose answer was lost)
-    const learnt = agreedByUpload(
-      { chart: song.libraryHash, details: song.libraryMetadataHash },
-      { chart: server.contentHash, details: serverMetaHash },
-      {
-        chart: sentBefore(song, 'hash', server.contentHash),
-        details: sentBefore(song, 'metadata', serverMetaHash),
-      }
-    )
-    if (learnt) {
-      await saveVersion(db, id, server.version, learnt.chart, learnt.details)
-      const { libraryAttempts: _answered, ...settled } = song
-      song = {
-        ...settled,
-        version: server.version,
-        libraryHash: learnt.chart,
-        libraryMetadataHash: learnt.details,
-      }
-    }
-    const baseMetaHash = song.libraryMetadataHash
-    // (not changed since the two last agreed: by the hash they had then, or by the one the details had before they said where the chart came from)
-    // (by the old hash, the origin is not seen: so a song that differs only in that, with the library as it was when they agreed,
-    // is one that was changed here; and with the library moved on, the difference is taken to be the library's)
-    const localDetailsKept =
-      Boolean(baseMetaHash) &&
-      (localMetaHash === baseMetaHash ||
-        // (the version the index gave: a deletion or restore sent from here has raised the library's own, which says nothing of others)
-        (indexed.version !== song.version &&
-          (await legacyMetadataHash(metadata(song))) === baseMetaHash))
-    const serverDetailsKept =
-      Boolean(baseMetaHash) &&
-      (serverMetaHash === baseMetaHash ||
-        (await legacyMetadataHash(remoteMetadata(server))) === baseMetaHash)
-    // (`kind` is null for what is a moment's race with this device's own change, which the next sync will not find again: it is
-    // told, as before, and is not recorded on the song)
-    const clash = (reason: string, kind: LibraryClashKind | null): void => {
-      conflicts.push(`${id}: ${reason}`)
-      if (kind) found.set(id, { kind, version: server.version, found: new Date().toISOString() })
-      else racing.add(id)
-      clashes.push({
-        'song.id': id,
-        'conflict.reason': reason,
-        'local.chart_hash': localHash,
-        'local.details_hash': localMetaHash,
-        'local.version': fact(song.version),
-        'local.library_hash': fact(song.libraryHash),
-        'local.library_details_hash': fact(baseMetaHash),
-        'local.deleted': Boolean(song.deletedAt),
-        'local.deletion_pending': Boolean(song.deletionChange),
-        'local.has_unanswered_upload': Boolean(song.libraryAttempts),
-        'local.is_default': Boolean(song.isDefault),
-        'local.has_score': bundle.musicxml !== null,
-        'server.chart_hash': fact(server.contentHash),
-        'server.details_hash': serverMetaHash,
-        'server.version': server.version,
-        'server.deleted': Boolean(server.deletedAt),
-        'server.is_default': Boolean(server.isDefault),
-        'chart.same_as_server': localHash === server.contentHash,
-        'chart.same_as_base': localHash === song.libraryHash,
-        'chart.server_same_as_base': server.contentHash === song.libraryHash,
-        'details.same_as_server': localMetaHash === serverMetaHash,
-        'details.same_as_base': localMetaHash === baseMetaHash,
-        'details.server_same_as_base': serverMetaHash === baseMetaHash,
-        'details.local_kept': localDetailsKept,
-        'details.server_kept': serverDetailsKept,
-      })
-    }
-    const decision = decideSong({
-      chart: { here: localHash, there: server.contentHash },
-      details: {
-        here: localMetaHash,
-        there: serverMetaHash,
-        hereKept: localDetailsKept,
-        thereKept: serverDetailsKept,
-      },
-      agreed: { chart: song.libraryHash, details: baseMetaHash },
-    })
-    switch (decision.do) {
-      case 'settle':
-        // (the charts are the same, so the library's hash is this one)
-        await saveVersion(db, id, server.version, localHash, serverMetaHash, song)
-        verified.set(id, { chart: song.chordproFileId, hash: localHash })
-        return
-      case 'take-details':
-        if (!(await applyRemoteMetadata(db, song, server, serverMetaHash)))
-          clash(`details changed here meanwhile`, null)
-        else verified.set(id, { chart: song.chordproFileId, hash: localHash })
-        return
-      case 'upload': {
-        const toSend = decision.takeDetails
-          ? await applyRemoteMetadata(db, song, server, serverMetaHash)
-          : song
-        if (toSend) await upload(root, db, toSend, bundle, server.version, connection)
-        else clash(`details changed here meanwhile (chart edited here)`, null)
-        return
-      }
-      case 'download': {
-        const result = await callWorker(
-          { path: `${root}/${encodeURIComponent(id)}/bundle` },
-          connection
-        )
-        // (this device's details are kept, and sent by the next pass: which must not be told that the library is as it was)
-        if (decision.keepDetails) unfinished = true
-        replacedCharts.add(song.chordproFileId)
-        await download(
-          db,
-          (await result.json()) as BundleResponse,
-          song,
-          localHash,
-          decision.keepDetails,
-          localMetaHash
-        )
-        return
-      }
-      case 'clash':
-        clash(decision.reason, decision.kind)
+  const bundle = await localBundle(db, song)
+  if (!bundle) {
+    spent()
+    const response = await bundleThere(pass, id)
+    pass.replacedCharts.add(song.chordproFileId)
+    await download(db, response, song, null)
+    return
+  }
+  const [chart, details, detailsThere] = await Promise.all([
+    bundleHash(bundle),
+    metadataHash(metadata(song)),
+    metadataHash(remoteMetadata(server)),
+  ])
+  spent()
+  await carryOut(
+    pass,
+    await compareSong(pass, song, server, indexed.version, { bundle, chart, details, detailsThere })
+  )
+}
+
+/**
+ * Have a song deleted, or not, in both places: a deletion or restore made here is sent, and one made in the library taken.
+ * Null where it was deleted or restored here again meanwhile: that is for the next pass
+ */
+async function settleDeletion(
+  { root, db, connection }: SongPass,
+  song: SongRecord,
+  indexed: SpaceSong
+): Promise<{ song: SongRecord; server: SpaceSong } | null> {
+  const change = song.deletionChange
+  const decision = decideDeletion({
+    here: song.deletedAt,
+    there: indexed.deletedAt,
+    changedHere: Boolean(change),
+  })
+  if (decision === 'settled') return { song, server: indexed }
+  let server = indexed
+  let refused: TeamError | undefined
+  if (decision === 'send') {
+    try {
+      const result = await callWorker(
+        {
+          path: `${root}/${encodeURIComponent(song.uuid)}`,
+          method: 'PATCH',
+          body: { deleted: Boolean(song.deletedAt), baseVersion: server.version },
+        },
+        connection
+      )
+      server = ((await result.json()) as { song: SpaceSong }).song
+    } catch (error) {
+      if (!(error instanceof TeamError) || error.status !== 403) throw error
+      refused = error
     }
   }
-  await inParallel(pending, SONGS_AT_ONCE, reconcile, completed)
+  const updated = await db.updateSong(song.uuid, current => {
+    if (current.deletionChange !== change) return NO_CHANGE
+    current.deletedAt = server.deletedAt ?? null
+    if (change && !current.deletedAt) current.isDefault = server.isDefault
+    delete current.deletionChange
+  })
+  if (refused) throw refused
+  return updated ? { song: updated, server } : null
+}
 
+/** What a song's chart and details are here, and its details in the library, as they are compared */
+interface SongHashes {
+  bundle: SongBundle
+  chart: string
+  details: string
+  detailsThere: string
+}
+
+/** A song compared with the library's, and what is to be done with it */
+interface SongComparison extends SongHashes {
+  song: SongRecord
+  server: SpaceSong
+  detailsKept: { here: boolean; there: boolean }
+  decision: SongDecision
+}
+
+/** @param indexedVersion The version the index gave: a deletion or restore sent from here has raised the library's own, which says nothing of others */
+async function compareSong(
+  { db }: SongPass,
+  before: SongRecord,
+  server: SpaceSong,
+  indexedVersion: number,
+  hashes: SongHashes
+): Promise<SongComparison> {
+  let song = before
+  // (what the library holds may be an upload of this device's whose answer was lost)
+  const learnt = agreedByUpload(
+    { chart: song.libraryHash, details: song.libraryMetadataHash },
+    { chart: server.contentHash, details: hashes.detailsThere },
+    {
+      chart: sentBefore(song, 'hash', server.contentHash),
+      details: sentBefore(song, 'metadata', hashes.detailsThere),
+    }
+  )
+  if (learnt) {
+    await saveVersion(db, song.uuid, server.version, learnt.chart, learnt.details)
+    const { libraryAttempts: _answered, ...settled } = song
+    song = {
+      ...settled,
+      version: server.version,
+      libraryHash: learnt.chart,
+      libraryMetadataHash: learnt.details,
+    }
+  }
+  const agreed = song.libraryMetadataHash
+  // (not changed since the two last agreed: by the hash they had then, or by the one the details had before they said where the chart came from)
+  // (by the old hash, the origin is not seen: so a song that differs only in that, with the library as it was when they agreed,
+  // is one that was changed here; and with the library moved on, the difference is taken to be the library's)
+  const here =
+    Boolean(agreed) &&
+    (hashes.details === agreed ||
+      (indexedVersion !== song.version && (await legacyMetadataHash(metadata(song))) === agreed))
+  const there =
+    Boolean(agreed) &&
+    (hashes.detailsThere === agreed ||
+      (await legacyMetadataHash(remoteMetadata(server))) === agreed)
+  const decision = decideSong({
+    chart: { here: hashes.chart, there: server.contentHash },
+    details: { here: hashes.details, there: hashes.detailsThere, hereKept: here, thereKept: there },
+    agreed: { chart: song.libraryHash, details: agreed },
+  })
+  return { ...hashes, song, server, detailsKept: { here, there }, decision }
+}
+
+/** Do what was decided of a song */
+async function carryOut(pass: SongPass, comparison: SongComparison): Promise<void> {
+  const { root, db, connection } = pass
+  const { song, server, bundle, chart, details, detailsThere, decision } = comparison
+  const id = song.uuid
+  switch (decision.do) {
+    case 'settle':
+      // (the charts are the same, so the library's hash is this one)
+      await saveVersion(db, id, server.version, chart, detailsThere, song)
+      pass.verified.set(id, { chart: song.chordproFileId, hash: chart })
+      return
+    case 'take-details':
+      if (await applyRemoteMetadata(db, song, server, detailsThere))
+        pass.verified.set(id, { chart: song.chordproFileId, hash: chart })
+      else noteClash(pass, comparison, `details changed here meanwhile`, null)
+      return
+    case 'upload': {
+      const toSend = decision.takeDetails
+        ? await applyRemoteMetadata(db, song, server, detailsThere)
+        : song
+      if (toSend) await upload(root, db, toSend, bundle, server.version, connection)
+      else noteClash(pass, comparison, `details changed here meanwhile (chart edited here)`, null)
+      return
+    }
+    case 'download': {
+      const response = await bundleThere(pass, id)
+      // (this device's details are kept, and sent by the next pass: which must not be told that the library is as it was)
+      if (decision.keepDetails) pass.unfinished = true
+      pass.replacedCharts.add(song.chordproFileId)
+      await download(db, response, song, chart, decision.keepDetails, details)
+      return
+    }
+    case 'clash':
+      noteClash(pass, comparison, decision.reason, decision.kind)
+  }
+}
+
+/**
+ * A song clashes. `kind` is null for what is a moment's race with this device's own change, which the next sync will not find again: it is
+ * told, and is not recorded on the song
+ */
+function noteClash(
+  pass: SongPass,
+  { song, server, bundle, chart, details, detailsThere, detailsKept }: SongComparison,
+  reason: string,
+  kind: LibraryClashKind | null
+): void {
+  const id = song.uuid
+  const agreed = song.libraryMetadataHash
+  pass.conflicts.push(`${id}: ${reason}`)
+  if (kind) pass.found.set(id, { kind, version: server.version, found: new Date().toISOString() })
+  else pass.racing.add(id)
+  pass.clashes.push({
+    'song.id': id,
+    'conflict.reason': reason,
+    'local.chart_hash': chart,
+    'local.details_hash': details,
+    'local.version': fact(song.version),
+    'local.library_hash': fact(song.libraryHash),
+    'local.library_details_hash': fact(agreed),
+    'local.deleted': Boolean(song.deletedAt),
+    'local.deletion_pending': Boolean(song.deletionChange),
+    'local.has_unanswered_upload': Boolean(song.libraryAttempts),
+    'local.is_default': Boolean(song.isDefault),
+    'local.has_score': bundle.musicxml !== null,
+    'server.chart_hash': fact(server.contentHash),
+    'server.details_hash': detailsThere,
+    'server.version': server.version,
+    'server.deleted': Boolean(server.deletedAt),
+    'server.is_default': Boolean(server.isDefault),
+    'chart.same_as_server': chart === server.contentHash,
+    'chart.same_as_base': chart === song.libraryHash,
+    'chart.server_same_as_base': server.contentHash === song.libraryHash,
+    'details.same_as_server': details === detailsThere,
+    'details.same_as_base': details === agreed,
+    'details.server_same_as_base': detailsThere === agreed,
+    'details.local_kept': detailsKept.here,
+    'details.server_kept': detailsKept.there,
+  })
+}
+
+/** Send the songs the library does not have. `merged`: it had one of them already, under another id */
+async function sendNewSongs(
+  { root, db, connection }: SongPass,
+  songs: SongRecord[],
+  completed: () => void,
+  progress: SongSyncOptions['progress']
+): Promise<{ sent: number; merged: boolean }> {
   const toSend: [SongRecord, SongBundle][] = []
-  const sendStarted = performance.now()
-  for (const song of additions) {
+  const started = performance.now()
+  for (const song of songs) {
     const bundle = await localBundle(db, song)
     if (bundle) toSend.push([song, bundle])
     else completed()
   }
-  tally('chordless.sync.songs_local_ms', Math.round(performance.now() - sendStarted))
+  tally('chordless.sync.songs_local_ms', Math.round(performance.now() - started))
   let sent = 0
   let merged = false
   progress?.(sent, toSend.length)
@@ -715,45 +823,34 @@ async function syncLibrarySongsNow(
     },
     completed
   )
-  await recordClashes(db, found, racing, local, remote)
-  // (a library with no songs has nobody to name)
-  if ((remote.size || toSend.length) && !(await recordCreated(root, db, local, connection)))
-    unfinished = true
-  if (conflicts.length) {
-    // (a conflict that does not clear comes back every sync: which songs, and why, is what finds it)
-    const where = {
-      'chordless.sync.library_root': root,
-      'chordless.sync.conflict_count': conflicts.length,
-      'chordless.sync.songs_compared': pending.length,
-      'chordless.sync.songs_local': local.size,
-      'chordless.sync.second_pass': second,
-    }
-    recordSpan('chordless.sync.song_conflict', {
+  return { sent: toSend.length, merged }
+}
+
+/** Record the clashes of a pass, for whoever looks into them: one that does not clear comes back every sync, and which songs, and why, is what finds it */
+function tellOfClashes(
+  { root, local, conflicts, clashes }: SongPass,
+  songsCompared: number,
+  second: boolean
+): void {
+  const where = {
+    'chordless.sync.library_root': root,
+    'chordless.sync.conflict_count': conflicts.length,
+    'chordless.sync.songs_compared': songsCompared,
+    'chordless.sync.songs_local': local.size,
+    'chordless.sync.second_pass': second,
+  }
+  recordSpan('chordless.sync.song_conflict', {
+    ...where,
+    'chordless.sync.conflicts': conflicts.join('; '),
+  })
+  // (one span for each, so each is a row to group and filter on)
+  for (const clashing of clashes.slice(0, MAX_CLASH_SPANS))
+    recordSpan('chordless.sync.song_clash', {
       ...where,
-      'chordless.sync.conflicts': conflicts.join('; '),
+      ...Object.fromEntries(
+        Object.entries(clashing).map(([key, value]) => [`chordless.sync.${key}`, value])
+      ),
     })
-    // (one span for each, so each is a row to group and filter on)
-    for (const clashing of clashes.slice(0, MAX_CLASH_SPANS))
-      recordSpan('chordless.sync.song_clash', {
-        ...where,
-        ...Object.fromEntries(
-          Object.entries(clashing).map(([key, value]) => [`chordless.sync.${key}`, value])
-        ),
-      })
-    throw new LibrarySongSyncConflict(conflicts)
-  }
-  // (songs that were the church's already are downloaded in place of this device's own, once more through)
-  if (merged && !second) return syncLibrarySongsNow(root, key, db, connection, { report }, true)
-  // (a song this pass sent or merged changed the library, and its ETag with it: the next sync is a 200, and compares once
-  // more to find nothing. One changed here while the pass ran may have been read before it: it is compared next time)
-  const etag = response.headers.get('ETag')
-  if (etag && changes === changesBefore && !unfinished) {
-    // Replacing an existing chart can change another song that shares it, even one already checked.
-    const shared =
-      replacedCharts.size > 0 &&
-      [...verified.values()].some(bundle => replacedCharts.has(bundle.chart))
-    compared.set(key, { etag: shared ? null : etag, verified, changedCharts: replacedCharts })
-  }
 }
 
 /**
@@ -906,8 +1003,8 @@ async function recordClashes(
   db: ChordlessDB,
   found: Map<string, LibraryClash>,
   racing: Set<string>,
-  local: Map<string, SongRecord>,
-  remote: Map<string, unknown>
+  local: ReadonlyMap<string, SongRecord>,
+  remote: ReadonlyMap<string, unknown>
 ): Promise<void> {
   for (const [id, clash] of found) {
     await db.updateSong(id, song => {
@@ -935,7 +1032,7 @@ const creatorsPath = (root: string) => root.replace(/songs$/, 'song-creators')
 async function recordCreated(
   root: string,
   db: ChordlessDB,
-  local: Map<string, SongRecord>,
+  local: ReadonlyMap<string, SongRecord>,
   connection: WorkerConnection
 ): Promise<boolean> {
   let creators: SongCreator[]

@@ -95,3 +95,47 @@ export function decideSong({ chart, details, agreed }: ComparedSong): SongDecisi
     ? clash('chart', 'chart edited on both')
     : clash('unsynced', 'chart here never synced and differs')
 }
+
+/** What is done where a song may be deleted in one place and not in the other: nothing, send how it is here, or take how it is there */
+export type DeletionDecision = 'settled' | 'send' | 'take'
+
+/**
+ * A deletion or a restore made on this device (`changedHere`) is sent, unless the library has it so already. Any other difference is the
+ * library's, and taken: when it was deleted is the library's to say
+ */
+export function decideDeletion({
+  here,
+  there,
+  changedHere,
+}: {
+  /** When it was deleted, if it is */
+  here: string | null | undefined
+  there: string | null | undefined
+  changedHere: boolean
+}): DeletionDecision {
+  if (!changedHere && (here ?? null) === (there ?? null)) return 'settled'
+  return changedHere && Boolean(here) !== Boolean(there) ? 'send' : 'take'
+}
+
+/**
+ * What the next sync may take from this one, or null where it must compare every song again. With an `etag` the library is only asked
+ * whether anything has changed.
+ */
+export function whatToTrust({
+  etag,
+  settled,
+  charts,
+  replacedCharts,
+}: {
+  /** The library's, as it was when this pass began. (Where the pass sent something the library's is another by now, and the next sync compares once more) */
+  etag: string | null
+  /** Nothing was changed here while the pass ran, and it left nothing to send */
+  settled: boolean
+  /** The charts it found to be the library's, and those it wrote over */
+  charts: string[]
+  replacedCharts: ReadonlySet<string>
+}): { etag: string | null } | null {
+  if (!etag || !settled) return null
+  // (writing over a chart can change another song that shares it, even one already checked: the songs are read again, for those)
+  return { etag: charts.some(chart => replacedCharts.has(chart)) ? null : etag }
+}

@@ -15,8 +15,10 @@ import {
   type Agreed,
   agreedByUpload,
   type ComparedSong,
+  decideDeletion,
   decideSong,
   type SongDecision,
+  whatToTrust,
 } from '../src/js/song-sync-decision.ts'
 
 const params = {
@@ -287,6 +289,112 @@ describe('what was agreed, where an answer was lost', () => {
         })
         const same = chart === there.chart && details === there.details
         assert.deepEqual(decision, same ? { do: 'settle' } : { do: 'upload', takeDetails: false })
+      }),
+      params
+    )
+  })
+})
+
+// ---- deletions ----
+
+describe('what is done of a deletion', () => {
+  // (each is not deleted, in either of the ways that is written, or deleted at one of two times)
+  const TIMES = [null, undefined, '2026-12-01T00:00:00.000Z', '2026-12-02T00:00:00.000Z']
+  const every = TIMES.flatMap(here =>
+    TIMES.flatMap(there => BOOLEANS.map(changedHere => ({ here, there, changedHere })))
+  )
+  const isDeleted = (at: string | null | undefined) => Boolean(at)
+
+  test('what was done here is sent where the library has it otherwise, and nothing else ever is', () => {
+    for (const song of every)
+      assert.equal(
+        decideDeletion(song) === 'send',
+        song.changedHere && isDeleted(song.here) !== isDeleted(song.there),
+        JSON.stringify(song)
+      )
+  })
+
+  test('nothing is done only where the two are the same and nothing here waits to be sent', () => {
+    for (const song of every)
+      assert.equal(
+        decideDeletion(song) === 'settled',
+        !song.changedHere && (song.here ?? null) === (song.there ?? null),
+        JSON.stringify(song)
+      )
+  })
+
+  /** Devices that delete and restore a song, and sync as library-song-sync.ts does: whoever syncs last with a change of its own is right */
+  test('devices that delete and restore a song end the same, and one that is alone in it has its way', () => {
+    const step = fc.record({
+      device: fc.nat(1),
+      do: fc.constantFrom('delete', 'restore', 'sync', 'sync, and it is lost'),
+    })
+    fc.assert(
+      fc.property(fc.array(step, { maxLength: 20 }), fc.boolean(), (steps, alone) => {
+        let clock = 0
+        const library = { deletedAt: null as string | null }
+        const devices = [0, 1].map(() => ({ deletedAt: null as string | null, changed: false }))
+        const sync = (device: (typeof devices)[number], lost: boolean) => {
+          const decision = decideDeletion({
+            here: device.deletedAt,
+            there: library.deletedAt,
+            changedHere: device.changed,
+          })
+          if (decision === 'settled') return
+          if (decision === 'send') {
+            if (lost) return
+            library.deletedAt = device.deletedAt ? `library-${++clock}` : null
+          }
+          Object.assign(device, { deletedAt: library.deletedAt, changed: false })
+        }
+        for (const { device: at, do: what } of steps) {
+          const device = devices[at]
+          if (what.startsWith('sync')) sync(device, what !== 'sync')
+          else if (!alone || at === 0)
+            Object.assign(device, {
+              deletedAt: what === 'delete' ? `here-${++clock}` : null,
+              changed: true,
+            })
+        }
+        const wanted = isDeleted(devices[0].deletedAt)
+        for (const _ of [1, 2]) for (const device of devices) sync(device, false)
+        for (const device of devices)
+          assert.deepEqual(device, { deletedAt: library.deletedAt, changed: false })
+        const byOne = steps.some(({ device, do: what }) => !device && !what.startsWith('sync'))
+        if (alone && byOne) assert.equal(isDeleted(library.deletedAt), wanted)
+      }),
+      params
+    )
+  })
+})
+
+// ---- what the next sync may trust ----
+
+describe('what the next sync takes from this one', () => {
+  const chart = fc.constantFrom('one', 'two', 'three', 'four')
+  const pass = fc.record({
+    etag: fc.option(fc.constantFrom('"a"', '"b"'), { nil: null }),
+    settled: fc.boolean(),
+    charts: fc.array(chart, { maxLength: 4 }),
+    replacedCharts: fc.array(chart, { maxLength: 3 }).map(charts => new Set(charts)),
+  })
+
+  test('is nothing where something is left to do, or the library has no name for how it was', () => {
+    fc.assert(
+      fc.property(pass, it => {
+        assert.equal(whatToTrust(it) === null, !it.settled || it.etag === null)
+      }),
+      params
+    )
+  })
+
+  test('is that nothing has changed only where no chart it looked at was written over after', () => {
+    fc.assert(
+      fc.property(pass, it => {
+        const next = whatToTrust(it)
+        if (!next) return
+        const shared = it.charts.filter(each => it.replacedCharts.has(each))
+        assert.equal(next.etag, shared.length ? null : it.etag)
       }),
       params
     )
