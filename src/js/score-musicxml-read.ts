@@ -194,7 +194,7 @@ function fixesIn(root: El): SheetFixes | null {
     kept && kids(kept, 'miscellaneous-field').find(each => each.attrs.name === FIXES_FIELD)
   if (!field) return null
   const fixes = JSON.parse(field.text) as SheetFixes
-  return fixes.v === 1 ? fixes : null
+  return fixes.v === 1 || fixes.v === 2 ? fixes : null
 }
 
 /** The melody of a MusicXML document, or null if it is not a partwise score with a part */

@@ -69,3 +69,23 @@ export async function addStars(db: ChordlessDB): Promise<SongRecord> {
   await db.saveScore(scoreRecord(song.uuid, writeMusicXml(STARS_SCORE), 'G'))
   return song
 }
+
+const MORNING_SCORE = melodyOf(null, [
+  withRow(
+    measure(1, ['G4:1:Morn-', 'A4:1:ing', 'B4:2:comes'], {
+      section: 'VERSE 1 & 2',
+      repeatStart: true,
+      barline: 'repeat-end',
+      chords: [[0, 'G']],
+    }),
+    ['Eve-', 'ning', 'falls']
+  ),
+])
+
+/** One with words that have no chord, to add some to */
+export async function addMorning(db: ChordlessDB): Promise<SongRecord> {
+  const text = `{title: Morning}\n{key: G}\n\n${sheetChart(MORNING_SCORE, null, { key: 'G' })}`
+  const song = await createSong(text, { importSource: 'songselect-lead-sheet' }, db)
+  await db.saveScore(scoreRecord(song.uuid, writeMusicXml(MORNING_SCORE), 'G'))
+  return song
+}

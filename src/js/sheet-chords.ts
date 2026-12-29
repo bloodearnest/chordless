@@ -8,7 +8,7 @@
  * made again after a chord is taken out can have its words elsewhere, as what is a line and which section some words are in goes by the chords on them.)
  */
 import { keyOfChart } from './chart-details.ts'
-import type { Score, ScoreMeasure } from './score.ts'
+import type { Score, ScoreChord, ScoreEvent, ScoreMeasure } from './score.ts'
 import { isChord, sheetChart } from './sheet-chart.ts'
 import {
   changeMarked,
@@ -20,26 +20,42 @@ import {
   typedSyllables,
   withWordsOf,
 } from './sheet-words.ts'
-import { markSyllables, type SyllableAt, syllableAt, unmarked } from './syllable-marks.ts'
+import {
+  markNumber,
+  markSyllables,
+  type SyllableAt,
+  syllableAt,
+  unmarked,
+} from './syllable-marks.ts'
 
 /** A chord of the sheet: its bar (an index into the score's measures), and its place among the chords of that bar */
-export interface ChordAt {
+export interface SheetChordAt {
   bar: number
   index: number
 }
 
-/** A chord to put in the place of one of the sheet's, in the sheet's own key; null takes it out */
-export interface ChordChange extends ChordAt {
-  to: string | null
+/** A chord that the sheet has not, and a person added: when it is played, in quarter notes from the start of its bar */
+export interface AddedChordAt {
+  bar: number
+  start: number
 }
+
+export type ChordAt = SheetChordAt | AddedChordAt
+
+export const isAdded = <T extends ChordAt>(at: T): at is T & AddedChordAt => 'start' in at
+
+/** A chord to put in the place of one of the sheet's, or to add to it, in the sheet's own key; null takes it out */
+export type ChordChange = ChordAt & { to: string | null }
 
 export interface TracedChart {
   /** The chord of the sheet that each chord of the chart is, in the order the chart writes them: one the sheet prints once can be sung more than once */
   chords: ChordAt[]
   /** What it shows on each note: none where its words were not found */
   readonly syllables: ShownSyllable[]
-  /** What a chord of the sheet is */
+  /** What a chord of the sheet is: none for one that is added */
   textAt(at: ChordAt): string | undefined
+  /** When a note is played, for a chord on it: the sheet's own where it has one there */
+  chordOn(at: SyllableAt): ChordAt
   /** The sheet and its chart with these changes */
   change(changes: SheetChanges): ChangedChart
 }
@@ -66,13 +82,22 @@ export interface ChangedChart {
 const REST = 'N.C.'
 
 const CHORD = /\[([^\]]*)\]/g
+const CHORD_OR_MARK = /\[[^\]]*\]|[\u{F0000}-\u{FFFFD}]/gu
 const chordsIn = (text: string) => [...text.matchAll(CHORD)].map(match => match[1] as string)
 
 /** Where the sections of a chart made from a sheet start: what is before them is its details */
 const bodyAt = (text: string) => text.search(/^\{comment:/m)
 
 /** A name for a chord of the sheet, to keep things by */
-export const chordId = ({ bar, index }: ChordAt): string => `${bar}/${index}`
+export const chordId = (at: ChordAt): string =>
+  isAdded(at) ? `${at.bar}@${Math.round(at.start * 1000)}` : `${at.bar}/${at.index}`
+
+/** (a third of a beat is not quite the same once it is written and read) */
+export const isSameTime = (a: number, b: number): boolean => Math.abs(a - b) < 1e-3
+
+const chordAt = (score: Score, { bar, index }: SheetChordAt) => score.measures[bar]?.chords[index]
+const noteAt = (score: Score, { bar, voice, event }: SyllableAt) =>
+  score.measures[bar]?.voices[voice]?.[event] as ScoreEvent
 
 /** The lines of a chart with its nth chord as `nth` gives it: null takes it out, with the room it had, and a line that has nothing left */
 function withLineChords(text: string, nth: (n: number) => string | null): string {
@@ -102,7 +127,10 @@ function wordless(body: string): number[][] {
 }
 
 /** The score with each of its chords as `change` gives it: null takes it out */
-function withChords(score: Score, change: (text: string, at: ChordAt) => string | null): Score {
+function withChords(
+  score: Score,
+  change: (text: string, at: SheetChordAt) => string | null
+): Score {
   return {
     ...score,
     measures: score.measures.map((measure, bar) => ({
@@ -113,6 +141,101 @@ function withChords(score: Score, change: (text: string, at: ChordAt) => string 
       }),
     })),
   }
+}
+
+/** The score with these chords too */
+function withAdded(score: Score, added: (AddedChordAt & { text: string })[]): Score {
+  if (!added.length) return score
+  return {
+    ...score,
+    measures: score.measures.map((measure, bar) => {
+      const own = added.filter(each => each.bar === bar)
+      if (!own.length) return measure
+      const chords = [...measure.chords, ...own.map(({ start, text }) => ({ start, text }))]
+      return { ...measure, chords: chords.sort((a, b) => a.start - b.start) }
+    }),
+  }
+}
+
+/** Something of a chart that has its time on the sheet, a chord or a syllable, and where it is in the text */
+interface Timed {
+  section: number
+  line: number
+  at: number
+  bar: number
+  start: number
+  isChord: boolean
+}
+
+const isBefore = (a: AddedChordAt, b: AddedChordAt) =>
+  a.bar === b.bar ? a.start < b.start && !isSameTime(a.start, b.start) : a.bar < b.bar
+
+/**
+ * A marked chart with a chord more, wherever its bar is sung: on the first word at or after it, as the generator has it (`deriveSections`). (Another
+ * verse can have no word where this one has: the chord is played there too.) With which chord of the sheet each of its chords is
+ */
+function placeAdded(score: Score, words: Words, chords: ChordAt[], added: AddedChordAt) {
+  const lines = words.text.split('\n')
+  let section = -1
+  let n = 0
+  const timed = lines.flatMap((text, line): Timed[] => {
+    if (text.startsWith('{')) {
+      if (text.startsWith('{comment:')) section++
+      return []
+    }
+    return [...text.matchAll(CHORD_OR_MARK)].map(({ 0: sign, index }) => {
+      const where = { section, line, at: index }
+      if (sign.startsWith('[')) {
+        const at = chords[n++] as ChordAt
+        const start = isAdded(at) ? at.start : chordAt(score, at)?.start
+        return { ...where, bar: at.bar, start: start as number, isChord: true }
+      }
+      const place = words.places[markNumber(sign)] as SyllableAt
+      return { ...where, bar: place.bar, start: noteAt(score, place).start, isChord: false }
+    })
+  })
+  const { ending } = score.measures[added.bar] as ScoreMeasure
+  /** What the chord is before: the first of its section */
+  const isFirst = (i: number) => timed[i - 1]?.section !== timed[i]?.section
+  const leadsIn = (each: Timed, i: number) =>
+    isFirst(i) && each.bar === added.bar && !isBefore(each, added)
+  /** The sections that start in its bar: the end of it is theirs, and not that of the one that ends there */
+  const startHere = new Set(
+    timed.flatMap((each, i) => (isFirst(i) && each.bar === added.bar ? [each.section] : []))
+  )
+  const put: { line: number; at: number; text: string; before: number }[] = []
+  const name = '[+]'
+  let before = 0
+  for (const [i, each] of timed.entries()) {
+    // (always on a word that is sung with it)
+    const isOn = !each.isChord && each.bar === added.bar && isSameTime(each.start, added.start)
+    const isPut = put.some(({ line, at }) => line === each.line && at === each.at)
+    if (!isPut && (isOn || leadsIn(each, i)))
+      put.push({ line: each.line, at: each.at, text: name, before })
+    if (each.isChord) before++
+    if (!isBefore(each, added)) continue
+    const next = isFirst(i + 1) ? undefined : timed[i + 1]
+    const isIn = [each.bar, next?.bar].includes(added.bar)
+    if (
+      next
+        ? isBefore(next, added) || (!isIn && ending)
+        : !isIn || (startHere.size && !startHere.has(each.section))
+    )
+      continue
+    // (after a line, where the next has a chord on its first word)
+    const isAfter = !next || (next.line !== each.line && next.isChord)
+    const { line, at } = isAfter ? { line: each.line, at: lines[each.line]?.length } : next
+    put.push({ line, at: at as number, text: isAfter ? ` ${name}` : name, before })
+  }
+  const all = [...chords]
+  for (const { line, at, text, before } of put.sort(
+    (a, b) => b.before - a.before || b.line - a.line || b.at - a.at
+  )) {
+    const own = lines[line] as string
+    lines[line] = own.slice(0, at) + text + own.slice(at)
+    all.splice(before, 0, added)
+  }
+  return { words: { ...words, text: lines.join('\n') }, chords: all }
 }
 
 /** A chart and its words on the sheet: the text with the mark of each syllable in it, and which each is */
@@ -129,36 +252,48 @@ function tracedChart(
   chords: ChordAt[],
   words: Words | null
 ): TracedChart {
-  const marked = words?.text ?? body
   const places = words?.places ?? []
   return {
     chords,
     get syllables() {
-      return syllablesIn(marked, places)
+      return syllablesIn(words?.text ?? body, places)
     },
-    textAt: ({ bar, index }) => score.measures[bar]?.chords[index]?.text,
+    textAt: at => (isAdded(at) ? undefined : chordAt(score, at)?.text),
+    chordOn(at) {
+      const { start } = noteAt(score, at)
+      const { chords: own } = score.measures[at.bar] as ScoreMeasure
+      const index = own.findIndex(each => isSameTime(each.start, start) && isChord(each.text))
+      return index < 0 ? { bar: at.bar, start } : { bar: at.bar, index }
+    },
     change({ chords: changes, words: typed }) {
       const to = new Map(changes.map(each => [chordId(each), each.to]))
-      for (const section of wordless(body)) {
-        const own = section.map(n => chordId(chords[n] as ChordAt))
+      const added = changes.filter(isAdded).filter(each => each.to !== null)
+      // (there are none to add where the words were not found)
+      let all = { words: words ?? { text: body, places }, chords }
+      for (const { bar, start } of added)
+        all = placeAdded(score, all.words, all.chords, { bar, start })
+      const marked = all.words.text
+      for (const section of wordless(unmarked(marked))) {
+        const own = section.map(n => chordId(all.chords[n] as ChordAt))
         if (own.length && own.every(each => to.get(each) === null)) to.set(own[0] as string, REST)
       }
       const next = (at: ChordAt, chord: string) => {
         const changed = to.get(chordId(at))
         return changed === undefined ? chord : changed
       }
-      const written = chordsIn(body)
+      const written = chordsIn(marked)
       const stays = (at: ChordAt) => to.get(chordId(at)) !== null
       const syllables = typedSyllables(typed)
       const text = withLineChords(changeMarked(marked, places, syllables), n =>
-        next(chords[n] as ChordAt, written[n] as string)
+        next(all.chords[n] as ChordAt, written[n] as string)
+      )
+      const changed = withAdded(
+        withChords(score, (chord, at) => next(at, chord)),
+        added.map(({ bar, start, to }) => ({ bar, start, text: to as string }))
       )
       return {
-        chords: chords.filter(stays),
-        score: changeSyllables(
-          withChords(score, (chord, at) => next(at, chord)),
-          syllables
-        ),
+        chords: all.chords.filter(stays),
+        score: changeSyllables(changed, syllables),
         text: head + unmarked(text),
         changes: {
           chords: changes.map(each => ({ ...each, to: to.get(chordId(each)) as string | null })),
@@ -173,8 +308,9 @@ function tracedChart(
 /** A sheet to lay a chart out by: its chords marked, and which of the score's own each mark is, if it has it still, and what that is */
 interface Layout {
   sheet: Score
-  names: (string | undefined)[]
-  chordPlaces: (ChordAt | undefined)[]
+  chordPlaces: (SheetChordAt | undefined)[]
+  /** The score's own that it has none for: they were added since, and are put where they were then */
+  added: SheetChordAt[]
 }
 
 /**
@@ -183,7 +319,6 @@ interface Layout {
  */
 function layouts(score: Score, sheets: Score[]): Layout[] {
   const layout = (sheet: Score): Layout => {
-    const names: Layout['names'] = []
     const chordPlaces: Layout['chordPlaces'] = []
     const marked = withChords(sheet, (chord, { bar, index }) => {
       // (words written as chords are not drawn, and marked as one they would be)
@@ -194,10 +329,15 @@ function layouts(score: Score, sheets: Score[]): Layout[] {
       const nth = chords.slice(0, index).filter(each => each.start === start).length
       const own = (score.measures[bar] as ScoreMeasure).chords
       const at = [...own.keys()].filter(i => own[i]?.start === start)[nth]
-      names.push(at === undefined ? undefined : own[at]?.text)
       return `C${chordPlaces.push(at === undefined ? undefined : { bar, index: at }) - 1}`
     })
-    return { sheet: marked, names, chordPlaces }
+    const known = new Set(chordPlaces.flatMap(at => (at ? [chordId(at)] : [])))
+    const added = score.measures.flatMap(({ chords }, bar) =>
+      chords.flatMap(({ text }, index) =>
+        isChord(text) && !known.has(chordId({ bar, index })) ? [{ bar, index }] : []
+      )
+    )
+    return { sheet: marked, chordPlaces, added }
   }
   return sheets.flatMap(sheet => {
     const words = withWordsOf(score, sheet)
@@ -225,27 +365,34 @@ export function traceChart(
   const wanted = chordsIn(body).join(' ')
 
   let near: TracedChart | null = null
-  for (const { sheet, names, chordPlaces } of layouts(score, sheets)) {
+  for (const { sheet, chordPlaces, added } of layouts(score, sheets)) {
     const { score: made, places } = markSyllables(sheet)
     const syllable = (mark: number) => syllableAt(score, places[mark] as SyllableAt)
     for (const chordpro of [...new Set([...charts, null])]) {
       for (const lastRowLastPass of [false, true]) {
-        const marks: number[] = []
-        const chart = sheetChart(made, chordpro, { key, lastRowLastPass }).replace(
+        let chords: ChordAt[] = []
+        let chart = sheetChart(made, chordpro, { key, lastRowLastPass }).replace(
           CHORD,
           (all, name: string) => {
             const mark = Number(name.slice(1))
+            const at = chordPlaces[mark]
             // (one that has been taken out since)
-            if (!chordPlaces[mark]) return ''
-            marks.push(mark)
+            if (!at) return ''
+            chords.push(at)
             return all
           }
         )
-        if (marks.map(mark => names[mark]).join(' ') !== wanted) continue
+        for (const at of added) {
+          const { start } = chordAt(score, at) as ScoreChord
+          const put = placeAdded(score, { text: chart, places }, chords, { bar: at.bar, start })
+          chart = put.words.text
+          chords = put.chords.map(each => (isAdded(each) ? at : each))
+        }
+        if (chords.map(at => chordAt(score, at as SheetChordAt)?.text).join(' ') !== wanted)
+          continue
         const words = markChart(body, chart, syllable)
         // (the same chords in other words: the chart it was laid out with has been put right since)
         if (!words && near) continue
-        const chords = marks.map(mark => chordPlaces[mark] as ChordAt)
         near = tracedChart(
           score,
           head,

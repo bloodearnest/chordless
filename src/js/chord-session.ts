@@ -2,7 +2,7 @@
  * The chords and words a person has changed on a song's lead sheet and not saved (docs/CHART_EDITOR.md, "Changing chords"): the song is shown with them
  * in every form, and they are kept until the tab is closed, so that no way of leaving the song loses them.
  */
-import type { ParsedChart } from './data-types.ts'
+import type { ChartSegment, ParsedChart } from './data-types.ts'
 import type { ChordlessDB } from './db.ts'
 import {
   type EditableSheet,
@@ -13,23 +13,24 @@ import {
   saveOnSheet,
   sheetToEdit,
 } from './edited-chart.ts'
-import type { LineChords } from './line-chords.ts'
+import type { LineChords, LinePiece } from './line-chords.ts'
 import { ChordProParser } from './parser.ts'
 import type { Score } from './score.ts'
 import {
   type ChordAt,
   type ChordChange,
   chordId,
+  isAdded,
   type SheetChanges,
   type TracedChart,
 } from './sheet-chords.ts'
 import { type SyllableChange, type WordChange, wordsOfLine } from './sheet-words.ts'
-import { type SyllableAt, syllableId } from './syllable-marks.ts'
+import { markNumber, marksOf, type SyllableAt, syllableId, unmarked } from './syllable-marks.ts'
 import { groupSegmentsIntoUnits } from './utils/chart-line-units.ts'
 
 type Change = ChordChange | WordChange
 const isOfWords = (change: Change): change is WordChange => 'syllables' in change
-const isOfChord = (change: Change): change is ChordChange => 'index' in change
+const isOfChord = (change: Change): change is ChordChange => 'index' in change || 'start' in change
 
 const draftKey = (uuid: string) => `chord-draft:${uuid}`
 
@@ -79,7 +80,6 @@ export class ChordSession {
   #log: Change[]
   #traced: TracedChart
   #before: string
-  #sections: { label: string; chords: number }[]
   #shown: EditedSong | null = null
 
   /** Start on a variant of a library: null for one whose chords cannot be changed on a lead sheet */
@@ -108,13 +108,7 @@ export class ChordSession {
     this.#traced = traced
     this.#fixes = [...fixes.chords, { syllables: fixes.words }]
     this.#before = traced.change(fixes).text
-    const { metadata, sections } = new ChordProParser().parse(this.#before)
-    this.key = metadata.key as string
-    this.#sections = sections.map(({ label, lines }) => ({
-      // (a chart made from a sheet names every section)
-      label: label as string,
-      chords: lines.flatMap(line => line.segments.filter(({ chord }) => chord)).length,
-    }))
+    this.key = new ChordProParser().parse(this.#before).metadata.key as string
     this.#log = draftOf(this.uuid, this.#before)
   }
 
@@ -128,8 +122,9 @@ export class ChordSession {
   #after(log: Change[]) {
     const all = [...this.#fixes, ...log]
     const chords = new Map(all.filter(isOfChord).map(change => [chordId(change), change]))
+    // (an added one that was taken out again is none: the sheet had none there)
     for (const [id, change] of chords)
-      if (change.to === this.#traced.textAt(change)) chords.delete(id)
+      if (change.to === (this.#traced.textAt(change) ?? null)) chords.delete(id)
     const syllables = new Map<string, SyllableChange>()
     for (const change of all.filter(isOfWords).flatMap(each => each.syllables)) {
       const id = syllableId(change.at)
@@ -171,8 +166,20 @@ export class ChordSession {
     const parsed = new ChordProParser().parse(text)
     // (none where the words were not found)
     const { text: withMarks, places } = words ?? { text: '', places: [] }
+    /** The chords that can be put in the chart, by where they are: those it had, that are not there now, and new ones */
+    const [had, has] = [this.#traced.chords, chords].map(each => new Set(each.map(chordId))) as [
+      Set<string>,
+      Set<string>,
+    ]
+    const freeAt = (place: SyllableAt): ChordAt | undefined => {
+      const at = this.#traced.chordOn(place)
+      const id = chordId(at)
+      // (nor one the sheet has that the chart shows nowhere)
+      return !has.has(id) && (isAdded(at) || had.has(id)) ? at : undefined
+    }
     const marked = new ChordProParser().parse(withMarks).sections.map(({ label, lines }) => ({
       label: label as string,
+      segments: lines.map(({ segments }) => segments),
       lines: lines.map(({ segments }) =>
         wordsOfLine(segments.map(({ lyrics }) => lyrics).join(''), places)
       ),
@@ -192,6 +199,7 @@ export class ChordSession {
       lines: lines.map(({ segments }, line): LineChords => {
         const units = groupSegmentsIntoUnits(segments)
         const own = marked[section]?.lines[line] ?? []
+        const from = n
         return {
           units: units.map(unit =>
             unit.map(({ lyrics, chord }) => ({
@@ -200,11 +208,40 @@ export class ChordSession {
               at: chord ? chords[n++] : undefined,
             }))
           ),
+          places: this.#placesOf(
+            marked[section]?.segments[line] ?? [],
+            places,
+            freeAt,
+            from,
+            chords
+          ),
           words: own.map(word => ({ ...word, sungIn: sungIn(word.at) })),
         }
       }),
     }))
     return { text, parsed, score, sections }
+  }
+
+  /** A line of the marked chart by its syllables, with the chord on each, or where one can be: `from` is which of the chart's chords its first is */
+  #placesOf(
+    segments: ChartSegment[],
+    marks: SyllableAt[],
+    freeAt: (place: SyllableAt) => ChordAt | undefined,
+    from: number,
+    chords: ChordAt[]
+  ): LinePiece[][] {
+    let n = from
+    const pieces = segments.flatMap(({ chord, lyrics }) =>
+      // (what is before its first mark is on no note, or is the end of a word)
+      lyrics.split(/(?=[\u{F0000}-\u{FFFFD}])/u).map((run, i): LinePiece => {
+        const piece = { chord: i ? '' : chord, lyrics: unmarked(run) }
+        const mark = marksOf(run)
+        if (piece.chord) return { ...piece, at: chords[n++] }
+        return mark ? { ...piece, free: freeAt(marks[markNumber(mark)] as SyllableAt) } : piece
+      })
+    )
+    // (each is as it was, but that its spaces can be with the word before)
+    return groupSegmentsIntoUnits(pieces, { reserveChords: false }) as LinePiece[][]
   }
 
   /** The lines that are not as they were, each with what it was, and is: '' for one that has gone */
@@ -231,14 +268,17 @@ export class ChordSession {
     })
   }
 
-  /** The sections a chord of the sheet is sung in, each time it is */
+  /** The sections a chord is sung in, each time it is; or would be, for one that is not there yet */
   sungIn(at: ChordAt): string[] {
     const id = chordId(at)
+    // (as it is with it: any chord will do)
+    const { text, chords } = this.#traced.change({ chords: [{ ...at, to: 'C' }], words: [] })
     let n = 0
-    return this.#sections.flatMap(({ label, chords }) => {
-      const own = this.#traced.chords.slice(n, n + chords)
-      n += chords
-      return own.some(each => chordId(each) === id) ? [label] : []
+    return new ChordProParser().parse(text).sections.flatMap(({ label, lines }) => {
+      const count = lines.flatMap(line => line.segments.filter(({ chord }) => chord)).length
+      const own = chords.slice(n, n + count)
+      n += count
+      return own.some(each => chordId(each) === id) ? [label as string] : []
     })
   }
 

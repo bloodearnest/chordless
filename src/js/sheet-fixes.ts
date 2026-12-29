@@ -4,7 +4,18 @@
  * a change of the notes or the bars is a fork of the sheet, not a fix.
  */
 import type { Score, ScoreMeasure } from './score.ts'
-import type { ChangedChart, ChordChange, SheetChanges, TracedChart } from './sheet-chords.ts'
+import {
+  type AddedChordAt,
+  type ChangedChart,
+  type ChordAt,
+  type ChordChange,
+  chordId,
+  isAdded,
+  isSameTime,
+  type SheetChanges,
+  type SheetChordAt,
+  type TracedChart,
+} from './sheet-chords.ts'
 import type { ShownSyllable, SyllableChange } from './sheet-words.ts'
 import { syllableAt, syllableId, withSyllables } from './syllable-marks.ts'
 
@@ -12,9 +23,15 @@ import { syllableAt, syllableId, withSyllables } from './syllable-marks.ts'
 export const FIXES_FIELD = 'chordless-fixes'
 
 /** A chord that was put right: when it is played, and what it was */
-export interface ChordFix extends ChordChange {
+export interface ChordFix extends SheetChordAt {
   start: number
   from: string
+  to: string | null
+}
+
+/** A chord that was added, where the sheet has none */
+export interface AddedChord extends AddedChordAt {
+  to: string
 }
 
 /** What is on a note, as it was put right: `was` is what the sheet had there, as it writes it */
@@ -23,16 +40,20 @@ export interface SyllableFix extends SyllableChange {
 }
 
 export interface SheetFixes {
-  v: 1
+  /** 2 where chords were added: an app that knows only of 1 would take them for the sheet's own */
+  v: 1 | 2
   chords: ChordFix[]
   words: SyllableFix[]
+  added?: AddedChord[]
   /** How many could not be put on again, as the sheet or the chart has something else there now */
   unfit?: number
 }
 
+const isOfSheet = <T extends ChordAt>(at: T): at is T & SheetChordAt => !isAdded(at)
+
 /** How many there are, with those that could not be put on again */
-export const countOf = ({ chords, words, unfit = 0 }: SheetFixes): number =>
-  chords.length + words.length + unfit
+export const countOf = ({ chords, words, added = [], unfit = 0 }: SheetFixes): number =>
+  chords.length + words.length + added.length + unfit
 
 /** The sheet as it was before the fixes that are in it */
 export function withoutFixes(fixed: Score): Score {
@@ -40,8 +61,11 @@ export function withoutFixes(fixed: Score): Score {
   if (!fixes) return fixed
   const measures = score.measures.map((measure, bar): ScoreMeasure => {
     const own = fixes.chords.filter(fix => fix.bar === bar).sort((a, b) => a.index - b.index)
-    if (!own.length) return measure
-    const chords = [...measure.chords]
+    const added = (fixes.added ?? []).filter(each => each.bar === bar)
+    if (!own.length && !added.length) return measure
+    const chords = measure.chords.filter(
+      ({ start, text }) => !added.some(each => isSameTime(each.start, start) && each.to === text)
+    )
     // (each is counted as the sheet had them: in order, those before it are back in their places)
     for (const { index, start, from, to } of own)
       chords.splice(index, to === null ? 0 : 1, { ...chords[index], start, text: from })
@@ -53,7 +77,10 @@ export function withoutFixes(fixed: Score): Score {
 
 /** The fixes that are in a sheet, as changes of it as it was */
 export const changesIn = ({ fixes }: Pick<Score, 'fixes'>): SheetChanges => ({
-  chords: (fixes?.chords ?? []).map(({ bar, index, to }) => ({ bar, index, to })),
+  chords: [
+    ...(fixes?.chords ?? []).map(({ bar, index, to }) => ({ bar, index, to })),
+    ...(fixes?.added ?? []),
+  ],
   words: (fixes?.words ?? []).map(({ was: _was, ...change }) => change),
 })
 
@@ -63,15 +90,17 @@ export function withFixes(
   { score: changed, changes }: Pick<ChangedChart, 'score' | 'changes'>,
   unfit = 0
 ): Score {
+  const added = changes.chords.filter(isAdded) as AddedChord[]
   const fixes: SheetFixes = {
-    v: 1,
-    chords: changes.chords.map(({ bar, index, to }) => {
+    v: added.length ? 2 : 1,
+    chords: changes.chords.filter(isOfSheet).map(({ bar, index, to }) => {
       const { start, text } = (score.measures[bar] as ScoreMeasure).chords[
         index
       ] as ScoreMeasure['chords'][number]
       return { bar, index, start, from: text, to }
     }),
     words: changes.words.map(change => ({ ...change, was: syllableAt(score, change.at) })),
+    ...(added.length ? { added } : {}),
     ...(unfit ? { unfit } : {}),
   }
   return countOf(fixes) ? { ...changed, fixes } : changed
@@ -106,6 +135,13 @@ export function refit(
     else if (!(own?.start === start && own.text === to)) unfit++
   }
   const shown = new Map<string, ShownSyllable[]>()
+  const sung = new Set(traced.syllables.map(({ at }) => chordId(traced.chordOn(at))))
+  for (const { bar, start, to } of fixes.added ?? []) {
+    // (the sheet can have one there by now: the same, or another)
+    const own = score.measures[bar]?.chords.filter(each => isSameTime(each.start, start)) ?? []
+    if (sung.has(chordId({ bar, start }))) chords.push({ bar, start, to })
+    else if (!own.some(({ text }) => text === to)) unfit++
+  }
   for (const each of traced.syllables) {
     const id = syllableId(each.at)
     shown.set(id, [...(shown.get(id) ?? []), each])

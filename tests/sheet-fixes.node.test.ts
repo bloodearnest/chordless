@@ -68,6 +68,33 @@ describe('the fixes of a lead sheet', () => {
     assert.deepEqual(changesIn(sheet), { chords: [], words: [] })
   })
 
+  it('have the chords that were added, which an app from before there were any does not take for the sheet’s own', () => {
+    const at = { bar: 1, start: 3 }
+    const add = (to: string) => fix({ ...CHANGES, chords: [...CHANGES.chords, { ...at, to }] })
+    const fixed = add('Em')
+    assert.deepEqual(fixed.fixes?.added, [{ ...at, to: 'Em' }])
+    assert.deepEqual([fixed.fixes?.v, fix(CHANGES).fixes?.v], [2, 1])
+    assert.equal(countOf(must(fixed.fixes)), 7)
+    assert.deepEqual(changesIn(fixed).chords, [...CHANGES.chords, { ...at, to: 'Em' }])
+    assert.deepEqual(withoutFixes(fixed), sheet)
+    const only = fix({ chords: [{ ...at, to: 'Em' }], words: [] })
+    assert.deepEqual(withoutFixes(only), sheet)
+
+    // Put on again: but where the sheet has one there by now, it is not needed if it is the same, and does not fit if it is another
+    const { changes, unfit } = refit(must(only.fixes), sheet, traced)
+    assert.deepEqual([changes, unfit], [{ chords: [{ ...at, to: 'Em' }], words: [] }, 0])
+    const now = (chord: string) => {
+      const other = { ...sheet, measures: structuredClone(sheet.measures) }
+      other.measures[1]?.chords.push({ start: 3, text: chord })
+      const chart = `{key: G}\n${sheetChart(other, null, { key: 'G' })}`
+      return refit(must(only.fixes), other, must(traceChart(other, chart, [])))
+    }
+    assert.deepEqual(now('Em'), { changes: { chords: [], words: [] }, unfit: 0 })
+    assert.deepEqual(now('Am'), { changes: { chords: [], words: [] }, unfit: 1 })
+    const gone = { ...must(only.fixes), added: [{ bar: 9, start: 0, to: 'Em' }] }
+    assert.equal(refit(gone, sheet, traced).unfit, 1)
+  })
+
   it('are none in a sheet with no changes', () => {
     assert.equal(fix({ chords: [], words: [] }).fixes, undefined)
   })
@@ -124,7 +151,7 @@ describe('the fixes of a lead sheet', () => {
   })
 
   it('in a form that is not known here are left, and are no fixes', () => {
-    const newer = writeMusicXml({ ...sheet, fixes: { v: 2, chords: [], words: [] } as never })
+    const newer = writeMusicXml({ ...sheet, fixes: { v: 3, chords: [], words: [] } as never })
     assert.equal(must(readMusicXml(newer)).fixes, undefined)
     const other = writeMusicXml(fix(CHANGES)).replace('name="chordless-fixes"', 'name="else"')
     assert.equal(must(readMusicXml(other)).fixes, undefined)

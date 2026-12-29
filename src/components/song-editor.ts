@@ -364,10 +364,11 @@ export class SongEditor extends LitElement {
   }
 
   #shownIn(editing: Editing, line: LineChords): LineChords {
-    const units = line.units.map(unit =>
-      unit.map(piece => ({ ...piece, chord: piece.chord && this.#chordIn(editing, piece.chord) }))
-    )
-    return { ...line, units }
+    const inKey = (units: LineChords['units']) =>
+      units.map(unit =>
+        unit.map(piece => ({ ...piece, chord: piece.chord && this.#chordIn(editing, piece.chord) }))
+      )
+    return { ...line, units: inKey(line.units), places: inKey(line.places) }
   }
 
   /** Take what was typed for the line that is open, and close it; whether it could be */
@@ -508,6 +509,7 @@ export class SongEditor extends LitElement {
     const lines = shown.lines.slice(from, to)
     return {
       units: lines.flatMap(({ units }) => units),
+      places: lines.flatMap(({ places }) => places),
       words: lines.flatMap(({ words }) => words),
     }
   }

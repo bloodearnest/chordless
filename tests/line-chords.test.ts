@@ -22,6 +22,7 @@ const LINE: LineChords = {
     ],
     [{ lyrics: '', chord: 'Bm', at: BM }],
   ],
+  places: [],
   words: [],
 }
 
@@ -98,8 +99,8 @@ describe('the chords of a line', () => {
   })
 
   it('say where else one is sung', async () => {
-    const { root, choose } = await open(LINE, ({ index }) =>
-      index ? ['Verse 1', 'Verse 2'] : ['Chorus']
+    const { root, choose } = await open(LINE, at =>
+      at === FM ? ['Verse 1', 'Verse 2'] : ['Chorus']
     )
     expect(root.querySelector('.sung-in')).to.equal(null)
     await choose(1)
@@ -115,6 +116,94 @@ describe('the chords of a line', () => {
     const none = { ...LINE, units: [[{ lyrics: 'comes', chord: 'E' }]] }
     const { root } = await open(none)
     expect(root.querySelector('.chords')).to.equal(null)
+  })
+
+  describe('can have more', () => {
+    const [ON_COMES, ON_ROW] = [
+      { bar: 1, start: 0 },
+      { bar: 1, start: 1.5 },
+    ]
+    const PLACES: LineChords['places'] = [
+      [{ lyrics: 'Whatever ', chord: 'Bm', at: BM }],
+      [{ lyrics: 'comes ', chord: '', free: ON_COMES }],
+      [
+        { lyrics: 'tomor', chord: '(E)' },
+        { lyrics: 'row', chord: '', free: ON_ROW },
+      ],
+    ]
+    const BARE: LineChords = {
+      units: [[{ lyrics: 'comes', chord: '' }]],
+      places: [[{ lyrics: 'comes', chord: '', free: ON_COMES }]],
+      words: [],
+    }
+    async function openPlaces(line: LineChords = { ...LINE, places: PLACES }) {
+      const opened = await open(line)
+      const press = async (selector: string, nth = 0) => {
+        must(opened.root.querySelectorAll<HTMLElement>(selector)[nth]).click()
+        await opened.editor.updateComplete
+      }
+      return { ...opened, press }
+    }
+
+    it('each at a syllable that has none, once that is asked for', async () => {
+      const { editor, root, field, chords, press, type } = await openPlaces()
+      expect(root.querySelector('.add')).to.equal(null)
+      await press('.add-chord')
+      await expect(editor).to.be.accessible(A11Y)
+      expect(
+        [...root.querySelectorAll('.add')].map(each => each.getAttribute('aria-label'))
+      ).to.deep.equal(['Add a chord on “comes”', 'Add a chord on “row”'])
+      await press('.add', 1)
+      expect(root.querySelector('.add')).to.equal(null)
+      expect(root.activeElement === field()).to.equal(true)
+      expect(field().value).to.equal('')
+      await type('d/f#')
+      expect(chords().map(each => each.textContent)).to.deep.equal(['Bm', 'd/f#'])
+      await press('.add-chord')
+      // (that one is there now)
+      await press('.add')
+      await type('G')
+      expect(root.querySelector('.add-chord')).to.equal(null)
+      expect(editor.take()?.chords).to.deep.equal([
+        { at: ON_ROW, to: 'D/F#' },
+        { at: ON_COMES, to: 'G' },
+      ])
+    })
+
+    it('but not one that is left empty, taken out again, or not wanted', async () => {
+      const { editor, root, chords, choose, press, type } = await openPlaces()
+      await press('.add-chord')
+      await press('.chords .none')
+      expect(root.querySelector('.add')).to.equal(null)
+      await press('.add-chord')
+      await press('.add')
+      expect(chords()[1]?.getAttribute('aria-label')).to.equal('No chord')
+      await type('Em')
+      await press('.box .none')
+      await choose(0)
+      expect(chords()).to.have.length(1)
+      expect(editor.take()).to.deep.equal({ chords: [], words: [] })
+    })
+
+    it('says of one that it is no chord', async () => {
+      const { editor, root, press, type } = await openPlaces()
+      await press('.add-chord')
+      await press('.add')
+      await type('hello')
+      await press('button.chord')
+      expect(editor.take()).to.equal(null)
+      await editor.updateComplete
+      expect(root.querySelector('.error')?.textContent).to.contain('not a chord')
+    })
+
+    it('in a line that has none', async () => {
+      const { editor, root, press, type } = await openPlaces(BARE)
+      expect(root.querySelector('.line')).to.equal(null)
+      await press('.add-chord')
+      await press('.add')
+      await type('C')
+      expect(editor.take()?.chords).to.deep.equal([{ at: ON_COMES, to: 'C' }])
+    })
   })
 
   describe('and its words', () => {

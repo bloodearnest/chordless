@@ -10,7 +10,8 @@ import { buttonStyles, fieldStyles } from './shared-styles.ts'
 
 /**
  * The words of a line, and its chords, to change either (docs/CHART_EDITOR.md, "The song editor"): the words are typed in one box, with a hyphen where
- * one goes on to its next note; a chord is chosen with a tap, and typed as the person sees the chords. All of it is taken at once (`take`).
+ * one goes on to its next note; a chord is chosen with a tap, and typed as the person sees the chords. One is added at a syllable, each of which has a
+ * "+" over it once that is asked for. All of it is taken at once (`take`).
  *
  *   <line-chords .line=${line} .sungIn=${at => ['Verse 1', 'Verse 2']}></line-chords>
  *
@@ -23,6 +24,8 @@ export class LineChordsEditor extends LitElement {
     _words: { state: true },
     _problem: { state: true },
     _chosen: { state: true },
+    _added: { state: true },
+    _isAdding: { state: true },
     _typed: { state: true },
     _isWrong: { state: true },
   }
@@ -35,6 +38,10 @@ export class LineChordsEditor extends LitElement {
   declare _problem: WordProblem | null
   /** The chord in the box (`chordId`), or none */
   declare _chosen: string
+  /** The chords that are added, by `chordId` */
+  declare _added: ReadonlyMap<string, ChordAt>
+  /** It is being asked where one goes */
+  declare _isAdding: boolean
   /** What is typed for the chords that were touched: nothing is no chord */
   declare _typed: ReadonlyMap<string, string>
   /** What is typed for the chosen one is no chord */
@@ -181,6 +188,17 @@ export class LineChordsEditor extends LitElement {
         font-weight: 600;
       }
 
+      button.chord.add {
+        min-width: 1.9rem;
+        padding: 0;
+        margin-right: 0.2rem;
+        color: var(--button-bg, #2477ad);
+      }
+
+      .add-chord {
+        margin-top: 0.6rem;
+      }
+
       .none {
         padding: 0.55rem 0.9rem;
         font-size: var(--font-ui-small);
@@ -202,23 +220,29 @@ export class LineChordsEditor extends LitElement {
     super()
     this.line = {
       units: [],
+      places: [],
       words: [],
     }
     this.sungIn = () => []
     this._words = ''
     this._problem = null
     this._chosen = ''
+    this._added = new Map()
+    this._isAdding = false
     this._typed = new Map()
     this._isWrong = false
   }
 
   /** The chords that can be changed, by which of the sheet's each is (one that is printed once can be in the line twice) */
   get #chords(): Map<string, { at: ChordAt; shown: string }> {
-    return new Map(
-      this.line.units
+    return new Map([
+      ...this.line.units
         .flat()
-        .flatMap(({ at, chord }) => (at ? [[chordId(at), { at, shown: chord }]] : []))
-    )
+        .flatMap(({ at, chord }): [string, { at: ChordAt; shown: string }][] =>
+          at ? [[chordId(at), { at, shown: chord }]] : []
+        ),
+      ...[...this._added].map(([id, at]) => [id, { at, shown: '' }] as const),
+    ])
   }
 
   override willUpdate(changed: PropertyValues<this>): void {
@@ -226,6 +250,8 @@ export class LineChordsEditor extends LitElement {
     const { words } = this.line
     // (none is chosen in a line with words, which are what is most often wrong)
     this._chosen = words.length ? '' : ([...this.#chords.keys()][0] ?? '')
+    this._added = new Map()
+    this._isAdding = false
     this._typed = new Map()
     this._isWrong = false
     this._words = withHyphens(words)
@@ -281,8 +307,38 @@ export class LineChordsEditor extends LitElement {
     void this.edit()
   }
 
-  #piece({ lyrics, chord, at }: LinePiece, hasChords: boolean, hasLyrics: boolean) {
-    const id = at && chordId(at)
+  /** Ask where a chord goes, or no longer */
+  #ask(isAdding: boolean): void {
+    this._isAdding = isAdding
+    this._chosen = ''
+    this._isWrong = false
+  }
+
+  #add(at: ChordAt): void {
+    this._isAdding = false
+    this._added = new Map(this._added).set(chordId(at), at)
+    this.#choose(chordId(at))
+  }
+
+  /** A syllable, with a place for a chord over it where there is none */
+  #place({ lyrics, chord, free }: LinePiece) {
+    return html`<span class="piece">${
+      free
+        ? html`<button
+            type="button"
+            class="chord add"
+            aria-label=${t('chord-add-on', { word: lyrics.trim() })}
+            @click=${() => this.#add(free)}
+          >+</button>`
+        : html`<span class="chord">${chord}</span>`
+    }<span class="lyrics">${lyrics}</span></span>`
+  }
+
+  #piece({ lyrics, chord, at, free }: LinePiece, hasChords: boolean, hasLyrics: boolean) {
+    // (one that was added, and has something typed or is being typed)
+    const own = free && this._added.has(chordId(free)) ? free : undefined
+    const isThere = own && (chordId(own) === this._chosen || this._typed.get(chordId(own))?.trim())
+    const id = at ? chordId(at) : isThere ? chordId(own) : undefined
     const typed = id === undefined ? undefined : this._typed.get(id)?.trim()
     return html`<span class="piece">${
       id !== undefined
@@ -290,9 +346,9 @@ export class LineChordsEditor extends LitElement {
             type="button"
             class=${classMap({ chord: true, changed: typed !== undefined && typed !== chord })}
             aria-pressed=${id === this._chosen}
-            aria-label=${typed === '' ? t('chord-none') : nothing}
+            aria-label=${(typed ?? chord) === '' ? t('chord-none') : nothing}
             @click=${() => this.#choose(id)}
-          >${typed === '' ? '–' : (typed ?? chord)}</button>`
+          >${(typed ?? chord) || '–'}</button>`
         : hasChords
           ? html`<span class="chord">${chord}</span>`
           : nothing
@@ -371,20 +427,39 @@ export class LineChordsEditor extends LitElement {
   override render() {
     const chords = this.#chords
     const chosen = chords.get(this._chosen)
-    const hasLyrics = this.line.units.flat().some(({ lyrics }) => lyrics.trim())
+    // (by its syllables once one is added, which can be inside a word)
+    const units = this._added.size ? this.line.places : this.line.units
+    const hasLyrics = units.flat().some(({ lyrics }) => lyrics.trim())
+    const canAdd = this.line.places
+      .flat()
+      .some(({ free }) => free && !this._added.has(chordId(free)))
+    if (this._isAdding)
+      return html`${this.#wordsBox()}
+        <div class="chords" role="group" aria-labelledby="chords">
+          <p id="chords"><b>${t('chord-add-where')}</b> ${t('chord-add-tap')}</p>
+          <div class="line">${this.line.places.map(
+            unit => html`<span class="unit">${unit.map(piece => this.#place(piece))}</span>`
+          )}</div>
+          <button class="btn none" type="button" @click=${() => this.#ask(false)}>${t('chord-add-not')}</button>
+        </div>`
     return html`
       ${this.#wordsBox()}
       ${
-        chords.size
+        chords.size || canAdd
           ? html`<div class="chords" role="group" aria-labelledby="chords">
-              <p id="chords"><b>${t('chords-label')}</b> ${t('chords-hint')}</p>
-              <div class="line">
-                ${this.line.units.map(unit => {
-                  const hasChords = unit.some(({ chord }) => chord)
+              <p id="chords"><b>${t('chords-label')}</b> ${chords.size ? t('chords-hint') : nothing}</p>
+              ${
+                chords.size
+                  ? html`<div class="line">
+                ${units.map(unit => {
+                  const hasChords = unit.some(({ chord, free }) => chord || free)
                   return html`<span class="unit">${unit.map(piece => this.#piece(piece, hasChords, hasLyrics))}</span>`
                 })}
-              </div>
+              </div>`
+                  : nothing
+              }
               ${chosen ? this.#chordBox(chosen) : nothing}
+              ${canAdd ? html`<button class="btn none add-chord" type="button" @click=${() => this.#ask(true)}>${t('chord-add')}</button>` : nothing}
             </div>`
           : nothing
       }
