@@ -45,7 +45,7 @@ export class FakeOverlays {
     const only = (items: Record<string, Record<string, unknown>>, keep: Set<string>) =>
       Object.fromEntries(Object.entries(items).filter(([id]) => keep.has(id)))
     return {
-      settings: from.settings,
+      ...from,
       setlists: only(from.setlists, this.reachableSetlists),
       songs: only(from.songs, this.reachableSongs),
     }
@@ -66,11 +66,12 @@ export class FakeOverlays {
     }
     if (method === 'PUT') {
       const sent = body as { baseVersion: number; body: Partial<OverlayDocument> }
-      const { settings = {}, setlists = {}, songs = {} } = sent.body
+      // (what the Worker does not know, a newer app's, is kept as it came: docs/FORWARD_COMPATIBILITY.md)
+      const { settings = {}, setlists = {}, songs = {}, ...rest } = sent.body
       const kept = Object.fromEntries(
         Object.entries(settings).filter(([key]) => !RETIRED_PREFERENCE_KEYS.includes(key))
       )
-      const next = this.#reachable(clone({ settings: kept, setlists, songs }))
+      const next = this.#reachable(clone({ ...rest, settings: kept, setlists, songs }))
       // (a write from version 0 is a first one: if there is one already, or a write names a version that is not the
       // current one, another device wrote first)
       if (sent.baseVersion === this.#version && (this.#version > 0 || sent.baseVersion === 0)) {

@@ -18,6 +18,7 @@ const SETLIST_SYNC_FIELDS = [
   '_lastSyncHash',
   'version',
   'spaceDataBody',
+  'unknown',
 ] as const
 
 type SyncField = (typeof SETLIST_SYNC_FIELDS)[number]
@@ -40,8 +41,10 @@ export function setlistContent(setlist: Setlist): Omit<Setlist, SyncField> {
       .filter(entry => !entry.local)
       .map((entry, order) => ({ ...entry, order }))
   }
-  if (content.songs?.some(entry => entry.spaceDataExtra !== undefined)) {
-    content.songs = content.songs.map(({ spaceDataExtra: _extra, ...entry }) => entry)
+  if (content.songs?.some(entry => (entry.spaceDataExtra ?? entry.unknown) !== undefined)) {
+    content.songs = content.songs.map(
+      ({ spaceDataExtra: _extra, unknown: _unknown, ...entry }) => entry
+    )
   }
   return content as Omit<Setlist, SyncField>
 }
@@ -69,7 +72,7 @@ export function withLocalSongs(
 }
 
 /** JSON with object keys sorted, so equal content always hashes the same */
-function stableStringify(value: unknown): string {
+export function stableStringify(value: unknown): string {
   if (Array.isArray(value)) return `[${value.map(stableStringify).join(',')}]`
   if (value && typeof value === 'object') {
     const record = value as Record<string, unknown>

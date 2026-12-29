@@ -7,6 +7,7 @@ import { test } from 'node:test'
 import type { SongRecord } from '../src/js/data-types.ts'
 import type { ChordlessDB } from '../src/js/db.ts'
 import { syncLibrarySongs, syncPersonalLibrarySongs } from '../src/js/library-song-sync.ts'
+import { PartlySynced } from '../src/js/partly-synced.ts'
 import { sha256Hex } from '../src/js/utils/bytes.ts'
 import type { WorkerConnection } from '../src/js/worker-call.ts'
 
@@ -160,8 +161,22 @@ test('a sync that fails does not stop the next one from running', async () => {
   assert.equal(calls, 2)
 })
 
+const sharedSongOf = (id: string) => ({
+  songUuid: id,
+  songId: `title-${id}`,
+  title: id,
+  ccli: null,
+  key: null,
+  licence: null,
+  isDefault: true,
+  variantOf: null,
+  variantLabel: '',
+  version: 1,
+  modifiedAt: '2026-12-01T00:00:00.000Z',
+})
+
 /** A library of `count` songs on the device, and a server that takes them, recording how many PUTs were in flight at once */
-function fixture(count: number, refuse: (id: string) => boolean = () => false) {
+function fixture(count: number, refuse: (id: string) => boolean = () => false, status = 409) {
   const songs = new Map<string, SongRecord>(
     Array.from({ length: count }, (_, n) => [`u${n}`, song(n)])
   )
@@ -196,7 +211,7 @@ function fixture(count: number, refuse: (id: string) => boolean = () => false) {
       await later()
       await later()
       stats.inFlight--
-      if (refuse(id)) return Response.json({ error: 'Song changed elsewhere' }, { status: 409 })
+      if (refuse(id)) return Response.json({ error: 'Song changed elsewhere' }, { status })
       stats.sent.push(id)
       return Response.json(
         { song: { songUuid: id, version: 1, contentHash: 'h' } },
@@ -255,6 +270,77 @@ test('a song that is refused stops the sending of the rest, and is what the sync
     /changed on another device/
   )
   assert.ok(stats.sent.length < 39, `the rest were not all sent: ${stats.sent.length}`)
+})
+
+test('a song the library will not have as it is does not hold up the others: they are sent, and then it is told', async () => {
+  for (const status of [400, 413]) {
+    const { db, connection, stats } = fixture(40, id => id === 'u5', status)
+    await assert.rejects(
+      syncPersonalLibrarySongs(`refused-${status}`, db, connection),
+      error =>
+        error instanceof PartlySynced &&
+        /^A song could not be synced.*\(Song changed elsewhere\)$/.test(error.message)
+    )
+    assert.equal(stats.sent.length, 39)
+  }
+  // (a failure of the library's own is not of the song)
+  const down = fixture(40, id => id === 'u5', 500)
+  await assert.rejects(
+    syncPersonalLibrarySongs('down', down.db, down.connection),
+    error => !(error instanceof PartlySynced)
+  )
+})
+
+test('songs that this app cannot read are left as they are, and the others are taken; and they are, once they can be', async () => {
+  const bundles = new Map(
+    ['u0', 'u1', 'u2', 'u3'].map(id => [
+      id,
+      { format: 1, chordpro: `{title: ${id}}`, musicxml: null },
+    ])
+  )
+  // One in a form this app does not know, and one whose content is not what it is said to be
+  bundles.set('u1', { format: 2, chordpro: '{title: u1}', musicxml: null })
+  const index = await Promise.all(
+    [...bundles].map(async ([id, bundle]) => ({
+      ...sharedSongOf(id),
+      contentHash: id === 'u2' ? 'another' : await sha256Hex(JSON.stringify(bundle)),
+    }))
+  )
+  const saved = new Map<string, SongRecord>()
+  const db = {
+    getAllSongs: async () => [...saved.values()],
+    getSong: async (id: string) => saved.get(id),
+    getChordPro: async (id: string) => {
+      const owner = [...saved.values()].find(each => each.chordproFileId === id)
+      return owner && { id, content: `{title: ${owner.uuid}}`, contentHash: '' }
+    },
+    getScore: async () => undefined,
+    updateSong: async () => undefined,
+    saveLibraryBundle: async (record: SongRecord) => void saved.set(record.uuid, record),
+  } as unknown as ChordlessDB
+  const connection: WorkerConnection = {
+    origin: 'https://example.test',
+    async fetch(input) {
+      const path = new URL(String(input)).pathname
+      const id = path.split('/').at(-2) as string
+      if (path.endsWith('/bundle'))
+        return Response.json({
+          song: index.find(each => each.songUuid === id),
+          bundle: bundles.get(id),
+        })
+      if (path.endsWith('/song-creators')) return Response.json({ creators: [] })
+      return Response.json({ songs: index }, { headers: { ETag: '"same"' } })
+    },
+  }
+  const sync = () => syncPersonalLibrarySongs('unread', db, connection)
+  await assert.rejects(sync(), /^LibrarySongsNotSynced: 2 songs could not be synced/)
+  assert.deepEqual([...saved.keys()].sort(), ['u0', 'u3'])
+
+  bundles.set('u1', { format: 1, chordpro: '{title: u1}', musicxml: null })
+  for (const each of index)
+    each.contentHash = await sha256Hex(JSON.stringify(bundles.get(each.songUuid)))
+  await sync()
+  assert.deepEqual([...saved.keys()].sort(), ['u0', 'u1', 'u2', 'u3'])
 })
 
 test('a library with nothing to send says so, and sends nothing', async () => {

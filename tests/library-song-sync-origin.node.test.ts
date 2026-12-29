@@ -1,147 +1,16 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import type { ChordProRecord, ScoreRecord, SongRecord } from '../src/js/data-types.ts'
-import { type ChordlessDB, NO_CHANGE } from '../src/js/db.ts'
-import { syncLibrarySongs } from '../src/js/library-song-sync.ts'
+import type { SongRecord } from '../src/js/data-types.ts'
+import { songsChangedHere, syncLibrarySongs } from '../src/js/library-song-sync.ts'
 import type { SpaceSong } from '../src/js/space-data-types.ts'
 import { sha256Hex } from '../src/js/utils/bytes.ts'
 import { hashText } from '../src/js/utils/hash.ts'
-import type { WorkerConnection } from '../src/js/worker-call.ts'
+import { BUNDLE } from './everything.ts'
+import { CHART, harness, song } from './song-sync-harness.ts'
 
 /** What a song says it came from, how it was made and what was found of it travels with it (docs/DERIVED_CHARTS.md) */
 
-const CHART = '{title: Song}\n[G]Holy'
 const DETECTION = { detector: 1, key: true, sections: [{ label: 'Verse', differences: 0 }] }
-
-const song = (over: Partial<SongRecord> = {}): SongRecord => ({
-  uuid: 'song-1',
-  id: 'ccli-1',
-  variantOf: null,
-  isDefault: true,
-  variantLabel: '',
-  chordproFileId: 'chart-1',
-  ccliNumber: '1',
-  title: 'Song',
-  titleNormalized: 'song',
-  author: null,
-  copyright: null,
-  key: 'G',
-  originalKey: 'G',
-  tempo: null,
-  originalTempo: null,
-  time: null,
-  importDate: '2026-12-01T00:00:00.000Z',
-  importUser: null,
-  importSource: 'songselect',
-  sourceUrl: null,
-  modifiedDate: '2026-12-01T00:00:00.000Z',
-  contentHash: hashText(CHART),
-  ...over,
-})
-
-/** A device with one song, and the library as the Worker keeps it: what the device sends, and what it takes in */
-function harness(local: SongRecord | null, chart: Partial<ChordProRecord> = {}) {
-  let localSong = local
-  let localChart: ChordProRecord = {
-    id: 'chart-1',
-    content: CHART,
-    contentHash: hashText(CHART),
-    ...chart,
-  }
-  let score: ScoreRecord | undefined
-  const library: {
-    song: SpaceSong | null
-    bundle: Record<string, unknown> | null
-    /** Whether the list has an ETag, and is a 304 where it has not changed */
-    tagged: boolean
-    creators: Response | { songUuid: string; at: string; by: string | null }[]
-  } = { song: null, bundle: null, tagged: false, creators: [] }
-  const asked: string[] = []
-  const puts: { song: Record<string, unknown>; bundle: Record<string, unknown> }[] = []
-  const db = {
-    async getAllSongs() {
-      return localSong ? [{ ...localSong }] : []
-    },
-    async getSong(id: string) {
-      return localSong?.uuid === id ? { ...localSong } : undefined
-    },
-    async getChordPro() {
-      return { ...localChart }
-    },
-    async getScore() {
-      return score
-    },
-    async updateSong(id: string, change: (s: SongRecord) => unknown) {
-      if (!localSong || localSong.uuid !== id) return undefined
-      const draft = { ...localSong }
-      if (change(draft) === NO_CHANGE) return undefined
-      localSong = draft
-      return draft
-    },
-    async saveLibraryBundle(s: SongRecord, c: ChordProRecord, sc: ScoreRecord | null) {
-      localSong = { ...s }
-      localChart = { ...c }
-      score = sc ?? undefined
-    },
-  } as unknown as ChordlessDB
-  const connection: WorkerConnection = {
-    origin: 'https://example.test',
-    async fetch(input, init) {
-      const path = new URL(String(input)).pathname
-      if (init?.method === 'GET') asked.push(path)
-      if (path.endsWith('/library/songs') && init?.method === 'GET') {
-        const etag = `"${library.song?.version}"`
-        const headers: HeadersInit = library.tagged ? { ETag: etag } : {}
-        return new Headers(init.headers).get('If-None-Match') === etag
-          ? new Response(null, { status: 304, headers })
-          : Response.json({ songs: library.song ? [library.song] : [] }, { headers })
-      }
-      if (path.endsWith('/library/song-creators'))
-        return library.creators instanceof Response
-          ? library.creators.clone()
-          : Response.json({ creators: library.creators })
-      if (path.endsWith('/song-1/bundle'))
-        return Response.json({ song: library.song, bundle: library.bundle })
-      assert.equal(init?.method, 'PUT')
-      const request = JSON.parse(String(init.body)) as {
-        baseVersion: number | null
-        song: Record<string, unknown>
-        bundle: Record<string, unknown>
-      }
-      puts.push({ song: request.song, bundle: request.bundle })
-      if ((library.song?.version ?? null) !== request.baseVersion)
-        return Response.json({ error: 'conflict' }, { status: 409 })
-      library.bundle = request.bundle
-      const sent = request.song as Record<string, never>
-      library.song = {
-        songUuid: 'song-1',
-        songId: sent.songId,
-        title: sent.title,
-        ccli: sent.ccli,
-        key: sent.key,
-        licence: null,
-        isDefault: true,
-        variantOf: null,
-        variantLabel: '',
-        // The Worker keeps omitted fields and clears fields sent as null.
-        importSource:
-          sent.importSource === undefined
-            ? (library.song?.importSource ?? null)
-            : sent.importSource,
-        generator:
-          sent.generator === undefined ? (library.song?.generator ?? null) : sent.generator,
-        detection:
-          sent.detection === undefined ? (library.song?.detection ?? null) : sent.detection,
-        form: sent.form === undefined ? (library.song?.form ?? null) : sent.form,
-        contentHash: await sha256Hex(JSON.stringify(request.bundle)),
-        version: (library.song?.version ?? 0) + 1,
-        modifiedAt: new Date().toISOString(),
-      } as SpaceSong
-      return Response.json({ song: library.song })
-    },
-  }
-  return { db, connection, library, puts, asked, local: () => localSong, chart: () => localChart }
-}
 
 test('a song that says where it came from sends it, and what was found of it, and takes them in on another device', async () => {
   const one = harness(
@@ -272,15 +141,7 @@ test('an edited chart keeps the text before the edit, with its hash, in the bund
 })
 
 /** A song that a newer app put in the library, with an edited sheet and a field that this one does not know */
-const NEWER = {
-  format: 1,
-  chordpro: '{title: Song}\n[A]Holy',
-  musicxml: '<score-partwise>edited</score-partwise>',
-  base: CHART,
-  editedFrom: 'abc123',
-  baseMusicxml: '<score-partwise/>',
-  fork: { of: 'song-2', sheet: true },
-}
+const NEWER = { ...BUNDLE, fork: { of: 'song-2', sheet: true } }
 
 test('the lead sheet before an edit, and what a newer app added, are kept: the song is not sent again for them', async () => {
   const one = harness(song())
@@ -309,23 +170,53 @@ test('the lead sheet before an edit, and what a newer app added, are kept: the s
   )
 })
 
+/** A song in the library that this device has not */
+const sharedSong: SpaceSong = {
+  songUuid: 'song-1',
+  songId: 'ccli-1',
+  title: 'Song',
+  ccli: '1',
+  key: 'G',
+  licence: null,
+  isDefault: true,
+  variantOf: null,
+  variantLabel: '',
+  contentHash: null,
+  version: 1,
+  modifiedAt: '2026-12-01T00:00:00.000Z',
+}
+
+test('a field of a song that was kept while it was not known, and is known since an update, is read from the library, once', async () => {
+  const device = harness(null)
+  device.library.song = {
+    ...sharedSong,
+    contentHash: await sha256Hex(JSON.stringify(BUNDLE)),
+  }
+  device.library.bundle = { ...BUNDLE }
+  await syncLibrarySongs('team-1', device.db, device.connection)
+  // (as a device has it whose app did not know of the lead sheet before an edit)
+  const score = await device.db.getScore('song-1')
+  assert.ok(score)
+  delete score.base
+  Object.assign(device.chart(), { unknown: { baseMusicxml: BUNDLE.baseMusicxml } })
+  songsChangedHere()
+
+  const bundles = () => device.asked.filter(path => path.endsWith('/bundle')).length
+  const before = bundles()
+  for (const _ of [1, 2]) await syncLibrarySongs('team-1', device.db, device.connection)
+  assert.equal(bundles(), before + 1)
+  assert.equal((await device.db.getScore('song-1'))?.base, BUNDLE.baseMusicxml)
+  assert.equal(device.chart().unknown, undefined)
+  assert.equal(device.puts.length, 0, 'it is the library’s song: nothing is sent')
+})
+
 test('a bundle with a base that is not text is refused', async () => {
   const device = harness(null)
   device.library.song = {
-    songUuid: 'song-1',
-    songId: 'ccli-1',
-    title: 'Song',
-    ccli: '1',
-    key: 'G',
-    licence: null,
-    isDefault: true,
-    variantOf: null,
-    variantLabel: '',
+    ...sharedSong,
     contentHash: await sha256Hex(
       JSON.stringify({ format: 1, chordpro: CHART, musicxml: null, base: 5 })
     ),
-    version: 1,
-    modifiedAt: '2026-12-01T00:00:00.000Z',
   }
   device.library.bundle = { format: 1, chordpro: CHART, musicxml: null, base: 5 }
   await assert.rejects(

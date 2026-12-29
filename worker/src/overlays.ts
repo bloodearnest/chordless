@@ -2,9 +2,10 @@
  * What a person keeps for themselves, on the server (docs/PERSONAL_LAYER.md, docs/CENTRAL_STORAGE.md): their overlay
  * of each setlist and of each song, and the settings that describe them, as one document the account owns. Only the
  * signed-in account reads or writes its own, and nothing of it is kept by a shared cache. The Worker checks the document
- * is of the shape and size it should be and that the settings are known ones; what is in a setlist's or song's overlay
- * is the client's. A write names the version it was made from and is refused, with the current document, if another
- * device wrote first. What the account can no longer reach (a setlist of a church it has left) is left out of what is
+ * is of the shape and size it should be. What is in a setlist's or song's overlay is the client's, and so is a setting or a
+ * part of the document that the Worker does not know: it is a newer app's, and is kept as it came
+ * (docs/FORWARD_COMPATIBILITY.md). A write names the version it was made from and is refused, with the current document, if
+ * another device wrote first. What the account can no longer reach (a setlist of a church it has left) is left out of what is
  * read and of what is kept: the person's own copy of it stays on their device.
  *
  *   GET /api/account/overlays   { version, body }; version 0 and an empty body for an account that has none
@@ -26,10 +27,12 @@ import { SETLIST_ID } from './personal-contract.ts'
 const MAX_DOCUMENT_BYTES = 1024 * 1024
 
 interface Overlays {
-  /** A setting's text, or null where it was deleted */
-  settings: Record<string, string | null>
+  /** A setting's text, or null where it was deleted. (One the Worker does not know may be anything) */
+  settings: Record<string, unknown>
   setlists: Record<string, Record<string, unknown>>
   songs: Record<string, Record<string, unknown>>
+  /** A part that a newer app keeps */
+  [part: string]: unknown
 }
 
 const empty = (): Overlays => ({ settings: {}, setlists: {}, songs: {} })
@@ -39,13 +42,12 @@ function parse(value: unknown): Overlays | string {
   if (!isRecord(value)) return 'The overlays are an object'
   if (limitedJson(value, MAX_DOCUMENT_BYTES) === null) return 'The overlays are too large'
   const { settings = {}, setlists = {}, songs = {}, ...rest } = value
-  if (Object.keys(rest).length) return `Not part of the overlays: ${Object.keys(rest)[0]}`
   if (!isRecord(settings) || !isRecord(setlists) || !isRecord(songs)) return 'Not overlays'
   const known: readonly string[] = PERSONAL_PREFERENCE_KEYS
   for (const [key, text] of Object.entries(settings)) {
-    // (a retired setting, from a device not yet updated, is dropped below: it is no reason to refuse the rest)
-    if (RETIRED_PREFERENCE_KEYS.includes(key)) continue
-    if (!known.includes(key) || (typeof text !== 'string' && text !== null))
+    // (a retired setting, from a device not yet updated, is dropped below, and one of a newer app's is kept: neither is a reason to
+    // refuse the rest, which would stop all a person keeps from being saved)
+    if (known.includes(key) && typeof text !== 'string' && text !== null)
       return `Not a setting: ${key}`
   }
   for (const [id, overlay] of Object.entries(setlists))
@@ -55,7 +57,7 @@ function parse(value: unknown): Overlays | string {
   const kept = Object.fromEntries(
     Object.entries(settings).filter(([key]) => !RETIRED_PREFERENCE_KEYS.includes(key))
   )
-  return { settings: kept, setlists, songs } as Overlays
+  return { ...rest, settings: kept, setlists, songs } as Overlays
 }
 
 /** The setlists of these ids that the account may reach: its own, and those of teams of churches it is in */
@@ -91,7 +93,7 @@ async function reachable(db: D1Db, account: string, overlays: Overlays): Promise
   const only = (from: Overlays['setlists'], keep: Set<string>) =>
     Object.fromEntries(Object.entries(from).filter(([id]) => keep.has(id)))
   return {
-    settings: overlays.settings,
+    ...overlays,
     setlists: only(overlays.setlists, setlists),
     songs: only(overlays.songs, songs),
   }

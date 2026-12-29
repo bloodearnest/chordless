@@ -1,6 +1,7 @@
 import { expect } from '@open-wc/testing'
 import { apiCompatibility } from '../src/js/api-compatibility.ts'
 import { ChordlessDB } from '../src/js/db.ts'
+import { PartlySynced } from '../src/js/partly-synced.ts'
 import { getLibrarySongs, getSongWithContent } from '../src/js/song-utils.ts'
 import {
   type SpaceDataResponse,
@@ -1039,13 +1040,32 @@ describe('space-data record round trips and malformed replies', () => {
     expect(runtime[0].parsed.sections).to.deep.equal([])
   })
 
-  it('rejects malformed record identities, windows and record shapes before changing the device', async () => {
+  it('rejects malformed record identities and windows before changing the device', async () => {
     const { db, store } = await ready(spaceData([remote()]))
     const broken = [
       { ...spaceData(), from: 'not-a-date' },
-      spaceData([remote({ version: 0 })]),
       spaceData([remote(), remote()]),
       { ...spaceData(), setlists: [{ ...remote(), setlistId: undefined }] },
+      { ...spaceData(), setlists: null },
+    ]
+    for (const data of broken) {
+      let failed = false
+      try {
+        await store.apply(data as unknown as SpaceData, null)
+      } catch {
+        failed = true
+      }
+      expect(failed).to.equal(true)
+      expect(await db.getSetlist('setlist-1')).to.exist
+    }
+  })
+
+  it('leaves a record it cannot read as it is here, takes the others, and asks for it all again', async () => {
+    const { db, store } = await ready(spaceData([remote()]))
+    const other = remote({ setlistId: 'other', name: 'Another' })
+    const before = await db.getSetlist('setlist-1')
+    const unreadable = [
+      spaceData([remote({ version: 0 })]),
       { ...spaceData(), setlists: [{ ...remote(), songs: null }] },
       { ...spaceData(), setlists: [{ ...remote(), body: null }] },
       {
@@ -1062,16 +1082,79 @@ describe('space-data record round trips and malformed replies', () => {
       },
       { ...spaceData(), padSets: [{ padSetId: 'p', name: null, version: 1, modifiedAt: 'now' }] },
     ]
-    for (const data of broken) {
-      let failed = false
-      try {
-        await store.apply(data as unknown as SpaceData, null)
-      } catch {
-        failed = true
-      }
-      expect(failed).to.equal(true)
-      expect(await db.getSetlist('setlist-1')).to.exist
+    for (const data of unreadable) {
+      const setlists = data.setlists.length ? data.setlists : [remote()]
+      const answer = { ...data, setlists: [...setlists, other] } as unknown as SpaceData
+      const { unread } = await store.apply(answer, 'etag-2')
+      expect(unread).to.have.length(1)
+      expect(await db.getSetlist('setlist-1')).to.deep.equal(before)
+      expect(must(await db.getSetlist('other')).name).to.equal('Another')
+      expect((await store.state()).etag).to.equal(null)
     }
+  })
+
+  it('sends what is waiting, and then says that there is a setlist it cannot read', async () => {
+    const { db, store } = await ready(
+      spaceData([remote(), remote({ setlistId: 'other', name: 'Another' })])
+    )
+    await db.updateSetlist('other', row => {
+      row.name = 'Edited'
+    })
+    const newer = { ...remote(), version: 2, songs: { of: 'a newer kind' } }
+    const writes: SpaceOp[][] = []
+    let thrown: unknown
+    try {
+      await engine(store, {
+        read: async () => ({
+          data: spaceData([
+            newer as unknown as SpaceSetlist,
+            remote({ setlistId: 'other', name: 'Edited', version: 2 }),
+          ]),
+          etag: 'etag-2',
+        }),
+        write: async ops => {
+          writes.push(ops)
+          return [{ status: 'ok', version: 2 }]
+        },
+      }).sync()
+    } catch (error) {
+      thrown = error
+    }
+    expect(thrown).to.be.instanceOf(PartlySynced)
+    expect(writes).to.have.length(1)
+    expect(await store.pending()).to.deep.equal([])
+    expect(must(await db.getSetlist('setlist-1')).version).to.equal(1)
+  })
+
+  it('keeps an edit of a setlist that has become one it cannot read, and does not write over it', async () => {
+    const { db, store } = await ready(spaceData([remote()]))
+    await db.updateSetlist('setlist-1', row => {
+      row.name = 'Mine'
+    })
+    const [sent] = await store.pending()
+    const current = { ...remote(), version: 2, songs: { of: 'a newer kind' } }
+    const { refusal } = await store.settle(must(sent), { status: 'conflict', current })
+    expect(refusal).to.contain('newer version')
+    expect(must((await store.pending())[0]).refusal).to.exist
+    expect(must(await db.getSetlist('setlist-1')).name).to.equal('Mine')
+  })
+
+  it('asks for it all again after an update that reads more of a setlist', async () => {
+    const { db, store } = await ready(spaceData([remote()]))
+    expect((await store.state()).etag).to.equal('etag-1')
+    // (as an app before this one left it)
+    const tx = must(db.db).transaction('space_data', 'readwrite')
+    tx.objectStore('space_data').put({
+      id: 'state',
+      enabled: true,
+      complete: true,
+      etag: 'etag-1',
+      readAs: 'less',
+    })
+    await transactionDone(tx)
+    expect((await store.state()).etag).to.equal(null)
+    await store.apply(spaceData([remote()]), 'etag-1')
+    expect((await store.state()).etag).to.equal('etag-1')
   })
 
   it('reads not-moved responses, JSON data, server errors and rejects malformed HTTP batches', async () => {

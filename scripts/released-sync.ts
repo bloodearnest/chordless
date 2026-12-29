@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
+import type { Setlist } from '../src/js/data-types.ts'
 import { type OverlayInput, syncOverlays } from '../src/js/overlay-sync.ts'
 import { PERSONAL_PREFERENCE_KEYS } from '../src/js/personal-preference-keys.ts'
 import {
@@ -11,9 +12,14 @@ import {
   spaceDataTransport,
 } from '../src/js/space-data.ts'
 import type { SpaceOp, SpaceSetlist } from '../src/js/space-data-types.ts'
+import { sha256Hex } from '../src/js/utils/bytes.ts'
 import type { WorkerConnection } from '../src/js/worker-call.ts'
 import { modelRequest } from '../tests/contract-request.ts'
 import { d1Db } from '../tests/d1-db.ts'
+import { BUNDLE, DETAILS, NOT_WRITTEN_YET, OVERLAYS, SETLIST } from '../tests/everything.ts'
+import { lostFrom, withNewFields } from '../tests/newer-app.ts'
+import { FakeOverlays } from '../tests/overlay-server-fake.ts'
+import { harness } from '../tests/song-sync-harness.ts'
 import { entryFor } from '../tests/space-server-fake.ts'
 import { signAccessToken } from '../worker/src/session-tokens.ts'
 import { protectedReleases } from './released-api.ts'
@@ -128,6 +134,104 @@ async function replaySettings(dir: string, connection: WorkerConnection) {
   await syncOverlays(fresh)
   for (const key of PERSONAL_PREFERENCE_KEYS)
     assert.equal(fresh.storage.getItem(key), key === 'pitch' ? null : `value-${key}`, key)
+}
+
+const sent = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T
+
+/**
+ * Everything this version of the app writes goes to a published one, which changes something else and sends it back: all of it must be there
+ * after (docs/FORWARD_COMPATIBILITY.md). It fails for a field that is put where a version still in use loses it. Gives back where that
+ * version would lose a field that nobody writes yet: a new one (`lost`), and those of a song that this version only keeps (`notYet`).
+ */
+async function replayEverything(dir: string): Promise<{ lost: string[]; notYet: string[] }> {
+  const load = (name: string) => import(pathToFileURL(`${dir}/src/js/${name}.ts`).href)
+  const records: typeof import('../src/js/space-data-records.ts') = await load('space-data-records')
+  const store: typeof import('../src/js/space-data-store.ts') = await load('space-data-store')
+  const setlistAfter = (from: SpaceSetlist) => {
+    assert.ok(
+      // (a version from before this was exported has nothing to ask)
+      store.validRecord?.('setlist', from) ?? true,
+      'the setlist is refused, and with it all the others'
+    )
+    const here = records.localRecord('setlist', sent(from)) as Setlist
+    return sent(records.sharedRecord('setlist', { ...here, name: 'Evening' }))
+  }
+  assert.deepEqual(setlistAfter(SETLIST), { ...SETLIST, name: 'Evening' })
+
+  const overlaysAfter = async (from: typeof OVERLAYS) => {
+    const server = new FakeOverlays()
+    server.reachableSetlists.add(SETLIST.setlistId)
+    server.reachableSongs.add('uuid-a')
+    const connection = { origin: 'https://example.test', fetch: server.fetch }
+    const path = '/api/account/overlays'
+    await server.handle('PUT', path, null, { baseVersion: 0, body: sent(from) })
+    const person = device(connection)
+    let setlist = records.localRecord('setlist', sent(SETLIST)) as Setlist
+    const input = {
+      ...person,
+      db: {
+        spaceId: 'personal',
+        getAllSetlists: async () => [structuredClone(setlist)],
+        getSetlist: async () => structuredClone(setlist),
+        getAllSongs: async () => [{ id: 'a', uuid: 'uuid-a', isDefault: true }],
+        saveSetlist: async (next: Setlist) => {
+          setlist = structuredClone(next)
+          return next
+        },
+      },
+    } as unknown as OverlayInput
+    const { syncOverlays }: typeof import('../src/js/overlay-sync.ts') = await load('overlay-sync')
+    await syncOverlays(input)
+    const state = JSON.parse(person.storage.getItem('state-sunday') ?? 'null')
+    person.storage.setItem('state-sunday', JSON.stringify({ ...state, tuning: 5 }))
+    await syncOverlays(input)
+    return ((await server.handle('GET', path, null)).body as { body: typeof OVERLAYS }).body
+  }
+  const expected = sent(OVERLAYS)
+  expected.setlists.sunday.state.tuning = 5
+  assert.deepEqual(await overlaysAfter(OVERLAYS), expected)
+
+  const songAfter = async (bundle: typeof BUNDLE) => {
+    const { syncLibrarySongs }: typeof import('../src/js/library-song-sync.ts') =
+      await load('library-song-sync')
+    const { NO_CHANGE }: typeof import('../src/js/db.ts') = await load('db')
+    const { db, connection, library, chart, local } = harness(null, {}, NO_CHANGE)
+    library.bundle = bundle as unknown as Record<string, unknown>
+    library.song = { ...DETAILS, contentHash: await sha256Hex(JSON.stringify(bundle)) }
+    await syncLibrarySongs('team-1', db, connection)
+    chart().content = '{title: Song}\n[D]Holy'
+    Object.assign(local() ?? {}, { title: 'Another' })
+    await syncLibrarySongs('team-1', db, connection)
+    const { contentHash: _hash, version: _version, modifiedAt: _at, ...details } = library.song
+    return { bundle: library.bundle, details }
+  }
+  const { contentHash: _hash, version: _version, modifiedAt: _at, ...details } = DETAILS
+  const chordpro = '{title: Song}\n[D]Holy'
+  const after = await songAfter(BUNDLE)
+  const back = after.bundle as Record<string, unknown>
+  const notYet = NOT_WRITTEN_YET.filter(field => back[field] !== BUNDLE[field])
+  const without = (bundle: object) =>
+    Object.fromEntries(Object.entries(bundle).filter(([field]) => !notYet.some(f => f === field)))
+  assert.deepEqual(
+    { bundle: without(back), details: after.details },
+    { bundle: without({ ...BUNDLE, chordpro }), details: { ...details, title: 'Another' } }
+  )
+
+  // What nobody writes yet must not stop it, whatever becomes of that
+  const newer = <T>(value: T, except?: string[]) => withNewFields(value, () => 1, except)
+  const [setlist, overlays, bundle] = [
+    newer(SETLIST),
+    newer(OVERLAYS, ['setlists', 'songs']),
+    newer(BUNDLE),
+  ]
+  const lost = [
+    ...lostFrom(setlist, setlistAfter(setlist), 'setlist'),
+    ...lostFrom(overlays, await overlaysAfter(overlays), 'overlays'),
+    ...lostFrom(bundle, (await songAfter(bundle)).bundle, 'song'),
+  ]
+  // (the places of a list are one place, and the marker's own name says nothing)
+  const places = lost.map(path => path.replace(/\.\d+/g, '.*').replace(/\.?newerApp$/, ''))
+  return { lost: [...new Set(places)], notYet }
 }
 
 async function exercise(dir: string) {
@@ -266,6 +370,7 @@ async function exercise(dir: string) {
   }
 }
 
+const waiting = new Set<string>()
 for (const { version } of protectedReleases(process.argv.slice(2))) {
   console.log(`Testing settings and setlist sync from client ${version}`)
   // Keep relative imports in the released tree. Bare package imports resolve to the checkout's dependencies.
@@ -278,7 +383,18 @@ for (const { version } of protectedReleases(process.argv.slice(2))) {
     )
     execFileSync('tar', ['-xf', '-', '-C', dir], { input: source })
     await exercise(dir)
+    const { lost, notYet } = await replayEverything(dir)
+    console.log(
+      lost.length
+        ? `  It would lose a new field put in: ${lost.join(', ')}`
+        : '  It keeps a new field wherever it is put'
+    )
+    if (notYet.length) console.log(`  It loses what is not written yet: ${notYet.join(', ')}`)
+    for (const field of notYet) waiting.add(field)
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
 }
+const ready = NOT_WRITTEN_YET.filter(field => !waiting.has(field))
+if (ready.length)
+  console.log(`Every client tested keeps ${ready.join(', ')}: it may be written now`)

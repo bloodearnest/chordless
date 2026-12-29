@@ -13,7 +13,8 @@ export const setlistBatch = batchOf(z.unknown())
 
 const object = z.record(z.string(), z.unknown())
 const nullableText = z.string().nullable()
-const song = z.strictObject({
+// (loose, as a newer app's fields are kept as they came: docs/FORWARD_COMPATIBILITY.md)
+const song = z.looseObject({
   songUuid: z.string(),
   songId: z.string(),
   title: z.string(),
@@ -77,24 +78,22 @@ export const personalResults = z.strictObject({
   ),
 })
 
-const settings = z.partialRecord(z.enum(PERSONAL_PREFERENCE_KEYS), nullableText)
-const overlays = z.strictObject({
-  settings,
+const settingsOf = (names: readonly string[]) =>
+  z.object(Object.fromEntries(names.map(name => [name, nullableText.optional()])))
+const overlays = z.looseObject({
+  settings: settingsOf(PERSONAL_PREFERENCE_KEYS).loose(),
   setlists: z.record(z.string().regex(SETLIST_ID), object),
   songs: z.record(z.string().min(1).max(200), object),
 })
 export const overlayDocument = z
   .strictObject({ version: z.int().nonnegative(), body: overlays })
   .meta({ id: 'PersonalOverlays' })
-// Older devices may send retired settings. The Worker drops them before saving.
+// Older devices may send retired settings. The Worker drops them before saving. It keeps those of a newer app, which it does not know.
 export const overlayWrite = z.object({
   baseVersion: z.int().nonnegative(),
   body: overlays
     .extend({
-      settings: z.partialRecord(
-        z.enum([...PERSONAL_PREFERENCE_KEYS, ...RETIRED_PREFERENCE_KEYS]),
-        nullableText
-      ),
+      settings: settingsOf([...PERSONAL_PREFERENCE_KEYS, ...RETIRED_PREFERENCE_KEYS]),
     })
     .partial()
     .describe(

@@ -66,6 +66,38 @@ export interface SpaceSetlist {
   modifiedAt: string
 }
 
+/**
+ * The fields of a setlist and of a song in it, for whoever makes one again to know which it does not know, and keep them
+ * (`unknown-fields.ts`). A new one goes in the setlist's `body` or the song's `extra`, which every version of the app and the Worker has
+ * always kept, unless the Worker has to read it (docs/FORWARD_COMPATIBILITY.md, "Where a new field goes")
+ */
+export const SETLIST_FIELDS = {
+  setlistId: true,
+  date: true,
+  time: true,
+  type: true,
+  name: true,
+  leaderId: true,
+  leaderName: true,
+  createdBy: true,
+  createdAt: true,
+  body: true,
+  songs: true,
+  version: true,
+  modifiedAt: true,
+} as const satisfies Record<keyof SpaceSetlist, true>
+export const ENTRY_FIELDS = {
+  songUuid: true,
+  songId: true,
+  title: true,
+  ccli: true,
+  key: true,
+  tempo: true,
+  notes: true,
+  annotations: true,
+  extra: true,
+} as const satisfies Record<keyof SpaceSetlistSong, true>
+
 export interface SpacePerson {
   personId: string
   name: string

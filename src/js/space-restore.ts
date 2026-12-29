@@ -9,7 +9,8 @@
  *   its uuid (so the capo and sections kept on this device for the song stay with it) and its link
  *   to its song in the library, which makes the change an ordinary local edit: the next sync sends it as
  *   an update of the same song. What the file does not say (an older one says nothing of the order a song
- *   is sung in) is left as it is here.
+ *   is sung in, and none says what a newer app put in a setlist, or which songs a person added to it for
+ *   themselves) is left as it is here.
  * - **Only in the file:** added, with the uuid it has there, so the setlists that name it find it.
  * - **Only here:** kept, and counted. A deletion of a song in the file is a decision this does not
  *   take; the plan says how many there are.
@@ -26,7 +27,7 @@ import { CONTENT_FIELDS } from './song-fields.ts'
 import type { FormDocument } from './song-form-document.ts'
 import type { SpaceExport } from './space-export.ts'
 import { editOf } from './space-transfer.ts'
-import { setlistContent, setlistContentHash } from './sync/setlist-hash.ts'
+import { setlistContent, setlistContentHash, withLocalSongs } from './sync/setlist-hash.ts'
 import { ulid } from './ulid.ts'
 
 /** A song or setlist a reset would touch */
@@ -102,6 +103,24 @@ function songDiffers(
 /** A setlist as an export holds it: no sync state */
 function exportedForm(setlist: Setlist): Setlist {
   return setlistContent(setlist) as Setlist
+}
+
+/** The file's setlist in place of the one here, with what this one has that a file does not say: `exportedForm` leaves it out */
+function putBack(there: Setlist, here: Setlist): Partial<Setlist> {
+  const { version, spaceDataBody, unknown } = here
+  const wasHere = new Map(here.songs.map(entry => [entry.songId, entry]))
+  const songs = structuredClone(there.songs).map(entry => ({
+    ...entry,
+    spaceDataExtra: wasHere.get(entry.songId)?.spaceDataExtra,
+    unknown: wasHere.get(entry.songId)?.unknown,
+  }))
+  return {
+    ...structuredClone(there),
+    version,
+    spaceDataBody,
+    unknown,
+    songs: withLocalSongs(songs, here.songs),
+  }
 }
 
 const setlistLabel = (setlist: Setlist) =>
@@ -226,8 +245,9 @@ export async function resetToExport(exported: SpaceExport, db: ChordlessDB): Pro
     if (replacingSetlists.has(there.id)) {
       await db.updateSetlist(there.id, draft => {
         const record = draft as unknown as Record<string, unknown>
+        const back = putBack(there, structuredClone(draft))
         for (const key of Object.keys(record)) delete record[key]
-        Object.assign(record, structuredClone(there), { modifiedDate: now })
+        Object.assign(record, back, { modifiedDate: now })
       })
     } else if (addingSetlists.has(there.id)) {
       await db.saveSetlist({ ...structuredClone(there), modifiedDate: now })

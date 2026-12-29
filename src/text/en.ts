@@ -2975,6 +2975,16 @@ song-clash-list-item = Choose a version of "{ $title }"
 library-clash-changed = This song was changed again in the library while you were choosing. Look at it again, and then choose.
 
 space-data-refused = This change is saved on this device, but could not be synced.
+# Details of a sync that left songs out; { $count } is how many. Why follows, in brackets
+library-songs-not-synced = { $count ->
+    [one] A song could not be synced. The others were. A newer version of Chordless may be able to.
+   *[other] { $count } songs could not be synced. The others were. A newer version of Chordless may be able to.
+}
+# Details of a sync that left out setlists that a newer version of the app wrote; { $count } is how many
+space-data-not-read = { $count ->
+    [one] A setlist was changed in a newer version of Chordless. Update the app to see it.
+   *[other] { $count } setlists were changed in a newer version of Chordless. Update the app to see them.
+}
 library-song-sync-conflict = A song changed on another device. This device's copy is safe; resolve the difference before syncing again.
 space-data-get-song = Get this song
 space-data-missing-song = The chart is not on this device yet.

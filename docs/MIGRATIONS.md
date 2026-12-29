@@ -9,6 +9,8 @@ The rules for what a table looks like (`STRICT`, foreign keys, ids, `WITHOUT ROW
 
 ## Changing a stored format and its API
 
+Which places a new field may go in, and what older versions do with it: [FORWARD_COMPATIBILITY.md](FORWARD_COMPATIBILITY.md).
+
 1. **Expand.** Make the Cloudflare D1 database additions compatible with the running
    Worker and rollback targets. Production deploys the Worker before applying migrations.
    Ship the migration before any code that requires it, or keep that code disabled until

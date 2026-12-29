@@ -434,6 +434,27 @@ describe('the sync of a space', function () {
       expect(asked).to.include('GET /api/account/setlists')
     })
 
+    it('says once that there is a setlist it cannot read, and syncs the others and what the person keeps', async () => {
+      const id = await personal()
+      const newer = { ...initialSetlist('newer'), songs: { of: 'a newer kind' } }
+      setlists.setlists.set('newer', newer as never)
+      const record = initialSetlist('readable')
+      setlists.write([{ kind: 'setlist', op: 'put', id: 'readable', baseVersion: null, record }])
+      start()
+      await waitUntil(() => shownToast(), 'it to be told of')
+      expect(must(shownToast()).details).to.contain('newer version of Chordless')
+      expect((await setlistsOf(id)).map(setlist => setlist.id)).to.deep.equal(['readable'])
+      expect(asked).to.include('GET /api/account/overlays')
+      expect(lastSyncOf(id)).to.not.equal(null)
+      clearToasts()
+
+      asked = []
+      window.dispatchEvent(new Event('online'))
+      await waitUntil(() => asked.includes('GET /api/account/overlays'), 'the next sync')
+      await backgroundSyncsDone()
+      expect(shownToast()?.message).to.equal(undefined)
+    })
+
     it('says nothing of a sync that failed as the app became too old for the server, which is told apart', async () => {
       await personal()
       instead = request => {

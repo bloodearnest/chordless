@@ -324,7 +324,9 @@ export function healedAnchor(
   } else if (resolved.place === 'bar') rebuilt = barAnchor(sections, resolved.section, resolved.bar)
   else if (resolved.place === 'section') rebuilt = sectionAnchor(sections, resolved.section)
   else return undefined
-  return sameAnchor(rebuilt, anchor) ? undefined : rebuilt
+  // (over the one it had, for what a newer app keeps in it. An anchor made here has every field that is known)
+  const kept = { ...anchor, ...rebuilt } as AnnotationAnchor
+  return sameAnchor(kept, anchor) ? undefined : kept
 }
 
 export function placeAnnotations(

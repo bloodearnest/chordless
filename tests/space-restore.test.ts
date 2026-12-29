@@ -140,6 +140,27 @@ describe('Reset from import (resetToExport)', () => {
     expect(after.name).to.equal('Sunday (fixed)')
   })
 
+  it('keeps what a file does not say of a setlist it replaces: what a newer app put in it, and the songs added for oneself', async () => {
+    const { phone, setlist } = await library()
+    const file = await fileOf(phone)
+    file.setlists[0].name = 'Sunday (fixed)'
+    await phone.db.updateSetlist(setlist.id, draft => {
+      Object.assign(draft, { unknown: { later: 1 }, spaceDataBody: { later: 2 } })
+      Object.assign(draft.songs[0], { unknown: { later: 3 }, spaceDataExtra: { later: 4 } })
+      draft.songs.push(makeEntry({ songId: 'title-mine', songUuid: 'mine', local: true }))
+    })
+    await resetToExport(file, phone.db)
+    const after = must(await phone.db.getSetlist(setlist.id))
+    expect(after.name).to.equal('Sunday (fixed)')
+    expect(after).to.deep.include({ unknown: { later: 1 }, spaceDataBody: { later: 2 } })
+    expect(after.songs[0]).to.deep.include({ unknown: { later: 3 }, spaceDataExtra: { later: 4 } })
+    expect(after.songs.map(song => song.songId)).to.deep.equal([
+      'title-alpha',
+      'title-beta',
+      'title-mine',
+    ])
+  })
+
   it('brings back a setlist deleted here that the file has', async () => {
     const { phone, setlist } = await library()
     const file = await fileOf(phone)

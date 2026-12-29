@@ -48,6 +48,7 @@ Settled when setlists first moved to the Cloudflare D1 database (2026-11-20), an
 - **Two copies of one chart become one.** If a device sends a song whose chart the library has under another id, the device
   points its setlists at that song and drops its own. A chart that differs by a word is another version, and merging those is
   for a person to do.
+- **What a newer app wrote is kept and sent back**, and one record that cannot be read does not stop the others (FORWARD_COMPATIBILITY.md).
 
 ## When the answer to a write is lost
 

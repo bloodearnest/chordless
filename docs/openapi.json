@@ -118,7 +118,7 @@
                 "annotations",
                 "extra"
               ],
-              "additionalProperties": false
+              "additionalProperties": {}
             }
           },
           "version": {
@@ -204,7 +204,8 @@
                   "lead-sheet-real-book": {
                     "type": ["string", "null"]
                   }
-                }
+                },
+                "additionalProperties": {}
               },
               "setlists": {
                 "type": "object",
@@ -222,7 +223,7 @@
               }
             },
             "required": ["settings", "setlists", "songs"],
-            "additionalProperties": false
+            "additionalProperties": {}
           }
         },
         "required": ["version", "body"],
@@ -2308,7 +2309,7 @@
                         }
                       }
                     },
-                    "additionalProperties": false,
+                    "additionalProperties": {},
                     "description": "Up to 1 MiB (1,048,576 bytes) of UTF-8 JSON before filtering. Missing sections default to empty objects."
                   }
                 },

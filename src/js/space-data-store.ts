@@ -11,6 +11,7 @@ import { baseAfterAttempts, mergeSpaceRecord } from './space-data-merge.ts'
 import {
   localRecord,
   recordId,
+  SETLISTS_READ_AS,
   SPACE_STORES,
   type SpaceRecord,
   sameContent,
@@ -24,6 +25,7 @@ import type {
   SpaceSetlist,
   SpaceSong,
 } from './space-data-types.ts'
+import { t } from './text.ts'
 import { ulid } from './ulid.ts'
 import { requestResult, transactionDone } from './utils/idb.ts'
 
@@ -46,6 +48,8 @@ export interface SpaceDataState {
   probing?: boolean
   checked?: boolean
   etag: string | null
+  /** What the version of the app that last read it all read of a setlist (`SETLISTS_READ_AS`) */
+  readAs?: string
   importsChecked?: boolean
   complete: boolean
   writableKinds?: SpaceRecordKind[]
@@ -124,11 +128,13 @@ export async function queueSpaceChange(
   )
 }
 
+/** Whether a record says which one it is */
+const isIdentified = (kind: SpaceRecordKind, record: SpaceRecord): boolean =>
+  Boolean(record) && typeof recordId(kind, record) === 'string' && recordId(kind, record) !== ''
+
 export function validRecord(kind: SpaceRecordKind, record: SpaceRecord): boolean {
   if (
-    !record ||
-    typeof recordId(kind, record) !== 'string' ||
-    !recordId(kind, record) ||
+    !isIdentified(kind, record) ||
     !Number.isInteger(record.version) ||
     record.version < 1 ||
     typeof record.modifiedAt !== 'string'
@@ -248,6 +254,8 @@ export class SpaceDataStore {
       )) ?? emptyState(this.#team)
     // Older devices may have an ETag from before imports went through a team's outbox.
     if (this.#team && !state.importsChecked) return { ...state, complete: false, etag: null }
+    // The app was updated since, and reads more of a setlist: unchanged on the server is not read here yet.
+    if (state.readAs !== SETLISTS_READ_AS) return { ...state, etag: null }
     return state
   }
 
@@ -330,8 +338,14 @@ export class SpaceDataStore {
     })
   }
 
-  async apply(data: SpaceData, etag: string | null): Promise<void> {
+  /**
+   * Take what the server has. A record that this version of the app cannot read (a newer one's) is left as it is here, and is not taken for
+   * deleted; the others are taken all the same. Those it left are given back.
+   */
+  async apply(data: SpaceData, etag: string | null): Promise<{ unread: string[] }> {
     // Validate before the transaction: a malformed response must not commit a partial replacement.
+    // (a record that does not say which it is could be any, so nothing is known of those that are not in the answer)
+    const unread = new Set<string>()
     for (const [kind, records] of [
       ['song', data.songs],
       ['setlist', data.setlists],
@@ -341,10 +355,12 @@ export class SpaceDataStore {
       if (!this.#readKinds.includes(kind)) continue
       if (
         !Array.isArray(records) ||
-        records.some(record => !validRecord(kind, record)) ||
+        records.some(record => !isIdentified(kind, record)) ||
         new Set(records.map(record => recordId(kind, record))).size !== records.length
       )
         throw new Error('Invalid space data response')
+      for (const record of records)
+        if (!validRecord(kind, record)) unread.add(recordId(kind, record))
     }
     if (data.from !== null && !/^\d{4}-\d{2}-\d{2}$/.test(data.from))
       throw new Error('Invalid space data window')
@@ -413,6 +429,7 @@ export class SpaceDataStore {
       }
       for (const record of records) {
         const id = recordId(kind, record)
+        if (unread.has(id)) continue
         if (protectedIds.has(id)) {
           const held = pending.find(entry => entry.change.kind === kind && entry.change.id === id)
           if (held?.refusal && held.change.op === 'put') {
@@ -440,12 +457,15 @@ export class SpaceDataStore {
       enabled: true,
       checked: true,
       probing: false,
-      etag,
+      // (asked for whole again while there is one that cannot be read: an app that can may be here next)
+      etag: unread.size ? null : etag,
+      readAs: SETLISTS_READ_AS,
       complete: state.complete || data.from === null,
       writableKinds: this.#writeKinds,
     })
     await transactionDone(tx)
     for (const kind of this.#readKinds) this.#changed(kind)
+    return { unread: [...unread] }
   }
 
   async #put(tx: IDBTransaction, kind: SpaceRecordKind, record: SpaceRecord): Promise<void> {
@@ -516,7 +536,10 @@ export class SpaceDataStore {
     const { kind, id } = sent.change
     let conflict = false
     let refusal: string | undefined
-    const fresh = result.status === 'conflict' ? (result.current as SpaceRecord | null) : null
+    const there = result.status === 'conflict' ? (result.current as SpaceRecord | null) : null
+    // (one that this version of the app cannot read cannot be merged into: the edit is kept, as a refused one is)
+    const isUnread = there !== null && !validRecord(kind, there)
+    const fresh = isUnread ? null : there
     const accepted =
       result.status === 'ok' || (result.status === 'missing' && sent.change.op === 'delete')
     if (accepted) {
@@ -591,8 +614,11 @@ export class SpaceDataStore {
       })
       conflict = true
     } else if (current.id === sent.id) {
-      refusal =
-        result.status === 'invalid' || result.status === 'forbidden' ? result.error : result.status
+      refusal = isUnread
+        ? t('space-data-not-read', { count: 1 })
+        : result.status === 'invalid' || result.status === 'forbidden'
+          ? result.error
+          : result.status
       // Keep the local edit, including a reader's local-only edit, and stop retrying a permanent refusal.
       outbox.put({ ...current, refusal: { status: result.status, reason: refusal } })
     }

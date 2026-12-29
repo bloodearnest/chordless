@@ -2,7 +2,7 @@
  * The in-memory overlays server the device's overlay sync model runs against (`overlay-server-fake.ts`) is checked here
  * against the Worker's own handler (`worker/src/overlays.ts`), over the real migrations on SQLite. The same random reads and
  * writes (from a version that is none, current, stale or ahead; with setlists and songs the account can reach, and some it
- * cannot; settings, and a retired one) go to both, and every answer, ETags included, must be the same.
+ * cannot; settings, a retired one, and what a newer app has) go to both, and every answer, ETags included, must be the same.
  *
  * Seeded; `CHORDLESS_FUZZ_RUNS` and `CHORDLESS_FUZZ_SEED` look further.
  */
@@ -109,6 +109,7 @@ test('the submitted overlay body may contain exactly 1 MiB of UTF-8 JSON', async
 
 const word = fc.constantFrom('x', 'y', 'z')
 const settings = [
+  'a-newer-setting',
   'use-nashville',
   ...PERSONAL_PREFERENCE_KEYS.slice(0, 3),
   ...RETIRED_PREFERENCE_KEYS.slice(0, 1),
@@ -121,7 +122,8 @@ const documentArb = fc.record({
     { maxKeys: 3 }
   ),
   songs: fc.dictionary(fc.constantFrom(...SONGS), fc.oneof(fc.record({ k: word }), fc.constant({})), { maxKeys: 3 }),
-}) // biome-ignore format: one line
+  aNewerPart: fc.record({ k: word }),
+}, { requiredKeys: ['settings', 'setlists', 'songs'] }) // biome-ignore format: one line
 const baseArb = fc.constantFrom('zero', 'current', 'stale', 'ahead')
 const opArb = fc.oneof(
   fc.record({ do: fc.constant('put' as const), base: baseArb, doc: documentArb }),
