@@ -129,7 +129,8 @@ class Device {
 
   /** A sync as the app runs it: a failure is for the next one to put right */
   async trySync() {
-    await this.sync.sync({ retryRefused: true }).catch(() => undefined)
+    const retryRefused = (await this.store.pending()).map(entry => entry.id)
+    await this.sync.sync({ retryRefused }).catch(() => undefined)
   }
 
   async close() {

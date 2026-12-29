@@ -271,7 +271,8 @@ export async function syncSpaceDataFor(
   spaceId: string,
   options: {
     all?: boolean
-    retryRefused?: boolean
+    /** Refused edits to send again, by their ids in the outbox */
+    retryRefused?: readonly string[]
     /** What started it, for the sync's span (default `other`) */
     trigger?: SyncTrigger
     /** Told how many songs have been sent, as a move sends them */
@@ -307,6 +308,8 @@ export async function syncSpaceDataFor(
    * meanwhile. Thrown at the end, to be told
    */
   let left: PartlySynced | undefined
+  /** What this sync was refused: what its toast is about, and so all that its Try again sends again */
+  const refused: string[] = []
   try {
     const store = new SpaceDataStore(db, syncs.kinds)
     const sync = new SpaceDataSync({
@@ -330,15 +333,17 @@ export async function syncSpaceDataFor(
         ? undefined
         : written => window.dispatchEvent(new SyncPushedEvent(teamId, written)),
       conflict: () => toast(t('space-data-conflict')),
-      refused: reason =>
+      refused: (reason, id) => {
+        refused.push(id)
         toast(t('space-data-refused'), {
           kind: 'error',
           details: reason,
           action: {
             label: t('action-try-again'),
-            run: () => syncSpaceDataFor(spaceId, { retryRefused: true }),
+            run: () => syncSpaceDataFor(spaceId, { trigger: 'manual', retryRefused: refused }),
           },
-        }),
+        })
+      },
     })
     await inSyncSpan(
       {
@@ -523,7 +528,8 @@ function send(spaceId: string | undefined, trigger: SyncTrigger): void {
       details: reason,
       action: {
         label: t('action-try-again'),
-        run: () => syncSpaceDataFor(spaceId, { retryRefused: true }),
+        // (the sync failed, and nothing was refused by it: what was refused before is not sent again)
+        run: () => syncSpaceDataFor(spaceId, { trigger: 'manual' }),
       },
     })
   })

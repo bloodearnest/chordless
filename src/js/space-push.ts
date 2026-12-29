@@ -10,7 +10,8 @@ export interface Written {
 export interface PushNotifications {
   pushed?: (written: Written) => void
   conflict?: () => void
-  refused?: (reason: string) => void
+  /** An edit was refused for good: why, and its id in the outbox */
+  refused?: (reason: string, id: string) => void
 }
 
 interface Outbox {
@@ -49,7 +50,7 @@ export async function pushSpaceBatch(
     const result = results[index]
     const settled = await store.settle(entry, result)
     if (settled.conflict) notify.conflict?.()
-    if (settled.refusal) notify.refused?.(settled.refusal)
+    if (settled.refusal) notify.refused?.(settled.refusal, entry.id)
     if (result.status === 'ok') {
       const { kind, id, op } = entry.change
       if (kind === 'setlist' && op === 'put')

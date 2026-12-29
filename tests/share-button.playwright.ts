@@ -83,13 +83,16 @@ test.describe('The share button', () => {
     await page.setViewportSize({ width: 320, height: 568 })
     await page.goto(await seedSetlist(page))
     await expect(page.locator('#share-button')).toBeVisible()
+    // (the page, which may still be starting, says of this setlist that it is synced and has no live icon: what is set here stays as it is)
     await page.locator('#setlist-sync').evaluate((mark: SetlistSyncMark) => {
-      mark.sync = { state: 'refused', reason: 'x' }
+      const sync = { state: 'refused', reason: 'x' }
+      Object.defineProperty(mark, 'sync', { get: () => sync, set: () => {} })
+      mark.requestUpdate()
     })
-    // (as on a team's setlist: see above)
     const live = page.locator('#live-status')
     await live.evaluate((icon: HTMLElement) => {
       icon.hidden = false
+      Object.defineProperty(icon, 'hidden', { get: () => false, set: () => {} })
     })
     const header = page.locator('#app-header')
     await header.evaluate((el: AppHeader) => {

@@ -244,6 +244,83 @@ describe('the sync of a space', function () {
     expect(said).to.equal('A leader needs a name')
   })
 
+  describe('with a setlist that was refused before', () => {
+    /** The ids of the setlists in each batch sent */
+    let sent: string[][]
+    /** A space whose setlist `old` was refused by an earlier sync, whose toast is gone, and where the server still refuses it */
+    async function refusedBefore(): Promise<{
+      id: string
+      add: (setlist: string) => Promise<void>
+    }> {
+      const id = await personal()
+      const addSetlist = (setlist: string) =>
+        inSpace(id, async db => void (await db.addSetlist(makeSetlist({ id: setlist, songs: [] }))))
+      const write = setlists.write.bind(setlists)
+      setlists.write = ops => {
+        sent.push(ops.map(op => op.id))
+        return ops.map(op =>
+          refuses.has(op.id) ? { status: 'invalid', error: `No ${op.id}` } : must(write([op])[0])
+        )
+      }
+      await addSetlist('old')
+      await syncSpaceDataFor(id)
+      clearToasts()
+      sent = []
+      return { id, add: addSetlist }
+    }
+    let refuses: Set<string>
+    beforeEach(() => {
+      sent = []
+      refuses = new Set(['old', 'new', 'newer'])
+    })
+    // (what is still refused would be known as unsent in the next test)
+    afterEach(async () => {
+      stop?.()
+      await backgroundSyncsDone()
+      instead = () => null
+      refuses = new Set()
+      for (const id of spaces) {
+        const unsent = await inSpace(id, db => db.getUnsentSetlists())
+        await syncSpaceDataFor(id, { retryRefused: [...unsent.values()].map(entry => entry.id) })
+      }
+      expect(hasUnsentChanges()).to.equal(false)
+    })
+
+    it('sends again only what the message is about', async () => {
+      const { id, add } = await refusedBefore()
+      await add('new')
+      await add('newer')
+      await syncSpaceDataFor(id)
+      expect(sent).to.deep.equal([['new', 'newer']])
+      refuses = new Set()
+      must(shownToast()?.action).run()
+      await waitUntil(() => setlists.setlists.has('newer'), 'the setlists to be sent again')
+      expect(sent).to.deep.equal([
+        ['new', 'newer'],
+        ['new', 'newer'],
+      ])
+      const unsent = await inSpace(id, db => db.getUnsentSetlists())
+      expect([...unsent.keys()]).to.deep.equal(['old'])
+    })
+
+    it('does not send it again when a sync that failed is tried again', async () => {
+      const { id, add } = await refusedBefore()
+      instead = request =>
+        request === 'POST /api/account/setlists/batch' ? json(500, { error: 'broken' }) : null
+      refuses = new Set()
+      start()
+      await add('new')
+      await waitUntil(() => shownToast()?.action, 'the failure to be told of')
+      expect(sent).to.deep.equal([])
+      instead = () => null
+      must(shownToast()?.action).run()
+      await waitUntil(() => setlists.setlists.has('new'), 'the setlist to be sent')
+      expect(sent.flat()).not.to.include('old')
+      const unsent = await inSpace(id, db => db.getUnsentSetlists())
+      expect([...unsent.keys()]).to.deep.equal(['old'])
+    })
+  })
+
   it('asks nothing of the server for a space that is on this device alone, signed out, or offline', async () => {
     const alone = await space({})
     localStorage.setItem('stay-local', '1')
