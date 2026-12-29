@@ -1,6 +1,7 @@
 // The share button in a setlist's header: on the overview only, and it opens the share dialog. (That it has a dot while the
 // setlist is shared is in setlist-page-header.test.ts: it needs the Worker's answer.)
 import type { AppHeader } from '../src/components/app-header.ts'
+import type { SetlistSyncMark } from '../src/components/setlist-sync-mark.ts'
 import { expect, openPrintDialog, seedSetlist, test } from './fixtures.ts'
 
 test.describe('The share button', () => {
@@ -74,5 +75,39 @@ test.describe('The share button', () => {
       })
       expect(cut, `${date} is cut off by this much`).toBeLessThanOrEqual(0)
     }
+  })
+
+  test('leaves room for the date on the narrowest phone where the setlist is not synced, which is said in place of the live icon', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 568 })
+    await page.goto(await seedSetlist(page))
+    await expect(page.locator('#share-button')).toBeVisible()
+    await page.locator('#setlist-sync').evaluate((mark: SetlistSyncMark) => {
+      mark.sync = { state: 'refused', reason: 'x' }
+    })
+    // (as on a team's setlist: see above)
+    const live = page.locator('#live-status')
+    await live.evaluate((icon: HTMLElement) => {
+      icon.hidden = false
+    })
+    const header = page.locator('#app-header')
+    await header.evaluate((el: AppHeader) => {
+      el.phoneHeading = '30 Nov'
+      el.setTitleInstant('30 Nov')
+    })
+    await expect(page.locator('#setlist-sync')).toBeVisible()
+    await expect(live).toBeHidden()
+    const title = header.locator('.title .narrow')
+    await expect(title).toHaveText('30 Nov')
+    const cut = await title.evaluate(el => {
+      const box = (el.parentElement as HTMLElement).getBoundingClientRect()
+      return el.getBoundingClientRect().right - box.right
+    })
+    expect(cut, 'the date is cut off by this much').toBeLessThanOrEqual(0)
+
+    // With room for both, both are there
+    await page.setViewportSize({ width: 390, height: 844 })
+    await expect(live).toBeVisible()
   })
 })

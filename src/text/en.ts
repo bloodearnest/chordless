@@ -858,6 +858,16 @@ wake-power-battery = On battery: the time limit applies.
 wake-power-unknown = This device can't say if it is plugged in, so the limit always applies.
 wake-ask-again = Ask again
 
+## Whether a setlist's changes have got to everyone: a mark on it in the list, and in its header, which says this when it is pressed
+
+setlist-sync-waiting = Not synced yet
+setlist-sync-waiting-detail = Your changes are saved on this device. They go to your other devices and your team when there is a connection.
+setlist-sync-refused = Not synced
+# The reason the server gave is behind Details
+setlist-sync-refused-detail = Your changes to this setlist are saved on this device, but Chordless could not accept them. Nobody else can see them.
+setlist-sync-mine = Only on this device
+setlist-sync-mine-detail = Your changes to this setlist are for you alone. Its leader, or an admin, can change it for everyone.
+
 ## This device (the version, updates, sync, offline use, install and storage)
 
 # The Sync row: its status is "Synced { $when }" (space-synced), or one of these.
@@ -871,6 +881,13 @@ device-sync-waiting =
         [one] { $count } setlist change to send
        *[other] { $count } setlist changes to send
     }
+# { $count } is the number of setlists that were changed here and that the server did not accept.
+device-sync-refused =
+    { $count ->
+        [one] { $count } setlist not synced
+       *[other] { $count } setlists not synced
+    }
+device-sync-refused-detail = Chordless could not accept the changes made on this device. The setlists are marked in your list: open one to see why.
 device-sync-waiting-detail = Keep Chordless open with a connection until they have gone.
 device-sync-signed-out = Not signed in
 device-sync-signed-out-detail = This device is not syncing. Sign in to get your latest setlists here, and to send your changes.

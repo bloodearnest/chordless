@@ -45,6 +45,10 @@ Settled when setlists first moved to the Cloudflare D1 database (2026-11-20), an
   Lock for each space stops two tabs sending together.
 - **An edit that is refused for good is kept here** and not sent again by itself. The toast gives the reason and offers to
   try again. What the server says next is still merged in, so one refused edit does not freeze a setlist.
+- **A setlist says whether its changes have gone** (`src/js/setlist-sync.ts`, `<setlist-sync-mark>`): in the list, in its header (also while it is played),
+  and counted on This device. *Not synced yet* is one that waits, and is only said after ten seconds; *Not synced* is one that was refused, with why, and
+  a Try again that sends that setlist alone; *Only on this device* is a change that is not the person's to make for everyone, which is no warning. (Until
+  2026-12-29 a refusal was told once, in a toast: seven old setlists were refused for weeks on a phone that said it was up to date.)
 - **Two copies of one chart become one.** If a device sends a song whose chart the library has under another id, the device
   points its setlists at that song and drops its own. A chart that differs by a word is another version, and merging those is
   for a person to do.

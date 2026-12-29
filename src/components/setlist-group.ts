@@ -2,6 +2,8 @@ import { css, html, LitElement } from 'lit'
 import { styleMap } from 'lit/directives/style-map.js'
 import { readableOn } from '../js/colour.ts'
 import { SETLIST_TYPES } from '../js/new-setlist.ts'
+import type { SetlistSync } from '../js/setlist-sync.ts'
+import './setlist-sync-mark.ts'
 
 /** A setlist as the home page lists it */
 export interface SetlistRow {
@@ -21,6 +23,8 @@ export interface SetlistRow {
   url?: string
   songCount?: number
   songs?: unknown[]
+  /** What was changed in it here and is not on the server, if there is any */
+  sync?: SetlistSync | null
 }
 
 /**
@@ -131,6 +135,11 @@ export class SetlistGroup extends LitElement {
       font-weight: 600;
     }
 
+    setlist-sync-mark {
+      margin-left: 0.4rem;
+      vertical-align: middle;
+    }
+
     .setlist-meta {
       display: block;
       font-size: var(--font-ui-small);
@@ -218,6 +227,7 @@ export class SetlistGroup extends LitElement {
       <a class="setlist-button" href=${url}>
         <span class="setlist-text">
           <span class="setlist-name">${name}</span>
+          ${setlist.sync ? html`<setlist-sync-mark .sync=${setlist.sync}></setlist-sync-mark>` : ''}
           ${meta.length ? html`<span class="setlist-meta">${meta}</span>` : ''}
         </span>
         <span class="setlist-end">

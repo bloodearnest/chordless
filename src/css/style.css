@@ -723,6 +723,14 @@ body.edit-mode structure-viewer {
   display: none;
 }
 
+/* The narrowest phones have room for one of the two beside the date: that something is not synced comes before how it would be. (On a song a
+   leader's is a button, and stays: a song's title may be cut short, and a date may not) */
+@media (max-width: 370px) {
+  #setlist-sync:not([hidden]) + .live-status:not([data-lead]) {
+    display: none;
+  }
+}
+
 .live-status[data-role] {
   opacity: 1;
 }

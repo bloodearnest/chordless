@@ -316,6 +316,7 @@ export class SetlistPage {
   _joinRoom(setlist: Setlist) {
     goLive(this.header.liveUrl(), setlistTitle(setlist, 'short'), this._database().spaceId)
     this.header.refreshLive()
+    this.header.watchSync(setlist)
   }
 
   async start() {

@@ -57,6 +57,7 @@ export function setlistTemplate({
         ?show-edit-toggle=${editable}
         show-info-button
       >
+        <setlist-sync-mark slot="live" id="setlist-sync"></setlist-sync-mark>
         <button
           slot="live"
           class="live-status"

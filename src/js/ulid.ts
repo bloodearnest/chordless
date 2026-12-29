@@ -49,6 +49,12 @@ export function ulid(now: number = Date.now()): string {
 /** Whether an id is a ULID (the first digit is at most 7: the time is 48 bits) */
 export const isUlid = (id: string): boolean => /^[0-7][0-9A-HJKMNP-TV-Z]{25}$/.test(id)
 
+/** When a ULID was made (ms), or null for an id that is not one */
+export const ulidTime = (id: string): number | null =>
+  isUlid(id)
+    ? [...id.slice(0, 10)].reduce((time, digit) => time * 32 + ALPHABET.indexOf(digit), 0)
+    : null
+
 /**
  * 32 of the random bits of a ULID, as four bytes: what a short code for it is made of (the time is the same for
  * everything made in a minute, so the random end is what tells two ulids apart). Null for an id that is not one.

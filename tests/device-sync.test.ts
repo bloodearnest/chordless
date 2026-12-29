@@ -25,7 +25,7 @@ const entry = (id: string, kind: string, refusal?: { status: string; reason: str
 
 describe('syncStatus', () => {
   const status = (sync: Partial<DeviceSync>) =>
-    syncStatus({ signedIn: true, synced: ago(5), waiting: 0, ...sync }, NOW)
+    syncStatus({ signedIn: true, synced: ago(5), waiting: 0, refused: 0, ...sync }, NOW)
 
   it('says when it last synced', () => {
     expect(status({})).to.include({ state: 'synced', look: 'good', label: 'Synced 5 minutes ago' })
@@ -49,6 +49,14 @@ describe('syncStatus', () => {
     })
     expect(status({ waiting: 2 }).detail).to.contain('Synced 5 minutes ago.')
     expect(status({ waiting: 2, synced: null }).detail).to.not.contain('Synced')
+  })
+
+  it('says first how many the server did not accept, as they do not go by themselves', () => {
+    expect(status({ waiting: 2, refused: 1 })).to.include({
+      state: 'refused',
+      look: 'warn',
+      label: '1 setlist not synced',
+    })
   })
 
   it('has nothing to warn of for someone who is not signed in', () => {
@@ -98,10 +106,12 @@ describe('what the sync is worked out from', () => {
     const tx = (db.db as IDBDatabase).transaction('space_outbox', 'readwrite')
     tx.objectStore('space_outbox').put(entry('1', 'setlist'))
     tx.objectStore('space_outbox').put(entry('2', 'setlist'))
+    tx.objectStore('space_outbox').put(entry('3', 'setlist', { status: 'invalid', reason: 'x' }))
+    tx.objectStore('space_outbox').put(entry('4', 'setlist', { status: 'forbidden', reason: 'x' }))
     await transactionDone(tx)
     db.db?.close()
-    expect(await waitingChanges(registry)).to.equal(2)
-    expect(await waitingChanges(registry)).to.equal(2)
+    for (const _ of [1, 2])
+      expect(await waitingChanges(registry)).to.deep.equal({ waiting: 2, refused: 1 })
   })
 
   it('reads this device', async () => {

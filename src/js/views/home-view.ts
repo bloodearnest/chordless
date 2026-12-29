@@ -2,6 +2,7 @@ import { Task } from '@lit/task'
 import { html, nothing } from 'lit'
 import { createRef, ref } from 'lit/directives/ref.js'
 import { repeat } from 'lit/directives/repeat.js'
+import { type SetlistSync, setlistSync, settlesIn } from '../setlist-sync.ts'
 import { spaceTitle } from '../space-label.ts'
 import '../../components/app-header.ts'
 import '../../components/song-sync-progress.ts'
@@ -217,16 +218,20 @@ export class HomeView extends PageView {
       const entries: { spaceId?: string; row: SetlistRow }[] = (
         await Promise.all(
           spaces.map(async space => {
-            const { setlists, people } = await withSpace(space.id, async db => ({
+            const { setlists, people, unsent } = await withSpace(space.id, async db => ({
               setlists: await db.getAllSetlists(),
               people: await db.getAllPeople(),
+              unsent: await db.getUnsentSetlists(),
             }))
             return setlists.map(setlist => ({
               spaceId: space.id,
-              row: setlistRow(setlist, people, {
-                name: spaceTitle(space),
-                colour: colours.get(space.id) as string,
-              }),
+              row: {
+                ...setlistRow(setlist, people, {
+                  name: spaceTitle(space),
+                  colour: colours.get(space.id) as string,
+                }),
+                sync: this.#settled(setlistSync(unsent.get(setlist.id))),
+              },
             }))
           })
         )
@@ -241,6 +246,17 @@ export class HomeView extends PageView {
     },
     args: () => [],
   })
+
+  #settling: ReturnType<typeof setTimeout> | undefined
+
+  /** What there is to say of a setlist's changes: none of one that is about to go, which is looked at again when it should have */
+  #settled(sync: SetlistSync | null): SetlistSync | null {
+    const wait = settlesIn(sync)
+    if (wait === 0) return sync
+    clearTimeout(this.#settling)
+    this.#settling = setTimeout(() => void this.#groups.run(), wait)
+    return null
+  }
 
   /** The chip chosen, or restored (a place that is gone from the device is All) */
   #filter(places: string[]): string {
@@ -281,6 +297,7 @@ export class HomeView extends PageView {
 
   override disconnectedCallback(): void {
     this.#more.disconnect()
+    clearTimeout(this.#settling)
     window.removeEventListener(SyncStatusEvent.type, this.#onSyncStatus)
     this.removeEventListener(CreateSetlistEvent.type, this.#onCreateSetlist)
     super.disconnectedCallback()
