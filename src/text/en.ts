@@ -2359,8 +2359,9 @@ versions-fixed-back = Go back to the original
 toast-song-fixed = Fixed { $title }.
 toast-song-original = { $title } is as it first was.
 toast-song-original-failed = Couldn’t go back to the original.
+song-editor-hint = Tap the line you want to change
 # $key: the key the song is shown in
-song-editor-hint = Tap a line to change its words or chords. The chords are in { $key }.
+song-editor-key = The chords are in { $key }.
 song-editor-more = To add or take out words, lines or sections:
 song-editor-as-text = Edit as text
 song-editor-everywhere = The chart, the bars and the sheet music all have your changes.

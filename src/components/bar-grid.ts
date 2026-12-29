@@ -405,12 +405,17 @@ export class BarGrid extends LitElement implements Columned {
     this.cell = layout.cell
   }
 
-  /** The grids of a print's paper are laid out together, on their own, at the width the paper prints at (`<setlist-print>`) */
+  /**
+   * The grids of a print's paper are laid out together, on their own, at the width the paper prints at (`<setlist-print>`); and so are those of a song
+   * that is being changed (`<song-editor>`), which is narrower than the page behind it
+   */
   get group(): string {
     for (let node: Node | null = this; node; ) {
       const root: Node = node.getRootNode()
       node = root instanceof ShadowRoot ? root.host : null
-      if (node instanceof HTMLElement && node.localName === 'setlist-print') return 'paper'
+      if (!(node instanceof HTMLElement)) continue
+      if (node.localName === 'setlist-print') return 'paper'
+      if (node.localName === 'song-editor') return 'editor'
     }
     return ''
   }

@@ -2,6 +2,7 @@
  * The chords and words a person has changed on a song's lead sheet and not saved (docs/CHART_EDITOR.md, "Changing chords"): the song is shown with them
  * in every form, and they are kept until the tab is closed, so that no way of leaving the song loses them.
  */
+import type { ParsedChart } from './data-types.ts'
 import type { ChordlessDB } from './db.ts'
 import {
   type EditableSheet,
@@ -14,6 +15,7 @@ import {
 } from './edited-chart.ts'
 import type { LineChords } from './line-chords.ts'
 import { ChordProParser } from './parser.ts'
+import type { Score } from './score.ts'
 import {
   type ChordAt,
   type ChordChange,
@@ -48,6 +50,9 @@ function draftOf(uuid: string, before: string): Change[] {
 /** A song with the changes in it, in the sheet's own key, as it is given to a person to change */
 export interface EditedSong {
   text: string
+  /** The chart as it is drawn, and its sheet, whose bars it is drawn in */
+  parsed: ParsedChart
+  score: Score
   sections: { label: string; lines: LineChords[] }[]
 }
 
@@ -162,7 +167,8 @@ export class ChordSession {
   }
 
   #show(): EditedSong {
-    const { text, chords, words } = this.#traced.change(this.changes)
+    const { text, chords, words, score } = this.#traced.change(this.changes)
+    const parsed = new ChordProParser().parse(text)
     // (none where the words were not found)
     const { text: withMarks, places } = words ?? { text: '', places: [] }
     const marked = new ChordProParser().parse(withMarks).sections.map(({ label, lines }) => ({
@@ -181,7 +187,7 @@ export class ChordSession {
         .map(({ label }) => label)
     }
     let n = 0
-    const sections = new ChordProParser().parse(text).sections.map(({ label, lines }, section) => ({
+    const sections = parsed.sections.map(({ label, lines }, section) => ({
       label: label as string,
       lines: lines.map(({ segments }, line): LineChords => {
         const units = groupSegmentsIntoUnits(segments)
@@ -198,7 +204,7 @@ export class ChordSession {
         }
       }),
     }))
-    return { text, sections }
+    return { text, parsed, score, sections }
   }
 
   /** The lines that are not as they were, each with what it was, and is: '' for one that has gone */

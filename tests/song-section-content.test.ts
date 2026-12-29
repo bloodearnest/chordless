@@ -1,7 +1,12 @@
 /** What a song section works out from its lines: bar groups, what the content has, cloning */
 import { expect, fixture, html } from '@open-wc/testing'
-import { SectionActionEvent, type SongSection } from '../src/components/song-section.ts'
+import {
+  LineChosenEvent,
+  SectionActionEvent,
+  type SongSection,
+} from '../src/components/song-section.ts'
 import '../src/components/song-section.ts'
+import { must } from './must.ts'
 
 const { describe, it } = window
 
@@ -39,6 +44,56 @@ describe('song-section content', () => {
       el.lines = undefined
       await el.updateComplete
       expect(el.lines).to.equal(undefined)
+    })
+  })
+
+  describe('with its lines to be chosen from', () => {
+    const LINES = [
+      chordsOnly('G', '|', 'C', '|'),
+      chordsOnly('D', '||'),
+      { segments: [] },
+      sung('Em', 'Some words'),
+    ]
+    const choices = (el: SongSection) => [
+      ...must(el.shadowRoot).querySelectorAll<HTMLElement>('.choice'),
+    ]
+
+    it('has each as a button, lines of bars as one, and says which was pressed', async () => {
+      const choosing = { changed: new Set([1]), open: null }
+      const el = await show(LINES, { label: 'Verse', note: 'softly', sectionIndex: 2, choosing })
+      expect(choices(el).map(line => line.classList.contains('changed'))).to.deep.equal([
+        true,
+        false,
+      ])
+      expect(el.shadowRoot?.querySelector('details, .section-controls')).to.equal(null)
+      expect(el.shadowRoot?.querySelector('.section-note')?.textContent).to.equal('softly')
+      const chosen: number[][] = []
+      el.addEventListener(LineChosenEvent.type, event => {
+        const { sectionIndex, from, to } = event as LineChosenEvent
+        chosen.push([sectionIndex, from, to])
+      })
+      for (const line of choices(el)) line.click()
+      expect(chosen).to.deep.equal([
+        [2, 0, 2],
+        [2, 3, 4],
+      ])
+      el.focusLine(3)
+      expect(el.shadowRoot?.activeElement === choices(el)[1]).to.equal(true)
+      el.focusLine(9)
+      await expect(el).to.be.accessible()
+    })
+
+    it('has what changes one in its place, or under bars, which stay', async () => {
+      const el = await show(LINES, { choosing: { changed: new Set(), open: 3 } })
+      const has = (selector: string) => Boolean(el.shadowRoot?.querySelector(selector))
+      expect([choices(el).length, has('slot[name=open]'), has('.chord-line')]).to.deep.equal([
+        1,
+        true,
+        false,
+      ])
+      el.choosing = { changed: new Set(), open: 0 }
+      await el.updateComplete
+      expect([choices(el).length, has('.bar-lines + slot[name=open]')]).to.deep.equal([1, true])
     })
   })
 

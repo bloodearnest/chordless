@@ -111,11 +111,16 @@ editor for a day, and that was not a good idea (the owner). So holding a line in
 
 - **"Edit song"** is in the bar under the header in edit mode, in a setlist and in the library, and beside each variant in the song's details. For whoever may edit the church's charts.
 - **It is a dialog over the page** (`<song-editor>`), not a move to the library: closing it is to be where one was, and what plays goes on. It is the same from everywhere.
+- **It is drawn as the page draws it** (the owner, 2026-12-29: his first fix was made in one that "didn't look like the normal rendering"): by `<song-display>`, with its sections in the setlist's order, instrumentals in
+  the bars of the sheet, and what was changed in it. None is hidden there. What differs is `choosing`: **each line is in a box with a pencil**, as it was not clear that one is pressed, and the line that is open has what
+  changes it in a slot. A grid of bars is one box, and its chords are changed as a row under it. It has no capo and no numbers. Tried on the 145 lead sheets of the backup of 2026-12-29: each had the same lines, chords and bars as the page.
 - **All of the song is there, and a tap opens a line** (`<line-chords>`), as there is nothing else to do there that a tap could be meant for. Its words are in one box, with **a hyphen where a word goes
   on to its next note**, always shown; its chords are over them, and a tap on one puts it in a box of its own. Chords are in the key the song has where it was opened, with no capo and no numbers.
 - **Then what was changed is looked over**, line by line as it was and is, and saved as a variant, with a name, whether the setlist it was opened from is to play it, and whether it is to be the default.
 - **A song with no lead sheet is edited as text** (`<chart-editor>`), by the same button. So can any other be, for words, lines or sections to add or take out: it says that the variant has no sheet music.
 - What is not saved is kept until the tab is closed (`src/js/chord-session.ts`), and said when the song is opened again.
+- **Later: download the text** (the owner, 2026-12-29). Beside the box to edit it as text, offer the chart as a ChordPro file, to change in another app and import again, with a directive of our own that says which song and
+  variant it is, so that importing finds it.
 - **Everything on the chart that is annotated is pressed and held** (`src/js/long-press.ts`), never tapped: swipes and stray taps opened the editors. A right click does the same, and Enter on
   the keyboard. As a hold cannot be seen, a toast says so ("Right-click", on a device used with a mouse) each time edit mode is turned on, with "Don’t show again", which is kept on the device (`src/js/edit-hint.ts`).
 - **It asks first what one is doing**: *fixing a mistake*, or *making a new variant*. A variant that an edit made is itself changed, and nothing is asked.

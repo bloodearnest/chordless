@@ -16,6 +16,12 @@ import { shapesFor, type Tuning } from '../js/tuning.ts'
 import { annotationStyles, renderAnnotations } from './chart-annotation.ts'
 import { AnnotationRequestEvent, NO_ANNOTATIONS, type SongSection } from './song-section.ts'
 
+/** The song's lines are there to be chosen from (`LineChoice`): which have changed, for each section, and the one that is open */
+export interface SongChoice {
+  changed: ReadonlyMap<number, ReadonlySet<number>>
+  open: { section: number; from: number } | null
+}
+
 /** How chords are shown before the page has said */
 const NO_DISPLAY_PREFERENCES = {
   nashville: false,
@@ -33,6 +39,7 @@ const NO_DISPLAY_PREFERENCES = {
  * @element song-display
  * @property {Object} parsed - Parsed song data from ChordProParser
  * @property {number} songIndex - Index of this song in the setlist
+ * @slot open - What the line that is open is changed with (`choosing`)
  */
 export class SongDisplay extends LitElement {
   static override properties = {
@@ -60,6 +67,8 @@ export class SongDisplay extends LitElement {
     order: { attribute: false },
     /** On paper: the sections that are not sung come under a heading that says so, and look it (docs/PRINTING.md) */
     marksNotSung: { type: Boolean, attribute: false },
+    /** To change the song itself, a line at a time (the song editor): null where it is only shown */
+    choosing: { attribute: false },
   }
 
   declare parsed: ParsedChart | null
@@ -74,6 +83,7 @@ export class SongDisplay extends LitElement {
   declare annotatable: boolean
   declare order: SungOrder | null
   declare marksNotSung: boolean
+  declare choosing: SongChoice | null
 
   _display: ContextConsumer<typeof displayPreferencesContext, SongDisplay>
 
@@ -139,6 +149,7 @@ export class SongDisplay extends LitElement {
     this.annotatable = true
     this.order = null
     this.marksNotSung = false
+    this.choosing = null
     // How chords are shown (Nashville numbers, unicode accidentals), passed
     // down to the sections; re-renders when a preference changes
     this._display = new ContextConsumer(this, {
@@ -184,6 +195,13 @@ export class SongDisplay extends LitElement {
     const sections = this.renderRoot.querySelectorAll<SongSection>('song-section')
     await Promise.all([...sections].map(section => section.updateComplete))
     return done
+  }
+
+  /** Go to a line that can be chosen (`choosing`) */
+  focusLine(section: number, from: number): void {
+    this.renderRoot
+      .querySelector<SongSection>(`song-section[section-index="${section}"]`)
+      ?.focusLine(from)
   }
 
   /**
@@ -239,6 +257,8 @@ export class SongDisplay extends LitElement {
       displayKey ? transposeKeyName(displayKey, semitones) : ''
     )
     const annotations = this.annotations?.sections[index] ?? NO_ANNOTATIONS
+    const { choosing } = this
+    const openHere = choosing?.open?.section === index ? choosing.open.from : null
     const { hideMode, isCollapsed, isHidden } = this.sectionStates[index] ?? SHOWN
     return html`
       <song-section
@@ -255,7 +275,8 @@ export class SongDisplay extends LitElement {
         .songIndex=${this.songIndex}
         .sectionIndex=${index}
         .annotatable=${this.annotatable}
-        .displayAsNashville=${nashville}
+        .choosing=${choosing && { changed: choosing.changed.get(index) as ReadonlySet<number>, open: openHere }}
+        .displayAsNashville=${nashville && !choosing}
         .nashvilleMinor=${nashvilleMinor ?? DEFAULT_NASHVILLE_MINOR}
         .unicodeAccidentals=${unicodeAccidentals}
         .plainNames=${noteNames === 'plain'}
@@ -272,8 +293,7 @@ export class SongDisplay extends LitElement {
         section-index=${index}
         data-label=${section.label || ''}
         class=${this.marksNotSung && this.order?.notSung.includes(index) ? 'not-sung' : ''}
-      >
-      </song-section>
+      >${openHere === null ? nothing : html`<slot name="open" slot="open"></slot>`}</song-section>
     `
   }
 }

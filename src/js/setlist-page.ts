@@ -1152,7 +1152,7 @@ export class SetlistPage {
     if (!stored) return
     await this.root
       .querySelector<SongEditor>('#song-editor')
-      ?.edit(stored, db, { key: song.currentKey, inSetlist: true })
+      ?.edit(stored, db, { key: song.currentKey, inSetlist: true, order: sungOrderOf(song) })
   }
 
   /** A chart was edited, in the song editor or the info dialog: the song plays the variant that was made, or is drawn again if its own was changed */
