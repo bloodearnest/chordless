@@ -8,11 +8,13 @@
  *   POST …/songs/<song>/history/<entry>/restore    {baseVersion, keepAsVariant?: {label}}
  */
 import { sha256Hex } from '../../src/js/utils/bytes.ts'
-import { isRecord, jsonResponse, Refusal, readJson } from './http.ts'
+import { jsonResponse, Refusal } from './http.ts'
 import { songActivity } from './library-activity.ts'
 import type { LibraryRequest } from './library-api.ts'
 import { librarySong, sideOf, song } from './library-songs.ts'
+import { readBody } from './request.ts'
 import { notifySongShares } from './share-notify.ts'
+import { songRestore } from './song-contract.ts'
 import { insertInto, query, sql } from './sql.ts'
 
 /** The most entries one answer lists: a song's history is a few dozen, so this is a limit and not a page */
@@ -111,21 +113,7 @@ export async function history(
   if (found && action === 'restore') {
     if (!mayRestore) throw new Refusal(403, 'Only an admin can restore a version')
     if (!found.hash) throw new Refusal(400, 'That entry has no chart to restore')
-    const body = await readJson(request)
-    const base = body.baseVersion
-    if (!(Number.isInteger(base) && (base as number) >= 1))
-      throw new Refusal(400, 'Invalid base version')
-    const keep = body.keepAsVariant
-    if (
-      keep !== undefined &&
-      !(
-        isRecord(keep) &&
-        typeof keep.label === 'string' &&
-        keep.label.trim().length >= 1 &&
-        keep.label.length <= 200
-      )
-    )
-      throw new Refusal(400, 'A kept variant needs a name')
+    const { baseVersion: base, keepAsVariant: keep } = await readBody(request, songRestore)
     if (current.version !== base)
       return jsonResponse({ error: 'Song changed elsewhere', current: song(current) }, 409)
     if (found.hash === current.content_hash) return jsonResponse({ song: song(current) })
@@ -167,7 +155,7 @@ export async function history(
     })
     const statements = [restore, ...revert.statements]
     if (keep && variantUuid) {
-      const label = (keep.label as string).trim()
+      const { label } = keep
       const after = {
         ...sideOf(current),
         isDefault: false,

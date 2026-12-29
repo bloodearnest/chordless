@@ -101,8 +101,8 @@ export interface Schemas {
       detection?: Record<string, unknown> | null
       form?: Record<string, unknown> | null
     }
-    bundle: Schemas['SongBundle']
     batch?: string
+    bundle: Schemas['SongBundle']
     deleted?: boolean
   }
   HistoryEntry: {

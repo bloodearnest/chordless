@@ -256,8 +256,6 @@
         "!**/worker/src/http.ts",
         "!**/worker/src/request.ts",
         "!**/worker/src/email-login.ts",
-        "!**/worker/src/library-history.ts",
-        "!**/worker/src/library-songs.ts",
         "!**/worker/src/session.ts"
       ]
     },

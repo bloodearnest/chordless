@@ -9,7 +9,7 @@ import {
   putSong,
   readSongBundle,
 } from './library-songs.ts'
-import { bundle, metadata } from './song-contract.ts'
+import { bundle, metadata, songState, songUpload } from './song-contract.ts'
 
 export const idPattern = /^[A-Za-z0-9_-]{1,64}$/
 const id = z.string().regex(idPattern)
@@ -29,17 +29,6 @@ export const song = metadata
 const creator = z
   .strictObject({ songUuid: id, at: z.string().nullable(), by: z.string().nullable() })
   .meta({ id: 'SongCreator' })
-const version = z.int().positive()
-const upload = z
-  .object({
-    baseVersion: version.nullable(),
-    song: metadata,
-    bundle,
-    batch: z.string().optional(),
-    deleted: z.boolean().optional(),
-  })
-  .meta({ id: 'SongUpload' })
-const state = z.object({ baseVersion: version, deleted: z.boolean() }).meta({ id: 'SongState' })
 const saved = z.strictObject({ song, mergedInto: id.optional() }).meta({ id: 'SavedSong' })
 export const songOperations: LibraryOperation[] = [
   {
@@ -87,7 +76,7 @@ export const songOperations: LibraryOperation[] = [
     operationId: { libraries: 'setLibrarySongState', teams: 'setTeamSongState' },
     handler: ({ access, params, request, env }) =>
       changeSongState(access, params.songId, request, env),
-    request: body(state),
+    request: body(songState),
     responses: {
       200: { description: 'Deleted or restored song', content: json(saved) },
       400: invalid,
@@ -99,7 +88,7 @@ export const songOperations: LibraryOperation[] = [
     path: '/songs/{songId}',
     operationId: { libraries: 'putLibrarySong', teams: 'putTeamSong' },
     handler: ({ access, params, request, env }) => putSong(access, params.songId, request, env),
-    request: body(upload),
+    request: body(songUpload),
     responses: {
       200: { description: 'Updated, unchanged or merged song', content: json(saved) },
       201: { description: 'New song', content: json(saved) },
