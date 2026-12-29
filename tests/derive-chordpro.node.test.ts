@@ -360,6 +360,44 @@ describe('deriveChordPro, structure', () => {
     )
   }
 
+  it('has the pickup of an ending that goes on into the next section, though another is for a later time', () => {
+    // (Holy Forever's chorus goes back after its "1,3", and on into the pre-chorus after its 2)
+    const lead = (word: string) => [
+      { ...note('C', 4, { start: 0, duration: 1, syllables: ['ly'] }) },
+      { ...note('C', 4, { start: 3, duration: 1, syllables: [word] }) },
+    ]
+    const ending = (label: string) => ({ label, start: true, stop: true, closed: false })
+    const score = (over: Partial<ReturnType<typeof bar>>) =>
+      melodyOf(null, [
+        bar([note('C', 4, { duration: 4, syllables: ['ho-', 'ho-'] })], {
+          section: 'CHORUS 1 & 2',
+          repeatStart: true,
+        }),
+        bar(lead('hear'), { ending: ending('1,3'), barline: 'repeat-end' }),
+        bar(lead('Your'), { ending: ending('2'), ...over }),
+        bar([note('C', 4, { duration: 4, syllables: ['name'] })], { section: 'PRE-CHORUS' }),
+      ])
+    const texts = (sections: ReturnType<typeof deriveSections>) =>
+      sections.map(({ name, lines }) => [
+        name,
+        lines
+          .flat()
+          .map(({ text }) => text)
+          .join('')
+          .trim(),
+      ])
+    const goesOn = deriveSections(score({}))
+    assert.deepEqual(texts(goesOn).at(-1), ['PRE-CHORUS', 'Your name'])
+    // (what leads back into the repeat is said to)
+    assert.deepEqual(
+      goesOn.map(({ leadsBack }) => leadsBack),
+      [1, undefined, undefined]
+    )
+    const back = { kind: 'da-segno' as const, al: null, time: null, text: 'D.S.' }
+    for (const over of [{ barline: 'repeat-end' as const }, { directions: [back] }])
+      assert.deepEqual(texts(deriveSections(score(over))).at(-1), ['PRE-CHORUS', 'name'])
+  })
+
   it('has no pickup into a section from an ending that goes back to repeat', () => {
     const ending = (label: string) => ({ label, start: true, stop: true, closed: false })
     const score = melodyOf(null, [

@@ -31,6 +31,8 @@ export interface DerivedSection {
   lines: DerivedWord[][]
   /** Whether it has words: a section that has none is its chords, in one line */
   lyrical: boolean
+  /** How many of its last words lead back into the repeat: they are in an ending that goes back, after a rest */
+  leadsBack?: number
   /** The chords played after its last word, about four bars to a line: only where the sheet is read to be drawn (`forDrawing`) */
   after?: string[][]
   /**
@@ -139,10 +141,19 @@ function laterEnding(m: ScoreMeasure): boolean {
   return nums.length > 0 && Math.min(...nums) > 1
 }
 
-/** Whether a measure is under a numbered ending that is not the last of its group, so the music goes back and does not leave the section there */
+/**
+ * Whether the music goes back after a measure, and does not leave the section there: it is under a numbered ending that is not the last of its group. But
+ * for one that the next section follows, with nothing that sends it back, after one that is for a later time too: Holy Forever's chorus goes back after its
+ * "1,3", and on after its 2
+ */
 function staysInRepeat(measures: ScoreMeasure[], i: number): boolean {
+  const { barline, directions } = item(measures, i)
   const nums = endingNumbers(item(measures, i))
-  return nums.length > 0 && !nums.includes(topEnding(measures, i))
+  if (!nums.length || nums.includes(topEnding(measures, i))) return false
+  const goesBack =
+    barline === 'repeat-end' ||
+    directions.some(({ kind }) => kind === 'da-capo' || kind === 'da-segno')
+  return goesBack || !measures[i + 1]?.section || Boolean(measures[i + 1]?.ending)
 }
 
 /** The highest ending number of the bracket group a measure is in */
@@ -182,6 +193,15 @@ function pickupAt(m: ScoreMeasure, least: number): number | null {
     return after.some(e => e.kind === 'note' && e.syllables.some(x => x.trim())) ? n.start : null
   }
   return null
+}
+
+/** How many of the last words lead back into the repeat (`leadsBack`) */
+function wordsBack(measures: ScoreMeasure[], tokens: Token[]): number {
+  const { measure } = tokens.at(-1) as Token
+  const m = item(measures, measure)
+  const at = m.ending && m.barline === 'repeat-end' ? pickupAt(m, LEAD_IN_REST) : null
+  if (at === null) return 0
+  return tokens.filter(t => t.measure === measure && t.at >= at - EPS && !t.join).length
 }
 
 /** Whether the last word sung before a point is not finished there (its syllable ends in a hyphen), so what follows is its end, not a lead-in */
@@ -585,6 +605,7 @@ export function deriveSections(
       for (const w of mine) if (afterEndings(w) && comesTo(r, w)) shared?.add(w.index)
       const tokens = tokensOf(ms, mine, row, shared)
       if (!tokens.length) continue
+      const leadsBack = wordsBack(ms, tokens)
       const after: ReturnType<typeof chordsIn> = []
       for (const c of chordsIn(ms, mine)) {
         // (the chord goes on the first word at or after it)
@@ -602,6 +623,7 @@ export function deriveSections(
         lines: linesOf(tokens),
         lyrical: true,
         bars: barsIn(ms, mine, isOwn),
+        ...(leadsBack ? { leadsBack } : {}),
         ...(drawing && after.length ? { after: chordLines(mine, after) } : {}),
       })
     }

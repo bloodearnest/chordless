@@ -130,6 +130,10 @@ strong one; more than ten words costs more). It uses no stored data, and the sam
   - **an ending for some of the times through that has a row of words for each** ("2,3", with two rows, after three verses) gives its first row to the first of those verses, not to the
     first verse (`GENERATOR_VERSION` 14; the owner, 2026-12-29: Man Of Sorrows ended verse 2 "a crown of tree" and verse 3 "to that thorns"). Not where verses are sung more times than there are rows
     (Spirit Break Out), nor for words in it that lead into the next section, which are in that one's rows (All Hail King Jesus);
+  - **words that lead back into the repeat** (in an ending that goes back, after a rest) are the start of the section that is sung again, and no line at its end, whatever chords are
+    on them: Holy Forever (Christmas) had "Hear Your people sing" at both ends of its CHORUS 2 (`GENERATOR_VERSION` 14; the owner, 2026-12-29);
+  - **an ending that the next section follows, with nothing that sends it back,** leads into that section, though another is for a later time: after the chorus's "1,3" goes back, its
+    2nd has the "Your" of the PRE-CHORUS (the same song);
   - **an ending nobody sings** (a 2nd ending, where the box has one row of words): its last words, after a rest, are the start of the next section;
   - **a word the sheet prints in two pieces** ("king dom") is one where the ChordPro has it whole and never has the two side by side, though a line was ended between them as the
     first is held long: To The One had "it is fin" and then "Ished, Stormed" (`GENERATOR_VERSION` 13; the owner, 2026-12-28). The ChordPro writes such a word "fin   -   ished", with any number of spaces;

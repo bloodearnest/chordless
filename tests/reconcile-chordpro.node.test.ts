@@ -718,4 +718,67 @@ describe('reconcileChordPro', () => {
     assert.deepEqual(said(chorus), ['Our God is faithful forever', 'Every knee will bow'])
     assert.deepEqual(said(bridge), ['Nothing Like these'])
   })
+
+  describe('words that lead back into the repeat', () => {
+    const chart = [
+      '{comment: Pre-Chorus}',
+      'Jesus Your name is the highest',
+      'Your name stands above them',
+      '{comment: Chorus}',
+      'Hear Your people sing holy',
+      'You will always be holy',
+    ].join('\n')
+    const linesOf = (sections: DerivedSection[]) =>
+      reconcileChordPro(sections, chart).map(({ lines }) =>
+        lines.map(line =>
+          line
+            .map(({ text }) => text)
+            .join('')
+            .trim()
+        )
+      )
+    const chorus = (over: Partial<DerivedSection> = {}) => ({
+      ...section('CHORUS', [
+        ['Hear ', 'Your ', 'people ', 'sing ', 'holy '],
+        ['You ', 'will ', 'always ', 'be ', 'holy '],
+        ['G|Hear ', 'Your ', 'D|people ', 'sing '],
+      ]),
+      ...over,
+    })
+    const whole = ['Hear Your people sing holy', 'You will always be holy']
+
+    it('are no line at its end, with chords on them too; words that do not, are', () => {
+      assert.deepEqual(linesOf([chorus({ leadsBack: 4 })]), [whole])
+      assert.deepEqual(linesOf([chorus()]), [[...whole, 'Hear Your people sing']])
+    })
+
+    it('are its start, where the sheet has them nowhere else, or only the last of them there', () => {
+      const rest = [
+        'name ',
+        'is ',
+        'the ',
+        'highest ',
+        'Your ',
+        'name ',
+        'stands ',
+        'above ',
+        'them ',
+      ]
+      const said = ['Jesus Your name is the highest', 'Your name stands above them']
+      for (const own of [[], ['Your ']])
+        assert.deepEqual(
+          linesOf([
+            {
+              ...section('PRE-CHORUS', [
+                [...own, ...rest],
+                ['Jesus ', 'Your '],
+              ]),
+              leadsBack: 2,
+            },
+          ]),
+          [said],
+          own.join()
+        )
+    })
+  })
 })

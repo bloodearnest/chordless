@@ -291,6 +291,8 @@ interface ReadSection {
   words: Word[]
   ends: boolean[]
   matched: ChartSection | null
+  /** How many of its last words lead back into the repeat (`DerivedSection`) */
+  leadsBack: number
   /** The chords of the words it ended with that are another section's (`placeOpenings`): they are played with no words */
   played: string[]
 }
@@ -304,7 +306,13 @@ function readSection(section: DerivedSection, chart: ChartIndex): ReadSection {
     words.map(w => unelide(w.raw)),
     chart
   )
-  return { words, ends, matched: share >= 0.5 ? match : null, played: [] }
+  return {
+    words,
+    ends,
+    matched: share >= 0.5 ? match : null,
+    leadsBack: section.leadsBack ?? 0,
+    played: [],
+  }
 }
 
 const chordsOn = (words: Word[]) =>
@@ -400,12 +408,20 @@ function returnClosings(sections: ReadSection[]) {
   })
 }
 
-/** A section that starts with the words another ends with: whether it has them already, and whether it has the rest of the last of them */
+/**
+ * A section that starts with the words another ends with: whether it has them already, whether it has the rest of the last of them, and how many of them it
+ * lacks, where it has the others
+ */
 interface Opened {
   to: ReadSection
   has: boolean
   cut?: boolean
+  lacks?: number
 }
+
+/** Whether the last words of a section lead back into the repeat, to its own start: they are no line of it, whatever is played on them */
+const isLeadBack = (from: ReadSection, count: number, opened: Opened[]) =>
+  count === from.leadsBack && opened.some(({ to }) => to === from)
 
 /**
  * The opening words of a section are often printed in the last bar of another: of the one before it, or of a chorus that goes back to the
@@ -455,10 +471,16 @@ function placeOpenings(sections: ReadSection[], chart: ChartIndex) {
         if (!runsFrom(theirs, 0, tail)) return []
         // (first: where the opening words are sung again and again, what comes after them looks the same with or without them)
         if (runsFrom(own, 0, theirs.slice(0, count + 1))) return [{ to, has: true }]
-        return runsFrom(theirs, count, own.slice(0, 2)) ? [{ to, has: false }] : []
+        if (runsFrom(theirs, count, own.slice(0, 2))) return [{ to, has: false }]
+        // (it is led into by some of them the first time, and by all of them again: "Your name", and then "Jesus, Your name")
+        const lacks = [...written.keys()].find(
+          i => i > 0 && runsFrom(theirs, i, own.slice(0, count - i + 1))
+        )
+        return k === n && count === from.leadsBack && lacks ? [{ to, has: false, lacks }] : []
       })
       const to = opened.filter(({ has }) => !has)
-      if (!to.length && (!opened.length || isLine(words))) continue
+      if (!to.length && (!opened.length || (isLine(words) && !isLeadBack(from, count, opened))))
+        continue
       // (one word is often a section's first by chance: it is one only after the end of a line or a sentence)
       if (!to.length && goesOn && count === 1 && !cut) {
         const text = (from.words[at - 1] as Word).pieces.map(p => p.text).join('')
@@ -484,14 +506,15 @@ function placeOpenings(sections: ReadSection[], chart: ChartIndex) {
     // (counted from its end: it may have been given its own opening words)
     const place = keysOf(from).length - count
     // (another go of the same words has opened it: they are said twice, but no line is lost)
-    if (!lacking.length && isLine(from.words.slice(place, place + count))) continue
+    const isKept = isLine(from.words.slice(place, place + count)) && !isLeadBack(from, count, to)
+    if (to.length && !lacking.length && isKept) continue
     const words = from.words.splice(place, count)
     if (!lacking.length) from.played.unshift(...chordsOn(words))
     from.ends.splice(place, count)
     from.ends[place - 1] = true
-    for (const { to: section, cut } of lacking) {
+    for (const { to: section, cut, lacks } of lacking) {
       opened.add(section)
-      const start = words.map(copyOf)
+      const start = words.slice(0, lacks).map(copyOf)
       if (cut) section.words[0] = joined(start.pop() as Word, section.words[0] as Word)
       section.words.unshift(...start)
       section.ends.unshift(...start.map(() => false))
