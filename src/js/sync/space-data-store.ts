@@ -314,7 +314,8 @@ export class SpaceDataStore {
     globalThis.dispatchEvent(new SpaceOutboxChangedEvent(this.#db.spaceId))
   }
 
-  async notMoved(): Promise<void> {
+  /** Forget what the server last said, and what was waiting to be sent to it: the space is of this device alone, or starts again */
+  async forgetServer(): Promise<void> {
     const tx = this.#tx('readwrite')
     tx.objectStore('space_data').put({ ...emptyState(this.#team), checked: true })
     const outbox = tx.objectStore('space_outbox')

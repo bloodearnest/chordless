@@ -10387,6 +10387,17 @@
           },
           {
             "schema": {
+              "type": "string",
+              "enum": ["1"],
+              "description": "Everything, and not only the setlists from a day on. Every answer is everything today: a device asks for it so that this can change."
+            },
+            "required": false,
+            "description": "Everything, and not only the setlists from a day on. Every answer is everything today: a device asks for it so that this can change.",
+            "name": "all",
+            "in": "query"
+          },
+          {
+            "schema": {
               "type": "string"
             },
             "required": false,

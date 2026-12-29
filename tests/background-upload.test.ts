@@ -310,7 +310,7 @@ describe('background setlist delivery', () => {
         }),
     }
     for (const transport of [
-      spaceDataTransport('blue', connection, true, remember),
+      spaceDataTransport('blue', connection, remember),
       personalDataTransport(
         connection,
         { names: async () => new Map(), idFor: async () => '' },

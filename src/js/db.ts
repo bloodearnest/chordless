@@ -24,6 +24,7 @@ import { DB_VERSION, OLDEST_UPGRADABLE } from './release-versions.ts'
 import { leaderName } from './spaces/leaders.ts'
 import { queueSpaceChange, SpaceDataStore } from './sync/space-data-store.ts'
 import type { SpaceRecordKind } from './sync/space-data-types.ts'
+import { CHURCH_TEAM } from './sync/space-sync-rules.ts'
 import { setAmbient } from './telemetry/context.ts'
 import { recordSpan } from './telemetry/telemetry.ts'
 import { t } from './text.ts'
@@ -969,10 +970,6 @@ export async function openSpace(spaceId: string, origin?: DataOrigin): Promise<C
   const { getSpaceById } = await import('./spaces/space.ts')
   const team = (await getSpaceById(spaceId))?.team
   db.churchAdmin = Boolean(team?.churchId)
-  if (team)
-    await new SpaceDataStore(
-      db,
-      team.churchId ? { readKinds: ['setlist', 'person'], writeKinds: ['setlist'] } : {}
-    ).probe({ onlyUnknown: true })
+  if (team?.churchId) await new SpaceDataStore(db, CHURCH_TEAM).probe({ onlyUnknown: true })
   return db
 }

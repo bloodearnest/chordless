@@ -72,20 +72,19 @@ describe('Which channels a device needs', () => {
   })
 
   it("is a church's team's room, joined as the church's", async () => {
-    const [target] = await liveTargets(world({ space: async () => team({ church: true }) }).w)
+    const [target] = await liveTargets(world({ space: async () => team() }).w)
     expect(target).to.deep.equal({
       kind: 'team',
       key: 'team:team-1',
       spaceId: 'space-1',
       teamId: 'team-1',
       canWrite: true,
-      church: true,
       setlistId: 'abc',
     })
     expect(livePath(target)).to.equal('/api/teams/team-1/live')
   })
 
-  it("joins a Drive team's room and a share's at their own paths", () => {
+  it("joins a team's room and a share's at their own paths", () => {
     expect(
       livePath({
         kind: 'team',
@@ -94,7 +93,7 @@ describe('Which channels a device needs', () => {
         teamId: 't 1',
         canWrite: false,
       })
-    ).to.equal('/api/space/t%201/live')
+    ).to.equal('/api/teams/t%201/live')
     expect(livePath({ kind: 'share-recipient', key: 'receive:f', fileId: 'f' })).to.equal(
       '/api/share/f/live'
     )

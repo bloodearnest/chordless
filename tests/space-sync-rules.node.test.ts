@@ -41,12 +41,9 @@ describe('what of a space syncs', () => {
     })
   })
 
-  test('is everything of a team of no church', () => {
-    assert.deepEqual(whatSyncs({ id: 'here', team: team() }), {
-      as: 'team',
-      teamId: 'team-1',
-      kinds: {},
-    })
+  test('is nothing of a team of no church, from before every team was one’s', () => {
+    assert.equal(whatSyncs({ id: 'here', team: team() }), null)
+    assert.equal(whatSyncs({ id: 'here', team: team(), server }), null)
   })
 })
 

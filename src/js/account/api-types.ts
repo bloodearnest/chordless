@@ -821,7 +821,7 @@ export interface Api {
   }
   'GET /api/teams/{teamId}/data': {
     params: { teamId: string }
-    query: Record<string, never>
+    query: { all?: '1' }
     body: undefined
     answer: {
       setlists: Schemas['PersonalSetlist'][]

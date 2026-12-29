@@ -46,7 +46,6 @@ export type LiveTarget =
       spaceId: string
       teamId: string
       canWrite: boolean
-      church?: boolean
       /** The setlist that is open, which the room counts this device on */
       setlistId?: string
     }
@@ -61,8 +60,6 @@ export interface LiveSpace {
   teamId: string
   /** Whether this person may tell the others (a reader only listens) */
   canWrite: boolean
-  /** A church's team: its room is joined as the church's (`/api/teams/<team>/live`) */
-  church?: boolean
   /** The user can only read the space, so nothing they edit is sent: nor is a share updated */
   readOnly: boolean
 }
@@ -100,7 +97,6 @@ export async function liveTargets(world: LiveWorld): Promise<LiveTarget[]> {
       spaceId: space.spaceId,
       teamId: space.teamId,
       canWrite: space.canWrite,
-      ...(space.church ? { church: true } : {}),
       setlistId: decodeURIComponent(own[1]),
     })
   }
@@ -355,8 +351,7 @@ export class LiveSync {
 /** Where a channel's room is: a church team's as the church's, a share's as the share's */
 export function livePath(target: LiveTarget): string {
   if (target.kind !== 'team') return `/api/share/${encodeURIComponent(target.fileId)}/live`
-  const team = encodeURIComponent(target.teamId)
-  return target.church ? `/api/teams/${team}/live` : `/api/space/${team}/live`
+  return `/api/teams/${encodeURIComponent(target.teamId)}/live`
 }
 
 /* v8 ignore start -- wiring to the real socket, clock, database and sign-in: the Playwright tests run the app */
@@ -370,7 +365,6 @@ const ownWorld: LiveWorld = {
       spaceId: space.id,
       teamId: space.team.id,
       canWrite: atLeast(space.team.role, 'writer') && !space.readOnly,
-      church: true,
       readOnly: Boolean(space.readOnly),
     }
   },

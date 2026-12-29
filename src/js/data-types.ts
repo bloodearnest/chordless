@@ -433,7 +433,7 @@ export interface SpaceMember {
 export interface TeamLink {
   id: string
   role: TeamRole
-  /** Church-backed teams use the D1 setlist API, not a Drive team (which are gone). */
+  /** The church it is a team of. None on a device that has one from before teams were churches': it is kept there, and does not sync */
   churchId?: string
   /** The church's name, as the Worker last said it: the library names a church's songs for it */
   churchName?: string
