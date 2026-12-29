@@ -356,6 +356,10 @@ test.describe('Coming back to a view', () => {
       await expect(box).toBeInViewport({ ratio: 1 })
       await expect(box).not.toBeFocused()
 
+      // (the list slides in from the left, and the box is all in view a little before it is still: it is measured once it is)
+      const slide = page.locator('#songs-content-container')
+      await expect.poll(() => slide.evaluate(element => element.scrollLeft)).toBe(0)
+
       // (it is the browser's own, which no locator finds: the end of the box is looked at, and pressed)
       const at = must(await box.boundingBox())
       const end = { x: at.x + at.width - 50, y: at.y + 4, width: 44, height: at.height - 8 }
