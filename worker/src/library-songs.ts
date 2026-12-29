@@ -1,10 +1,12 @@
 /** Library song bundles: D1 owns the current pointer and version; private R2 holds immutable bytes. */
 import { dataVersionOf } from '../../src/js/data-version.ts'
+import { unknownIn } from '../../src/js/unknown-fields.ts'
 import { sha256Hex } from '../../src/js/utils/bytes.ts'
 import type { D1Db } from './d1.ts'
 import type { Env, SongBucket } from './env.ts'
 import { conditionalJson, isRecord, jsonResponse, limitedJson, Refusal, readJson } from './http.ts'
 import { requireSession } from './identity.ts'
+import { toKeep, withKept } from './kept-fields.ts'
 import { parseBatchId, songActivity, type WriteSide } from './library-activity.ts'
 import { mayLeaveOut, putBack } from './put-back.ts'
 import { notifySongShares } from './share-notify.ts'
@@ -37,6 +39,8 @@ export interface SongRow {
   generator: number | null
   detection: string | null
   form: string | null
+  /** What a newer app says of it that there is no column for (kept-fields.ts) */
+  unknown: string | null
   content_hash: string | null
   bundle_ref: string | null
   version: number
@@ -44,7 +48,7 @@ export interface SongRow {
   deleted_at: string | null
 }
 export function song(row: SongRow) {
-  return {
+  const known = {
     songUuid: row.song_uuid,
     songId: row.song_id,
     title: row.title,
@@ -66,7 +70,23 @@ export function song(row: SongRow) {
     modifiedAt: row.modified_at,
     ...(row.deleted_at ? { deletedAt: row.deleted_at } : {}),
   }
+  return withKept(known, row.unknown)
 }
+
+/** What a sender may say of a song that has a place of its own: its details, and what the Worker says of it, which is not taken from anyone */
+const KNOWN_DETAILS = {
+  ...(Object.fromEntries(Object.keys(metadata.shape).map(name => [name, true])) as Record<
+    string,
+    true
+  >),
+  songUuid: true,
+  hasScore: true,
+  contentHash: true,
+  fileRef: true,
+  version: true,
+  modifiedAt: true,
+  deletedAt: true,
+} as const
 
 /** A song as the history compares it, before and after a write */
 export function sideOf(row: SongRow): WriteSide {
@@ -99,7 +119,7 @@ function parseMeta(value: unknown) {
   const form = storedRecord(value.form, MAX_FORM_BYTES)
   const parsed = metadata.safeParse(value)
   if (!parsed.success) throw new Refusal(400, 'Invalid song metadata')
-  return { ...parsed.data, detection, form }
+  return { ...parsed.data, detection, form, beside: unknownIn(value, KNOWN_DETAILS) }
 }
 
 function parseBundle(value: unknown) {
@@ -378,6 +398,9 @@ export async function putSong(
   const generator = meta.generator === undefined ? (current?.generator ?? null) : meta.generator
   const detection = meta.detection === undefined ? (current?.detection ?? null) : meta.detection
   const form = meta.form === undefined ? (current?.form ?? null) : meta.form
+  const there = current?.unknown ?? null
+  const kept = meta.beside ? toKeep(meta.beside, there) : there
+  if (kept === undefined) throw new Refusal(400, 'Invalid song metadata')
   // A chart that is in a church's library already, under another id, is not added again: the one that is there is told back, and
   // the sender takes it in place of its own (docs/CENTRAL_STORAGE.md: two teams' libraries become one). A person's own
   // library keeps what it is given
@@ -408,7 +431,8 @@ export async function putSong(
     current.has_score === hasScore &&
     current.generator === generator &&
     current.detection === detection &&
-    current.form === form
+    current.form === form &&
+    current.unknown === kept
   if (current && sameMetadata && current.content_hash === hash)
     return jsonResponse({ song: asSent(current) }, 200)
   const key =
@@ -426,7 +450,7 @@ export async function putSong(
       : "EXISTS (SELECT 1 FROM church_members m JOIN churches c ON c.church_id = m.church_id WHERE m.church_id = l.church_id AND m.account_id = ? AND m.role IN ('writer','admin') AND c.ended_at IS NULL)"
   const songWrite = current
     ? db
-        .prepare(`UPDATE library_songs SET song_id = ?, title = ?, ccli = ?, song_key = ?, licence = ?, is_default = ?, variant_of = ?, variant_label = ?, import_source = ?, has_score = ?, generator = ?, detection = ?, form = ?, content_hash = ?, bundle_ref = ?, version = version + 1, modified_at = ?
+        .prepare(`UPDATE library_songs SET song_id = ?, title = ?, ccli = ?, song_key = ?, licence = ?, is_default = ?, variant_of = ?, variant_label = ?, import_source = ?, has_score = ?, generator = ?, detection = ?, form = ?, unknown = ?, content_hash = ?, bundle_ref = ?, version = version + 1, modified_at = ?
             WHERE library_id = ? AND song_uuid = ? AND version = ? AND EXISTS (SELECT 1 FROM libraries l WHERE l.library_id = library_songs.library_id AND ${role})`)
         .bind(
           meta.songId,
@@ -442,6 +466,7 @@ export async function putSong(
           generator,
           detection,
           form,
+          kept,
           hash,
           key,
           now,
@@ -451,8 +476,8 @@ export async function putSong(
           accountId
         )
     : db
-        .prepare(`INSERT INTO library_songs (library_id, song_uuid, song_id, title, ccli, song_key, licence, is_default, variant_of, variant_label, import_source, has_score, generator, detection, form, content_hash, bundle_ref, version, modified_at, deleted_at)
-            SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ? WHERE EXISTS (SELECT 1 FROM libraries l WHERE l.library_id = ? AND ${role})
+        .prepare(`INSERT INTO library_songs (library_id, song_uuid, song_id, title, ccli, song_key, licence, is_default, variant_of, variant_label, import_source, has_score, generator, detection, form, unknown, content_hash, bundle_ref, version, modified_at, deleted_at)
+            SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ? WHERE EXISTS (SELECT 1 FROM libraries l WHERE l.library_id = ? AND ${role})
             AND (? = 0 OR NOT EXISTS (SELECT 1 FROM library_songs t WHERE t.library_id = ? AND t.content_hash = ? AND t.song_uuid <> ? AND t.deleted_at IS NULL))`)
         .bind(
           libraryId,
@@ -470,6 +495,7 @@ export async function putSong(
           generator,
           detection,
           form,
+          kept,
           hash,
           key,
           now,

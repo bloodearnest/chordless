@@ -24,7 +24,7 @@ export const song = metadata
     modifiedAt: z.string(),
     deletedAt: z.string().optional(),
   })
-  .strict()
+  .loose()
   .meta({ id: 'LibrarySong' })
 const creator = z
   .strictObject({ songUuid: id, at: z.string().nullable(), by: z.string().nullable() })

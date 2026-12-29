@@ -26,7 +26,7 @@ const song = z.looseObject({
   extra: object,
 })
 const setlist = z
-  .strictObject({
+  .looseObject({
     setlistId: z.string(),
     date: z.string(),
     time: z.string(),

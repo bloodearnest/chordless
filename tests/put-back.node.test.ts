@@ -4,6 +4,7 @@ import { afterEach, test } from 'node:test'
 import { ADDED_IN, DATA_VERSION, DATA_VERSION_HEADER } from '../src/js/data-version.ts'
 import { sha256Hex } from '../src/js/utils/bytes.ts'
 import type { Env } from '../worker/src/env.ts'
+import { MAX_KEPT_BYTES } from '../worker/src/kept-fields.ts'
 import { putBack } from '../worker/src/put-back.ts'
 import { signAccessToken } from '../worker/src/session-tokens.ts'
 import { modelRequest } from './contract-request.ts'
@@ -51,6 +52,12 @@ test('fields are put back where they were, by the song and the annotation they a
   const changed = { ...SETLIST, body: { colour: null }, songs: [{ songId: 'a', extra: {} }, {}, 7] }
   assert.equal(putBack('setlist', stored, changed, 0, LATER), changed)
 })
+
+/** A team of the church, with the writer on it */
+const withTeam = (sql: Awaited<ReturnType<typeof server>>['sql']) =>
+  sql.exec(`INSERT INTO teams (space_id, name, owner_account_id, owner_email, created_at, updated_at, church_id)
+      VALUES ('team', 'T', 'admin', 'admin@example.com', 't', 't', 'church');
+    INSERT INTO followed_teams (account_id, space_id) VALUES ('writer', 'team')`)
 
 async function server() {
   const { env, sql, meta, objects } = setup()
@@ -122,9 +129,7 @@ for (const [whose, library, write, read] of [
           "INSERT INTO library_songs (library_id, song_uuid, song_id, title, is_default, modified_at) VALUES (?, ?, ?, 'S', 1, 't')"
         )
         .run(library, `uuid-${id}`, id)
-    sql.exec(`INSERT INTO teams (space_id, name, owner_account_id, owner_email, created_at, updated_at, church_id)
-      VALUES ('team', 'T', 'admin', 'admin@example.com', 't', 't', 'church');
-    INSERT INTO followed_teams (account_id, space_id) VALUES ('writer', 'team')`)
+    withTeam(sql)
     const put = (known: number, baseVersion: number | null, record: object) =>
       ask('POST', write, known, {
         ops: [{ kind: 'setlist', op: 'put', id: 'sunday', baseVersion, record }],
@@ -141,6 +146,60 @@ for (const [whose, library, write, read] of [
     await put(NEXT, 2, SETLIST)
     assert.deepEqual((await stored()).songs, SETLIST.songs)
   })
+
+for (const [whose, library, write, read] of [
+  ['a person', 'mine', '/api/account/setlists/batch', '/api/account/setlists'],
+  ['a church team', 'lib', '/api/teams/team/batch', '/api/teams/team/data'],
+] as const)
+  test(`a setlist of ${whose} keeps what the Worker has no column for, until its sender says otherwise`, async () => {
+    const { ask, sql } = await server()
+    withTeam(sql)
+    sql
+      .prepare(
+        "INSERT INTO library_songs (library_id, song_uuid, song_id, title, is_default, modified_at) VALUES (?, 'uuid-a', 'a', 'S', 1, 't')"
+      )
+      .run(library)
+    const plain = { ...SETLIST, songs: [first] }
+    let version: number | null = null
+    const put = async (record: object) => {
+      const { body } = await ask('POST', write, 0, {
+        ops: [{ kind: 'setlist', op: 'put', id: 'sunday', baseVersion: version, record }],
+      })
+      if (body.results[0].status === 'ok') version = body.results[0].version
+      return body.results[0]
+    }
+    const later = async () => (await ask('GET', read, 0)).body.setlists[0].later
+    await put({ ...plain, later: { deep: [1] } })
+    assert.deepEqual(await later(), { deep: [1] })
+    await put({ ...plain, name: 'Evening' })
+    assert.deepEqual(await later(), { deep: [1] }, 'left out by an app that drops it')
+    await put({ ...plain, later: null })
+    assert.equal(await later(), null)
+    const refused = await put({ ...plain, later: 'x'.repeat(MAX_KEPT_BYTES) })
+    assert.equal(refused.status, 'invalid')
+    assert.match(refused.error, /at most 32768 bytes/)
+  })
+
+test('a song keeps the details the Worker has no column for, each until it is sent again', async () => {
+  const { ask, meta } = await server()
+  const path = '/api/libraries/mine/songs/s1'
+  const put = (baseVersion: number | null, details: object) =>
+    ask('PUT', path, 0, { baseVersion, song: { ...meta, ...details }, bundle: BUNDLE })
+  const listed = async () => (await ask('GET', '/api/libraries/mine/songs', 0)).body.songs[0]
+  await put(null, { mood: 'quiet', tags: ['a'] })
+  assert.deepEqual([(await listed()).mood, (await listed()).tags], ['quiet', ['a']])
+  assert.equal((await put(1, {})).body.song.version, 1, 'left out: nothing is changed')
+  await put(1, { title: 'Another', tags: null })
+  const after = await listed()
+  assert.deepEqual(
+    [after.title, after.mood, after.tags, after.version],
+    ['Another', 'quiet', null, 2]
+  )
+  // (what the Worker says of a song is not taken from a sender)
+  await put(2, { title: 'Another', version: 9, hasScore: false, deletedAt: 'never' })
+  assert.deepEqual(await listed(), after)
+  assert.equal((await put(2, { mood: 'x'.repeat(MAX_KEPT_BYTES) })).status, 400)
+})
 
 test('what a person keeps for a setlist keeps what an older app left out; a deletion is one', async () => {
   Object.assign(listed, LATER)

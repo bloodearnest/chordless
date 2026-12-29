@@ -6,11 +6,13 @@
 import { isAnnotation } from '../../src/js/annotations/validate.ts'
 import {
   ENTRY_FIELDS,
+  SETLIST_FIELDS,
   type SpaceSetlist,
   type SpaceSetlistSong,
 } from '../../src/js/space-data-types.ts'
 import { unknownIn, withUnknown } from '../../src/js/unknown-fields.ts'
 import { isRecord, limitedJson } from './http.ts'
+import { MAX_KEPT_BYTES, toKeep } from './kept-fields.ts'
 
 /** The most songs one setlist holds, and the most annotations one song of it */
 const MAX_SONGS = 300
@@ -125,6 +127,7 @@ function parseSetlistSong(value: unknown): SpaceSetlistSong {
   return withUnknown(song, unknownIn(value, ENTRY_FIELDS))
 }
 
+/** @param record What was sent. What is beside the fields known here is `keptOf`'s */
 export function parseSetlist(
   record: unknown,
   setlistId: string
@@ -147,4 +150,15 @@ export function parseSetlist(
     body: record.body === undefined ? {} : object(record.body, 'body'),
     songs: list(record.songs, 'songs', MAX_SONGS).map(parseSetlistSong),
   }
+}
+
+/**
+ * What was sent of a setlist beside the fields known here, for its `unknown` column (kept-fields.ts). Null where nothing was, which leaves the
+ * column as it is: an app that keeps what it does not know sends all of it, and one that does not sends none
+ */
+export function keptOf(record: unknown): string | null {
+  const kept = toKeep(unknownIn(record as object, SETLIST_FIELDS))
+  if (kept === undefined)
+    throw new Invalid(`What a newer app says of a setlist must be at most ${MAX_KEPT_BYTES} bytes`)
+  return kept
 }

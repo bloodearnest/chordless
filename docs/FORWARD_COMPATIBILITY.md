@@ -44,6 +44,12 @@ The sender of a song is told the hash of what it sent, not of what is stored, an
 and not all of the trouble:** an app from before 2026.12.29.2 that takes a song with a field it does not know sees its own copy as edited, and
 says so if another person then changes the song. So a field of a song's bundle still waits until those are gone.
 
+## What the Worker has no column for
+
+The `unknown` column of `setlists` and `library_songs` (Cloudflare D1 database, migration 0041) holds what was sent beside the fields the Worker
+knows, up to 32 KiB, and it is given back beside them (`worker/src/kept-fields.ts`). One that gets a column of its own later is read from
+`unknown` until something is in the column. What a sender leaves out stays; one that takes a field away says `null`.
+
 ## Where a new field goes
 
 Versions already out keep a new field in some places and lose it in others. `just released-sync` says which, for each it tests.
@@ -53,8 +59,8 @@ Versions already out keep a new field in some places and lose it in others. `jus
 | a setlist's `body`, an entry's `extra`, an annotation | all still in use: **put it here** |
 | a song's bundle | from 2026.12.29.2 |
 | an entry itself, inside `extra.structure`, a setlist's overlay beside `state` and `local` | from the release with this page; for older ones the Worker puts it back |
-| a setlist itself | the same, and the Worker needs a column for it: only what the Worker has to read |
-| a song's details (`SpaceSong`) | the Worker needs a column, and keeps it when a sender leaves it out |
+| a setlist itself | the same; the Worker keeps it in `unknown`, and gives it a column only if it has to read it |
+| a song's details (`SpaceSong`) | all: a device does not keep it, and the Worker does, in `unknown`, when a sender leaves it out |
 
 **First ship the version that keeps it, and later the one that writes it.** Between the two it is in `NOT_WRITTEN_YET` (`tests/everything.ts`),
 and `just released-sync` says when every version it tests keeps it.
@@ -79,6 +85,4 @@ and `just released-sync` says when every version it tests keeps it.
 
 ## Not covered
 
-- A field beside `body` and `songs` on a setlist, or a new detail of a song, sent to a Worker that has no column for it (one that was rolled
-  back) is dropped without a word. A JSON column for the rest would keep it.
 - A field of a kind that is not in `ADDED_IN` is not put back: the Worker cannot tell it from one that was taken out.

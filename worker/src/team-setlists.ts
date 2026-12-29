@@ -4,11 +4,12 @@ import type { SpaceOp, SpaceOpResult, SpaceSetlist } from '../../src/js/space-da
 import type { ChurchRequest } from './church-api.ts'
 import type { D1Db } from './d1.ts'
 import { isRecord, Refusal } from './http.ts'
+import { withKept } from './kept-fields.ts'
 import { SETLIST_ID } from './personal-contract.ts'
 import { mayLeaveOut, putBack } from './put-back.ts'
 import { setlistSnapshot } from './setlist-account.ts'
 import { writeSetlistBatch } from './setlist-batch.ts'
-import { Invalid, parseSetlist } from './space-data.ts'
+import { Invalid, keptOf, parseSetlist } from './space-data.ts'
 
 interface TeamAccess {
   church: string
@@ -28,11 +29,12 @@ export interface SetlistRow {
   created_at: string
   body: string
   songs: string
+  unknown: string | null
   version: number
   modified_at: string
 }
 export function fromRow(row: SetlistRow): SpaceSetlist {
-  return {
+  const setlist: SpaceSetlist = {
     setlistId: row.setlist_id,
     date: row.date,
     time: row.time,
@@ -47,6 +49,7 @@ export function fromRow(row: SetlistRow): SpaceSetlist {
     version: row.version,
     modifiedAt: row.modified_at,
   }
+  return withKept(setlist, row.unknown)
 }
 async function current(
   db: D1Db,
@@ -193,8 +196,10 @@ export async function applyTeamSetlist(
   if (op.op !== 'put' || (base !== null && (!Number.isInteger(base) || (base as number) < 1)))
     return { status: 'invalid', error: 'A write needs a base version' }
   let record: ReturnType<typeof parseSetlist>
+  let kept: string | null
   try {
     record = parseSetlist(op.record, op.id)
+    kept = keptOf(op.record)
   } catch (error) {
     if (error instanceof Invalid) return { status: 'invalid', error: error.message }
     throw error
@@ -228,14 +233,15 @@ export async function applyTeamSetlist(
     const result =
       base === null
         ? await db
-            .prepare(`INSERT INTO setlists (space_id, setlist_id, date, time, type, name, leader_id, leader_name, created_by, created_at, body, songs, version, modified_at)
-          SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ? WHERE ${eligible} AND ${sameLibrary} AND ${leader}`)
+            .prepare(`INSERT INTO setlists (space_id, setlist_id, date, time, type, name, leader_id, leader_name, created_by, created_at, body, songs, unknown, version, modified_at)
+          SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ? WHERE ${eligible} AND ${sameLibrary} AND ${leader}`)
             .bind(
               team,
               op.id,
               ...values.slice(0, 5),
               record.leaderName ?? null,
               ...values.slice(5),
+              kept,
               now,
               team,
               access.church,
@@ -252,10 +258,11 @@ export async function applyTeamSetlist(
             )
             .run()
         : await db
-            .prepare(`UPDATE setlists SET date = ?, time = ?, type = ?, name = ?, leader_id = ?, created_by = ?, created_at = ?, body = ?, songs = ?, version = version + 1, modified_at = ?, leader_name = CASE WHEN ? THEN ? WHEN ? IS NULL THEN leader_name END
+            .prepare(`UPDATE setlists SET date = ?, time = ?, type = ?, name = ?, leader_id = ?, created_by = ?, created_at = ?, body = ?, songs = ?, unknown = COALESCE(?, unknown), version = version + 1, modified_at = ?, leader_name = CASE WHEN ? THEN ? WHEN ? IS NULL THEN leader_name END
           WHERE space_id = ? AND setlist_id = ? AND version = ? AND ${eligible} AND ${sameLibrary} AND ${leader}`)
             .bind(
               ...values,
+              kept,
               now,
               saysName ? 1 : 0,
               record.leaderName ?? null,

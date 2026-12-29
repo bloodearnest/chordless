@@ -209,7 +209,7 @@ async function worker() {
   return { sql, fetch, ask }
 }
 
-test('the Worker keeps what a newer app put in a setlist’s songs and body, and gives it to every device', async () => {
+test('the Worker keeps what a newer app put in a setlist, wherever it is, and gives it to every device', async () => {
   const { ask, sql } = await worker()
   let version: number | null = null
   await fc.assert(
@@ -228,9 +228,7 @@ test('the Worker keeps what a newer app put in a setlist’s songs and body, and
       })
       version = (version ?? 0) + 1
       const { body } = await ask('GET', '/api/account/setlists')
-      // (a field beside `body` and `songs` has no column: docs/FORWARD_COMPATIBILITY.md, "Where a new field goes")
-      const lost = lostFrom(from, body.setlists[0]).filter(path => path !== NEWER)
-      assert.deepEqual(lost, [])
+      assert.deepEqual(lostFrom(from, body.setlists[0]), [])
     }),
     { ...params, numRuns: Math.min(params.numRuns, 50) }
   )

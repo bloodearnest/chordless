@@ -188,8 +188,8 @@ export async function history(
       // Only this restore's own history entry can authorize keeping its variant.
       statements.push(
         db
-          .prepare(`INSERT INTO library_songs (library_id, song_uuid, song_id, title, ccli, song_key, licence, is_default, variant_of, variant_label, import_source, has_score, generator, detection, form, content_hash, bundle_ref, version, modified_at)
-            SELECT ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?
+          .prepare(`INSERT INTO library_songs (library_id, song_uuid, song_id, title, ccli, song_key, licence, is_default, variant_of, variant_label, import_source, has_score, generator, detection, form, unknown, content_hash, bundle_ref, version, modified_at)
+            SELECT ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?
             WHERE EXISTS (SELECT 1 FROM activity WHERE activity_id = ?)`)
           .bind(
             libraryId,
@@ -208,6 +208,7 @@ export async function history(
             // (the version kept as a variant keeps its form: it describes this content. The song reverted keeps its own,
             // which says what it was worked out from, and so is worked out again as stale, keeping what a person decided)
             current.form,
+            current.unknown,
             current.content_hash,
             current.content_hash ? bundleKey(libraryId, variantUuid, current.content_hash) : null,
             now,

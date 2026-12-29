@@ -18,7 +18,7 @@ import { SETLIST_ID } from './personal-contract.ts'
 import { mayLeaveOut, putBack } from './put-back.ts'
 import { setlistSnapshot } from './setlist-account.ts'
 import { writeSetlistBatch } from './setlist-batch.ts'
-import { Invalid, parseSetlist } from './space-data.ts'
+import { Invalid, keptOf, parseSetlist } from './space-data.ts'
 import { fromRow, type SetlistRow } from './team-setlists.ts'
 
 /** The songs of a setlist are all in the person's own library (a library with no songs in it holds none) */
@@ -67,8 +67,10 @@ async function apply(
   if (op.op !== 'put' || base === undefined)
     return { status: 'invalid', error: 'A write needs a base version' }
   let record: ReturnType<typeof parseSetlist>
+  let kept: string | null
   try {
     record = parseSetlist(op.record, op.id)
+    kept = keptOf(op.record)
   } catch (error) {
     /* v8 ignore next 3 -- parseSetlist throws only Invalid; anything else is a bug and must reach the Worker's error handler */
     if (error instanceof Invalid) return { status: 'invalid', error: error.message }
@@ -98,14 +100,14 @@ async function apply(
     const result =
       base === null
         ? await db
-            .prepare(`INSERT INTO setlists (account_id, setlist_id, date, time, type, name, leader_id, leader_name, created_by, created_at, body, songs, version, modified_at)
-              SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ? WHERE ${OWN_SONGS}`)
-            .bind(account, op.id, ...values, now, songs, account)
+            .prepare(`INSERT INTO setlists (account_id, setlist_id, date, time, type, name, leader_id, leader_name, created_by, created_at, body, songs, unknown, version, modified_at)
+              SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ? WHERE ${OWN_SONGS}`)
+            .bind(account, op.id, ...values, kept, now, songs, account)
             .run()
         : await db
-            .prepare(`UPDATE setlists SET date = ?, time = ?, type = ?, name = ?, leader_id = ?, leader_name = ?, created_by = ?, created_at = ?, body = ?, songs = ?, version = version + 1, modified_at = ?
+            .prepare(`UPDATE setlists SET date = ?, time = ?, type = ?, name = ?, leader_id = ?, leader_name = ?, created_by = ?, created_at = ?, body = ?, songs = ?, unknown = COALESCE(?, unknown), version = version + 1, modified_at = ?
               WHERE account_id = ? AND setlist_id = ? AND version = ? AND ${OWN_SONGS}`)
-            .bind(...values, now, account, op.id, base, songs, account)
+            .bind(...values, kept, now, account, op.id, base, songs, account)
             .run()
     if (result.meta.changes) return { status: 'ok', version: base === null ? 1 : base + 1 }
   } catch (error) {
