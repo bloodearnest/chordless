@@ -205,6 +205,40 @@ describe('the library view, with a song open', function () {
       }
     })
 
+    it('keeps the deleted charts in view, and their list open, while they are read again', async () => {
+      await open()
+      await db.setSongDeleted(keyless.uuid, true)
+      const real = db.constructor.prototype.getAllSongIndex
+      let reading = 0
+      try {
+        const list = () => view.querySelector<HTMLDetailsElement>('.deleted-songs')
+        toggleEditMode()
+        await waitUntil(() => list())
+        must(list()).open = true
+        let goOn = () => {}
+        const held = new Promise<void>(resolve => {
+          goOn = resolve
+        })
+        db.constructor.prototype.getAllSongIndex = async function (options: unknown) {
+          reading++
+          await held
+          return real.call(this, options)
+        }
+        await db.updateSong(song.uuid, stored => {
+          stored.modifiedDate = new Date().toISOString()
+        })
+        await waitUntil(() => reading > 0, 'the list to be read again')
+        await view.updateComplete
+        expect(list()?.open, 'while it is read').to.equal(true)
+        goOn()
+        await nothingFor(50)
+        expect(list()?.open, 'and after').to.equal(true)
+      } finally {
+        db.constructor.prototype.getAllSongIndex = real
+        await db.setSongDeleted(keyless.uuid, false)
+      }
+    })
+
     it('shows chords only, lyrics only, or both, as it is told', async () => {
       await open()
 
