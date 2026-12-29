@@ -48,6 +48,11 @@ export class SetlistSyncMark extends LitElement {
       color: inherit;
     }
 
+    /* (with nothing to say it is not there at all: in the header it would still have the gap beside it, which cut the date off on a small phone) */
+    :host([hidden]) {
+      display: none;
+    }
+
     .mark {
       display: inline-flex;
       align-items: center;
@@ -95,6 +100,7 @@ export class SetlistSyncMark extends LitElement {
   }
 
   override willUpdate(changed: Map<PropertyKey, unknown>): void {
+    this.hidden = !this.sync
     if (changed.has('setlistId') || changed.has('spaceId')) void this.#read()
   }
 

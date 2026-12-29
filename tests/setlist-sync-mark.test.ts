@@ -83,6 +83,7 @@ describe('<setlist-sync-mark>', () => {
     await queue([])
     const mark = await markOf(id)
     expect(button(mark)).to.equal(null)
+    expect(getComputedStyle(mark).display, 'it takes no room').to.equal('none')
 
     await queue([{ id: 'made-long-ago' }])
     await waitUntil(() => button(mark), 'the mark')
