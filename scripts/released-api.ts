@@ -95,6 +95,36 @@ export function protectedClients(
   })
 }
 
+/** For how long a device may go without an update and still be tested with: `just released-sync` */
+const WINDOW_DAYS = 14
+
+/**
+ * The last version published on each day of the two weeks up to the newest: people update when they choose, and with a dozen releases a day the
+ * last two are a few hours. Counted from the newest publication, so that the same commit always tests the same ones
+ */
+export function oneADay(published: string[], days = WINDOW_DAYS): string[] {
+  const dayOf = (version: string) => version.split('.').slice(0, 3).join('-')
+  const numberOf = (version: string) => Number(version.split('.')[3])
+  const last = new Map<string, string>()
+  for (const version of published) {
+    const held = last.get(dayOf(version))
+    if (!held || numberOf(version) > numberOf(held)) last.set(dayOf(version), version)
+  }
+  const newestFirst = [...last].sort(([a], [b]) => (a < b ? 1 : -1))
+  const newest = newestFirst[0]?.[0]
+  if (!newest) return []
+  const age = (day: string) => (Date.parse(newest) - Date.parse(day)) / (24 * 60 * 60 * 1000)
+  return newestFirst.filter(([day]) => age(day) < days).map(([, version]) => version)
+}
+
+/** The versions that data is sent through: those protected, and one a day of the last two weeks */
+export const syncedReleases = (args: string[]): string[] => [
+  ...new Set([
+    ...protectedReleases(args).map(({ version }) => version),
+    ...oneADay(publishedVersions()),
+  ]),
+]
+
 export function protectedReleases(args: string[]) {
   return protectedClients(publishedVersions(), releases(), selection(args), deployedApiVersions)
 }

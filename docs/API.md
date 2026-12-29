@@ -346,7 +346,7 @@ keeps any configured rollback targets and does not change the default CI selecti
 It does not move pointers, exercise browser migrations or deploy a build.
 
 Run `just released-sync` to exercise the same protected clients, even when they share
-an OpenAPI snapshot. For each publication the check loads the tagged TypeScript
+an OpenAPI snapshot, and the last version published on each day of the last two weeks. For each publication the check loads the tagged TypeScript
 transport and merge code with the checkout’s npm dependencies. It runs personal and team
 setlist edits against the candidate Worker through Hono, with synthetic accounts and
 the Cloudflare D1 database migrations on in-memory SQLite. A stale edit must receive

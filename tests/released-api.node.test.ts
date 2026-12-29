@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { allocate } from '../scripts/client-release.ts'
-import { protectedClients } from '../scripts/released-api.ts'
+import { oneADay, protectedClients } from '../scripts/released-api.ts'
 import { CLIENT_API_VERSION } from '../src/js/release-versions.ts'
 
 const releases = [1, 2, 3, 4].map(n =>
@@ -36,6 +36,19 @@ test('protects the last two successful publications and distinct rollback target
     releases[2],
     releases[1],
   ])
+})
+
+test('data is sent through the last version of each day, for two weeks up to the newest publication', () => {
+  const published = [
+    '2026.12.29.2',
+    '2026.12.29.10',
+    '2026.12.28.1',
+    '2026.12.16.3',
+    '2026.12.15.4',
+    '2026.12.01.1',
+  ]
+  assert.deepEqual(oneADay(published), ['2026.12.29.10', '2026.12.28.1', '2026.12.16.3'])
+  assert.deepEqual(oneADay([]), [])
 })
 
 test('retirement or omission blocks deployment while a protected client needs the API', () => {
