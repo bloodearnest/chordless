@@ -9,6 +9,7 @@ import {
   requestRefresh,
 } from './background-setlists.ts'
 import { DataChangeEvent } from './data-changes.ts'
+import type { Space } from './data-types.ts'
 import { type ChordlessDB, openSpace } from './db.ts'
 import { getStoredBlob } from './google-auth.ts'
 import { recordSync } from './last-sync.ts'
@@ -34,9 +35,9 @@ import {
   type Written,
 } from './space-data.ts'
 import { SpaceDataStore, SpaceOutboxChangedEvent } from './space-data-store.ts'
-import type { SpaceRecordKind } from './space-data-types.ts'
 import { spaceTitle } from './space-label.ts'
 import { moveToServer, serverSteps } from './space-move.ts'
+import { PERSONAL, UnsentEdits, whatSyncs } from './space-sync-rules.ts'
 import { TeamSpacesAddedEvent } from './team-memberships.ts'
 import type { SyncTrigger } from './telemetry/sync-trace.ts'
 import { phase, reportError, tally, traced } from './telemetry/telemetry.ts'
@@ -69,11 +70,11 @@ declare global {
 }
 
 /** Spaces with edits that are queued and not yet sent, as far as this tab knows (for the session's reports) */
-const unsent = new Map<string, number>()
+const unsent = new UnsentEdits()
 
 /** Whether edits made here are waiting to be sent */
 export function hasUnsentChanges(): boolean {
-  return unsent.size > 0
+  return unsent.any
 }
 
 /**
@@ -123,7 +124,7 @@ export class SpaceDataAutoSync {
   #queued = (event: Event) => {
     const { spaceId, teamId } = event as SpaceOutboxChangedEvent
     const queued = (id: string) => {
-      unsent.set(id, (unsent.get(id) ?? 0) + 1)
+      unsent.queued(id)
       this.#deps.run(id, 'edit')
     }
     if (!teamId) queued(spaceId)
@@ -229,12 +230,6 @@ export class BackgroundSyncFailures {
   }
 }
 
-/* v8 ignore start -- wiring to the real account, database, Web Locks, window and clock; the lifecycle is tested above */
-/** What a Personal space on the server holds there: its setlists (its songs are the library's) */
-const PERSONAL: { readKinds: SpaceRecordKind[]; writeKinds: SpaceRecordKind[] } = {
-  readKinds: ['setlist'],
-  writeKinds: ['setlist'],
-}
 /** A church's worship leaders, by id: the people the server says may lead (a person made on a device never is one) */
 async function churchLeaders(db: ChordlessDB): Promise<Set<string>> {
   return new Set(
@@ -290,8 +285,8 @@ export async function syncSpaceDataFor(
     const { switchCurrentSpaceIfMoved } = await import('./switch-to-chordless.ts')
     if (await switchCurrentSpaceIfMoved(space)) return
   }
-  // A Team's, or a Personal space's that has moved to the server (space.server)
-  if (!(space?.team || space?.server)) return
+  const syncs = space && whatSyncs(space)
+  if (!syncs) return
   const signIn = await getStoredBlob()
   if (!signIn) return
   let account = ''
@@ -299,20 +294,13 @@ export async function syncSpaceDataFor(
     account = id
   }
   const connection = workerConnection()
-  const personal = !space.team
-  const teamId = space.team?.id ?? space.id
+  const { teamId } = syncs
+  const personal = syncs.as === 'personal'
+  const church = syncs.as === 'church'
   const db = await openSpace(spaceId, 'sync')
-  const queuedAtStart = unsent.get(spaceId)
+  const latestAtStart = unsent.latest(spaceId)
   try {
-    const church = Boolean(space.team?.churchId)
-    const store = new SpaceDataStore(
-      db,
-      personal
-        ? PERSONAL
-        : church
-          ? { readKinds: ['setlist', 'person'], writeKinds: ['setlist'] }
-          : {}
-    )
+    const store = new SpaceDataStore(db, syncs.kinds)
     const sync = new SpaceDataSync({
       store,
       // (a church's administration is the server's: what is sent is only what it takes, led by a worship leader or a name)
@@ -348,11 +336,7 @@ export async function syncSpaceDataFor(
       {
         'chordless.sync.trigger': options.trigger ?? 'other',
         'chordless.sync.operation': options.all ? 'Sync' : 'Incremental sync',
-        'chordless.sync.space_kind': personal
-          ? 'personal'
-          : space.team?.churchId
-            ? 'church'
-            : 'team',
+        'chordless.sync.space_kind': syncs.as,
       },
       async () => {
         // (a song changed in two places waits for a choice: it does not hold up the space's setlists, docs/SONG_CLASH.md)
@@ -367,7 +351,7 @@ export async function syncSpaceDataFor(
                   progress: options.progress,
                 })
               )
-            } else if (space.team?.churchId) {
+            } else if (church) {
               await songs(report => syncLibrarySongs(teamId, db, connection, { report }))
             }
           },
@@ -375,28 +359,8 @@ export async function syncSpaceDataFor(
         )
       }
     )
-    const delivery = deliveryFor(space, account, signIn.updated_at, 'refresh')
-    if (
-      delivery &&
-      db.dbName === libraryName(delivery) &&
-      db.teamId === (delivery.teamId ?? undefined)
-    ) {
-      void requestRefresh(
-        delivery,
-        () => navigator.serviceWorker.getRegistration(),
-        async () =>
-          (
-            await navigator.permissions.query({
-              name: 'periodic-background-sync' as PermissionName,
-            })
-          ).state
-      )
-      if (deliveryFor(space, account, signIn.updated_at)) confirmed.set(spaceId, delivery)
-      else confirmed.delete(spaceId)
-    } else confirmed.delete(spaceId)
-    if ((await store.pending()).length) {
-      if (!unsent.has(spaceId)) unsent.set(spaceId, 1)
-    } else if (unsent.get(spaceId) === queuedAtStart) unsent.delete(spaceId)
+    allowBackground(space, db, account, signIn.updated_at)
+    unsent.synced(spaceId, latestAtStart, (await store.pending()).length > 0)
   } catch (error) {
     // The Personal space was moved as another account, and this device is signed in as this one (lost-library.ts)
     if (!(space.server && isLibraryLost(error))) throw error
@@ -412,8 +376,8 @@ export async function syncSpaceDataFor(
   // (the account page says when a space last synced: the every-minute sync counts)
   recordSync(spaceId)
   // (a church team's setlists' overlays too: what the person keeps for them, their own annotations among it)
-  if (space.server || space.team?.churchId)
-    await syncOverlaysOf(spaceId, connection, space.team ? 'setlists' : undefined)
+  if (personal || church)
+    await syncOverlaysOf(spaceId, connection, personal ? undefined : 'setlists')
 }
 
 /** Whether a sync's span is open: the calls are counted on one at a time (telemetry.ts), so a second sync running meanwhile makes none */
@@ -487,24 +451,56 @@ export async function moveSpaceToServerNow(
   )
 }
 
+/* v8 ignore start -- the browser's own background sync, which there is none of in a unit test: tests/background-upload.playwright.ts */
 /** Confirmed by this page's last successful read. A cold offline launch leaves uploads to foreground sync. */
 const confirmed = new Map<string, Delivery>()
+
+/** A space was synced: the browser may refresh it, and send what is made in it, with the app closed (background-setlists.ts) */
+function allowBackground(space: Space, db: ChordlessDB, account: string, signedInAt: string): void {
+  const delivery = deliveryFor(space, account, signedInAt, 'refresh')
+  if (
+    !delivery ||
+    db.dbName !== libraryName(delivery) ||
+    db.teamId !== (delivery.teamId ?? undefined)
+  ) {
+    confirmed.delete(space.id)
+    return
+  }
+  void requestRefresh(
+    delivery,
+    () => navigator.serviceWorker.getRegistration(),
+    async () =>
+      (
+        await navigator.permissions.query({
+          name: 'periodic-background-sync' as PermissionName,
+        })
+      ).state
+  )
+  if (deliveryFor(space, account, signedInAt)) confirmed.set(space.id, delivery)
+  else confirmed.delete(space.id)
+}
 
 function scheduleUpload(id: string) {
   const delivery = confirmed.get(id)
   if (delivery && !apiCompatibility.retired)
     void requestDelivery(delivery, () => navigator.serviceWorker.getRegistration())
 }
+/* v8 ignore stop */
+
+/** The syncs that were started by themselves and are not over: nobody waits for them, but for a test, whose space would be gone from under one */
+const underway = new Set<Promise<void>>()
+
+/** Wait for the syncs that were started by themselves, and what is said of them */
+export async function backgroundSyncsDone(): Promise<void> {
+  while (underway.size) await Promise.all(underway)
+}
 
 /** Network failures retain the outbox; ticks, reconnect, and an explicit retry can send it later. */
 function send(spaceId: string | undefined, trigger: SyncTrigger): void {
   if (!spaceId || apiCompatibility.retired) return
-  void syncSpaceDataFor(spaceId, { trigger }).catch(error => {
+  const sync = syncSpaceDataFor(spaceId, { trigger }).catch(async error => {
     if (apiCompatibility.retired) return
-    if (error instanceof LibrarySongSyncConflict) {
-      void tellClashes(spaceId)
-      return
-    }
+    if (error instanceof LibrarySongSyncConflict) return tellClashes(spaceId)
     if (isNetworkFailure(error) && unsent.has(spaceId)) scheduleUpload(spaceId)
     const reason = failures.failed(spaceId, error)
     if (reason === null) return
@@ -517,6 +513,8 @@ function send(spaceId: string | undefined, trigger: SyncTrigger): void {
       },
     })
   })
+  underway.add(sync)
+  void sync.finally(() => underway.delete(sync))
 }
 
 export function startSpaceDataSync(): () => void {
@@ -539,7 +537,7 @@ export function startSpaceDataSync(): () => void {
     },
   })
   const leaving = () => {
-    if (document.visibilityState === 'hidden') for (const id of unsent.keys()) scheduleUpload(id)
+    if (document.visibilityState === 'hidden') for (const id of unsent.spaces()) scheduleUpload(id)
   }
   document.addEventListener('visibilitychange', leaving)
   auto.start()
@@ -549,4 +547,3 @@ export function startSpaceDataSync(): () => void {
     confirmed.clear()
   }
 }
-/* v8 ignore stop */

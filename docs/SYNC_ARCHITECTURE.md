@@ -83,6 +83,8 @@ instance by asking for everything before it drops one).
 
 ## The songs of a library
 
+The sync of a whole space (`syncSpaceDataFor`, `space-data-runtime.ts`) puts the parts together: its songs, its setlists, then what the person keeps for themselves. `tests/space-sync-run.test.ts` runs it as the app does, with only the network faked.
+
 A library's songs sync apart from the setlists (`library-song-sync.ts`; what is done with a song that is in both places is decided by `decideSong`, `song-sync-decision.ts`, from hashes alone, and done by `carryOut`): a chart and its lead sheet are one bundle with a hash, and a
 song's details (its key, title, variant) have a hash of their own; the device remembers the hashes the library had when it last
 agreed with it, and compares three ways. A change on one side alone is taken or sent; a change to the chart on both is a
