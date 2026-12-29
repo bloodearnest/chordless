@@ -17,8 +17,22 @@ everyone. (#926 found this for songs; the other ways were found and closed on 20
 5. **A version number is not raised for a field that is added.** `v`, `format` and the like say that the old readers cannot read it at all, which
    strands them: a new shape goes under a new name beside the old one.
 6. **What was not known becomes known.** After an update the field is in what was kept, not where the new code looks. Setlists are read whole
-   once more (`SETLISTS_READ_AS`), a song's bundle is taken again (`isFromBefore`), and an overlay is put in place
+   once more (`DATA_VERSION`, below), a song's bundle is taken again (`isFromBefore`), and an overlay is put in place
    (`takeWhatIsKnownNow`). Listing the field in the `..._FIELDS` object is what brings this about.
+
+## The data version
+
+`DATA_VERSION` (`src/js/data-version.ts`) is one number for all that is synced, raised by each field that is added to it. It says what an app
+knows, and never what is allowed: nothing is refused, hidden or dropped for it, so an app that has the wrong one loses nothing. It is the app's,
+not a record's: a record that a new app wrote may since have been changed by an old one. (Decided 2026-12-29.)
+
+- **The device** reads its setlists again, whole, when the app has another than the one that last read them.
+- **Each call to the Worker** says it (`X-Chordless-Data-Version`; none is 0), so that a field missing from what is sent can be told from one that
+  was taken out.
+- **Each span** has it (`chordless.data.version`, on the Worker's the sender's): when no device is below a version, its fields may be written.
+
+A field that is added is listed in `ADDED_IN` with the new version. `tests/data-version.node.test.ts` fails for one that is not. It is not
+`DB_VERSION`, which is the shape of the local IndexedDB database on a device, and cannot go back.
 
 ## Where a new field goes
 

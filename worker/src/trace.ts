@@ -47,6 +47,7 @@ import {
 } from '@opentelemetry/semantic-conventions/incubating'
 import { Context } from 'hono'
 import { routePath } from 'hono/route'
+import { dataVersionOf } from '../../src/js/data-version.ts'
 import { syncTraceAttributes } from '../../src/js/telemetry/sync-trace.ts'
 import type { Env } from './env.ts'
 import { storageBindings } from './storage-trace.ts'
@@ -430,7 +431,8 @@ export async function withWorkerSpan<T extends Env>(
   try {
     await context.with(parent.setValue(TRACING, tracing), () =>
       instrument(c, async () => {
-        annotateRequest(sync)
+        // (0: the app is from before it said so)
+        annotateRequest({ ...sync, 'chordless.data.version': dataVersionOf(request.headers) })
         const totals: Record<string, number> = {}
         try {
           c.res = await run(

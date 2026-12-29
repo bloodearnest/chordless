@@ -120,7 +120,7 @@ on whichever of those spans encloses it.
 (not as resource attributes, because they change: sign-in, a reset, switching space): `device.id`,
 `enduser.pseudo.id` (signed in), `chordless.team.pseudo_id` (a team space), `chordless.space_kind`;
 in a setlist, `session.id` (so a sync or an error during it joins it); and
-`chordless.db.version` (the version of the local database last opened: how far this device has been upgraded), `chordless.route` (the template, not the URL), `chordless.live`, `chordless.online`,
+`chordless.db.version` (the version of the local database last opened: how far this device has been upgraded), `chordless.data.version` (what of the synced data the app knows: FORWARD_COMPATIBILITY.md; the Worker's spans have the sender's, 0 for none), `chordless.route` (the template, not the URL), `chordless.live`, `chordless.online`,
 `chordless.display_mode`, and the device (`js/telemetry/device.ts`, asked of the browser, not read from
 the user agent, which an iPad sets to a Mac's): `chordless.device_class` (`phone`, `tablet`, `desktop`: a
 finger-first device by its screen's shorter side, 600 CSS pixels; a mouse makes a desktop), `chordless.touch` (any touch point), `chordless.touch_points`,

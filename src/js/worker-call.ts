@@ -21,6 +21,7 @@ export class TeamError extends UserError {
 }
 
 import { apiCompatibility, UPDATE_REQUIRED } from './api-compatibility.ts'
+import { DATA_VERSION, DATA_VERSION_HEADER } from './data-version.ts'
 import { timedFetch } from './telemetry/telemetry.ts'
 import { t } from './text.ts'
 import { UserError } from './utils/errors.ts'
@@ -103,7 +104,10 @@ export async function callWorker(
   }
   const url = new URL(path, connection.origin)
   for (const [key, value] of Object.entries(query ?? {})) url.searchParams.set(key, value)
-  const headers: Record<string, string> = { ...extraHeaders }
+  const headers: Record<string, string> = {
+    [DATA_VERSION_HEADER]: String(DATA_VERSION),
+    ...extraHeaders,
+  }
   const raw = body instanceof Blob
   if (body !== undefined) headers['Content-Type'] = raw ? body.type : 'application/json'
   // (a span for the call, with its traceparent: the Worker's span is its child)

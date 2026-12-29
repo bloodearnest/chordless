@@ -10,6 +10,7 @@ import {
   ATTR_ENDUSER_PSEUDO_ID,
   ATTR_SESSION_ID,
 } from '@opentelemetry/semantic-conventions/incubating'
+import { DATA_VERSION } from '../data-version.ts'
 import { getLive } from '../live.ts'
 import { getAmbient } from './context.ts'
 import { deviceDetails } from './device.ts'
@@ -27,6 +28,7 @@ export function baselineAttributes(): Attributes {
   set('chordless.space_kind', ambient.spaceKind)
   set(ATTR_SESSION_ID, ambient.sessionId)
   set('chordless.db.version', ambient.dbVersion)
+  set('chordless.data.version', DATA_VERSION)
   // (the name of the page, not its address: the route's own words, like "setlist")
   set('chordless.route', document.body.dataset.view)
   set('chordless.live', getLive() !== null)

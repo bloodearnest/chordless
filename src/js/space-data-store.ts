@@ -7,11 +7,11 @@ import type {
   SongRecord,
   SpaceOutboxRecord,
 } from './data-types.ts'
+import { DATA_VERSION } from './data-version.ts'
 import { baseAfterAttempts, mergeSpaceRecord } from './space-data-merge.ts'
 import {
   localRecord,
   recordId,
-  SETLISTS_READ_AS,
   SPACE_STORES,
   type SpaceRecord,
   sameContent,
@@ -48,8 +48,8 @@ export interface SpaceDataState {
   probing?: boolean
   checked?: boolean
   etag: string | null
-  /** What the version of the app that last read it all read of a setlist (`SETLISTS_READ_AS`) */
-  readAs?: string
+  /** The data version of the app that last read it all (`DATA_VERSION`); none: from before there was one */
+  readAs?: number
   importsChecked?: boolean
   complete: boolean
   writableKinds?: SpaceRecordKind[]
@@ -254,8 +254,8 @@ export class SpaceDataStore {
       )) ?? emptyState(this.#team)
     // Older devices may have an ETag from before imports went through a team's outbox.
     if (this.#team && !state.importsChecked) return { ...state, complete: false, etag: null }
-    // The app was updated since, and reads more of a setlist: unchanged on the server is not read here yet.
-    if (state.readAs !== SETLISTS_READ_AS) return { ...state, etag: null }
+    // The app was updated since, and knows more of a setlist: unchanged on the server is not read here yet.
+    if (state.readAs !== DATA_VERSION) return { ...state, etag: null }
     return state
   }
 
@@ -459,7 +459,7 @@ export class SpaceDataStore {
       probing: false,
       // (asked for whole again while there is one that cannot be read: an app that can may be here next)
       etag: unread.size ? null : etag,
-      readAs: SETLISTS_READ_AS,
+      readAs: DATA_VERSION,
       complete: state.complete || data.from === null,
       writableKinds: this.#writeKinds,
     })

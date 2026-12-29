@@ -22,17 +22,6 @@ import { unknownIn, withUnknown } from './unknown-fields.ts'
 export const IN_BODY = ['owner', 'ownerId', 'note'] as const
 export const IN_EXTRA = ['structure'] as const
 
-/**
- * What this version of the app reads of a setlist. A device that read its setlists with another version reads them whole again, once
- * (`SpaceDataStore.state`): what it did not know then is kept beside them, and is not where this version looks for it
- */
-export const SETLISTS_READ_AS = [
-  ...Object.keys(SETLIST_FIELDS),
-  ...Object.keys(ENTRY_FIELDS).map(field => `songs.${field}`),
-  ...IN_BODY.map(field => `body.${field}`),
-  ...IN_EXTRA.map(field => `extra.${field}`),
-].join(' ')
-
 /** What a setlist's body says of a field that is read out of it as text; undefined where it is not text, which stays in the body */
 const textIn = (body: Record<string, unknown>, field: (typeof IN_BODY)[number]) =>
   typeof body[field] === 'string' ? body[field] : undefined
