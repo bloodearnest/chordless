@@ -11,8 +11,10 @@ import { describe, test } from 'node:test'
 import type { RouteConfig } from '@hono/zod-openapi'
 import fc from 'fast-check'
 import { z } from 'zod'
+import { PAD_FILE_KEYS } from '../src/js/media/pad-keys.ts'
 import { internalRoutes } from '../worker/src/api.ts'
 import type { Env } from '../worker/src/env.ts'
+import { setlistBatch } from '../worker/src/personal-contract.ts'
 import { handleRequest } from '../worker/src/router.ts'
 import { signAccessToken } from '../worker/src/session-tokens.ts'
 import { d1Db } from './d1-db.ts'
@@ -27,21 +29,13 @@ const params = {
  * Take one out as it is moved to `readBody`; never add one.
  */
 const BY_HAND = new Set([
-  'createSetlistShare',
   'endSession',
-  'ensureLibraryPads',
-  'ensureTeamPads',
   'googleSignIn',
   'linkGoogleAccount',
-  'markSongImport',
   'previewEmailLink',
-  'printSetlistPdf',
-  'publishLibraryPads',
-  'publishTeamPads',
   'putLibrarySong',
   'putTeamSong',
   'redeemEmailLink',
-  'renameAccount',
   'renewSessionCookie',
   'restoreLibrarySong',
   'restoreTeamSong',
@@ -50,12 +44,23 @@ const BY_HAND = new Set([
   'startEmailSignIn',
   'upgradeSession',
   'verifyEmailCode',
-  'writeBackgroundPersonalSetlists',
-  'writeBackgroundTeamSetlists',
-  'writeOverlays',
-  'writePersonalSetlists',
-  'writeTeamSetlists',
 ])
+
+/** Read more loosely than is published, by decision */
+const READ_AS: Record<string, z.ZodObject> = {
+  // (each change of a batch has an answer of its own, so one that is not well formed does not stop the others)
+  writePersonalSetlists: setlistBatch,
+  writeTeamSetlists: setlistBatch,
+  writeBackgroundPersonalSetlists: setlistBatch,
+  writeBackgroundTeamSetlists: setlistBatch,
+}
+/** What a route refuses for a reason that is not in what was sent, by what it says then */
+const NOT_THE_BODY: Record<string, string> = {
+  publishLibraryPads: 'A pad file has not finished uploading',
+  publishTeamPads: 'A pad file has not finished uploading',
+}
+/** An option that is not known is taken for the default, by decision: a setlist is printed all the same (print-pdf.ts, `printPayload`) */
+const DEFAULTS = new Set(['printSetlistPdf'])
 
 const bodyOf = ({ request }: RouteConfig): z.ZodObject | undefined => {
   const content = request?.body?.content?.['application/json']
@@ -127,6 +132,13 @@ const LIKELY: Record<string, unknown> = {
   code: 'ABCD2345',
   licences: { a: 1 },
   enabled: true,
+  setlistId: 'setlist',
+  own: true,
+  files: PAD_FILE_KEYS.map(() => 'a'.repeat(64)),
+  expected: null,
+  ops: [{ kind: 'setlist', op: 'delete', id: 'x' }, 'not a change'],
+  baseVersion: 0,
+  body: { settings: { pitch: 'Bb', newer: 1 }, setlists: {}, songs: { a: {} }, newer: 1 },
 }
 const bodies = (schema: z.ZodObject) =>
   fc.record(
@@ -144,7 +156,19 @@ const bodies = (schema: z.ZodObject) =>
     { requiredKeys: [] }
   )
 
-const PLACES: Record<string, string> = { churchId: 'church', teamId: 'sunday', memberId: 'member' }
+const PLACES: Record<string, string> = {
+  churchId: 'church',
+  teamId: 'sunday',
+  memberId: 'member',
+  importId: '01KDM5M3C4YV7Q8R9S0T1V2W3X',
+}
+/** A library is a person's own by its id, or a church's by one of its teams */
+const placeOf = (path: string, name: string) =>
+  name === 'scopeId'
+    ? path.startsWith('/api/teams/')
+      ? 'sunday'
+      : 'own'
+    : (PLACES[name] ?? 'none')
 
 async function admin() {
   const { db, sql } = d1Db()
@@ -153,12 +177,21 @@ async function admin() {
     INSERT INTO churches (church_id, name, country, city, licences, created_at, updated_at)
       VALUES ('church', 'Church', 'GB', 'York', '{}', '${now}', '${now}');
     INSERT INTO libraries (library_id, church_id, created_at) VALUES ('library', 'church', '${now}');
+    INSERT INTO libraries (library_id, account_id, created_at) VALUES ('own', 'admin', '${now}');
     INSERT INTO church_members (church_id, account_id, role, joined_at)
       VALUES ('church', 'admin', 'admin', '${now}'), ('church', 'member', 'reader', '${now}');
     INSERT INTO teams (space_id, name, owner_account_id, owner_email, created_at, updated_at, church_id)
-      VALUES ('sunday', 'Sunday', 'admin', 'admin@example.com', '${now}', '${now}', 'church')`)
+      VALUES ('sunday', 'Sunday', 'admin', 'admin@example.com', '${now}', '${now}', 'church');
+    INSERT INTO setlists (setlist_id, account_id, date, time, type, name, created_at, modified_at)
+      VALUES ('setlist', 'admin', '2098-12-06', '', '', '', '${now}', '${now}')`)
   const env = {
     DB: db,
+    SONG_BUCKET: {
+      get: async () => null,
+      put: async () => null,
+      list: async () => ({ objects: [], truncated: false }),
+      delete: async () => undefined,
+    },
     SESSION_SIGNING_KEY: Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('base64'),
     GOOGLE_CLIENT_ID: 'test',
     GOOGLE_CLIENT_SECRET: 'test',
@@ -171,10 +204,14 @@ async function admin() {
   return (route: RouteConfig, body: unknown) =>
     handleRequest(
       new Request(
-        `https://chordless.test${route.path.replace(/\{(\w+)\}/g, (_, name) => PLACES[name] ?? 'none')}`,
+        `https://chordless.test${route.path.replace(/\{(\w+)\}/g, (_, name) => placeOf(route.path, name))}`,
         {
           method: route.method.toUpperCase(),
-          headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+          headers: {
+            Authorization: `Bearer ${token}`,
+            'Content-Type': 'application/json',
+            'X-Chordless-Account': 'admin',
+          },
           body: JSON.stringify(body),
         }
       ),
@@ -185,9 +222,9 @@ async function admin() {
 
 describe('what a route’s contract refuses, it refuses, and nothing else', () => {
   for (const route of internalRoutes) {
-    const schema = bodyOf(route)
     const name = String(route.operationId)
-    if (!schema || BY_HAND.has(name)) continue
+    const schema = READ_AS[name] ?? bodyOf(route)
+    if (!schema || BY_HAND.has(name) || DEFAULTS.has(name)) continue
     test(name, async () => {
       const send = await admin()
       const seen = { taken: 0, refused: 0 }
@@ -196,8 +233,11 @@ describe('what a route’s contract refuses, it refuses, and nothing else', () =
           const read = schema.safeParse(body)
           const response = await send(route, body)
           assert.ok(response.status < 500, `${response.status} for ${JSON.stringify(body)}`)
+          const refused =
+            response.status === 400 &&
+            ((await response.clone().json()) as { error?: string }).error !== NOT_THE_BODY[name]
           assert.equal(
-            response.status === 400,
+            refused,
             !read.success,
             `${response.status}: ${await response.clone().text()}`
           )
@@ -212,6 +252,7 @@ describe('what a route’s contract refuses, it refuses, and nothing else', () =
 
   test('of those that do not yet, each is still there', () => {
     const names = new Set(internalRoutes.map(route => route.operationId))
-    for (const name of BY_HAND) assert.ok(names.has(name), name)
+    for (const name of [...BY_HAND, ...DEFAULTS, ...Object.keys({ ...READ_AS, ...NOT_THE_BODY })])
+      assert.ok(names.has(name), name)
   })
 })

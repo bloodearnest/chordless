@@ -12,15 +12,21 @@ registry.registerComponent('securitySchemes', 'session', {
 })
 registry.registerComponent('securitySchemes', 'bearer', { type: 'http', scheme: 'bearer' })
 for (const route of internalRoutes) registry.registerPath(route)
-const spec = app.getOpenAPI31Document({
+const made = app.getOpenAPI31Document({
   openapi: '3.1.0',
   info: { title: 'Chordless internal API', version: '0.1.0' },
 })
+// (any other field may be there: `{}` says it as `true` does, and `just openapi-compat` takes the first for a narrower one)
+const spec = JSON.parse(
+  JSON.stringify(made, (key, value) =>
+    key === 'additionalProperties' && value && !Object.keys(value).length ? true : value
+  )
+) as typeof made
 const path = 'docs/openapi.json'
 const output = `${JSON.stringify(spec, null, 2)}\n`
 // The page's types of the same (src/js/account/call-api.ts). Compared without white space, commas or brackets, which are the formatter's
 const typesPath = 'src/js/account/api-types.ts'
-const types = apiTypes(JSON.parse(JSON.stringify(spec)) as Spec)
+const types = apiTypes(spec as unknown as Spec)
 const bare = (text: string) => text.replace(/[\s;()|]/g, '').replaceAll('"', "'")
 if (process.argv.includes('--check')) {
   if (JSON.stringify(JSON.parse(readFileSync(path, 'utf8'))) !== JSON.stringify(spec))

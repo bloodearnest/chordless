@@ -232,10 +232,10 @@ test('a leader shares a setlist by a link anyone can open, until it ends', async
   assert.equal((await send('leader', 'POST', '/api/shares', { setlistId: 'nope' })).status, 404)
   assert.equal(
     (await send('leader', 'POST', '/api/shares', { setlistId: 5 })).status,
-    404,
+    400,
     'not an id'
   )
-  assert.equal((await send('leader', 'POST', '/api/shares', { setlistId: '../x' })).status, 404)
+  assert.equal((await send('leader', 'POST', '/api/shares', { setlistId: '../x' })).status, 400)
   assert.equal((await send('leader', 'GET', '/api/shares')).status, 404, 'no setlist named')
   assert.equal((await send('leader', 'PATCH', '/api/shares')).status, 404)
 

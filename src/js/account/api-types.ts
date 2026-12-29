@@ -354,10 +354,10 @@ export interface Api {
           'use-unicode-accidentals'?: string | null
           'note-names'?: string | null
           'lead-sheet-real-book'?: string | null
-          font_ui?: string | null
-          font_lyrics?: string | null
-          font_chords?: string | null
-          font_annotations?: string | null
+          font_ui?: unknown
+          font_lyrics?: unknown
+          font_chords?: unknown
+          font_annotations?: unknown
         }
         setlists?: Record<string, Record<string, unknown>>
         songs?: Record<string, Record<string, unknown>>

@@ -70,7 +70,7 @@
           },
           "body": {
             "type": "object",
-            "additionalProperties": {}
+            "additionalProperties": true
           },
           "songs": {
             "type": "array",
@@ -104,7 +104,7 @@
                 },
                 "extra": {
                   "type": "object",
-                  "additionalProperties": {}
+                  "additionalProperties": true
                 }
               },
               "required": [
@@ -118,7 +118,7 @@
                 "annotations",
                 "extra"
               ],
-              "additionalProperties": {}
+              "additionalProperties": true
             }
           },
           "version": {
@@ -144,7 +144,7 @@
           "version",
           "modifiedAt"
         ],
-        "additionalProperties": {}
+        "additionalProperties": true
       },
       "PersonalOverlays": {
         "type": "object",
@@ -205,25 +205,25 @@
                     "type": ["string", "null"]
                   }
                 },
-                "additionalProperties": {}
+                "additionalProperties": true
               },
               "setlists": {
                 "type": "object",
                 "additionalProperties": {
                   "type": "object",
-                  "additionalProperties": {}
+                  "additionalProperties": true
                 }
               },
               "songs": {
                 "type": "object",
                 "additionalProperties": {
                   "type": "object",
-                  "additionalProperties": {}
+                  "additionalProperties": true
                 }
               }
             },
             "required": ["settings", "setlists", "songs"],
-            "additionalProperties": {}
+            "additionalProperties": true
           }
         },
         "required": ["version", "body"],
@@ -271,12 +271,12 @@
           },
           "detection": {
             "type": ["object", "null"],
-            "additionalProperties": {},
+            "additionalProperties": true,
             "description": "At most 32 KiB of UTF-8 JSON on upload."
           },
           "form": {
             "type": ["object", "null"],
-            "additionalProperties": {},
+            "additionalProperties": true,
             "description": "At most 32 KiB of UTF-8 JSON on upload."
           },
           "songUuid": {
@@ -323,7 +323,7 @@
           "version",
           "modifiedAt"
         ],
-        "additionalProperties": {}
+        "additionalProperties": true
       },
       "SongCreator": {
         "type": "object",
@@ -446,12 +446,12 @@
               },
               "detection": {
                 "type": ["object", "null"],
-                "additionalProperties": {},
+                "additionalProperties": true,
                 "description": "At most 32 KiB of UTF-8 JSON on upload."
               },
               "form": {
                 "type": ["object", "null"],
-                "additionalProperties": {},
+                "additionalProperties": true,
                 "description": "At most 32 KiB of UTF-8 JSON on upload."
               }
             },
@@ -498,7 +498,7 @@
           },
           "summary": {
             "type": "object",
-            "additionalProperties": {}
+            "additionalProperties": true
           },
           "changedChart": {
             "type": "boolean"
@@ -598,7 +598,7 @@
           },
           "licences": {
             "type": "object",
-            "additionalProperties": {}
+            "additionalProperties": true
           },
           "role": {
             "type": "string",
@@ -644,7 +644,7 @@
           },
           "licences": {
             "type": ["object", "null"],
-            "additionalProperties": {},
+            "additionalProperties": true,
             "description": "At most 64 KiB of UTF-8 JSON."
           }
         },
@@ -747,7 +747,7 @@
                     },
                     "extra": {
                       "type": "object",
-                      "additionalProperties": {}
+                      "additionalProperties": true
                     }
                   },
                   "required": [
@@ -761,7 +761,7 @@
                     "annotations",
                     "extra"
                   ],
-                  "additionalProperties": {}
+                  "additionalProperties": true
                 }
               }
             },
@@ -1706,7 +1706,7 @@
                             },
                             "record": {
                               "type": "object",
-                              "additionalProperties": {},
+                              "additionalProperties": true,
                               "description": "A setlist record with setlistId equal to id. Use a null baseVersion to create it. The body object and the entire songs array may each contain up to 64 KiB of UTF-8 JSON."
                             }
                           },
@@ -1935,7 +1935,7 @@
                             },
                             "record": {
                               "type": "object",
-                              "additionalProperties": {},
+                              "additionalProperties": true,
                               "description": "A setlist record with setlistId equal to id. Use a null baseVersion to create it. The body object and the entire songs array may each contain up to 64 KiB of UTF-8 JSON."
                             }
                           },
@@ -2308,36 +2308,29 @@
                           "lead-sheet-real-book": {
                             "type": ["string", "null"]
                           },
-                          "font_ui": {
-                            "type": ["string", "null"]
-                          },
-                          "font_lyrics": {
-                            "type": ["string", "null"]
-                          },
-                          "font_chords": {
-                            "type": ["string", "null"]
-                          },
-                          "font_annotations": {
-                            "type": ["string", "null"]
-                          }
-                        }
+                          "font_ui": {},
+                          "font_lyrics": {},
+                          "font_chords": {},
+                          "font_annotations": {}
+                        },
+                        "additionalProperties": true
                       },
                       "setlists": {
                         "type": "object",
                         "additionalProperties": {
                           "type": "object",
-                          "additionalProperties": {}
+                          "additionalProperties": true
                         }
                       },
                       "songs": {
                         "type": "object",
                         "additionalProperties": {
                           "type": "object",
-                          "additionalProperties": {}
+                          "additionalProperties": true
                         }
                       }
                     },
-                    "additionalProperties": {},
+                    "additionalProperties": true,
                     "description": "Up to 1 MiB (1,048,576 bytes) of UTF-8 JSON before filtering. Missing sections default to empty objects."
                   }
                 },
@@ -3794,7 +3787,7 @@
                     },
                     "derived": {
                       "type": ["object", "null"],
-                      "additionalProperties": {}
+                      "additionalProperties": true
                     }
                   },
                   "required": ["sizeBytes", "unchanged", "musicxml", "derived"],
@@ -6199,7 +6192,7 @@
                     },
                     "derived": {
                       "type": ["object", "null"],
-                      "additionalProperties": {}
+                      "additionalProperties": true
                     }
                   },
                   "required": ["sizeBytes", "unchanged", "musicxml", "derived"],
@@ -9664,7 +9657,7 @@
                           },
                           "summary": {
                             "type": "object",
-                            "additionalProperties": {}
+                            "additionalProperties": true
                           },
                           "batch": {
                             "type": ["string", "null"]
@@ -10634,7 +10627,7 @@
                             },
                             "record": {
                               "type": "object",
-                              "additionalProperties": {},
+                              "additionalProperties": true,
                               "description": "A setlist record with setlistId equal to id. Use a null baseVersion to create it. The body object and the entire songs array may each contain up to 64 KiB of UTF-8 JSON."
                             }
                           },
@@ -10896,7 +10889,7 @@
                             },
                             "record": {
                               "type": "object",
-                              "additionalProperties": {},
+                              "additionalProperties": true,
                               "description": "A setlist record with setlistId equal to id. Use a null baseVersion to create it. The body object and the entire songs array may each contain up to 64 KiB of UTF-8 JSON."
                             }
                           },
@@ -13899,11 +13892,11 @@
                             }
                           },
                           "required": ["sections"],
-                          "additionalProperties": {}
+                          "additionalProperties": true
                         }
                       },
                       "required": ["title", "parsed"],
-                      "additionalProperties": {}
+                      "additionalProperties": true
                     },
                     "minItems": 1,
                     "maxItems": 60
@@ -13934,7 +13927,7 @@
                   "display": {
                     "type": "object",
                     "properties": {},
-                    "additionalProperties": {}
+                    "additionalProperties": true
                   }
                 },
                 "required": ["mode", "songs"]

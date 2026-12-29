@@ -14,11 +14,13 @@
  * A leader is whoever may write the setlist: its owner (a personal setlist), or a writer or admin of the church of its
  * team. What a reader is given leaves out what is the church's own: who made the setlist, accounts, the rest of its record.
  */
+import { z } from 'zod'
 import { sha256Hex } from '../../src/js/utils/bytes.ts'
 import type { D1Db } from './d1.ts'
 import type { Env } from './env.ts'
-import { etagMatches, jsonResponse, Refusal, readJson } from './http.ts'
+import { etagMatches, jsonResponse, Refusal } from './http.ts'
 import { SETLIST_ID } from './personal-contract.ts'
+import { readBody } from './request.ts'
 import { insertInto, query, sql } from './sql.ts'
 
 const DAY = 24 * 60 * 60 * 1000
@@ -207,10 +209,14 @@ export async function findShare(db: D1Db, account: string, request: Request, now
   return jsonResponse({ shareId: row.share_id, expiresAt: row.ends })
 }
 
+/** The setlist that a share is of */
+export const shareTarget = z.object({
+  setlistId: z.string({ error: 'No such setlist' }).regex(SETLIST_ID, 'No such setlist'),
+})
+
 export async function createShare(db: D1Db, account: string, request: Request, now: Date) {
-  const body = await readJson(request)
-  const setlistId = typeof body.setlistId === 'string' ? body.setlistId : ''
-  const setlist = SETLIST_ID.test(setlistId) ? await writableSetlist(db, account, setlistId) : null
+  const { setlistId } = await readBody(request, shareTarget)
+  const setlist = await writableSetlist(db, account, setlistId)
   if (!setlist) throw new Refusal(404, 'No such setlist')
   const id = newShareId()
   const expiresAt = expiryFor(setlist.date, now)

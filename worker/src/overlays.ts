@@ -17,17 +17,12 @@
  * nothing left is `{}`. What is left out is what the account cannot reach, which a device keeps.
  */
 import { dataVersionOf } from '../../src/js/sync/data-version.ts'
-import {
-  PERSONAL_PREFERENCE_KEYS,
-  RETIRED_PREFERENCE_KEYS,
-} from '../../src/js/sync/personal-preference-keys.ts'
 import type { D1Db } from './d1.ts'
-import { conditionalJson, isRecord, limitedJson, Refusal, readJson } from './http.ts'
-import { SETLIST_ID } from './personal-contract.ts'
+import { conditionalJson } from './http.ts'
+import { overlayWrite } from './personal-contract.ts'
 import { mayLeaveOut, putBack } from './put-back.ts'
+import { readBody } from './request.ts'
 import { insertInto, query, sql } from './sql.ts'
-
-const MAX_DOCUMENT_BYTES = 1024 * 1024
 
 interface Overlays {
   /** A setting's text, or null where it was deleted. (One the Worker does not know may be anything) */
@@ -39,29 +34,6 @@ interface Overlays {
 }
 
 const empty = (): Overlays => ({ settings: {}, setlists: {}, songs: {} })
-
-/** The document as the client sent it, or the reason it is not one */
-function parse(value: unknown): Overlays | string {
-  if (!isRecord(value)) return 'The overlays are an object'
-  if (limitedJson(value, MAX_DOCUMENT_BYTES) === null) return 'The overlays are too large'
-  const { settings = {}, setlists = {}, songs = {}, ...rest } = value
-  if (!isRecord(settings) || !isRecord(setlists) || !isRecord(songs)) return 'Not overlays'
-  const known: readonly string[] = PERSONAL_PREFERENCE_KEYS
-  for (const [key, text] of Object.entries(settings)) {
-    // (a retired setting, from a device not yet updated, is dropped below, and one of a newer app's is kept: neither is a reason to
-    // refuse the rest, which would stop all a person keeps from being saved)
-    if (known.includes(key) && typeof text !== 'string' && text !== null)
-      return `Not a setting: ${key}`
-  }
-  for (const [id, overlay] of Object.entries(setlists))
-    if (!SETLIST_ID.test(id) || !isRecord(overlay)) return `Not a setlist overlay: ${id}`
-  for (const [id, overlay] of Object.entries(songs))
-    if (id.length < 1 || id.length > 200 || !isRecord(overlay)) return `Not a song overlay: ${id}`
-  const kept = Object.fromEntries(
-    Object.entries(settings).filter(([key]) => !RETIRED_PREFERENCE_KEYS.includes(key))
-  )
-  return { ...rest, settings: kept, setlists, songs } as Overlays
-}
 
 /** The setlists of these ids that the account may reach: its own, and those of teams of churches it is in */
 async function reachableSetlists(db: D1Db, account: string, ids: string[]): Promise<Set<string>> {
@@ -129,12 +101,8 @@ export async function readOverlays(db: D1Db, account: string, request: Request) 
 }
 
 export async function writeOverlays(db: D1Db, account: string, request: Request) {
-  const sent = await readJson(request)
-  const base = sent.baseVersion
-  if (!Number.isInteger(base) || (base as number) < 0)
-    throw new Refusal(400, 'A write needs the version it was made from')
-  let overlays = parse(sent.body)
-  if (typeof overlays === 'string') throw new Refusal(400, overlays)
+  const { baseVersion: base, body: sent } = await readBody(request, overlayWrite)
+  let overlays: Overlays = sent
   const known = dataVersionOf(request.headers)
   if (mayLeaveOut('overlays', known))
     overlays = withoutDeleted(
@@ -158,9 +126,9 @@ export async function writeOverlays(db: D1Db, account: string, request: Request)
         : await query(
             db,
             sql`UPDATE account_overlays SET body = ${body}, version = version + 1, modified_at = ${now}
-      WHERE account_id = ${account} AND version = ${base as number}`
+      WHERE account_id = ${account} AND version = ${base}`
           ).run()
-    if (result.meta.changes) return Response.json({ version: (base as number) + 1 })
+    if (result.meta.changes) return Response.json({ version: base + 1 })
   } catch (error) {
     /* v8 ignore next -- an unexpected Cloudflare D1 database failure must propagate to the Worker error handler */
     if (!/UNIQUE constraint failed|PRIMARY KEY/i.test(String(error))) throw error

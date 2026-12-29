@@ -5,11 +5,18 @@
 import type { z } from 'zod'
 import { Refusal, readJson } from './http.ts'
 
-/** `value` as the schema has it: trimmed, or with nothing as null, where it says so. What it does not take is refused in its first complaint's words */
+/**
+ * `value` as the schema has it: trimmed, or with nothing as null, where it says so. What it does not take is refused in the words of its first
+ * complaint, in which `{}` is the name of what it is about
+ */
 function checked<T extends z.ZodType>(schema: T, value: unknown): z.output<T> {
   const read = schema.safeParse(value)
-  if (!read.success) throw new Refusal(400, read.error.issues[0].message)
-  return read.data
+  if (read.success) return read.data
+  const [{ message, path }] = read.error.issues
+  throw new Refusal(
+    400,
+    message.replace('{}', () => String(path.at(-1)))
+  )
 }
 
 /** The body of a request, which is a JSON object */

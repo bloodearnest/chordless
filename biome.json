@@ -255,17 +255,10 @@
         "**/worker/src/**",
         "!**/worker/src/http.ts",
         "!**/worker/src/request.ts",
-        "!**/worker/src/api.ts",
         "!**/worker/src/email-login.ts",
         "!**/worker/src/library-history.ts",
-        "!**/worker/src/library-pads.ts",
         "!**/worker/src/library-songs.ts",
-        "!**/worker/src/overlays.ts",
-        "!**/worker/src/session.ts",
-        "!**/worker/src/setlist-batch.ts",
-        "!**/worker/src/shares.ts",
-        "!**/worker/src/song-import-api.ts",
-        "!**/worker/src/team-pads.ts"
+        "!**/worker/src/session.ts"
       ]
     },
     {

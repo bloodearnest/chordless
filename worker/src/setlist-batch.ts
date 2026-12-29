@@ -1,8 +1,9 @@
 import { dataVersionOf } from '../../src/js/sync/data-version.ts'
 import type { SpaceOpResult } from '../../src/js/sync/space-data-types.ts'
 import type { Env } from './env.ts'
-import { jsonResponse, Refusal, readJson } from './http.ts'
+import { jsonResponse } from './http.ts'
 import { setlistBatch } from './personal-contract.ts'
+import { readBody } from './request.ts'
 import { changedSetlists, notifySetlistShares } from './share-notify.ts'
 import { annotateRequest } from './trace.ts'
 
@@ -13,9 +14,7 @@ export async function writeSetlistBatch(
   /** @param known What the app that sent the changes knows (`DATA_VERSION`) */
   apply: (change: unknown, known: number) => Promise<SpaceOpResult>
 ) {
-  const parsed = setlistBatch.safeParse(await readJson(request))
-  if (!parsed.success) throw new Refusal(400, 'Invalid batch')
-  const { ops } = parsed.data
+  const { ops } = await readBody(request, setlistBatch)
   const known = dataVersionOf(request.headers)
   const results: SpaceOpResult[] = []
   const counts: Record<SpaceOpResult['status'], number> = {

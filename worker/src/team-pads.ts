@@ -20,8 +20,9 @@ import { normalizePadKey, PAD_FILE_KEYS } from '../../src/js/media/pad-keys.ts'
 import { atLeast, type TeamRole } from '../../src/js/spaces/team-roles.ts'
 import type { PadStorage } from '../../src/js/storage/types.ts'
 import { audioContent, errorBody, json } from './api-contract.ts'
-import { jsonResponse, mediaType, Refusal, readCapped, readJson } from './http.ts'
+import { jsonResponse, mediaType, Refusal, readCapped } from './http.ts'
 import type { LibraryOperation } from './library-api.ts'
+import { readBody } from './request.ts'
 
 /** The largest pad file taken: a pad is a few MB, and the Worker holds an upload while it sends it */
 export const MAX_PAD_BYTES = 20 * 1024 * 1024
@@ -39,14 +40,6 @@ export interface PadContext {
 
 const notFound = () => jsonResponse({ error: 'No such pad set' }, 404)
 
-export function setName(value: unknown): string {
-  const name = typeof value === 'string' ? value.trim() : ''
-  if (!name || name.length > MAX_SET_NAME || /\p{Cc}/u.test(name)) {
-    throw new Refusal(400, 'A pad set’s name is one line of text, up to 100 characters')
-  }
-  return name
-}
-
 /** The audio of an upload, refused if it is not a pad or is too big */
 export async function padAudio(request: Request): Promise<Blob> {
   const type = mediaType(request)
@@ -62,7 +55,26 @@ export const audioErrors = {
   413: { description: 'Audio exceeds 20 MiB', content: errorBody },
   415: { description: 'Expected audio/mpeg', content: errorBody },
 }
-export const setBody = z.object({ name: z.string().min(1).max(MAX_SET_NAME) })
+const NAME = `A pad set’s name is one line of text, up to ${MAX_SET_NAME} characters`
+const FILES = 'A complete set of pad files is required'
+export const setBody = z.object({
+  name: z
+    .string({ error: NAME })
+    .trim()
+    .min(1, NAME)
+    .max(MAX_SET_NAME, NAME)
+    .refine(name => !/\p{Cc}/u.test(name), NAME),
+})
+export const publishBody = setBody
+  .extend({
+    files: z
+      .array(z.string({ error: FILES }).regex(/^[a-f0-9]{64}$/, FILES), { error: FILES })
+      .length(PAD_FILE_KEYS.length, FILES),
+    expected: z
+      .string({ error: 'Say which version of the pad set this replaces, or null' })
+      .nullable(),
+  })
+  .meta({ id: 'PublishPads' })
 export const setResponses = {
   200: { description: 'Pad set reference', content: json(z.strictObject({ ref: z.string() })) },
   400: { description: 'Invalid pad set', content: errorBody },
@@ -98,7 +110,7 @@ export const padRoutes: PadOperation[] = [
     responses: setResponses,
     handler: async ({ pads, role }, request) => {
       const admin = atLeast(role, 'admin')
-      const name = setName((await readJson(request)).name)
+      const { name } = await readBody(request, setBody)
       const there = (await pads.listSets()).find(set => set.name === name)
       if (there && !admin) {
         throw new Refusal(
