@@ -14,10 +14,11 @@ import { ulid } from '../../src/js/ulid.ts'
 import { toHex } from '../../src/js/utils/bytes.ts'
 import type { D1Db } from './d1.ts'
 import type { SongBucket } from './env.ts'
-import { jsonResponse, Refusal, readJson } from './http.ts'
+import { jsonResponse, Refusal } from './http.ts'
 import type { LibraryRequest } from './library-api.ts'
+import { readBody } from './request.ts'
 import { query, sql } from './sql.ts'
-import { padAudio, setName } from './team-pads.ts'
+import { padAudio, publishBody } from './team-pads.ts'
 
 /**
  * A file's ref is its set and its key, `<set>:<key>`, and for a set published whole the audio's hash too,
@@ -128,16 +129,15 @@ class LibraryPads implements PadStorage {
     return hash
   }
 
-  async publish(name: string, hashes: unknown, expected: unknown, admin: boolean): Promise<string> {
-    if (
-      !Array.isArray(hashes) ||
-      hashes.length !== PAD_FILE_KEYS.length ||
-      !hashes.every(hash => typeof hash === 'string' && /^[0-9a-f]{64}$/.test(hash))
-    )
-      throw new Refusal(400, 'A complete set of pad files is required')
+  async publish(
+    name: string,
+    hashes: string[],
+    expected: string | null,
+    admin: boolean
+  ): Promise<string> {
     const files: NonNullable<PadSetRecord['files']> = {}
     for (const [index, key] of PAD_FILE_KEYS.entries()) {
-      const hash = hashes[index] as string
+      const hash = hashes[index]
       const prefix = this.#blob(hash)
       const { objects } = await this.#bucket.list({ prefix, limit: 1 })
       if (objects[0]?.key !== prefix)
@@ -269,13 +269,8 @@ export async function stagePad(input: LibraryRequest) {
 }
 export async function publishPads(input: LibraryRequest) {
   const { pads, role } = padContext(input)
-  const body = await readJson(input.request)
+  const { name, files, expected } = await readBody(input.request, publishBody)
   return jsonResponse({
-    ref: await pads.publish(
-      setName(body.name),
-      body.files,
-      body.expected,
-      role === 'admin' || role === 'owner'
-    ),
+    ref: await pads.publish(name, files, expected, role === 'admin' || role === 'owner'),
   })
 }

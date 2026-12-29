@@ -111,7 +111,9 @@ async function client(env: Env) {
   return async (operationId: string, expected: number, body?: unknown, etag?: string) => {
     const route = internalRoutes.find(r => r.operationId === operationId)
     assert.ok(route, operationId)
-    checkInput(route, body)
+    // (the contract refuses what the route does: request-contracts.node.test.ts)
+    if (expected === 400) assert.throws(() => checkInput(route, body))
+    else checkInput(route, body)
     const request = new Request(new URL(route.path, 'https://example.test'), {
       method: route.method.toUpperCase(),
       headers: {

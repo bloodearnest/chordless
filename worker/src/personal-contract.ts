@@ -4,11 +4,13 @@ import {
   PERSONAL_PREFERENCE_KEYS,
   RETIRED_PREFERENCE_KEYS,
 } from '../../src/js/sync/personal-preference-keys.ts'
+import { limitedJson } from './http.ts'
 
 export const SETLIST_ID = /^[A-Za-z0-9_-]{1,64}$/
 // Validate the envelope separately. A bad change gets its own result and the rest still run.
 const batchOf = <T extends z.ZodType>(operation: T) =>
-  z.object({ ops: z.array(operation).max(100) })
+  z.object({ ops: z.array(operation, { error: 'Invalid batch' }).max(100, 'Invalid batch') })
+/** What a batch is read by: a change that is not well formed has an answer of its own, and the others are made (`personalChanges` is published) */
 export const setlistBatch = batchOf(z.unknown())
 
 const object = z.record(z.string(), z.unknown())
@@ -88,14 +90,54 @@ const overlays = z.looseObject({
 export const overlayDocument = z
   .strictObject({ version: z.int().nonnegative(), body: overlays })
   .meta({ id: 'PersonalOverlays' })
-// Older devices may send retired settings. The Worker drops them before saving. It keeps those of a newer app, which it does not know.
-export const overlayWrite = z.object({
-  baseVersion: z.int().nonnegative(),
-  body: overlays
-    .extend({
-      settings: settingsOf([...PERSONAL_PREFERENCE_KEYS, ...RETIRED_PREFERENCE_KEYS]),
+const MAX_DOCUMENT_BYTES = 1024 * 1024
+const SETTINGS = [...PERSONAL_PREFERENCE_KEYS, ...RETIRED_PREFERENCE_KEYS]
+const overlaysOf = (id: z.ZodString, what: string) =>
+  z
+    .record(id, z.record(z.string(), z.unknown(), { error: `Not a ${what} overlay: {}` }), {
+      error: ({ code }) => (code === 'invalid_type' ? 'Not overlays' : `Not a ${what} overlay: {}`),
     })
-    .partial()
+    .optional()
+/**
+ * What a device keeps for a person. What this Worker does not know of it, a setting or a part of the document, is a newer app's, and is kept as it
+ * came (docs/FORWARD_COMPATIBILITY.md). A retired setting, from a device not yet updated, is left out whatever it says: neither is a reason to
+ * refuse the rest, which would stop all a person keeps from being saved.
+ */
+export const overlayWrite = z.object({
+  baseVersion: z
+    .int({ error: 'A write needs the version it was made from' })
+    .nonnegative('A write needs the version it was made from'),
+  body: z
+    .looseObject(
+      {
+        settings: z
+          .looseObject(
+            Object.fromEntries(
+              SETTINGS.map(name => [
+                name,
+                RETIRED_PREFERENCE_KEYS.includes(name)
+                  ? z.unknown().optional()
+                  : z.string({ error: 'Not a setting: {}' }).nullish(),
+              ])
+            ),
+            { error: 'Not overlays' }
+          )
+          .optional(),
+        setlists: overlaysOf(z.string().regex(SETLIST_ID), 'setlist'),
+        songs: overlaysOf(z.string().min(1).max(200), 'song'),
+      },
+      { error: 'The overlays are an object' }
+    )
+    // (as it was sent: before the retired settings go, and what was left out is there)
+    .refine(body => limitedJson(body, MAX_DOCUMENT_BYTES) !== null, 'The overlays are too large')
+    .transform(({ settings = {}, setlists = {}, songs = {}, ...rest }) => ({
+      ...rest,
+      settings: Object.fromEntries(
+        Object.entries(settings).filter(([name]) => !RETIRED_PREFERENCE_KEYS.includes(name))
+      ),
+      setlists,
+      songs,
+    }))
     .describe(
       'Up to 1 MiB (1,048,576 bytes) of UTF-8 JSON before filtering. Missing sections default to empty objects.'
     ),

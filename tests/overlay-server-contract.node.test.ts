@@ -105,6 +105,33 @@ test('the submitted overlay body may contain exactly 1 MiB of UTF-8 JSON', async
   assert.deepEqual(await send('GET', null), saved)
 })
 
+test('a document that is not one is refused, by the name of what is wrong with it', async () => {
+  const send = await realServer()
+  for (const [body, error] of [
+    [undefined, 'The overlays are an object'],
+    [{ setlists: 'x' }, 'Not overlays'],
+    [{ settings: [] }, 'Not overlays'],
+    [{ settings: { pitch: 1 } }, 'Not a setting: pitch'],
+    [{ setlists: { 'a b': {} } }, 'Not a setlist overlay: a b'],
+    [{ songs: { s1: 'x' } }, 'Not a song overlay: s1'],
+  ])
+    assert.deepEqual(
+      await send('PUT', null, { baseVersion: 0, body }).then(({ status, body }) => ({
+        status,
+        body,
+      })),
+      {
+        status: 400,
+        body: { error },
+      }
+    )
+  // (a retired setting may be anything, and what a newer app keeps is not this Worker's to judge)
+  const sent = { settings: { font_ui: 1, newer: 1 }, newerPart: [1] }
+  assert.equal((await send('PUT', null, { baseVersion: 0, body: sent })).status, 200)
+  const { settings, newerPart } = (await send('GET', null)).body.body
+  assert.deepEqual({ settings, newerPart }, { settings: { newer: 1 }, newerPart: [1] })
+})
+
 // ---- what is sent ----
 
 const word = fc.constantFrom('x', 'y', 'z')

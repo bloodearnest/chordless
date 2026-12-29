@@ -8,7 +8,10 @@
  * Left out: the checks of the document's shape and size (the device makes only documents the Worker accepts, which the contract
  * test checks), and who is signed in.
  */
-import { RETIRED_PREFERENCE_KEYS } from '../src/js/sync/personal-preference-keys.ts'
+import {
+  PERSONAL_PREFERENCE_KEYS,
+  RETIRED_PREFERENCE_KEYS,
+} from '../src/js/sync/personal-preference-keys.ts'
 import { sha256Hex } from '../src/js/utils/bytes.ts'
 
 export interface OverlayDocument {
@@ -68,8 +71,12 @@ export class FakeOverlays {
       const sent = body as { baseVersion: number; body: Partial<OverlayDocument> }
       // (what the Worker does not know, a newer app's, is kept as it came: docs/FORWARD_COMPATIBILITY.md)
       const { settings = {}, setlists = {}, songs = {}, ...rest } = sent.body
+      // (those that the Worker knows first, as its schema gives them back)
+      const names = [...new Set([...PERSONAL_PREFERENCE_KEYS, ...Object.keys(settings)])]
       const kept = Object.fromEntries(
-        Object.entries(settings).filter(([key]) => !RETIRED_PREFERENCE_KEYS.includes(key))
+        names
+          .filter(key => Object.hasOwn(settings, key) && !RETIRED_PREFERENCE_KEYS.includes(key))
+          .map(key => [key, settings[key]])
       )
       const next = this.#reachable(clone({ ...rest, settings: kept, setlists, songs }))
       // (a write from version 0 is a first one: if there is one already, or a write names a version that is not the

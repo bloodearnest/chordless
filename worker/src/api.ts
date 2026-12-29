@@ -18,7 +18,7 @@ import {
 import { registerChurches } from './church-api.ts'
 import { registerEmailImports } from './email-import-api.ts'
 import type { Env } from './env.ts'
-import { jsonResponse, privateResponse, Refusal, readJson } from './http.ts'
+import { jsonResponse, privateResponse, Refusal } from './http.ts'
 import { requireSession } from './identity.ts'
 import { registerLibrary } from './library-api.ts'
 import { readOverlays, writeOverlays } from './overlays.ts'
@@ -39,6 +39,7 @@ import {
 } from './personal-setlists.ts'
 import { printOperation } from './print-api.ts'
 import { handlePrintPdf, type RenderPdf } from './print-pdf.ts'
+import { readBody } from './request.ts'
 import { registerSessions, type SessionDeps } from './session-api.ts'
 import {
   backgroundRequest,
@@ -147,10 +148,16 @@ const account = {
 const getAccount = { ...account, method: 'get', operationId: 'getAccount' } satisfies RouteConfig
 const rename = z.object({
   name: z
-    .string()
+    .string({ error: 'A name is needed' })
     .describe(
       'After trimming and collapsing whitespace, 1 to 100 Unicode code points with no control characters or unpaired surrogates.'
-    ),
+    )
+    .transform((value, context) => {
+      const name = cleanName(value)
+      if (name) return name
+      context.addIssue('A name is needed')
+      return z.NEVER
+    }),
 })
 const putAccount = {
   ...account,
@@ -201,10 +208,8 @@ function signedInRoute(route: RouteConfig, handler: Handler<Api>) {
 signedInRoute(getAccount, async c => jsonResponse(await accountInfo(c.env, c.var.accountId)))
 
 signedInRoute(putAccount, async c => {
-  // Older clients can send JSON without an application/json header. Preserve readJson's errors too.
-  const parsed = rename.safeParse(await readJson(c.req.raw))
-  const name = parsed.success && cleanName(parsed.data.name)
-  if (!name) return jsonResponse({ error: 'A name is needed' }, 400)
+  // (older clients can send JSON without an application/json header, which is no matter to it)
+  const { name } = await readBody(c.req.raw, rename)
   await query(
     c.var.db,
     sql`UPDATE accounts SET name = ${name} WHERE account_id = ${c.var.accountId}`

@@ -7,8 +7,9 @@ import { answer, authenticated, body, errorBody, invalid, pdfContent } from './a
 import { pathRoutes } from './api-paths.ts'
 import type { D1Db } from './d1.ts'
 import type { SongBucket } from './env.ts'
-import { jsonResponse, Refusal, readJson } from './http.ts'
+import { jsonResponse, Refusal } from './http.ts'
 import { requireSession } from './identity.ts'
+import { readBody } from './request.ts'
 import {
   addFile,
   listSongImports,
@@ -61,6 +62,8 @@ const signedIn = (run: Run) => async (c: Context<Api>) => {
   if (c.req.raw.method === 'HEAD') throw new Refusal(404, 'Not found')
   return run(c, DB, SONG_BUCKET, sub)
 }
+
+const ownership = z.object({ own: z.boolean({ error: 'Invalid own' }) })
 
 export function registerSongImports(api: Hono<Api>, routes: RouteConfig[]) {
   const { register, runtime } = pathRoutes(api, routes, { importId: pattern })
@@ -142,7 +145,7 @@ export function registerSongImports(api: Hono<Api>, routes: RouteConfig[]) {
       method: 'patch',
       path: item,
       operationId: 'markSongImport',
-      request: body(z.object({ own: z.boolean() })),
+      request: body(ownership),
       responses: {
         ...errors,
         200: answer('The song as it now is', z.strictObject({ import: waiting })),
@@ -152,8 +155,7 @@ export function registerSongImports(api: Hono<Api>, routes: RouteConfig[]) {
       },
     },
     signedIn(async (c, db, _bucket, account) => {
-      const { own } = await readJson(c.req.raw)
-      if (typeof own !== 'boolean') throw new Refusal(400, 'Invalid own')
+      const { own } = await readBody(c.req.raw, ownership)
       return markOwn(db, account, idOf(c), own)
     })
   )

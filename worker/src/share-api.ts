@@ -18,7 +18,7 @@ import { privateResponse, Refusal, refusing } from './http.ts'
 import { requireSession } from './identity.ts'
 import { SETLIST_ID, setlistSong } from './personal-contract.ts'
 import { setlistAccess } from './setlist-access.ts'
-import { createShare, findShare, readShare, stopShare } from './shares.ts'
+import { createShare, findShare, readShare, shareTarget, stopShare } from './shares.ts'
 import { bundle } from './song-contract.ts'
 
 const collection = '/api/shares'
@@ -32,7 +32,6 @@ export function isShareDownload(path: string) {
 }
 
 const setlistId = z.string().regex(SETLIST_ID)
-const target = z.object({ setlistId })
 const text = z.string()
 const nullable = text.nullable()
 const details = z.strictObject({ shareId, expiresAt: text }).meta({ id: 'ShareLink' })
@@ -109,7 +108,7 @@ export function registerShares(api: Hono<Api>, routes: RouteConfig[]) {
       path: collection,
       method: 'get',
       operationId: 'findSetlistShare',
-      request: { query: target },
+      request: { query: shareTarget },
       responses: { ...errors, 200: answer('Active share', details) },
     },
     'find'
@@ -120,7 +119,7 @@ export function registerShares(api: Hono<Api>, routes: RouteConfig[]) {
       path: collection,
       method: 'post',
       operationId: 'createSetlistShare',
-      request: body(target),
+      request: body(shareTarget),
       responses: {
         ...errors,
         201: answer('New share', details),
