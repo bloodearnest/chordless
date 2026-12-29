@@ -78,3 +78,16 @@ already does this for a changed setlist, `applyChangedSetlist`), whatever the or
   a change to it: the one other writer is a second tab, and the last write winning on a capo is harmless.
 
 The random-edit models hold these rules (`space-data-model.test.ts` and its neighbours: TESTING.md, "Property tests").
+
+## A promise that is not waited for
+
+Biome's `noFloatingPromises` refuses a promise that is neither waited for nor marked `void`. It is one of Biome's experimental rules (`nursery`), so its name
+may change when Biome is updated.
+
+**`void` says only that it is not waited for, and not that a failure of it is dealt with.** One that fails is reported (`unhandledrejection`, `telemetry/start.ts`)
+if reports are on, and the person sees nothing. So before writing it:
+
+- What saves something that a person asked for says when it could not, as a toast with "Try again" (`#orSay` in `setlist-page.ts`), and catches it itself.
+- What they changed is shown all the same where they need it now: a new key is drawn in the chart, saved or not.
+- What starts sound says when it did not start.
+- A move to another page (`goTo`), an animation, or drawing again is `void`: the router shows its own failure.

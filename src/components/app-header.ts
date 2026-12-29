@@ -547,7 +547,7 @@ export class AppHeader extends LitElement {
 
     // Animate a title change (one already running shows the latest heading when done)
     if (this._titleChanged(changedProperties) && !this._animating) {
-      this._animateTransition()
+      void this._animateTransition()
     }
   }
 
@@ -599,7 +599,7 @@ export class AppHeader extends LitElement {
 
     // The heading may have changed again while fading: show the latest
     if (this._titleKey() !== this._previousTitle) {
-      this._animateTransition()
+      void this._animateTransition()
     }
   }
 

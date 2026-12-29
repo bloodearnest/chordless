@@ -822,7 +822,7 @@ export class SetlistEmailImport extends LitElement {
         )
       }
       const url = `/setlist/${setlist.id}`
-      if (this.dispatchEvent(new SetlistEmailImportedEvent(url))) goTo(url)
+      if (this.dispatchEvent(new SetlistEmailImportedEvent(url))) void goTo(url)
     } catch (error) {
       console.error('[EmailImport] Could not create the setlist:', error)
       this._error = failedWith(

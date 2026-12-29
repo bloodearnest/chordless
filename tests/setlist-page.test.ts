@@ -469,6 +469,77 @@ describe('the setlist page', () => {
     })
   })
 
+  describe('a change that cannot be saved', () => {
+    /** The setlist cannot be written while `work` runs, as where the disk is full */
+    async function unwritable(work: () => Promise<unknown>) {
+      const realSave = db.updateSetlist
+      db.updateSetlist = async () => {
+        throw new Error('disk full')
+      }
+      try {
+        await work()
+      } finally {
+        db.updateSetlist = realSave
+      }
+    }
+    const said = (message: string) =>
+      expect(shownToast()).to.include({ message, kind: 'error', details: 'disk full' })
+    const again = async () => {
+      const { action } = must(shownToast())
+      clearToasts()
+      await must(action).run()
+    }
+
+    it('is told of when a song is moved, which stays where it was, and can be tried again', async () => {
+      const setlist = await open(3)
+      await unwritable(() => page.moveSong(0, 2))
+      said("Couldn't move the song.")
+      expect(titles(page.songs)).to.deep.equal(['Alpha', 'Bravo', 'Charlie'])
+
+      await again()
+      await waitUntil(async () => (await savedTitles(setlist.id))[2] === 'Alpha', 'the move')
+      expect(titles(page.songs)).to.deep.equal(['Bravo', 'Charlie', 'Alpha'])
+      expect(shownToast()).to.equal(null)
+    })
+
+    it('moves nothing else when it is tried again after another song has taken its place', async () => {
+      const setlist = await open(3)
+      await unwritable(() => page.moveSong(0, 2))
+      const { action } = must(shownToast())
+      await page.moveSong(2, 0)
+      await must(action).run()
+      await settle()
+      expect(await savedTitles(setlist.id)).to.deep.equal(['Charlie', 'Alpha', 'Bravo'])
+    })
+
+    it('is told of when a key is changed in the overview, and can be tried again', async () => {
+      const setlist = await open(3)
+      await unwritable(() => page.changeSongKeyInSetlist(1, 'D'))
+      said("Couldn't change the key of the song.")
+
+      await again()
+      const key = async () => must(await db.getSetlist(setlist.id)).songs[1].key
+      await waitUntil(async () => (await key()) === 'D', 'the key')
+    })
+
+    it('is told of when the key is changed on the song, which is shown in it all the same', async () => {
+      const setlist = await open(3)
+      page.showSong(0, true)
+      page.currentSongIndex = 0
+      const drawn = () => must(root.querySelector<SongDisplay>('#song-0 song-display'))
+      await unwritable(() => page.handleKeyChange('A'))
+      said("Couldn't save the change to Alpha.")
+      // (written in G, with a C: which is a D in the key of A)
+      const chords = () => JSON.stringify(drawn().parsed?.sections)
+      await waitUntil(() => chords().includes('"D"'), 'the chart in the new key')
+      expect(must(await db.getSetlist(setlist.id)).songs[0].key).to.equal('G')
+
+      await again()
+      const key = async () => must(await db.getSetlist(setlist.id)).songs[0].key
+      await waitUntil(async () => (await key()) === 'A', 'the key')
+    })
+  })
+
   describe('a song that fails before anything is changed', () => {
     it('is said so, with nothing to put back, when it cannot be added', async () => {
       const setlist = await open(2)

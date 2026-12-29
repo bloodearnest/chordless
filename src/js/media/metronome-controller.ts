@@ -167,7 +167,7 @@ export class MetronomeController {
 
     // Resume AudioContext if suspended
     if (this._audioContext?.state === 'suspended') {
-      this._audioContext.resume()
+      void this._audioContext.resume()
     }
 
     const normalizedTempoNote = this._normalizeTempoNote(tempoNote)

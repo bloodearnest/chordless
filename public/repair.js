@@ -331,6 +331,6 @@
       // (without storage the page cannot tell it has already been here: boot.js does not send twice anyway)
     }
   }
-  if (/[?&]phase=2(&|$)/.test(location.search)) fetchTheFiles()
-  else if (auto) clearWhatWasKept()
+  if (/[?&]phase=2(&|$)/.test(location.search)) void fetchTheFiles()
+  else if (auto) void clearWhatWasKept()
 })()

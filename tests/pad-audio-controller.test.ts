@@ -254,7 +254,7 @@ describe('PadAudioController', () => {
         audios[0].currentTime = 0
       }
       let started = false
-      controller.play().then(() => {
+      void controller.play().then(() => {
         started = true
       })
       await clock.tick(199)

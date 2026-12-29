@@ -165,4 +165,4 @@ async function start() {
 
 previewButton.addEventListener('click', preview)
 applyButton.addEventListener('click', applyClicked)
-start()
+void start()

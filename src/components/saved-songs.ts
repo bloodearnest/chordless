@@ -243,7 +243,7 @@ export class SavedSongsPage extends LitElement {
       // (tried again after a failure, it may be there already)
       if (made && !(await db.getSetlist(made.id))) await db.addSetlist(made)
       await addToSetlist(db, id, this.#going)
-      goTo(`/setlist/${id}`, { replace: true })
+      void goTo(`/setlist/${id}`, { replace: true })
     } catch (error) {
       console.error('[Import] Could not add the songs to a setlist:', error)
       toast(t('toast-saved-add-failed'), {
@@ -262,7 +262,7 @@ export class SavedSongsPage extends LitElement {
     const only = songs.length === 1 ? `/songs/${songs[0]?.song.uuid}` : '/songs'
     // (offline, there is nothing to go on with)
     const waiting = await this.api.list().catch(() => [])
-    goTo(waiting.length ? '/import-song' : only, { replace: true })
+    void goTo(waiting.length ? '/import-song' : only, { replace: true })
   }
 
   override render() {

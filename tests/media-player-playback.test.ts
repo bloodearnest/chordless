@@ -105,6 +105,26 @@ describe('the media player starting a song', () => {
       expect(player._isCurrentSongActive()).to.equal(true)
     })
 
+    it('says that the pad did not start, where the browser refuses it or it fails, and is ready to try again', async () => {
+      const refused = async () => {
+        pads.loadFailed = true
+      }
+      const failed = async () => {
+        throw new Error('no audio')
+      }
+      for (const play of [refused, failed]) {
+        pads.play = play
+        await view('a', 'G')
+        await player._startSong()
+        expect(player._padLoadFailed).to.equal(true)
+        expect(player._fadingIn).to.equal(false)
+        await player.updateComplete
+        expect(player.shadowRoot.querySelector('help-tooltip')?.textContent).to.contain('G!')
+        await player._stop()
+        expect(player._padLoadFailed).to.equal(false)
+      }
+    })
+
     it('does nothing with a song that has no key', async () => {
       await player._handleSongChange(new SongChangeEvent({ songId: 'x', metadata: {} } as never))
       await player._startSong()

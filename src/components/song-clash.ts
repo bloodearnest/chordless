@@ -329,7 +329,7 @@ export class SongClash extends LitElement {
           ? 'song-clash-done-library-kept'
           : 'song-clash-done-library'
     toast(t(done, { title: data.title, library: data.library }))
-    goTo(`/songs/${encodeURIComponent(data.uuid)}`)
+    void goTo(`/songs/${encodeURIComponent(data.uuid)}`)
   }
 
   override render() {

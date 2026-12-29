@@ -80,6 +80,9 @@
         "noNonNullAssertion": "error",
         "useTemplate": "error"
       },
+      "nursery": {
+        "noFloatingPromises": "error"
+      },
       "suspicious": {
         "noExplicitAny": "error",
         "noAsyncPromiseExecutor": "error",

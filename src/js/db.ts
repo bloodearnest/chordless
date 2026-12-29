@@ -245,7 +245,7 @@ export class ChordlessDB {
         setAmbient({ dbVersion: this.db.version })
         if (upgradedFrom !== null) report('upgraded')
         resolve()
-        ensurePersistentStorage(this.spaceId)
+        void ensurePersistentStorage(this.spaceId)
       }
 
       request.onupgradeneeded = event => {

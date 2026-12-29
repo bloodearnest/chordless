@@ -79,7 +79,7 @@ export function startMediaPlayer({
     const onChange = () => {
       if (!wanted()) return
       doc.removeEventListener('media-player-settings:change', onChange)
-      loadMediaPlayer(load)
+      void loadMediaPlayer(load)
     }
     doc.addEventListener('media-player-settings:change', onChange)
   }

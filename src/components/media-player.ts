@@ -458,17 +458,17 @@ export class MediaPlayer extends LitElement {
     if (event.code === 'Space' && !isTypingInField(event)) {
       event.preventDefault()
       if (this._isOffSetlist()) {
-        if (this._isPlaying()) this._stop()
+        if (this._isPlaying()) void this._stop()
       } else if (this._isCurrentSongActive() && this._isPlaying()) {
-        this._stop()
+        void this._stop()
       } else {
-        this._startSong()
+        void this._startSong()
       }
     }
     // Stop button on Escape - fade out and stop
     if (event.code === 'Escape') {
       event.preventDefault()
-      this._stop()
+      void this._stop()
     }
   }
 
@@ -710,10 +710,10 @@ export class MediaPlayer extends LitElement {
     if (this._activeSongKey) {
       if (this._padsOn) {
         // Turn pads on - fade in
-        this._fadeIn()
+        void this._fadeIn()
       } else {
         // Turn pads off - fade out
-        this._fadeOut()
+        void this._fadeOut()
       }
     }
     // Song is still "playing" - toggles just control outputs
@@ -816,8 +816,16 @@ export class MediaPlayer extends LitElement {
 
     this._fadingIn = true
     this._padsOn = true
-    await this._padController.play()
-    this._fadingIn = false
+    try {
+      await this._padController.play()
+      // (a browser may refuse to start it: the display says so, and not that it plays)
+      if (this._padController.loadFailed) this._padLoadFailed = true
+    } catch (error) {
+      console.error('[MediaPlayer] Could not start the pad:', error)
+      this._padLoadFailed = true
+    } finally {
+      this._fadingIn = false
+    }
   }
 
   async _fadeOut(): Promise<void> {

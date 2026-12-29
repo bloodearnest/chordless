@@ -158,7 +158,7 @@ export class AddSongModal {
     songList.dense = true
     songList.addEventListener(SongSelectEvent.type, event => {
       const { song } = event
-      if (song) this.#pick(song)
+      if (song) void this.#pick(song)
     })
     results.appendChild(songList)
   }

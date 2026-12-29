@@ -45,7 +45,7 @@ describe('the export panel', () => {
     realClick = HTMLAnchorElement.prototype.click
     HTMLAnchorElement.prototype.click = function (this: HTMLAnchorElement) {
       if (this.download) {
-        fetch(this.href)
+        void fetch(this.href)
           .then(response => response.blob())
           .then(blob => downloads.push({ name: this.download, size: blob.size }))
       }

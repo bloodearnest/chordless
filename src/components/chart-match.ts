@@ -114,7 +114,7 @@ export class ChartMatch extends LitElement {
     try {
       const key = startingKey(found.key, this.chart?.song.key)
       await addToSetlist(this.db as ChordlessDB, this._setlistId, [{ song: found, key }])
-      goTo(`/setlist/${this._setlistId}`)
+      void goTo(`/setlist/${this._setlistId}`)
     } catch (error) {
       console.error('[Import] Could not add a chart’s song to a setlist:', error)
       toast(t('toast-import-save-failed', { title: found.title }), {

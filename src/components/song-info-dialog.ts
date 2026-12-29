@@ -179,7 +179,7 @@ export class SongInfoDialog extends LitElement {
     this._data = null
     const shown: [string, string, string] = [songId, title, uuid || open]
     this._shown = shown
-    this._load.run(shown)
+    void this._load.run(shown)
     await this._open()
   }
 
@@ -199,7 +199,7 @@ export class SongInfoDialog extends LitElement {
       return
     }
     // (the song again, with its chart as saved)
-    if (this._shown) this._load.run(this._shown)
+    if (this._shown) void this._load.run(this._shown)
     const songId = this._shown?.[0] ?? ''
     this.dispatchEvent(
       new SongRangeChangedEvent(songId, event.range && formatRange(event.range, event.key))

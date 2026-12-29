@@ -64,6 +64,11 @@ toast-setlist-version-failed = Couldn't change the variant of the song.
 toast-setlists-move-failed = Couldn't change the setlists.
 toast-setlist-version-not-in-library = Other people couldn't open { $version }, as it isn't in the church's library yet. Try again once it is there.
 toast-setlist-song-remove-failed = Couldn't remove the song from the setlist.
+toast-setlist-song-move-failed = Couldn't move the song.
+toast-setlist-song-key-failed = Couldn't change the key of the song.
+# The new key, tempo or capo is shown, but was not kept. { $title } is the song.
+toast-setlist-song-setting-failed = Couldn't save the change to { $title }.
+toast-setlist-song-structure-failed = Couldn't change the structure of the song.
 
 toast-setlist-create-failed = Couldn't create the setlist.
 

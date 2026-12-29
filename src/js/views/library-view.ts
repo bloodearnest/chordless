@@ -324,7 +324,7 @@ export class LibraryView extends PageView {
       this.#scrollTo(this.#songView.value, 'instant')
     }
     this.#observeScrollBack()
-    this.restoreScroll(this.#libraryList.value, this.restoredState?.scroll)
+    void this.restoreScroll(this.#libraryList.value, this.restoredState?.scroll)
   }
 
   override updated(changed: PropertyValues<this>): void {
@@ -346,7 +346,7 @@ export class LibraryView extends PageView {
     const { melody: _was, ...route } = this.#route
     if (!route.songUuid || on === this._asSheet) return
     this._asSheet = on
-    goTo(buildUrl(on ? { ...route, melody: true } : route), { replace: true })
+    void goTo(buildUrl(on ? { ...route, melody: true } : route), { replace: true })
   }
 
   /** Look for the open song's lead sheet: a song with none is shown as its chart, whatever was asked */
@@ -410,7 +410,7 @@ export class LibraryView extends PageView {
       const route = this.#route
       if (route.songUuid || (route.search ?? '') === search) return
       this.#searchEcho = search
-      goTo(buildUrl({ ...route, search }), { replace: true })
+      void goTo(buildUrl({ ...route, search }), { replace: true })
     }, LibraryView.searchPauseMs)
   }
 
@@ -422,7 +422,7 @@ export class LibraryView extends PageView {
       search: this._search.trim(),
       ...(noLeadSheet ? { noLeadSheet: true } : {}),
     })
-    goTo(url, { replace: true })
+    void goTo(url, { replace: true })
   }
 
   /** A route that names a search other than one this view put there (a link, reload, back) sets the box */
@@ -470,7 +470,7 @@ export class LibraryView extends PageView {
   }
 
   #openVersion(songUuid: string): void {
-    goTo(buildUrl({ name: 'songs', songUuid }))
+    void goTo(buildUrl({ name: 'songs', songUuid }))
   }
 
   /** A chart was edited, or that was undone: show that variant, drawn again if it is the one that is open */
@@ -508,7 +508,7 @@ export class LibraryView extends PageView {
     if (!container) return
     const closeOnList = () => {
       if (this.#route.songUuid && container.scrollLeft < container.clientWidth / 2) {
-        goTo(buildUrl({ name: 'songs' }))
+        void goTo(buildUrl({ name: 'songs' }))
       }
     }
     if ('onscrollend' in window) {

@@ -517,7 +517,7 @@ export class ImportQueue extends LitElement {
       const taken = this._songs?.find(song => song.id === id)
       // (one that needs something, or that this page has something to say of, is seen here first. The person may have gone on already)
       const hasNews = this._oldBookmark || this._refused.length > 0
-      if (taken && !needOf(taken) && !hasNews && this.isConnected) goTo(`/import-song/${id}`)
+      if (taken && !needOf(taken) && !hasNews && this.isConnected) void goTo(`/import-song/${id}`)
     } finally {
       this._fromBookmarklet = false
     }
@@ -753,7 +753,7 @@ export class ImportQueue extends LitElement {
     this._noneSaved = !saved.size
     // (the person may have gone to another page while they were saved)
     if (saved.size && this.isConnected)
-      goTo(savedSongsUrl({ spaceId: this._spaceId, songs: [...saved.values()] }))
+      void goTo(savedSongsUrl({ spaceId: this._spaceId, songs: [...saved.values()] }))
   }
 
   #renderSaveAll(ready: WaitingSong[]) {
