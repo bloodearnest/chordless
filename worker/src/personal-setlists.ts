@@ -19,18 +19,20 @@ import { mayLeaveOut, putBack } from './put-back.ts'
 import { setlistSnapshot } from './setlist-account.ts'
 import { writeSetlistBatch } from './setlist-batch.ts'
 import { Invalid, keptOf, parseSetlist } from './space-data.ts'
-import { fromRow, type SetlistRow } from './team-setlists.ts'
+import { insertInto, query, type Sql, setting, sql } from './sql.ts'
+import { fromRow, type SetlistRow, setlistColumns } from './team-setlists.ts'
 
 /** The songs of a setlist are all in the person's own library (a library with no songs in it holds none) */
-const OWN_SONGS = `NOT EXISTS (SELECT 1 FROM json_each(?) s WHERE NOT EXISTS (
+const ownSongs = (songs: string, account: string): Sql =>
+  sql`NOT EXISTS (SELECT 1 FROM json_each(${songs}) s WHERE NOT EXISTS (
   SELECT 1 FROM library_songs ls JOIN libraries l ON l.library_id = ls.library_id
-  WHERE l.account_id = ? AND ls.song_uuid = json_extract(s.value, '$.songUuid')))`
+  WHERE l.account_id = ${account} AND ls.song_uuid = json_extract(s.value, '$.songUuid')))`
 
 async function mine(db: D1Db, account: string, id: string): Promise<SpaceSetlist | null> {
-  const row = await db
-    .prepare('SELECT * FROM setlists WHERE account_id = ? AND setlist_id = ?')
-    .bind(account, id)
-    .first<SetlistRow>()
+  const row = await query(
+    db,
+    sql`SELECT * FROM setlists WHERE account_id = ${account} AND setlist_id = ${id}`
+  ).first<SetlistRow>()
   return row ? fromRow(row) : null
 }
 
@@ -53,12 +55,12 @@ async function apply(
     return { status: 'invalid', error: 'Invalid version' }
 
   if (op.op === 'delete') {
-    const result = await db
-      .prepare(
-        'DELETE FROM setlists WHERE account_id = ? AND setlist_id = ? AND (? IS NULL OR version = ?)'
-      )
-      .bind(account, op.id, base ?? null, base ?? null)
-      .run()
+    const result = await query(
+      db,
+      sql`DELETE
+      FROM setlists
+      WHERE account_id = ${account} AND setlist_id = ${op.id} AND (${base ?? null} IS NULL OR version = ${base ?? null})`
+    ).run()
     if (result.meta.changes) return { status: 'ok', version: 0 }
     const row = await mine(db, account, op.id)
     return row ? { status: 'conflict', current: row } : { status: 'ok', version: 0 }
@@ -82,33 +84,24 @@ async function apply(
     return { status: 'invalid', error: 'The leader of your own setlist is you, or a name' }
   if (record.leaderId !== null && record.leaderName)
     return { status: 'invalid', error: 'The leader is you or a name, not both' }
-  const songs = JSON.stringify(record.songs)
-  const values = [
-    record.date,
-    record.time,
-    record.type,
-    record.name,
-    record.leaderId,
-    record.leaderName,
-    record.createdBy,
-    record.createdAt,
-    JSON.stringify(record.body),
-    songs,
-  ]
-  const now = new Date().toISOString()
+  const columns = setlistColumns(record, new Date().toISOString())
+  const allowed = ownSongs(columns.songs, account)
   try {
-    const result =
+    const result = await query(
+      db,
       base === null
-        ? await db
-            .prepare(`INSERT INTO setlists (account_id, setlist_id, date, time, type, name, leader_id, leader_name, created_by, created_at, body, songs, unknown, version, modified_at)
-              SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ? WHERE ${OWN_SONGS}`)
-            .bind(account, op.id, ...values, kept, now, songs, account)
-            .run()
-        : await db
-            .prepare(`UPDATE setlists SET date = ?, time = ?, type = ?, name = ?, leader_id = ?, leader_name = ?, created_by = ?, created_at = ?, body = ?, songs = ?, unknown = COALESCE(?, unknown), version = version + 1, modified_at = ?
-              WHERE account_id = ? AND setlist_id = ? AND version = ? AND ${OWN_SONGS}`)
-            .bind(...values, kept, now, account, op.id, base, songs, account)
-            .run()
+        ? insertInto(
+            'setlists',
+            { account_id: account, setlist_id: op.id, ...columns, unknown: kept, version: 1 },
+            allowed
+          )
+        : sql`UPDATE setlists SET ${setting({
+            ...columns,
+            unknown: sql`COALESCE(${kept}, unknown)`,
+            version: sql`version + 1`,
+          })}
+          WHERE account_id = ${account} AND setlist_id = ${op.id} AND version = ${base} AND ${allowed}`
+    ).run()
     if (result.meta.changes) return { status: 'ok', version: base === null ? 1 : base + 1 }
   } catch (error) {
     /* v8 ignore next -- an unexpected database failure must propagate to the Worker error handler */
@@ -124,37 +117,35 @@ async function apply(
 }
 
 export async function ensurePersonalLibrary(db: D1Db, account: string) {
-  await db
-    .prepare(
-      'INSERT OR IGNORE INTO libraries (library_id, account_id, created_at) VALUES (?, ?, ?)'
-    )
-    .bind(ulid(), account, new Date().toISOString())
-    .run()
-  const library = await db
-    .prepare('SELECT library_id FROM libraries WHERE account_id = ?')
-    .bind(account)
-    .first<{ library_id: string }>()
+  await query(
+    db,
+    sql`INSERT OR IGNORE INTO libraries (library_id, account_id, created_at) VALUES (${ulid()}, ${account}, ${new Date().toISOString()})`
+  ).run()
+  const library = await query(
+    db,
+    sql`SELECT library_id FROM libraries WHERE account_id = ${account}`
+  ).first<{ library_id: string }>()
   return jsonResponse({ libraryId: library?.library_id })
 }
 
 export async function getPersonalLibrary(db: D1Db, account: string) {
   // What the account has on the server, without making a library: a device with a Personal space still on Drive asks, to learn
   // that another device has moved it (docs/CENTRAL_STORAGE.md)
-  const held = await db
-    .prepare(`SELECT l.library_id AS libraryId,
+  const held = await query(
+    db,
+    sql`SELECT l.library_id AS libraryId,
           (SELECT count(*) FROM library_songs s WHERE s.library_id = l.library_id) AS songs,
           (SELECT count(*) FROM setlists t WHERE t.account_id = l.account_id) AS setlists
-          FROM libraries l WHERE l.account_id = ?`)
-    .bind(account)
-    .first<{ libraryId: string; songs: number; setlists: number }>()
+          FROM libraries l WHERE l.account_id = ${account}`
+  ).first<{ libraryId: string; songs: number; setlists: number }>()
   return jsonResponse(held ?? { libraryId: null, songs: 0, setlists: 0 })
 }
 
 export async function listPersonalSetlists(db: D1Db, account: string, request: Request) {
-  const { results } = await db
-    .prepare('SELECT * FROM setlists WHERE account_id = ? ORDER BY date, setlist_id')
-    .bind(account)
-    .all<SetlistRow>()
+  const { results } = await query(
+    db,
+    sql`SELECT * FROM setlists WHERE account_id = ${account} ORDER BY date, setlist_id`
+  ).all<SetlistRow>()
   // Kept by the browser and the service worker, and asked again each time (a 304 if nothing changed), as the
   // Team data is. Private: it is one person's, so a shared cache must not keep it for anyone else
   const data = { setlists: results.map(fromRow) }

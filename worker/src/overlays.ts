@@ -25,6 +25,7 @@ import type { D1Db } from './d1.ts'
 import { conditionalJson, isRecord, limitedJson, Refusal, readJson } from './http.ts'
 import { SETLIST_ID } from './personal-contract.ts'
 import { mayLeaveOut, putBack } from './put-back.ts'
+import { insertInto, query, sql } from './sql.ts'
 
 const MAX_DOCUMENT_BYTES = 1024 * 1024
 
@@ -65,26 +66,26 @@ function parse(value: unknown): Overlays | string {
 /** The setlists of these ids that the account may reach: its own, and those of teams of churches it is in */
 async function reachableSetlists(db: D1Db, account: string, ids: string[]): Promise<Set<string>> {
   if (!ids.length) return new Set()
-  const { results } = await db
-    .prepare(`SELECT s.setlist_id FROM setlists s WHERE s.setlist_id IN (SELECT value FROM json_each(?)) AND (s.account_id = ?
+  const { results } = await query(
+    db,
+    sql`SELECT s.setlist_id FROM setlists s WHERE s.setlist_id IN (SELECT value FROM json_each(${JSON.stringify(ids)})) AND (s.account_id = ${account}
       OR EXISTS (SELECT 1 FROM teams t JOIN churches c ON c.church_id = t.church_id
-        JOIN church_members m ON m.church_id = c.church_id AND m.account_id = ?
-        WHERE t.space_id = s.space_id AND c.ended_at IS NULL))`)
-    .bind(JSON.stringify(ids), account, account)
-    .all<{ setlist_id: string }>()
+        JOIN church_members m ON m.church_id = c.church_id AND m.account_id = ${account}
+        WHERE t.space_id = s.space_id AND c.ended_at IS NULL))`
+  ).all<{ setlist_id: string }>()
   return new Set(results.map(row => row.setlist_id))
 }
 
 /** The songs of these uuids that are in a library the account may reach: its own, or its churches' */
 async function reachableSongs(db: D1Db, account: string, uuids: string[]): Promise<Set<string>> {
   if (!uuids.length) return new Set()
-  const { results } = await db
-    .prepare(`SELECT ls.song_uuid FROM library_songs ls JOIN libraries l ON l.library_id = ls.library_id
-      WHERE ls.song_uuid IN (SELECT value FROM json_each(?)) AND (l.account_id = ?
-      OR EXISTS (SELECT 1 FROM churches c JOIN church_members m ON m.church_id = c.church_id AND m.account_id = ?
-        WHERE c.church_id = l.church_id AND c.ended_at IS NULL))`)
-    .bind(JSON.stringify(uuids), account, account)
-    .all<{ song_uuid: string }>()
+  const { results } = await query(
+    db,
+    sql`SELECT ls.song_uuid FROM library_songs ls JOIN libraries l ON l.library_id = ls.library_id
+      WHERE ls.song_uuid IN (SELECT value FROM json_each(${JSON.stringify(uuids)})) AND (l.account_id = ${account}
+      OR EXISTS (SELECT 1 FROM churches c JOIN church_members m ON m.church_id = c.church_id AND m.account_id = ${account}
+        WHERE c.church_id = l.church_id AND c.ended_at IS NULL))`
+  ).all<{ song_uuid: string }>()
   return new Set(results.map(row => row.song_uuid))
 }
 
@@ -114,10 +115,10 @@ async function reachable(db: D1Db, account: string, overlays: Overlays): Promise
 }
 
 async function current(db: D1Db, account: string): Promise<{ version: number; body: Overlays }> {
-  const row = await db
-    .prepare('SELECT body, version FROM account_overlays WHERE account_id = ?')
-    .bind(account)
-    .first<{ body: string; version: number }>()
+  const row = await query(
+    db,
+    sql`SELECT body, version FROM account_overlays WHERE account_id = ${account}`
+  ).first<{ body: string; version: number }>()
   if (!row) return { version: 0, body: empty() }
   return { version: row.version, body: await reachable(db, account, JSON.parse(row.body)) }
 }
@@ -145,18 +146,20 @@ export async function writeOverlays(db: D1Db, account: string, request: Request)
   try {
     const result =
       base === 0
-        ? await db
-            .prepare(
-              'INSERT INTO account_overlays (account_id, body, version, modified_at) VALUES (?, ?, 1, ?)'
-            )
-            .bind(account, body, now)
-            .run()
-        : await db
-            .prepare(
-              'UPDATE account_overlays SET body = ?, version = version + 1, modified_at = ? WHERE account_id = ? AND version = ?'
-            )
-            .bind(body, now, account, base)
-            .run()
+        ? await query(
+            db,
+            insertInto('account_overlays', {
+              account_id: account,
+              body,
+              version: 1,
+              modified_at: now,
+            })
+          ).run()
+        : await query(
+            db,
+            sql`UPDATE account_overlays SET body = ${body}, version = version + 1, modified_at = ${now}
+      WHERE account_id = ${account} AND version = ${base as number}`
+          ).run()
     if (result.meta.changes) return Response.json({ version: (base as number) + 1 })
   } catch (error) {
     /* v8 ignore next -- an unexpected Cloudflare D1 database failure must propagate to the Worker error handler */

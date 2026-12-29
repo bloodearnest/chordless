@@ -61,11 +61,17 @@ export function insertInto(table: string, row: Record<string, SqlValue>, where?:
   return where ? sql`${into} SELECT ${list} WHERE ${where}` : sql`${into} VALUES (${list})`
 }
 
-/** What an UPDATE sets, each value beside the name of its column */
-export function setting(row: Record<string, SqlValue>): Sql {
-  const columns = Object.keys(row)
-  for (const name of columns) if (!NAME.test(name)) throw new Error(`Not a name: ${name}`)
-  return new Sql(columns.map(name => `${name} = ?`).join(', '), Object.values(row))
+/** What an UPDATE sets, each value beside the name of its column: a value, or SQL that works it out (`version: sql\`version + 1\``) */
+export function setting(row: Record<string, SqlValue | Sql>): Sql {
+  const sets = Object.entries(row).map(([name, value]) => {
+    if (!NAME.test(name)) throw new Error(`Not a name: ${name}`)
+    const { sql: text, values } = sql`${value}`
+    return new Sql(`${name} = ${text}`, values)
+  })
+  return new Sql(
+    sets.map(each => each.sql).join(', '),
+    sets.flatMap(each => each.values)
+  )
 }
 
 /** The statement, to run or to put in a batch */

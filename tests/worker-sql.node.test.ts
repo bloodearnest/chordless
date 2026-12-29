@@ -195,6 +195,25 @@ describe('a row to insert', () => {
     )
   })
 
+  test('can be changed by what SQL works out, with the values of that in their place', async () => {
+    const { db, sql: raw } = d1Db()
+    raw.exec('CREATE TABLE things (id INTEGER, name TEXT, note TEXT) STRICT')
+    await fc.assert(
+      fc.asyncProperty(text, fc.option(text), fc.nat(1000), async (name, note, more) => {
+        raw.exec("DELETE FROM things; INSERT INTO things VALUES (1, 'one', 'two')")
+        const to = {
+          id: sql`id + ${more}`,
+          name,
+          note: sql`COALESCE(${note}, note)`,
+        }
+        await query(db, sql`UPDATE things SET ${setting(to)} WHERE name = ${'one'}`).run()
+        const thing = await query(db, sql`SELECT * FROM things`).first()
+        assert.deepEqual(thing, { id: 1 + more, name, note: note ?? 'two' })
+      }),
+      { ...params, numRuns: Math.min(params.numRuns, 300) }
+    )
+  })
+
   test('has no name but a plain one, as a name becomes part of the text', () => {
     for (const bad of ['a; DROP TABLE teams', 'A', '1a', 'a b', '', 'a"'])
       for (const make of [() => insertInto('things', { [bad]: 1 }), () => setting({ [bad]: 1 })])
