@@ -6,9 +6,10 @@
  * as counters. The setlist and the song are on those spans, not on every span: a background sync is
  * not about the song on screen. Going live keeps one id across a reload, so a service is one session.
  */
-import { getLive } from '../live.ts'
-import { getTelemetryPreference } from '../preferences.ts'
+
 import type { LayoutWatcher } from '../setlist/layout-check.ts'
+import { getTelemetryPreference } from '../settings/preferences.ts'
+import { getLive } from '../sync/live.ts'
 import { setAmbient } from './context.ts'
 import { FrameMonitor } from './frames.ts'
 import { getDeviceId } from './ids.ts'

@@ -8,7 +8,7 @@
  */
 /* v8 ignore start -- needs `cloudflare:workers`: only workerd has it (worker.node.test.ts runs it there, unmeasured) */
 import { DurableObject, type DurableObjectState } from 'cloudflare:workers'
-import { CHANGED, LIVE_PROTOCOL, PING, PONG } from '../../src/js/live-protocol.ts'
+import { CHANGED, LIVE_PROTOCOL, PING, PONG } from '../../src/js/sync/live-protocol.ts'
 import type { Env } from './env.ts'
 import { judgeSender } from './live-relay.ts'
 

@@ -6,7 +6,7 @@
  *   t('toast-setlist-moved', { title, space: target.name })
  *
  * so that they can be reworded without reading any code, by hand, or in the running app in dev
- * (Alt + right click on a message: js/copy-editor.ts).
+ * (Alt + right click on a message: js/app/copy-editor.ts).
  */
 import { FluentBundle, FluentResource, type FluentVariable } from '@fluent/bundle'
 import catalogue from '../text/en.ts'
@@ -58,7 +58,7 @@ export function setTextTap(next: TextTap | null): void {
 export const TEXT_CHANGED = 'chordless-text-changed'
 
 /**
- * Dev only: take a new catalogue (the editor, js/copy-editor.ts, gets it from the dev server when
+ * Dev only: take a new catalogue (the editor, js/app/copy-editor.ts, gets it from the dev server when
  * src/text/en.ts is written, by it or by hand), and say so. Nothing in the app's own modules is
  * Vite's, so that a service worker with nothing cached ahead (the dev server's) still finds them offline.
  */

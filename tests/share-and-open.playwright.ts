@@ -120,9 +120,9 @@ test('a PDF chart shared to the app finds its song in the library, for a setlist
 }) => {
   await withWaitingSongs(page)
   const songUuid = await page.evaluate(async () => {
-    const { openDefaultSpace } = await import('/js/all-spaces.ts')
-    const { createSong } = await import('/js/song-add.ts')
-    const { createSetlist } = await import('/js/new-setlist.ts')
+    const { openDefaultSpace } = await import('/js/spaces/all-spaces.ts')
+    const { createSong } = await import('/js/library/song-add.ts')
+    const { createSetlist } = await import('/js/setlist/new-setlist.ts')
     const db = await openDefaultSpace()
     await db.addSetlist(createSetlist({ date: '2099-01-04' }))
     const chart = '{title: Great Is He}\n{key: D}\n[D]Words here'
@@ -137,7 +137,7 @@ test('a PDF chart shared to the app finds its song in the library, for a setlist
   await match.getByRole('button', { name: 'Add', exact: true }).click()
   await page.waitForURL(/\/setlist\//)
   const saved = await page.evaluate(async () => {
-    const { openDefaultSpace } = await import('/js/all-spaces.ts')
+    const { openDefaultSpace } = await import('/js/spaces/all-spaces.ts')
     const db = await openDefaultSpace()
     const setlists = await db.getAllSetlists()
     return {

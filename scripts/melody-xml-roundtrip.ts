@@ -7,9 +7,9 @@
  */
 import { readdirSync } from 'node:fs'
 import { join } from 'node:path'
-import type { Score, ScoreEvent, ScoreNote } from '../src/js/score.ts'
-import { writeMusicXml } from '../src/js/score-musicxml.ts'
-import { readMusicXml } from '../src/js/score-musicxml-read.ts'
+import type { Score, ScoreEvent, ScoreNote } from '../src/js/score/score.ts'
+import { writeMusicXml } from '../src/js/score/score-musicxml.ts'
+import { readMusicXml } from '../src/js/score/score-musicxml-read.ts'
 import { readPdf } from './melody-pdf-spike.ts'
 
 const dir = process.argv[2] as string

@@ -1,7 +1,7 @@
-/** The notice of a lead sheet, laid out as CCLI's is (src/js/score-notice.ts) */
+/** The notice of a lead sheet, laid out as CCLI's is (src/js/score/score-notice.ts) */
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { layoutNotice } from '../src/js/score-notice.ts'
+import { layoutNotice } from '../src/js/score/score-notice.ts'
 
 const adonai = [
   'Adonai',

@@ -1,5 +1,5 @@
 import { expect } from '@open-wc/testing'
-import { getLive, goLive, isLiveSetlist, LiveChangeEvent, leaveLive } from '../src/js/live.ts'
+import { getLive, goLive, isLiveSetlist, LiveChangeEvent, leaveLive } from '../src/js/sync/live.ts'
 
 function heard(call: () => void): LiveChangeEvent['live'][] {
   const lives: LiveChangeEvent['live'][] = []

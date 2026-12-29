@@ -1,5 +1,5 @@
 import { css, html, LitElement } from 'lit'
-import { songProgress, watchSongProgress } from '../js/song-sync-progress.ts'
+import { songProgress, watchSongProgress } from '../js/sync/song-sync-progress.ts'
 import { t } from '../js/text.ts'
 import './progress-bar.ts'
 

@@ -1,18 +1,18 @@
 import { css, html, LitElement, nothing, type PropertyValues } from 'lit'
 import type { ChartAnnotations } from '../js/annotations/shown.ts'
+import type { PitchId } from '../js/chart/instrument-pitch.ts'
+import type { SungOrder } from '../js/chart/sung-order.ts'
+import type { Tuning } from '../js/chart/tuning.ts'
 import type { ParsedChart, SectionState } from '../js/data-types.ts'
-import type { PitchId } from '../js/instrument-pitch.ts'
-import type { SongCues } from '../js/score-section.ts'
-import type { ShownScore } from '../js/score-shown.ts'
+import type { SongCues } from '../js/score/score-section.ts'
+import type { ShownScore } from '../js/score/score-shown.ts'
 import {
   DEFAULT_PRINT_LAYOUT,
   everythingStates,
   type PrintContent,
   type PrintMode,
 } from '../js/setlist/print-plan.ts'
-import type { SungOrder } from '../js/sung-order.ts'
 import { t } from '../js/text.ts'
-import type { Tuning } from '../js/tuning.ts'
 import './score-view.ts'
 import './song-display.ts'
 import { BarGrid } from './bar-grid.ts'

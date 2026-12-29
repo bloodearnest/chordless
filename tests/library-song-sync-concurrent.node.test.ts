@@ -4,12 +4,12 @@
  */
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import type { WorkerConnection } from '../src/js/account/worker-call.ts'
 import type { SongRecord } from '../src/js/data-types.ts'
 import type { ChordlessDB } from '../src/js/db.ts'
-import { syncLibrarySongs, syncPersonalLibrarySongs } from '../src/js/library-song-sync.ts'
-import { PartlySynced } from '../src/js/partly-synced.ts'
+import { syncLibrarySongs, syncPersonalLibrarySongs } from '../src/js/sync/library-song-sync.ts'
+import { PartlySynced } from '../src/js/sync/partly-synced.ts'
 import { sha256Hex } from '../src/js/utils/bytes.ts'
-import type { WorkerConnection } from '../src/js/worker-call.ts'
 
 const later = () => new Promise(done => setTimeout(done, 1))
 

@@ -1,6 +1,6 @@
 import { expect } from '@open-wc/testing'
 import type { Space } from '../src/js/data-types.ts'
-import { syncLinkedSetlist } from '../src/js/setlist-access.ts'
+import { syncLinkedSetlist } from '../src/js/setlist/setlist-access.ts'
 
 const { describe, it } = window
 const team = { spaceId: 'team-1', name: 'Music', churchId: 'church-1', role: 'reader' as const }

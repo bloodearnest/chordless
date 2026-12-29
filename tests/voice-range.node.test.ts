@@ -1,5 +1,5 @@
 /**
- * Whether a melody can be sung in a key (src/js/voice-range.ts, docs/RANGE.md).
+ * Whether a melody can be sung in a key (src/js/chart/voice-range.ts, docs/RANGE.md).
  */
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
@@ -9,7 +9,7 @@ import {
   octaveNearGreen,
   type RangeStatus,
   rangeStatus,
-} from '../src/js/voice-range.ts'
+} from '../src/js/chart/voice-range.ts'
 
 const SEMITONES: Record<string, number> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }
 

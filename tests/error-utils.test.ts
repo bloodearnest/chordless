@@ -1,4 +1,5 @@
 import { expect } from '@open-wc/testing'
+import { TeamError } from '../src/js/account/worker-call.ts'
 import {
   errorMessage,
   failedWith,
@@ -8,7 +9,6 @@ import {
 } from '../src/js/utils/errors.ts'
 import { transactionError } from '../src/js/utils/idb.ts'
 import { showStatusMessage } from '../src/js/utils/status-message.ts'
-import { TeamError } from '../src/js/worker-call.ts'
 
 const { describe, it } = window
 

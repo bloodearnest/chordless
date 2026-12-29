@@ -5,7 +5,7 @@ import {
   getAllSongUserPrefs,
   getSongUserPrefs,
   setSongUserPref,
-} from '../src/js/song-user-prefs.ts'
+} from '../src/js/library/song-user-prefs.ts'
 import { suppressConsoleLogs } from './test-helpers.ts'
 
 const { describe, it, beforeEach, afterEach } = window

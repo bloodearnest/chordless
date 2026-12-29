@@ -20,7 +20,7 @@ test('a worker sends and refreshes setlists after the last Chordless tab closes'
     await context.addInitScript(() => localStorage.setItem('setup-done', '1'))
     await openApp(page, '/')
     await page.evaluate(async () => {
-      const { ensureDefaultSpace, updateSpace } = await import('/js/space.ts')
+      const { ensureDefaultSpace, updateSpace } = await import('/js/spaces/space.ts')
       const { id } = await ensureDefaultSpace()
       await updateSpace(id, { server: { libraryId: 'mine', movedAt: new Date().toISOString() } })
     })
@@ -56,9 +56,9 @@ test('a worker sends and refreshes setlists after the last Chordless tab closes'
         Object.defineProperty(navigator.permissions, 'query', {
           value: async () => ({ state: 'granted' }),
         })
-        const { storeSignIn } = await import('/js/google-auth.ts')
-        const { openDefaultSpace } = await import('/js/all-spaces.ts')
-        const { syncSpaceDataFor } = await import('/js/space-data-runtime.ts')
+        const { storeSignIn } = await import('/js/account/google-auth.ts')
+        const { openDefaultSpace } = await import('/js/spaces/all-spaces.ts')
+        const { syncSpaceDataFor } = await import('/js/sync/space-data-runtime.ts')
         const send = window.fetch.bind(window)
         window.fetch = async (input, init) => {
           const path = new URL(input instanceof Request ? input.url : String(input), location.href)

@@ -1,13 +1,13 @@
 /**
- * What a section's controls do (src/js/section-rules.ts), from any state a section can be in, one kept by an older build among them.
+ * What a section's controls do (src/js/chart/section-rules.ts), from any state a section can be in, one kept by an older build among them.
  * Properties, seeded (docs/TESTING.md, "Property tests"). To look further:
  *   CHORDLESS_FUZZ_RUNS=20000 CHORDLESS_FUZZ_SEED=$RANDOM just test-node tests/section-rules.node.test.ts
  */
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import fc from 'fast-check'
+import { afterAction, asSongShown, type SectionFacts } from '../src/js/chart/section-rules.ts'
 import type { HideMode, SectionState } from '../src/js/data-types.ts'
-import { afterAction, asSongShown, type SectionFacts } from '../src/js/section-rules.ts'
 
 const params = {
   numRuns: Number(process.env.CHORDLESS_FUZZ_RUNS ?? 1000),

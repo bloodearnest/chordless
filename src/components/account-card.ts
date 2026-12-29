@@ -5,8 +5,8 @@ import {
   cachedAccount,
   loadAccount,
   saveAccountName,
-} from '../js/account-info.ts'
-import type { SignInState, UserInfo } from '../js/google-auth.ts'
+} from '../js/account/account-info.ts'
+import type { SignInState, UserInfo } from '../js/account/google-auth.ts'
 import { t } from '../js/text.ts'
 import { errorMessage, failedWith } from '../js/utils/errors.ts'
 import type { AppModal } from './app-modal.ts'
@@ -116,7 +116,9 @@ export class AccountCard extends LitElement {
   /** Look at the sign-in again (the first look, and after anything that changes it) */
   async refresh(): Promise<void> {
     // (neither of these throws: a failed check is a user who is not signed in)
-    const { getSignInState, getCurrentUserInfo, isEmailOnly } = await import('../js/google-auth.ts')
+    const { getSignInState, getCurrentUserInfo, isEmailOnly } = await import(
+      '../js/account/google-auth.ts'
+    )
     const state = await getSignInState()
     this._emailOnly = state !== 'signed-out' && (await isEmailOnly())
     this._user = state === 'signed-out' ? null : await getCurrentUserInfo()
@@ -144,7 +146,7 @@ export class AccountCard extends LitElement {
     this._busy = true
     this._message = null
     try {
-      const { linkGoogle } = await import('../js/google-auth.ts')
+      const { linkGoogle } = await import('../js/account/google-auth.ts')
       await linkGoogle()
       await this.refresh()
     } catch (error) {
@@ -164,7 +166,7 @@ export class AccountCard extends LitElement {
   async _logout(): Promise<void> {
     if (!(await this._logoutModal.value?.ask())) return
     try {
-      const { logout } = await import('../js/google-auth.ts')
+      const { logout } = await import('../js/account/google-auth.ts')
       await logout()
       await this.refresh()
       this._message = { text: t('account-logged-out'), type: 'success' }

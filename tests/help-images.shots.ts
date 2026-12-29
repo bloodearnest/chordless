@@ -74,7 +74,7 @@ test('the pictures of the setlist pages and the library', async ({ page }, testI
 
   // ---- A song: one with a tempo and a time signature, and a capo, so the header shows them all
   await page.evaluate(async () => {
-    const { openDefaultSpace } = await import('/js/all-spaces.ts')
+    const { openDefaultSpace } = await import('/js/spaces/all-spaces.ts')
     const db = await openDefaultSpace()
     const chordpro = await db.getChordPro('chordpro-alphasong')
     if (!chordpro) throw new Error('no chordpro')

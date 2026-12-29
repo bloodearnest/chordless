@@ -1,6 +1,6 @@
 // The instrumentals of a song that has a lead sheet are drawn by the bar (docs/JAZZ_CHARTS.md), however the song comes to be on the screen. A
 // setlist gave a song its lead sheet only when it was opened, and not when it was swiped to: its instrumentals were then a line of chords.
-import { writeMusicXml } from '../src/js/score-musicxml.ts'
+import { writeMusicXml } from '../src/js/score/score-musicxml.ts'
 import { expect, openApp, seedSetlist, test } from './fixtures.ts'
 import { measure, melodyOf } from './score-build.ts'
 
@@ -23,8 +23,8 @@ test('a song that is swiped to has the bars of its lead sheet, as one that is op
 }) => {
   const url = await seedSetlist(page)
   await page.evaluate(async sheet => {
-    const { openDefaultSpace } = await import('/js/all-spaces.ts')
-    const { scoreRecord } = await import('/js/score-record.ts')
+    const { openDefaultSpace } = await import('/js/spaces/all-spaces.ts')
+    const { scoreRecord } = await import('/js/score/score-record.ts')
     const db = await openDefaultSpace()
     for (const song of await db.getAllSongs()) {
       const chart = await db.getChordPro(song.chordproFileId)
@@ -66,8 +66,8 @@ test('a section of bars opens smoothly to its full height, with no jump at the e
   const url = await seedSetlist(page)
   await page.evaluate(
     async sheet => {
-      const { openDefaultSpace } = await import('/js/all-spaces.ts')
-      const { scoreRecord } = await import('/js/score-record.ts')
+      const { openDefaultSpace } = await import('/js/spaces/all-spaces.ts')
+      const { scoreRecord } = await import('/js/score/score-record.ts')
       const db = await openDefaultSpace()
       for (const song of await db.getAllSongs()) {
         const chart = await db.getChordPro(song.chordproFileId)

@@ -9,7 +9,7 @@
  *   GET  /api/account/setlists         every one of them
  *   POST /api/account/setlists/batch   { ops: [{ kind: 'setlist', op: 'put' | 'delete', id, baseVersion, record }] }
  */
-import type { SpaceOp, SpaceOpResult, SpaceSetlist } from '../../src/js/space-data-types.ts'
+import type { SpaceOp, SpaceOpResult, SpaceSetlist } from '../../src/js/sync/space-data-types.ts'
 import { ulid } from '../../src/js/ulid.ts'
 import type { D1Db } from './d1.ts'
 import type { Env } from './env.ts'

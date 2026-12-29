@@ -2,15 +2,13 @@ import { css, html, LitElement, nothing } from 'lit'
 import { createRef, type Ref, ref } from 'lit/directives/ref.js'
 import './help-tooltip.ts'
 import './setlists-on-another.ts'
-import { openDefaultSpace } from '../js/all-spaces.ts'
-import { tellEdited } from '../js/chart-edited.ts'
 import type { SongRecord } from '../js/data-types.ts'
 import type { ChordlessDB } from '../js/db.ts'
-import { churchChanged, churchChangeWords } from '../js/library-change.ts'
-import { unfitIn } from '../js/sheet-original.ts'
-import { listVersions } from '../js/song-choice.ts'
-import { describeOrigin } from '../js/song-source.ts'
-import { lastUsedIn, usageOfVersion } from '../js/song-usage.ts'
+import { tellEdited } from '../js/library/chart-edited.ts'
+import { churchChanged, churchChangeWords } from '../js/library/library-change.ts'
+import { listVersions } from '../js/library/song-choice.ts'
+import { describeOrigin } from '../js/library/song-source.ts'
+import { lastUsedIn, usageOfVersion } from '../js/library/song-usage.ts'
 import {
   deleteOnlyVersion,
   deleteVariant,
@@ -23,14 +21,16 @@ import {
   reportAs,
   setlistsUsing,
   variantsOf,
-} from '../js/song-versions.ts'
-import { getSpaceById } from '../js/space.ts'
-import { mayChangeSong, mayDeleteSong, mayEditCharts } from '../js/team-roles.ts'
+} from '../js/library/song-versions.ts'
+import { givenName } from '../js/library/variant-name.ts'
+import { describeNumber, describeUse, viewsOf } from '../js/library/version-views.ts'
+import { unfitIn } from '../js/score/sheet-original.ts'
+import { openDefaultSpace } from '../js/spaces/all-spaces.ts'
+import { getSpaceById } from '../js/spaces/space.ts'
+import { mayChangeSong, mayDeleteSong, mayEditCharts } from '../js/spaces/team-roles.ts'
 import { t } from '../js/text.ts'
 import { toast } from '../js/toast.ts'
 import { errorMessage } from '../js/utils/errors.ts'
-import { givenName } from '../js/variant-name.ts'
-import { describeNumber, describeUse, viewsOf } from '../js/version-views.ts'
 import type { SongEditor } from './song-editor.ts'
 import './song-editor.ts'
 import { buttonStyles } from './shared-styles.ts'
@@ -329,7 +329,7 @@ export class SongVersions extends LitElement {
   /** Give a variant back as it was before anybody put it right, with a way to undo that */
   async #giveBack({ uuid, title }: SongRecord): Promise<void> {
     try {
-      const { undoFixes } = await import('../js/edited-chart.ts')
+      const { undoFixes } = await import('../js/library/edited-chart.ts')
       const saved = await undoFixes(await this._database(), uuid)
       const said = t('toast-song-original', { title })
       // (told by the editor, as an edit is: the list and the page hear of it, and of its undoing)

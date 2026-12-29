@@ -1,7 +1,7 @@
-// The answer at the top of the This device page (src/js/device-summary.ts)
+// The answer at the top of the This device page (src/js/app/device-summary.ts)
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { type DeviceFacts, deviceSummary } from '../src/js/device-summary.ts'
+import { type DeviceFacts, deviceSummary } from '../src/js/app/device-summary.ts'
 
 const FINE: DeviceFacts = {
   known: true,

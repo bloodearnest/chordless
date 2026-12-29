@@ -1,8 +1,8 @@
 import { css, html, nothing } from 'lit'
 import type { Badge, SongRecord } from '../js/data-types.ts'
+import { givenName, kindOf } from '../js/library/variant-name.ts'
+import { badgeOf } from '../js/library/version-views.ts'
 import { t } from '../js/text.ts'
-import { givenName, kindOf } from '../js/variant-name.ts'
-import { badgeOf } from '../js/version-views.ts'
 
 /** For what shows `renderSourceTags` */
 export const tagStyles = css`

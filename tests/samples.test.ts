@@ -1,9 +1,8 @@
 import { expect } from '@open-wc/testing'
-import { openDefaultSpace } from '../src/js/all-spaces.ts'
-import { getDefaultSpaceId, setDefaultSpaceId } from '../src/js/default-space.ts'
-
-import { addSampleSetlist, SAMPLE_SOURCE } from '../src/js/samples.ts'
-import { createSpace, deleteSpace } from '../src/js/space.ts'
+import { addSampleSetlist, SAMPLE_SOURCE } from '../src/js/library/samples.ts'
+import { openDefaultSpace } from '../src/js/spaces/all-spaces.ts'
+import { getDefaultSpaceId, setDefaultSpaceId } from '../src/js/spaces/default-space.ts'
+import { createSpace, deleteSpace } from '../src/js/spaces/space.ts'
 import { suppressConsoleLogs } from './test-helpers.ts'
 
 const { describe, it, beforeEach, afterEach } = window

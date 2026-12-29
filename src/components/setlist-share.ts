@@ -1,22 +1,22 @@
 import { css, html, LitElement, nothing } from 'lit'
 import { createRef, type Ref, ref } from 'lit/directives/ref.js'
 import qrcode from 'qrcode-generator'
+import { workerConnection } from '../js/account/worker-connection.ts'
 import type { Setlist } from '../js/data-types.ts'
 import type { ChordlessDB } from '../js/db.ts'
 import { rich } from '../js/rich-text.ts'
+import { type ListedSong, songListHtml, songListText } from '../js/setlist/song-list-text.ts'
 import {
   createServerShare,
   findServerShare,
   type ServerShare,
   stopServerShare,
-} from '../js/server-share.ts'
-import { type ListedSong, songListHtml, songListText } from '../js/setlist/song-list-text.ts'
-import { setlistLink } from '../js/setlist-link.ts'
-import { getSpaceById, onChordless, syncsBack } from '../js/space.ts'
+} from '../js/share/server-share.ts'
+import { setlistLink } from '../js/share/setlist-link.ts'
+import { getSpaceById, onChordless, syncsBack } from '../js/spaces/space.ts'
 import { t } from '../js/text.ts'
 import { formatSetlistDate, setlistTitle } from '../js/utils/date-utils.ts'
 import { errorMessage, failedWith } from '../js/utils/errors.ts'
-import { workerConnection } from '../js/worker-connection.ts'
 import type { AppModal } from './app-modal.ts'
 import './app-modal.ts'
 import './icon.ts'
@@ -305,7 +305,7 @@ export class SetlistShare extends LitElement {
   /** Make sure the Worker has the setlist before it is shared (a test gives its own) */
   /* v8 ignore next 3 -- needs the account and the database of the device: space-data-runtime is tested above it */
   syncFirst: (spaceId: string) => Promise<void> = async spaceId =>
-    (await import('../js/space-data-runtime.ts')).syncSpaceDataFor(spaceId)
+    (await import('../js/sync/space-data-runtime.ts')).syncSpaceDataFor(spaceId)
 
   /** Whether the setlist is shared by a link (the share button has a dot for it) */
   get shared(): boolean {

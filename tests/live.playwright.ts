@@ -241,7 +241,7 @@ test.describe('Editing a setlist', () => {
     await page.setViewportSize({ width: 320, height: 568 })
     const url = await seedSetlist(page)
     await page.evaluate(async uuid => {
-      const { openDefaultSpace } = await import('/js/all-spaces.ts')
+      const { openDefaultSpace } = await import('/js/spaces/all-spaces.ts')
       const db = await openDefaultSpace()
       // (each its part in Alpha's chart, by its place there: its verse, then its chorus)
       const section = (id: string, name: string, at: number) => ({
@@ -302,7 +302,7 @@ test.describe('Editing a setlist', () => {
     await page.setViewportSize({ width: 320, height: 568 })
     const url = await seedSetlist(page)
     await page.evaluate(async uuid => {
-      const { openDefaultSpace } = await import('/js/all-spaces.ts')
+      const { openDefaultSpace } = await import('/js/spaces/all-spaces.ts')
       const db = await openDefaultSpace()
       await db.saveChordPro({
         id: 'chordpro-acoustic',

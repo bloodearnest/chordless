@@ -4,11 +4,11 @@ import {
   SetlistShare,
   SetlistShareChangeEvent,
 } from '../src/components/setlist-share.ts'
-import { openDefaultSpace } from '../src/js/all-spaces.ts'
 import type { ChordlessDB } from '../src/js/db.ts'
-import { getDefaultSpaceId, setDefaultSpaceId } from '../src/js/default-space.ts'
-import { createSetlist } from '../src/js/new-setlist.ts'
-import { createSpace, deleteSpace, updateSpace } from '../src/js/space.ts'
+import { createSetlist } from '../src/js/setlist/new-setlist.ts'
+import { openDefaultSpace } from '../src/js/spaces/all-spaces.ts'
+import { getDefaultSpaceId, setDefaultSpaceId } from '../src/js/spaces/default-space.ts'
+import { createSpace, deleteSpace, updateSpace } from '../src/js/spaces/space.ts'
 import '../src/components/setlist-share.ts'
 import { must } from './must.ts'
 import { waitUntil } from './test-helpers.ts'

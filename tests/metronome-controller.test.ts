@@ -10,7 +10,7 @@ import {
   type ClickEnvelope,
   type ClickOscillator,
   MetronomeController,
-} from '../src/js/metronome-controller.ts'
+} from '../src/js/media/metronome-controller.ts'
 
 class MockAudioContext implements ClickAudioContext {
   state: string

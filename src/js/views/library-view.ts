@@ -15,7 +15,7 @@ import { classMap } from 'lit/directives/class-map.js'
 import { keyed } from 'lit/directives/keyed.js'
 import { createRef, ref } from 'lit/directives/ref.js'
 import { styleMap } from 'lit/directives/style-map.js'
-import { spaceTitle } from '../space-label.ts'
+import { spaceTitle } from '../spaces/space-label.ts'
 import { t } from '../text.ts'
 import '../../components/app-header.ts'
 import type { AddToSetlistDialog } from '../../components/add-to-setlist-dialog.ts'
@@ -49,8 +49,13 @@ import type { SectionActionEvent } from '../../components/song-section.ts'
 import type { SongDisplayChangeEvent } from '../../components/song-settings-popover.ts'
 import type { StructureJumpEvent } from '../../components/structure-viewer.ts'
 import '../../components/status-message.ts'
-import { findSong, withSpace } from '../all-spaces.ts'
-import type { ChartEditedEvent } from '../chart-edited.ts'
+import { goTo } from '../app/navigation.ts'
+import { buildUrl, type Route } from '../app/router.ts'
+import { openModeOf } from '../chart/section-content.ts'
+import { afterAction } from '../chart/section-rules.ts'
+import { showSongAs, songShownAs } from '../chart/song-shown.ts'
+import { libraryStructure, type ViewerEntry, viewerEntries } from '../chart/structure-viewer.ts'
+import { getAvailableKeys, transposeKeyName, transposeSong } from '../chart/transpose.ts'
 import type {
   ParsedChart,
   SectionState,
@@ -60,7 +65,9 @@ import type {
 } from '../data-types.ts'
 import { watchData } from '../data-watcher.ts'
 import { type ChordlessDB, openSpace } from '../db.ts'
-import { goToSection } from '../go-to-section.ts'
+import { importRoot } from '../import/stage-pdf.ts'
+import type { ChartEditedEvent } from '../library/chart-edited.ts'
+import { goToSection } from '../library/go-to-section.ts'
 import {
   filterByPlace,
   type LibraryPlace,
@@ -68,9 +75,15 @@ import {
   placesOf,
   saveLeftOut,
   spacePlaces,
-} from '../library-spaces.ts'
-import { goTo } from '../navigation.ts'
-import { withSongsFromElsewhere, withSpaceName } from '../other-songs.ts'
+} from '../library/library-spaces.ts'
+import { withSongsFromElsewhere, withSpaceName } from '../library/other-songs.ts'
+import { findSongs, lacksLeadSheet, onlyVersion } from '../library/song-choice.ts'
+import { getLibrarySongs } from '../library/song-read.ts'
+import { givenName, kindOf } from '../library/variant-name.ts'
+import type { Score } from '../score/score.ts'
+import { scoreWithKey } from '../score/score-shown.ts'
+import { isEditMode, setBodyEditMode } from '../setlist/edit-mode-ui.ts'
+import { startsAs } from '../setlist/section-defaults.ts'
 import {
   getDevicePitchUp,
   getNashvilleMinor,
@@ -79,27 +92,14 @@ import {
   PitchPreferenceEvent,
   SectionDefaultsEvent,
   StructureViewerEvent,
-} from '../preferences.ts'
-import { buildUrl, type Route } from '../router.ts'
-import type { Score } from '../score.ts'
-import { scoreWithKey } from '../score-shown.ts'
-import { openModeOf } from '../section-content.ts'
-import { afterAction } from '../section-rules.ts'
-import { isEditMode, setBodyEditMode } from '../setlist/edit-mode-ui.ts'
-import { startsAs } from '../setlist/section-defaults.ts'
-import { findSongs, lacksLeadSheet, onlyVersion } from '../song-choice.ts'
-import { getLibrarySongs } from '../song-read.ts'
-import { showSongAs, songShownAs } from '../song-shown.ts'
-import { getSpaceById, listSpaces } from '../space.ts'
-import { importRoot } from '../stage-pdf.ts'
-import { libraryStructure, type ViewerEntry, viewerEntries } from '../structure-viewer.ts'
-import { mayDeleteSong, mayEditCharts } from '../team-roles.ts'
+} from '../settings/preferences.ts'
+import { findSong, withSpace } from '../spaces/all-spaces.ts'
+import { getSpaceById, listSpaces } from '../spaces/space.ts'
+import { mayDeleteSong, mayEditCharts } from '../spaces/team-roles.ts'
 import { reportError } from '../telemetry/telemetry.ts'
 import { toast } from '../toast.ts'
-import { getAvailableKeys, transposeKeyName, transposeSong } from '../transpose.ts'
 import { errorMessage } from '../utils/errors.ts'
 import { warmSearch } from '../utils/song-filter.ts'
-import { givenName, kindOf } from '../variant-name.ts'
 import { PageView, type ViewState } from './page-view.ts'
 
 /** The preferences the open song is drawn with here: an instrument's pitch (its lead sheet), what sections show, and the order beside it */
@@ -209,7 +209,7 @@ export class LibraryView extends PageView {
       // for the ones no space has
       const spaces = await listSpaces()
       // (with libraries on, a church's teams read one library: its songs are listed once)
-      const { onePerLibrary } = await import('../library-scope.ts')
+      const { onePerLibrary } = await import('../spaces/library-scope.ts')
       const listed = await onePerLibrary(spaces)
       const places = spacePlaces(spaces)
       const scored = new Set<string>()
@@ -244,7 +244,7 @@ export class LibraryView extends PageView {
     args: () => [this._editing],
     task: async ([editing]): Promise<DeletedSong[]> => {
       if (!editing) return []
-      const { onePerLibrary } = await import('../library-scope.ts')
+      const { onePerLibrary } = await import('../spaces/library-scope.ts')
       const spaces = (await listSpaces()).filter(
         space => !space.readOnly && mayDeleteSong(space.team?.role ?? null)
       )

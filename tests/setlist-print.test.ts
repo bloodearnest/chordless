@@ -6,7 +6,7 @@ import { AnnotationRequestEvent, type SongSection } from '../src/components/song
 import { sectionAnchor } from '../src/js/annotations/anchor.ts'
 import { annotationsBySection } from '../src/js/annotations/shown.ts'
 import { noSources, putAnnotation } from '../src/js/annotations/store.ts'
-import { ChordProParser } from '../src/js/parser.ts'
+import { ChordProParser } from '../src/js/chart/parser.ts'
 import type { PrintContent } from '../src/js/setlist/print-plan.ts'
 import { makeAnnotation } from './builders.ts'
 

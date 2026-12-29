@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { placesOf, readPart } from '../src/js/section-place.ts'
+import { placesOf, readPart } from '../src/js/chart/section-place.ts'
 
 describe('readPart', () => {
   it('reads the bar and the row, and nothing that is not both', () => {

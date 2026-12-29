@@ -2,8 +2,8 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import type { ChordProRecord, ScoreRecord, SongRecord } from '../src/js/data-types.ts'
 import type { ChordlessDB } from '../src/js/db.ts'
-import { refreshDetection } from '../src/js/detection-gate.ts'
-import { writeMusicXml } from '../src/js/score-musicxml.ts'
+import { refreshDetection } from '../src/js/library/detection-gate.ts'
+import { writeMusicXml } from '../src/js/score/score-musicxml.ts'
 import { measure, melodyOf } from './score-build.ts'
 
 const found = (over: Record<string, unknown> = {}) => ({

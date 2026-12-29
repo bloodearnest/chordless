@@ -54,15 +54,15 @@ comparison saved on the chart. Those details let a generated chart stay with its
 between the chart and its lead sheet. The order the song is sung in (its form, with what a leader set) goes with it too, and the
 text an edited chart had before the edit (`songs/….before-edit.cho`), as they do when songs are copied to another space.
 
-"Reset from this export" puts the songs and setlists here back to what the file has (`src/js/space-restore.ts`). A song keeps its link to
+"Reset from this export" puts the songs and setlists here back to what the file has (`src/js/spaces/space-restore.ts`). A song keeps its link to
 its library, so it is sent as an edit of the song. What an older file does not say, such as the order sung, is left as it is here.
 
-What each field of a song is, and whether a backup holds it, is said once, in `src/js/song-fields.ts`, which the sync reads as well.
+What each field of a song is, and whether a backup holds it, is said once, in `src/js/library/song-fields.ts`, which the sync reads as well.
 Copying names the fields for itself. `tests/song-copies.test.ts` sends a song with every field each way: a field added to
 `SongRecord` does not compile there until it has a value, and is then lost by a way only if the test says why.
 
 ## Where it is in the code
 
-`src/js/space.ts` (the registry), `db.ts` (a space's database), `team-memberships.ts` (the teams the person follows),
+`src/js/spaces/space.ts` (the registry), `db.ts` (a space's database), `team-memberships.ts` (the teams the person follows),
 `space-data*.ts` and `library-song-sync.ts` (sync), `worker/src/church.ts`, `team-setlists.ts`, `personal-setlists.ts`,
 `library-songs.ts`, `library-pads.ts` (the Worker's side).

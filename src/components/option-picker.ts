@@ -1,9 +1,9 @@
 import { css, html, LitElement, nothing } from 'lit'
 import { createRef, type Ref, ref } from 'lit/directives/ref.js'
+import type { RangeNote } from '../js/chart/voice-range.ts'
 import { DialogPopup } from '../js/dialog-popup.ts'
 import { t } from '../js/text.ts'
 import { frameBounds } from '../js/utils/frame.ts'
-import type { RangeNote } from '../js/voice-range.ts'
 import { rangeBadge, rangeBadgeStyles } from './range-badge.ts'
 
 /**

@@ -6,14 +6,14 @@
  */
 
 import { expect } from '@open-wc/testing'
-import { cleanLicence } from '../src/js/ccli-licence.ts'
+import { TeamError } from '../src/js/account/worker-call.ts'
+import { cleanLicence } from '../src/js/chart/ccli-licence.ts'
 import type { Space } from '../src/js/data-types.ts'
-import { getDefaultSpaceId, setDefaultSpaceId } from '../src/js/default-space.ts'
-import { createSpace, deleteSpace, getSpaceById, updateSpace } from '../src/js/space.ts'
+import { getDefaultSpaceId, setDefaultSpaceId } from '../src/js/spaces/default-space.ts'
+import { createSpace, deleteSpace, getSpaceById, updateSpace } from '../src/js/spaces/space.ts'
+import { outranks } from '../src/js/spaces/team-roles.ts'
+import { inviteLink, learnOfMove } from '../src/js/spaces/team-spaces.ts'
 import { isTeamMember } from '../src/js/storage/space-storage.ts'
-import { outranks } from '../src/js/team-roles.ts'
-import { inviteLink, learnOfMove } from '../src/js/team-spaces.ts'
-import { TeamError } from '../src/js/worker-call.ts'
 import { type FakeAuthWorker, installFakeAuthWorker, sessionFor } from './fake-auth-worker.ts'
 import { suppressConsoleLogs } from './test-helpers.ts'
 

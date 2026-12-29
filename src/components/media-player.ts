@@ -4,24 +4,24 @@ import { t } from '../js/text.ts'
 import './help-tooltip.ts'
 import './app-modal.ts'
 import './icon.ts'
-import { DoubleClickToggleEvent, SongChangeEvent } from '../js/app-events.ts'
-import { RouteChangeEvent } from '../js/app-router.ts'
-import { loadMediaPlayerState, saveMediaPlayerState } from '../js/media-player-state.ts'
+import { DoubleClickToggleEvent, SongChangeEvent } from '../js/app/app-events.ts'
+import { RouteChangeEvent } from '../js/app/app-router.ts'
+import { loadMediaPlayerState, saveMediaPlayerState } from '../js/media/media-player-state.ts'
 import {
   DEFAULT_DOUBLE_CLICK_BELOW_BPM,
   loadMediaSettings,
   type MediaSettings,
   saveMediaSettings,
   wantsDoubleClick,
-} from '../js/media-settings.ts'
-import { MetronomeController, normalizeTempoNote } from '../js/metronome-controller.ts'
-import { PadAudioController } from '../js/pad-audio-controller.ts'
+} from '../js/media/media-settings.ts'
+import { MetronomeController, normalizeTempoNote } from '../js/media/metronome-controller.ts'
+import { PadAudioController } from '../js/media/pad-audio-controller.ts'
 import {
   getActivePadSet,
   listPadSets,
   type PadSet,
   PadSetChangedEvent,
-} from '../js/pad-set-service.ts'
+} from '../js/media/pad-set-service.ts'
 import { isInModalDialog, isTypingInField } from '../js/utils/keyboard.ts'
 import { pointerPosition, trackPointer } from '../js/utils/pointer-drag.ts'
 import { MediaSettingsChangeEvent } from './media-player-settings.ts'

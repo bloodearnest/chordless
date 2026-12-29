@@ -2,7 +2,7 @@
 import type { RouteConfig } from '@hono/zod-openapi'
 import { type Handler, Hono, type MiddlewareHandler } from 'hono'
 import { z } from 'zod'
-import { cleanName } from '../../src/js/clean-name.ts'
+import { cleanName } from '../../src/js/account/clean-name.ts'
 import { accountInfo } from './account.ts'
 import {
   answer,

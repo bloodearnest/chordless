@@ -3,7 +3,7 @@ import '../src/components/song-display.ts'
 import { ContextProvider } from '@lit/context'
 import type { SongDisplay } from '../src/components/song-display.ts'
 import type { SongSection } from '../src/components/song-section.ts'
-import { ChordProParser } from '../src/js/parser.ts'
+import { ChordProParser } from '../src/js/chart/parser.ts'
 
 const { describe, it } = window
 
@@ -75,7 +75,7 @@ describe('song-display', () => {
   })
 
   it('moves the chords up by the tuning and down by the capo, as one capo would', async () => {
-    const { displayPreferencesContext } = await import('../src/js/display-preferences.ts')
+    const { displayPreferencesContext } = await import('../src/js/chart/display-preferences.ts')
     const host = document.createElement('div')
     const provider = new ContextProvider(host, {
       context: displayPreferencesContext,
@@ -116,7 +116,7 @@ describe('song-display', () => {
   })
 
   it('names notes plainly in its sections when the person has chosen to', async () => {
-    const { displayPreferencesContext } = await import('../src/js/display-preferences.ts')
+    const { displayPreferencesContext } = await import('../src/js/chart/display-preferences.ts')
     const host = document.createElement('div')
     const provider = new ContextProvider(host, {
       context: displayPreferencesContext,
@@ -147,7 +147,7 @@ describe('song-display', () => {
   })
 
   it('moves the chords up by the instrument pitch, the song’s or the setlist’s over the device’s', async () => {
-    const { displayPreferencesContext } = await import('../src/js/display-preferences.ts')
+    const { displayPreferencesContext } = await import('../src/js/chart/display-preferences.ts')
     const host = document.createElement('div')
     const provider = new ContextProvider(host, {
       context: displayPreferencesContext,
@@ -196,7 +196,7 @@ describe('song-display', () => {
 
   it('passes down how chords are to be shown, by the page’s preferences', async () => {
     // (A provider of its own, so the user's preferences, which other tests use, are left alone)
-    const { displayPreferencesContext } = await import('../src/js/display-preferences.ts')
+    const { displayPreferencesContext } = await import('../src/js/chart/display-preferences.ts')
     const host = document.createElement('div')
     const provider = new ContextProvider(host, {
       context: displayPreferencesContext,

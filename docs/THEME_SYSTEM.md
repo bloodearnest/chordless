@@ -2,7 +2,7 @@
 
 Colours, type and scale are CSS custom properties. They inherit through shadow DOM, so Lit components use
 them without being told about the theme. `src/css/style.css` declares them (the light values on `:root`);
-`src/js/theme-manager.ts` (`themeManager`, a singleton) holds the theme definitions, sets the variables on
+`src/js/settings/theme-manager.ts` (`themeManager`, a singleton) holds the theme definitions, sets the variables on
 `<html>`, saves the choice in `localStorage` and follows the system's light/dark preference. A playground
 with every control is at `/dev/theme.html` (`just serve`).
 

@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
+import type { WorkerConnection } from '../src/js/account/worker-call.ts'
 import type { Space } from '../src/js/data-types.ts'
-import { writeMusicXml } from '../src/js/score-musicxml.ts'
-import { importRoot, keepOnServer, type StagedPdfs, stagePdf } from '../src/js/stage-pdf.ts'
-import type { WorkerConnection } from '../src/js/worker-call.ts'
+import { importRoot, keepOnServer, type StagedPdfs, stagePdf } from '../src/js/import/stage-pdf.ts'
+import { writeMusicXml } from '../src/js/score/score-musicxml.ts'
 import { measure as m, melodyOf } from './score-build.ts'
 
 const base = { name: 'S', createdDate: 'c', modifiedDate: 'm' }

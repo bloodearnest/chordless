@@ -1,8 +1,9 @@
 import { expect } from '@open-wc/testing'
-import { apiCompatibility } from '../src/js/api-compatibility.ts'
-import { LiveChangeEvent, type LiveState } from '../src/js/live.ts'
-import type { LiveChannelEvents, LiveStatus } from '../src/js/live-channel.ts'
-import type { Changed } from '../src/js/live-protocol.ts'
+import { TeamSpacesAddedEvent } from '../src/js/spaces/team-memberships.ts'
+import { apiCompatibility } from '../src/js/sync/api-compatibility.ts'
+import { LiveChangeEvent, type LiveState } from '../src/js/sync/live.ts'
+import type { LiveChannelEvents, LiveStatus } from '../src/js/sync/live-channel.ts'
+import type { Changed } from '../src/js/sync/live-protocol.ts'
 import {
   AWAY_MS,
   type LiveChannelLike,
@@ -13,7 +14,7 @@ import {
   livePath,
   liveTargets,
   SHARE_POLL_MS,
-} from '../src/js/live-sync.ts'
+} from '../src/js/sync/live-sync.ts'
 import {
   getLiveSyncCanLead,
   getLiveSyncOthers,
@@ -21,9 +22,8 @@ import {
   LiveFollowEvent,
   LiveSyncStatusEvent,
   leadFollowers,
-} from '../src/js/live-sync-status.ts'
-import { SyncPushedEvent } from '../src/js/space-data-runtime.ts'
-import { TeamSpacesAddedEvent } from '../src/js/team-memberships.ts'
+} from '../src/js/sync/live-sync-status.ts'
+import { SyncPushedEvent } from '../src/js/sync/space-data-runtime.ts'
 
 const { describe, it } = window
 

@@ -5,8 +5,8 @@
 import { expect } from '@open-wc/testing'
 import { trace } from '@opentelemetry/api'
 import { InMemorySpanExporter, SimpleSpanProcessor, TracerProvider } from '@opentelemetry/sdk-trace'
-import { setTelemetryPreference } from '../src/js/preferences.ts'
-import { matchRoute } from '../src/js/router.ts'
+import { matchRoute } from '../src/js/app/router.ts'
+import { setTelemetryPreference } from '../src/js/settings/preferences.ts'
 import {
   runSpeedTest,
   type SpeedTestPlace,

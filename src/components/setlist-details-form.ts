@@ -3,8 +3,8 @@ import { css, html, LitElement } from 'lit'
 import { live } from 'lit/directives/live.js'
 import { createRef, type Ref, ref } from 'lit/directives/ref.js'
 import type { Person, Setlist } from '../js/data-types.ts'
-import { NEW_PERSON, resolvePerson } from '../js/leaders.ts'
-import { determineSetlistType, SETLIST_TYPES } from '../js/new-setlist.ts'
+import { determineSetlistType, SETLIST_TYPES } from '../js/setlist/new-setlist.ts'
+import { NEW_PERSON, resolvePerson } from '../js/spaces/leaders.ts'
 import { t } from '../js/text.ts'
 
 /** What the form collects (and a setlist keeps) */

@@ -3,7 +3,7 @@
  * device and kept for the next time (docs/LAZY_SONGS.md).
  */
 import { expect } from '@open-wc/testing'
-import { getLearnedWindowLevel } from '../src/js/preferences.ts'
+import { getLearnedWindowLevel } from '../src/js/settings/preferences.ts'
 import { LONG_FRAME_MS } from '../src/js/telemetry/frames.ts'
 import { useSetlistPage } from './setlist-page-harness.ts'
 import { waitUntil } from './test-helpers.ts'

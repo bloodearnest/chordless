@@ -1,9 +1,5 @@
 import { css, html, LitElement, nothing } from 'lit'
-import { openDefaultSpace } from '../js/all-spaces.ts'
-import type { ChordlessDB } from '../js/db.ts'
-import { churchChanged } from '../js/library-change.ts'
-import { changeSongForm } from '../js/song-change.ts'
-import type { FormDocument, StructureName } from '../js/song-form-document.ts'
+import type { FormDocument, StructureName } from '../js/chart/song-form-document.ts'
 import {
   chosenStructure,
   type ShownStructure,
@@ -14,9 +10,13 @@ import {
   withEdited,
   withoutEdited,
   withStructuresOf,
-} from '../js/song-structures.ts'
-import { getSpaceById } from '../js/space.ts'
-import { mayChangeSong } from '../js/team-roles.ts'
+} from '../js/chart/song-structures.ts'
+import type { ChordlessDB } from '../js/db.ts'
+import { churchChanged } from '../js/library/library-change.ts'
+import { changeSongForm } from '../js/library/song-change.ts'
+import { openDefaultSpace } from '../js/spaces/all-spaces.ts'
+import { getSpaceById } from '../js/spaces/space.ts'
+import { mayChangeSong } from '../js/spaces/team-roles.ts'
 import { t } from '../js/text.ts'
 import { toast } from '../js/toast.ts'
 import { errorMessage } from '../js/utils/errors.ts'

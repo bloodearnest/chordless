@@ -1,5 +1,5 @@
 // What the Playwright tests put on the page's window (inside page.evaluate)
-import type { SpaceSetlist } from '../src/js/space-data-types.ts'
+import type { SpaceSetlist } from '../src/js/sync/space-data-types.ts'
 
 declare global {
   interface Window {

@@ -6,7 +6,7 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 import { Hono } from 'hono'
-import type { TeamRole } from '../src/js/team-roles.ts'
+import type { TeamRole } from '../src/js/spaces/team-roles.ts'
 import { refusing } from '../worker/src/http.ts'
 import { MAX_PAD_BYTES, padRoutes } from '../worker/src/team-pads.ts'
 import { MemoryStorage } from './memory-storage.ts'

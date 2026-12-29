@@ -1,8 +1,7 @@
 import { expect } from '@open-wc/testing'
 import { ChordlessDB } from '../src/js/db.ts'
-import { scoreRecord } from '../src/js/score-record.ts'
-import { addChart } from '../src/js/song-add.ts'
-import { SpaceDataStore } from '../src/js/space-data-store.ts'
+import { addChart } from '../src/js/library/song-add.ts'
+import { scoreRecord } from '../src/js/score/score-record.ts'
 import {
   bringAcross,
   contentsOf,
@@ -10,7 +9,8 @@ import {
   emptyReport,
   transferSetlists,
   transferSpace,
-} from '../src/js/space-transfer.ts'
+} from '../src/js/spaces/space-transfer.ts'
+import { SpaceDataStore } from '../src/js/sync/space-data-store.ts'
 import { makeEntry, makeLocalState, makeSetlist, makeSong } from './builders.ts'
 import { must } from './must.ts'
 import { deleteDatabase, suppressConsoleLogs } from './test-helpers.ts'

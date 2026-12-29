@@ -9,7 +9,7 @@ import {
   getCurrentUserInfo,
   initGoogleAuth,
   linkGoogle,
-} from '../src/js/google-auth.ts'
+} from '../src/js/account/google-auth.ts'
 import { type FakeAuthWorker, installFakeAuthWorker } from './fake-auth-worker.ts'
 import { settleSignIn, suppressConsoleLogs, waitUntil } from './test-helpers.ts'
 

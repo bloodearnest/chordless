@@ -1,4 +1,4 @@
-/** The signs of a lead sheet's page read from its drawing (src/js/score-pdf.ts) */
+/** The signs of a lead sheet's page read from its drawing (src/js/score/score-pdf.ts) */
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import {
@@ -8,8 +8,8 @@ import {
   placeText,
   type Staff,
   signsOf,
-} from '../src/js/score-pdf.ts'
-import { readScoreTrees } from '../src/js/score-read.ts'
+} from '../src/js/score/score-pdf.ts'
+import { readScoreTrees } from '../src/js/score/score-read.ts'
 
 describe('repeat signs and endings on a page', () => {
   const staff = (x0: number, x1: number, top: number, sys = 0): Staff & { sys: number } => ({

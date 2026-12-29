@@ -1,7 +1,7 @@
 import { expect } from '@open-wc/testing'
-import { IncomingSongsEvent, offerIncoming, takeIncoming } from '../src/js/incoming-songs.ts'
-import { handleLaunch, listenForLaunches } from '../src/js/launch.ts'
-import { SHARED_CACHE_NAME, storeShared, takeShared } from '../src/js/shared-incoming.ts'
+import { handleLaunch, listenForLaunches } from '../src/js/app/launch.ts'
+import { IncomingSongsEvent, offerIncoming, takeIncoming } from '../src/js/import/incoming-songs.ts'
+import { SHARED_CACHE_NAME, storeShared, takeShared } from '../src/js/import/shared-incoming.ts'
 
 const { describe, it, beforeEach, afterEach } = window
 

@@ -1,6 +1,6 @@
 import { expect } from '@open-wc/testing'
-import { PadAudioController } from '../src/js/pad-audio-controller.ts'
-import { PAD_FILE_KEYS } from '../src/js/pad-keys.ts'
+import { PadAudioController } from '../src/js/media/pad-audio-controller.ts'
+import { PAD_FILE_KEYS } from '../src/js/media/pad-keys.ts'
 import {
   derivePadSetName,
   ensurePadKeyCached,
@@ -18,8 +18,8 @@ import {
   selectPadSet,
   setPadSources,
   uploadPadSet,
-} from '../src/js/pad-set-service.ts'
-import { createSpace, deleteSpace, updateSpace } from '../src/js/space.ts'
+} from '../src/js/media/pad-set-service.ts'
+import { createSpace, deleteSpace, updateSpace } from '../src/js/spaces/space.ts'
 import type { PadStorage } from '../src/js/storage/types.ts'
 import { makePadSet } from './builders.ts'
 import { installFakeAuthWorker, sessionFor } from './fake-auth-worker.ts'

@@ -1,5 +1,5 @@
+import { transposeKeyName } from '../js/chart/transpose.ts'
 import { t } from '../js/text.ts'
-import { transposeKeyName } from '../js/transpose.ts'
 import { OptionPicker, type PickerOption } from './option-picker.ts'
 
 /** A different capo was chosen; value is the capo (a number) */

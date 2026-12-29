@@ -1,12 +1,12 @@
 /** A made-up song made from its lead sheet, whose verses are sung over the same bars: to change its chords (docs/CHART_EDITOR.md) */
 
+import { sheetChart } from '../src/js/chart/sheet-chart.ts'
 import type { SongRecord } from '../src/js/data-types.ts'
 import type { ChordlessDB } from '../src/js/db.ts'
-import type { ScoreMeasure } from '../src/js/score.ts'
-import { writeMusicXml } from '../src/js/score-musicxml.ts'
-import { scoreRecord } from '../src/js/score-record.ts'
-import { sheetChart } from '../src/js/sheet-chart.ts'
-import { createSong } from '../src/js/song-add.ts'
+import { createSong } from '../src/js/library/song-add.ts'
+import type { ScoreMeasure } from '../src/js/score/score.ts'
+import { writeMusicXml } from '../src/js/score/score-musicxml.ts'
+import { scoreRecord } from '../src/js/score/score-record.ts'
 import { measure, melodyOf } from './score-build.ts'
 
 /** The bar with a second row of words */

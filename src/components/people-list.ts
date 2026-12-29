@@ -2,15 +2,15 @@ import { css, html, LitElement, nothing } from 'lit'
 import { createRef, type Ref, ref } from 'lit/directives/ref.js'
 import type { Person, Space } from '../js/data-types.ts'
 import { openSpace } from '../js/db.ts'
-import { isLive, leaderCounts, resolvePerson } from '../js/leaders.ts'
-import { chosenMeId, getSignedInUser } from '../js/people.ts'
+import { isLive, leaderCounts, resolvePerson } from '../js/spaces/leaders.ts'
+import { chosenMeId, getSignedInUser } from '../js/spaces/people.ts'
 import {
   filterRows,
   type PersonRow,
   personRows,
   type SortKey,
   sortRows,
-} from '../js/person-rows.ts'
+} from '../js/spaces/person-rows.ts'
 import { t } from '../js/text.ts'
 import type { AppModal } from './app-modal.ts'
 import './app-modal.ts'

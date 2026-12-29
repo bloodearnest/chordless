@@ -1,6 +1,6 @@
 import { css, html, LitElement, nothing } from 'lit'
 import { createRef, type Ref, ref } from 'lit/directives/ref.js'
-import { saveAccountName } from '../js/account-info.ts'
+import { saveAccountName } from '../js/account/account-info.ts'
 import { t } from '../js/text.ts'
 import { whatToSay } from '../js/utils/errors.ts'
 import type { AppModal } from './app-modal.ts'

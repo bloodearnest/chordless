@@ -1,9 +1,9 @@
-/** Who made a song, as its chart says (src/js/credits.ts): every line of it, with who arranged it apart from the writers */
+/** Who made a song, as its chart says (src/js/chart/credits.ts): every line of it, with who arranged it apart from the writers */
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { readChart, toParsedChart } from '../src/js/chart-read.ts'
-import { creditsOf, ownOf } from '../src/js/credits.ts'
-import { ChordProParser } from '../src/js/parser.ts'
+import { readChart, toParsedChart } from '../src/js/chart/chart-read.ts'
+import { creditsOf, ownOf } from '../src/js/chart/credits.ts'
+import { ChordProParser } from '../src/js/chart/parser.ts'
 
 /** The credits both readers of a chart give */
 const credits = (...lines: string[]) => {

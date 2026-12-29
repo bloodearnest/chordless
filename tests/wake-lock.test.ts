@@ -1,12 +1,12 @@
 import { expect } from '@open-wc/testing'
-import { LiveChangeEvent } from '../src/js/live.ts'
+import { WakeLockController } from '../src/js/setlist/wake-lock.ts'
 import {
   getKeepAwakeMinutes,
   keepAwakeLimitMs,
   setKeepAwakeMinutes,
   setKeepAwakePreference,
-} from '../src/js/preferences.ts'
-import { WakeLockController } from '../src/js/wake-lock.ts'
+} from '../src/js/settings/preferences.ts'
+import { LiveChangeEvent } from '../src/js/sync/live.ts'
 import { installFakeTimers, settle } from './test-helpers.ts'
 
 const { describe, it, beforeEach, afterEach } = window

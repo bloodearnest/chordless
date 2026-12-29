@@ -1,6 +1,6 @@
 import { css, html, LitElement, nothing } from 'lit'
 import { styleMap } from 'lit/directives/style-map.js'
-import { readableOn } from '../js/colour.ts'
+import { readableOn } from '../js/spaces/colour.ts'
 import { t } from '../js/text.ts'
 
 /** A place whose setlists the home page can show alone: a team of a church, the Personal space, or Shared */

@@ -1,3 +1,4 @@
+import { withNumericSongTempos, withNumericTempos } from './chart/tempo.ts'
 import { announceDataChange, type DataKind, type DataOrigin } from './data-changes.ts'
 import type {
   ChordProRecord,
@@ -19,13 +20,12 @@ import {
   tellDatabaseIsTooOld,
   tellDatabaseWasUpgraded,
 } from './db-version.ts'
-import { leaderName } from './leaders.ts'
 import { DB_VERSION, OLDEST_UPGRADABLE } from './release-versions.ts'
-import { queueSpaceChange, SpaceDataStore } from './space-data-store.ts'
-import type { SpaceRecordKind } from './space-data-types.ts'
+import { leaderName } from './spaces/leaders.ts'
+import { queueSpaceChange, SpaceDataStore } from './sync/space-data-store.ts'
+import type { SpaceRecordKind } from './sync/space-data-types.ts'
 import { setAmbient } from './telemetry/context.ts'
 import { recordSpan } from './telemetry/telemetry.ts'
-import { withNumericSongTempos, withNumericTempos } from './tempo.ts'
 import { t } from './text.ts'
 import { ulid } from './ulid.ts'
 import { UserError } from './utils/errors.ts'
@@ -962,11 +962,11 @@ export class ChordlessDB {
 
 /** The database of a space (an import may go to any of them) */
 export async function openSpace(spaceId: string, origin?: DataOrigin): Promise<ChordlessDB> {
-  const { libraryScopeOf } = await import('./library-scope.ts')
+  const { libraryScopeOf } = await import('./spaces/library-scope.ts')
   const db = new ChordlessDB(spaceId, origin, await libraryScopeOf(spaceId))
   await db.init()
   // A Team first opened offline must capture edits before its first server probe too.
-  const { getSpaceById } = await import('./space.ts')
+  const { getSpaceById } = await import('./spaces/space.ts')
   const team = (await getSpaceById(spaceId))?.team
   db.churchAdmin = Boolean(team?.churchId)
   if (team)

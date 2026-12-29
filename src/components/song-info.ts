@@ -1,15 +1,20 @@
 import { ContextConsumer } from '@lit/context'
 import { css, html, LitElement } from 'lit'
-import { rangeOfMetadata, rangeSpan } from '../js/chart-range.ts'
+import { rangeOfMetadata, rangeSpan } from '../js/chart/chart-range.ts'
+import { displayPreferencesContext } from '../js/chart/display-preferences.ts'
+import { noteName } from '../js/chart/pitch.ts'
+import type { NoteNames } from '../js/chart/transpose.ts'
+import {
+  describeRange,
+  type NoteRange,
+  octaveNearGreen,
+  rangeStatus,
+} from '../js/chart/voice-range.ts'
 import type { SongWithContent } from '../js/data-types.ts'
-import { displayPreferencesContext } from '../js/display-preferences.ts'
-import { churchChangeWords } from '../js/library-change.ts'
-import { formatBeats, type SongMelody } from '../js/melody-analysis.ts'
-import { noteName } from '../js/pitch.ts'
+import { churchChangeWords } from '../js/library/library-change.ts'
+import { formatBeats, type SongMelody } from '../js/score/melody-analysis.ts'
 import { t } from '../js/text.ts'
-import type { NoteNames } from '../js/transpose.ts'
 import { formatSetlistDate, getWeeksAgo } from '../js/utils/date-utils.ts'
-import { describeRange, type NoteRange, octaveNearGreen, rangeStatus } from '../js/voice-range.ts'
 import { rangeBadge, rangeBadgeStyles } from './range-badge.ts'
 import { rangePickers } from './range-pickers.ts'
 import { buttonStyles } from './shared-styles.ts'

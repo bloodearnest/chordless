@@ -4,7 +4,7 @@ import {
   type PitchId,
   pitchLabel,
   pitchShort,
-} from '../js/instrument-pitch.ts'
+} from '../js/chart/instrument-pitch.ts'
 import { t } from '../js/text.ts'
 import { OptionPicker, type PickerOption } from './option-picker.ts'
 

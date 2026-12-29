@@ -1,6 +1,6 @@
 import { css, html, LitElement, nothing } from 'lit'
-import type { TeamRole } from '../js/team-roles.ts'
-import { inviteMessage, inviteSendLinks } from '../js/team-spaces.ts'
+import type { TeamRole } from '../js/spaces/team-roles.ts'
+import { inviteMessage, inviteSendLinks } from '../js/spaces/team-spaces.ts'
 import { t } from '../js/text.ts'
 import { buttonStyles } from './shared-styles.ts'
 

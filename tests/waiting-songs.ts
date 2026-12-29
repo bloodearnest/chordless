@@ -1,6 +1,7 @@
 /** Made-up songs waiting to be imported, for the tests of the steps and of saving them all */
-import { writeMusicXml } from '../src/js/score-musicxml.ts'
-import type { WaitingImport } from '../src/js/song-imports.ts'
+
+import type { WaitingImport } from '../src/js/import/song-imports.ts'
+import { writeMusicXml } from '../src/js/score/score-musicxml.ts'
 import { measure as m, melodyOf } from './score-build.ts'
 
 export const VERSE = 'Holy is the Lord our God'

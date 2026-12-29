@@ -11,8 +11,8 @@ for (const width of [320, 768]) {
       // (a song added as the app adds one, with the hash of its content: what an import compares by)
       await openApp(page, '/')
       await page.evaluate(async () => {
-        const { openDefaultSpace } = await import('/js/all-spaces.ts')
-        const { addChart } = await import('/js/song-add.ts')
+        const { openDefaultSpace } = await import('/js/spaces/all-spaces.ts')
+        const { addChart } = await import('/js/library/song-add.ts')
         const db = await openDefaultSpace()
         await addChart(db, '{title: One Song}\n{key: G}\n[G]Words', {
           variantLabel: 'x',

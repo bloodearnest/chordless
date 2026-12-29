@@ -1,9 +1,9 @@
 import { html, LitElement, nothing } from 'lit'
-import { CreateSetlistEvent } from '../js/create-setlist-event.ts'
 import type { Space } from '../js/data-types.ts'
-import { emptySpaceKind } from '../js/empty-space-kind.ts'
-import { spaceTitle } from '../js/space-label.ts'
-import { SyncStatusEvent, syncRunning } from '../js/sync-status.ts'
+import { CreateSetlistEvent } from '../js/setlist/create-setlist-event.ts'
+import { emptySpaceKind } from '../js/spaces/empty-space-kind.ts'
+import { spaceTitle } from '../js/spaces/space-label.ts'
+import { SyncStatusEvent, syncRunning } from '../js/sync/sync-status.ts'
 import { t } from '../js/text.ts'
 import { toast } from '../js/toast.ts'
 import { errorMessage } from '../js/utils/errors.ts'
@@ -52,7 +52,7 @@ export class EmptySpace extends LitElement {
   /** Fetches the space's songs and setlists (a test gives its own) */
   /* v8 ignore next 4 -- wiring to the server sync of the space, which the Playwright tests run */
   fetchSpace: (space: Space) => Promise<unknown> = async space => {
-    const { syncSpaceNow } = await import('../js/space-sync.ts')
+    const { syncSpaceNow } = await import('../js/sync/space-sync.ts')
     return syncSpaceNow(space)
   }
 

@@ -2,8 +2,8 @@
 import assert from 'node:assert/strict'
 import { existsSync } from 'node:fs'
 import { test } from 'node:test'
-import { helpFor } from '../src/js/help-content.ts'
-import type { Route } from '../src/js/router.ts'
+import { helpFor } from '../src/js/app/help-content.ts'
+import type { Route } from '../src/js/app/router.ts'
 
 const routes: Route[] = [
   { name: 'home' },

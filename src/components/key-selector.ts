@@ -1,12 +1,17 @@
 import { ContextConsumer } from '@lit/context'
-import { rangeOfMetadata } from '../js/chart-range.ts'
+import { rangeOfMetadata } from '../js/chart/chart-range.ts'
+import { displayPreferencesContext } from '../js/chart/display-preferences.ts'
+import { noteName, semitonesBetween } from '../js/chart/pitch.ts'
+import type { NoteNames } from '../js/chart/transpose.ts'
+import {
+  describeRange,
+  type NoteRange,
+  octaveNearGreen,
+  rangeStatus,
+} from '../js/chart/voice-range.ts'
 import type { ChartMetadata, ScoreRecord } from '../js/data-types.ts'
-import { displayPreferencesContext } from '../js/display-preferences.ts'
-import { songMelody } from '../js/melody-analysis.ts'
-import { noteName, semitonesBetween } from '../js/pitch.ts'
+import { songMelody } from '../js/score/melody-analysis.ts'
 import { t } from '../js/text.ts'
-import type { NoteNames } from '../js/transpose.ts'
-import { describeRange, type NoteRange, octaveNearGreen, rangeStatus } from '../js/voice-range.ts'
 import { OptionPicker, type PickerOption } from './option-picker.ts'
 
 /** A different key was chosen; value is the key */

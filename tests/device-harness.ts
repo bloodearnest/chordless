@@ -1,5 +1,5 @@
 import { ChordlessDB } from '../src/js/db.ts'
-import { createSetlist } from '../src/js/new-setlist.ts'
+import { createSetlist } from '../src/js/setlist/new-setlist.ts'
 import { hashText } from '../src/js/utils/hash.ts'
 import { makeSong } from './builders.ts'
 import { deleteDatabase, nextTimestamp } from './test-helpers.ts'

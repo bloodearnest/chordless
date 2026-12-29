@@ -1,6 +1,6 @@
 import { expect } from '@open-wc/testing'
 import '../src/components/media-player.ts'
-import { SongChangeEvent } from '../src/js/app-events.ts'
+import { SongChangeEvent } from '../src/js/app/app-events.ts'
 import { suppressConsoleLogs } from './test-helpers.ts'
 
 const { describe, it, beforeEach, afterEach } = window

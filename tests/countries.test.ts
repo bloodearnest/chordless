@@ -5,7 +5,7 @@ import {
   countryName,
   guessCountry,
   isCountryCode,
-} from '../src/js/countries.ts'
+} from '../src/js/spaces/countries.ts'
 
 const { describe, it } = window
 

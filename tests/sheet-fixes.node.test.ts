@@ -1,12 +1,12 @@
-/** The mistakes put right on a lead sheet, kept in it (src/js/sheet-fixes.ts): taken back, and put on again */
+/** The mistakes put right on a lead sheet, kept in it (src/js/score/sheet-fixes.ts): taken back, and put on again */
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { writeMusicXml } from '../src/js/score-musicxml.ts'
-import { readMusicXml } from '../src/js/score-musicxml-read.ts'
-import { sheetChart } from '../src/js/sheet-chart.ts'
-import { type SheetChanges, traceChart } from '../src/js/sheet-chords.ts'
-import { changesIn, countOf, refit, withFixes, withoutFixes } from '../src/js/sheet-fixes.ts'
-import { originalSheet, unfitIn } from '../src/js/sheet-original.ts'
+import { sheetChart } from '../src/js/chart/sheet-chart.ts'
+import { writeMusicXml } from '../src/js/score/score-musicxml.ts'
+import { readMusicXml } from '../src/js/score/score-musicxml-read.ts'
+import { type SheetChanges, traceChart } from '../src/js/score/sheet-chords.ts'
+import { changesIn, countOf, refit, withFixes, withoutFixes } from '../src/js/score/sheet-fixes.ts'
+import { originalSheet, unfitIn } from '../src/js/score/sheet-original.ts'
 import { must } from './must.ts'
 import { measure, melodyOf } from './score-build.ts'
 

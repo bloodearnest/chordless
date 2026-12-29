@@ -1,6 +1,6 @@
 import { expect, fixture, html } from '@open-wc/testing'
 import type { AboutChordless } from '../src/components/about-chordless.ts'
-import { appUpdate } from '../src/js/app-update.ts'
+import { appUpdate } from '../src/js/app/app-update.ts'
 import { A11Y, waitUntil } from './test-helpers.ts'
 import '../src/components/about-chordless.ts'
 

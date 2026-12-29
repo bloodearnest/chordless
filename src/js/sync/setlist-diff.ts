@@ -5,7 +5,7 @@
  */
 import { isAnnotation } from '../annotations/validate.ts'
 import type { Setlist, SetlistEntry } from '../data-types.ts'
-import { setlistNote } from '../setlist-note.ts'
+import { setlistNote } from '../setlist/setlist-note.ts'
 
 /** A song's annotations as one string, so the same annotations in any order are the same */
 const annotationsOf = (entry: SetlistEntry) =>

@@ -1,9 +1,9 @@
 import { css, html, LitElement, nothing } from 'lit'
 import { createRef, type Ref, ref } from 'lit/directives/ref.js'
-import { tellEdited } from '../js/chart-edited.ts'
 import type { SongRecord } from '../js/data-types.ts'
 import type { ChordlessDB } from '../js/db.ts'
-import type { EditProblem } from '../js/edited-chart.ts'
+import { tellEdited } from '../js/library/chart-edited.ts'
+import type { EditProblem } from '../js/library/edited-chart.ts'
 import { t } from '../js/text.ts'
 import { toast } from '../js/toast.ts'
 import { errorMessage } from '../js/utils/errors.ts'
@@ -155,7 +155,7 @@ export class ChartEditor extends LitElement {
   /** Open a variant's chart to be edited */
   async edit(song: SongRecord, db: ChordlessDB, { isFix = false } = {}): Promise<void> {
     try {
-      const { isEdited, keyOf, textToEdit } = await import('../js/edited-chart.ts')
+      const { isEdited, keyOf, textToEdit } = await import('../js/library/edited-chart.ts')
       const chart = await db.getChordPro(song.chordproFileId)
       if (!chart) throw new Error('The chart is not on this device')
       const before = textToEdit(chart.content)
@@ -197,7 +197,7 @@ export class ChartEditor extends LitElement {
     this._text = text
     const { song, before } = this._editing as Editing
     this.#keepDraft()
-    const { keyOf } = await import('../js/edited-chart.ts')
+    const { keyOf } = await import('../js/library/edited-chart.ts')
     if (this._editing?.song === song && this._editing.before === before)
       this._key = keyOf(this._text)
   }
@@ -241,13 +241,13 @@ export class ChartEditor extends LitElement {
     this._saving = true
     this._problem = ''
     try {
-      const { problemWith, saveEdit, saveTextFix } = await import('../js/edited-chart.ts')
+      const { problemWith, saveEdit, saveTextFix } = await import('../js/library/edited-chart.ts')
       const problem = problemWith(song, before, this._text)
       if (problem) {
         this._problem = t(PROBLEM_TEXT[problem])
         return
       }
-      const { getSignedInUser } = await import('../js/people.ts')
+      const { getSignedInUser } = await import('../js/spaces/people.ts')
       const label = this._label.trim() || t('chart-edit-name-default')
       const saved = isFix
         ? await saveTextFix(db, song.uuid, this._text)

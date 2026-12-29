@@ -1,9 +1,9 @@
 /**
- * The page's calls for setlists waiting from email (src/js/email-imports.ts): signed in, and a setlist checked as a
+ * The page's calls for setlists waiting from email (src/js/import/email-imports.ts): signed in, and a setlist checked as a
  * link's is.
  */
 import { expect } from '@open-wc/testing'
-import { emailImports } from '../src/js/email-imports.ts'
+import { emailImports } from '../src/js/import/email-imports.ts'
 import { installFakeAuthWorker, sessionFor } from './fake-auth-worker.ts'
 
 const { it } = window

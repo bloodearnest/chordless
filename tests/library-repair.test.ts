@@ -5,7 +5,7 @@
  * showed.
  */
 import { expect } from '@open-wc/testing'
-import { keyOfChart } from '../src/js/chart-details.ts'
+import { keyOfChart } from '../src/js/chart/chart-details.ts'
 import type { SongRecord } from '../src/js/data-types.ts'
 import { ChordlessDB } from '../src/js/db.ts'
 import {
@@ -25,8 +25,8 @@ import {
   sourceToImprove,
   usageOf,
   wordSimilarity,
-} from '../src/js/library-repair.ts'
-import { LEAD_SHEET_SOURCE } from '../src/js/song-source.ts'
+} from '../src/js/library/library-repair.ts'
+import { LEAD_SHEET_SOURCE } from '../src/js/library/song-source.ts'
 import { hashText } from '../src/js/utils/hash.ts'
 import { makeEntry, makeSetlist, makeSong } from './builders.ts'
 import { must } from './must.ts'

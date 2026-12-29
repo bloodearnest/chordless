@@ -1,18 +1,18 @@
 import { css, html, LitElement, nothing } from 'lit'
 import { createRef, type Ref, ref } from 'lit/directives/ref.js'
+import { goTo } from '../js/app/navigation.ts'
+import { buildUrl } from '../js/app/router.ts'
+import type { Space } from '../js/data-types.ts'
+import { type ChordlessDB, openSpace } from '../js/db.ts'
 import {
   addTried,
   askAbout,
   type Places,
   placesFor,
   type TriedSong,
-} from '../js/add-library-song.ts'
-import type { SpaceSetlist } from '../js/all-spaces.ts'
-import type { Space } from '../js/data-types.ts'
-import { type ChordlessDB, openSpace } from '../js/db.ts'
-import { goTo } from '../js/navigation.ts'
-import { buildUrl } from '../js/router.ts'
-import { spaceTitle } from '../js/space-label.ts'
+} from '../js/library/add-library-song.ts'
+import type { SpaceSetlist } from '../js/spaces/all-spaces.ts'
+import { spaceTitle } from '../js/spaces/space-label.ts'
 import { t } from '../js/text.ts'
 import { toast } from '../js/toast.ts'
 import { setlistTitle, toLocalDateString } from '../js/utils/date-utils.ts'

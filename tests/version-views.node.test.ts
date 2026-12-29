@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import type { SongRecord } from '../src/js/data-types.ts'
-import { badgeOf, describeNumber, describeUse, viewsOf } from '../src/js/version-views.ts'
+import { badgeOf, describeNumber, describeUse, viewsOf } from '../src/js/library/version-views.ts'
 
 const song = (over: Partial<SongRecord> = {}): SongRecord =>
   ({

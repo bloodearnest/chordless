@@ -1,12 +1,12 @@
 import { css, html, LitElement, nothing } from 'lit'
-import { withSpace } from '../js/all-spaces.ts'
-import { appUpdate } from '../js/app-update.ts'
-import { currentSupportInfo, emailBody, emailLink, type SupportInfo } from '../js/contact.ts'
+import { appUpdate } from '../js/app/app-update.ts'
+import { currentSupportInfo, emailBody, emailLink, type SupportInfo } from '../js/app/contact.ts'
 import type { Setlist, Space } from '../js/data-types.ts'
-import { bySpaceAge, defaultSpaceOf } from '../js/default-space.ts'
-import { getTelemetryPreference } from '../js/preferences.ts'
 import { rich } from '../js/rich-text.ts'
-import { listSpaces } from '../js/space.ts'
+import { getTelemetryPreference } from '../js/settings/preferences.ts'
+import { withSpace } from '../js/spaces/all-spaces.ts'
+import { bySpaceAge, defaultSpaceOf } from '../js/spaces/default-space.ts'
+import { listSpaces } from '../js/spaces/space.ts'
 import type { LowPower } from '../js/speed-test/report.ts'
 import {
   type FinishedTest,

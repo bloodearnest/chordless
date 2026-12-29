@@ -11,8 +11,8 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
-import { type ReadChart, readChart, toParsedChart, writeChart } from '../src/js/chart-read.ts'
-import { ChordProParser } from '../src/js/parser.ts'
+import { type ReadChart, readChart, toParsedChart, writeChart } from '../src/js/chart/chart-read.ts'
+import { ChordProParser } from '../src/js/chart/parser.ts'
 
 const folder = process.argv[2]
 if (!folder) {

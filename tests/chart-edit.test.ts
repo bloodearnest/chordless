@@ -1,16 +1,16 @@
 import { expect } from '@open-wc/testing'
-import { openDefaultSpace } from '../src/js/all-spaces.ts'
+import type { ChordlessDB } from '../src/js/db.ts'
 import {
   copyAsVariant,
   editChart,
   editsAreBehind,
   keepEdits,
   resetEdit,
-} from '../src/js/chart-edit.ts'
-import type { ChordlessDB } from '../src/js/db.ts'
-import { writeMusicXml } from '../src/js/score-musicxml.ts'
-import { scoreRecord } from '../src/js/score-record.ts'
-import { createSong } from '../src/js/song-add.ts'
+} from '../src/js/library/chart-edit.ts'
+import { createSong } from '../src/js/library/song-add.ts'
+import { writeMusicXml } from '../src/js/score/score-musicxml.ts'
+import { scoreRecord } from '../src/js/score/score-record.ts'
+import { openDefaultSpace } from '../src/js/spaces/all-spaces.ts'
 import { sha256Hex } from '../src/js/utils/bytes.ts'
 import { must } from './must.ts'
 import { measure, melodyOf } from './score-build.ts'

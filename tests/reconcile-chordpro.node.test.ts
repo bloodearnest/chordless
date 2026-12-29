@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { type DerivedSection, toChordPro } from '../src/js/derive-chordpro.ts'
-import { reconcileChordPro } from '../src/js/reconcile-chordpro.ts'
+import { type DerivedSection, toChordPro } from '../src/js/chart/derive-chordpro.ts'
+import { reconcileChordPro } from '../src/js/chart/reconcile-chordpro.ts'
 
 /** A section of words as the generator writes them: a word's syllables end with a space on the last */
 const section = (name: string, lines: string[][], verse = 0): DerivedSection => ({

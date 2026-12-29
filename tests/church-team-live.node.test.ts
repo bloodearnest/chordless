@@ -4,7 +4,7 @@
  */
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
-import { LIVE_PROTOCOL } from '../src/js/live-protocol.ts'
+import { LIVE_PROTOCOL } from '../src/js/sync/live-protocol.ts'
 import {
   churchLivePath,
   churchTeamRole,

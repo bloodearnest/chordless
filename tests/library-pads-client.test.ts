@@ -1,8 +1,8 @@
 import { expect } from '@open-wc/testing'
-import { PAD_FILE_KEYS } from '../src/js/pad-keys.ts'
+import { TeamError } from '../src/js/account/worker-call.ts'
+import { PAD_FILE_KEYS } from '../src/js/media/pad-keys.ts'
 import { LibraryPads } from '../src/js/storage/library-pads.ts'
 import { serverPadsFor } from '../src/js/storage/space-storage.ts'
-import { TeamError } from '../src/js/worker-call.ts'
 
 const { describe, it } = window
 

@@ -1,5 +1,5 @@
 import { css, html, LitElement } from 'lit'
-import { tuningLabel } from '../js/tuning.ts'
+import { tuningLabel } from '../js/chart/tuning.ts'
 
 /** The key/BPM box was pressed in edit mode, to open the song settings */
 export class SongSettingsClickEvent extends Event {

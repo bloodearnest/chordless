@@ -1,6 +1,6 @@
 /** Library song bundles: D1 owns the current pointer and version; private R2 holds immutable bytes. */
-import { dataVersionOf } from '../../src/js/data-version.ts'
-import { unknownIn } from '../../src/js/unknown-fields.ts'
+import { dataVersionOf } from '../../src/js/sync/data-version.ts'
+import { unknownIn } from '../../src/js/sync/unknown-fields.ts'
 import { sha256Hex } from '../../src/js/utils/bytes.ts'
 import type { D1Db } from './d1.ts'
 import type { Env, SongBucket } from './env.ts'

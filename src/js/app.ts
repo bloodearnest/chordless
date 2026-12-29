@@ -4,17 +4,17 @@
  * #view-outlet. The menu and the media player stay while views come and go.
  */
 import '../components/nav-menu.ts'
-import { apiCompatibility } from './api-compatibility.ts'
-import { AppRouter, RouteChangeEvent } from './app-router.ts'
-import { appUpdate } from './app-update.ts'
-import { startFirstUseSetup } from './first-use.ts'
-import './install.ts'
-import { maybeAskName } from './account-name.ts'
-import { listenForLaunches } from './launch.ts'
-import { holdLibraries, librariesOn, releaseLibraries } from './library-scope.ts'
-import { startMediaPlayer } from './media-player-loader.ts'
-import { goTo, setRouter } from './navigation.ts'
-import { ensurePersonalSpace } from './space.ts'
+import { AppRouter, RouteChangeEvent } from './app/app-router.ts'
+import { appUpdate } from './app/app-update.ts'
+import { startFirstUseSetup } from './settings/first-use.ts'
+import { apiCompatibility } from './sync/api-compatibility.ts'
+import './app/install.ts'
+import { maybeAskName } from './account/account-name.ts'
+import { listenForLaunches } from './app/launch.ts'
+import { goTo, setRouter } from './app/navigation.ts'
+import { startMediaPlayer } from './media/media-player-loader.ts'
+import { holdLibraries, librariesOn, releaseLibraries } from './spaces/library-scope.ts'
+import { ensurePersonalSpace } from './spaces/space.ts'
 import { afterPaint } from './telemetry/frames.ts'
 import { t } from './text.ts'
 import { toast } from './toast.ts'
@@ -44,7 +44,7 @@ window.addEventListener('storage', event => {
 // A branch preview starts with the songs of an export, if the dev server has one (docs/PREVIEWS.md); a
 // build has none of this: Vite replaces DEV with false and drops the branch
 if (import.meta.env?.DEV) {
-  await import('./preview-seed.ts')
+  await import('./app/preview-seed.ts')
     .then(({ seedFromPreview }) => seedFromPreview())
     .catch(error => console.warn('[Preview] Could not seed from the export:', error))
 }
@@ -54,7 +54,9 @@ if (import.meta.env?.DEV) {
 if (librariesOn()) {
   holdLibraries()
   try {
-    await import('./library-start-app.ts').then(({ startLibrariesNow }) => startLibrariesNow())
+    await import('./spaces/library-start-app.ts').then(({ startLibrariesNow }) =>
+      startLibrariesNow()
+    )
   } finally {
     // (a start that could not even be loaded must not leave a space waiting for it)
     releaseLibraries()
@@ -91,18 +93,20 @@ if ('requestIdleCallback' in window)
   requestIdleCallback(() => startMediaPlayer(), { timeout: 3000 })
 else setTimeout(startMediaPlayer, 1000)
 // What the device kept from the last launch (shown on About; sent when reports are on): marks this one
-import('./storage-survival.ts').then(({ launchReport }) => launchReport()).catch(() => undefined)
+import('./app/storage-survival.ts')
+  .then(({ launchReport }) => launchReport())
+  .catch(() => undefined)
 // Anonymous usage reports, if they are on (docs/OBSERVABILITY.md): the SDK loads now the page is idle
 void import('./telemetry/start.ts')
   .then(({ initTelemetry }) => initTelemetry())
   .catch(error => console.warn('[telemetry] could not load', error))
 // Whether this device is still signed in: the session cookie, set again for another 400 days (and swapped for the
 // refresh token of a device from before it)
-import('./google-auth.ts').then(({ confirmSession }) => confirmSession())
+import('./account/google-auth.ts').then(({ confirmSession }) => confirmSession())
 // Setlists shared by link are kept only until they end (their songs stay)
-import('./share-receiver.ts').then(({ tidySharedWithMe }) => tidySharedWithMe())
+import('./share/share-receiver.ts').then(({ tidySharedWithMe }) => tidySharedWithMe())
 // The teams the person is in that this device has not set up (a second device, a new browser)
-import('./team-memberships.ts').then(({ watchTeamMemberships }) => watchTeamMemberships())
+import('./spaces/team-memberships.ts').then(({ watchTeamMemberships }) => watchTeamMemberships())
 void appUpdate.start()
 function showRetirement() {
   if (!apiCompatibility.retired) return
@@ -115,16 +119,16 @@ function showRetirement() {
 apiCompatibility.addEventListener('change', showRetirement)
 showRetirement()
 // Setlists from the person's emails, waiting to be made: told of with a toast and the menu (docs/EMAIL_IMPORT.md)
-import('./waiting-imports.ts').then(({ waitingImports }) => waitingImports.start())
+import('./import/waiting-imports.ts').then(({ waitingImports }) => waitingImports.start())
 // The heavy files the worker did not install (the PDF reader, Verovio): fetched once the page is idle, for offline
-import('./precache-deferred.ts').then(({ startDeferredPrecache }) =>
+import('./app/precache-deferred.ts').then(({ startDeferredPrecache }) =>
   startDeferredPrecache(navigator.serviceWorker)
 )
 // While live on a team space, its devices tell each other of changes, to sync at once (live-sync.ts)
-import('./live-sync.ts').then(({ startLiveSync }) => startLiveSync())
+import('./sync/live-sync.ts').then(({ startLiveSync }) => startLiveSync())
 // ...and the pages hear of what other tabs of the app write
 import('./data-changes.ts').then(({ listenForOtherTabs }) => listenForOtherTabs())
 // Files the system opens with the installed app, and links for its open window
 listenForLaunches()
-import('./space-data-runtime.ts').then(({ startSpaceDataSync }) => startSpaceDataSync())
+import('./sync/space-data-runtime.ts').then(({ startSpaceDataSync }) => startSpaceDataSync())
 /* v8 ignore stop */

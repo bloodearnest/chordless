@@ -1,22 +1,22 @@
 import { css, html, LitElement, nothing } from 'lit'
 import { createRef, type Ref, ref } from 'lit/directives/ref.js'
-import { tellEdited } from '../js/chart-edited.ts'
-import type { ChangedLine, ChordSession, EditedSong } from '../js/chord-session.ts'
-import type { ParsedChart, SongRecord } from '../js/data-types.ts'
-import type { ChordlessDB } from '../js/db.ts'
-import type { LineChords } from '../js/line-chords.ts'
-import { type SongCues, songCues } from '../js/score-section.ts'
-import type { SungOrder } from '../js/sung-order.ts'
-import { reportError } from '../js/telemetry/telemetry.ts'
-import { t } from '../js/text.ts'
-import { toast } from '../js/toast.ts'
+import type { LineChords } from '../js/chart/line-chords.ts'
+import type { SungOrder } from '../js/chart/sung-order.ts'
 import {
   DEFAULT_NASHVILLE_MINOR,
   getKeyOffset,
   transposeChordBySemitones,
   transposeSong,
-} from '../js/transpose.ts'
-import { asWritten } from '../js/typed-chord.ts'
+} from '../js/chart/transpose.ts'
+import { asWritten } from '../js/chart/typed-chord.ts'
+import type { ParsedChart, SongRecord } from '../js/data-types.ts'
+import type { ChordlessDB } from '../js/db.ts'
+import { tellEdited } from '../js/library/chart-edited.ts'
+import type { ChangedLine, ChordSession, EditedSong } from '../js/library/chord-session.ts'
+import { type SongCues, songCues } from '../js/score/score-section.ts'
+import { reportError } from '../js/telemetry/telemetry.ts'
+import { t } from '../js/text.ts'
+import { toast } from '../js/toast.ts'
 import { errorMessage } from '../js/utils/errors.ts'
 import type { AppModal, ModalCloseEvent } from './app-modal.ts'
 import './app-modal.ts'
@@ -304,7 +304,7 @@ export class SongEditor extends LitElement {
   /** Open a variant of a song, to be changed. One that was made by an edit is itself changed; of any other, it is asked what for */
   async edit(song: SongRecord, db: ChordlessDB, from: EditFrom = {}): Promise<void> {
     const session = await this.#sessionOf(song, db)
-    const { isEdited, isEditedSheet } = await import('../js/edited-chart.ts')
+    const { isEdited, isEditedSheet } = await import('../js/library/edited-chart.ts')
     const canFix = session !== null || !(await db.getScore(song.uuid))
     const asking: Asking = { song, db, session, ...from, canFix, isFix: false }
     if (isEdited(song) || isEditedSheet(song)) return this.#start(asking)
@@ -317,7 +317,7 @@ export class SongEditor extends LitElement {
     const { song, db, session, isFix } = asking
     this._asking = null
     if (!session) return this.#text.value?.edit(song, db, { isFix })
-    const { setlistsUsing } = await import('../js/song-versions.ts')
+    const { setlistsUsing } = await import('../js/library/song-versions.ts')
     const used = isFix ? await setlistsUsing(db, song.uuid) : 0
     const { key, inSetlist, order } = asking
     const resumed = session.count > 0
@@ -335,7 +335,7 @@ export class SongEditor extends LitElement {
   /** The song on its lead sheet: null where it was not made from one, or its chords cannot be found there */
   async #sessionOf(song: SongRecord, db: ChordlessDB): Promise<ChordSession | null> {
     try {
-      const { ChordSession } = await import('../js/chord-session.ts')
+      const { ChordSession } = await import('../js/library/chord-session.ts')
       return await ChordSession.open(db, song.uuid)
     } catch (error) {
       // (its text can be edited still)
@@ -453,7 +453,7 @@ export class SongEditor extends LitElement {
         tellEdited(this, saved, { from: session.uuid, label: '', defaultIn: null, said })
         return
       }
-      const { getSignedInUser } = await import('../js/people.ts')
+      const { getSignedInUser } = await import('../js/spaces/people.ts')
       const label = this._label.trim() || t('chart-edit-name-default')
       const byDefault = this._byDefault
       const by = (await getSignedInUser())?.name

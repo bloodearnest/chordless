@@ -1,6 +1,5 @@
 import { css, html, LitElement, nothing } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
-import { openDefaultSpace } from '../js/all-spaces.ts'
 import type { SongRecord } from '../js/data-types.ts'
 import type { ChordlessDB } from '../js/db.ts'
 import {
@@ -9,13 +8,14 @@ import {
   playInstead,
   playingAnother,
   setlistsOnAnother,
-} from '../js/setlist-versions.ts'
-import { getSpaceById } from '../js/space.ts'
+} from '../js/library/setlist-versions.ts'
+import { givenName } from '../js/library/variant-name.ts'
+import { openDefaultSpace } from '../js/spaces/all-spaces.ts'
+import { getSpaceById } from '../js/spaces/space.ts'
 import { t } from '../js/text.ts'
 import { toast } from '../js/toast.ts'
 import { formatSetlistDate } from '../js/utils/date-utils.ts'
 import { errorMessage } from '../js/utils/errors.ts'
-import { givenName } from '../js/variant-name.ts'
 import { buttonStyles, fieldStyles } from './shared-styles.ts'
 
 /**

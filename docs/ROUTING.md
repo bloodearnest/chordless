@@ -26,19 +26,19 @@ URLs are paths; the router doesn't use `#hashes` (a lint rule forbids them).
 | `/account` (Account and Teams, docs/ACCOUNT.md; `/storage` opens it too), `/account/churches`, `/media`, `/about` (what Chordless is, for someone new to it: a shared setlist's "What is Chordless?" opens it), `/device` (how it is on this device: whether it can be relied on, its version and updates, when it last synced and what waits to be sent (`device-sync.ts`, which only reads), what it keeps, repair), `/contact`, `/speed-test` (times made-up songs on this device: docs/SPEED_TEST.md), `/downloads-test` (a trial by hand, for as long as it is needed: docs/IMPORT_WIZARD.md, "Seeing what was downloaded: a trial"), `/preferences`, `/import-song` (the songs waiting to be imported; `/import-song/<id>`, the steps of one: docs/IMPORT_WIZARD.md; `/import-song?in=<space>&saved=<uuid>:<key>…`, whether to add songs just saved to a setlist; `/import-song?song=<uuid>`, a lead sheet for a song the library has), `/import-setlist` (and `/import-setlist/<id>`, one setlist from email waiting: docs/EMAIL_IMPORT.md) | by name | `*-view.ts` |
 | anything else | `not-found` | `not-found-view.ts` |
 
-- `js/router.ts` is pure: `matchRoute(url)`, `buildUrl(route)`, and `historyAction(from, to,
+- `js/app/router.ts` is pure: `matchRoute(url)`, `buildUrl(route)`, and `historyAction(from, to,
   state)`, which says whether a move pushes a history entry, replaces it, or goes back.
   Opening a song from a list or overview pushes; song to song replaces; song to the
   list goes back, if you came from it (the entry we pushed is marked `fromParent`).
-- `js/app-router.ts` is the runtime: it follows link clicks (including inside shadow DOM)
+- `js/app/app-router.ts` is the runtime: it follows link clicks (including inside shadow DOM)
   and back/forward, loads a view *before* changing the URL (so a failed load can't leave
   the address bar pointing at nothing), swaps views in a view transition, sets the title,
   tells screen readers (an `aria-live` region), and sends a `RouteChangeEvent`.
 - `js/views/registry.ts` lists the views by route name; each loads its module when first
   shown. A test checks there is one for every route.
-- The route is also a Lit context (`js/route-context.ts`) for components that need it.
+- The route is also a Lit context (`js/app/route-context.ts`) for components that need it.
 
-To move from code, use `goTo(url)` (`js/navigation.ts`), not `location`. Links in markup
+To move from code, use `goTo(url)` (`js/app/navigation.ts`), not `location`. Links in markup
 (`<a href="/songs">`) need nothing: the router follows them. `goTo(url, { fresh: true })` makes the
 view afresh even when the route is the one shown: for after the data it reads has changed
 (a space removed, say), as the app does not reload for that.
@@ -88,7 +88,7 @@ levels pads are used at. What is kept is how loud they are, not where the knob i
 pads quieter if they were above it.
 
 The player is optional: setlist navigation is the core, and the player may be off on an older
-device. `js/media-player-loader.ts` loads its code only if the device has Web Audio and the
+device. `js/media/media-player-loader.ts` loads its code only if the device has Web Audio and the
 player is on in Preferences (and when it is switched on later); a player that fails to load is
 a warning, not an error; and pads are only preloaded when the player and pads are on.
 Don't let the setlists depend on it.
@@ -102,5 +102,5 @@ is a bug: use `goTo()`.
 ## Adding a view
 
 1. A `PageView` subclass in `js/views/`, registered with `customElements.define`.
-2. An entry in `js/views/registry.ts`, and the route in `js/router.ts` if it is new.
+2. An entry in `js/views/registry.ts`, and the route in `js/app/router.ts` if it is new.
 3. Teardown for anything it does outside its own elements.

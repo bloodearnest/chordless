@@ -4,7 +4,7 @@
  * in brackets where it has one.
  */
 
-import { isCcliNumber, songSelectLink } from '../songselect-link.ts'
+import { isCcliNumber, songSelectLink } from '../library/songselect-link.ts'
 import { t } from '../text.ts'
 import { parseLocalDate } from '../utils/date-utils.ts'
 

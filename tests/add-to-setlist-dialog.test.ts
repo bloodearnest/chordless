@@ -1,5 +1,5 @@
 /**
- * "Add to setlist" on a song that is open in the library (src/components/add-to-setlist-dialog.ts, src/js/add-library-song.ts): which setlists
+ * "Add to setlist" on a song that is open in the library (src/components/add-to-setlist-dialog.ts, src/js/library/add-library-song.ts): which setlists
  * are offered, who it is for, and that the song goes in as it was tried. Over real spaces on this device.
  */
 import { expect, fixture, html } from '@open-wc/testing'
@@ -8,17 +8,17 @@ import type { AddToSetlistDialog } from '../src/components/add-to-setlist-dialog
 import type { AppModal } from '../src/components/app-modal.ts'
 import type { EditScopeDialog } from '../src/components/edit-scope-dialog.ts'
 import { type NewSetlistDialog, NewSetlistEvent } from '../src/components/new-setlist-dialog.ts'
-import type { TriedSong } from '../src/js/add-library-song.ts'
+import { setRouter } from '../src/js/app/navigation.ts'
 import type { SectionState, Setlist, TeamLink } from '../src/js/data-types.ts'
 import { ChordlessDB, openSpace } from '../src/js/db.ts'
-import { LibraryRegistry } from '../src/js/libraries-db.ts'
-import { forgetLibraries } from '../src/js/library-scope.ts'
-import { setRouter } from '../src/js/navigation.ts'
-import { createSetlist } from '../src/js/new-setlist.ts'
+import type { TriedSong } from '../src/js/library/add-library-song.ts'
+import { createSong } from '../src/js/library/song-add.ts'
+import { getSongWithContent } from '../src/js/library/song-read.ts'
 import { loadSetlistLocalState } from '../src/js/setlist/local-state.ts'
-import { createSong } from '../src/js/song-add.ts'
-import { getSongWithContent } from '../src/js/song-read.ts'
-import { createSpace, deleteSpace, updateSpace } from '../src/js/space.ts'
+import { createSetlist } from '../src/js/setlist/new-setlist.ts'
+import { LibraryRegistry } from '../src/js/spaces/libraries-db.ts'
+import { forgetLibraries } from '../src/js/spaces/library-scope.ts'
+import { createSpace, deleteSpace, updateSpace } from '../src/js/spaces/space.ts'
 import { setlistTitle } from '../src/js/utils/date-utils.ts'
 import { requestResult } from '../src/js/utils/idb.ts'
 import { must } from './must.ts'

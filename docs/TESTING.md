@@ -457,7 +457,7 @@ the coverage `just ci` checks (the coverage of what CI has).
 
 ## Real emails
 
-The email importer (`src/js/email-setlist.ts`) is tuned on real emails from other leaders. They
+The email importer (`src/js/import/email-setlist.ts`) is tuned on real emails from other leaders. They
 can't be committed: the PDFs are copyrighted, and the emails have other people's addresses in
 them. So they live in `tests/fixtures/private/`, which git ignores. Tests that read them skip when
 it is empty, and committed tests use made-up emails of the same shapes.

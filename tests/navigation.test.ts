@@ -1,5 +1,5 @@
 import { expect } from '@open-wc/testing'
-import { goTo, setPageTitle, setRouter } from '../src/js/navigation.ts'
+import { goTo, setPageTitle, setRouter } from '../src/js/app/navigation.ts'
 
 const { describe, it, afterEach } = window
 

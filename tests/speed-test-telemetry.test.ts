@@ -5,7 +5,7 @@
 import { expect } from '@open-wc/testing'
 import { trace } from '@opentelemetry/api'
 import { InMemorySpanExporter, SimpleSpanProcessor, TracerProvider } from '@opentelemetry/sdk-trace'
-import { setTelemetryPreference } from '../src/js/preferences.ts'
+import { setTelemetryPreference } from '../src/js/settings/preferences.ts'
 import type { SetlistRunOutcome, SongTiming } from '../src/js/speed-test/setlist-run.ts'
 import {
   recordSpeedTest,

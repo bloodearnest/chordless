@@ -7,7 +7,7 @@
  */
 import '../components/setlist-print.ts'
 import type { PrintSong } from '../components/setlist-print.ts'
-import { type DisplayPreferences, setDisplayPreferences } from './display-preferences.ts'
+import { type DisplayPreferences, setDisplayPreferences } from './chart/display-preferences.ts'
 import type { PrintMode } from './setlist/print-plan.ts'
 
 /** What the page is asked to draw (`PrintPayload` in the Worker checks the body that carries it) */

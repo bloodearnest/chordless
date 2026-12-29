@@ -1,19 +1,24 @@
 import { expect } from '@open-wc/testing'
-import { apiCompatibility } from '../src/js/api-compatibility.ts'
 import { ChordlessDB } from '../src/js/db.ts'
-import { PartlySynced } from '../src/js/partly-synced.ts'
-import { getLibrarySongs, getSongWithContent } from '../src/js/song-read.ts'
+import { getLibrarySongs, getSongWithContent } from '../src/js/library/song-read.ts'
+import { apiCompatibility } from '../src/js/sync/api-compatibility.ts'
+import { PartlySynced } from '../src/js/sync/partly-synced.ts'
 import {
   type SpaceDataResponse,
   SpaceDataSync,
   type SpaceDataTransport,
   spaceDataTransport,
-} from '../src/js/space-data.ts'
-import { mergeSpaceRecord } from '../src/js/space-data-merge.ts'
-import { type SpaceRecord, sharedRecord } from '../src/js/space-data-records.ts'
-import { SpaceDataStore } from '../src/js/space-data-store.ts'
-import type { SpaceData, SpaceOp, SpaceOpResult, SpaceSetlist } from '../src/js/space-data-types.ts'
-import { pushSpaceBatch } from '../src/js/space-push.ts'
+} from '../src/js/sync/space-data.ts'
+import { mergeSpaceRecord } from '../src/js/sync/space-data-merge.ts'
+import { type SpaceRecord, sharedRecord } from '../src/js/sync/space-data-records.ts'
+import { SpaceDataStore } from '../src/js/sync/space-data-store.ts'
+import type {
+  SpaceData,
+  SpaceOp,
+  SpaceOpResult,
+  SpaceSetlist,
+} from '../src/js/sync/space-data-types.ts'
+import { pushSpaceBatch } from '../src/js/sync/space-push.ts'
 import { transactionDone } from '../src/js/utils/idb.ts'
 import { makeAnnotation, makeEntry, makeLocalState, makeSetlist, makeSong } from './builders.ts'
 import { must } from './must.ts'
@@ -1067,7 +1072,7 @@ describe('space-data record round trips and malformed replies', () => {
 
   it('shows metadata-only songs and known songs whose local chart file is absent in runtime setlists', async () => {
     const { buildRuntimeSongs } = await import('../src/js/setlist/runtime-songs.ts')
-    const { ChordProParser } = await import('../src/js/parser.ts')
+    const { ChordProParser } = await import('../src/js/chart/parser.ts')
     const db = await open()
     await db.saveSong(makeSong())
     const store = new SpaceDataStore(db)
@@ -1293,7 +1298,7 @@ describe('server data deletion and merge edge cases', () => {
 
 describe('a Team first opened offline', () => {
   it('queues edits before knowing its server mode and stops this provisional queue for a known Drive Team', async () => {
-    const { createSpace, updateSpace, deleteSpace } = await import('../src/js/space.ts')
+    const { createSpace, updateSpace, deleteSpace } = await import('../src/js/spaces/space.ts')
     const { openSpace } = await import('../src/js/db.ts')
     const space = await createSpace(`Offline Team ${crypto.randomUUID()}`)
     await updateSpace(space.id, { team: { id: 'offline-team', role: 'writer' } })

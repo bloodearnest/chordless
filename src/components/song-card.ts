@@ -1,14 +1,14 @@
 import { css, html, LitElement, nothing } from 'lit'
-import { rangeOfMetadata } from '../js/chart-range.ts'
-import { formatArtistNames } from '../js/credits.ts'
+import { rangeOfMetadata } from '../js/chart/chart-range.ts'
+import { formatArtistNames } from '../js/chart/credits.ts'
 import type { Badge, ParsedChart } from '../js/data-types.ts'
-import { type SongMelody, songMelody } from '../js/melody-analysis.ts'
-import { songSelectLink } from '../js/songselect-link.ts'
+import { songSelectLink } from '../js/library/songselect-link.ts'
+import { givenName } from '../js/library/variant-name.ts'
+import { type SongMelody, songMelody } from '../js/score/melody-analysis.ts'
 import { t } from '../js/text.ts'
 import { getWeeksAgo } from '../js/utils/date-utils.ts'
 import { lyricSnippet, matchedFields, normalizeTerm } from '../js/utils/song-filter.ts'
 import { type WordRange, wordRanges } from '../js/utils/song-search.ts'
-import { givenName } from '../js/variant-name.ts'
 import './icon.ts'
 import type { KeyChangeEvent } from './key-selector.ts'
 import './key-selector.ts'
@@ -455,7 +455,7 @@ export class SongCard extends LitElement {
     }
     const [{ openSpace }, { openDefaultSpace }] = await Promise.all([
       import('../js/db.ts'),
-      import('../js/all-spaces.ts'),
+      import('../js/spaces/all-spaces.ts'),
     ])
     const db = this.spaceId ? await openSpace(this.spaceId) : await openDefaultSpace()
     try {

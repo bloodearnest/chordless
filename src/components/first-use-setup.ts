@@ -5,9 +5,9 @@ import {
   type MusicianType,
   markSetupDone,
   setMusicianType,
-} from '../js/preferences.ts'
+} from '../js/settings/preferences.ts'
+import { PLAYS } from '../js/settings/what-do-you-play.ts'
 import { t } from '../js/text.ts'
-import { PLAYS } from '../js/what-do-you-play.ts'
 import './app-modal.ts'
 import type { AppModal } from './app-modal.ts'
 import { buttonStyles } from './shared-styles.ts'

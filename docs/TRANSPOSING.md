@@ -1,7 +1,7 @@
 # Transposing and chord conventions
 
 How Chordless moves a chart to another key, and the music conventions it follows. The code is
-`src/js/transpose.ts`; `tests/transpose.node.test.ts` states these rules as properties, and
+`src/js/chart/transpose.ts`; `tests/transpose.node.test.ts` states these rules as properties, and
 `tests/transpose.test.ts` holds the examples that pin a choice (see `docs/TESTING.md`).
 
 ## Keys

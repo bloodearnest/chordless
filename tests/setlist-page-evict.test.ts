@@ -4,8 +4,8 @@
  * first swipe (docs/LAZY_SONGS.md).
  */
 import { expect } from '@open-wc/testing'
-import { setScrollToTopOnSwipe } from '../src/js/preferences.ts'
 import { SCROLL_SETTLE_MS } from '../src/js/setlist/song-window.ts'
+import { setScrollToTopOnSwipe } from '../src/js/settings/preferences.ts'
 import { must, useSetlistPage } from './setlist-page-harness.ts'
 import { waitUntil } from './test-helpers.ts'
 

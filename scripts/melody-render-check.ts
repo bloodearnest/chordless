@@ -8,11 +8,11 @@
  */
 import { readdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import type { Score } from '../src/js/score.ts'
-import { writeMusicXml } from '../src/js/score-musicxml.ts'
-import { renderScoreHere } from '../src/js/score-render-engine.ts'
-import { transposeScore } from '../src/js/score-transpose.ts'
-import { transposeKeyName } from '../src/js/transpose.ts'
+import { transposeKeyName } from '../src/js/chart/transpose.ts'
+import type { Score } from '../src/js/score/score.ts'
+import { writeMusicXml } from '../src/js/score/score-musicxml.ts'
+import { renderScoreHere } from '../src/js/score/score-render-engine.ts'
+import { transposeScore } from '../src/js/score/score-transpose.ts'
 import { readPdf } from './melody-pdf-spike.ts'
 import { readScoreSvg } from './melody-xml.ts'
 

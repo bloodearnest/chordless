@@ -1,5 +1,5 @@
 /**
- * Reading a forwarded email as a setlist (src/js/email-setlist.ts). The emails here are made up,
+ * Reading a forwarded email as a setlist (src/js/import/email-setlist.ts). The emails here are made up,
  * in the shapes real ones come in: the songs are invented, as charts are copyrighted and must
  * not be committed. (A real email can be tried in tests/fixtures/private/, which is ignored.)
  */
@@ -22,7 +22,7 @@ import {
   sentDay,
   songOfChart,
   titleScore,
-} from '../src/js/email-setlist.ts'
+} from '../src/js/import/email-setlist.ts'
 
 const chart = (title: string, key: string, ccli: string | null): ChartInfo => ({
   filename: `${title}-chords-${key}.pdf`,

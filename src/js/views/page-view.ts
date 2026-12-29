@@ -1,5 +1,5 @@
 import { LitElement } from 'lit'
-import type { Route } from '../router.ts'
+import type { Route } from '../app/router.ts'
 
 const nextFrame = () => new Promise<void>(resolve => requestAnimationFrame(() => resolve()))
 

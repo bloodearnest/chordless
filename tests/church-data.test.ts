@@ -1,7 +1,7 @@
 /** A church as the server has it, for an export (church-data.ts) */
 import { expect } from '@open-wc/testing'
-import type { ChurchInfo, ChurchMember, ChurchTeam } from '../src/js/church-client.ts'
-import { type ChurchSource, readChurchForExport } from '../src/js/church-data.ts'
+import type { ChurchInfo, ChurchMember, ChurchTeam } from '../src/js/spaces/church-client.ts'
+import { type ChurchSource, readChurchForExport } from '../src/js/spaces/church-data.ts'
 
 const { describe, it } = window
 

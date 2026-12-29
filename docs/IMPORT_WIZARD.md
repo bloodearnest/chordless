@@ -100,7 +100,7 @@ somebody made from one can still have that wording. So a song that waits for its
 
 A section is `{comment: Verse 1}` and the lines after it. A chart that marks its sections any other way was read as one section with no name: nothing in it could be hidden or
 folded, and it had no order. Four of the library's songs were so (found 2026-12-27): one pasted with "Verse 1" as a line of words, one with no names at all, and two short ones that SongSelect itself
-gives no names. So **a song is saved only with at least one section that has a name**, and the names it has are marked (`src/js/mark-sections.ts`, before a song is previewed):
+gives no names. So **a song is saved only with at least one section that has a name**, and the names it has are marked (`src/js/chart/mark-sections.ts`, before a song is previewed):
 
 - **A line that is the name of a section and nothing more** ("Verse 1", "CHORUS:", "[Bridge 2]", "Chorus x2") is made a section (`titleOf`). It is strict: a line that could be sung stays words. Chords
   on the same line ("Intro: [G] [D]") go to the line after it.
@@ -170,7 +170,7 @@ The daily job (`runDaily`) removes the rows that have expired, and files with no
   song are two charts, and neither is lost. A person can put a file in a song themselves (`?import=<id>`), which replaces what is there.
 - A PDF in which no lead sheet can be read is refused, until slice 5 reads a chord sheet's.
 
-**"Save them all"** (built, `src/js/save-ready.ts`) saves every ready song that nothing has to be asked of, in one press: new, or the same song as the library's, its two files agreeing and its order sure (`lookAt`). The others stay, and say
+**"Save them all"** (built, `src/js/import/save-ready.ts`) saves every ready song that nothing has to be asked of, in one press: new, or the same song as the library's, its two files agreeing and its order sure (`lookAt`). The others stay, and say
 why: the library has another chart, the two differ, or the order may be wrong. A song with no lead sheet is saved with its order as the guess it is. They are sent twenty at a time, so what is sent is done with if the page is closed.
 
 - A lead sheet's title and key are read as its music is (`readScorePdf`), not from the PDF's text, whose first words are the first ones sung and which does not say the key. The key is
@@ -199,10 +199,10 @@ Each is its own branch and pull request.
 
 | # | Slice | Done when |
 |---|---|---|
-| 1 | **Read, then save (built).** What an import reads and works out is a plain module that writes nothing (`src/js/read-import.ts`), and saving is another (`src/js/save-import.ts`). The page looks as it does, and still saves a song as soon as it is read | the page's tests pass, and reading writes nothing |
+| 1 | **Read, then save (built).** What an import reads and works out is a plain module that writes nothing (`src/js/import/read-import.ts`), and saving is another (`src/js/import/save-import.ts`). The page looks as it does, and still saves a song as soon as it is read | the page's tests pass, and reading writes nothing |
 | 2a | **The queue on the server (built, not used yet).** The table's routes, the files in R2 and the daily sweep (`worker/src/song-imports.ts`) | the files of a song find each other, from two devices at once, and nobody else sees them |
-| 2b | **The queue in the app (built).** `/import-song` (`src/components/import-queue.ts`): the list, what each song needs (`needOf`, `src/js/waiting-song.ts`) and every way in | a song sent from one device is listed on another, and a closed tab loses nothing |
-| 3 | **What you have, check, structure, save (built).** Steps 2 to 5, at `/import-song/<id>` (`src/components/import-steps.ts`): what the song will be is worked out by `src/js/preview-import.ts`, with the functions that save it, and saved by `src/js/save-waiting.ts` | a new song goes through them on a 320px screen, and nothing is written before the last |
+| 2b | **The queue in the app (built).** `/import-song` (`src/components/import-queue.ts`): the list, what each song needs (`needOf`, `src/js/import/waiting-song.ts`) and every way in | a song sent from one device is listed on another, and a closed tab loses nothing |
+| 3 | **What you have, check, structure, save (built).** Steps 2 to 5, at `/import-song/<id>` (`src/components/import-steps.ts`): what the song will be is worked out by `src/js/import/preview-import.ts`, with the functions that save it, and saved by `src/js/import/save-waiting.ts` | a new song goes through them on a 320px screen, and nothing is written before the last |
 | 4a | **The rest of what the import page does (built).** Saving every song that is ready at once; a new setlist from the last step (`<new-setlist-dialog>`); the key of a chart that names none; "This is our own arrangement"; the church's licence number noted from a chart; a word about an old bookmark; and the song of a PDF chart somebody sent, found in the library (`<chart-match>`, EMAIL_IMPORT.md) | the new page does all that the old one does |
 | 4b | **Taking the import page's place (built).** The menu, the bookmarklet, what is shared to the app and the help all come here, and the page before it is taken out. An account is needed | nobody meets the old page |
 | 5 | **The chord sheet's PDF.** Its reader is measured on the PDFs above, on the owner's computer | a PDF of each kind makes a song |

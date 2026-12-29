@@ -16,11 +16,11 @@
  * A deletion is said, not left out (docs/SYNC_ARCHITECTURE.md): a setting deleted is `null`, a setlist's or song's overlay with
  * nothing left is `{}`. What is left out is what the account cannot reach, which a device keeps.
  */
-import { dataVersionOf } from '../../src/js/data-version.ts'
+import { dataVersionOf } from '../../src/js/sync/data-version.ts'
 import {
   PERSONAL_PREFERENCE_KEYS,
   RETIRED_PREFERENCE_KEYS,
-} from '../../src/js/personal-preference-keys.ts'
+} from '../../src/js/sync/personal-preference-keys.ts'
 import type { D1Db } from './d1.ts'
 import { conditionalJson, isRecord, limitedJson, Refusal, readJson } from './http.ts'
 import { SETLIST_ID } from './personal-contract.ts'

@@ -5,8 +5,12 @@
 import { expect } from '@open-wc/testing'
 import type { Person, Setlist, Space } from '../src/js/data-types.ts'
 import { ChordlessDB } from '../src/js/db.ts'
-import { LibraryRegistry } from '../src/js/libraries-db.ts'
-import { churchLibraryName, moveToLibraries, PERSONAL_LIBRARY } from '../src/js/library-move.ts'
+import { LibraryRegistry } from '../src/js/spaces/libraries-db.ts'
+import {
+  churchLibraryName,
+  moveToLibraries,
+  PERSONAL_LIBRARY,
+} from '../src/js/spaces/library-move.ts'
 import { makeEntry, makeLocalState, makeSetlist } from './builders.ts'
 import { addSong } from './device-harness.ts'
 import { must } from './must.ts'

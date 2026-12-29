@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import type { Plugin } from 'vite'
 
-/** Where the page asks for the seed (src/js/preview-seed.ts) */
+/** Where the page asks for the seed (src/js/app/preview-seed.ts) */
 export const SEED_PATH = '/__preview-seed.zip'
 
 /**

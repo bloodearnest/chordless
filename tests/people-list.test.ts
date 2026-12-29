@@ -8,7 +8,7 @@ import '../src/components/people-list.ts'
 import type { PeopleList } from '../src/components/people-list.ts'
 import type { Person, Space } from '../src/js/data-types.ts'
 import { openSpace } from '../src/js/db.ts'
-import { createSpace, deleteSpace, updateSpace } from '../src/js/space.ts'
+import { createSpace, deleteSpace, updateSpace } from '../src/js/spaces/space.ts'
 import { must } from './must.ts'
 import { clearToasts, suppressConsoleLogs, waitUntil } from './test-helpers.ts'
 

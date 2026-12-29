@@ -12,7 +12,7 @@ import { expect } from '@open-wc/testing'
 import { render } from 'lit'
 import type { MusicalMetadataDisplay } from '../src/components/musical-metadata-display.ts'
 import type { SongDisplay } from '../src/components/song-display.ts'
-import { openDefaultSpace } from '../src/js/all-spaces.ts'
+import { openDefaultSpace } from '../src/js/spaces/all-spaces.ts'
 import '../src/components/song-display.ts'
 import '../src/components/song-section.ts'
 import { EditModeToggleEvent } from '../src/components/app-header.ts'
@@ -23,10 +23,13 @@ import {
   SetlistBarPitchEvent,
   SetlistBarTuningEvent,
 } from '../src/components/setlist-bar.ts'
-import { SongChangeEvent } from '../src/js/app-events.ts'
+import { SongChangeEvent } from '../src/js/app/app-events.ts'
+import { setRouter } from '../src/js/app/navigation.ts'
 import type { Setlist, SongWithContent } from '../src/js/data-types.ts'
 import type { ChordlessDB } from '../src/js/db.ts'
-import { setRouter } from '../src/js/navigation.ts'
+import { getSongUserPrefs } from '../src/js/library/song-user-prefs.ts'
+import { loadSetlistLocalState, saveSetlistLocalState } from '../src/js/setlist/local-state.ts'
+import { SetlistPage } from '../src/js/setlist/setlist-page.ts'
 import {
   CapoPreferenceEvent,
   PitchControlsEvent,
@@ -36,10 +39,7 @@ import {
   setPitchPreference,
   setTuningPreference,
   TuningPreferenceEvent,
-} from '../src/js/preferences.ts'
-import { loadSetlistLocalState, saveSetlistLocalState } from '../src/js/setlist/local-state.ts'
-import { SetlistPage } from '../src/js/setlist-page.ts'
-import { getSongUserPrefs } from '../src/js/song-user-prefs.ts'
+} from '../src/js/settings/preferences.ts'
 import { setlistTemplate } from '../src/js/views/setlist-view.ts'
 import { makeEntry, makeSetlist, makeSong } from './builders.ts'
 import { must } from './must.ts'

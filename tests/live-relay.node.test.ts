@@ -11,7 +11,7 @@ import {
   parseGoto,
   parseHere,
   parseOpen,
-} from '../src/js/live-protocol.ts'
+} from '../src/js/sync/live-protocol.ts'
 import { countOn, judge, judgeSender, tokenFromProtocol } from '../worker/src/live-relay.ts'
 
 describe('tokenFromProtocol', () => {

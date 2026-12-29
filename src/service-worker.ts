@@ -1,11 +1,12 @@
 // Service Worker for offline-first operation
 // Built as a classic script by vite-plugins/service-worker.js, which defines the three
 // constants below: the files to precache, a version (a hash of them), and when they were released.
-// The behaviour is in js/service-worker-core.ts, which a test can run with fakes.
+// The behaviour is in js/app/service-worker-core.ts, which a test can run with fakes.
 /* v8 ignore start -- the worker's own start-up: the Playwright tests run it, and service-worker-core.ts is what the unit tests cover */
-import { readDelivery } from './js/background-setlists.ts'
-import { deliverSetlists } from './js/background-upload.ts'
-import { startServiceWorker, type WorkerScope } from './js/service-worker-core.ts'
+
+import { startServiceWorker, type WorkerScope } from './js/app/service-worker-core.ts'
+import { readDelivery } from './js/sync/background-setlists.ts'
+import { deliverSetlists } from './js/sync/background-upload.ts'
 
 declare const self: ServiceWorkerGlobalScope
 

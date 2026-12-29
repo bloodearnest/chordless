@@ -1,10 +1,10 @@
 import { css, html, LitElement } from 'lit'
+import { rich } from '../js/rich-text.ts'
 import {
   getTelemetryPreference,
   setTelemetryPreference,
   TelemetryPreferenceEvent,
-} from '../js/preferences.ts'
-import { rich } from '../js/rich-text.ts'
+} from '../js/settings/preferences.ts'
 import { resetDeviceId, supportId } from '../js/telemetry/ids.ts'
 import { t } from '../js/text.ts'
 import { renderCheckboxSetting } from './setting-row.ts'

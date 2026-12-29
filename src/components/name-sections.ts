@@ -1,5 +1,5 @@
 import { css, html, LitElement, nothing, type PropertyValues } from 'lit'
-import { namesOf, SECTION_NAMES } from '../js/mark-sections.ts'
+import { namesOf, SECTION_NAMES } from '../js/chart/mark-sections.ts'
 import { t } from '../js/text.ts'
 import { fieldStyles } from './shared-styles.ts'
 

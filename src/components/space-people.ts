@@ -10,15 +10,15 @@ import {
   renamed,
   resolvePerson,
   withEmail,
-} from '../js/leaders.ts'
+} from '../js/spaces/leaders.ts'
 import {
   chosenMeId,
   deletePerson,
   getSignedInUser,
   livePeople,
   mergePersonInto,
-} from '../js/people.ts'
-import { getSpaceById } from '../js/space.ts'
+} from '../js/spaces/people.ts'
+import { getSpaceById } from '../js/spaces/space.ts'
 import { t } from '../js/text.ts'
 import { toast } from '../js/toast.ts'
 import { errorMessage } from '../js/utils/errors.ts'

@@ -15,14 +15,14 @@ bars and notation from the sheet. Two people in one band could be reading two so
 - **A setlist entry names a version** (`songUuid`, as now). The leader chooses it; each person chooses their view of it.
 - **A song has one default version.** It changes only when someone makes another the default (or an import does, below), never because a chart arrived.
 - **An entry plays the version it names**, everywhere: on the page, in a share, in its key and tempo, and in "last played" (`versionForEntry`, `songOfEntry`,
-  `src/js/song-usage.ts`). If that version is not here, it plays the song's default.
+  `src/js/library/song-usage.ts`). If that version is not here, it plays the song's default.
 - **Another key is not another version.** A version has other words, sections or chords. Two charts that differ only in key, or in what is about the song (title,
-  copyright, tempo), are one: `chartFingerprint` (`src/js/library-repair.ts`) reduces a chart to its words, and its chords as numbers from the key.
+  copyright, tempo), are one: `chartFingerprint` (`src/js/library/library-repair.ts`) reduces a chart to its words, and its chords as numbers from the key.
 - **Each CCLI number is its own song**, even where a hymn has several. They are not merged, unless a person does it: by "Keep both" as one is imported, or by merging.
 - **What is a variant's own** (the owner, 2026-12-26). Two of a hymn that are kept as variants of one song are still two works, by other people: **each keeps its CCLI number** (`ccliNumber`), which is what is
-  reported, its writers, and who arranged it. They come from its own chart (`ownOf`, `src/js/credits.ts`), and nothing that is done to another variant changes them. A chart with no number of its own (somebody's own) is always reported as one of the song's: its default's, or, where the song has more than one, the one the person chooses as it is imported, or in the list of variants after. The song's `id`
+  reported, its writers, and who arranged it. They come from its own chart (`ownOf`, `src/js/chart/credits.ts`), and nothing that is done to another variant changes them. A chart with no number of its own (somebody's own) is always reported as one of the song's: its default's, or, where the song has more than one, the one the person chooses as it is imported, or in the list of variants after. The song's `id`
   stays what it was when it is given one with another number, so an `id` of `ccli-111` can have variants of other numbers. A chart of the same words and chords with another number is asked about, and never put over the library's.
-  - Until then the song, and all its variants, took the number of the last one kept or merged. A number that is not its chart's is put right when the song's variants are looked at (`ownDetails`, `src/js/song-versions.ts`).
+  - Until then the song, and all its variants, took the number of the last one kept or merged. A number that is not its chart's is put right when the song's variants are looked at (`ownDetails`, `src/js/library/song-versions.ts`).
   - **Who arranged it** is read from the chart: `{arranger:}`, or SongSelect's `{artist: Arranged by …}`, which is not then a writer. SongSelect gives several `{artist:}` lines, and all are kept (only the last was).
     It is in a song's details and its list of variants, is found by a search for an artist, is printed after the writers, and is what a new variant is called to begin with.
 
@@ -71,7 +71,7 @@ The library and Add Song list **songs, not versions**: one card a song.
   "Not recorded who added it", never the date it was downloaded or last changed.
 - The same song in two spaces is two cards: each space has its own versions.
 
-`src/js/song-choice.ts` says which songs and versions are listed, `<song-version-dialog>` asks, and the Versions list in a song's
+`src/js/library/song-choice.ts` says which songs and versions are listed, `<song-version-dialog>` asks, and the Versions list in a song's
 details opens another version from an open song. Under the versions the dialog has a link, "Manage this song in the library", to the song
 in the library (`/songs/<uuid>?versions`), whose details then open with its versions first: to merge, rename or delete them.
 
@@ -80,7 +80,7 @@ every song added. To have another version, whoever may change the song presses t
 (`src/components/song-bar.ts`; shown only where the song lists another version on the device), and chooses from the same dialog, which marks the
 one the setlist has now.
 
-- The key and tempo stay as they were shown (`entryPlaying`, `src/js/song-versions.ts`). The structure is taken off: it names sections of
+- The key and tempo stay as they were shown (`entryPlaying`, `src/js/library/song-versions.ts`). The structure is taken off: it names sections of
   the version it was set on. Undo, in the message that follows, puts back the version and the structure, and keeps a key or tempo set since.
 - The song is drawn again in its place, so edit mode and the rest of the page stay as they are.
 - What each person keeps on their device for the song (capo, pitch, private annotations) goes with it to the new version, unless that
@@ -90,7 +90,7 @@ one the setlist has now.
 
 ## Import (built)
 
-A song waits, and is looked at, before it is saved: IMPORT_WIZARD.md. A SongSelect chart with its lead sheet makes two versions (`attachLeadSheet`, `src/js/derived-rows.ts`; `importLeadSheet`, `src/js/lead-sheet-import.ts`). Where the two agree nothing is asked; where they do
+A song waits, and is looked at, before it is saved: IMPORT_WIZARD.md. A SongSelect chart with its lead sheet makes two versions (`attachLeadSheet`, `src/js/library/derived-rows.ts`; `importLeadSheet`, `src/js/import/lead-sheet-import.ts`). Where the two agree nothing is asked; where they do
 not, which is to be the default, with the lead sheet chosen.
 
 | the song | what the import does |
@@ -113,7 +113,7 @@ not, which is to be the default, with the lead sheet chosen.
 A SongSelect song now needs its lead sheet to be imported, but songs from before that, and anybody's own, may have none. To find those songs and complete them:
 
 - The library has a toggle over its list, **"No lead sheet (N)"**, shown to an **admin of a church** where that church's library has any (`/songs?no-lead-sheet`, `lacksLeadSheet` in
-  `src/js/song-choice.ts`). A song is one of them when none of its versions was made from a lead sheet, or has notation. A song shared by
+  `src/js/library/song-choice.ts`). A song is one of them when none of its versions was made from a lead sheet, or has notation. A song shared by
   link is not counted, nor is one that is not all on the device, nor a Personal library's. For anyone who is no admin there is no toggle, and
   the URL is the whole library. Who may import a lead sheet is not changed by this.
 - Each song listed (`<sheetless-songs>`) has a link to its page on SongSelect, or to a search there where it has no CCLI number, and
@@ -152,18 +152,18 @@ and is taken to be of the one whose chart is closest; between two as close, one 
 (`renderVariantName`, `src/components/variant-name.ts`): **Default**, **SongSelect®** (or "Based on SongSelect®"), and **Lead sheet** or **ChordPro**.
 
 - **On a song's card**, in the library and in a setlist, the tags are of the version it shows: the default, or the one the setlist plays. A card does not say Default.
-- **What is stored has not changed.** `Original` is a variant with no name, and so is `SongSelect Leadsheet`, which was stored for one made from a lead sheet until then (`givenName`, `src/js/variant-name.ts`). A search does not look in either.
+- **What is stored has not changed.** `Original` is a variant with no name, and so is `SongSelect Leadsheet`, which was stored for one made from a lead sheet until then (`givenName`, `src/js/library/variant-name.ts`). A search does not look in either.
 - **Where there is only a word or two** (a button, a list to choose from), one with no name is "the default", or else what tells it from the default: who arranged it, its CCLI number, or its kind (`nameOf`, `saidOf`; `namesOf` for the versions of a song). Two of one name say their kind too.
 - **SongSelect® is written, and is not their logo**, nor their lettering or colours: the logo is CCLI's, and we have not asked. The ® is on the tag and the About page's line on trademarks, and nowhere else. The small icon stays on the link to a song's page on SongSelect.
 
 ## The versions list, and merging (built)
 
-In a song's details (`src/components/song-versions.ts`, `src/js/song-versions.ts`): each version with its source, key, who added it and when, and **Make default**, **Rename** and **Delete**.
+In a song's details (`src/components/song-versions.ts`, `src/js/library/song-versions.ts`): each version with its source, key, who added it and when, and **Make default**, **Rename** and **Delete**.
 
 - **Deleting** hides a version from the library. Setlists that have it keep it, marked Deleted, and "Deleted songs" in the library's edit mode restores it. A worship leader may delete one version of several; deleting the last needs an admin (CHURCHES.md).
 - **Moving setlists to another version** (built; asked for by the owner, 2026-12-26). A setlist goes on naming the version it has when another becomes the default, or that one is deleted. So under the versions,
   and after a lead sheet is added, `<setlists-on-another>` lists **the setlists to come that play another version than the default**, each with a tick and what it plays, and one button moves
-  those that are ticked (`playInstead`, `src/js/setlist-versions.ts`). **They can be moved to any version**, not only the default (2026-12-26: a hymn has several arrangements, and the one a setlist is to have is not always the default). What is suggested is the default, or, where
+  those that are ticked (`playInstead`, `src/js/library/setlist-versions.ts`). **They can be moved to any version**, not only the default (2026-12-26: a hymn has several arrangements, and the one a setlist is to have is not always the default). What is suggested is the default, or, where
   all of them play a deleted one, what is in its place: a version with its CCLI number, if there is one. A setlist that plays the default is listed when another is chosen, but not ticked. The key and tempo stay as they were shown, a structure is taken off, and Undo puts them back. Setlists that have been are never offered: they say what was
   played. Only those the person may change are listed, another team's by their role in it.
 - **A deleted song in a setlist** says so over its chart (`<deleted-song-note>`), and offers whoever may change it what the library has instead: another version of it, or the same song that came again, by its CCLI number
@@ -246,7 +246,7 @@ It is a moderate piece of work, mostly in the first three points and in checking
 
 ## Later: editing a lead sheet
 
-An editor for *corrections* looks feasible; a general notation editor is not proposed. The score is plain data (`src/js/score.ts`) that is already
+An editor for *corrections* looks feasible; a general notation editor is not proposed. The score is plain data (`src/js/score/score.ts`) that is already
 read from and written to MusicXML, and Verovio draws it again quickly: about 120 ms for a made-up sheet of 90 bars and 720 notes, on a
 computer (2026-12-23; not measured on a phone or an old iPad). A note given an `id` in the MusicXML keeps it in the drawing, so a tap can be traced to its
 note, and from there to its words. A chord symbol's id is not kept, so a chord would be found by its bar and its place in it.

@@ -1,6 +1,6 @@
 import { expect } from '@open-wc/testing'
-import { forgetSync, formatSyncTime, lastSyncOf, recordSync } from '../src/js/last-sync.ts'
-import { spaceKind, spaceRole, spaceTitle } from '../src/js/space-label.ts'
+import { spaceKind, spaceRole, spaceTitle } from '../src/js/spaces/space-label.ts'
+import { forgetSync, formatSyncTime, lastSyncOf, recordSync } from '../src/js/sync/last-sync.ts'
 
 const { describe, it, afterEach } = window
 

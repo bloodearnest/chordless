@@ -14,7 +14,7 @@
  */
 import type { ScoreRecord, Setlist, SetlistEntry, SongInput } from '../src/js/data-types.ts'
 import type { ChordlessDB } from '../src/js/db.ts'
-import { legacyMetadataHash, metadata } from '../src/js/library-song-sync.ts'
+import { legacyMetadataHash, metadata } from '../src/js/sync/library-song-sync.ts'
 import { sha256Hex } from '../src/js/utils/bytes.ts'
 import { hashText } from '../src/js/utils/hash.ts'
 import type { FakeLibrary } from './library-server-fake.ts'

@@ -1,5 +1,5 @@
 /**
- * Binding a lead sheet to a song's form (src/js/form-binding.ts, `docs/RECONCILE.md`). A song is generated (sections of each
+ * Binding a lead sheet to a song's form (src/js/chart/form-binding.ts, `docs/RECONCILE.md`). A song is generated (sections of each
  * kind, numbered, lettered, each with words of its own), and both a chart and a sheet are made from it, so the right binding is
  * known. With the sheet boxed by the chart's names, by none, or with verses under one box a row each, every part binds, sure, to
  * the section it is; a box named for one section with another's words under it is put to a person, never bound sure to the name.
@@ -10,11 +10,11 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import fc from 'fast-check'
-import { readChart } from '../src/js/chart-read.ts'
-import { bindMade, bindSheet, unbound } from '../src/js/form-binding.ts'
-import type { ScoreMeasure } from '../src/js/score.ts'
-import { boxLabel } from '../src/js/section-label.ts'
-import { chartForm } from '../src/js/song-form.ts'
+import { readChart } from '../src/js/chart/chart-read.ts'
+import { bindMade, bindSheet, unbound } from '../src/js/chart/form-binding.ts'
+import { boxLabel } from '../src/js/chart/section-label.ts'
+import { chartForm } from '../src/js/chart/song-form.ts'
+import type { ScoreMeasure } from '../src/js/score/score.ts'
 import { bar, melodyOf, note } from './score-build.ts'
 
 const params = {

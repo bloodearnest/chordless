@@ -6,7 +6,7 @@ import {
   SetlistDetailsSaveEvent,
 } from '../src/components/setlist-details-form.ts'
 import type { Person } from '../src/js/data-types.ts'
-import { NEW_PERSON } from '../src/js/leaders.ts'
+import { NEW_PERSON } from '../src/js/spaces/leaders.ts'
 import { must } from './must.ts'
 import { A11Y } from './test-helpers.ts'
 

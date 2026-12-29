@@ -6,7 +6,7 @@
 import { expect } from '@open-wc/testing'
 import { ChordlessDB } from '../src/js/db.ts'
 import { DB_VERSION, OLDEST_UPGRADABLE } from '../src/js/release-versions.ts'
-import { SpaceDataStore } from '../src/js/space-data-store.ts'
+import { SpaceDataStore } from '../src/js/sync/space-data-store.ts'
 import {
   oldDatabase,
   SCHEMA_V14,

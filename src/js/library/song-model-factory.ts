@@ -1,0 +1,45 @@
+import type { LoadedSong, SetlistEntry } from '../data-types.ts'
+import type { ChordlessDB } from '../db.ts'
+import { SetlistSong } from '../models/setlist-song.ts'
+import type { RuntimeSong } from '../setlist/runtime-songs.ts'
+
+/** What a song with its own edits stands in for its canonical song: the edited chart */
+function editedSongStandIn(runtimeSong: RuntimeSong, setlistEntry: SetlistEntry): LoadedSong {
+  return {
+    id: setlistEntry.songId,
+    uuid: setlistEntry.songUuid,
+    title: runtimeSong.title,
+    parsed: runtimeSong.parsed,
+    originalKey: runtimeSong.originalKey,
+  }
+}
+
+/**
+ * Create a SetlistSong model for a song in a setlist. It starts with nothing to save: whoever makes it says what changed, so that a
+ * change to one thing (a capo, which is one person's) never writes another (the key, which is everyone's)
+ *
+ * @param runtimeSong - Runtime song object from this.songs[]
+ * @param setlistEntry - Entry from setlist.songs[]
+ * @param canonicalSong - Full canonical song with parsed content; null if there is none, and the
+ *   model then gets one made from the runtime song
+ * @param setlistId - Setlist ID
+ * @param db - Database instance
+ * @param spaceId - Space ID
+ */
+export function createSetlistSongModel(
+  runtimeSong: RuntimeSong,
+  setlistEntry: SetlistEntry,
+  canonicalSong: LoadedSong | null,
+  setlistId: string,
+  db: ChordlessDB,
+  spaceId: string
+): SetlistSong {
+  return new SetlistSong(
+    setlistEntry,
+    canonicalSong ?? editedSongStandIn(runtimeSong, setlistEntry),
+    setlistId,
+    db,
+    spaceId,
+    runtimeSong.songIndex
+  )
+}

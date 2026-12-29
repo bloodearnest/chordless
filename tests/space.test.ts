@@ -1,5 +1,5 @@
 import { expect } from '@open-wc/testing'
-import { getDefaultSpaceId, setDefaultSpaceId } from '../src/js/default-space.ts'
+import { getDefaultSpaceId, setDefaultSpaceId } from '../src/js/spaces/default-space.ts'
 import {
   createSpace,
   deleteSpace as deleteSpaceAndData,
@@ -10,8 +10,8 @@ import {
   getSpaceByName,
   listSpaces,
   renameSpace,
-} from '../src/js/space.ts'
-import { SpaceDB } from '../src/js/space-db.ts'
+} from '../src/js/spaces/space.ts'
+import { SpaceDB } from '../src/js/spaces/space-db.ts'
 import { must } from './must.ts'
 import { suppressConsoleLogs } from './test-helpers.ts'
 
@@ -237,7 +237,7 @@ function deleteSpace(id) {
 
 describe('isOneOfMine', () => {
   it('is a Personal space, or a team the person is on, and not a church’s team they are not on', async () => {
-    const { isOneOfMine } = await import('../src/js/space.ts')
+    const { isOneOfMine } = await import('../src/js/spaces/space.ts')
     expect(isOneOfMine({})).to.equal(true)
     expect(isOneOfMine({ team: { id: 't', role: 'owner' } })).to.equal(true)
     expect(

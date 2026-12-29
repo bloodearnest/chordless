@@ -16,8 +16,10 @@
  */
 import { expect } from '@open-wc/testing'
 import fc from 'fast-check'
+import type { WorkerConnection } from '../src/js/account/worker-call.ts'
 import type { SongRecord } from '../src/js/data-types.ts'
 import { ChordlessDB, NO_CHANGE } from '../src/js/db.ts'
+import { overwriteSong } from '../src/js/library/song-change.ts'
 import {
   LibraryClashChanged,
   LibrarySongSyncConflict,
@@ -27,10 +29,8 @@ import {
   songsChangedHere,
   syncPersonalLibrarySongs,
   viewSongClash,
-} from '../src/js/library-song-sync.ts'
-import { overwriteSong } from '../src/js/song-change.ts'
+} from '../src/js/sync/library-song-sync.ts'
 import { hashText } from '../src/js/utils/hash.ts'
-import type { WorkerConnection } from '../src/js/worker-call.ts'
 import { makeSong } from './builders.ts'
 import { FakeLibrary } from './library-server-fake.ts'
 import { modelParams } from './model-params.ts'

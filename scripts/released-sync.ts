@@ -3,17 +3,17 @@ import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { globSync, mkdtempSync, rmSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
+import type { WorkerConnection } from '../src/js/account/worker-call.ts'
 import type { Setlist } from '../src/js/data-types.ts'
-import { type OverlayInput, syncOverlays } from '../src/js/overlay-sync.ts'
-import { PERSONAL_PREFERENCE_KEYS } from '../src/js/personal-preference-keys.ts'
+import { type OverlayInput, syncOverlays } from '../src/js/sync/overlay-sync.ts'
+import { PERSONAL_PREFERENCE_KEYS } from '../src/js/sync/personal-preference-keys.ts'
 import {
   personalDataTransport,
   type SpaceDataTransport,
   spaceDataTransport,
-} from '../src/js/space-data.ts'
-import type { SpaceOp, SpaceSetlist } from '../src/js/space-data-types.ts'
+} from '../src/js/sync/space-data.ts'
+import type { SpaceOp, SpaceSetlist } from '../src/js/sync/space-data-types.ts'
 import { sha256Hex } from '../src/js/utils/bytes.ts'
-import type { WorkerConnection } from '../src/js/worker-call.ts'
 import { modelRequest } from '../tests/contract-request.ts'
 import { d1Db } from '../tests/d1-db.ts'
 import { BUNDLE, DETAILS, NOT_WRITTEN_YET, OVERLAYS, SETLIST } from '../tests/everything.ts'
@@ -43,7 +43,7 @@ async function replay(
   old: SpaceDataTransport,
   current: SpaceDataTransport,
   initial: SpaceSetlist,
-  mergeSpaceRecord: typeof import('../src/js/space-data-merge.ts').mergeSpaceRecord,
+  mergeSpaceRecord: typeof import('../src/js/sync/space-data-merge.ts').mergeSpaceRecord,
   leaderId: string
 ) {
   assert.deepEqual(await old.write([put(initial, null)]), [{ status: 'ok', version: 1 }])
@@ -127,7 +127,7 @@ async function releasedModule(dir: string, name: string) {
 }
 
 async function replaySettings(dir: string, connection: WorkerConnection) {
-  const released: typeof import('../src/js/overlay-sync.ts') = await releasedModule(
+  const released: typeof import('../src/js/sync/overlay-sync.ts') = await releasedModule(
     dir,
     'overlay-sync'
   )
@@ -157,8 +157,9 @@ const sent = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T
  */
 async function replayEverything(dir: string): Promise<{ lost: string[]; notYet: string[] }> {
   const load = (name: string) => releasedModule(dir, name)
-  const records: typeof import('../src/js/space-data-records.ts') = await load('space-data-records')
-  const store: typeof import('../src/js/space-data-store.ts') = await load('space-data-store')
+  const records: typeof import('../src/js/sync/space-data-records.ts') =
+    await load('space-data-records')
+  const store: typeof import('../src/js/sync/space-data-store.ts') = await load('space-data-store')
   const setlistAfter = (from: SpaceSetlist) => {
     assert.ok(
       // (a version from before this was exported has nothing to ask)
@@ -192,7 +193,8 @@ async function replayEverything(dir: string): Promise<{ lost: string[]; notYet: 
         },
       },
     } as unknown as OverlayInput
-    const { syncOverlays }: typeof import('../src/js/overlay-sync.ts') = await load('overlay-sync')
+    const { syncOverlays }: typeof import('../src/js/sync/overlay-sync.ts') =
+      await load('overlay-sync')
     await syncOverlays(input)
     const state = JSON.parse(person.storage.getItem('state-sunday') ?? 'null')
     person.storage.setItem('state-sunday', JSON.stringify({ ...state, tuning: 5 }))
@@ -204,7 +206,7 @@ async function replayEverything(dir: string): Promise<{ lost: string[]; notYet: 
   assert.deepEqual(await overlaysAfter(OVERLAYS), expected)
 
   const songAfter = async (bundle: object) => {
-    const { syncLibrarySongs }: typeof import('../src/js/library-song-sync.ts') =
+    const { syncLibrarySongs }: typeof import('../src/js/sync/library-song-sync.ts') =
       await load('library-song-sync')
     const { NO_CHANGE }: typeof import('../src/js/db.ts') = await load('db')
     const { db, connection, library, chart, local } = harness(null, {}, NO_CHANGE)
@@ -267,11 +269,12 @@ async function replayEverything(dir: string): Promise<{ lost: string[]; notYet: 
 }
 
 async function exercise(dir: string) {
-  const released: typeof import('../src/js/space-data.ts') = await releasedModule(dir, 'space-data')
-  const { mergeSpaceRecord }: typeof import('../src/js/space-data-merge.ts') = await releasedModule(
+  const released: typeof import('../src/js/sync/space-data.ts') = await releasedModule(
     dir,
-    'space-data-merge'
+    'space-data'
   )
+  const { mergeSpaceRecord }: typeof import('../src/js/sync/space-data-merge.ts') =
+    await releasedModule(dir, 'space-data-merge')
   const { db, sql } = d1Db()
   try {
     const env = {

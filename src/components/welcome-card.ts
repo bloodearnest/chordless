@@ -1,14 +1,14 @@
 import { css, html, LitElement, nothing } from 'lit'
-import { CreateSetlistEvent } from '../js/create-setlist-event.ts'
-import { getSignInState } from '../js/google-auth.ts'
+import { getSignInState } from '../js/account/google-auth.ts'
 import {
   currentInstallMode,
   INSTALL_CHANGE_EVENT,
   type InstallMode,
   promptInstall,
-} from '../js/install.ts'
-import { goTo } from '../js/navigation.ts'
+} from '../js/app/install.ts'
+import { goTo } from '../js/app/navigation.ts'
 import { rich } from '../js/rich-text.ts'
+import { CreateSetlistEvent } from '../js/setlist/create-setlist-event.ts'
 import { t } from '../js/text.ts'
 import { errorMessage, failedWith } from '../js/utils/errors.ts'
 import { buttonStyles } from './shared-styles.ts'
@@ -144,7 +144,7 @@ export class WelcomeCard extends LitElement {
     this._busy = true
     this._error = ''
     try {
-      const { addSampleSetlist } = await import('../js/samples.ts')
+      const { addSampleSetlist } = await import('../js/library/samples.ts')
       await goTo(`/setlist/${await addSampleSetlist()}`)
     } catch (error) {
       console.error('Failed to add the sample setlist:', error)

@@ -1,10 +1,14 @@
-/** A song's structure in a setlist: a copy of one of the library's (src/js/setlist-structure.ts) */
+/** A song's structure in a setlist: a copy of one of the library's (src/js/chart/setlist-structure.ts) */
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
+import {
+  copyOfStructure,
+  editedStructure,
+  readStructure,
+} from '../src/js/chart/setlist-structure.ts'
 import type { SetlistEntry } from '../src/js/data-types.ts'
-import { copyOfStructure, editedStructure, readStructure } from '../src/js/setlist-structure.ts'
-import { localRecord, sharedRecord } from '../src/js/space-data-records.ts'
-import type { SpaceSetlist } from '../src/js/space-data-types.ts'
+import { localRecord, sharedRecord } from '../src/js/sync/space-data-records.ts'
+import type { SpaceSetlist } from '../src/js/sync/space-data-types.ts'
 import { makeEntry, makeSetlist } from './builders.ts'
 
 const form = (

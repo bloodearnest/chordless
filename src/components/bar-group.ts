@@ -1,6 +1,6 @@
 import { css, html, LitElement } from 'lit'
 import { classMap } from 'lit/directives/class-map.js'
-import { DEFAULT_NASHVILLE_MINOR, type NashvilleMinor } from '../js/transpose.ts'
+import { DEFAULT_NASHVILLE_MINOR, type NashvilleMinor } from '../js/chart/transpose.ts'
 import { isBarMarker } from '../js/utils/chord-utils.ts'
 import './chord-display.ts'
 

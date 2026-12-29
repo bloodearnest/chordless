@@ -1,10 +1,15 @@
 /** One entry a song, whatever versions it has (song-choice.ts): which are listed, what a search finds, and when there is nothing to ask */
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
+import { ChordProParser } from '../src/js/chart/parser.ts'
 import type { SongWithContent } from '../src/js/data-types.ts'
-import { ChordProParser } from '../src/js/parser.ts'
-import { findSongs, lacksLeadSheet, listVersions, onlyVersion } from '../src/js/song-choice.ts'
-import { LEAD_SHEET_SOURCE } from '../src/js/song-source.ts'
+import {
+  findSongs,
+  lacksLeadSheet,
+  listVersions,
+  onlyVersion,
+} from '../src/js/library/song-choice.ts'
+import { LEAD_SHEET_SOURCE } from '../src/js/library/song-source.ts'
 
 const agree = { key: true, sections: [{ label: 'Verse', differences: 0, variations: 3 }] }
 const differ = { key: true, sections: [{ label: 'Verse', differences: 1 }] }

@@ -3,7 +3,7 @@
  * off the page after each test.
  */
 import '../src/components/song-display.ts'
-import { ChordProParser } from '../src/js/parser.ts'
+import { ChordProParser } from '../src/js/chart/parser.ts'
 
 const made: HTMLElement[] = []
 window.afterEach(() => {

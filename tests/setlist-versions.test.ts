@@ -1,20 +1,20 @@
-/** Moving setlists to another version of a song (src/js/setlist-versions.ts), and the list that offers it (setlists-on-another.ts) */
+/** Moving setlists to another version of a song (src/js/library/setlist-versions.ts), and the list that offers it (setlists-on-another.ts) */
 import { expect, fixture, html } from '@open-wc/testing'
 import type { SetlistsOnAnother } from '../src/components/setlists-on-another.ts'
 import '../src/components/setlists-on-another.ts'
 import type { Setlist, SongRecord } from '../src/js/data-types.ts'
 import { ChordlessDB, openSpace } from '../src/js/db.ts'
-import { getDefaultSpaceId, setDefaultSpaceId } from '../src/js/default-space.ts'
 import {
   type OnAnother,
   playInstead,
   playingAnother,
   replacementFor,
   setlistsOnAnother,
-} from '../src/js/setlist-versions.ts'
-import { createSong } from '../src/js/song-add.ts'
-import { deleteVariant, makeDefault } from '../src/js/song-versions.ts'
-import { createSpace, deleteSpace, getSpaceById, updateSpace } from '../src/js/space.ts'
+} from '../src/js/library/setlist-versions.ts'
+import { createSong } from '../src/js/library/song-add.ts'
+import { deleteVariant, makeDefault } from '../src/js/library/song-versions.ts'
+import { getDefaultSpaceId, setDefaultSpaceId } from '../src/js/spaces/default-space.ts'
+import { createSpace, deleteSpace, getSpaceById, updateSpace } from '../src/js/spaces/space.ts'
 import { makeEntry, makeSetlist } from './builders.ts'
 import { must } from './must.ts'
 import { clearToasts, shownToast, suppressConsoleLogs, waitUntil } from './test-helpers.ts'

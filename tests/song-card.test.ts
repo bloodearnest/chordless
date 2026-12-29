@@ -1,5 +1,5 @@
 import { expect, fixture, html } from '@open-wc/testing'
-import { openDefaultSpace } from '../src/js/all-spaces.ts'
+import { openDefaultSpace } from '../src/js/spaces/all-spaces.ts'
 import '../src/components/song-card.ts'
 import { KeyChangeEvent, type KeySelector } from '../src/components/key-selector.ts'
 import {
@@ -9,9 +9,8 @@ import {
   SongCardKeyChangeEvent,
   type SongCardSong,
 } from '../src/components/song-card.ts'
-
+import { ChordProParser } from '../src/js/chart/parser.ts'
 import { ChordlessDB } from '../src/js/db.ts'
-import { ChordProParser } from '../src/js/parser.ts'
 import { must } from './must.ts'
 import { sampleRecord } from './score-sample.ts'
 import { nothingFor, waitUntil } from './test-helpers.ts'

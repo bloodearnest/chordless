@@ -17,7 +17,7 @@ import type {
   ChurchMember,
   ChurchPendingInvite,
   ChurchTeam,
-} from '../src/js/church-client.ts'
+} from '../src/js/spaces/church-client.ts'
 import { must } from './must.ts'
 import { clearToasts, shownToast, waitUntil } from './test-helpers.ts'
 

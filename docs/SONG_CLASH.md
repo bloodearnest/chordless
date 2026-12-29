@@ -55,11 +55,11 @@ doing is not one either (`legacyMetadataHash`).
 
 - **The route** `song-clash`: `/songs/<uuid>?clash` and `/songs?clash` (`docs/ROUTING.md`), the view `song-clash-view.ts`, and the
   component `<song-clash>` (`src/components/song-clash.ts`). What it reads and does are properties (`load`, `choose`, `list`),
-  the app's by default (`src/js/song-clash-page.ts`), so that it is tested, and photographed, with a song that clashes and no
+  the app's by default (`src/js/sync/song-clash-page.ts`), so that it is tested, and photographed, with a song that clashes and no
   library.
 - **What differs, not two whole charts.** Seen on a phone, a full chart pushed the choice a song's scroll below the heading, and
   two tabs show one chart at a time, so what changed has to be found by flipping between them. The page opens with the chart's
-  lines that are only on this device and only in the library (`js/line-diff.ts`, the first eight of each, the rest counted),
+  lines that are only on this device and only in the library (`js/chart/line-diff.ts`, the first eight of each, the rest counted),
   the details that differ as a short table, and the choice; the two whole charts (`chart-diff`) are behind "Look at both charts".
   The whole choice is on the first screen of a phone.
 - **Each side by where it is**: "this device", and "your library" or "{ church }'s library" (`churchName`, else "your church's
@@ -70,7 +70,7 @@ doing is not one either (`legacyMetadataHash`).
 
 ## Built: the toast and the marker (slice 2, the rest)
 
-- **A toast, once for each new set** (`js/song-clash-telling.ts`, wired in `space-data-runtime.ts`): when a background sync ends
+- **A toast, once for each new set** (`js/sync/song-clash-telling.ts`, wired in `space-data-runtime.ts`): when a background sync ends
   with `LibrarySongSyncConflict` it is no longer *"This change is saved on this device, but could not be synced"* (which a clash
   is not), but *"{ title }" was changed in two places. This device keeps its own version until you choose.* or, for several, the
   count, with one action, **Choose**, to the song's page or to the list. `ClashTelling` remembers what was told of for each

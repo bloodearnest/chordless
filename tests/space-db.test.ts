@@ -1,7 +1,7 @@
-/** The spaces database: the list of spaces on this device (src/js/space-db.ts) */
+/** The spaces database: the list of spaces on this device (src/js/spaces/space-db.ts) */
 
 import { expect } from '@open-wc/testing'
-import { SpaceDB } from '../src/js/space-db.ts'
+import { SpaceDB } from '../src/js/spaces/space-db.ts'
 import { must } from './must.ts'
 import { suppressConsoleLogs } from './test-helpers.ts'
 

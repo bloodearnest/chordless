@@ -4,15 +4,15 @@ import {
   type SpaceExportPanel,
   SpaceImportedEvent,
 } from '../src/components/space-export-panel.ts'
-import { openDefaultSpace } from '../src/js/all-spaces.ts'
 import { ChordlessDB } from '../src/js/db.ts'
-import { getDefaultSpaceId, setDefaultSpaceId } from '../src/js/default-space.ts'
-import { PAD_FILE_KEYS } from '../src/js/pad-keys.ts'
-import { setPadSources, uploadPadSet } from '../src/js/pad-set-service.ts'
-import { scoreRecord } from '../src/js/score-record.ts'
-import { addChart } from '../src/js/song-add.ts'
-import { createSpace, deleteSpace, getSpaceById } from '../src/js/space.ts'
-import { createExport } from '../src/js/space-export.ts'
+import { addChart } from '../src/js/library/song-add.ts'
+import { PAD_FILE_KEYS } from '../src/js/media/pad-keys.ts'
+import { setPadSources, uploadPadSet } from '../src/js/media/pad-set-service.ts'
+import { scoreRecord } from '../src/js/score/score-record.ts'
+import { openDefaultSpace } from '../src/js/spaces/all-spaces.ts'
+import { getDefaultSpaceId, setDefaultSpaceId } from '../src/js/spaces/default-space.ts'
+import { createSpace, deleteSpace, getSpaceById } from '../src/js/spaces/space.ts'
+import { createExport } from '../src/js/spaces/space-export.ts'
 import { hashText } from '../src/js/utils/hash.ts'
 import { makeEntry, makeSetlist } from './builders.ts'
 import { MemoryStorage, PERSONAL_PADS, padSources } from './memory-storage.ts'
@@ -508,7 +508,7 @@ describe('the export panel', () => {
       const set = await uploadSet('Warm')
       const db = new ChordlessDB(`with-pads-${crypto.randomUUID()}`)
       await db.init()
-      const { readPadSetsForExport } = await import('../src/js/space-export.ts')
+      const { readPadSetsForExport } = await import('../src/js/spaces/space-export.ts')
       const file = new File(
         [await createExport(db, 'S', await readPadSetsForExport([set]))],
         'b.zip'
@@ -538,7 +538,7 @@ describe('the export panel', () => {
       const set = await uploadSet('Warm')
       const db = new ChordlessDB(`with-pads-${crypto.randomUUID()}`)
       await db.init()
-      const { readPadSetsForExport } = await import('../src/js/space-export.ts')
+      const { readPadSetsForExport } = await import('../src/js/spaces/space-export.ts')
       const file = new File(
         [await createExport(db, 'S', await readPadSetsForExport([set]))],
         'b.zip'

@@ -6,11 +6,11 @@
  */
 
 import { expect } from '@open-wc/testing'
-import { openDefaultSpace } from '../src/js/all-spaces.ts'
+import { openDefaultSpace } from '../src/js/spaces/all-spaces.ts'
 import '../src/components/nav-menu.ts'
 
-import { setRouter } from '../src/js/navigation.ts'
-import type { Route } from '../src/js/router.ts'
+import { setRouter } from '../src/js/app/navigation.ts'
+import type { Route } from '../src/js/app/router.ts'
 import '../src/js/views/home-view.ts'
 import '../src/js/views/import-song-view.ts'
 import '../src/js/views/library-view.ts'

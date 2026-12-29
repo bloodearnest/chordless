@@ -3,13 +3,17 @@ import { classMap } from 'lit/directives/class-map.js'
 import { placeLineNote } from '../js/annotations/line-note.ts'
 import type { SectionAnnotations } from '../js/annotations/shown.ts'
 import { type AnnotationsInView, annotationsInView } from '../js/annotations/views.ts'
-import { collapseEmptyChordRows } from '../js/chord-rows.ts'
+import { collapseEmptyChordRows } from '../js/chart/chord-rows.ts'
+import {
+  DEFAULT_NASHVILLE_MINOR,
+  type NashvilleMinor,
+  transposeKeyName,
+} from '../js/chart/transpose.ts'
 import type { ChartLine, ChartSegment, HideMode } from '../js/data-types.ts'
 import type { IconName } from '../js/icons.ts'
 import { isTap, listenForLongPress } from '../js/long-press.ts'
-import type { Score } from '../js/score.ts'
+import type { Score } from '../js/score/score.ts'
 import { t } from '../js/text.ts'
-import { DEFAULT_NASHVILLE_MINOR, type NashvilleMinor, transposeKeyName } from '../js/transpose.ts'
 import { chordFitsOverWords, groupSegmentsIntoUnits } from '../js/utils/chart-line-units.ts'
 import { convertAccidentalsToSymbols, isBarMarker } from '../js/utils/chord-utils.ts'
 import {
@@ -19,9 +23,9 @@ import {
 } from '../js/utils/lyrics-normalizer.ts'
 import type { BarGroupData, Measure } from './bar-group.ts'
 import './bar-group.ts'
-import type { Placement } from '../js/section-bars.ts'
-import { chordsAndWords } from '../js/section-content.ts'
-import { isFolded } from '../js/section-rules.ts'
+import type { Placement } from '../js/chart/section-bars.ts'
+import { chordsAndWords } from '../js/chart/section-content.ts'
+import { isFolded } from '../js/chart/section-rules.ts'
 import './bar-grid.ts'
 import { annotationStyles, renderAnnotations } from './chart-annotation.ts'
 import './chord-display.ts'

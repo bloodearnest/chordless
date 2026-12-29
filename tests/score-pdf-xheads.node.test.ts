@@ -1,14 +1,14 @@
 /**
  * Notes with x heads (a spoken rhythm, "Let every thing that has breath") in a lead sheet's PDF
- * (src/js/score-pdf.ts): Verovio engraves them, `svgToPdf` prints them as SongSelect's PDFs are, and the
+ * (src/js/score/score-pdf.ts): Verovio engraves them, `svgToPdf` prints them as SongSelect's PDFs are, and the
  * reader has to find their stems and beams, which sit a little away from where a filled head's would
  */
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { writeMusicXml } from '../src/js/score-musicxml.ts'
-import { readScorePdf } from '../src/js/score-pdfjs.ts'
-import type { ReadStats } from '../src/js/score-read.ts'
-import { renderScoreHere } from '../src/js/score-render-engine.ts'
+import { writeMusicXml } from '../src/js/score/score-musicxml.ts'
+import { readScorePdf } from '../src/js/score/score-pdfjs.ts'
+import type { ReadStats } from '../src/js/score/score-read.ts'
+import { renderScoreHere } from '../src/js/score/score-render-engine.ts'
 import { bar, measure as m, melodyOf, note } from './score-build.ts'
 import { svgToPdf } from './score-svg-pdf.ts'
 

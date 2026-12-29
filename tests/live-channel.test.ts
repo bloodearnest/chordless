@@ -7,7 +7,7 @@ import {
   PONG_WAIT_MS,
   RETRY_FIRST_MS,
   RETRY_LAST_MS,
-} from '../src/js/live-channel.ts'
+} from '../src/js/sync/live-channel.ts'
 import {
   CHANGED,
   type Changed,
@@ -15,7 +15,7 @@ import {
   LIVE_PROTOCOL,
   PING,
   PONG,
-} from '../src/js/live-protocol.ts'
+} from '../src/js/sync/live-protocol.ts'
 
 const { describe, it } = window
 

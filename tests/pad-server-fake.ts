@@ -8,8 +8,9 @@
  * Not trusted on its own: `tests/pad-server-contract.node.test.ts` sends the same random calls to it and to the Worker's own
  * handler, and every answer must be the same.
  */
-import { PAD_FILE_KEYS } from '../src/js/pad-keys.ts'
-import type { WorkerConnection } from '../src/js/worker-call.ts'
+
+import type { WorkerConnection } from '../src/js/account/worker-call.ts'
+import { PAD_FILE_KEYS } from '../src/js/media/pad-keys.ts'
 
 /** Who is calling: the owner of a library is its admin; in a church's, the member's role */
 export type PadRole = 'admin' | 'writer' | 'reader'

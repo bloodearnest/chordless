@@ -7,8 +7,8 @@ const LONG_NAME = 'Acoustic, the short one without the second bridge, for the ev
 /** Give the seeded Bravo Song a second version, found by its name or by words only it has, that a person with a long name added */
 async function addVersion(page) {
   return page.evaluate(async variantLabel => {
-    const { openDefaultSpace } = await import('/js/all-spaces.ts')
-    const { createVariant } = await import('/js/song-add.ts')
+    const { openDefaultSpace } = await import('/js/spaces/all-spaces.ts')
+    const { createVariant } = await import('/js/library/song-add.ts')
     const db = await openDefaultSpace()
     const text =
       '{title: Bravo Song}\n{key: E}\n\n{comment: Verse 1}\n[E]Another [A]line\n\n{comment: Tag}\n[E]Hallelujah'
@@ -113,7 +113,7 @@ test.describe('A song with several versions', () => {
     await expect
       .poll(() =>
         page.evaluate(async () => {
-          const { openDefaultSpace } = await import('/js/all-spaces.ts')
+          const { openDefaultSpace } = await import('/js/spaces/all-spaces.ts')
           const setlist = await (await openDefaultSpace()).getSetlist('seeded-setlist')
           return setlist?.songs.map(song => song.songUuid)
         })

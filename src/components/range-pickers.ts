@@ -1,8 +1,8 @@
 import { html } from 'lit'
-import { HIGHEST_OFFERED, LOWEST_OFFERED } from '../js/chart-range.ts'
-import { noteName } from '../js/pitch.ts'
+import { HIGHEST_OFFERED, LOWEST_OFFERED } from '../js/chart/chart-range.ts'
+import { noteName } from '../js/chart/pitch.ts'
+import type { NoteNames } from '../js/chart/transpose.ts'
 import { t } from '../js/text.ts'
-import type { NoteNames } from '../js/transpose.ts'
 
 export function rangePickers(
   key: string,

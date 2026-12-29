@@ -1,5 +1,5 @@
 /**
- * An invite's code (src/js/invite-code.ts). The properties: however a person types a short code (any case, spaces
+ * An invite's code (src/js/spaces/invite-code.ts). The properties: however a person types a short code (any case, spaces
  * and dashes between its characters, space around it), it is that code; what is read is always a code, and reads as
  * itself again; a code as shown reads back as the code. Seeded, so every run is the same. To look further:
  *   CHORDLESS_FUZZ_RUNS=20000 CHORDLESS_FUZZ_SEED=$RANDOM just test-node tests/invite-code.node.test.ts
@@ -13,7 +13,7 @@ import {
   normalizeInviteCode,
   SHORT_CODE_LENGTH,
   showInviteCode,
-} from '../src/js/invite-code.ts'
+} from '../src/js/spaces/invite-code.ts'
 
 const params = {
   numRuns: Number(process.env.CHORDLESS_FUZZ_RUNS ?? 1000),

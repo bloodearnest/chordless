@@ -1,6 +1,6 @@
 import { css, html, LitElement, nothing } from 'lit'
-import type { ChurchMember, ChurchPendingInvite, ChurchTeam } from '../js/church-client.ts'
-import type { MemberRole } from '../js/team-roles.ts'
+import type { ChurchMember, ChurchPendingInvite, ChurchTeam } from '../js/spaces/church-client.ts'
+import type { MemberRole } from '../js/spaces/team-roles.ts'
 import { t } from '../js/text.ts'
 import { buttonStyles, panelStyles } from './shared-styles.ts'
 

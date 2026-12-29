@@ -1,8 +1,8 @@
 import { ContextConsumer } from '@lit/context'
 import { expect } from '@open-wc/testing'
 import { LitElement } from 'lit'
-import { AppRouter, pageTitle, RouteChangeEvent } from '../src/js/app-router.ts'
-import { routeContext } from '../src/js/route-context.ts'
+import { AppRouter, pageTitle, RouteChangeEvent } from '../src/js/app/app-router.ts'
+import { routeContext } from '../src/js/app/route-context.ts'
 import { must } from './must.ts'
 import { waitUntil } from './test-helpers.ts'
 
@@ -587,7 +587,7 @@ describe('AppRouter', () => {
       })
 
       it('knows the wording of a failure that is not an Error', async () => {
-        const { isModuleFetchError } = await import('../src/js/app-router.ts')
+        const { isModuleFetchError } = await import('../src/js/app/app-router.ts')
         expect(isModuleFetchError('Importing a module script failed.')).to.equal(true)
         expect(isModuleFetchError('offline')).to.equal(false)
       })

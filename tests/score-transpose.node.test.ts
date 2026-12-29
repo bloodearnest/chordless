@@ -1,9 +1,9 @@
-/** A melody's range, its extremes, and moving it to another key (src/js/score-transpose.ts) */
+/** A melody's range, its extremes, and moving it to another key (src/js/score/score-transpose.ts) */
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { fifthsOfKey, type Step } from '../src/js/pitch.ts'
-import type { Score, ScoreNote } from '../src/js/score.ts'
-import { melodyExtremes, melodyRange, transposeScore } from '../src/js/score-transpose.ts'
+import { fifthsOfKey, type Step } from '../src/js/chart/pitch.ts'
+import type { Score, ScoreNote } from '../src/js/score/score.ts'
+import { melodyExtremes, melodyRange, transposeScore } from '../src/js/score/score-transpose.ts'
 import { bar, melodyOf, note, rest } from './score-build.ts'
 
 describe('transposing a melody', () => {

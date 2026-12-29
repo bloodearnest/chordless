@@ -8,18 +8,28 @@ import {
   type TextColour,
   type Tint,
   tooAlike,
-} from '../js/chart-colours.ts'
-import { contrastRatio, DEFAULT_TINT, tintBackground, tintColours } from '../js/chord-tint.ts'
-import { FONT_CHOICES, type FontArea, fontChoiceLabel, normaliseFont } from '../js/fonts.ts'
+} from '../js/settings/chart-colours.ts'
+import {
+  contrastRatio,
+  DEFAULT_TINT,
+  tintBackground,
+  tintColours,
+} from '../js/settings/chord-tint.ts'
+import {
+  FONT_CHOICES,
+  type FontArea,
+  fontChoiceLabel,
+  normaliseFont,
+} from '../js/settings/fonts.ts'
 import {
   AppearancePreferenceEvent,
   getChartColours,
   getFontChoice,
   setChartColours,
   setFontChoice,
-} from '../js/preferences.ts'
+} from '../js/settings/preferences.ts'
+import { ThemeChangeEvent, ThemeManager } from '../js/settings/theme-manager.ts'
 import { t } from '../js/text.ts'
-import { ThemeChangeEvent, ThemeManager } from '../js/theme-manager.ts'
 import type { AppModal } from './app-modal.ts'
 import './app-modal.ts'
 import { annotationStyles, renderAnnotations } from './chart-annotation.ts'

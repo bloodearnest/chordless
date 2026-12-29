@@ -1,6 +1,6 @@
 import { css, html, LitElement } from 'lit'
 import { createRef, type Ref, ref } from 'lit/directives/ref.js'
-import { bookmarkletUrl } from '../js/songselect-bookmarklet.ts'
+import { bookmarkletUrl } from '../js/import/songselect-bookmarklet.ts'
 import { t } from '../js/text.ts'
 
 /**

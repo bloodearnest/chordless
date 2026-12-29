@@ -1,11 +1,10 @@
 import { expect } from '@open-wc/testing'
-import { openDefaultSpace } from '../src/js/all-spaces.ts'
-import { RouteChangeEvent } from '../src/js/app-router.ts'
-import { getDefaultSpaceId, setDefaultSpaceId } from '../src/js/default-space.ts'
-
-import { maybeShowFirstUseSetup, startFirstUseSetup } from '../src/js/first-use.ts'
-import { createSong } from '../src/js/song-add.ts'
-import { createSpace, deleteSpace, listSpaces } from '../src/js/space.ts'
+import { RouteChangeEvent } from '../src/js/app/app-router.ts'
+import { createSong } from '../src/js/library/song-add.ts'
+import { maybeShowFirstUseSetup, startFirstUseSetup } from '../src/js/settings/first-use.ts'
+import { openDefaultSpace } from '../src/js/spaces/all-spaces.ts'
+import { getDefaultSpaceId, setDefaultSpaceId } from '../src/js/spaces/default-space.ts'
+import { createSpace, deleteSpace, listSpaces } from '../src/js/spaces/space.ts'
 import { suppressConsoleLogs } from './test-helpers.ts'
 
 const { describe, it, beforeEach, afterEach } = window

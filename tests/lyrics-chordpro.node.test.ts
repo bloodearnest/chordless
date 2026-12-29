@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { type SongDetails, songDetailsToChordpro } from '../src/js/lyrics-chordpro.ts'
+import { type SongDetails, songDetailsToChordpro } from '../src/js/chart/lyrics-chordpro.ts'
 
 const details = (overrides: SongDetails = {}): SongDetails => ({
   title: 'A Song',

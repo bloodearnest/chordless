@@ -1,5 +1,9 @@
 import { expect } from '@open-wc/testing'
-import { extractPadKeyFromFilename, normalizePadKey, PAD_FILE_KEYS } from '../src/js/pad-keys.ts'
+import {
+  extractPadKeyFromFilename,
+  normalizePadKey,
+  PAD_FILE_KEYS,
+} from '../src/js/media/pad-keys.ts'
 
 const { describe, it } = window
 

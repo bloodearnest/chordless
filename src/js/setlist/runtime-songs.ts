@@ -4,6 +4,8 @@
  * its key, tempo and any edits to the chart.)
  */
 
+import type { PitchId } from '../chart/instrument-pitch.ts'
+import { type NashvilleMinor, transposeSong } from '../chart/transpose.ts'
 import type {
   Badge,
   ParsedChart,
@@ -13,13 +15,11 @@ import type {
   TempoInput,
 } from '../data-types.ts'
 import type { ChordlessDB } from '../db.ts'
-import type { PitchId } from '../instrument-pitch.ts'
-import { getNashvilleMinor } from '../preferences.ts'
-import { songNotHere, songOfEntry } from '../song-read.ts'
-import { isSongSelects } from '../song-source.ts'
+import { songNotHere, songOfEntry } from '../library/song-read.ts'
+import { isSongSelects } from '../library/song-source.ts'
+import { badgeOf } from '../library/version-views.ts'
+import { getNashvilleMinor } from '../settings/preferences.ts'
 import { t } from '../text.ts'
-import { type NashvilleMinor, transposeSong } from '../transpose.ts'
-import { badgeOf } from '../version-views.ts'
 
 /**
  * A song of a setlist as the page works with it (see buildRuntimeSongs).

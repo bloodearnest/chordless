@@ -5,8 +5,9 @@
  * its token in the subprotocol, since a browser cannot set `Authorization` on a WebSocket and a URL gets logged. A
  * stranger and a team that is not there get the same answer.
  */
-import { LIVE_PROTOCOL } from '../../src/js/live-protocol.ts'
-import type { MemberRole, TeamRole } from '../../src/js/team-roles.ts'
+
+import type { MemberRole, TeamRole } from '../../src/js/spaces/team-roles.ts'
+import { LIVE_PROTOCOL } from '../../src/js/sync/live-protocol.ts'
 import type { D1Db } from './d1.ts'
 import type { Env } from './env.ts'
 import { jsonResponse } from './http.ts'

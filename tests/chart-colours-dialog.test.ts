@@ -1,13 +1,13 @@
 import { expect, fixture, html } from '@open-wc/testing'
 import type { ChartColoursDialog } from '../src/components/chart-colours-dialog.ts'
-import { applyAppearance } from '../src/js/appearance.ts'
+import { applyAppearance } from '../src/js/settings/appearance.ts'
 import {
   getChartColours,
   getFontChoice,
   setChartColours,
   setFontChoice,
-} from '../src/js/preferences.ts'
-import { ThemeManager, themeManager } from '../src/js/theme-manager.ts'
+} from '../src/js/settings/preferences.ts'
+import { ThemeManager, themeManager } from '../src/js/settings/theme-manager.ts'
 import { A11Y, suppressConsoleLogs } from './test-helpers.ts'
 import '../src/components/chart-colours-dialog.ts'
 

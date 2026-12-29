@@ -4,7 +4,7 @@
  * removed when they are turned off. Support is given the first part of it, by the person.
  */
 
-import { getTelemetryPreference } from '../preferences.ts'
+import { getTelemetryPreference } from '../settings/preferences.ts'
 
 const KEY = 'telemetry-device-id'
 

@@ -5,7 +5,7 @@
  * The songs are said by their place in the setlist, not their titles. The words stay in code, for us
  * to read, as the Contact page's details do.
  */
-import { type SupportInfo, supportDetails } from '../contact.ts'
+import { type SupportInfo, supportDetails } from '../app/contact.ts'
 import type { FrameSummary } from './measure.ts'
 import type { SetlistRunOutcome, SongTiming } from './setlist-run.ts'
 

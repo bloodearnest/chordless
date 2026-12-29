@@ -16,9 +16,9 @@
  * another name. Only sets and files the space's tree holds are reached.
  */
 import { z } from 'zod'
-import { normalizePadKey, PAD_FILE_KEYS } from '../../src/js/pad-keys.ts'
+import { normalizePadKey, PAD_FILE_KEYS } from '../../src/js/media/pad-keys.ts'
+import { atLeast, type TeamRole } from '../../src/js/spaces/team-roles.ts'
 import type { PadStorage } from '../../src/js/storage/types.ts'
-import { atLeast, type TeamRole } from '../../src/js/team-roles.ts'
 import { audioContent, errorBody, json } from './api-contract.ts'
 import { jsonResponse, mediaType, Refusal, readCapped, readJson } from './http.ts'
 import type { LibraryOperation } from './library-api.ts'

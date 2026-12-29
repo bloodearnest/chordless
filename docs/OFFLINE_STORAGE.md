@@ -15,7 +15,7 @@ no network: local setlists must still show)
 
 install nag ("install to keep your data on this device"). The welcome card (a new user's home
 page) already has an "Install it" step with the reason and the per-platform instructions
-(src/js/install.ts has the detection and the Chromium prompt): this is the nag that keeps asking
+(src/js/app/install.ts has the detection and the Chromium prompt): this is the nag that keeps asking
 after that, below. this will be important for a dedicated church
 iPad that is only opened when its owner is on the rota (every 3 to 4 weeks). Safari (iOS, and
 macOS) deletes a site's script-writable storage (IndexedDB, localStorage, the service worker
@@ -34,7 +34,7 @@ opened in Safari until it is installed. Allow "Continue in Safari anyway" for th
 (people borrow an iPad, or are mid-rota). Never over a setlist (the home page only). Detect
 iOS with the user agent or, for iPadOS (which reports as a Mac), maxTouchPoints > 1.
 The platform detection, the Chromium prompt and the instructions already exist in
-src/js/install.ts and the welcome card: reuse them. Skip when already installed. Installing
+src/js/app/install.ts and the welcome card: reuse them. Skip when already installed. Installing
 also lets Chrome grant persistent storage.
 
 ## Recovering after the storage has been cleared
@@ -47,7 +47,7 @@ last section.
 ## Telling whether it was cleared (built)
 
 Each launch leaves a marker (a count and two times) in localStorage and in a small IndexedDB database of
-its own, and reads the ones the last launch left (`src/js/storage-survival.ts`). The This device page says
+its own, and reads the ones the last launch left (`src/js/app/storage-survival.ts`). The This device page says
 what it found ("Kept between launches": kept, partly cleared, or nothing from an earlier launch), and
 with reports on, `chordless.storage.launch` carries it (docs/OBSERVABILITY.md). It was added for a
 Safari web app (File, Add to Dock) that opened as a first use every time. A page load is a launch, and
@@ -57,7 +57,7 @@ reading with what the person says. This is the detection that recovery would sta
 
 ## Restoring the sign-in after a wipe (open: needs an auth review before it is built)
 
-`confirmSession` (`src/js/google-auth.ts`) starts from the device's own sign-in record and says `signed-out` when there is
+`confirmSession` (`src/js/account/google-auth.ts`) starts from the device's own sign-in record and says `signed-out` when there is
 none, without asking the Worker, so a session cookie the browser still holds is never used after the device's storage is
 cleared. The cookie (`worker/src/session-cookie.ts`) is `HttpOnly`, set by the Worker and not script-writable, so the
 7-day cap does not apply to it, and it may outlive an eviction. Whether it does on iOS is not known: `chordless.storage.launch`

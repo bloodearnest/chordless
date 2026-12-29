@@ -3,7 +3,7 @@
   "entry": [
     "src/service-worker.ts!",
     "src/dev/*.js",
-    "src/js/copy-editor.ts!",
+    "src/js/app/copy-editor.ts!",
     "src/js/print-page.ts!",
     "src/components/usage-reports-setting.ts!",
     "scripts/*.ts!",

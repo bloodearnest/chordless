@@ -154,7 +154,7 @@ export async function seedSong(
     : null
   await page.evaluate(
     async ({ chordpro, song, setlist }) => {
-      const { openDefaultSpace } = await import('/js/all-spaces.ts')
+      const { openDefaultSpace } = await import('/js/spaces/all-spaces.ts')
       const db = await openDefaultSpace()
       await db.saveChordPro(chordpro)
       await db.saveSong(song)
@@ -179,7 +179,7 @@ export /** Call a method of the app's database, e.g. fromDB(page, 'getSong', uui
 function fromDB(page, method, arg) {
   return page.evaluate(
     async ({ method, arg }) => {
-      const { openDefaultSpace } = await import('/js/all-spaces.ts')
+      const { openDefaultSpace } = await import('/js/spaces/all-spaces.ts')
       return (await openDefaultSpace())[method](arg)
     },
     { method, arg }
@@ -230,7 +230,7 @@ export async function seedSetlist(page, { setlistId = 'seeded-setlist' } = {}) {
   })
   await page.evaluate(
     async ({ chordpros, songs, setlist }) => {
-      const { openDefaultSpace } = await import('/js/all-spaces.ts')
+      const { openDefaultSpace } = await import('/js/spaces/all-spaces.ts')
       const db = await openDefaultSpace()
       for (const chordpro of chordpros) await db.saveChordPro(chordpro)
       for (const song of songs) await db.saveSong(song)

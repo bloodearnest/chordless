@@ -14,10 +14,14 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import fc from 'fast-check'
-import { baseAfterAttempts, mergeSpaceRecord } from '../src/js/space-data-merge.ts'
-import type { SpaceRecord } from '../src/js/space-data-records.ts'
-import { sameContent } from '../src/js/space-data-records.ts'
-import type { SpacePerson, SpaceSetlist, SpaceSetlistSong } from '../src/js/space-data-types.ts'
+import { baseAfterAttempts, mergeSpaceRecord } from '../src/js/sync/space-data-merge.ts'
+import type { SpaceRecord } from '../src/js/sync/space-data-records.ts'
+import { sameContent } from '../src/js/sync/space-data-records.ts'
+import type {
+  SpacePerson,
+  SpaceSetlist,
+  SpaceSetlistSong,
+} from '../src/js/sync/space-data-types.ts'
 
 const params = {
   numRuns: Number(process.env.CHORDLESS_FUZZ_RUNS ?? 1000),

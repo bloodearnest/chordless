@@ -9,7 +9,7 @@ place in the row, and only the songs near the one in view have their chart in it
 ## What it does
 
 When songs are drawn and taken away is `src/js/setlist/drawing-controller.ts` (`page.drawing`); what a song is shown with is the page's
-(`giveSong` in `src/js/setlist-page.ts`).
+(`giveSong` in `src/js/setlist/setlist-page.ts`).
 
 - **A place for every song.** `renderFullSetlist` makes a `div.section#song-N` for every song, with an
   empty `.song-place` in it. The row, the snap points, the section observer, the addresses and the

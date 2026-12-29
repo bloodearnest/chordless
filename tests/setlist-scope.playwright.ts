@@ -7,8 +7,8 @@ import { must } from './must.ts'
 async function openRuths(page) {
   const url = await seedSetlist(page)
   await page.evaluate(async () => {
-    const { listSpaces, updateSpace } = await import('/js/space.ts')
-    const { openDefaultSpace } = await import('/js/all-spaces.ts')
+    const { listSpaces, updateSpace } = await import('/js/spaces/space.ts')
+    const { openDefaultSpace } = await import('/js/spaces/all-spaces.ts')
     const db = await openDefaultSpace()
     await db.savePeople([{ id: 'ruth', name: 'Ruth', emails: [], modifiedDate: '' }])
     await db.updateSetlist('seeded-setlist', setlist => {

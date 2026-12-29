@@ -1,8 +1,8 @@
 import { css, html, LitElement, nothing } from 'lit'
-import { withSpace } from '../js/all-spaces.ts'
 import { DataChangeEvent, touches } from '../js/data-changes.ts'
 import type { IconName } from '../js/icons.ts'
-import { type SetlistSync, setlistSync, settlesIn } from '../js/setlist-sync.ts'
+import { withSpace } from '../js/spaces/all-spaces.ts'
+import { type SetlistSync, setlistSync, settlesIn } from '../js/sync/setlist-sync.ts'
 import { reportError } from '../js/telemetry/telemetry.ts'
 import { t } from '../js/text.ts'
 import { toast } from '../js/toast.ts'
@@ -148,7 +148,7 @@ export class SetlistSyncMark extends LitElement {
   async #retry(setlistId: string, spaceId: string): Promise<void> {
     try {
       await withSpace(spaceId, db => db.retrySetlist(setlistId))
-      const { syncSpaceDataFor } = await import('../js/space-data-runtime.ts')
+      const { syncSpaceDataFor } = await import('../js/sync/space-data-runtime.ts')
       await syncSpaceDataFor(spaceId, { trigger: 'manual' })
     } catch (error) {
       toast(t('space-data-refused'), { kind: 'error', details: errorMessage(error) })

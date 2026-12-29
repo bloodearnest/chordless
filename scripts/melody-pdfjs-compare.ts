@@ -6,7 +6,7 @@
  */
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { readScorePdf } from '../src/js/score-pdfjs.ts'
+import { readScorePdf } from '../src/js/score/score-pdfjs.ts'
 import { readPdf } from './melody-pdf-spike.ts'
 
 /** What a melody says, without the ids of its elements (they count what was drawn, and differ in how) */

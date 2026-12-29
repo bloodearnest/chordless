@@ -11,7 +11,7 @@ test('is in the list and in the header of a song on a small phone, says why, and
   await openApp(page, '/')
   await page.evaluate(async () => {
     const [{ openDefaultSpace }, { requestResult, transactionDone }] = await Promise.all([
-      import('/js/all-spaces.ts' as string),
+      import('/js/spaces/all-spaces.ts' as string),
       import('/js/utils/idb.ts' as string),
     ])
     const db = await openDefaultSpace()

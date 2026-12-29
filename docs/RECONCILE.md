@@ -77,7 +77,7 @@ chart's part it is bound to, if it is one of the chart's. Either structure can b
 - Back-to-back parts of a section without words are one step, the first: Shout Of The King's two INSTRUMENTAL boxes in a row. (A chart
   made from the sheet has a section for each box, and both are steps.)
 
-**Working it out** is pure code that runs on the device and offline: `chart-read.ts` reads the chart into typed sections, `song-form.ts` makes the form from it, `form-binding.ts` binds the sheet, and `song-form-document.ts` makes the document. It is done when a song that waited to be imported is saved (`src/js/save-waiting.ts`, IMPORT_WIZARD.md), and by the script below. **Opening a song with none or a stale one does not do it**: such a song (one imported before 2027, and not reached by the script) has no structure until the script is run. **After a change to how it is worked out, `FORM_VERSION` goes up** and `scripts/backfill-song-forms.ts` does a whole library from a backup: a dry run that prints a report, and with `--apply` it writes them.
+**Working it out** is pure code that runs on the device and offline: `chart-read.ts` reads the chart into typed sections, `song-form.ts` makes the form from it, `form-binding.ts` binds the sheet, and `song-form-document.ts` makes the document. It is done when a song that waited to be imported is saved (`src/js/import/save-waiting.ts`, IMPORT_WIZARD.md), and by the script below. **Opening a song with none or a stale one does not do it**: such a song (one imported before 2027, and not reached by the script) has no structure until the script is run. **After a change to how it is worked out, `FORM_VERSION` goes up** and `scripts/backfill-song-forms.ts` does a whole library from a backup: a dry run that prints a report, and with `--apply` it writes them.
 
 ## Structures: the sheet's, the chart's, and an edited one
 
@@ -88,7 +88,7 @@ Reading one order out of a chart and a sheet is full of cases a reader gets wron
 - **An edited one** is what a person set in the library. It is kept when the form is worked out again.
 - **What matters is the order, more than how many times each is repeated** (the owner, 2026-12-21): people change the repeats anyway. A section with words that is sung again at once is a step each time, shown as "C×2". One without words is one step however often its music repeats.
 
-**Which are offered** (the owner, 2026-12-24; `offersChart`, `src/js/song-structures.ts`). A song with a structure from its lead sheet offers
+**Which are offered** (the owner, 2026-12-24; `offersChart`, `src/js/chart/song-structures.ts`). A song with a structure from its lead sheet offers
 that one, and an edited one where there is one: **not the chart's**, which stays in the form. The chart of such a song is made from the sheet,
 and its structure is only the guess: in the backup of 2026-12-24 it has each part once for 79 of the 140, and another order than the sheet's
 for 97 ("How Great Thou Art": V1 V2 V3 V4 C, for V1 C V2 C V3 C V4 C). A leader who wants another order edits the sheet's; someone who
@@ -145,11 +145,11 @@ is a change to the setlist, as a key is, and it is `"edited": true` once its ste
 lists it beside the song at once. Having the setlist play another version of the song takes its structure off (`docs/SONG_VERSIONS.md`).
 
 On the device it is the entry's `structure`
-(`src/js/setlist-structure.ts`); in the Cloudflare D1 database it is kept in the entry's `extra`, which an older app keeps as it
+(`src/js/chart/setlist-structure.ts`); in the Cloudflare D1 database it is kept in the entry's `extra`, which an older app keeps as it
 came on a round trip, so this needs no change to a table or to the Worker. One this app cannot read stays in `extra` as it came. A
 share link does not carry it: the receiver's charts are new songs with no form, so its steps would name nothing.
 
-**Drawn as the leader has it (built)** (`src/js/sung-order.ts`; the owner, 2026-12-27, which changes the rule of 2026-12-24 that no structure moves or
+**Drawn as the leader has it (built)** (`src/js/chart/sung-order.ts`; the owner, 2026-12-27, which changes the rule of 2026-12-24 that no structure moves or
 leaves out a section). Where a leader has **edited** a song's structure for a setlist, the song is drawn in it: B1 B2 C is Bridge 1, Bridge 2, Chorus.
 
 - **Each section once**, where it is first sung. How often, and when it comes back, is the list's to say ("The structure viewer", below): no section is
@@ -173,7 +173,7 @@ agree with the page, and a corrected chart whose correction was not seen.
 An instrumental part with words (a singer's ad-libs on the recording the sheet was written from) keeps them in the chart made from the lead sheet, but is shown as its
 chords to start with (`ChartSection.chordsOnly`); anyone can show the words.
 
-**The chart made from the sheet (built)** (`bindMade`, `src/js/form-binding.ts`; 2026-12-23). Each of its sections says which part of the sheet it was
+**The chart made from the sheet (built)** (`bindMade`, `src/js/chart/form-binding.ts`; 2026-12-23). Each of its sections says which part of the sheet it was
 made from, the bar its box starts at and its row of words (`{x_chordless_part: 17/2}`, docs/DERIVED_CHARTS.md, "The generator"), and is bound by that
 (`"by": "made"`), always sure. Its words and its name are not compared with anything, so a person can change both.
 
@@ -181,7 +181,7 @@ made from, the bar its box starts at and its row of words (`{x_chordless_part: 1
 - If a section names a bar where no box starts (another sheet, or one read differently since), the whole chart is bound by its names and
   words, as any chart is.
 
-**A sheet that names no sections (built)** (`namedByChart`, `src/js/sheet-names.ts`; `FORM_VERSION` 10, `GENERATOR_VERSION` 4; the owner,
+**A sheet that names no sections (built)** (`namedByChart`, `src/js/score/sheet-names.ts`; `FORM_VERSION` 10, `GENERATOR_VERSION` 4; the owner,
 2026-12-23). Three of the church's 140 sheets have no box over any bar. Where the song's chart names at least two sections, the words of each
 are found on the sheet, and a box with the chart's name is put at the bar they start at. Everything that reads the sheet's boxes for its
 structure then reads those: the form, and the chart made from the sheet.
@@ -199,7 +199,7 @@ structure then reads those: the form, and the chart made from the sheet.
   shown as "Whole song" where the chart has no name for it.
 
 **In the library (built)**: the song's info dialog has a "Structure" part (`src/components/song-structures.ts`, the
-changes in `src/js/song-structures.ts`), closed at first with the default in one line; opened, the structures side by side, a column each ("SongSelect lead sheet", "SongSelect ChordPro chart", "Edited"; `src/components/structure-columns.ts`, which the setlist's "Song structure" dialog shows too), each by its sections' names (one sung again straight after itself once, with its times: "Chorus ×2"), the default marked, and why the
+changes in `src/js/chart/song-structures.ts`), closed at first with the default in one line; opened, the structures side by side, a column each ("SongSelect lead sheet", "SongSelect ChordPro chart", "Edited"; `src/components/structure-columns.ts`, which the setlist's "Song structure" dialog shows too), each by its sections' names (one sung again straight after itself once, with its times: "Chorus ×2"), the default marked, and why the
 sheet's may be wrong. In the library (not from a setlist's song info, where they are shown but not changed: a setlist keeps its own), a writer or above (anyone, in their own space) makes another the default ("Make default", a person's
 choice), edits one (its sections moved up or down, taken out or added, and how many times each is sung in a row, "Chorus ×2", set with − and +; saved as the edited one, the default from then on), or
 removes the edited one (the default goes back to the person's choice, or the code's). It says over them that this changes the song in the library, and for which
@@ -211,8 +211,8 @@ copy is edited as above.
 song that has one, with nothing to turn on; a preference, "Show the structure beside each song" (`structure-viewer` in localStorage: the device's
 own, not synced), turns it off.
 
-- **Which order** (`structureOf`, `src/js/setlist-page.ts`): the leader's for this setlist where they set one, else the library's default
-  (`libraryStructure`, `src/js/structure-viewer.ts`): the lead sheet's, or one a person edited or chose. A leader sets one only to sing the song differently that week.
+- **Which order** (`structureOf`, `src/js/setlist/setlist-page.ts`): the leader's for this setlist where they set one, else the library's default
+  (`libraryStructure`, `src/js/chart/structure-viewer.ts`): the lead sheet's, or one a person edited or chose. A leader sets one only to sing the song differently that week.
 - **Not a guess.** The order suggested from a chart is one: tried on the songs whose lead sheet says the order, it differed in some way for more than half (mostly in one or two steps: IMPORT_WIZARD.md, "The steps"). So a song with
   only that has no list until a person has checked it, in the library ("Structure" in the song's info: Edit, then Save, changed or not, which keeps it as the edited one).
   In the backup of 2026-12-24 that is 14 of the 154 songs. Nor is there a list where a step is not in the song's form: an order with a section left out is a wrong one.

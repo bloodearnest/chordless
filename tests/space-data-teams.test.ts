@@ -4,9 +4,9 @@
  */
 import { expect } from '@open-wc/testing'
 import { ChordlessDB } from '../src/js/db.ts'
-import { type SpaceRecord, sharedRecord } from '../src/js/space-data-records.ts'
-import { SpaceDataStore, stateKey } from '../src/js/space-data-store.ts'
-import type { SpaceData, SpaceSetlist } from '../src/js/space-data-types.ts'
+import { type SpaceRecord, sharedRecord } from '../src/js/sync/space-data-records.ts'
+import { SpaceDataStore, stateKey } from '../src/js/sync/space-data-store.ts'
+import type { SpaceData, SpaceSetlist } from '../src/js/sync/space-data-types.ts'
 import { makeSetlist } from './builders.ts'
 import { must } from './must.ts'
 import { deleteDatabase } from './test-helpers.ts'

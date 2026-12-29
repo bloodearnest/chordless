@@ -1,8 +1,8 @@
-/** What the structure viewer shows (src/js/structure-viewer.ts; docs/RECONCILE.md, "The structure viewer") */
+/** What the structure viewer shows (src/js/chart/structure-viewer.ts; docs/RECONCILE.md, "The structure viewer") */
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
+import { codeWithTimes, libraryStructure, viewerEntries } from '../src/js/chart/structure-viewer.ts'
 import type { ChartSection } from '../src/js/data-types.ts'
-import { codeWithTimes, libraryStructure, viewerEntries } from '../src/js/structure-viewer.ts'
 import { makeFormSection } from './builders.ts'
 
 const form = (structures: Record<string, { steps: string[]; sure?: boolean } | null> = {}) => ({

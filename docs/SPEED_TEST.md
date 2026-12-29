@@ -48,7 +48,7 @@ numbers are wrong: the report says so.
 ## What it says
 
 `js/speed-test/report.ts` makes plain text: the Contact page's details (the Support ID, the version, the device, the
-browser, the user agent: `js/contact.ts`), then the cores, reduced motion, whether there is a service worker and the
+browser, the user agent: `js/app/contact.ts`), then the cores, reduced motion, whether there is a service worker and the
 theme, when it ran and for how long, what the person wrote about the device (a box for anything else, and a choice for
 Low Power Mode, which a page cannot see), the setlist's size and how long it took to open, and then each pass: a line
 for the pass (its long frames, and its worst), and a line for each song. A song is said by its place in the setlist,

@@ -1,8 +1,8 @@
+import { getCurrentUserInfo } from '/js/account/google-auth.ts'
 import { ChordlessDB } from '/js/db.ts'
-import { getCurrentUserInfo } from '/js/google-auth.ts'
-import { applyRepair, planRepair } from '/js/library-repair.ts'
-import { listSpaces } from '/js/space.ts'
-import { createExport, exportFileName } from '/js/space-export.ts'
+import { applyRepair, planRepair } from '/js/library/library-repair.ts'
+import { listSpaces } from '/js/spaces/space.ts'
+import { createExport, exportFileName } from '/js/spaces/space-export.ts'
 import { isTeamMember } from '/js/storage/space-storage.ts'
 
 const spaceSelect = document.getElementById('space')

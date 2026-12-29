@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { deriveChordPro, deriveSections } from '../src/js/derive-chordpro.ts'
+import { deriveChordPro, deriveSections } from '../src/js/chart/derive-chordpro.ts'
 import { bar, measure, melodyOf, note, rest } from './score-build.ts'
 
 const sheet = (...measures: ReturnType<typeof measure>[]) => melodyOf(null, measures)

@@ -5,7 +5,7 @@
 import { expect, fixture, html } from '@open-wc/testing'
 import '../src/components/email-code-sign-in.ts'
 import { type EmailCodeSignIn, SignedInEvent } from '../src/components/email-code-sign-in.ts'
-import { EmailCodeError } from '../src/js/google-auth.ts'
+import { EmailCodeError } from '../src/js/account/google-auth.ts'
 import { must } from './must.ts'
 import { waitUntil } from './test-helpers.ts'
 

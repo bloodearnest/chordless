@@ -3,7 +3,7 @@
  * how, the line under the title, and the notice at the foot. Pure: the page that is printed is
  * `<setlist-print>`, and what it is given is made by print-controller.ts.
  */
-import { creditsOf } from '../credits.ts'
+import { creditsOf } from '../chart/credits.ts'
 import type { ChartMetadata, HideMode, SectionState } from '../data-types.ts'
 import { t } from '../text.ts'
 

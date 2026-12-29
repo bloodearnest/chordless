@@ -1,8 +1,8 @@
 import { expect } from '@open-wc/testing'
 import type { Person } from '../src/js/data-types.ts'
 import { ChordlessDB } from '../src/js/db.ts'
-import { getDefaultSpaceId, setDefaultSpaceId } from '../src/js/default-space.ts'
-import { duplicatesOf, NEW_PERSON } from '../src/js/leaders.ts'
+import { getDefaultSpaceId, setDefaultSpaceId } from '../src/js/spaces/default-space.ts'
+import { duplicatesOf, NEW_PERSON } from '../src/js/spaces/leaders.ts'
 import {
   chosenMeId,
   dedupePeople,
@@ -15,9 +15,9 @@ import {
   personFor,
   personForMember,
   settleLeader,
-} from '../src/js/people.ts'
-import { createSpace, deleteSpace, updateSpace } from '../src/js/space.ts'
-import { SpaceDB } from '../src/js/space-db.ts'
+} from '../src/js/spaces/people.ts'
+import { createSpace, deleteSpace, updateSpace } from '../src/js/spaces/space.ts'
+import { SpaceDB } from '../src/js/spaces/space-db.ts'
 import { isUlid, ulid } from '../src/js/ulid.ts'
 import { makeSetlist } from './builders.ts'
 import { installFakeAuthWorker } from './fake-auth-worker.ts'

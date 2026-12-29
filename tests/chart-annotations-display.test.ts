@@ -10,8 +10,8 @@ import {
 import { barAnchor, lineAnchor, sectionAnchor } from '../src/js/annotations/anchor.ts'
 import { annotationsBySection } from '../src/js/annotations/shown.ts'
 import { noSources, putAnnotation } from '../src/js/annotations/store.ts'
+import { ChordProParser } from '../src/js/chart/parser.ts'
 import type { ChartAnnotation, HideMode } from '../src/js/data-types.ts'
-import { ChordProParser } from '../src/js/parser.ts'
 import { makeAnnotation } from './builders.ts'
 
 const { describe, it } = window

@@ -1,6 +1,7 @@
-/** Whether this device has what the others have, as the This device page says it (src/js/device-sync.ts) */
+/** Whether this device has what the others have, as the This device page says it (src/js/sync/device-sync.ts) */
 import { expect } from '@open-wc/testing'
-import { openLibrary } from '../src/js/device-data.ts'
+import { openLibrary } from '../src/js/app/device-data.ts'
+import type { LibraryRecord, LibraryRegistry } from '../src/js/spaces/libraries-db.ts'
 import {
   type DeviceSync,
   deviceSync,
@@ -8,8 +9,7 @@ import {
   syncStatus,
   waitingChanges,
   waitingIn,
-} from '../src/js/device-sync.ts'
-import type { LibraryRecord, LibraryRegistry } from '../src/js/libraries-db.ts'
+} from '../src/js/sync/device-sync.ts'
 import { transactionDone } from '../src/js/utils/idb.ts'
 
 const { describe, it } = window

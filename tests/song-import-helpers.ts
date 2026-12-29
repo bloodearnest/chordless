@@ -1,8 +1,8 @@
 /** What the tests of importing share: songs to import, a stand-in for staging a PDF, and reading a component */
 import { ChordlessDB } from '../src/js/db.ts'
-import { parseChartText } from '../src/js/email-setlist.ts'
-import type { Score } from '../src/js/score.ts'
-import type { StagedPdf } from '../src/js/stage-pdf.ts'
+import { parseChartText } from '../src/js/import/email-setlist.ts'
+import type { StagedPdf } from '../src/js/import/stage-pdf.ts'
+import type { Score } from '../src/js/score/score.ts'
 import { waitUntil } from './test-helpers.ts'
 
 /** A title no other test uses: the tests share this browser's database */

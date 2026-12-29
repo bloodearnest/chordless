@@ -1,7 +1,7 @@
 import { expect } from '@open-wc/testing'
 import { ChordlessDB } from '../src/js/db.ts'
-import { syncOverlays } from '../src/js/overlay-sync.ts'
 import { SetlistStateTakenEvent } from '../src/js/setlist/local-state.ts'
+import { syncOverlays } from '../src/js/sync/overlay-sync.ts'
 import { makeEntry, makeSetlist, makeSong } from './builders.ts'
 import { deleteDatabase } from './test-helpers.ts'
 

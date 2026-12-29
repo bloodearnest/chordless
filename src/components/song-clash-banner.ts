@@ -1,5 +1,5 @@
 import { css, html, LitElement } from 'lit'
-import { buildUrl } from '../js/router.ts'
+import { buildUrl } from '../js/app/router.ts'
 import { t } from '../js/text.ts'
 
 /**

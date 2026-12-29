@@ -1,5 +1,5 @@
 import { expect } from '@open-wc/testing'
-import { type InitialSyncDeps, initialSyncIfNewDevice } from '../src/js/initial-sync.ts'
+import { type InitialSyncDeps, initialSyncIfNewDevice } from '../src/js/sync/initial-sync.ts'
 import { suppressConsoleLogs } from './test-helpers.ts'
 
 const { describe, it } = window

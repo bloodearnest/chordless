@@ -1,6 +1,6 @@
 import { css, html, LitElement, nothing } from 'lit'
+import { ChordProParser } from '../js/chart/parser.ts'
 import type { ParsedChart } from '../js/data-types.ts'
-import { ChordProParser } from '../js/parser.ts'
 import { t } from '../js/text.ts'
 import './song-display.ts'
 

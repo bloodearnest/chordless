@@ -6,12 +6,12 @@ import type { EditScope, EditScopeDialog } from '../../components/edit-scope-dia
 import { canShareAnnotations } from '../annotations/store.ts'
 import type { Setlist, SetlistEntry, Space } from '../data-types.ts'
 import type { ChordlessDB } from '../db.ts'
-import { leaderName, resolvePerson } from '../leaders.ts'
-import { whoIsHere } from '../people.ts'
-import { type ChangeIsFor, changeIsFor, type Me } from '../setlist-control.ts'
+import { leaderName, resolvePerson } from '../spaces/leaders.ts'
+import { whoIsHere } from '../spaces/people.ts'
 import { t } from '../text.ts'
 import { sameSong } from './local-state.ts'
 import type { RuntimeSong } from './runtime-songs.ts'
+import { type ChangeIsFor, changeIsFor, type Me } from './setlist-control.ts'
 
 /** What the controller asks of the page it is in */
 export interface AccessHost {

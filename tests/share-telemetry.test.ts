@@ -1,13 +1,13 @@
 /**
- * Opening a share leaves one span saying how it went (src/js/share-receiver.ts, docs/OBSERVABILITY.md):
+ * Opening a share leaves one span saying how it went (src/js/share/share-receiver.ts, docs/OBSERVABILITY.md):
  * the outcome, where the setlist came from (the download, the worker's 304, the copy on the device)
  * and what it cost.
  */
 import { expect } from '@open-wc/testing'
 import { trace } from '@opentelemetry/api'
 import { InMemorySpanExporter, SimpleSpanProcessor, TracerProvider } from '@opentelemetry/sdk-trace'
-import { setTelemetryPreference } from '../src/js/preferences.ts'
-import { openShare, SHARED_DB_ID } from '../src/js/share-receiver.ts'
+import { setTelemetryPreference } from '../src/js/settings/preferences.ts'
+import { openShare, SHARED_DB_ID } from '../src/js/share/share-receiver.ts'
 import { deleteDatabase, suppressConsoleLogs } from './test-helpers.ts'
 
 const { describe, it, beforeEach, afterEach } = window

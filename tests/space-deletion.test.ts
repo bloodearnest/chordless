@@ -2,8 +2,8 @@
  * Taking a space off this device (space-deletion.ts).
  */
 import { expect } from '@open-wc/testing'
-import { createSpace, deleteSpace, getSpaceById } from '../src/js/space.ts'
-import { removeSpaceFromDevice } from '../src/js/space-deletion.ts'
+import { createSpace, deleteSpace, getSpaceById } from '../src/js/spaces/space.ts'
+import { removeSpaceFromDevice } from '../src/js/spaces/space-deletion.ts'
 import { suppressConsoleLogs } from './test-helpers.ts'
 
 const { describe, it, afterEach } = window

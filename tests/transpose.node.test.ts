@@ -10,7 +10,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import fc from 'fast-check'
-import type { ParsedChart } from '../src/js/data-types.ts'
 import {
   convertChordToNashville,
   convertNashvilleChordToStandard,
@@ -25,7 +24,8 @@ import {
   transposeChordBySemitones,
   transposeKeyName,
   transposeSong,
-} from '../src/js/transpose.ts'
+} from '../src/js/chart/transpose.ts'
+import type { ParsedChart } from '../src/js/data-types.ts'
 
 const params = {
   numRuns: Number(process.env.CHORDLESS_FUZZ_RUNS ?? 1000),

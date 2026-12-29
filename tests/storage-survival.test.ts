@@ -1,12 +1,16 @@
 /**
- * What the app keeps on a device from one launch to the next (src/js/storage-survival.ts): the
+ * What the app keeps on a device from one launch to the next (src/js/app/storage-survival.ts): the
  * check that was made for a Safari web app that was reported to open as a first use every time.
  */
 import { expect } from '@open-wc/testing'
 import { trace } from '@opentelemetry/api'
 import { InMemorySpanExporter, SimpleSpanProcessor, TracerProvider } from '@opentelemetry/sdk-trace'
-import { setTelemetryPreference } from '../src/js/preferences.ts'
-import { checkLaunch, launchReport, type SurvivalEnvironment } from '../src/js/storage-survival.ts'
+import {
+  checkLaunch,
+  launchReport,
+  type SurvivalEnvironment,
+} from '../src/js/app/storage-survival.ts'
+import { setTelemetryPreference } from '../src/js/settings/preferences.ts'
 import {
   launchAttributes,
   reportLaunch,

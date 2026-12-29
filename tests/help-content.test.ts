@@ -1,6 +1,6 @@
 import { expect } from '@open-wc/testing'
-import { type HelpSection, helpFor } from '../src/js/help-content.ts'
-import type { Route } from '../src/js/router.ts'
+import { type HelpSection, helpFor } from '../src/js/app/help-content.ts'
+import type { Route } from '../src/js/app/router.ts'
 
 const { describe, it } = window
 

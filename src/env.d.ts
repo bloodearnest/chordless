@@ -12,12 +12,12 @@ interface ImportMetaEnv {
   readonly VITE_GOOGLE_CLIENT_ID?: string
   /** 'development' for `npm run dev`, 'production' for a build */
   readonly MODE?: string
-  /** True only in the dev server: Vite drops what is behind it from a build (js/preview-seed.ts) */
+  /** True only in the dev server: Vite drops what is behind it from a build (js/app/preview-seed.ts) */
   readonly DEV?: boolean
 }
 interface ImportMeta {
   readonly env?: ImportMetaEnv
-  /** Vite's hot reload: only in the dev server (js/copy-editor.ts takes a rewritten catalogue with it) */
+  /** Vite's hot reload: only in the dev server (js/app/copy-editor.ts takes a rewritten catalogue with it) */
   readonly hot?: {
     on(event: string, callback: (data: { source: string }) => void): void
   }

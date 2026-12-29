@@ -1,7 +1,7 @@
-/** What a song waiting to be imported still needs (src/js/waiting-song.ts, docs/IMPORT_WIZARD.md, "What was decided") */
+/** What a song waiting to be imported still needs (src/js/import/waiting-song.ts, docs/IMPORT_WIZARD.md, "What was decided") */
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { needOf, type WaitingSong } from '../src/js/waiting-song.ts'
+import { needOf, type WaitingSong } from '../src/js/import/waiting-song.ts'
 
 const file = (key: string | null = 'G') => ({ key, name: null })
 const song = (over: Partial<WaitingSong>): WaitingSong => ({

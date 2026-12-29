@@ -2,7 +2,7 @@
 import { expect, fixture, html } from '@open-wc/testing'
 import { StructureJumpEvent, type StructureViewer } from '../src/components/structure-viewer.ts'
 import '../src/components/structure-viewer.ts'
-import type { ViewerEntry } from '../src/js/structure-viewer.ts'
+import type { ViewerEntry } from '../src/js/chart/structure-viewer.ts'
 import { must } from './must.ts'
 
 const { describe, it, beforeEach, afterEach } = window

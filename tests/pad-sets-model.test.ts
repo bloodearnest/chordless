@@ -1,5 +1,5 @@
 /**
- * Pad sets on a device, through the device's own code (`src/js/pad-set-service.ts`: the list of sets, the set chosen, each
+ * Pad sets on a device, through the device's own code (`src/js/media/pad-set-service.ts`: the list of sets, the set chosen, each
  * key's audio fetched and kept in the Cache API) and the page's client (`src/js/storage/library-pads.ts`), against an
  * in-memory library that follows the Worker's rules (`tests/pad-server-fake.ts`, checked against the Worker by
  * `tests/pad-server-contract.node.test.ts`). Other devices, as an admin, publish whole sets, replace them, or start an
@@ -16,7 +16,8 @@
  */
 import { expect } from '@open-wc/testing'
 import fc from 'fast-check'
-import { PAD_FILE_KEYS } from '../src/js/pad-keys.ts'
+import type { WorkerConnection } from '../src/js/account/worker-call.ts'
+import { PAD_FILE_KEYS } from '../src/js/media/pad-keys.ts'
 import {
   ensurePadKeyCached,
   getActivePadSet,
@@ -25,9 +26,8 @@ import {
   selectPadSet,
   setPadSources,
   uploadPadSet,
-} from '../src/js/pad-set-service.ts'
+} from '../src/js/media/pad-set-service.ts'
 import { LibraryPads } from '../src/js/storage/library-pads.ts'
-import type { WorkerConnection } from '../src/js/worker-call.ts'
 import { modelParams } from './model-params.ts'
 import { FakePads } from './pad-server-fake.ts'
 import { buildZip } from './zip.ts'

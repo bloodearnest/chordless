@@ -1,5 +1,5 @@
 import type { ParsedChart } from '../data-types.ts'
-import { givenName } from '../variant-name.ts'
+import { givenName } from '../library/variant-name.ts'
 import { formatHiddenLyricsText, normalizeSegmentsForHiddenChords } from './lyrics-normalizer.ts'
 import { SongIndex, type WordRange, wordRanges, wordsFound } from './song-search.ts'
 

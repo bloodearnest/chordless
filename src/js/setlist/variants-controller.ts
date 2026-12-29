@@ -6,9 +6,9 @@
 import type { SongVersionDialog } from '../../components/song-version-dialog.ts'
 import type { Setlist, SetlistEntry, Space } from '../data-types.ts'
 import type { ChordlessDB } from '../db.ts'
-import { findSongs } from '../song-choice.ts'
-import { getLibrarySongs } from '../song-read.ts'
-import { entryPlaying, namesOf } from '../song-versions.ts'
+import { findSongs } from '../library/song-choice.ts'
+import { getLibrarySongs } from '../library/song-read.ts'
+import { entryPlaying, namesOf } from '../library/song-versions.ts'
 import { t } from '../text.ts'
 import { toast } from '../toast.ts'
 import { errorMessage } from '../utils/errors.ts'
@@ -172,7 +172,7 @@ export class VariantsController {
     if (!from || !now) return null
     if (inChurch && !now.version) return { said: t('chart-edit-setlist-waits') }
     if ((await host.access.agreeToChange(host.access.placeOf(entry))) < 0) return null
-    const { stepsOnto } = await import('../edited-chart.ts')
+    const { stepsOnto } = await import('../library/edited-chart.ts')
     const steps = entry.structure && stepsOnto(entry.structure.steps, from.form, now.form)
     const { structure, ...plays } = entryPlaying(entry, from, now)
     const next: SetlistEntry =

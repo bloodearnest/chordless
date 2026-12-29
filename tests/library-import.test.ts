@@ -1,16 +1,16 @@
 /** Importing an export into a library (library-import.ts): who may, which team a church's setlists go to, and that what is there is left alone */
 import { expect } from '@open-wc/testing'
 import { ChordlessDB } from '../src/js/db.ts'
-import { LibraryRegistry } from '../src/js/libraries-db.ts'
-import { importIntoLibrary, importPlanOf, type TeamAdder } from '../src/js/library-import.ts'
-import { createSpace, deleteSpace, updateSpace } from '../src/js/space.ts'
-import { SpaceDataStore } from '../src/js/space-data-store.ts'
+import { LibraryRegistry } from '../src/js/spaces/libraries-db.ts'
+import { importIntoLibrary, importPlanOf, type TeamAdder } from '../src/js/spaces/library-import.ts'
+import { createSpace, deleteSpace, updateSpace } from '../src/js/spaces/space.ts'
 import {
   createExport,
   type ExportChurch,
   readExport,
   type SpaceExport,
-} from '../src/js/space-export.ts'
+} from '../src/js/spaces/space-export.ts'
+import { SpaceDataStore } from '../src/js/sync/space-data-store.ts'
 import { makeSetlist } from './builders.ts'
 import { addSong } from './device-harness.ts'
 import { deleteDatabase, suppressConsoleLogs } from './test-helpers.ts'

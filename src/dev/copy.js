@@ -1,4 +1,4 @@
-import { editMessage } from '/js/copy-editor.ts'
+import { editMessage } from '/js/app/copy-editor.ts'
 
 const list = document.getElementById('messages')
 const filter = document.getElementById('filter')

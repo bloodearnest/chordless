@@ -1,7 +1,7 @@
-/** A song's structures as a person sees and changes them (src/js/song-structures.ts) */
+/** A song's structures as a person sees and changes them (src/js/chart/song-structures.ts) */
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import type { FormDocument } from '../src/js/song-form-document.ts'
+import type { FormDocument } from '../src/js/chart/song-form-document.ts'
 import {
   chosenStructure,
   codeOf,
@@ -18,8 +18,8 @@ import {
   withDefault,
   withEdited,
   withoutEdited,
-} from '../src/js/song-structures.ts'
-import { mayChangeSong } from '../src/js/team-roles.ts'
+} from '../src/js/chart/song-structures.ts'
+import { mayChangeSong } from '../src/js/spaces/team-roles.ts'
 
 /** A section written once in the chart (its part's id `id`) and boxed once on the sheet (`s` + `id`) */
 const section = (id: string, name: string, at: number) => ({

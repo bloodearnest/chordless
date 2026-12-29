@@ -6,7 +6,7 @@ import {
   getDefaultSpaceId,
   importTargetOf,
   setDefaultSpaceId,
-} from '../src/js/default-space.ts'
+} from '../src/js/spaces/default-space.ts'
 
 const { describe, it, afterEach } = window
 

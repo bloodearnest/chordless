@@ -1,5 +1,5 @@
 import { ChordlessDB } from '/js/db.ts'
-import { SpaceDB } from '/js/space-db.ts'
+import { SpaceDB } from '/js/spaces/space-db.ts'
 
 const output = document.getElementById('output')
 

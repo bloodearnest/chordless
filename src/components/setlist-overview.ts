@@ -1,7 +1,7 @@
 import { html, LitElement } from 'lit'
-import { type PitchId, pitchShort } from '../js/instrument-pitch.ts'
+import { type PitchId, pitchShort } from '../js/chart/instrument-pitch.ts'
+import { type Tuning, tuningLabel } from '../js/chart/tuning.ts'
 import { t } from '../js/text.ts'
-import { type Tuning, tuningLabel } from '../js/tuning.ts'
 import './icon.ts'
 import type { SongCardKeyChangeEvent } from './song-card.ts'
 

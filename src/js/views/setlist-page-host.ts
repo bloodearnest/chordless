@@ -1,4 +1,4 @@
-import { SetlistPage } from '../setlist-page.ts'
+import { SetlistPage } from '../setlist/setlist-page.ts'
 
 /**
  * What a view that shows a setlist (SetlistView, ShareView) does with its SetlistPage: start

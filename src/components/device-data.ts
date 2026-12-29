@@ -1,20 +1,20 @@
 import { css, html, LitElement, nothing } from 'lit'
-import { churchClient } from '../js/church-client.ts'
 import {
   type DeviceStorage,
   deviceStorage,
   type LibraryContents,
   libraryContents,
-} from '../js/device-data.ts'
-import { downloadLibraryExport } from '../js/library-export.ts'
+} from '../js/app/device-data.ts'
+import { churchClient } from '../js/spaces/church-client.ts'
+import { downloadLibraryExport } from '../js/spaces/library-export.ts'
 import {
   type ImportInvite,
   type ImportPlan,
   importIntoLibrary,
   importPlanOf,
-} from '../js/library-import.ts'
-import { readExport, type SpaceExport } from '../js/space-export.ts'
-import { inviteCodeLink } from '../js/team-spaces.ts'
+} from '../js/spaces/library-import.ts'
+import { readExport, type SpaceExport } from '../js/spaces/space-export.ts'
+import { inviteCodeLink } from '../js/spaces/team-spaces.ts'
 import { t } from '../js/text.ts'
 import { toast } from '../js/toast.ts'
 import { formatBytes } from '../js/utils/bytes.ts'

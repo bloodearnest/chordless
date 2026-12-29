@@ -9,7 +9,7 @@ import {
   setCapoPreference,
   setScrollToTopOnSwipe,
   setTelemetryPreference,
-} from '../src/js/preferences.ts'
+} from '../src/js/settings/preferences.ts'
 import { must, useSetlistPage } from './setlist-page-harness.ts'
 import { waitUntil } from './test-helpers.ts'
 

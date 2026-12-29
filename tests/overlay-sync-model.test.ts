@@ -15,10 +15,10 @@
  */
 import { expect } from '@open-wc/testing'
 import fc from 'fast-check'
+import type { WorkerConnection } from '../src/js/account/worker-call.ts'
 import { ChordlessDB } from '../src/js/db.ts'
-import { syncOverlays } from '../src/js/overlay-sync.ts'
-import { PERSONAL_PREFERENCE_KEYS } from '../src/js/personal-preference-keys.ts'
-import type { WorkerConnection } from '../src/js/worker-call.ts'
+import { syncOverlays } from '../src/js/sync/overlay-sync.ts'
+import { PERSONAL_PREFERENCE_KEYS } from '../src/js/sync/personal-preference-keys.ts'
 import { makeEntry, makeSetlist, makeSong } from './builders.ts'
 import { modelParams } from './model-params.ts'
 import { FakeOverlays } from './overlay-server-fake.ts'

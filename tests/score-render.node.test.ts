@@ -1,14 +1,14 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import type { Score } from '../src/js/score.ts'
-import { writeMusicXml, writeSectionsMusicXml } from '../src/js/score-musicxml.ts'
-import { readMusicXml } from '../src/js/score-musicxml-read.ts'
-import { balanceLines, renderScoreHere, withoutStyle } from '../src/js/score-render-engine.ts'
+import type { Score } from '../src/js/score/score.ts'
+import { writeMusicXml, writeSectionsMusicXml } from '../src/js/score/score-musicxml.ts'
+import { readMusicXml } from '../src/js/score/score-musicxml-read.ts'
+import { balanceLines, renderScoreHere, withoutStyle } from '../src/js/score/score-render-engine.ts'
 import {
   realBookQuality,
   withRealBookChords,
   withTextAccidentals,
-} from '../src/js/score-svg-text.ts'
+} from '../src/js/score/score-svg-text.ts'
 import { measure } from './score-build.ts'
 
 const melody: Score = {

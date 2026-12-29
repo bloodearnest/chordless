@@ -14,7 +14,7 @@ import type {
   SetlistEntry,
   SharedChartAnnotation,
 } from '../data-types.ts'
-import { atLeast, type TeamRole } from '../team-roles.ts'
+import { atLeast, type TeamRole } from '../spaces/team-roles.ts'
 import { ulid } from '../ulid.ts'
 import { isAnnotation } from './validate.ts'
 

@@ -1,5 +1,5 @@
 /**
- * A chart's melody range as a ChordPro directive (src/js/chart-range.ts).
+ * A chart's melody range as a ChordPro directive (src/js/chart/chart-range.ts).
  */
 import { expect } from '@open-wc/testing'
 import {
@@ -9,14 +9,14 @@ import {
   rangeOfMetadata,
   rangeSpan,
   withRange,
-} from '../src/js/chart-range.ts'
+} from '../src/js/chart/chart-range.ts'
 import {
   describeSignature,
   noteName,
   semitonesBetween,
   signatureMatchesKey,
-} from '../src/js/pitch.ts'
-import type { NoteRange } from '../src/js/voice-range.ts'
+} from '../src/js/chart/pitch.ts'
+import type { NoteRange } from '../src/js/chart/voice-range.ts'
 
 const { describe, it } = window
 

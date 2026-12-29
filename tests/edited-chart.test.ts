@@ -1,10 +1,13 @@
 /**
- * Saving a chart a person edited as text (src/js/edited-chart.ts): an import is left as it was and gets a variant, a variant made this way
+ * Saving a chart a person edited as text (src/js/library/edited-chart.ts): an import is left as it was and gets a variant, a variant made this way
  * is changed itself, what is not a chart of the song is refused, and all of it can be undone.
  */
 import { expect } from '@open-wc/testing'
-import { ChordSession } from '../src/js/chord-session.ts'
+import { sheetChart } from '../src/js/chart/sheet-chart.ts'
+import { formOf, songStructures, summaryOf, withEdited } from '../src/js/chart/song-structures.ts'
 import { ChordlessDB } from '../src/js/db.ts'
+import { keepForm } from '../src/js/import/save-waiting.ts'
+import { ChordSession } from '../src/js/library/chord-session.ts'
 import {
   isEdited,
   problemWith,
@@ -16,17 +19,14 @@ import {
   stepsOnto,
   textToEdit,
   undoFixes,
-} from '../src/js/edited-chart.ts'
-import { keepForm } from '../src/js/save-waiting.ts'
-import { writeMusicXml } from '../src/js/score-musicxml.ts'
-import { readMusicXml } from '../src/js/score-musicxml-read.ts'
-import { scoreRecord } from '../src/js/score-record.ts'
-import { sheetChart } from '../src/js/sheet-chart.ts'
-import { changeLine, type WordChange, wordsOfLine } from '../src/js/sheet-words.ts'
-import { createSong } from '../src/js/song-add.ts'
-import { formOf, songStructures, summaryOf, withEdited } from '../src/js/song-structures.ts'
+} from '../src/js/library/edited-chart.ts'
+import { createSong } from '../src/js/library/song-add.ts'
+import { kindOf } from '../src/js/library/variant-name.ts'
+import { writeMusicXml } from '../src/js/score/score-musicxml.ts'
+import { readMusicXml } from '../src/js/score/score-musicxml-read.ts'
+import { scoreRecord } from '../src/js/score/score-record.ts'
+import { changeLine, type WordChange, wordsOfLine } from '../src/js/score/sheet-words.ts'
 import { sha256Hex } from '../src/js/utils/bytes.ts'
-import { kindOf } from '../src/js/variant-name.ts'
 import { must } from './must.ts'
 import { measure, melodyOf } from './score-build.ts'
 import { deleteDatabase, suppressConsoleLogs } from './test-helpers.ts'

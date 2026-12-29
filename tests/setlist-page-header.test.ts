@@ -33,17 +33,17 @@ import {
 } from '../src/components/setlist-overview.ts'
 import { SetlistShareChangeEvent } from '../src/components/setlist-share.ts'
 import { type SongInfoDialog, SongRangeChangedEvent } from '../src/components/song-info-dialog.ts'
-import { SongChangeEvent } from '../src/js/app-events.ts'
+import { SongChangeEvent } from '../src/js/app/app-events.ts'
 import type { Person, Setlist } from '../src/js/data-types.ts'
 import { ChordlessDB } from '../src/js/db.ts'
+import { writeMusicXml } from '../src/js/score/score-musicxml.ts'
+import { scoreRecord } from '../src/js/score/score-record.ts'
 import {
   setCapoPreference,
   setPitchControlsPreference,
   setPitchPreference,
-} from '../src/js/preferences.ts'
-import { writeMusicXml } from '../src/js/score-musicxml.ts'
-import { scoreRecord } from '../src/js/score-record.ts'
-import { createSpace, deleteSpace, setSpaceReadOnly, updateSpace } from '../src/js/space.ts'
+} from '../src/js/settings/preferences.ts'
+import { createSpace, deleteSpace, setSpaceReadOnly, updateSpace } from '../src/js/spaces/space.ts'
 import { t } from '../src/js/text.ts'
 import { installFakeAuthWorker } from './fake-auth-worker.ts'
 import { measure, melodyOf } from './score-build.ts'
@@ -202,7 +202,7 @@ describe('the setlist page: header, menu and keys', () => {
     })
 
     it('has no session to report when there is no such setlist', async () => {
-      const { SetlistPage } = await import('../src/js/setlist-page.ts')
+      const { SetlistPage } = await import('../src/js/setlist/setlist-page.ts')
       const { baselineAttributes } = await import('../src/js/telemetry/baseline.ts')
       rig.page = new SetlistPage({ root: rig.root, setlistId: 'no-such', db: rig.db })
       await rig.page.start()
@@ -210,7 +210,7 @@ describe('the setlist page: header, menu and keys', () => {
     })
 
     it('says so when there is no such setlist, or it cannot be read', async () => {
-      const { SetlistPage } = await import('../src/js/setlist-page.ts')
+      const { SetlistPage } = await import('../src/js/setlist/setlist-page.ts')
       rig.page = new SetlistPage({ root: rig.root, setlistId: 'no-such', db: rig.db })
       await rig.page.renderSetlist('no-such')
       const message = () =>
@@ -241,7 +241,7 @@ describe('the setlist page: header, menu and keys', () => {
 
     it('has no container to say anything in, and says what is wrong', async () => {
       await rig.open()
-      const { SetlistPage } = await import('../src/js/setlist-page.ts')
+      const { SetlistPage } = await import('../src/js/setlist/setlist-page.ts')
       const bare = new SetlistPage({
         root: document.createElement('div'),
         setlistId: 'x',
@@ -269,7 +269,7 @@ describe('the setlist page: header, menu and keys', () => {
     it('shows where the route is by the time the setlist has loaded, not where it was', async () => {
       const setlist = await rig.open()
       rig.page.dispose()
-      const { SetlistPage } = await import('../src/js/setlist-page.ts')
+      const { SetlistPage } = await import('../src/js/setlist/setlist-page.ts')
       rig.page = new SetlistPage({
         root: rig.root,
         setlistId: setlist.id,
@@ -289,7 +289,7 @@ describe('the setlist page: header, menu and keys', () => {
     it('shows nothing, and goes nowhere, when the page is left while its setlist loads', async () => {
       const setlist = await rig.open()
       rig.page.dispose()
-      const { SetlistPage } = await import('../src/js/setlist-page.ts')
+      const { SetlistPage } = await import('../src/js/setlist/setlist-page.ts')
       rig.page = new SetlistPage({
         root: rig.root,
         setlistId: setlist.id,

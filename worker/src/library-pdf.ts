@@ -11,8 +11,8 @@
  * Private like the song bundles: every call rechecks the account's membership of the library.
  */
 
-import type { Derived } from '../../src/js/derived-chart.ts'
-import type { Score } from '../../src/js/score.ts'
+import type { Derived } from '../../src/js/chart/derived-chart.ts'
+import type { Score } from '../../src/js/score/score.ts'
 import { sha256Hex, toHex } from '../../src/js/utils/bytes.ts'
 import type { SongBucket } from './env.ts'
 import { jsonResponse, mediaType, Refusal, readCapped } from './http.ts'
@@ -56,7 +56,7 @@ async function derive(
   chordpro: string | null
 ): Promise<Derived | null> {
   try {
-    const { deriveFromLeadSheet } = await import('../../src/js/derived-chart.ts')
+    const { deriveFromLeadSheet } = await import('../../src/js/chart/derived-chart.ts')
     return await deriveFromLeadSheet(lead.score, lead.musicxml, chordpro)
     /* v8 ignore start -- the generator is pure and tested over every lead sheet there is; this is only so that it can never stop a PDF being kept */
   } catch (error) {

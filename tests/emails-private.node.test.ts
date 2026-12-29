@@ -13,9 +13,9 @@
 import assert from 'node:assert/strict'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { test } from 'node:test'
-import { readEmail } from '../src/js/email-mime.ts'
-import { importFromEmail } from '../src/js/email-setlist.ts'
-import { readPdfText } from '../src/js/pdf-text.ts'
+import { readEmail } from '../src/js/import/email-mime.ts'
+import { importFromEmail } from '../src/js/import/email-setlist.ts'
+import { readPdfText } from '../src/js/import/pdf-text.ts'
 
 const DIR = new URL('./fixtures/private/emails/', import.meta.url)
 const everyEmail = existsSync(DIR)

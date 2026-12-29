@@ -413,7 +413,7 @@ test.describe('Song info', () => {
     // Saved: still there after a reload
     await page.reload()
     const saved = await page.evaluate(async () => {
-      const { openDefaultSpace } = await import('/js/all-spaces.ts')
+      const { openDefaultSpace } = await import('/js/spaces/all-spaces.ts')
       const db = await openDefaultSpace()
       const setlist = await db.getSetlist('edit-test-setlist')
       const leader = (await db.getAllPeople()).find(person => person.id === setlist?.leaderId)
@@ -470,7 +470,7 @@ test.describe('Song info', () => {
     await expect(dialog.locator('setlist-info')).toContainText('Ann')
     const saved = must(
       await page.evaluate(async () => {
-        const { openDefaultSpace } = await import('/js/all-spaces.ts')
+        const { openDefaultSpace } = await import('/js/spaces/all-spaces.ts')
         return (await openDefaultSpace()).getSetlist('cancel-test-setlist')
       })
     )

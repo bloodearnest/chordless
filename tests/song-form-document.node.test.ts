@@ -1,18 +1,18 @@
 /**
- * The form of a song as it is kept with it (src/js/song-form-document.ts, docs/RECONCILE.md, "Storage and sync"): its sections with
+ * The form of a song as it is kept with it (src/js/chart/song-form-document.ts, docs/RECONCILE.md, "Storage and sync"): its sections with
  * lasting ids, the parts of the lead sheet bound to each, the order sung, and "one song or two?". Worked out again, it keeps its ids and
  * what a person decided; it knows when it is stale.
  */
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import type { ScoreMeasure } from '../src/js/score.ts'
-import { sheetChart } from '../src/js/sheet-chart.ts'
+import { sheetChart } from '../src/js/chart/sheet-chart.ts'
 import {
   FORM_VERSION,
   type FormDocument,
   formDocument,
   isCurrent,
-} from '../src/js/song-form-document.ts'
+} from '../src/js/chart/song-form-document.ts'
+import type { ScoreMeasure } from '../src/js/score/score.ts'
 import { isUlid } from '../src/js/ulid.ts'
 import { bar, melodyOf, note } from './score-build.ts'
 

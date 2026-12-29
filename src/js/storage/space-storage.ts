@@ -1,8 +1,9 @@
 /**
  * How this device reaches the Worker, and where a space's pad sets are kept on Chordless (docs/STORAGE_API.md).
  */
+
+import { workerConnection } from '../account/worker-connection.ts'
 import type { Space } from '../data-types.ts'
-import { workerConnection } from '../worker-connection.ts'
 import { LibraryPads } from './library-pads.ts'
 import type { PadStorage } from './types.ts'
 

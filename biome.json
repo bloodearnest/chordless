@@ -222,8 +222,8 @@
         "**/src/components/**",
         "**/src/js/views/**",
         "**/src/js/models/**",
-        "**/src/js/setlist-page.ts",
-        "**/src/js/people.ts",
+        "**/src/js/setlist/setlist-page.ts",
+        "**/src/js/spaces/people.ts",
         "**/src/js/share-manager.ts"
       ]
     },
@@ -234,9 +234,9 @@
         "**/src/js/**",
         "!**/src/js/utils/fetch-in-time.ts",
         "!**/src/js/telemetry/telemetry.ts",
-        "!**/src/js/worker-connection.ts",
-        "!**/src/js/songselect-bookmarklet.ts",
-        "!**/src/js/copy-editor.ts"
+        "!**/src/js/account/worker-connection.ts",
+        "!**/src/js/import/songselect-bookmarklet.ts",
+        "!**/src/js/app/copy-editor.ts"
       ]
     },
     {

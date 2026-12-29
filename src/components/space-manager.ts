@@ -1,11 +1,11 @@
 import { css, html, LitElement, nothing } from 'lit'
 import { createRef, type Ref, ref } from 'lit/directives/ref.js'
 import type { Space } from '../js/data-types.ts'
-import { loadMediaSettings } from '../js/media-settings.ts'
-import { getSpaceById } from '../js/space.ts'
-import { spaceKind, spaceRole } from '../js/space-label.ts'
-import { resetChurchTeam } from '../js/space-reset.ts'
-import { type SpaceSummary, summaryOf } from '../js/space-summary.ts'
+import { loadMediaSettings } from '../js/media/media-settings.ts'
+import { getSpaceById } from '../js/spaces/space.ts'
+import { spaceKind, spaceRole } from '../js/spaces/space-label.ts'
+import { resetChurchTeam } from '../js/spaces/space-reset.ts'
+import { type SpaceSummary, summaryOf } from '../js/spaces/space-summary.ts'
 import { t } from '../js/text.ts'
 import { formatBytes } from '../js/utils/bytes.ts'
 import { whatToSay } from '../js/utils/errors.ts'
@@ -108,7 +108,7 @@ export class SpaceManager extends LitElement {
   }
 
   async _load(): Promise<void> {
-    const { getSignInState } = await import('../js/google-auth.ts')
+    const { getSignInState } = await import('../js/account/google-auth.ts')
     this._signedIn = (await getSignInState()) === 'signed-in'
     const space = await getSpaceById(this.spaceId)
     this._missing = !space

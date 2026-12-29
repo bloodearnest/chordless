@@ -4,7 +4,7 @@
  */
 import { expect } from '@open-wc/testing'
 import { openSpace } from '../src/js/db.ts'
-import { createSpace, deleteSpace, updateSpace } from '../src/js/space.ts'
+import { createSpace, deleteSpace, updateSpace } from '../src/js/spaces/space.ts'
 import { deleteDatabase } from './test-helpers.ts'
 
 const { it } = window

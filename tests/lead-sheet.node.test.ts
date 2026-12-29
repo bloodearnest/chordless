@@ -1,9 +1,9 @@
-/** A lead sheet's range, and how it was read, from its melody (src/js/lead-sheet.ts) */
+/** A lead sheet's range, and how it was read, from its melody (src/js/import/lead-sheet.ts) */
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { chartWithLeadSheet, readOfMelody } from '../src/js/lead-sheet.ts'
-import type { Step } from '../src/js/pitch.ts'
-import type { ScoreEvent } from '../src/js/score.ts'
+import type { Step } from '../src/js/chart/pitch.ts'
+import { chartWithLeadSheet, readOfMelody } from '../src/js/import/lead-sheet.ts'
+import type { ScoreEvent } from '../src/js/score/score.ts'
 import { bar, melodyOf, note, rest } from './score-build.ts'
 
 /** A note sung to `syllable`, or none; `cue` for a small one */

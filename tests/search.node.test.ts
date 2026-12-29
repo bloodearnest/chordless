@@ -8,7 +8,7 @@
 import assert from 'node:assert/strict'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { test } from 'node:test'
-import { ChordProParser } from '../src/js/parser.ts'
+import { ChordProParser } from '../src/js/chart/parser.ts'
 import { HYMNS } from './fixtures/search-hymns.ts'
 import { checkSearch, type TestSong } from './search-properties.ts'
 

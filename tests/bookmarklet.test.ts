@@ -1,6 +1,6 @@
 import { expect } from '@open-wc/testing'
 import '../src/components/bookmarklet-installer.ts'
-import { bookmarkletUrl, importFromSongSelect } from '../src/js/songselect-bookmarklet.ts'
+import { bookmarkletUrl, importFromSongSelect } from '../src/js/import/songselect-bookmarklet.ts'
 import { must } from './must.ts'
 import { A11Y } from './test-helpers.ts'
 

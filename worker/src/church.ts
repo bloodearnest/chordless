@@ -1,10 +1,10 @@
 /**
  * Church creation and settings: its teams, people, invitations and colours.
  */
-import { isColour, nextTeamColour } from '../../src/js/colour.ts'
-import { isCountryCode } from '../../src/js/countries.ts'
-import { newShortCode, normalizeInviteCode } from '../../src/js/invite-code.ts'
-import type { MemberRole } from '../../src/js/team-roles.ts'
+import { isColour, nextTeamColour } from '../../src/js/spaces/colour.ts'
+import { isCountryCode } from '../../src/js/spaces/countries.ts'
+import { newShortCode, normalizeInviteCode } from '../../src/js/spaces/invite-code.ts'
+import type { MemberRole } from '../../src/js/spaces/team-roles.ts'
 import { ulid } from '../../src/js/ulid.ts'
 import { sha256Hex } from '../../src/js/utils/bytes.ts'
 import { nameList } from '../../src/js/utils/name-list.ts'

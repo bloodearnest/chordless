@@ -1,5 +1,5 @@
 import { css, html, LitElement, nothing } from 'lit'
-import { EmailCodeError, signInWithEmail, startEmailSignIn } from '../js/google-auth.ts'
+import { EmailCodeError, signInWithEmail, startEmailSignIn } from '../js/account/google-auth.ts'
 import { t } from '../js/text.ts'
 import { buttonStyles, fieldStyles } from './shared-styles.ts'
 import './song-sync-progress.ts'

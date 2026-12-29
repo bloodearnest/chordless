@@ -1,6 +1,6 @@
 import { expect } from '@open-wc/testing'
 import type { PrintSong, SetlistPrint } from '../src/components/setlist-print.ts'
-import { ChordProParser } from '../src/js/parser.ts'
+import { ChordProParser } from '../src/js/chart/parser.ts'
 import { printSongs } from '../src/js/setlist/print-controller.ts'
 
 const { describe, it, afterEach } = window

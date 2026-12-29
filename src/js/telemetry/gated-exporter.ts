@@ -5,7 +5,7 @@
  */
 import { ExportResultCode } from '@opentelemetry/core'
 import type { ReadableSpan, SpanExporter } from '@opentelemetry/sdk-trace'
-import { getTelemetryPreference } from '../preferences.ts'
+import { getTelemetryPreference } from '../settings/preferences.ts'
 
 type Done = Parameters<SpanExporter['export']>[1]
 

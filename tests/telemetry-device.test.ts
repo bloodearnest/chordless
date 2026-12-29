@@ -3,7 +3,7 @@
  * not from the user agent, which an iPad sets to a Mac's.
  */
 import { expect } from '@open-wc/testing'
-import { joinDevice } from '../src/js/join-device.ts'
+import { joinDevice } from '../src/js/spaces/join-device.ts'
 import { baselineAttributes } from '../src/js/telemetry/baseline.ts'
 import { deviceDetails, parseUserAgent } from '../src/js/telemetry/device.ts'
 

@@ -56,7 +56,7 @@ preferences
 - localisation (raised 2026-11-30, later): the words are already in one Fluent file (`src/text/en.ts`,
   docs/COPY.md), in British English ("colour"). Think about choosing a language (from the browser, or a
   preference), an en-US variant, and what else follows (dates, the font names in Preferences)
-- the limits a song's range is judged by (`RANGE_LIMITS`, src/js/voice-range.ts) as a preference, so a group of
+- the limits a song's range is judged by (`RANGE_LIMITS`, src/js/chart/voice-range.ts) as a preference, so a group of
   altos or a younger group can have their own (docs/RANGE.md)
 
 song edit UI
@@ -91,9 +91,9 @@ ui (Lit components: CLAUDE.md, "UI is Lit components"; each hand-built place is 
 
 bugs
 - a word that is sung over the end of a section is cut in two in the chart made from the sheet: Holding Nothing Back has "I give ev" at the end of
-  its CHORUS and "’Rything for You" at the start of its ENDING (src/js/derive-chordpro.ts, the pickups)
+  its CHORUS and "’Rything for You" at the start of its ENDING (src/js/chart/derive-chordpro.ts, the pickups)
 - making the chart of a lead sheet fails for one song in the backup of 2026-12-22, Build Your Kingdom Here (a TypeError in `joined`,
-  src/js/reconcile-chordpro.ts: a word with no text), so importing it with that sheet and chart would too
+  src/js/chart/reconcile-chordpro.ts: a word with no text), so importing it with that sheet and chart would too
 - tests are checked with strict on except noImplicitAny (tsconfig.tests.json, tsconfig.node.json):
   about 1,000 untyped helper parameters and `let`s remain. Turn it on file by file (it was 721
   errors in 50 files when tried); typed builders (tests/builders.ts) and must() are in place

@@ -1,9 +1,9 @@
 /**
- * Matching an email's songs to the library (src/js/import-plan.ts).
+ * Matching an email's songs to the library (src/js/import/import-plan.ts).
  */
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { type LibrarySong, lyricsOf, matchLibrary } from '../src/js/import-plan.ts'
+import { type LibrarySong, lyricsOf, matchLibrary } from '../src/js/import/import-plan.ts'
 import { makeImportedSong } from './builders.ts'
 
 const song = makeImportedSong

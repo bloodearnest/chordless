@@ -1,10 +1,10 @@
 // A setlist read from an email, waiting on the Worker for the signed-in account (docs/EMAIL_IMPORT.md): the made-up
 // email is read here as the Worker reads it, and the page's requests for it are answered with what was read.
 import type { Page } from '@playwright/test'
-import { checkImport } from '../src/js/check-import.ts'
-import { readEmail } from '../src/js/email-mime.ts'
-import { importFromEmail } from '../src/js/email-setlist.ts'
-import { readPdfText } from '../src/js/pdf-text.ts'
+import { checkImport } from '../src/js/import/check-import.ts'
+import { readEmail } from '../src/js/import/email-mime.ts'
+import { importFromEmail } from '../src/js/import/email-setlist.ts'
+import { readPdfText } from '../src/js/import/pdf-text.ts'
 
 const ID = '01HELD0000000000000000000A'
 

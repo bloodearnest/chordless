@@ -7,7 +7,7 @@ async function openHymn(page, order = [0, 1, 2, 1, 3, 1, 1]) {
   const url = await seedSetlist(page)
   await page.evaluate(
     async steps => {
-      const { openDefaultSpace } = await import('/js/all-spaces.ts')
+      const { openDefaultSpace } = await import('/js/spaces/all-spaces.ts')
       const db = await openDefaultSpace()
       const parts = [
         [
@@ -188,7 +188,7 @@ test('a leader’s own order moves the song’s sections and hides the rest, whi
   await page.setViewportSize({ width: 375, height: 667 })
   await openHymn(page)
   await page.evaluate(async () => {
-    const { openDefaultSpace } = await import('/js/all-spaces.ts')
+    const { openDefaultSpace } = await import('/js/spaces/all-spaces.ts')
     const db = await openDefaultSpace()
     await db.updateSetlist('seeded-setlist', setlist => {
       setlist.songs[0].structure = { steps: ['p2', 'p1', 'p1'], from: 'edited', edited: true }

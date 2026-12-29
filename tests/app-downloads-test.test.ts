@@ -11,7 +11,7 @@ import {
   keep,
   lookFor,
   pickDownloads,
-} from '../src/js/downloads-test.ts'
+} from '../src/js/app/downloads-test.ts'
 import { must } from './must.ts'
 import { nothingFor, waitUntil } from './test-helpers.ts'
 

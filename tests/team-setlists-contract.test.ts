@@ -1,9 +1,9 @@
 /** Two devices use the real church-team API and offline sync. */
 import { expect } from '@open-wc/testing'
 import { ChordlessDB } from '../src/js/db.ts'
-import { appendSong } from '../src/js/setlist-entry.ts'
-import { SpaceDataSync, spaceDataTransport } from '../src/js/space-data.ts'
-import { SpaceDataStore } from '../src/js/space-data-store.ts'
+import { appendSong } from '../src/js/setlist/setlist-entry.ts'
+import { SpaceDataSync, spaceDataTransport } from '../src/js/sync/space-data.ts'
+import { SpaceDataStore } from '../src/js/sync/space-data-store.ts'
 import { routeApi } from '../worker/src/api.ts'
 import type { Env } from '../worker/src/env.ts'
 import { signAccessToken } from '../worker/src/session-tokens.ts'

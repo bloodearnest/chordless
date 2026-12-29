@@ -6,8 +6,8 @@
 import { expect } from '@open-wc/testing'
 import '../src/components/sign-in-page.ts'
 import type { SignInPage } from '../src/components/sign-in-page.ts'
-import { EmailCodeError } from '../src/js/google-auth.ts'
-import type { JoinOs } from '../src/js/join-device.ts'
+import { EmailCodeError } from '../src/js/account/google-auth.ts'
+import type { JoinOs } from '../src/js/spaces/join-device.ts'
 import { must } from './must.ts'
 import { waitUntil } from './test-helpers.ts'
 

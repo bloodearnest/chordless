@@ -6,8 +6,8 @@
 import { expect } from '@open-wc/testing'
 import { trace } from '@opentelemetry/api'
 import { InMemorySpanExporter, SimpleSpanProcessor, TracerProvider } from '@opentelemetry/sdk-trace'
-import { goLive } from '../src/js/live.ts'
-import { setTelemetryPreference } from '../src/js/preferences.ts'
+import { setTelemetryPreference } from '../src/js/settings/preferences.ts'
+import { goLive } from '../src/js/sync/live.ts'
 import { baselineAttributes } from '../src/js/telemetry/baseline.ts'
 import { setAmbient } from '../src/js/telemetry/context.ts'
 import {

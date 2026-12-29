@@ -1,15 +1,15 @@
 import { expect } from '@open-wc/testing'
 import { ChordlessDB } from '../src/js/db.ts'
-import { type LeaderNames, personalDataTransport } from '../src/js/space-data.ts'
-import { sharedRecord } from '../src/js/space-data-records.ts'
-import { SpaceDataStore } from '../src/js/space-data-store.ts'
-import type { SpaceSetlist } from '../src/js/space-data-types.ts'
 import {
   type MoveSteps,
   moveToServer,
   ServerHasDataError,
   serverSteps,
-} from '../src/js/space-move.ts'
+} from '../src/js/spaces/space-move.ts'
+import { type LeaderNames, personalDataTransport } from '../src/js/sync/space-data.ts'
+import { sharedRecord } from '../src/js/sync/space-data-records.ts'
+import { SpaceDataStore } from '../src/js/sync/space-data-store.ts'
+import type { SpaceSetlist } from '../src/js/sync/space-data-types.ts'
 import { makeSetlist } from './builders.ts'
 import { must } from './must.ts'
 import { deleteDatabase } from './test-helpers.ts'

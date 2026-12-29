@@ -1,6 +1,6 @@
 import { expect, fixture, html } from '@open-wc/testing'
 import type { ThemeSettings } from '../src/components/theme-settings.ts'
-import { themeManager } from '../src/js/theme-manager.ts'
+import { themeManager } from '../src/js/settings/theme-manager.ts'
 import { suppressConsoleLogs } from './test-helpers.ts'
 import '../src/components/theme-settings.ts'
 

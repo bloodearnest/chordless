@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { PAD_FILE_KEYS } from '../src/js/pad-keys.ts'
+import { PAD_FILE_KEYS } from '../src/js/media/pad-keys.ts'
 import type { Env } from '../worker/src/env.ts'
 import { signAccessToken } from '../worker/src/session-tokens.ts'
 import { contractRequest } from './contract-request.ts'

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { lineDifferences } from '../src/js/line-diff.ts'
+import { lineDifferences } from '../src/js/chart/line-diff.ts'
 
 test('texts that are the same have nothing different', () => {
   assert.deepEqual(lineDifferences('a\nb\nc', 'a\nb\nc'), { onlyInFirst: [], onlyInSecond: [] })

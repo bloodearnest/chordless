@@ -1,11 +1,11 @@
 /**
  * The report of a launch (docs/OBSERVABILITY.md, `chordless.storage.launch`): whether what the app
- * keeps on the device (src/js/storage-survival.ts) was there when it started. Made once the SDK has
+ * keeps on the device (src/js/app/storage-survival.ts) was there when it started. Made once the SDK has
  * started, so one for each page load while reports are on.
  */
 import type { Attributes } from '@opentelemetry/api'
-import { getBlob } from '../auth-db.ts'
-import { type LaunchReport, launchReport } from '../storage-survival.ts'
+import { getBlob } from '../account/auth-db.ts'
+import { type LaunchReport, launchReport } from '../app/storage-survival.ts'
 import { fetchInTime } from '../utils/fetch-in-time.ts'
 import { recordSpan } from './telemetry.ts'
 

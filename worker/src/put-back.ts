@@ -3,7 +3,7 @@
  * it sends a record back, and cannot know that it did. Each request says what its app knows (`dataVersionOf`): a field newer than that, which
  * the record has and what was sent lacks, was not taken out by anyone. One that the sender knows of and lacks was.
  */
-import { ADDED_IN } from '../../src/js/data-version.ts'
+import { ADDED_IN } from '../../src/js/sync/data-version.ts'
 import { isRecord } from './http.ts'
 import { annotateRequest } from './trace.ts'
 

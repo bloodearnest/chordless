@@ -17,11 +17,11 @@
  */
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
-import { type ReadChart, readChart, toParsedChart } from '../src/js/chart-read.ts'
-import { readMusicXml } from '../src/js/score-musicxml-read.ts'
-import { chartTexts } from '../src/js/score-section.ts'
-import { matchChart, playSteps } from '../src/js/score-structure.ts'
-import { type ChartForm, chartForm, type FormStep } from '../src/js/song-form.ts'
+import { type ReadChart, readChart, toParsedChart } from '../src/js/chart/chart-read.ts'
+import { type ChartForm, chartForm, type FormStep } from '../src/js/chart/song-form.ts'
+import { readMusicXml } from '../src/js/score/score-musicxml-read.ts'
+import { chartTexts } from '../src/js/score/score-section.ts'
+import { matchChart, playSteps } from '../src/js/score/score-structure.ts'
 
 const folder = process.argv[2]
 const list = process.argv.includes('--list')

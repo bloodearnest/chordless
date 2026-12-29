@@ -12,9 +12,9 @@
  *                                    { leaderId } (an account id), or { leaderId: null } for none of them
  *
  * What is held is what the reply says (titles, keys, CCLI numbers, the date, the leader's name and address) and what the leader wrote
- * beside the songs, for the setlist's note; never a chart, a PDF or the rest of the email. The page checks it as untrusted (checkImport, src/js/check-import.ts).
+ * beside the songs, for the setlist's note; never a chart, a PDF or the rest of the email. The page checks it as untrusted (checkImport, src/js/import/check-import.ts).
  */
-import type { ImportedSetlist } from '../../src/js/email-setlist.ts'
+import type { ImportedSetlist } from '../../src/js/import/email-setlist.ts'
 import { ulid } from '../../src/js/ulid.ts'
 import type { D1Db } from './d1.ts'
 import type { Env } from './env.ts'

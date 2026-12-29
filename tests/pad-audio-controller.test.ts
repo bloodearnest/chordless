@@ -1,7 +1,7 @@
 import { expect } from '@open-wc/testing'
-import { PadAudioController } from '../src/js/pad-audio-controller.ts'
-import { PAD_FILE_KEYS } from '../src/js/pad-keys.ts'
-import { getPadCacheUrl, type PadSet } from '../src/js/pad-set-service.ts'
+import { PadAudioController } from '../src/js/media/pad-audio-controller.ts'
+import { PAD_FILE_KEYS } from '../src/js/media/pad-keys.ts'
+import { getPadCacheUrl, type PadSet } from '../src/js/media/pad-set-service.ts'
 import { installFakeTimers, suppressConsoleLogs } from './test-helpers.ts'
 
 const { describe, it, before, after, beforeEach, afterEach } = window

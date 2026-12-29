@@ -128,7 +128,7 @@ test.describe('Printing a setlist', () => {
         `{comment: Verse ${i + 1}}\n[D]First line of verse ${i + 1}\n[G]Second line\n[A]Third line\n[D]Last line ${i + 1} ends`
     ).join('\n\n')
     await page.evaluate(async verses => {
-      const { openDefaultSpace } = await import('/js/all-spaces.ts')
+      const { openDefaultSpace } = await import('/js/spaces/all-spaces.ts')
       const db = await openDefaultSpace()
       await db.saveChordPro({
         id: 'chordpro-alphasong',
@@ -188,7 +188,7 @@ test.describe('Printing a setlist', () => {
     test.skip(browserName !== 'chromium')
     await page.goto('/print.html')
     await page.evaluate(async () => {
-      const { ChordProParser } = await import('/js/parser.ts')
+      const { ChordProParser } = await import('/js/chart/parser.ts')
       const parse = (text: string) => new ChordProParser().parse(text)
       const song = (songIndex: number, title: string) => ({
         songIndex,
@@ -240,7 +240,7 @@ test.describe('Printing a setlist', () => {
     test.skip(browserName !== 'chromium')
     await page.goto('/print.html')
     await page.evaluate(async () => {
-      const { ChordProParser } = await import('/js/parser.ts')
+      const { ChordProParser } = await import('/js/chart/parser.ts')
       const bar = (measure: number, chord: string, second?: string, third?: string) => ({
         measure,
         chords: [
@@ -434,7 +434,7 @@ test.describe('Printing a setlist', () => {
     await page.evaluate(() => document.body.classList.add('edit-mode'))
     const draw = (blackAndWhite: boolean) =>
       page.evaluate(async blackAndWhite => {
-        const { ChordProParser } = await import('/js/parser.ts')
+        const { ChordProParser } = await import('/js/chart/parser.ts')
         const { annotationsBySection } = await import('/js/annotations/shown.ts')
         const { noSources, putAnnotation } = await import('/js/annotations/store.ts')
         const { sectionAnchor } = await import('/js/annotations/anchor.ts')
@@ -582,7 +582,7 @@ test.describe('Printing a setlist', () => {
     const draw = (landscape: boolean, columns: 1 | 2) =>
       page.evaluate(
         async ([landscape, columns]) => {
-          const { ChordProParser } = await import('/js/parser.ts')
+          const { ChordProParser } = await import('/js/chart/parser.ts')
           const verses = Array.from(
             { length: 9 },
             (_, i) =>

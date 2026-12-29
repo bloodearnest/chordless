@@ -170,7 +170,7 @@ test.describe('Annotations on a chart', () => {
     const fix = (change: string) =>
       page.evaluate(
         async change => {
-          const { openDefaultSpace } = await import('/js/all-spaces.ts')
+          const { openDefaultSpace } = await import('/js/spaces/all-spaces.ts')
           const db = await openDefaultSpace()
           const chart = await db.getChordPro('chordpro-info-test')
           if (!chart) throw new Error('no chart')
@@ -200,7 +200,7 @@ test.describe('Annotations on a chart', () => {
     await page.setViewportSize({ width: 390, height: 700 })
     await openSong(page)
     await page.evaluate(async () => {
-      const { openDefaultSpace } = await import('/js/all-spaces.ts')
+      const { openDefaultSpace } = await import('/js/spaces/all-spaces.ts')
       const db = await openDefaultSpace()
       const chart = await db.getChordPro('chordpro-info-test')
       if (!chart) throw new Error('no chart')

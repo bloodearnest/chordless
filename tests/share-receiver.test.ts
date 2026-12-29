@@ -1,7 +1,7 @@
 import { expect } from '@open-wc/testing'
-import { apiCompatibility } from '../src/js/api-compatibility.ts'
 import { ChordlessDB } from '../src/js/db.ts'
-import { createSetlist } from '../src/js/new-setlist.ts'
+import { addChart } from '../src/js/library/song-add.ts'
+import { createSetlist } from '../src/js/setlist/new-setlist.ts'
 import {
   databaseExists,
   forgetShare,
@@ -12,8 +12,8 @@ import {
   SHARED_DB_ID,
   shareSetlistId,
   tidySharedWithMe,
-} from '../src/js/share-receiver.ts'
-import { addChart } from '../src/js/song-add.ts'
+} from '../src/js/share/share-receiver.ts'
+import { apiCompatibility } from '../src/js/sync/api-compatibility.ts'
 import { must } from './must.ts'
 import { deleteDatabase, suppressConsoleLogs } from './test-helpers.ts'
 

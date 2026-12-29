@@ -1,13 +1,13 @@
 import { css, html, LitElement, nothing } from 'lit'
-import { openDefaultSpace } from '../js/all-spaces.ts'
 import type { ChordlessDB } from '../js/db.ts'
 import {
   type HistoryEntry,
   type HistoryOfSong,
   libraryHistory,
   songPath,
-} from '../js/library-history.ts'
-import { getSpaceById } from '../js/space.ts'
+} from '../js/library/library-history.ts'
+import { openDefaultSpace } from '../js/spaces/all-spaces.ts'
+import { getSpaceById } from '../js/spaces/space.ts'
 import { t } from '../js/text.ts'
 import { toast } from '../js/toast.ts'
 import { errorMessage } from '../js/utils/errors.ts'
@@ -30,7 +30,7 @@ const KIND_TEXT: Record<string, Parameters<typeof t>[0]> = {
 
 /* v8 ignore next 4 -- wiring to the real sync: the restore itself is tested */
 async function pullFromWorker(spaceId: string): Promise<void> {
-  const { syncSpaceDataFor } = await import('../js/space-data-runtime.ts')
+  const { syncSpaceDataFor } = await import('../js/sync/space-data-runtime.ts')
   await syncSpaceDataFor(spaceId, { trigger: 'manual' })
 }
 

@@ -35,7 +35,7 @@ test('adding the sample twice does not copy its songs', { tag: '@logic' }, async
 
   // Back to an empty home (the setlist deleted), and add the sample again
   await page.evaluate(async () => {
-    const { openDefaultSpace } = await import('/js/all-spaces.ts')
+    const { openDefaultSpace } = await import('/js/spaces/all-spaces.ts')
     const db = await openDefaultSpace()
     for (const setlist of await db.getAllSetlists()) await db.deleteSetlist(setlist.id)
   })
@@ -44,7 +44,7 @@ test('adding the sample twice does not copy its songs', { tag: '@logic' }, async
   await expect(page.locator('setlist-overview song-card')).toHaveCount(4)
 
   const titles = await page.evaluate(async () => {
-    const { openDefaultSpace } = await import('/js/all-spaces.ts')
+    const { openDefaultSpace } = await import('/js/spaces/all-spaces.ts')
     const db = await openDefaultSpace()
     return (await db.getAllSongs()).map(song => song.title)
   })

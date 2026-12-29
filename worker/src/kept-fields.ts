@@ -2,7 +2,7 @@
  * What a newer app says of a record that the Worker has no column for (docs/FORWARD_COMPATIBILITY.md): the `unknown` column of `setlists` and
  * `library_songs`, a JSON object of the fields by name. Given back beside the rest, as they came.
  */
-import { type Unknown, withUnknown } from '../../src/js/unknown-fields.ts'
+import { type Unknown, withUnknown } from '../../src/js/sync/unknown-fields.ts'
 import { limitedJson } from './http.ts'
 
 /** The most JSON that is kept of it, for a record */

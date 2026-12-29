@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { DETECTOR_VERSION } from '../src/js/chart-diff.ts'
-import { deriveFromLeadSheet, GENERATOR_VERSION } from '../src/js/derived-chart.ts'
+import { DETECTOR_VERSION } from '../src/js/chart/chart-diff.ts'
+import { deriveFromLeadSheet, GENERATOR_VERSION } from '../src/js/chart/derived-chart.ts'
 import { measure, melodyOf } from './score-build.ts'
 
 /** A lead sheet of one verse, in the key of C unless `fifths` says another */

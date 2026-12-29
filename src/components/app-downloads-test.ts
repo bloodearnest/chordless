@@ -12,7 +12,7 @@ import {
   listFiles,
   lookFor,
   pickDownloads,
-} from '../js/downloads-test.ts'
+} from '../js/app/downloads-test.ts'
 import { t } from '../js/text.ts'
 import { buttonStyles, panelStyles } from './shared-styles.ts'
 

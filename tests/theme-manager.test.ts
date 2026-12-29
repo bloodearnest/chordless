@@ -1,5 +1,5 @@
 import { expect } from '@open-wc/testing'
-import { ThemeChangeEvent, ThemeManager, themeManager } from '../src/js/theme-manager.ts'
+import { ThemeChangeEvent, ThemeManager, themeManager } from '../src/js/settings/theme-manager.ts'
 import { suppressConsoleLogs } from './test-helpers.ts'
 
 const { describe, it, beforeEach, afterEach } = window

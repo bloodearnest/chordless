@@ -1,6 +1,6 @@
 import { css, html, LitElement, nothing } from 'lit'
 import { createRef, type Ref, ref } from 'lit/directives/ref.js'
-import { currentInstallMode } from '../js/install.ts'
+import { currentInstallMode } from '../js/app/install.ts'
 import { rich } from '../js/rich-text.ts'
 import { t } from '../js/text.ts'
 import type { AppModal } from './app-modal.ts'

@@ -1,4 +1,4 @@
-/** Rests and notes in a lead sheet's SVG (src/js/score-read.ts): the chords over them, and the ones it cannot read */
+/** Rests and notes in a lead sheet's SVG (src/js/score/score-read.ts): the chords over them, and the ones it cannot read */
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import { readScoreSvg } from '../scripts/melody-xml.ts'

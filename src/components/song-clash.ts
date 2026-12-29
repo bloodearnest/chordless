@@ -1,18 +1,18 @@
 import { css, html, LitElement, nothing } from 'lit'
-import { LibraryClashChanged } from '../js/library-song-sync.ts'
-import { lineDifferences } from '../js/line-diff.ts'
-import { goTo } from '../js/navigation.ts'
+import { goTo } from '../js/app/navigation.ts'
+import { lineDifferences } from '../js/chart/line-diff.ts'
+import { givenName } from '../js/library/variant-name.ts'
+import { LibraryClashChanged } from '../js/sync/library-song-sync.ts'
 import {
   type ClashListItem,
   type ClashPageData,
   chooseClash,
   listClashes,
   loadClash,
-} from '../js/song-clash-page.ts'
+} from '../js/sync/song-clash-page.ts'
 import { t } from '../js/text.ts'
 import { toast } from '../js/toast.ts'
 import { errorMessage } from '../js/utils/errors.ts'
-import { givenName } from '../js/variant-name.ts'
 import './chart-diff.ts'
 import { buttonStyles } from './shared-styles.ts'
 

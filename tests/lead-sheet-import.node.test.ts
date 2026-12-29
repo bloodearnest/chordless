@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import type { ChordProRecord, ScoreRecord, SongRecord } from '../src/js/data-types.ts'
 import type { ChordlessDB } from '../src/js/db.ts'
-import { importLeadSheet } from '../src/js/lead-sheet-import.ts'
+import { importLeadSheet } from '../src/js/import/lead-sheet-import.ts'
 import { measure, melodyOf } from './score-build.ts'
 
 const score = (fifths = 0) =>

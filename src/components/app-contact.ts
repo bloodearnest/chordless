@@ -1,5 +1,5 @@
 import { css, html, LitElement } from 'lit'
-import { appUpdate } from '../js/app-update.ts'
+import { appUpdate } from '../js/app/app-update.ts'
 import {
   CONTACT_ADDRESS,
   currentSupportInfo,
@@ -7,7 +7,7 @@ import {
   emailLink,
   type SupportInfo,
   supportDetails,
-} from '../js/contact.ts'
+} from '../js/app/contact.ts'
 import { t } from '../js/text.ts'
 import { buttonStyles, fieldStyles, panelStyles } from './shared-styles.ts'
 

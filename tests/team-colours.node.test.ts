@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { isColour, nextTeamColour, readableOn, TEAM_COLOURS } from '../src/js/colour.ts'
 import type { Space } from '../src/js/data-types.ts'
-import { teamColours } from '../src/js/team-colours.ts'
+import { isColour, nextTeamColour, readableOn, TEAM_COLOURS } from '../src/js/spaces/colour.ts'
+import { teamColours } from '../src/js/spaces/team-colours.ts'
 
 const space = (id: string, createdDate: string, colour?: string) =>
   ({ id, name: id, createdDate, modifiedDate: createdDate, colour }) as Space

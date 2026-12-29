@@ -1,20 +1,20 @@
 import { css, html, LitElement, nothing } from 'lit'
-import { apiCompatibility } from '../js/api-compatibility.ts'
-import { AppUpdateChangeEvent, appUpdate, type RunningVersion } from '../js/app-update.ts'
-import { deviceSummary } from '../js/device-summary.ts'
-import { type DeviceSync, deviceSync, syncStatus } from '../js/device-sync.ts'
+import { AppUpdateChangeEvent, appUpdate, type RunningVersion } from '../js/app/app-update.ts'
+import { deviceSummary } from '../js/app/device-summary.ts'
 import {
   currentInstallMode,
   INSTALL_CHANGE_EVENT,
   type InstallMode,
   promptInstall,
-} from '../js/install.ts'
+} from '../js/app/install.ts'
+import { type LaunchReport, launchReport } from '../js/app/storage-survival.ts'
+import { versionLine } from '../js/app/version-line.ts'
 import { CLIENT_API_VERSION, DB_VERSION } from '../js/release-versions.ts'
-import { SpaceOutboxChangedEvent } from '../js/space-data-store.ts'
-import { type LaunchReport, launchReport } from '../js/storage-survival.ts'
-import { SyncStatusEvent } from '../js/sync-status.ts'
+import { apiCompatibility } from '../js/sync/api-compatibility.ts'
+import { type DeviceSync, deviceSync, syncStatus } from '../js/sync/device-sync.ts'
+import { SpaceOutboxChangedEvent } from '../js/sync/space-data-store.ts'
+import { SyncStatusEvent } from '../js/sync/sync-status.ts'
 import { t } from '../js/text.ts'
-import { versionLine } from '../js/version-line.ts'
 import { buttonStyles, panelStyles, settingStyles, statusStyles } from './shared-styles.ts'
 import { renderStatus, renderStatusRow, type StatusShown } from './status-view.ts'
 import './why-install.ts'
@@ -409,7 +409,7 @@ export class DeviceStatus extends LitElement {
     }
   }
 
-  /** Whether what the last launch left on this device was still there (src/js/storage-survival.ts) */
+  /** Whether what the last launch left on this device was still there (src/js/app/storage-survival.ts) */
   _launchStatus(): RowStatus {
     const launch = this._launch
     const kept = launch ? [launch.localStorage, launch.indexedDb].filter(s => s === 'kept') : []

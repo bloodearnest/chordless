@@ -12,7 +12,12 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import fc from 'fast-check'
-import { compareCharts, keyOf, lettersOf, type SectionComparison } from '../src/js/chart-diff.ts'
+import {
+  compareCharts,
+  keyOf,
+  lettersOf,
+  type SectionComparison,
+} from '../src/js/chart/chart-diff.ts'
 
 const verse = (lines: string[], label = 'Verse 1') => `{comment: ${label}}\n${lines.join('\n')}\n`
 const HOLY = [

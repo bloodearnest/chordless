@@ -1,5 +1,9 @@
 import { expect } from '@open-wc/testing'
-import { loadMediaSettings, saveMediaSettings, wantsDoubleClick } from '../src/js/media-settings.ts'
+import {
+  loadMediaSettings,
+  saveMediaSettings,
+  wantsDoubleClick,
+} from '../src/js/media/media-settings.ts'
 
 const { describe, it } = window
 

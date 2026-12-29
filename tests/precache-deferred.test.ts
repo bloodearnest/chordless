@@ -3,7 +3,7 @@ import {
   askForDeferredFiles,
   startDeferredPrecache,
   type WorkerContainer,
-} from '../src/js/precache-deferred.ts'
+} from '../src/js/app/precache-deferred.ts'
 
 const { describe, it } = window
 

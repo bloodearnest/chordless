@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { songSelectLink } from '../src/js/songselect-link.ts'
+import { songSelectLink } from '../src/js/library/songselect-link.ts'
 
 test('a song with a CCLI number links to its SongSelect page, which the bookmarklet reads', () => {
   const link = songSelectLink({ ccli: '7106807', title: 'Living Hope' })

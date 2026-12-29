@@ -1,18 +1,22 @@
 import { expect } from '@open-wc/testing'
 import fc from 'fast-check'
-import { refreshUpcoming } from '../src/js/background-refresh.ts'
+import type { Space } from '../src/js/data-types.ts'
+import { ChordlessDB } from '../src/js/db.ts'
+import { refreshUpcoming } from '../src/js/sync/background-refresh.ts'
 import {
   deliveryFor,
   libraryName,
   readDelivery,
   requestDelivery,
   requestRefresh,
-} from '../src/js/background-setlists.ts'
-import { deliverSetlists, sendBackgroundBatch } from '../src/js/background-upload.ts'
-import type { Space } from '../src/js/data-types.ts'
-import { ChordlessDB } from '../src/js/db.ts'
-import { personalDataTransport, SpaceDataSync, spaceDataTransport } from '../src/js/space-data.ts'
-import { SpaceDataStore } from '../src/js/space-data-store.ts'
+} from '../src/js/sync/background-setlists.ts'
+import { deliverSetlists, sendBackgroundBatch } from '../src/js/sync/background-upload.ts'
+import {
+  personalDataTransport,
+  SpaceDataSync,
+  spaceDataTransport,
+} from '../src/js/sync/space-data.ts'
+import { SpaceDataStore } from '../src/js/sync/space-data-store.ts'
 import { requestResult, transactionDone } from '../src/js/utils/idb.ts'
 import { makeEntry, makeSetlist, makeSong } from './builders.ts'
 import { modelParams } from './model-params.ts'

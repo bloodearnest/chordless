@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import type { Step } from '../src/js/pitch.ts'
-import type { Score, ScoreEvent, ScoreMeasure, ScoreNote } from '../src/js/score.ts'
-import { writeMusicXml } from '../src/js/score-musicxml.ts'
-import { readMusicXml } from '../src/js/score-musicxml-read.ts'
-import { parseXml } from '../src/js/xml.ts'
+import type { Step } from '../src/js/chart/pitch.ts'
+import type { Score, ScoreEvent, ScoreMeasure, ScoreNote } from '../src/js/score/score.ts'
+import { writeMusicXml } from '../src/js/score/score-musicxml.ts'
+import { readMusicXml } from '../src/js/score/score-musicxml-read.ts'
+import { parseXml } from '../src/js/score/xml.ts'
 import { bar, note } from './score-build.ts'
 
 describe('the XML reader', () => {

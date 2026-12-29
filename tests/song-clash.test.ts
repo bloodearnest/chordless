@@ -1,9 +1,9 @@
 import { expect, fixture, html } from '@open-wc/testing'
 import '../src/components/song-clash.ts'
 import type { SongClash } from '../src/components/song-clash.ts'
-import { LibraryClashChanged } from '../src/js/library-song-sync.ts'
-import { setRouter } from '../src/js/navigation.ts'
-import type { ClashListItem, ClashPageData } from '../src/js/song-clash-page.ts'
+import { setRouter } from '../src/js/app/navigation.ts'
+import { LibraryClashChanged } from '../src/js/sync/library-song-sync.ts'
+import type { ClashListItem, ClashPageData } from '../src/js/sync/song-clash-page.ts'
 import { waitUntil } from './test-helpers.ts'
 
 const { describe, it, afterEach } = window

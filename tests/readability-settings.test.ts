@@ -1,9 +1,9 @@
 import { expect, fixture, html } from '@open-wc/testing'
 import type { AppModal } from '../src/components/app-modal.ts'
 import type { ReadabilitySettings } from '../src/components/readability-settings.ts'
-import { applyAppearance } from '../src/js/appearance.ts'
-import { getChartColours, getFontChoice, setChartColours } from '../src/js/preferences.ts'
-import { ThemeManager, themeManager } from '../src/js/theme-manager.ts'
+import { applyAppearance } from '../src/js/settings/appearance.ts'
+import { getChartColours, getFontChoice, setChartColours } from '../src/js/settings/preferences.ts'
+import { ThemeManager, themeManager } from '../src/js/settings/theme-manager.ts'
 import { A11Y, suppressConsoleLogs } from './test-helpers.ts'
 import '../src/components/readability-settings.ts'
 
