@@ -15,6 +15,12 @@ import type { Identity } from './identity.ts'
 import { sendInviteEmail } from './invite-email.ts'
 import { peopleEntry } from './library-activity.ts'
 
+/**
+ * Whether a person is an admin of a church that has not ended: binds the church, and then the account. It goes in the statement that makes
+ * the change, so that one who stops being an admin meanwhile cannot make it
+ */
+const IS_ADMIN = `EXISTS (SELECT 1 FROM church_members m JOIN churches c ON c.church_id = m.church_id WHERE m.church_id = ? AND m.account_id = ? AND m.role = 'admin' AND c.ended_at IS NULL)`
+
 function field(value: unknown, name: string, optional = false): string | null {
   if (optional && (value === null || value === undefined || value === '')) return null
   if (
@@ -175,8 +181,7 @@ export async function manageMembers(
   const role = request.method === 'PUT' ? (await readJson(request)).role : null
   if (request.method === 'PUT' && !['admin', 'writer', 'reader'].includes(String(role)))
     throw new Refusal(400, 'Invalid role')
-  const safeguard =
-    " AND EXISTS (SELECT 1 FROM church_members a JOIN churches c ON c.church_id = a.church_id WHERE a.church_id = ? AND a.account_id = ? AND a.role = 'admin' AND c.ended_at IS NULL) AND (role <> 'admin' OR ? = 'admin' OR EXISTS (SELECT 1 FROM church_members other WHERE other.church_id = ? AND other.role = 'admin' AND other.account_id <> ?))"
+  const safeguard = ` AND ${IS_ADMIN} AND (role <> 'admin' OR ? = 'admin' OR EXISTS (SELECT 1 FROM church_members other WHERE other.church_id = ? AND other.role = 'admin' AND other.account_id <> ?))`
   const mutation =
     request.method === 'DELETE'
       ? actor.role === 'admin'
@@ -262,7 +267,7 @@ export async function manageTeams(
     const colour = nextTeamColour(others.map(other => other.colour))
     const result = await db
       .prepare(
-        "INSERT INTO teams (space_id, name, owner_account_id, owner_email, created_at, updated_at, church_id, colour) SELECT ?, ?, ?, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM church_members m JOIN churches c ON c.church_id = m.church_id WHERE m.church_id = ? AND m.account_id = ? AND m.role = 'admin' AND c.ended_at IS NULL)"
+        `INSERT INTO teams (space_id, name, owner_account_id, owner_email, created_at, updated_at, church_id, colour) SELECT ?, ?, ?, ?, ?, ?, ?, ? WHERE ${IS_ADMIN}`
       )
       .bind(
         id,
@@ -286,7 +291,7 @@ export async function manageTeams(
     // (what it holds goes with it: setlists, people and follows are deleted with the team, the church's songs stay)
     const result = await db
       .prepare(
-        "DELETE FROM teams WHERE space_id = ? AND church_id = ? AND ended_at IS NOT NULL AND EXISTS (SELECT 1 FROM church_members m JOIN churches c ON c.church_id = m.church_id WHERE m.church_id = ? AND m.account_id = ? AND m.role = 'admin' AND c.ended_at IS NULL)"
+        `DELETE FROM teams WHERE space_id = ? AND church_id = ? AND ended_at IS NOT NULL AND ${IS_ADMIN}`
       )
       .bind(target, church, church, identity.sub)
       .run()
@@ -297,7 +302,7 @@ export async function manageTeams(
     const archived = request.method === 'DELETE' ? now : null
     const result = await db
       .prepare(
-        "UPDATE teams SET ended_at = ?, updated_at = ? WHERE space_id = ? AND church_id = ? AND EXISTS (SELECT 1 FROM church_members m JOIN churches c ON c.church_id = m.church_id WHERE m.church_id = ? AND m.account_id = ? AND m.role = 'admin' AND c.ended_at IS NULL)"
+        `UPDATE teams SET ended_at = ?, updated_at = ? WHERE space_id = ? AND church_id = ? AND ${IS_ADMIN}`
       )
       .bind(archived, now, target, church, church, identity.sub)
       .run()
@@ -430,9 +435,7 @@ export async function createInvite(
 export async function listInvites(db: D1Db, church: string, account: string): Promise<Response> {
   const now = new Date().toISOString()
   const admin = await db
-    .prepare(
-      "SELECT 1 AS found FROM church_members m JOIN churches c ON c.church_id = m.church_id WHERE m.church_id = ? AND m.account_id = ? AND m.role = 'admin' AND c.ended_at IS NULL"
-    )
+    .prepare(`SELECT 1 AS found WHERE ${IS_ADMIN}`)
     .bind(church, account)
     .first()
   if (!admin) throw new Refusal(404, 'No such church')
@@ -477,9 +480,7 @@ export async function cancelInvite(
   account: string
 ): Promise<Response> {
   const result = await db
-    .prepare(
-      "DELETE FROM church_invites WHERE id = ? AND church_id = ? AND EXISTS (SELECT 1 FROM church_members m JOIN churches c ON c.church_id = m.church_id WHERE m.church_id = ? AND m.account_id = ? AND m.role = 'admin' AND c.ended_at IS NULL)"
-    )
+    .prepare(`DELETE FROM church_invites WHERE id = ? AND church_id = ? AND ${IS_ADMIN}`)
     .bind(invite, church, church, account)
     .run()
   if (!result.meta.changes) throw new Refusal(404, 'No such invitation')
@@ -631,7 +632,7 @@ export async function setTeamColour(
     throw new Refusal(400, 'Invalid colour')
   const result = await db
     .prepare(
-      "UPDATE teams SET colour = ?, updated_at = ? WHERE space_id = ? AND church_id = ? AND ended_at IS NULL AND EXISTS (SELECT 1 FROM church_members m JOIN churches c ON c.church_id = m.church_id WHERE m.church_id = ? AND m.account_id = ? AND m.role = 'admin' AND c.ended_at IS NULL)"
+      `UPDATE teams SET colour = ?, updated_at = ? WHERE space_id = ? AND church_id = ? AND ended_at IS NULL AND ${IS_ADMIN}`
     )
     .bind(
       colour === null ? null : (colour as string).toLowerCase(),
@@ -661,7 +662,7 @@ export async function renameTeam(
   const name = field((await readJson(request)).name, 'name')
   const result = await db
     .prepare(
-      "UPDATE teams SET name = ?, updated_at = ? WHERE space_id = ? AND church_id = ? AND ended_at IS NULL AND EXISTS (SELECT 1 FROM church_members m JOIN churches c ON c.church_id = m.church_id WHERE m.church_id = ? AND m.account_id = ? AND m.role = 'admin' AND c.ended_at IS NULL)"
+      `UPDATE teams SET name = ?, updated_at = ? WHERE space_id = ? AND church_id = ? AND ended_at IS NULL AND ${IS_ADMIN}`
     )
     .bind(name, new Date().toISOString(), team, church, church, account)
     .run()
