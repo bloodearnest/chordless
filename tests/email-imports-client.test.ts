@@ -77,7 +77,7 @@ it('asks which worship leader leads one, for a team, and takes only an id', asyn
     expect(await emailImports.leader('01ONE', 'team one')).to.equal('acct-pat')
     expect(await emailImports.leader('01ONE', 'team-one')).to.equal(null)
     expect(await emailImports.leader('01ONE', 'team-one')).to.equal(null)
-    expect(asked[0]).to.equal('/api/email-imports/01ONE/leader?team=team%20one')
+    expect(asked[0]).to.equal('/api/email-imports/01ONE/leader?team=team+one')
   } finally {
     window.fetch = original
     uninstall()

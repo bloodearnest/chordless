@@ -1,0 +1,8 @@
+language js
+
+// What the Worker answers is read with answerOf (src/js/account/api-answer.ts), which gives it the type of the route's own contract:
+// `(await response.json()) as Something` is what somebody thought it was, and nothing says when that is no longer so (docs/API.md, "From the
+// page"). The files that read other answers than the Worker's API are left out in biome.json.
+`$response.json()` where {
+  register_diagnostic(span=$response, message="An answer with no type of its own: use callApi (account/call-api.ts), or answerOf and refusalOf (account/api-answer.ts)", severity="error")
+}

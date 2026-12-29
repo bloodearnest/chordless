@@ -2,7 +2,8 @@
  * A church's activity feed, asked of the Worker (docs/LIBRARY_HISTORY.md, slice 3; worker/src/church-activity.ts), and how far the person has
  * read it, which the Worker keeps with their membership so that every device of theirs agrees. It is server-first: it needs a connection.
  */
-import { callWorker } from '../account/worker-call.ts'
+import type { Route } from '../account/api-answer.ts'
+import { callApi } from '../account/call-api.ts'
 import { workerConnection } from '../account/worker-connection.ts'
 
 export interface ActivityItem {
@@ -46,47 +47,42 @@ export interface ActivityQuery {
   before?: string
 }
 
-async function call<T>(
-  path: string,
-  query: Record<string, string> = {},
-  body?: unknown,
-  method: 'GET' | 'POST' | 'PUT' = body === undefined ? 'GET' : 'POST'
-): Promise<T> {
-  const response = await callWorker({ path, method, query, body }, workerConnection())
-  return response.json() as Promise<T>
-}
-
-const church = (id: string) => `/api/churches/${encodeURIComponent(id)}/activity`
+const call = <R extends Route>(route: R, given: Parameters<typeof callApi<R>>[1]) =>
+  callApi(route, given, workerConnection())
 
 export const churchActivity = {
-  list: (churchId: string, { group = 'all', person, song, before }: ActivityQuery = {}) =>
-    call<{ items: ActivityItem[]; more: boolean; seen: string | null }>(church(churchId), {
-      ...(group === 'all' ? {} : { kinds: KIND_GROUPS[group].join(',') }),
-      ...(person ? { person } : {}),
-      ...(song ? { song } : {}),
-      ...(before ? { before } : {}),
+  list: (
+    churchId: string,
+    { group = 'all', person, song, before }: ActivityQuery = {}
+  ): Promise<{ items: ActivityItem[]; more: boolean; seen: string | null }> =>
+    call('GET /api/churches/{churchId}/activity', {
+      params: { churchId },
+      query: {
+        ...(group === 'all' ? {} : { kinds: KIND_GROUPS[group].join(',') }),
+        ...(person ? { person } : {}),
+        ...(song ? { song } : {}),
+        ...(before ? { before } : {}),
+      },
     }),
   /** How many items are new to this person: newer than what they have read, and not their own */
   newCount: async (churchId: string) =>
-    (await call<{ count: number }>(`${church(churchId)}/new`)).count,
+    (await call('GET /api/churches/{churchId}/activity/new', { params: { churchId } })).count,
   /** The person has been shown the feed as far as this entry: on every device of theirs, and never moving back */
   markSeen: (churchId: string, entry: string) =>
-    call<{ seen: string }>(`${church(churchId)}/seen`, {}, { entry }),
+    call('POST /api/churches/{churchId}/activity/seen', { params: { churchId }, body: { entry } }),
   /** Whether this person gets the daily email of what changed (an admin's to turn on), and whether they may */
   digest: (churchId: string) =>
-    call<{ enabled: boolean; mayEnable: boolean }>(`${church(churchId)}/digest`),
+    call('GET /api/churches/{churchId}/activity/digest', { params: { churchId } }),
   setDigest: (churchId: string, enabled: boolean) =>
-    call<{ enabled: boolean; mayEnable: boolean }>(
-      `${church(churchId)}/digest`,
-      {},
-      { enabled },
-      'PUT'
-    ),
+    call('PUT /api/churches/{churchId}/activity/digest', {
+      params: { churchId },
+      body: { enabled },
+    }),
   /** The songs one import added */
-  batch: async (churchId: string, batch: string) =>
+  batch: async (churchId: string, batchId: string) =>
     (
-      await call<{ songs: { uuid: string; songId: string | null; title: string | null }[] }>(
-        `${church(churchId)}/batch/${encodeURIComponent(batch)}`
-      )
+      await call('GET /api/churches/{churchId}/activity/batch/{batchId}', {
+        params: { churchId, batchId },
+      })
     ).songs,
 }

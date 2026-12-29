@@ -16,7 +16,7 @@ import {
 import { pathRoutes } from './api-paths.ts'
 import { privateResponse, Refusal, refusing } from './http.ts'
 import { requireSession } from './identity.ts'
-import { SETLIST_ID } from './personal-contract.ts'
+import { SETLIST_ID, setlistSong } from './personal-contract.ts'
 import { setlistAccess } from './setlist-access.ts'
 import { createShare, findShare, readShare, stopShare } from './shares.ts'
 import { bundle } from './song-contract.ts'
@@ -60,7 +60,7 @@ const shared = details
       name: text,
       leader: nullable,
       note: text.optional(),
-      songs: z.array(z.looseObject({ songUuid: text, songId: text, title: text })),
+      songs: z.array(setlistSong),
     }),
     songs: z.array(sharedSong),
   })

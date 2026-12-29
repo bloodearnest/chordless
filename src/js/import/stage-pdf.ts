@@ -4,8 +4,10 @@
  * staged PDF is moved to it (`adoptStagedPdf`), with nothing sent again.
  */
 
-import { callWorker, type WorkerConnection } from '../account/worker-call.ts'
+import { callApi } from '../account/call-api.ts'
+import type { WorkerConnection } from '../account/worker-call.ts'
 import type { Space } from '../data-types.ts'
+import { type LibraryRoot, libraryRootOf } from '../library/library-root.ts'
 import type { Score } from '../score/score.ts'
 import { readMusicXml } from '../score/score-musicxml-read.ts'
 import type { ChartInfo } from './email-setlist.ts'
@@ -27,19 +29,9 @@ export interface StagedPdf {
   chart: ChartInfo
 }
 
-interface StageAnswer {
-  stageId: string
-  musicxml: string | null
-  text: { title: string; textTitle: string | null; key: string | null; ccli: string | null }
-}
-
-/** The library's route on the Worker for a space: a Personal space on the server, or a church's; null where the space is not on the server */
-export function importRoot(space: Space | undefined): string | null {
-  if (!space || space.readOnly) return null
-  if (space.server) return `/api/libraries/${encodeURIComponent(space.server.libraryId)}`
-  if (space.team?.churchId) return `/api/teams/${encodeURIComponent(space.team.id)}/library`
-  return null
-}
+/** Where the library that a space's imports go in is: null where the space is not on the server, or is read only */
+export const importRoot = (space: Space | undefined): LibraryRoot | null =>
+  space?.readOnly ? null : libraryRootOf(space)
 
 /** Stage a PDF; it throws a `TeamError` with the Worker's reason if it is refused, and an error where the space has nowhere to stage it */
 export async function stagePdf(
@@ -50,16 +42,15 @@ export async function stagePdf(
 ): Promise<StagedPdf> {
   const root = importRoot(space)
   if (!root) throw new NoStagingError()
-  const response = await callWorker(
+  const answer = await callApi(
+    `POST ${root.at}/import/pdfs`,
     {
-      method: 'POST',
-      path: `${root}/import/pdfs`,
+      params: { scopeId: root.scopeId },
       query: name ? { name: name.slice(0, 200) } : undefined,
       body: new Blob([pdf], { type: 'application/pdf' }),
     },
     connection
   )
-  const answer = (await response.json()) as StageAnswer
   return {
     stageId: answer.stageId,
     score: answer.musicxml ? readMusicXml(answer.musicxml) : null,
@@ -94,10 +85,10 @@ export async function keepOnServer(
   if (!space || !root) return
   await sync(space.id)
   for (const [uuid, stageId] of [...waiting]) {
-    await callWorker(
+    await callApi(
+      `PUT ${root.at}/songs/{songId}/pdf`,
       {
-        method: 'PUT',
-        path: `${root}/songs/${encodeURIComponent(uuid)}/pdf`,
+        params: { scopeId: root.scopeId, songId: uuid },
         query: {
           ...(typeof stageId === 'string' ? { stage: stageId } : stageId),
           origin: 'import',

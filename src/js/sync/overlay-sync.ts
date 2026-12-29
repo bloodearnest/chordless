@@ -24,7 +24,8 @@
  * A page that is open is told when a setlist's state is taken (`SetlistStateTakenEvent`), to show it.
  */
 
-import { callWorker, TeamError, type WorkerConnection } from '../account/worker-call.ts'
+import { callApi } from '../account/call-api.ts'
+import { TeamError, type WorkerConnection } from '../account/worker-call.ts'
 import type { SetlistEntry } from '../data-types.ts'
 import type { ChordlessDB } from '../db.ts'
 import { withoutRetired } from '../library/song-user-prefs.ts'
@@ -335,9 +336,7 @@ export async function syncOverlays(input: OverlayInput): Promise<OverlaySyncRepo
   await takeWhatIsKnownNow(input)
 
   for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
-    const remote = (await (
-      await callWorker({ path: '/api/account/overlays' }, connection)
-    ).json()) as Remote
+    const remote: Remote = await callApi('GET /api/account/overlays', {}, connection)
     const document = withoutRetiredPrefs(structuredClone(remote.body))
     // (a document with a song's capo in it is written again without)
     const cleaned = JSON.stringify(document) !== JSON.stringify(remote.body)
@@ -422,12 +421,9 @@ export async function syncOverlays(input: OverlayInput): Promise<OverlaySyncRepo
         attempts[key] = [hash, ...(attempts[key] ?? [])].slice(0, MAX_ATTEMPTS)
     storage.setItem(attemptsKey(db.spaceId), JSON.stringify(attempts))
     try {
-      await callWorker(
-        {
-          method: 'PUT',
-          path: '/api/account/overlays',
-          body: { baseVersion: remote.version, body: document },
-        },
+      await callApi(
+        'PUT /api/account/overlays',
+        { body: { baseVersion: remote.version, body: document } },
         connection
       )
     } catch (error) {

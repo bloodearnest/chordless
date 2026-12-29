@@ -1,7 +1,8 @@
 import { expect } from '@open-wc/testing'
 import type { SongRecord, Space } from '../src/js/data-types.ts'
-import { libraryRoot, type SongClashView } from '../src/js/sync/library-song-sync.ts'
-import { clashPageData, libraryNameOf, libraryRootOf } from '../src/js/sync/song-clash-page.ts'
+import { libraryRoot, libraryRootOf } from '../src/js/library/library-root.ts'
+import type { SongClashView } from '../src/js/sync/library-song-sync.ts'
+import { clashPageData, libraryNameOf } from '../src/js/sync/song-clash-page.ts'
 import type { SpaceSong } from '../src/js/sync/space-data-types.ts'
 import { makeSong } from './builders.ts'
 
@@ -22,10 +23,10 @@ const personal = space({ server: { libraryId: 'lib 1', movedAt: '2026-01-01T00:0
 
 describe('where the songs of a space are, for the page that chooses between versions', () => {
   it('is a Personal space’s own library, or a church team’s, and nothing for a space not on the server', () => {
-    expect(libraryRootOf(personal)).to.equal('/api/libraries/lib%201/songs')
-    expect(libraryRootOf(church('writer'))).to.equal('/api/teams/team-1/library/songs')
+    expect(libraryRootOf(personal)?.name).to.equal('/api/libraries/lib%201/songs')
+    expect(libraryRootOf(church('writer'))?.name).to.equal('/api/teams/team-1/library/songs')
     expect(libraryRootOf(space())).to.equal(null)
-    expect(libraryRoot.team('a b')).to.equal('/api/teams/a%20b/library/songs')
+    expect(libraryRoot.team('a b').name).to.equal('/api/teams/a%20b/library/songs')
   })
 
   it('names the other version by where it is: your library, or the church’s, by its name when it is known', () => {

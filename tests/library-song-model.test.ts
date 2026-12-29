@@ -19,6 +19,7 @@ import fc from 'fast-check'
 import type { WorkerConnection } from '../src/js/account/worker-call.ts'
 import type { SongRecord } from '../src/js/data-types.ts'
 import { ChordlessDB, NO_CHANGE } from '../src/js/db.ts'
+import { libraryRoot } from '../src/js/library/library-root.ts'
 import { overwriteSong } from '../src/js/library/song-change.ts'
 import {
   LibraryClashChanged,
@@ -846,14 +847,19 @@ describe('a song changed in two places', () => {
   it("is shown as this device's version and the library's as it is now, and not at all when there is no clash", async () => {
     const { server, here, there } = await clashOfCharts()
     try {
-      const shown = await viewSongClash('/api/libraries/lib1/songs', here.db, here.connection, 's1')
+      const shown = await viewSongClash(
+        libraryRoot.personal('lib1'),
+        here.db,
+        here.connection,
+        's1'
+      )
       expect(shown?.deviceChart, "this device's chart").to.contain('y')
       expect(shown?.library.chart, "the library's chart").to.contain('z')
       expect(shown?.library.song.version, "the library's version").to.equal(server.songs.get('s1')?.version) // biome-ignore format: one line
       expect(shown?.song.libraryClash?.kind).to.equal('chart')
       // (a song that does not clash has nothing to choose)
-      expect(await viewSongClash('/api/libraries/lib1/songs', there.db, there.connection, 's1')).to.equal(undefined) // biome-ignore format: one line
-      expect(await viewSongClash('/api/libraries/lib1/songs', here.db, here.connection, 'nope')).to.equal(undefined) // biome-ignore format: one line
+      expect(await viewSongClash(libraryRoot.personal('lib1'), there.db, there.connection, 's1')).to.equal(undefined) // biome-ignore format: one line
+      expect(await viewSongClash(libraryRoot.personal('lib1'), here.db, here.connection, 'nope')).to.equal(undefined) // biome-ignore format: one line
     } finally {
       await close(here, there)
     }

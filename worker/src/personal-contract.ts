@@ -14,7 +14,7 @@ export const setlistBatch = batchOf(z.unknown())
 const object = z.record(z.string(), z.unknown())
 const nullableText = z.string().nullable()
 // (loose, as a newer app's fields are kept as they came: docs/FORWARD_COMPATIBILITY.md)
-const song = z.looseObject({
+export const setlistSong = z.looseObject({
   songUuid: z.string(),
   songId: z.string(),
   title: z.string(),
@@ -37,7 +37,7 @@ const setlist = z
     createdBy: nullableText,
     createdAt: z.string(),
     body: object,
-    songs: z.array(song),
+    songs: z.array(setlistSong),
     version: z.int().positive(),
     modifiedAt: z.string(),
   })

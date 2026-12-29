@@ -1,6 +1,8 @@
 /** Church library charts sync as one versioned ChordPro/MusicXML bundle. PDFs stay out of this path. */
 
-import { callWorker, TeamError, type WorkerConnection } from '../account/worker-call.ts'
+import { answerOf } from '../account/api-answer.ts'
+import { callApi, requestApi } from '../account/call-api.ts'
+import { TeamError, type WorkerConnection } from '../account/worker-call.ts'
 import { ChordProParser } from '../chart/parser.ts'
 import { tempoBpm } from '../chart/tempo.ts'
 import type { DataChange } from '../data-changes.ts'
@@ -14,6 +16,7 @@ import type {
 import type { ChordlessDB } from '../db.ts'
 import { NO_CHANGE } from '../db.ts'
 import { copyAsVariant } from '../library/chart-edit.ts'
+import { type LibraryRoot, libraryRoot } from '../library/library-root.ts'
 import { chartFields } from '../library/song-add.ts'
 import {
   detailsHere,
@@ -71,9 +74,6 @@ interface SongCreator {
   songUuid: string
   at: string | null
   by: string | null
-}
-interface SongIndex {
-  songs: SpaceSong[]
 }
 interface BundleResponse {
   song: SpaceSong
@@ -342,12 +342,7 @@ export async function syncLibrarySongs(
   connection: WorkerConnection,
   options: SongSyncOptions = {}
 ): Promise<void> {
-  await syncLibrarySongsAt(
-    `/api/teams/${encodeURIComponent(teamId)}/library/songs`,
-    db,
-    connection,
-    options
-  )
+  await syncLibrarySongsAt(libraryRoot.team(teamId), db, connection, options)
 }
 
 /** The songs of the person's own library (a Personal space that has moved to the server) */
@@ -357,12 +352,7 @@ export async function syncPersonalLibrarySongs(
   connection: WorkerConnection,
   options: SongSyncOptions = {}
 ): Promise<void> {
-  await syncLibrarySongsAt(
-    `/api/libraries/${encodeURIComponent(libraryId)}/songs`,
-    db,
-    connection,
-    options
-  )
+  await syncLibrarySongsAt(libraryRoot.personal(libraryId), db, connection, options)
 }
 
 export interface SongSyncOptions {
@@ -468,16 +458,16 @@ const running = new Map<string, { turn: Promise<void>; root: string; changes: nu
  * where the browser has Web Locks.
  */
 async function syncLibrarySongsAt(
-  root: string,
+  root: LibraryRoot,
   db: ChordlessDB,
   connection: WorkerConnection,
   options: SongSyncOptions = {}
 ): Promise<void> {
-  const key = db.teamId ? db.dbName : `${root}:${db.dbName ?? ''}`
+  const key = db.teamId ? db.dbName : `${root.name}:${db.dbName ?? ''}`
   const active = running.get(key)
   // Two team routes can reach the same church library on this device. Its setlists still
   // sync independently. An edit during the pass always gets another comparison.
-  if (active && active.root !== root && active.changes === changes && !options.progress)
+  if (active && active.root !== root.name && active.changes === changes && !options.progress)
     return active.turn
   const previous = active?.turn ?? Promise.resolve()
   const asked = performance.now()
@@ -493,7 +483,7 @@ async function syncLibrarySongsAt(
           })
         : syncLibrarySongsNow(root, key, db, connection, options)
     )
-  running.set(key, { turn, root, changes })
+  running.set(key, { turn, root: root.name, changes })
   try {
     await turn
   } finally {
@@ -503,7 +493,7 @@ async function syncLibrarySongsAt(
 
 /** One pass over a library's songs: what it is of, and what it has found so far */
 interface SongPass {
-  readonly root: string
+  readonly root: LibraryRoot
   readonly db: ChordlessDB
   readonly connection: WorkerConnection
   /** The songs when it began, here (those deleted too) and in the library's index */
@@ -528,7 +518,7 @@ interface SongPass {
 }
 
 async function syncLibrarySongsNow(
-  root: string,
+  root: LibraryRoot,
   key: string,
   db: ChordlessDB,
   connection: WorkerConnection,
@@ -539,9 +529,10 @@ async function syncLibrarySongsNow(
   const previous = compared.get(key)
   const known = previous?.etag
   const indexStarted = performance.now()
-  const response = await callWorker(
+  const response = await requestApi(
+    `GET ${root.at}/songs`,
     {
-      path: root,
+      params: { scopeId: root.scopeId },
       headers: known ? { 'If-None-Match': known } : undefined,
       allowNotModified: true,
     },
@@ -554,7 +545,7 @@ async function syncLibrarySongsNow(
     return
   }
   compared.delete(key)
-  const index = (await response.json()) as SongIndex
+  const index = await answerOf(`GET ${root.at}/songs`, response)
   if (!Array.isArray(index.songs)) throw new Error('The library returned an invalid song index')
   const pass: SongPass = {
     root,
@@ -612,7 +603,7 @@ async function syncLibrarySongsNow(
   if (pass.notSynced.size) {
     for (const [id, reason] of pass.notSynced)
       recordSpan('chordless.sync.song_not_synced', {
-        'chordless.sync.library_root': root,
+        'chordless.sync.library_root': root.name,
         'chordless.sync.song.id': id,
         'chordless.sync.reason': reason,
         'chordless.sync.songs_local': local.size,
@@ -647,10 +638,15 @@ async function aloneIfItFails(pass: SongPass, id: string, work: () => Promise<vo
 }
 
 /** The library's chart and lead sheet of a song */
-async function bundleThere({ root, connection }: SongPass, id: string): Promise<BundleResponse> {
-  const result = await callWorker({ path: `${root}/${encodeURIComponent(id)}/bundle` }, connection)
-  return (await result.json()) as BundleResponse
-}
+const bundleThere = (
+  { root, connection }: Pick<SongPass, 'root' | 'connection'>,
+  songId: string
+): Promise<BundleResponse> =>
+  callApi(
+    `GET ${root.at}/songs/{songId}/bundle`,
+    { params: { scopeId: root.scopeId, songId } },
+    connection
+  )
 
 /** Bring a song that the library has, and this device may have, to be the same in both, or find that it clashes */
 async function reconcileSong(pass: SongPass, [id, indexed]: [string, SpaceSong]): Promise<void> {
@@ -712,15 +708,15 @@ async function settleDeletion(
   let refused: TeamError | undefined
   if (decision === 'send') {
     try {
-      const result = await callWorker(
+      const answer = await callApi(
+        `PATCH ${root.at}/songs/{songId}`,
         {
-          path: `${root}/${encodeURIComponent(song.uuid)}`,
-          method: 'PATCH',
+          params: { scopeId: root.scopeId, songId: song.uuid },
           body: { deleted: Boolean(song.deletedAt), baseVersion: server.version },
         },
         connection
       )
-      server = ((await result.json()) as { song: SpaceSong }).song
+      server = answer.song
     } catch (error) {
       if (!(error instanceof TeamError) || error.status !== 403) throw error
       refused = error
@@ -927,7 +923,7 @@ function tellOfClashes(
   second: boolean
 ): void {
   const where = {
-    'chordless.sync.library_root': root,
+    'chordless.sync.library_root': root.name,
     'chordless.sync.conflict_count': conflicts.length,
     'chordless.sync.songs_compared': songsCompared,
     'chordless.sync.songs_local': local.size,
@@ -979,12 +975,6 @@ export interface ClashResolution {
   shownVersion?: number
 }
 
-/** Where a library's songs are asked for: a Personal space's own, and a church team's */
-export const libraryRoot = {
-  personal: (libraryId: string) => `/api/libraries/${encodeURIComponent(libraryId)}/songs`,
-  team: (teamId: string) => `/api/teams/${encodeURIComponent(teamId)}/library/songs`,
-}
-
 /** What the page that asks the person to choose shows of a song that clashes: this device's, and the library's as it is now */
 export interface SongClashView {
   song: SongRecord
@@ -995,16 +985,14 @@ export interface SongClashView {
 
 /** The song as this device has it and as the library has it now, or nothing if it does not clash (any longer) */
 export async function viewSongClash(
-  root: string,
+  root: LibraryRoot,
   db: ChordlessDB,
   connection: WorkerConnection,
   uuid: string
 ): Promise<SongClashView | undefined> {
   const song = await db.getSong(uuid)
   if (!song?.libraryClash) return undefined
-  const library = (await (
-    await callWorker({ path: `${root}/${encodeURIComponent(uuid)}/bundle` }, connection)
-  ).json()) as BundleResponse
+  const library = await bundleThere({ root, connection }, uuid)
   return {
     song,
     deviceChart: (await db.getChordPro(song.chordproFileId))?.content ?? '',
@@ -1023,7 +1011,7 @@ export function resolvePersonalSongClash(
 }
 
 export async function resolveSongClash(
-  root: string,
+  root: LibraryRoot,
   db: ChordlessDB,
   connection: WorkerConnection,
   uuid: string,
@@ -1033,9 +1021,7 @@ export async function resolveSongClash(
   const clash = song?.libraryClash
   // (nothing to put right: another sync found that it no longer clashes, or it was chosen already)
   if (!song || !clash) return
-  const library = (await (
-    await callWorker({ path: `${root}/${encodeURIComponent(uuid)}/bundle` }, connection)
-  ).json()) as BundleResponse
+  const library = await bundleThere({ root, connection }, uuid)
   if (shownVersion !== undefined && library.song.version !== shownVersion)
     throw new LibraryClashChanged()
   const mine = (await db.getChordPro(song.chordproFileId))?.content
@@ -1064,7 +1050,7 @@ export async function resolveSongClash(
   }
   songsChangedHere()
   recordSpan('chordless.sync.song_clash_resolved', {
-    'chordless.sync.library_root': root,
+    'chordless.sync.library_root': root.name,
     'chordless.sync.song.id': uuid,
     'chordless.sync.clash.kind': clash.kind,
     'chordless.sync.clash.found': clash.found,
@@ -1106,7 +1092,6 @@ async function recordClashes(
 }
 
 /** Where who added each song is asked for: beside the songs, whose own answers do not say it */
-const creatorsPath = (root: string) => root.replace(/songs$/, 'song-creators')
 
 /**
  * Keep who added each song to the library, and when: written once a song, with no part in what is compared or sent. The songs do not
@@ -1114,15 +1099,15 @@ const creatorsPath = (root: string) => root.replace(/songs$/, 'song-creators')
  * nothing to say.
  */
 async function recordCreated(
-  root: string,
+  root: LibraryRoot,
   db: ChordlessDB,
   local: ReadonlyMap<string, SongRecord>,
   connection: WorkerConnection
 ): Promise<boolean> {
   let creators: SongCreator[]
   try {
-    const response = await callWorker({ path: creatorsPath(root) }, connection)
-    creators = ((await response.json()) as { creators: SongCreator[] }).creators
+    const given = { params: { scopeId: root.scopeId } }
+    creators = (await callApi(`GET ${root.at}/song-creators`, given, connection)).creators
     if (!Array.isArray(creators)) return false
   } catch (error) {
     return error instanceof TeamError && error.status === 404
@@ -1138,7 +1123,7 @@ async function recordCreated(
 }
 
 async function upload(
-  root: string,
+  root: LibraryRoot,
   db: ChordlessDB,
   snapshot: SongRecord,
   bundle: SongBundle,
@@ -1162,10 +1147,10 @@ async function upload(
         MAX_ATTEMPTS
       )
     })
-    const response = await callWorker(
+    const saved = await callApi(
+      `PUT ${root.at}/songs/{songId}`,
       {
-        method: 'PUT',
-        path: `${root}/${encodeURIComponent(id)}`,
+        params: { scopeId: root.scopeId, songId: id },
         body: {
           baseVersion,
           song: { ...metadata(snapshot), ...sentAsTheyAre(snapshot) },
@@ -1175,7 +1160,6 @@ async function upload(
       },
       connection
     )
-    const saved = (await response.json()) as { song: SpaceSong; mergedInto?: string }
     // The church's library has this chart already, under another id (two teams that kept the same songs): the song that is
     // there is the one, so this device's setlists name it, and its own copy goes (the next pass brings the one there)
     if (saved.mergedInto && saved.mergedInto !== id) {

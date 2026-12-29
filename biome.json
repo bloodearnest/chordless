@@ -240,6 +240,16 @@
       ]
     },
     {
+      "path": "lint/no-untyped-answer.grit",
+      "includes": [
+        "**/src/components/**",
+        "**/src/js/**",
+        "!**/src/js/account/api-answer.ts",
+        "!**/src/js/app/copy-editor.ts",
+        "!**/src/js/import/songselect-bookmarklet.ts"
+      ]
+    },
+    {
       "path": "lint/no-sql-by-position.grit",
       "includes": ["**/worker/src/**", "!**/worker/src/sql.ts", "!**/worker/src/storage-trace.ts"]
     }

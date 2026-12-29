@@ -304,8 +304,24 @@ serialized JSON. Share reads calculate the ETag from metadata first so a 304 can
 loading charts from R2. The contract tests check declared ETag and cache headers on both
 200 and 304 responses.
 
-Run `just openapi` and commit [the generated specification](openapi.json) with the route.
-`just check` rejects drift. The generator runs in Node and no endpoint serves the spec.
+Run `just openapi` and commit [the generated specification](openapi.json) and the page's types of it
+(`src/js/account/api-types.ts`, below) with the route. `just check` rejects drift. The generator runs in Node and no endpoint serves the spec.
+
+### From the page
+
+The page calls a route by its name, and has its types from the contract:
+
+```ts
+const { songs } = await callApi('GET /api/libraries/{scopeId}/songs', { params: { scopeId } }, connection)
+```
+
+- `src/js/account/api-types.ts` has what each route is given and answers. `just openapi` makes it from the specification (`scripts/api-types.ts`). It is
+  types alone, so nothing of it is in the app.
+- `callApi` (`call-api.ts`) fills in the address, each part made safe for a URL. `requestApi` gives the response back, for its headers or a body that is not JSON.
+- `answerOf` and `refusalOf` (`api-answer.ts`) read what is answered. `lint/no-untyped-answer.grit` refuses a plain `response.json()` in the page's code.
+- **An answer is not checked as it comes**: a newer Worker may say more than this version of the app knows, and that is kept (FORWARD_COMPATIBILITY.md).
+  What has to be well formed to be used is checked by who uses it (`checkImport`, `validRecord`).
+- A library has the same routes under `/api/libraries/{scopeId}` and `/api/teams/{scopeId}/library`: `LibraryRoot` (`library/library-root.ts`) is either.
 
 ### Checking changes against older clients
 

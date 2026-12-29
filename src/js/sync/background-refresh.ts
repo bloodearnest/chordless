@@ -1,3 +1,4 @@
+import { answerOf } from '../account/api-answer.ts'
 import { announceDataChange } from '../data-changes.ts'
 import type { Setlist, SongRecord } from '../data-types.ts'
 import { requestResult, transactionDone } from '../utils/idb.ts'
@@ -29,10 +30,12 @@ export async function refreshUpcoming(
     }
   )
   if (response.status !== 200 || response.headers.get('X-Chordless-Account') !== account) return
-  const { setlists, from } = (await response.json()) as {
-    setlists: SpaceSetlist[]
-    from?: string | null
-  }
+  const answer = await answerOf(
+    teamId ? 'GET /api/teams/{teamId}/data' : 'GET /api/account/setlists',
+    response
+  )
+  const { setlists } = answer
+  const from = 'from' in answer ? answer.from : undefined
   // Absence is evidence of deletion only for a complete, well-formed snapshot.
   if (
     (teamId ? from !== null : from != null) ||

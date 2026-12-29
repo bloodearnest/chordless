@@ -1,6 +1,8 @@
 /** Authenticated church administration and invitation calls. */
 
-import { callWorker, fetchBusinessApi, TeamError, type WorkerCall } from '../account/worker-call.ts'
+import { answerOf, type Route } from '../account/api-answer.ts'
+import { callApi } from '../account/call-api.ts'
+import { fetchBusinessApi, TeamError } from '../account/worker-call.ts'
 import { workerConnection } from '../account/worker-connection.ts'
 import type { MemberRole } from './team-roles.ts'
 
@@ -73,58 +75,72 @@ export type ChurchDetails = Pick<
   'name' | 'country' | 'city' | 'postcode' | 'ccliLicence' | 'licences'
 >
 
-async function call<T>(
-  path: string,
-  method: WorkerCall['method'] = 'GET',
-  body?: unknown
-): Promise<T> {
-  const response = await callWorker({ path, method, body }, workerConnection())
-  return response.status === 204 ? (undefined as T) : response.json()
-}
-const church = (id: string) => `/api/churches/${encodeURIComponent(id)}`
-const team = (id: string, teamId: string) => `${church(id)}/teams/${encodeURIComponent(teamId)}`
+/** (`window.fetch` and who is signed in are read at each call: worker-connection.ts) */
+const call = <R extends Route>(route: R, given: Parameters<typeof callApi<R>>[1]) =>
+  callApi(route, given, workerConnection())
+
 export const churchClient = {
-  list: () => call<ChurchInfo[]>('/api/churches'),
-  matches: (licence: string) =>
-    call<Pick<ChurchInfo, 'name' | 'city' | 'country'>[]>(
-      `/api/churches/matches?licence=${encodeURIComponent(licence)}`
-    ),
-  create: (details: ChurchDetails) => call<{ id: string }>('/api/churches', 'POST', details),
-  update: (id: string, details: ChurchDetails) => call<{ id: string }>(church(id), 'PUT', details),
-  teams: (id: string) => call<ChurchTeam[]>(`${church(id)}/teams`),
-  members: (id: string) => call<ChurchMember[]>(`${church(id)}/members`),
-  addTeam: (id: string, name: string) =>
-    call<{ id: string }>(`${church(id)}/teams`, 'POST', { name }),
-  archiveTeam: (id: string, teamId: string) => call<void>(team(id, teamId), 'DELETE'),
+  list: (): Promise<ChurchInfo[]> => call('GET /api/churches', {}),
+  matches: (licence: string): Promise<Pick<ChurchInfo, 'name' | 'city' | 'country'>[]> =>
+    call('GET /api/churches/matches', { query: { licence } }),
+  create: (details: ChurchDetails) => call('POST /api/churches', { body: details }),
+  update: (churchId: string, details: ChurchDetails) =>
+    call('PUT /api/churches/{churchId}', { params: { churchId }, body: details }),
+  teams: (churchId: string): Promise<ChurchTeam[]> =>
+    call('GET /api/churches/{churchId}/teams', { params: { churchId } }),
+  members: (churchId: string): Promise<ChurchMember[]> =>
+    call('GET /api/churches/{churchId}/members', { params: { churchId } }),
+  addTeam: (churchId: string, name: string) =>
+    call('POST /api/churches/{churchId}/teams', { params: { churchId }, body: { name } }),
+  archiveTeam: (churchId: string, teamId: string) =>
+    call('DELETE /api/churches/{churchId}/teams/{teamId}', { params: { churchId, teamId } }),
   /** Delete an archived team for good, with what it holds */
-  deleteTeam: (id: string, teamId: string) => call<void>(`${team(id, teamId)}?permanent`, 'DELETE'),
-  restoreTeam: (id: string, teamId: string) => call<void>(team(id, teamId), 'PUT'),
+  deleteTeam: (churchId: string, teamId: string) =>
+    call('DELETE /api/churches/{churchId}/teams/{teamId}', {
+      params: { churchId, teamId },
+      query: { permanent: '' },
+    }),
+  restoreTeam: (churchId: string, teamId: string) =>
+    call('PUT /api/churches/{churchId}/teams/{teamId}', { params: { churchId, teamId } }),
   /** An admin renames a team: every device takes the name at its next check of the teams */
-  renameTeam: (id: string, teamId: string, name: string) =>
-    call<void>(`${team(id, teamId)}/name`, 'PUT', { name }),
+  renameTeam: (churchId: string, teamId: string, name: string) =>
+    call('PUT /api/churches/{churchId}/teams/{teamId}/name', {
+      params: { churchId, teamId },
+      body: { name },
+    }),
   /** An admin chooses the colour of a team's setlists' tags, or clears it (null) so that each device takes the palette's next */
-  setTeamColour: (id: string, teamId: string, colour: string | null) =>
-    call<void>(`${team(id, teamId)}/colour`, 'PUT', { colour }),
+  setTeamColour: (churchId: string, teamId: string, colour: string | null) =>
+    call('PUT /api/churches/{churchId}/teams/{teamId}/colour', {
+      params: { churchId, teamId },
+      body: { colour },
+    }),
   /** An admin puts a member of the church on a team, or takes them off it */
-  addToTeam: (id: string, teamId: string, account: string) =>
-    call<void>(`${team(id, teamId)}/people/${encodeURIComponent(account)}`, 'PUT'),
-  removeFromTeam: (id: string, teamId: string, account: string) =>
-    call<void>(`${team(id, teamId)}/people/${encodeURIComponent(account)}`, 'DELETE'),
-  setRole: (id: string, account: string, role: MemberRole) =>
-    call<void>(`${church(id)}/members/${encodeURIComponent(account)}`, 'PUT', { role }),
-  removeMember: (id: string, account: string) =>
-    call<void>(`${church(id)}/members/${encodeURIComponent(account)}`, 'DELETE'),
+  addToTeam: (churchId: string, teamId: string, personId: string) =>
+    call('PUT /api/churches/{churchId}/teams/{teamId}/people/{personId}', {
+      params: { churchId, teamId, personId },
+    }),
+  removeFromTeam: (churchId: string, teamId: string, personId: string) =>
+    call('DELETE /api/churches/{churchId}/teams/{teamId}/people/{personId}', {
+      params: { churchId, teamId, personId },
+    }),
+  setRole: (churchId: string, memberId: string, role: MemberRole) =>
+    call('PUT /api/churches/{churchId}/members/{memberId}', {
+      params: { churchId, memberId },
+      body: { role },
+    }),
+  removeMember: (churchId: string, memberId: string) =>
+    call('DELETE /api/churches/{churchId}/members/{memberId}', { params: { churchId, memberId } }),
   /** The invitations to the church that are still good (an admin's to see; a Worker from before them says there are none) */
-  invites: (id: string) => call<ChurchPendingInvite[]>(`${church(id)}/invites`),
+  invites: (churchId: string): Promise<ChurchPendingInvite[]> =>
+    call('GET /api/churches/{churchId}/invites', { params: { churchId } }),
   /** An admin cancels an invitation: its link stops working */
-  cancelInvite: (id: string, inviteId: string) =>
-    call<void>(`${church(id)}/invites/${encodeURIComponent(inviteId)}`, 'DELETE'),
+  cancelInvite: (churchId: string, inviteId: string) =>
+    call('DELETE /api/churches/{churchId}/invites/{inviteId}', { params: { churchId, inviteId } }),
   /** Invite someone to the church, onto one or more of its teams: one invitation, one code */
-  invite: (id: string, teams: string[], email: string, role: MemberRole) =>
-    call<{ code: string; expiresAt: string; emailed?: boolean }>(`${church(id)}/invites`, 'POST', {
-      email,
-      role,
-      teams,
+  invite: (churchId: string, teams: string[], email: string, role: MemberRole) =>
+    call('POST /api/churches/{churchId}/invites', {
+      params: { churchId },
+      body: { email, role, teams },
     }),
   /**
    * What an invite's code is for, with no sign-in; null if it is not good (unknown, used, expired, or the team has
@@ -144,21 +160,10 @@ export const churchClient = {
           : `Could not look the invite up (${response.status})`,
         response.status
       )
-    return (await response.json()) as ChurchInviteLookup
+    return answerOf('POST /api/church-invites/lookup', response)
   },
   /** Join with a short code alone: the Worker finds the team from it */
-  joinWithCode: (code: string) =>
-    call<{ churchId: string; teamId: string; teams?: string[] }>(
-      '/api/church-invites/join',
-      'POST',
-      {
-        code,
-      }
-    ),
+  joinWithCode: (code: string) => call('POST /api/church-invites/join', { body: { code } }),
   join: (teamId: string, code: string) =>
-    call<{ churchId: string; teamId: string; teams?: string[] }>(
-      '/api/church-invites/join',
-      'POST',
-      { teamId, code }
-    ),
+    call('POST /api/church-invites/join', { body: { teamId, code } }),
 }
