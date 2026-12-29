@@ -34,8 +34,8 @@ function connecting(answer: unknown, status = 200) {
 
 describe('staging a PDF', () => {
   it('has a route for a Personal space on the server and for a church, and none for a space on this device alone or one that is read only', () => {
-    assert.equal(importRoot(personal), '/api/libraries/lib%201')
-    assert.equal(importRoot(church), '/api/teams/team1/library')
+    assert.equal(importRoot(personal)?.name, '/api/libraries/lib%201/songs')
+    assert.equal(importRoot(church)?.name, '/api/teams/team1/library/songs')
     assert.equal(importRoot(local), null)
     assert.equal(importRoot(undefined), null)
     assert.equal(importRoot({ ...personal, readOnly: true }), null)

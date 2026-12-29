@@ -26,6 +26,7 @@ import { timedFetch } from '../telemetry/telemetry.ts'
 import { t } from '../text.ts'
 import { UserError } from '../utils/errors.ts'
 import { CALL_LIMITS, FILE_LIMITS, fetchInTime, type TimeLimits } from '../utils/fetch-in-time.ts'
+import { refusalOf } from './api-answer.ts'
 
 export interface WorkerCall {
   headers?: Record<string, string>
@@ -33,7 +34,8 @@ export interface WorkerCall {
   method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
   /** From the origin: `/api/...` */
   path: string
-  query?: Record<string, string>
+  /** (a list is its name, said once for each) */
+  query?: Record<string, string | string[] | undefined>
   /** Sent as JSON, but a Blob, which is sent as it is with its type (pad audio) */
   body?: unknown
   /** How long it may take: a call that carries records, or a file if the body is one, unless it says */
@@ -60,13 +62,8 @@ export interface WorkerConnection {
 
 /** The reason the Worker gave for a refusal (`{error}`), or the status text if it gave none */
 async function reasonOf(response: Response): Promise<string> {
-  try {
-    const { error } = (await response.json()) as { error?: unknown }
-    if (typeof error === 'string' && error) return error
-  } catch {
-    // (an answer that was not ours: the status text will do)
-  }
-  return response.statusText || `Error ${response.status}`
+  // (an answer that was not ours has no reason: the status text will do)
+  return (await refusalOf(response)).error || response.statusText || `Error ${response.status}`
 }
 
 export class ApiUpdateRequired extends UserError {
@@ -86,11 +83,7 @@ export async function fetchBusinessApi(
   if (!(await apiCompatibility.canSync())) throw new ApiUpdateRequired()
   const response = await fetchInTime(input, init, limits, send)
   if (response.status === 410 || response.status === 403) {
-    const reply = await response
-      .clone()
-      .json()
-      .catch(() => null)
-    if (reply?.error === UPDATE_REQUIRED) {
+    if ((await refusalOf(response.clone())).error === UPDATE_REQUIRED) {
       apiCompatibility.setRetired(true)
       throw new ApiUpdateRequired()
     }
@@ -119,7 +112,8 @@ export async function callWorker(
     throw new Error('Not authenticated - please authorize first')
   }
   const url = new URL(path, connection.origin)
-  for (const [key, value] of Object.entries(query ?? {})) url.searchParams.set(key, value)
+  for (const [key, value] of Object.entries(query ?? {}))
+    for (const each of [value ?? []].flat()) url.searchParams.append(key, each)
   const headers: Record<string, string> = {
     [DATA_VERSION_HEADER]: String(DATA_VERSION),
     ...extraHeaders,

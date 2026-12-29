@@ -3,7 +3,8 @@
  * the Worker's own (`/s/sh_…`), and it carries no key. It is no copy: it lets anyone who holds it read the
  * setlist as it is now, until it ends, so there is nothing to update. The leader's calls are in worker/src/shares.ts.
  */
-import { callWorker, TeamError, type WorkerConnection } from '../account/worker-call.ts'
+import { callApi } from '../account/call-api.ts'
+import { TeamError, type WorkerConnection } from '../account/worker-call.ts'
 
 export interface ServerShare {
   shareId: string
@@ -17,8 +18,7 @@ export async function findServerShare(
   setlistId: string
 ): Promise<ServerShare | null> {
   try {
-    const response = await callWorker({ path: '/api/shares', query: { setlistId } }, connection)
-    return (await response.json()) as ServerShare
+    return await callApi('GET /api/shares', { query: { setlistId } }, connection)
   } catch (error) {
     if (error instanceof TeamError && error.status === 404) return null
     throw error
@@ -31,11 +31,7 @@ export async function createServerShare(
   setlistId: string
 ): Promise<ServerShare> {
   try {
-    const response = await callWorker(
-      { method: 'POST', path: '/api/shares', body: { setlistId } },
-      connection
-    )
-    return (await response.json()) as ServerShare
+    return await callApi('POST /api/shares', { body: { setlistId } }, connection)
   } catch (error) {
     // (another of the leader's devices shared it first: that link is the one)
     if (error instanceof TeamError && error.status === 409) {
@@ -51,8 +47,5 @@ export async function stopServerShare(
   connection: WorkerConnection,
   shareId: string
 ): Promise<void> {
-  await callWorker(
-    { method: 'DELETE', path: `/api/shares/${encodeURIComponent(shareId)}` },
-    connection
-  )
+  await callApi('DELETE /api/shares/{shareId}', { params: { shareId } }, connection)
 }

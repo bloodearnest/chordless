@@ -22,6 +22,7 @@ import { t } from '../text.ts'
 import { errorMessage, UserError } from '../utils/errors.ts'
 import { CALL_LIMITS, fetchInTime, within } from '../utils/fetch-in-time.ts'
 import { cachedAccount, forgetAccount, loadAccount } from './account-info.ts'
+import { answerOf, refusalOf } from './api-answer.ts'
 import type { AuthMetadata, StoredBlob, StoredUser } from './auth-db.ts'
 import {
   type AuthMessageData,
@@ -182,19 +183,20 @@ function signInWith(operation: 'callback' | 'link'): Promise<AuthorizeResult> {
           })
 
           if (!blobResponse.ok) {
-            const error = await blobResponse.json()
+            const error = await refusalOf(blobResponse)
             if (error.error === 'google_in_use') throw new GoogleInUseError()
             throw new Error(error.error || 'Failed to exchange code for tokens')
           }
 
           const {
             access_token,
-            expires_in,
+            // (Google need not say, and nothing here goes by it)
+            expires_in = 0,
             id_token,
             scope,
             user,
             session: newSession,
-          } = await blobResponse.json()
+          } = await answerOf('POST /oauth/callback', blobResponse)
 
           const normalizedUser = user ? await buildStoredUserProfile(user).catch(() => user) : null
 
@@ -310,7 +312,7 @@ export async function startEmailSignIn(address: string, next?: string): Promise<
     body: JSON.stringify({ address, next }),
   })
   if (response.ok) return
-  const error = await response.json().catch(() => ({}))
+  const error = await refusalOf(response)
   if (error.error === 'invalid_address') throw new EmailCodeError('invalid_address', error.error)
   if (response.status === 429) throw new EmailCodeError('too_often', 'Too many requests')
   throw new EmailCodeError('failed', error.error || 'The code could not be sent')
@@ -327,12 +329,14 @@ export async function signInWithEmail(address: string, code: string): Promise<vo
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ address, code }),
     })
-    const body = await response.json().catch(() => ({}))
     if (!response.ok) {
-      const reason = ['wrong', 'expired', 'too_many'].includes(body.reason) ? body.reason : 'failed'
-      throw new EmailCodeError(reason, body.error || 'The code was not accepted')
+      const { reason, error } = await refusalOf(response)
+      const known = (['wrong', 'expired', 'too_many'] as const).find(each => each === reason)
+      throw new EmailCodeError(known ?? 'failed', error || 'The code was not accepted')
     }
-    await keepEmailSession(body, address)
+    // (the session is the cookie, which came with the answer: one that cannot be read is a sign-in all the same)
+    const body = await answerOf('POST /session/email/verify', response).catch(() => null)
+    await keepEmailSession(body?.email ?? address)
   })
 }
 
@@ -347,10 +351,14 @@ export async function signInWithLink(id: string): Promise<string> {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ id }),
     })
-    const body = await response.json().catch(() => ({}))
-    if (!response.ok) throw new EmailCodeError('expired', body.error || 'The link was not accepted')
-    await keepEmailSession(body, String(body.email))
-    return typeof body.next === 'string' ? body.next : '/'
+    if (!response.ok)
+      throw new EmailCodeError(
+        'expired',
+        (await refusalOf(response)).error || 'The link was not accepted'
+      )
+    const { email, next } = await answerOf('POST /session/email/link', response)
+    await keepEmailSession(email)
+    return next ?? '/'
   })
 }
 
@@ -363,23 +371,24 @@ export async function peekSignInLink(
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ id }),
   })
-  const body = await response.json().catch(() => ({}))
-  if (!response.ok) throw new EmailCodeError('expired', body.error || 'The link was not accepted')
-  return { address: String(body.address), code: String(body.code), next: String(body.next ?? '/') }
+  if (!response.ok)
+    throw new EmailCodeError(
+      'expired',
+      (await refusalOf(response)).error || 'The link was not accepted'
+    )
+  const { address, code, next } = await answerOf('POST /session/email/link/peek', response)
+  return { address, code, next: next ?? '/' }
 }
 
 /** Keep a session from an emailed code or link, with no Google blob, and look for the teams the person is in */
-async function keepEmailSession(
-  body: { email?: string; access_token: string; refresh_token: string; expires_in: number },
-  address: string
-): Promise<void> {
+async function keepEmailSession(address: string): Promise<void> {
   const stored = await sendToServiceWorker('STORE_BLOB', {
     blob: '',
     metadata: {
       scope: '',
       user: {
         name: null,
-        email: String(body.email ?? address),
+        email: address,
         picture: null,
         given_name: null,
         family_name: null,

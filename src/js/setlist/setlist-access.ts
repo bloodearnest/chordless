@@ -1,4 +1,5 @@
-import { callWorker, TeamError } from '../account/worker-call.ts'
+import { callApi } from '../account/call-api.ts'
+import { TeamError } from '../account/worker-call.ts'
 import { workerConnection } from '../account/worker-connection.ts'
 import type { Space } from '../data-types.ts'
 import { findSetlistSpace } from '../spaces/all-spaces.ts'
@@ -48,11 +49,11 @@ export async function syncLinkedSetlist(
   if (!deps.online()) return 'unavailable'
   let teamId: string | null
   try {
-    const response = await callWorker(
-      { path: `/api/setlists/${encodeURIComponent(setlistId)}/access` },
+    const access = await callApi(
+      'GET /api/setlists/{setlistId}/access',
+      { params: { setlistId } },
       { ...deps.connection(), signedIn: undefined }
     )
-    const access = (await response.json()) as { teamId: string | null }
     teamId = access.teamId
   } catch (error) {
     if (error instanceof TeamError && error.status === 401) return 'sign-in'

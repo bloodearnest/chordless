@@ -6,6 +6,7 @@
 
 import { t } from '../text.ts'
 import { UserError } from '../utils/errors.ts'
+import { answerOf, refusalOf } from './api-answer.ts'
 import { cleanName } from './clean-name.ts'
 import { fetchBusinessApi, TeamError } from './worker-call.ts'
 
@@ -60,10 +61,10 @@ async function call(method: 'GET' | 'PUT', body?: object): Promise<AccountInfo> 
     headers: body ? { 'Content-Type': 'application/json' } : {},
     body: body ? JSON.stringify(body) : undefined,
   })
-  const answer = await response.json().catch(() => ({}))
   // (the Worker's refusal of a request, in words for the person: a 4xx is shown, a failure of its own is not)
-  if (!response.ok) throw new TeamError(answer.error || response.statusText, response.status)
-  return keep(answer as AccountInfo)
+  if (!response.ok)
+    throw new TeamError((await refusalOf(response)).error || response.statusText, response.status)
+  return keep(await answerOf('GET /api/account', response))
 }
 
 /** Read the account from the Worker, keeping what it says; null when it cannot be (offline, or not signed in) */

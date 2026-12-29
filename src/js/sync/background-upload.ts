@@ -1,3 +1,4 @@
+import { answerOf } from '../account/api-answer.ts'
 import type { Person, SongRecord, Space, SpaceOutboxRecord } from '../data-types.ts'
 import { DB_VERSION } from '../release-versions.ts'
 import { requestResult } from '../utils/idb.ts'
@@ -5,7 +6,7 @@ import { refreshUpcoming } from './background-refresh.ts'
 import { type Delivery, deliveryFor, libraryName } from './background-setlists.ts'
 import { DATA_VERSION, DATA_VERSION_HEADER } from './data-version.ts'
 import { SpaceDataStore } from './space-data-store.ts'
-import type { SpaceOp, SpaceOpResult, SpaceSetlist } from './space-data-types.ts'
+import type { SpaceOp, SpaceSetlist } from './space-data-types.ts'
 import { pushSpaceBatch } from './space-push.ts'
 
 type Open = (name: string) => IDBOpenDBRequest
@@ -103,7 +104,7 @@ export async function sendBackgroundBatch(db: IDBDatabase, delivery: Delivery, s
         if (response.status >= 500 || response.status === 429 || response.status === 408)
           throw new Error('Background upload unavailable')
         if (!response.ok) return null
-        const { results } = (await response.json()) as { results: SpaceOpResult[] }
+        const { results } = await answerOf('POST /api/teams/{teamId}/background-batch', response)
         if (
           !Array.isArray(results) ||
           results.some(

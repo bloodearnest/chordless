@@ -10,6 +10,7 @@
  */
 
 import type { Attributes } from '@opentelemetry/api'
+import { answerOf } from '../account/api-answer.ts'
 import { ApiUpdateRequired, fetchBusinessApi } from '../account/worker-call.ts'
 import { readSharedAnnotations } from '../annotations/validate.ts'
 import type { DataOrigin } from '../data-changes.ts'
@@ -265,7 +266,7 @@ async function openServerShare(
   if (!response.headers.get('Content-Type')?.startsWith('application/json'))
     return unreachable('not_a_file', false)
 
-  const body = (await response.json()) as ServerShareBody
+  const body: ServerShareBody = await answerOf('GET /api/shares/{shareId}', response)
   const charts = new Map(body.songs.map(song => [song.songUuid, song]))
   // (a song the Worker has no chart for yet is left out: there is nothing to show of it)
   const songs = body.setlist.songs.flatMap(entry => {

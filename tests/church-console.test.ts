@@ -151,7 +151,10 @@ describe('the list of churches', () => {
 
   it('accepts an invitation from the browser fragment, and goes to the church it joined', async () => {
     const { element, visited } = setup()
-    element.api = { ...element.api, join: async () => ({ churchId: 'joined', teamId: 't' }) }
+    element.api = {
+      ...element.api,
+      join: async () => ({ churchId: 'joined', teamId: 't', teams: ['t'] }),
+    }
     window.history.replaceState(null, '', '#team=t&code=secret')
     try {
       await ready(element)

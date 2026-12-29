@@ -247,6 +247,12 @@ describe('google-auth', () => {
       expect(await getSignInState()).to.equal('signed-in')
     })
 
+    it('is signed in by the cookie though the rest of the answer cannot be read', async () => {
+      respondTo = () => new Response('{"access_tok')
+      await signInWithEmail('ann@example.com', '123456')
+      expect(must(worker.stored).metadata.user?.email).to.equal('ann@example.com')
+    })
+
     it('signs in with the link, with no Google blob, and says where to go on to', async () => {
       respondTo = () =>
         json({
@@ -274,6 +280,11 @@ describe('google-auth', () => {
       respondTo = () => json({ error: 'invalid_link' }, 401)
       const reason = await signInWithLink('x').catch(e => (e as EmailCodeError).reason)
       expect(reason).to.equal('expired')
+      // (a refusal that is not the Worker's own says nothing of why)
+      respondTo = () => new Response('oops', { status: 502 })
+      for (const refused of [signInWithLink('x'), peekSignInLink('x')])
+        expect(await refused.catch(e => (e as Error).message)).to.equal('The link was not accepted')
+      respondTo = () => json({ error: 'invalid_link' }, 401)
       expect(await peekSignInLink('x').catch(e => (e as EmailCodeError).reason)).to.equal('expired')
       respondTo = () => json({ address: 'ann@example.com', code: '123456', next: '/songs' })
       expect(await peekSignInLink('abcdefghijklmnopqrstuv')).to.deep.equal({

@@ -1,3 +1,4 @@
+import { answerOf } from '../account/api-answer.ts'
 import { CLIENT_API_VERSION } from '../release-versions.ts'
 import { fetchInTime, within } from '../utils/fetch-in-time.ts'
 
@@ -53,7 +54,7 @@ export class ApiCompatibility extends EventTarget {
         within(2000)
       )
       if (response.status !== 200) return
-      const retired = verdict(await response.json())
+      const retired = verdict(await answerOf('GET /api/compatibility', response))
       // A direct refusal during this check takes precedence over its older snapshot.
       if (retired !== undefined && revision === this.#revision) this.setRetired(retired)
     } catch {

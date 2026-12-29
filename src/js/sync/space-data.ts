@@ -1,5 +1,7 @@
 /** The device's D1 sync: read space data responses, then send durable record edits without a debounce. */
 
+import { answerOf } from '../account/api-answer.ts'
+import { requestApi } from '../account/call-api.ts'
 import { callWorker, TeamError, type WorkerConnection } from '../account/worker-call.ts'
 import { phase, recordSpan, tally } from '../telemetry/telemetry.ts'
 import { t } from '../text.ts'
@@ -36,7 +38,10 @@ export function spaceDataTransport(
         )
         onAccount?.(response.headers.get('X-Chordless-Account') ?? '')
         if (response.status === 304) return { unchanged: true }
-        return { data: (await response.json()) as SpaceData, etag: response.headers.get('ETag') }
+        return {
+          data: await answerOf('GET /api/teams/{teamId}/data', response),
+          etag: response.headers.get('ETag'),
+        }
       } catch (error) {
         if (error instanceof TeamError && error.status === 409 && error.message === 'not_moved')
           return { moved: false }
@@ -48,7 +53,7 @@ export function spaceDataTransport(
         { method: 'POST', path: `${path}/batch`, body: { ops } },
         connection
       )
-      const { results } = (await response.json()) as { results: SpaceOpResult[] }
+      const { results } = await answerOf('POST /api/teams/{teamId}/batch', response)
       if (!Array.isArray(results) || results.length !== ops.length)
         throw new Error('Invalid space write response')
       return results
@@ -91,9 +96,9 @@ export function personalDataTransport(
 ): SpaceDataTransport {
   return {
     async read({ etag }) {
-      const response = await callWorker(
+      const response = await requestApi(
+        'GET /api/account/setlists',
         {
-          path: '/api/account/setlists',
           headers: etag ? { 'If-None-Match': etag } : undefined,
           allowNotModified: true,
         },
@@ -101,7 +106,7 @@ export function personalDataTransport(
       )
       onAccount?.(response.headers.get('X-Chordless-Account') ?? '')
       if (response.status === 304) return { unchanged: true }
-      const { setlists } = (await response.json()) as { setlists: SpaceData['setlists'] }
+      const { setlists } = await answerOf('GET /api/account/setlists', response)
       return {
         data: {
           songs: [],
@@ -129,7 +134,7 @@ export function personalDataTransport(
         },
         connection
       )
-      const { results } = (await response.json()) as { results: SpaceOpResult[] }
+      const { results } = await answerOf('POST /api/account/setlists/batch', response)
       if (!Array.isArray(results) || results.length !== ops.length)
         throw new Error('Invalid space write response')
       return Promise.all(

@@ -1,15 +1,12 @@
 /** The page's calls for the songs waiting to be imported (worker/src/song-imports.ts): the signed-in account's own, on any of its devices */
 
-import { callWorker, type WorkerCall } from '../account/worker-call.ts'
+import type { Route } from '../account/api-answer.ts'
+import { callApi } from '../account/call-api.ts'
 import { workerConnection } from '../account/worker-connection.ts'
 import type { SongPart, WaitingSong } from './waiting-song.ts'
 
-const SONGS = '/api/song-imports'
-const pathOf = (id: string) => `${SONGS}/${encodeURIComponent(id)}`
-
-async function call<T>(request: WorkerCall): Promise<T> {
-  return (await callWorker(request, workerConnection())).json() as Promise<T>
-}
+const call = <R extends Route>(route: R, given: Parameters<typeof callApi<R>>[1]) =>
+  callApi(route, given, workerConnection())
 
 /** A file to add, and what is known of it beside what it says itself */
 export interface SongFileToAdd {
@@ -29,20 +26,19 @@ export interface SongFileToAdd {
 }
 
 /** The query of a file: only what is known, and no longer than the Worker takes */
-function queryOf({ name, into, songSelect }: SongFileToAdd): URLSearchParams {
-  const query = new URLSearchParams()
-  const set = (key: string, value: string | null | undefined, most = 200) => {
-    if (value) query.set(key, value.slice(0, most))
+function queryOf({ name, into, songSelect }: SongFileToAdd) {
+  const cut = (value: string | null | undefined, most = 200) => value?.slice(0, most) || undefined
+  return {
+    name: cut(name),
+    import: cut(into),
+    ...(songSelect && {
+      source: 'songselect',
+      title: cut(songSelect.title),
+      ccli: cut(songSelect.ccli),
+      pickedKey: cut(songSelect.pickedKey, 8),
+      lacks: songSelect.lacks,
+    }),
   }
-  set('name', name)
-  set('import', into)
-  if (!songSelect) return query
-  query.set('source', 'songselect')
-  set('title', songSelect.title)
-  set('ccli', songSelect.ccli)
-  set('pickedKey', songSelect.pickedKey, 8)
-  for (const part of songSelect.lacks ?? []) query.append('lacks', part)
-  return query
 }
 
 /** All there is of a waiting song: its ChordPro, and its lead sheet as MusicXML */
@@ -55,30 +51,28 @@ export interface WaitingImport {
 export const songImports = {
   /** Those waiting, newest first */
   async list(): Promise<WaitingSong[]> {
-    return (await call<{ imports: WaitingSong[] }>({ path: SONGS })).imports
+    return (await call('GET /api/song-imports', {})).imports
   },
   /** One of them, with what is in its files */
   get(id: string): Promise<WaitingImport> {
-    return call({ path: pathOf(id) })
+    return call('GET /api/song-imports/{importId}', { params: { importId: id } })
   },
   /** Add a file: the song it is now part of. It throws with the Worker's reason if it is not taken */
   async add(file: SongFileToAdd): Promise<WaitingSong> {
     const type = file.part === 'chart' ? 'text/plain' : 'application/pdf'
-    const answer = await call<{ import: WaitingSong }>({
-      method: 'POST',
-      path: `${SONGS}/files?${queryOf(file)}`,
+    const answer = await call('POST /api/song-imports/files', {
+      query: queryOf(file),
       body: new Blob([file.content], { type }),
     })
     return answer.import
   },
   /** It is somebody's own arrangement, whatever its chart says of CCLI */
   async markOwn(id: string): Promise<WaitingSong> {
-    const path = pathOf(id)
-    return (await call<{ import: WaitingSong }>({ method: 'PATCH', path, body: { own: true } }))
-      .import
+    const given = { params: { importId: id }, body: { own: true } }
+    return (await call('PATCH /api/song-imports/{importId}', given)).import
   },
   /** Saved, or not wanted */
   async remove(id: string): Promise<void> {
-    await call({ method: 'DELETE', path: pathOf(id) })
+    await call('DELETE /api/song-imports/{importId}', { params: { importId: id } })
   },
 }

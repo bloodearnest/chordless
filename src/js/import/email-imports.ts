@@ -3,7 +3,8 @@
  * Import a Setlist page lists, opens and removes once the setlist is made.
  */
 
-import { callWorker, type WorkerCall } from '../account/worker-call.ts'
+import type { Route } from '../account/api-answer.ts'
+import { callApi } from '../account/call-api.ts'
 import { workerConnection } from '../account/worker-connection.ts'
 import { checkImport } from './check-import.ts'
 import type { ImportedSetlist } from './email-setlist.ts'
@@ -22,34 +23,30 @@ export interface WaitingImport {
   songs: number
 }
 
-async function call(path: string, method: WorkerCall['method'] = 'GET'): Promise<unknown> {
-  const response = await callWorker({ path, method }, workerConnection())
-  return response.json()
-}
-
-const path = (id: string) => `/api/email-imports/${encodeURIComponent(id)}`
+const call = <R extends Route>(route: R, given: Parameters<typeof callApi<R>>[1]) =>
+  callApi(route, given, workerConnection())
 
 export const emailImports = {
   async list(): Promise<WaitingImport[]> {
-    const { imports } = (await call('/api/email-imports')) as { imports: WaitingImport[] }
-    return imports
+    return (await call('GET /api/email-imports', {})).imports
   },
   /** One of them, checked as untrusted: the Worker keeps what an email said, and anyone can write an email */
-  async get(id: string): Promise<ImportedSetlist> {
-    const { setlist } = (await call(path(id))) as { setlist: unknown }
+  async get(importId: string): Promise<ImportedSetlist> {
+    const { setlist } = await call('GET /api/email-imports/{importId}', { params: { importId } })
     return checkImport(setlist)
   },
   /**
    * Which of a church team's worship leaders the email's leader is, found by their address on the Worker (a device is not
    * given other people's addresses): their id, or null for none of them
    */
-  async leader(id: string, team: string): Promise<string | null> {
-    const { leaderId } = (await call(`${path(id)}/leader?team=${encodeURIComponent(team)}`)) as {
-      leaderId: unknown
-    }
+  async leader(importId: string, team: string): Promise<string | null> {
+    const { leaderId } = await call('GET /api/email-imports/{importId}/leader', {
+      params: { importId },
+      query: { team },
+    })
     return typeof leaderId === 'string' && leaderId ? leaderId : null
   },
-  async remove(id: string): Promise<void> {
-    await call(path(id), 'DELETE')
+  async remove(importId: string): Promise<void> {
+    await call('DELETE /api/email-imports/{importId}', { params: { importId } })
   },
 }

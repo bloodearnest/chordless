@@ -35,7 +35,7 @@ test-unit *args:
 # Regenerate the internal Worker API description
 openapi:
     node scripts/openapi.ts
-    npx @biomejs/biome format --write docs/openapi.json
+    npx @biomejs/biome format --write docs/openapi.json src/js/account/api-types.ts
 
 # Check the internal API against a local Git revision, without fetching
 openapi-compat base="origin/main":

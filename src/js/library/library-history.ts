@@ -3,9 +3,10 @@
  * server-first, like the church screens: it needs a connection, and a library kept on this device alone has none.
  */
 
-import { callWorker } from '../account/worker-call.ts'
+import type { Route } from '../account/api-answer.ts'
+import { callApi } from '../account/call-api.ts'
 import { workerConnection } from '../account/worker-connection.ts'
-import type { Space } from '../data-types.ts'
+import type { LibraryRoot } from './library-root.ts'
 
 export interface HistoryEntry {
   id: string
@@ -31,35 +32,39 @@ export interface HistoryOfSong {
   song: { version: number; contentHash: string | null; deletedAt?: string; key: string | null }
 }
 
-/** The song's path on the Worker, or null where its library is not kept there (so there is no history to ask for) */
-export function songPath(
-  space: Pick<Space, 'id' | 'server' | 'team'> | null | undefined,
-  uuid: string
-): string | null {
-  const song = encodeURIComponent(uuid)
-  if (space?.server)
-    return `/api/libraries/${encodeURIComponent(space.server.libraryId)}/songs/${song}`
-  if (space?.team?.churchId)
-    return `/api/teams/${encodeURIComponent(space.team.id)}/library/songs/${song}`
-  return null
+/** A song of a library on the Worker */
+export interface SongThere {
+  root: LibraryRoot
+  songId: string
 }
+const paramsOf = ({ root, songId }: SongThere) => ({ scopeId: root.scopeId, songId })
 
-async function call<T>(path: string, method: 'GET' | 'POST' | 'PATCH', body?: unknown): Promise<T> {
-  return (await callWorker({ path, method, body }, workerConnection())).json() as Promise<T>
-}
+const call = <R extends Route>(route: R, given: Parameters<typeof callApi<R>>[1]) =>
+  callApi(route, given, workerConnection())
 
 export const libraryHistory = {
-  list: (song: string) => call<HistoryOfSong>(`${song}/history`, 'GET'),
+  list: (song: SongThere): Promise<HistoryOfSong> =>
+    call(`GET ${song.root.at}/songs/{songId}/history`, { params: paramsOf(song) }),
   /** The ChordPro an entry left the song with */
-  chart: async (song: string, entry: string) =>
-    (await call<{ chordpro: string }>(`${song}/history/${entry}`, 'GET')).chordpro,
+  chart: async (song: SongThere, entryId: string) =>
+    (
+      await call(`GET ${song.root.at}/songs/{songId}/history/{entryId}`, {
+        params: { ...paramsOf(song), entryId },
+      })
+    ).chordpro,
   /** Put an entry's chart back, from the version the person saw; the current chart can be kept as a variant with a name */
-  restore: (song: string, entry: string, baseVersion: number, keepAsVariant?: string) =>
-    call<{ song: { version: number } }>(`${song}/history/${entry}/restore`, 'POST', {
-      baseVersion,
-      ...(keepAsVariant === undefined ? {} : { keepAsVariant: { label: keepAsVariant } }),
+  restore: (song: SongThere, entryId: string, baseVersion: number, keepAsVariant?: string) =>
+    call(`POST ${song.root.at}/songs/{songId}/history/{entryId}/restore`, {
+      params: { ...paramsOf(song), entryId },
+      body: {
+        baseVersion,
+        ...(keepAsVariant === undefined ? {} : { keepAsVariant: { label: keepAsVariant } }),
+      },
     }),
   /** Bring a deleted song back (the restore of #520), from the version the person saw */
-  restoreSong: (song: string, baseVersion: number) =>
-    call<unknown>(song, 'PATCH', { deleted: false, baseVersion }),
+  restoreSong: (song: SongThere, baseVersion: number) =>
+    call(`PATCH ${song.root.at}/songs/{songId}`, {
+      params: paramsOf(song),
+      body: { deleted: false, baseVersion },
+    }),
 }

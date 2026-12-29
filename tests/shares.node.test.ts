@@ -7,6 +7,19 @@ import { removeEndedShares } from '../worker/src/shares.ts'
 import { contractRequest, modelRequest } from './contract-request.ts'
 import { d1Db } from './d1-db.ts'
 
+/** A song of a setlist as the Worker keeps it: `parseSetlist` gives it every field */
+const entry = (songUuid: string, title: string, key: string, tempo: number | null = null) => ({
+  songUuid,
+  songId: `title-${songUuid}`,
+  title,
+  ccli: null,
+  key,
+  tempo,
+  notes: '',
+  annotations: [],
+  extra: {},
+})
+
 const key = () => Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('base64')
 const T = '2026-11-25T10:00:00.000Z'
 
@@ -51,15 +64,12 @@ function rig(dispatch = contractRequest) {
   setlist('team-set', 'team', null, '2098-12-06')
   run(
     `UPDATE setlists SET leader_id = 'leader', songs = ?, created_by = 'l@example.com', body = '{"share":"secret"}', version = version + 1 WHERE setlist_id = 'team-set'`,
-    JSON.stringify([
-      { songUuid: 'holy', songId: 'title-holy', title: 'Holy', key: 'D', tempo: 80 },
-      { songUuid: 'draft', songId: 'title-draft', title: 'Draft', key: 'G' },
-    ])
+    JSON.stringify([entry('holy', 'Holy', 'D', 80), entry('draft', 'Draft', 'G')])
   )
   setlist('mine', null, 'other', '2020-01-01')
   run(
     `UPDATE setlists SET leader_name = 'Me', songs = ?, version = version + 1 WHERE setlist_id = 'mine'`,
-    JSON.stringify([{ songUuid: 'mine-song', songId: 'title-mine-song', title: 'Mine', key: 'C' }])
+    JSON.stringify([entry('mine-song', 'Mine', 'C')])
   )
   run(`INSERT INTO libraries (library_id, church_id, created_at) VALUES ('church-lib', 'c', ?)`, T)
   run(

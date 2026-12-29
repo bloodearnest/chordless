@@ -5,12 +5,12 @@
 
 import { workerConnection } from '../account/worker-connection.ts'
 import type { LibraryClashKind, Space } from '../data-types.ts'
+import { libraryRootOf } from '../library/library-root.ts'
 import { findSong, withSpace } from '../spaces/all-spaces.ts'
 import { listSpaces } from '../spaces/space.ts'
 import { t } from '../text.ts'
 import {
   type ClashResolution,
-  libraryRoot,
   resolveSongClash,
   type SongClashView,
   viewSongClash,
@@ -37,13 +37,6 @@ export interface ClashListItem {
   uuid: string
   title: string
   library: string
-}
-
-/** Where a space's songs are kept by the library, or nothing for a space with no library on the server */
-export function libraryRootOf(space: Space): string | null {
-  if (space.team?.churchId) return libraryRoot.team(space.team.id)
-  if (space.server) return libraryRoot.personal(space.server.libraryId)
-  return null
 }
 
 export const libraryNameOf = (space: Space) =>

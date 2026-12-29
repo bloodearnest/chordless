@@ -6,7 +6,8 @@
  * combine: the two are merged (songs by their identity, setlists by theirs; what the two disagree about is settled
  * as any other conflict is), and nothing on the server is removed.
  */
-import { callWorker, type WorkerConnection } from '../account/worker-call.ts'
+import { callApi } from '../account/call-api.ts'
+import type { WorkerConnection } from '../account/worker-call.ts'
 
 /** The account already has songs or setlists on the server: nothing is moved, and nothing was changed */
 export class ServerHasDataError extends Error {
@@ -46,18 +47,19 @@ export function serverSteps(
 ): Pick<MoveSteps, 'makeLibrary' | 'serverHasData'> {
   return {
     async makeLibrary() {
-      const response = await callWorker({ method: 'PUT', path: '/api/account/library' }, connection)
-      const { libraryId } = (await response.json()) as { libraryId?: string }
+      const { libraryId } = await callApi('PUT /api/account/library', {}, connection)
       if (!libraryId) throw new Error('The server did not name a library')
       return libraryId
     },
     async serverHasData(libraryId) {
-      const [songs, setlists] = await Promise.all([
-        callWorker({ path: `/api/libraries/${encodeURIComponent(libraryId)}/songs` }, connection),
-        callWorker({ path: '/api/account/setlists' }, connection),
+      const [held, sets] = await Promise.all([
+        callApi(
+          'GET /api/libraries/{scopeId}/songs',
+          { params: { scopeId: libraryId } },
+          connection
+        ),
+        callApi('GET /api/account/setlists', {}, connection),
       ])
-      const held = (await songs.json()) as { songs?: unknown[] }
-      const sets = (await setlists.json()) as { setlists?: unknown[] }
       return Boolean(held.songs?.length || sets.setlists?.length)
     },
   }

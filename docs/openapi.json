@@ -730,9 +730,39 @@
                     },
                     "title": {
                       "type": "string"
+                    },
+                    "ccli": {
+                      "type": ["string", "null"]
+                    },
+                    "key": {
+                      "type": ["string", "null"]
+                    },
+                    "tempo": {
+                      "type": ["integer", "null"]
+                    },
+                    "notes": {
+                      "type": "string"
+                    },
+                    "annotations": {
+                      "type": "array",
+                      "items": {}
+                    },
+                    "extra": {
+                      "type": "object",
+                      "additionalProperties": {}
                     }
                   },
-                  "required": ["songUuid", "songId", "title"],
+                  "required": [
+                    "songUuid",
+                    "songId",
+                    "title",
+                    "ccli",
+                    "key",
+                    "tempo",
+                    "notes",
+                    "annotations",
+                    "extra"
+                  ],
                   "additionalProperties": {}
                 }
               }

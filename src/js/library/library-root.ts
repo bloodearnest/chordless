@@ -1,0 +1,32 @@
+/** Where a library is on the Worker: a person's own, by its id, or a church's, by one of its teams. The two have the same routes after that */
+import type { Space } from '../data-types.ts'
+
+export interface LibraryRoot {
+  /** What its routes begin with: `GET ${at}/songs` */
+  at: '/api/libraries/{scopeId}' | '/api/teams/{scopeId}/library'
+  scopeId: string
+  /** The address of its songs, to tell one library from another by */
+  name: string
+}
+
+export const libraryRoot = {
+  personal: (libraryId: string): LibraryRoot => ({
+    at: '/api/libraries/{scopeId}',
+    scopeId: libraryId,
+    name: `/api/libraries/${encodeURIComponent(libraryId)}/songs`,
+  }),
+  team: (teamId: string): LibraryRoot => ({
+    at: '/api/teams/{scopeId}/library',
+    scopeId: teamId,
+    name: `/api/teams/${encodeURIComponent(teamId)}/library/songs`,
+  }),
+}
+
+/** Where a space's library is, or null for a space with none on the server */
+export function libraryRootOf(
+  space: Pick<Space, 'server' | 'team'> | null | undefined
+): LibraryRoot | null {
+  if (space?.team?.churchId) return libraryRoot.team(space.team.id)
+  if (space?.server) return libraryRoot.personal(space.server.libraryId)
+  return null
+}
