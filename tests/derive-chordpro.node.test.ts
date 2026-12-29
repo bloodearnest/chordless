@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import { deriveChordPro, deriveSections } from '../src/js/chart/derive-chordpro.ts'
+import type { ScoreDirection } from '../src/js/score/score.ts'
 import { bar, measure, melodyOf, note, rest } from './score-build.ts'
 
 const sheet = (...measures: ReturnType<typeof measure>[]) => melodyOf(null, measures)
@@ -528,6 +529,23 @@ describe('deriveChordPro, structure', () => {
     assert.deepEqual(lines(sheet(...bars)), ['Sing, sing to Him.'])
   })
 
+  it('ends a word whose syllable is held over the bar line in the section it began in', () => {
+    // (Holding Nothing Back: the tied note has no word of its own, and does not finish the one before it)
+    const score = sheet(
+      measure(1, ['C4:4:go-'], { section: 'A' }),
+      measure(2, ['C4:1', 'C4:1:ing', 'C4:2:now'], { section: 'B', chords: [[0, 'G']] })
+    )
+    assert.deepEqual(lines(score), ['going', 'now'])
+    const [a] = deriveSections(score)
+    // (the chord is said to be the next section's as well)
+    assert.deepEqual(a?.lines, [
+      [
+        { chord: '', text: 'go' },
+        { chord: 'G', text: 'ing ', shared: 1 },
+      ],
+    ])
+  })
+
   it('stops the end of a word at the next word, in the measure the box starts in', () => {
     const score = sheet(
       measure(1, ['C4:4:go-'], { section: 'A' }),
@@ -768,6 +786,121 @@ describe('deriveSections, for drawing', () => {
       assert.equal(into(once, true), 'bells')
       // (a row that sings the ending has them)
       assert.equal(into([...both, { box: 1, row: 0 }]), 'bells')
+    })
+  })
+
+  describe('a word that ends in the first bar of the next box', () => {
+    const box = (row: number, index = 0) => ({ box: index, row })
+    const next = (...first: string[]) =>
+      measure(9, [...first.map(word => `C4:1:${word}`), 'C4:2:on'], { section: 'CHORUS' })
+
+    it('is ended by the row that began it, and no other', () => {
+      // (Holy And Anointed One: the 2nd verse goes on into the chorus, and the first does not. The chorus has one row, its own)
+      const score = melodyOf(null, [
+        sung(['lamp', 'moon'], { section: 'VERSE', repeatStart: true }),
+        sung(['one', ''], { ending: ending('1'), barline: 'repeat-end' }),
+        sung(['', 'riv-'], { ending: ending('2') }),
+        next('er', 'runs'),
+      ])
+      const expected = ['lamp one', 'moon riv er', 'runs on']
+      const parts = [box(0), box(1), box(0, 1)]
+      const read = (options = {}) => words(deriveSections(score, options)).map(([, , text]) => text)
+      assert.deepEqual(read({ forDrawing: parts }), expected)
+      assert.deepEqual(read(), expected)
+    })
+
+    it('is ended by a box’s last row where that is read with the last ending', () => {
+      const score = melodyOf(null, [
+        sung(['lamp'], { section: 'VERSE', repeatStart: true }),
+        sung(['one'], { ending: ending('1'), barline: 'repeat-end' }),
+        sung(['riv-'], { ending: ending('2') }),
+        next('er', 'runs'),
+      ])
+      const options = { lastRowLastPass: true, forDrawing: [box(0), box(0, 1)] }
+      const read = words(deriveSections(score, options))
+      assert.deepEqual(
+        read.map(([, , text]) => text),
+        ['lamp riv er', 'runs on']
+      )
+    })
+
+    it('is the next section’s, with the words before it, where the ending it begins in is sung by nobody', () => {
+      // (There Is No Striving: the 2nd ending of its INTRO leads into the verse, with no rest before it)
+      const intro = [
+        bar([rest({ duration: 4 })], { section: 'INTRO', repeatStart: true, chords: chord('C') }),
+        bar([rest({ duration: 4 })], { ending: ending('1'), barline: 'repeat-end' }),
+        measure(3, ['C4:2:Clear', 'C4:2:riv-'], { ending: ending('2') }),
+      ]
+      const read = (options = {}) =>
+        words(deriveSections(melodyOf(null, [...intro, next('er', 'runs')]), options))
+      assert.deepEqual(read({ forDrawing: [box(0), box(0, 1)] }), [
+        [0, 0, ''],
+        [1, 0, 'Clear riv er runs on'],
+      ])
+      // (a word that is finished there does not lead on)
+      intro[2] = measure(3, ['C4:2:Clear', 'C4:2:river'], { ending: ending('2') })
+      assert.deepEqual(
+        words(
+          deriveSections(melodyOf(null, [...intro, next('and', 'runs')]), {
+            forDrawing: [box(0), box(0, 1)],
+          })
+        ).at(-1),
+        [1, 0, 'and runs on']
+      )
+    })
+  })
+
+  describe('a coda in the box of another section, jumped to in the middle of a word', () => {
+    const direction = (kind: ScoreDirection['kind'], al: ScoreDirection['al'] = null) => ({
+      directions: [{ kind, al }],
+    })
+    /** A chorus that is left for the coda after "riv-", a verse, and the coda in the verse's box */
+    const song = (left: string, coda: string[], jumps = true) =>
+      melodyOf(null, [
+        measure(1, ['C4:2:Clear', `C4:2:${left}`], {
+          section: 'CHORUS',
+          directions: [{ kind: 'segno' }, ...(jumps ? [{ kind: 'to-coda' as const }] : [])],
+        }),
+        measure(2, ['C4:1:er', 'C4:1:runs', 'C4:2:on']),
+        measure(3, ['C4:4:Lamp'], {
+          section: 'VERSE',
+          ...(jumps ? direction('da-segno', 'coda') : {}),
+        }),
+        measure(4, coda, { ...(jumps ? direction('coda') : {}), chords: [[0, 'F']] }),
+      ])
+    const verse = (score: ReturnType<typeof song>) => deriveSections(score)[1]?.lines.flat()
+    const textOf = (score: ReturnType<typeof song>) =>
+      verse(score)
+        ?.map(w => w.text.trim())
+        .join(' ')
+
+    it('does not say again what the section it leaves goes on with', () => {
+      // (Holding Nothing Back: "'rything for me", after VERSE 2)
+      assert.equal(textOf(song('riv-', ['C4:1:er', 'C4:1:runs', 'C4:2:on'])), 'Lamp')
+      assert.equal(textOf(song('riv-', ['C4:1:er,', 'C4:1:Runs', 'C4:2:home'])), 'Lamp home')
+    })
+
+    it('keeps the chord on them', () => {
+      const read = verse(song('riv-', ['C4:1:er', 'C4:1:runs', 'C4:2:home']))
+      assert.deepEqual(read?.at(-1), { chord: 'F', text: 'home ' })
+    })
+
+    it('is not a segno, whose words are sung each time it is gone back to', () => {
+      const score = melodyOf(null, [
+        measure(1, ['C4:2:er', 'C4:2:runs'], { section: 'CHORUS', ...direction('segno') }),
+        measure(2, ['C4:4:riv-'], { section: 'VERSE', ...direction('da-segno') }),
+        measure(3, ['C4:2:er', 'C4:2:runs']),
+      ])
+      const read = deriveSections(score).map(({ lines: [line] }) => line?.[0]?.text)
+      assert.deepEqual(read, ['er ', 'riv'])
+    })
+
+    it('has all its words where they are others, or the jump cuts no word, or there is none', () => {
+      const same = ['C4:1:er', 'C4:1:runs', 'C4:2:on']
+      assert.equal(textOf(song('riv-', ['C4:1:al', 'C4:3:song'])), 'Lamp al song')
+      assert.equal(textOf(song('riv-', ['C4:1:er-', 'C4:3:song'])), 'Lamp er song')
+      assert.equal(textOf(song('river', same)), 'Lamp er runs on')
+      assert.equal(textOf(song('riv-', same, false)), 'Lamp er runs on')
     })
   })
 

@@ -588,6 +588,64 @@ describe('reconcileChordPro', () => {
       assert.deepEqual(made[1], ['[G]A[C]gain we will climb the hill'])
     })
 
+    describe('where their last word is finished in the first bar of the next section, whose chords both have', () => {
+      const shared = (made: DerivedSection) => {
+        const last = made.lines.at(-1)?.at(-1)
+        if (last) last.shared = 1
+        return made
+      }
+      const opening = shared(
+        section('VERSE', [
+          words('Lanterns over the water'),
+          words('Carry me to the river'),
+          ['G|Gather ', 'the ', 'morn', 'D|ing '],
+        ])
+      )
+      const opened = (first: string, ...last: string[][]) =>
+        section('CHORUS', [[first], words('Ring all the bells of the town'), ...last])
+
+      it('go on to it, with those chords once', () => {
+        assert.deepEqual(linesOf([opening, opened('D|in ')]), [
+          whole,
+          ['[G]Gather the morn[D]ing in', 'Ring all the bells of the town'],
+        ])
+        // (another chord there is played too)
+        assert.equal(
+          linesOf([opening, opened('D A|in ')])[1]?.[0],
+          '[G]Gather the morn[D]ing [A]in'
+        )
+        assert.equal(linesOf([opening, opened('A|in ')])[1]?.[0], '[G]Gather the morn[D]ing [A]in')
+      })
+
+      it('are not left cut short at the end of a section that goes back to it', () => {
+        // (Good Good Father: "You're a good, good Fa" at the end of its chorus)
+        const back = opened('D|in ', ['E|Gather ', 'the ', 'morn '])
+        assert.deepEqual(linesOf([opening, back])[1], [
+          '[G]Gather the morn[D]ing in',
+          'Ring all the bells of the town',
+        ])
+        // (the chord on them is played with no words)
+        assert.deepEqual(reconcileChordPro([opening, back], chart)[1]?.after, [['E']])
+      })
+
+      it('stay where nothing has the whole word', () => {
+        const back = opened('D|in ', ['Gather ', 'the ', 'morn '])
+        assert.equal(linesOf([back])[0]?.at(-1), 'Gather the morn')
+      })
+    })
+
+    it('are not chords whose words went back to the section before', () => {
+      // (Build Your Kingdom Here: this threw)
+      const between = section('INTERLUDE', [['G|the ', 'river '], words('Gather the')])
+      const made = linesOf([
+        verse('to '),
+        between,
+        section('CHORUS', [words('morning in'), words('Ring all the bells of the town')]),
+      ])
+      assert.deepEqual(made[0], ['Lanterns over the water', 'Carry me to [G]the river'])
+      assert.equal(made[2]?.[0], 'Gather the morning in')
+    })
+
     it('are left out where they are only the start of a word that the next section has', () => {
       const cut = section('CHORUS', [
         words('Gather the morning in'),
