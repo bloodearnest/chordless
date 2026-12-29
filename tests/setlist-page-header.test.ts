@@ -967,6 +967,8 @@ describe('the setlist page: header, menu and keys', () => {
           await until(() => sheetOf(0) && pressed() === 'true')
           expect(sheetOf(0)?.hasAttribute('hidden')).to.equal(false)
           expect(lyricsOf(0)?.style.display).to.equal('none')
+          // (the address follows a step after the view)
+          await until(() => rig.visited.at(-1)?.url.endsWith('?melody'))
           expect(rig.visited.at(-1)).to.deep.equal({
             url: `/setlist/${rig.page.currentSetlistId}/song/0?melody`,
             replace: true,
@@ -997,6 +999,7 @@ describe('the setlist page: header, menu and keys', () => {
             ?.shadowRoot?.querySelectorAll<HTMLButtonElement>('[role="option"]')[0]
             ?.click()
           await until(() => sheetOf(0)?.hasAttribute('hidden') && pressed() === 'false')
+          await until(() => !rig.visited.at(-1)?.url.endsWith('?melody'))
           expect(sheetOf(0)?.hasAttribute('hidden')).to.equal(true)
           expect(lyricsOf(0)?.style.display).to.equal('')
           expect(rig.visited.at(-1)?.url).to.not.contain('melody')
