@@ -1,9 +1,11 @@
 /** Church team setlists: the same versioned changes used by the offline sync engine. */
+import { DATA_VERSION } from '../../src/js/data-version.ts'
 import type { SpaceOp, SpaceOpResult, SpaceSetlist } from '../../src/js/space-data-types.ts'
 import type { ChurchRequest } from './church-api.ts'
 import type { D1Db } from './d1.ts'
 import { isRecord, Refusal } from './http.ts'
 import { SETLIST_ID } from './personal-contract.ts'
+import { mayLeaveOut, putBack } from './put-back.ts'
 import { setlistSnapshot } from './setlist-account.ts'
 import { writeSetlistBatch } from './setlist-batch.ts'
 import { Invalid, parseSetlist } from './space-data.ts'
@@ -138,8 +140,8 @@ export async function teamSetlists(
     return setlistSnapshot(request, data, identity.sub)
   }
   if (resource === 'batch') {
-    return writeSetlistBatch(request, env, op =>
-      applyTeamSetlist(db, team, access, identity.sub, op)
+    return writeSetlistBatch(request, env, (op, known) =>
+      applyTeamSetlist(db, team, access, identity.sub, op, known)
     )
   }
   throw new Refusal(404, 'Not found')
@@ -151,7 +153,8 @@ export async function applyTeamSetlist(
   team: string,
   access: TeamAccess,
   account: string,
-  value: unknown
+  value: unknown,
+  known: number = DATA_VERSION
 ): Promise<SpaceOpResult> {
   if (
     !isRecord(value) ||
@@ -196,6 +199,8 @@ export async function applyTeamSetlist(
     if (error instanceof Invalid) return { status: 'invalid', error: error.message }
     throw error
   }
+  if (base !== null && mayLeaveOut('setlist', known))
+    record = putBack('setlist', await current(db, team, op.id, account), record, known)
   // A team's leader is chosen from the church's people, but a name in words can be there: it is what a leader with no account
   // becomes when an older team moved into its church (docs/CENTRAL_STORAGE.md), or a visiting one from an email. It is never
   // beside a person: choosing a leader replaces it. An update that says nothing of it leaves it alone

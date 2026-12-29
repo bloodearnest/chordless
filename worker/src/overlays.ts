@@ -16,6 +16,7 @@
  * A deletion is said, not left out (docs/SYNC_ARCHITECTURE.md): a setting deleted is `null`, a setlist's or song's overlay with
  * nothing left is `{}`. What is left out is what the account cannot reach, which a device keeps.
  */
+import { dataVersionOf } from '../../src/js/data-version.ts'
 import {
   PERSONAL_PREFERENCE_KEYS,
   RETIRED_PREFERENCE_KEYS,
@@ -23,6 +24,7 @@ import {
 import type { D1Db } from './d1.ts'
 import { conditionalJson, isRecord, limitedJson, Refusal, readJson } from './http.ts'
 import { SETLIST_ID } from './personal-contract.ts'
+import { mayLeaveOut, putBack } from './put-back.ts'
 
 const MAX_DOCUMENT_BYTES = 1024 * 1024
 
@@ -86,6 +88,18 @@ async function reachableSongs(db: D1Db, account: string, uuids: string[]): Promi
   return new Set(results.map(row => row.song_uuid))
 }
 
+/** What was put back into an overlay that was sent with nothing in it is not: that is how a deletion is said, of all there was */
+function withoutDeleted(whole: Overlays, sent: Overlays): Overlays {
+  const of = (part: 'setlists' | 'songs') =>
+    Object.fromEntries(
+      Object.entries(whole[part]).map(([id, overlay]) => [
+        id,
+        Object.keys(sent[part][id]).length ? overlay : {},
+      ])
+    )
+  return { ...whole, setlists: of('setlists'), songs: of('songs') }
+}
+
 /** The document without what the account cannot reach */
 async function reachable(db: D1Db, account: string, overlays: Overlays): Promise<Overlays> {
   const setlists = await reachableSetlists(db, account, Object.keys(overlays.setlists))
@@ -118,8 +132,14 @@ export async function writeOverlays(db: D1Db, account: string, request: Request)
   const base = sent.baseVersion
   if (!Number.isInteger(base) || (base as number) < 0)
     throw new Refusal(400, 'A write needs the version it was made from')
-  const overlays = parse(sent.body)
+  let overlays = parse(sent.body)
   if (typeof overlays === 'string') throw new Refusal(400, overlays)
+  const known = dataVersionOf(request.headers)
+  if (mayLeaveOut('overlays', known))
+    overlays = withoutDeleted(
+      putBack('overlays', (await current(db, account)).body, overlays, known),
+      overlays
+    )
   const body = JSON.stringify(await reachable(db, account, overlays))
   const now = new Date().toISOString()
   try {

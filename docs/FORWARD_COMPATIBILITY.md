@@ -34,6 +34,16 @@ not a record's: a record that a new app wrote may since have been changed by an 
 A field that is added is listed in `ADDED_IN` with the new version. `tests/data-version.node.test.ts` fails for one that is not. It is not
 `DB_VERSION`, which is the shape of the local IndexedDB database on a device, and cannot go back.
 
+## What the Worker puts back
+
+An app from before 2026-12-29 drops what it does not know, and cannot be changed. So the Worker puts back, in what was sent, each field of
+`ADDED_IN` that is newer than its sender's data version and is there now (`worker/src/put-back.ts`). A field that the sender knows and leaves out
+was taken out. An overlay sent as `{}` is a deletion, and stays one. `chordless.put_back` on the request's span says what was.
+
+The sender of a song is told the hash of what it sent, not of what is stored, and takes the whole song at its next sync. **This prevents the loss
+and not all of the trouble:** an app from before 2026.12.29.2 that takes a song with a field it does not know sees its own copy as edited, and
+says so if another person then changes the song. So a field of a song's bundle still waits until those are gone.
+
 ## Where a new field goes
 
 Versions already out keep a new field in some places and lose it in others. `just released-sync` says which, for each it tests.
@@ -42,7 +52,7 @@ Versions already out keep a new field in some places and lose it in others. `jus
 | --- | --- |
 | a setlist's `body`, an entry's `extra`, an annotation | all still in use: **put it here** |
 | a song's bundle | from 2026.12.29.2 |
-| an entry itself, inside `extra.structure`, a setlist's overlay beside `state` and `local` | from the release with this page |
+| an entry itself, inside `extra.structure`, a setlist's overlay beside `state` and `local` | from the release with this page; for older ones the Worker puts it back |
 | a setlist itself | the same, and the Worker needs a column for it: only what the Worker has to read |
 | a song's details (`SpaceSong`) | the Worker needs a column, and keeps it when a sender leaves it out |
 
@@ -71,5 +81,4 @@ and `just released-sync` says when every version it tests keeps it.
 
 - A field beside `body` and `songs` on a setlist, or a new detail of a song, sent to a Worker that has no column for it (one that was rolled
   back) is dropped without a word. A JSON column for the rest would keep it.
-- Versions published before these rules still lose what is in the places above. Only the Worker could prevent that, by putting back what a
-  sender that does not know a field left out.
+- A field of a kind that is not in `ADDED_IN` is not put back: the Worker cannot tell it from one that was taken out.

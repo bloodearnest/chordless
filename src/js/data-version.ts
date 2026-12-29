@@ -13,10 +13,14 @@
 export const DATA_VERSION = 1
 
 /**
- * The version that each field added since the first came with, by where it is (`setlist.body.colour`, `setlist.songs.*.extra.capo`): a field
- * that is added raises `DATA_VERSION`, and is listed here with it. `tests/data-version.node.test.ts` fails for one that is not
+ * The version that each field came with, by where it is (`setlist.body.colour`, `setlist.songs.*.extra.capo`), but for those from before
+ * there were versions: a field that is added raises `DATA_VERSION`, and is listed here with it. `tests/data-version.node.test.ts` fails for one
+ * that is not. The Worker puts back those that a sender is too old to know (worker/src/put-back.ts)
  */
-export const ADDED_IN: Readonly<Record<string, number>> = {}
+export const ADDED_IN: Readonly<Record<string, number>> = {
+  // (the apps from before 2026.12.29.2 leave it out)
+  'song.baseMusicxml': 1,
+}
 
 export const DATA_VERSION_HEADER = 'X-Chordless-Data-Version'
 

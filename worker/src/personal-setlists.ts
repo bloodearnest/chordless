@@ -15,6 +15,7 @@ import type { D1Db } from './d1.ts'
 import type { Env } from './env.ts'
 import { isRecord, jsonResponse } from './http.ts'
 import { SETLIST_ID } from './personal-contract.ts'
+import { mayLeaveOut, putBack } from './put-back.ts'
 import { setlistSnapshot } from './setlist-account.ts'
 import { writeSetlistBatch } from './setlist-batch.ts'
 import { Invalid, parseSetlist } from './space-data.ts'
@@ -33,7 +34,12 @@ async function mine(db: D1Db, account: string, id: string): Promise<SpaceSetlist
   return row ? fromRow(row) : null
 }
 
-async function apply(db: D1Db, account: string, value: unknown): Promise<SpaceOpResult> {
+async function apply(
+  db: D1Db,
+  account: string,
+  value: unknown,
+  known: number
+): Promise<SpaceOpResult> {
   if (
     !isRecord(value) ||
     value.kind !== 'setlist' ||
@@ -68,6 +74,8 @@ async function apply(db: D1Db, account: string, value: unknown): Promise<SpaceOp
     if (error instanceof Invalid) return { status: 'invalid', error: error.message }
     throw error
   }
+  if (base !== null && mayLeaveOut('setlist', known))
+    record = putBack('setlist', await mine(db, account, op.id), record, known)
   if (record.leaderId !== null && record.leaderId !== account)
     return { status: 'invalid', error: 'The leader of your own setlist is you, or a name' }
   if (record.leaderId !== null && record.leaderName)
@@ -152,5 +160,5 @@ export async function listPersonalSetlists(db: D1Db, account: string, request: R
 }
 
 export async function writePersonalSetlists(db: D1Db, account: string, request: Request, env: Env) {
-  return writeSetlistBatch(request, env, op => apply(db, account, op))
+  return writeSetlistBatch(request, env, (op, known) => apply(db, account, op, known))
 }
