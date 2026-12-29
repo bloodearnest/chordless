@@ -194,6 +194,44 @@ describe('deriveChordPro, structure', () => {
     assert.deepEqual(words(deriveSections(score, { lastRowLastPass: true })), ['a one', 'b three'])
   })
 
+  describe('an ending for some of the times through', () => {
+    const rows = (syllables: string[], label?: string) =>
+      bar([note('C', 4, { duration: 4, syllables })], label ? { ending: ending(label) } : {})
+    const verse = (...syllables: string[]) => ({ ...rows(syllables), section: 'V' })
+
+    it('has a row for each of those, in order: the first is not the first verse’s', () => {
+      // (Man Of Sorrows: "thorns" and "tree" are the 2nd verse's and the 3rd's)
+      const score = melodyOf(null, [
+        verse('a', 'b', 'c'),
+        rows(['laid'], '1'),
+        rows(['of', 'to'], '2,3'),
+        rows(['thorns', 'tree'], '2,3'),
+      ])
+      assert.deepEqual(words(deriveSections(score)), ['a laid', 'b of thorns', 'c to tree'])
+      const apart = melodyOf(null, [
+        verse('a', 'b', 'c', 'd'),
+        rows(['side', 'by'], '1,3'),
+        rows(['life', 'sight'], '2,4'),
+      ])
+      assert.deepEqual(words(deriveSections(apart)), ['a side', 'b life', 'c by', 'd sight'])
+    })
+
+    it('has the rows of the verses where they are sung more times than there are', () => {
+      // (Spirit Break Out: two verses, and a third time)
+      const score = melodyOf(null, [verse('a', 'b'), rows(['x'], '1'), rows(['one', 'two'], '2,3')])
+      assert.deepEqual(words(deriveSections(score)), ['a x', 'b two'])
+    })
+
+    it('has the rows of the verses where each of them has its own there', () => {
+      const score = melodyOf(null, [
+        verse('a', 'b', 'c'),
+        rows(['x'], '1'),
+        rows(['', 'two', 'three'], '2,3'),
+      ])
+      assert.deepEqual(words(deriveSections(score)), ['a x', 'b two', 'c three'])
+    })
+  })
+
   it('reads an ending that has no words for a verse with the first words it has', () => {
     const score = melodyOf(null, [
       bar([note('C', 4, { duration: 4, syllables: ['a', 'b'] })], { section: 'V' }),

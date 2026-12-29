@@ -106,6 +106,33 @@ const sungNotes = (m: ScoreMeasure): ScoreNote[] =>
 /** The numbers of the ending a measure is under (none if it is under none) */
 const endingNumbers = (m: ScoreMeasure): number[] => m.ending?.label.split(',').map(Number) ?? []
 
+/** The rows of words that some measures have */
+const rowsIn = (measures: ScoreMeasure[]): number =>
+  Math.max(
+    0,
+    ...measures
+      .flatMap(sungNotes)
+      .map(({ syllables }) => syllables.findLastIndex(syllable => syllable.trim()) + 1)
+  )
+
+/**
+ * The row of a measure that has the words of a verse (0 is the first), of so many. It is the verse's own, but in an ending for some of the times
+ * through ("2,3") that has a row for each of them, and no more: its first is then for the first of those, whichever verse that is. (Man Of Sorrows: the
+ * rows "thorns" and "tree" are the 2nd verse's last word and the 3rd's.) Only where each time through is a verse of its own: Spirit Break Out sings
+ * two three times, and the rows of its "2,3" are the two
+ */
+function rowOf(measures: ScoreMeasure[], index: number, verse: number, verses: number): number {
+  const label = item(measures, index).ending?.label
+  const nums = endingNumbers(item(measures, index))
+  const nth = nums.indexOf(verse + 1)
+  if (nth < 0 || Math.max(...nums) > verses) return verse
+  // (all of the ending's bars: one of them can have a word that every verse sings)
+  let [from, to] = [index, index + 1]
+  while (measures[from - 1]?.ending?.label === label) from--
+  while (measures[to]?.ending?.label === label) to++
+  return rowsIn(measures.slice(from, to)) === nums.length ? nth : verse
+}
+
 /** Whether the measure is in a numbered ending that is not the first (the verses after the first play it) */
 function laterEnding(m: ScoreMeasure): boolean {
   const nums = endingNumbers(m)
@@ -266,15 +293,18 @@ function tokensOf(
   shared: Set<number> | null = null
 ): Token[] {
   const tokens: Token[] = []
+  const verses = rowsIn(windows.map(w => item(measures, w.index)).filter(({ ending }) => !ending))
   for (const [place, w] of windows.entries()) {
     const m = item(measures, w.index)
     const notes = sungNotes(m)
+    // (the words that lead into a section are in its own rows, though they are printed in an ending of the one before)
+    const line = w.pickup ? row : rowOf(measures, w.index, row, verses)
     // (a numbered ending with no words of its own for this verse shares the first it has)
     const own =
-      m.ending || shared?.has(w.index) ? notes.some(e => (e.syllables[row] ?? '').trim()) : true
+      m.ending || shared?.has(w.index) ? notes.some(e => (e.syllables[line] ?? '').trim()) : true
     for (const e of notes) {
       if (e.start < w.from - EPS || e.start >= w.to - EPS) continue
-      const s = (own ? e.syllables[row] : e.syllables.find(x => x.trim())) ?? ''
+      const s = (own ? e.syllables[line] : e.syllables.find(x => x.trim())) ?? ''
       if (!s.trim()) continue
       tokens.push({
         measure: w.index,
