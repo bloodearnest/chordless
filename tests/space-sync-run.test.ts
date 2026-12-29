@@ -327,6 +327,26 @@ describe('the sync of a space', function () {
   })
 
   describe('that the app starts by itself', () => {
+    it('can be waited for, by a test', async () => {
+      const id = await personal()
+      let answer = () => {}
+      const held = new Promise<void>(resolve => {
+        answer = resolve
+      })
+      const serve = window.fetch
+      window.fetch = async (input, init) => {
+        const response = await serve(input, init)
+        await held
+        return response
+      }
+      start()
+      await waitUntil(() => asked.length > 0, 'the sync as the app opens')
+      expect(lastSyncOf(id), 'it is not over').to.equal(null)
+      setTimeout(answer, 20)
+      await backgroundSyncsDone()
+      expect(lastSyncOf(id)).to.be.a('string')
+    })
+
     it('sends an edit as it is made, and knows of it until it is sent', async () => {
       const id = await church()
       start()
