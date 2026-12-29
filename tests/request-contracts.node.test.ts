@@ -14,6 +14,7 @@ import { z } from 'zod'
 import { PAD_FILE_KEYS } from '../src/js/media/pad-keys.ts'
 import { internalRoutes } from '../worker/src/api.ts'
 import type { Env } from '../worker/src/env.ts'
+import type { GoogleApi } from '../worker/src/google-auth.ts'
 import { setlistBatch } from '../worker/src/personal-contract.ts'
 import { handleRequest } from '../worker/src/router.ts'
 import { signAccessToken } from '../worker/src/session-tokens.ts'
@@ -23,22 +24,6 @@ const params = {
   numRuns: Number(process.env.CHORDLESS_FUZZ_RUNS ?? 150),
   seed: Number(process.env.CHORDLESS_FUZZ_SEED ?? 20261229),
 }
-
-/**
- * The routes that still read their body by hand (`lint/no-hand-read-body.grit` lists the files): what they publish is not what they check.
- * Take one out as it is moved to `readBody`; never add one.
- */
-const BY_HAND = new Set([
-  'endSession',
-  'googleSignIn',
-  'linkGoogleAccount',
-  'previewEmailLink',
-  'redeemEmailLink',
-  'renewSessionCookie',
-  'startEmailSignIn',
-  'upgradeSession',
-  'verifyEmailCode',
-])
 
 /** Read more loosely than is published, by decision */
 const READ_AS: Record<string, z.ZodObject> = {
@@ -55,6 +40,10 @@ const NOT_THE_BODY: Record<string, string> = {
 }
 /** An option that is not known is taken for the default, by decision: a setlist is printed all the same (print-pdf.ts, `printPayload`) */
 const DEFAULTS = new Set(['printSetlistPdf'])
+/** A route that refuses everyone, whatever they send: it is for a page from before sessions (session.ts, `handleSessionUpgrade`) */
+const REFUSES_ALL = new Set(['upgradeSession'])
+/** Text that a person typed: a code that is not six digits is a wrong one to them (email-login.ts, `handleEmailVerify`) */
+const TYPED = new Set(['verifyEmailCode'])
 
 const bodyOf = ({ request }: RouteConfig): z.ZodObject | undefined => {
   const content = request?.body?.content?.['application/json']
@@ -137,10 +126,15 @@ const LIKELY: Record<string, unknown> = {
   role: 'writer',
   email: 'ann@example.com',
   teams: ['sunday'],
-  code: 'ABCD2345',
+  code: '123 456',
   licences: { a: 1 },
   enabled: true,
   setlistId: 'setlist',
+  address: ' Ann@Example.com ',
+  redirect_uri: 'https://chordless.test',
+  next: '/songs',
+  id: 'a'.repeat(22),
+  refresh_token: 'no.such',
   own: true,
   files: PAD_FILE_KEYS.map(() => 'a'.repeat(64)),
   expected: null,
@@ -199,6 +193,18 @@ const placeOf = (path: string, name: string) =>
       : 'own'
     : (PLACES[name] ?? 'none')
 
+const claims = { sub: 'google-admin', email: 'admin@example.com', email_verified: true }
+/** Google, which takes any code */
+const google = {
+  exchangeCode: async () => ({
+    access_token: 'a',
+    expires_in: 1,
+    scope: '',
+    id_token: 'i',
+    claims,
+  }),
+} as unknown as GoogleApi
+
 /** An admin of a church, with a song in its library and in their own, and what they send to a route */
 async function admin() {
   const kept = new Map<string, string>()
@@ -227,8 +233,10 @@ async function admin() {
       delete: async () => undefined,
     },
     SESSION_SIGNING_KEY: Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('base64'),
+    EMAIL: { send: async () => undefined } as never,
     GOOGLE_CLIENT_ID: 'test',
     GOOGLE_CLIENT_SECRET: 'test',
+    GOOGLE_REDIRECT_URI: 'https://chordless.test',
     ASSETS: { fetch: async () => new Response(null, { status: 404 }) },
   } satisfies Env
   const token = await signAccessToken(
@@ -251,7 +259,8 @@ async function admin() {
         }
       ),
       env,
-      { waitUntil: () => undefined }
+      { waitUntil: () => undefined },
+      google
     )
   return async (route: RouteConfig) => {
     if (route.path.includes('{songId}')) {
@@ -273,7 +282,7 @@ describe('what a route’s contract refuses, it refuses, and nothing else', () =
   for (const route of internalRoutes) {
     const name = String(route.operationId)
     const schema = READ_AS[name] ?? bodyOf(route)
-    if (!schema || BY_HAND.has(name) || DEFAULTS.has(name)) continue
+    if (!schema || DEFAULTS.has(name) || REFUSES_ALL.has(name)) continue
     test(name, async () => {
       const send = await (await admin())(route)
       const seen = { taken: 0, refused: 0 }
@@ -282,9 +291,13 @@ describe('what a route’s contract refuses, it refuses, and nothing else', () =
           const read = schema.safeParse(body)
           const response = await send(body)
           assert.ok(response.status < 500, `${response.status} for ${JSON.stringify(body)}`)
-          const refused =
-            response.status === 400 &&
-            ((await response.clone().json()) as { error?: string }).error !== NOT_THE_BODY[name]
+          const said = (await response
+            .clone()
+            .json()
+            .catch(() => ({}))) as { error?: string; reason?: string }
+          const refused = TYPED.has(name)
+            ? response.status === 401 && said.reason === 'wrong'
+            : response.status === 400 && said.error !== NOT_THE_BODY[name]
           assert.equal(
             refused,
             !read.success,
@@ -299,9 +312,14 @@ describe('what a route’s contract refuses, it refuses, and nothing else', () =
     })
   }
 
-  test('of those that do not yet, each is still there', () => {
+  test('of those that are apart, each is still there', () => {
     const names = new Set(internalRoutes.map(route => route.operationId))
-    for (const name of [...BY_HAND, ...DEFAULTS, ...Object.keys({ ...READ_AS, ...NOT_THE_BODY })])
+    for (const name of [
+      ...DEFAULTS,
+      ...REFUSES_ALL,
+      ...TYPED,
+      ...Object.keys({ ...READ_AS, ...NOT_THE_BODY }),
+    ])
       assert.ok(names.has(name), name)
   })
 })

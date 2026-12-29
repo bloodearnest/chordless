@@ -1,5 +1,4 @@
-/** Session contracts describe the existing wire format. The handlers retain the
- * original body readers, cookie handling and order of checks for offline clients. */
+/** The routes to sign in, and to stay signed in. What a request may say is in session-contract.ts, which the handlers read it by */
 import type { RouteConfig } from '@hono/zod-openapi'
 import type { Handler, Hono } from 'hono'
 import { z } from 'zod'
@@ -19,6 +18,14 @@ import {
   handleSessionToken,
   handleSessionUpgrade,
 } from './session.ts'
+import {
+  codeRequest,
+  emailCode,
+  emailLink,
+  googleCode,
+  optionalRefresh,
+  refresh,
+} from './session-contract.ts'
 
 export interface SessionDeps {
   google?: GoogleApi
@@ -49,12 +56,6 @@ const googleLogin = z
     session: session.optional(),
   })
   .meta({ id: 'GoogleLogin' })
-const googleCode = body(
-  z.object({
-    code: nonempty,
-    redirect_uri: nonempty.optional().describe('Defaults to the configured redirect URI.'),
-  })
-)
 const cookieHeaders = {
   'Set-Cookie': {
     description: 'Session cookie, or an expired cookie to clear it.',
@@ -69,12 +70,9 @@ const googleAnswer = cookieAnswer(
   'Google profile and tokens, with a session when configured',
   googleLogin
 )
-const refresh = z.object({ refresh_token: nonempty })
-const optionalRefresh = { body: { required: false, content: json(refresh.partial()) } }
-const address = text.describe('Email address, trimmed and lowercased before use.')
+const mayRefresh = { body: { required: false, content: json(optionalRefresh) } }
 const code = text.regex(/^\s*(?:\d\s*){6}$/)
 const emailSession = session.extend({ email: text })
-const link = body(z.object({ id: text.regex(/^[A-Za-z0-9_-]{16,64}$/) }))
 const unavailable = { description: 'Sessions are not set up', content: errorBody }
 const emailUnavailable = { description: 'Email sign-in is not set up', content: errorBody }
 const invalidLink = { description: 'Invalid or expired link', content: errorBody }
@@ -96,7 +94,7 @@ export function registerSessions(api: Hono<Api>, routes: RouteConfig[]) {
     {
       path: '/oauth/callback',
       operationId: 'googleSignIn',
-      request: googleCode,
+      request: body(googleCode),
       responses: { ...errors, 200: googleAnswer },
     },
     c =>
@@ -113,7 +111,7 @@ export function registerSessions(api: Hono<Api>, routes: RouteConfig[]) {
       path: '/oauth/link',
       operationId: 'linkGoogleAccount',
       security: authenticated.security,
-      request: googleCode,
+      request: body(googleCode),
       responses: {
         ...errors,
         200: googleAnswer,
@@ -168,7 +166,7 @@ export function registerSessions(api: Hono<Api>, routes: RouteConfig[]) {
       path: '/session/cookie',
       operationId: 'renewSessionCookie',
       security: cookieSecurity,
-      request: optionalRefresh,
+      request: mayRefresh,
       responses: {
         200: cookieAnswer('Cookie renewed', z.strictObject({ signed_in: z.literal(true) })),
         401: cookieAnswer('Cookie cleared', z.strictObject({ error: z.literal('signed_out') })),
@@ -184,7 +182,7 @@ export function registerSessions(api: Hono<Api>, routes: RouteConfig[]) {
       path: '/session/logout',
       operationId: 'endSession',
       security: cookieSecurity,
-      request: optionalRefresh,
+      request: mayRefresh,
       responses: {
         200: cookieAnswer('Signed out', z.strictObject({ success: z.literal(true) })),
         403: errors[403],
@@ -198,12 +196,7 @@ export function registerSessions(api: Hono<Api>, routes: RouteConfig[]) {
     {
       path: '/session/email/start',
       operationId: 'startEmailSignIn',
-      request: body(
-        z.object({
-          address,
-          next: text.optional().describe('Return path in the app. Invalid paths default to /.'),
-        })
-      ),
+      request: body(codeRequest),
       responses: {
         ...errors,
         200: answer('Request accepted', z.strictObject({ ok: z.literal(true) })),
@@ -218,7 +211,7 @@ export function registerSessions(api: Hono<Api>, routes: RouteConfig[]) {
     {
       path: '/session/email/verify',
       operationId: 'verifyEmailCode',
-      request: body(z.object({ address, code })),
+      request: body(emailCode),
       responses: {
         ...errors,
         200: cookieAnswer('Session for the verified address', emailSession),
@@ -238,7 +231,7 @@ export function registerSessions(api: Hono<Api>, routes: RouteConfig[]) {
     {
       path: '/session/email/link',
       operationId: 'redeemEmailLink',
-      request: link,
+      request: body(emailLink),
       responses: {
         ...errors,
         200: cookieAnswer('Session and return path', emailSession.extend({ next: text })),
@@ -252,7 +245,7 @@ export function registerSessions(api: Hono<Api>, routes: RouteConfig[]) {
     {
       path: '/session/email/link/peek',
       operationId: 'previewEmailLink',
-      request: link,
+      request: body(emailLink),
       responses: {
         ...errors,
         200: answer(

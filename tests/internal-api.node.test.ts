@@ -295,8 +295,8 @@ const publicRequests = new Map([
   ['POST /session/upgrade', 401],
   ['POST /session/email/start', 400],
   ['POST /session/email/verify', 401],
-  ['POST /session/email/link', 401],
-  ['POST /session/email/link/peek', 401],
+  ['POST /session/email/link', 400],
+  ['POST /session/email/link/peek', 400],
 ])
 const cookieRequests = new Map([
   ['POST /session/cookie', 401],

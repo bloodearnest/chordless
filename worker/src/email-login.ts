@@ -16,7 +16,9 @@ import { toBase64Url } from '../../src/js/base64url.ts'
 import { sha256Hex } from '../../src/js/utils/bytes.ts'
 import type { D1Db } from './d1.ts'
 import type { Env } from './env.ts'
-import { jsonResponse, readJson, refusing } from './http.ts'
+import { jsonResponse, refusing } from './http.ts'
+import { readBody, readBodyOrNull } from './request.ts'
+import { codeRequest, emailCode, emailLink } from './session-contract.ts'
 import { withSessionCookie } from './session-cookie.ts'
 import { issueSession } from './session-tokens.ts'
 import { insertInto, query, sql } from './sql.ts'
@@ -38,13 +40,6 @@ export const EMAIL_PROVIDER = 'email'
 const hashed = (env: Env, ...parts: string[]) =>
   sha256Hex([env.SESSION_SIGNING_KEY, ...parts].join('\n'))
 
-/** An address as it is compared: trimmed, lower case; undefined if it is not one */
-export function cleanAddress(value: unknown): string | undefined {
-  if (typeof value !== 'string') return undefined
-  const address = value.trim().toLowerCase()
-  return address.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address) ? address : undefined
-}
-
 /** Six digits, each equally likely */
 function newCode(): string {
   const limit = 4_294_967_296 - (4_294_967_296 % 1_000_000)
@@ -52,13 +47,6 @@ function newCode(): string {
   do crypto.getRandomValues(word)
   while (word[0] >= limit)
   return String(word[0] % 1_000_000).padStart(6, '0')
-}
-
-/** A page of the app to come back to, as a path: not another site, and not an address with a scheme */
-export function cleanNext(value: unknown): string | undefined {
-  return typeof value === 'string' && value.length <= 300 && /^\/(?![/\\])\S*$/.test(value)
-    ? value
-    : undefined
 }
 
 /** The link in the email: the page that signs in with it, and an id that means nothing but this row (`login_codes`) */
@@ -125,10 +113,7 @@ export function handleEmailStart(
   now: Date = new Date()
 ): Promise<Response> {
   return refusing(async () => {
-    const body = await readJson(request)
-    const address = cleanAddress(body.address)
-    if (!address) return jsonResponse({ error: 'invalid_address' }, 400)
-    const next = cleanNext(body.next)
+    const { address, next } = await readBody(request, codeRequest)
     if (!env.DB || !env.EMAIL) return jsonResponse({ error: 'Email sign-in is not set up' }, 503)
     if (!(await allowed(request, env))) {
       annotateRequest({ 'chordless.auth.email_result': 'sender_limited' })
@@ -217,11 +202,10 @@ export function handleEmailVerify(
   now: Date = new Date()
 ): Promise<Response> {
   return refusing(async () => {
-    const body = await readJson(request)
-    const address = cleanAddress(body.address)
-    const code = typeof body.code === 'string' ? body.code.replace(/\s/g, '') : ''
-    if (!address || !/^\d{6}$/.test(code))
-      return jsonResponse({ error: 'invalid_code', reason: 'wrong' }, 401)
+    // (what a person typed, which the form does not check: five digits are a wrong code to them, and not a request that is not well formed)
+    const typed = await readBodyOrNull(request, emailCode)
+    if (!typed) return jsonResponse({ error: 'invalid_code', reason: 'wrong' }, 401)
+    const { address, code } = typed
     if (!env.DB) return jsonResponse({ error: 'Email sign-in is not set up' }, 503)
 
     const refused = (reason: 'wrong' | 'expired' | 'too_many') => {
@@ -271,10 +255,9 @@ interface LinkRow {
 }
 
 /** The row a link's id names, if it has not run out */
-async function linkRow(env: Env, id: unknown, now: Date): Promise<LinkRow | null> {
-  if (typeof id !== 'string' || !/^[A-Za-z0-9_-]{16,64}$/.test(id) || !env.DB) return null
+async function linkRow(env: Env, db: D1Db, id: string, now: Date): Promise<LinkRow | null> {
   const row = await query(
-    env.DB,
+    db,
     sql`SELECT address_hash, address, code, next, expires_at FROM login_codes WHERE link_hash = ${await hashed(env, 'link', id)}`
   ).first<LinkRow>()
   return row?.address && row.expires_at > now.toISOString() ? row : null
@@ -285,7 +268,7 @@ async function linkRow(env: Env, id: unknown, now: Date): Promise<LinkRow | null
  *
  * Signs in with the link in the email: a session for the address it was sent to, as `/session/email/verify`
  * answers, with the page to go on to (`next`). The link and the code are one row: using either ends both. 401
- * `invalid_link` for an id that is not one, has been used, was replaced by a newer code, or has run out.
+ * `invalid_link` for an id that has been used, was replaced by a newer code, or has run out; 400 for one that is not an id.
  */
 export function handleEmailLink(
   request: Request,
@@ -294,7 +277,7 @@ export function handleEmailLink(
 ): Promise<Response> {
   return refusing(async () => {
     if (!env.DB) return jsonResponse({ error: 'Email sign-in is not set up' }, 503)
-    const row = await linkRow(env, (await readJson(request)).id, now)
+    const row = await linkRow(env, env.DB, (await readBody(request, emailLink)).id, now)
     if (!row) {
       annotateRequest({ 'chordless.auth.email_result': 'link_expired' })
       return jsonResponse({ error: 'invalid_link' }, 401)
@@ -330,7 +313,7 @@ export function handleEmailLinkPeek(
 ): Promise<Response> {
   return refusing(async () => {
     if (!env.DB) return jsonResponse({ error: 'Email sign-in is not set up' }, 503)
-    const row = await linkRow(env, (await readJson(request)).id, now)
+    const row = await linkRow(env, env.DB, (await readBody(request, emailLink)).id, now)
     if (!row) return jsonResponse({ error: 'invalid_link' }, 401)
     return jsonResponse({ address: row.address, code: row.code, next: row.next ?? '/' })
   })
