@@ -9,8 +9,8 @@ import {
   SETLIST_FIELDS,
   type SpaceSetlist,
   type SpaceSetlistSong,
-} from '../../src/js/space-data-types.ts'
-import { unknownIn, withUnknown } from '../../src/js/unknown-fields.ts'
+} from '../../src/js/sync/space-data-types.ts'
+import { unknownIn, withUnknown } from '../../src/js/sync/unknown-fields.ts'
 import { isRecord, limitedJson } from './http.ts'
 import { MAX_KEPT_BYTES, toKeep } from './kept-fields.ts'
 

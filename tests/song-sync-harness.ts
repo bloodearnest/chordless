@@ -1,12 +1,12 @@
 /** One song on a device and in its library, in memory: what a sync of the songs sends, asks for and keeps */
 import assert from 'node:assert/strict'
+import type { WorkerConnection } from '../src/js/account/worker-call.ts'
 import type { ChordProRecord, ScoreRecord, SongRecord } from '../src/js/data-types.ts'
-import { dataVersionOf } from '../src/js/data-version.ts'
 import { type ChordlessDB, NO_CHANGE } from '../src/js/db.ts'
-import type { SpaceSong } from '../src/js/space-data-types.ts'
+import { dataVersionOf } from '../src/js/sync/data-version.ts'
+import type { SpaceSong } from '../src/js/sync/space-data-types.ts'
 import { sha256Hex } from '../src/js/utils/bytes.ts'
 import { hashText } from '../src/js/utils/hash.ts'
-import type { WorkerConnection } from '../src/js/worker-call.ts'
 import { putBack } from '../worker/src/put-back.ts'
 
 export const CHART = '{title: Song}\n[G]Holy'

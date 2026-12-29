@@ -2,9 +2,9 @@
 import { expect, fixture, html } from '@open-wc/testing'
 import type { LineChordsEditor } from '../src/components/line-chords.ts'
 import '../src/components/line-chords.ts'
-import type { LineChords } from '../src/js/line-chords.ts'
-import type { ChordAt } from '../src/js/sheet-chords.ts'
-import type { LineWord } from '../src/js/sheet-words.ts'
+import type { LineChords } from '../src/js/chart/line-chords.ts'
+import type { ChordAt } from '../src/js/score/sheet-chords.ts'
+import type { LineWord } from '../src/js/score/sheet-words.ts'
 import { must } from './must.ts'
 import { A11Y } from './test-helpers.ts'
 

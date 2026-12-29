@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import type { WorkerConnection } from '../src/js/account/worker-call.ts'
 import type { ScoreRecord, SongRecord } from '../src/js/data-types.ts'
 import { type ChordlessDB, NO_CHANGE } from '../src/js/db.ts'
 import {
@@ -9,11 +10,10 @@ import {
   syncLibrarySongs,
   syncPersonalLibrarySongs,
   syncSongsThen,
-} from '../src/js/library-song-sync.ts'
-import type { SpaceSong } from '../src/js/space-data-types.ts'
+} from '../src/js/sync/library-song-sync.ts'
+import type { SpaceSong } from '../src/js/sync/space-data-types.ts'
 import { sha256Hex } from '../src/js/utils/bytes.ts'
 import { hashText } from '../src/js/utils/hash.ts'
-import type { WorkerConnection } from '../src/js/worker-call.ts'
 
 const chart = (body: string) => `{title: Song}\n${body}`
 const makeSong = (content: string): SongRecord => ({

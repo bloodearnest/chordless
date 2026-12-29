@@ -37,7 +37,7 @@ export async function tellDatabaseIsNewer(): Promise<void> {
   toldDatabaseIsNewer = true
   const [{ toast }, { appUpdate }] = await Promise.all([
     import('./toast.ts'),
-    import('./app-update.ts'),
+    import('./app/app-update.ts'),
   ])
   toast(t('toast-db-too-new'), {
     kind: 'error',
@@ -53,7 +53,7 @@ export async function tellDatabaseIsNewer(): Promise<void> {
 export async function tellDatabaseWasUpgraded(): Promise<void> {
   const [{ toast }, { appUpdate }] = await Promise.all([
     import('./toast.ts'),
-    import('./app-update.ts'),
+    import('./app/app-update.ts'),
   ])
   toast(t('toast-db-updated-elsewhere'), {
     kind: 'error',

@@ -33,7 +33,7 @@ const NEVER_CACHED = (path: string) =>
   path.startsWith('icons/splash/')
 
 // Not precached, so the install stays quick, but fetched and kept shortly after the app has
-// loaded (the page asks: src/js/precache-deferred.ts), so they work offline too: the PDF reader
+// loaded (the page asks: src/js/app/precache-deferred.ts), so they work offline too: the PDF reader
 // (1.6 MB, and the lead sheet reader that goes with it, for a PDF shared to the app), Verovio
 // (7.2 MB, the lead sheet view's engraver) and the Help pictures (public/help)
 const DEFERRED = (path: string) =>

@@ -7,10 +7,10 @@
   },
   "include": [
     "src/service-worker.*",
-    "src/js/service-worker-core.*",
-    "src/js/space-push.ts",
-    "src/js/auth-db.*",
-    "src/js/shared-incoming.*",
+    "src/js/app/service-worker-core.*",
+    "src/js/sync/space-push.ts",
+    "src/js/account/auth-db.*",
+    "src/js/import/shared-incoming.*",
     "src/env.d.ts"
   ]
 }

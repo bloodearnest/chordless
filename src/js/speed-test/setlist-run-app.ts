@@ -7,9 +7,9 @@
  * test started on.
  */
 import '../../components/speed-test-banner.ts'
-import type { SupportInfo } from '../contact.ts'
-import { goTo } from '../navigation.ts'
-import { buildUrl } from '../router.ts'
+import type { SupportInfo } from '../app/contact.ts'
+import { goTo } from '../app/navigation.ts'
+import { buildUrl } from '../app/router.ts'
 import { deviceFacts, type LowPower, speedTestReport } from './report.ts'
 import { runThroughSetlist, type SetlistRunOutcome } from './setlist-run.ts'
 import { recordSpeedTest, recordSpeedTestFailure, type SpeedTestRun } from './telemetry.ts'

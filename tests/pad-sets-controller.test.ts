@@ -1,14 +1,14 @@
 import { expect } from '@open-wc/testing'
 import { LitElement } from 'lit'
-import { PAD_FILE_KEYS } from '../src/js/pad-keys.ts'
+import { PAD_FILE_KEYS } from '../src/js/media/pad-keys.ts'
 import {
   getActivePadSet,
   listPadSets,
   PadSetChangedEvent,
   PadSetListUpdatedEvent,
   setPadSources,
-} from '../src/js/pad-set-service.ts'
-import { PadSetsController } from '../src/js/pad-sets-controller.ts'
+} from '../src/js/media/pad-set-service.ts'
+import { PadSetsController } from '../src/js/media/pad-sets-controller.ts'
 import { makePadSet } from './builders.ts'
 import { MemoryStorage, padSources } from './memory-storage.ts'
 import { suppressConsoleLogs, waitUntil } from './test-helpers.ts'

@@ -7,9 +7,9 @@
  *
  *   /api/(libraries|teams)/<id>/pads…   as /api/space/<id>/pads…
  */
-import { PAD_FILE_KEYS } from '../../src/js/pad-keys.ts'
+import { PAD_FILE_KEYS } from '../../src/js/media/pad-keys.ts'
+import type { TeamRole } from '../../src/js/spaces/team-roles.ts'
 import type { PadFileEntry, PadSetEntry, PadStorage } from '../../src/js/storage/types.ts'
-import type { TeamRole } from '../../src/js/team-roles.ts'
 import { ulid } from '../../src/js/ulid.ts'
 import { toHex } from '../../src/js/utils/bytes.ts'
 import type { D1Db } from './d1.ts'

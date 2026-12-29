@@ -67,17 +67,17 @@ export default defineConfig(({ command, isPreview }) => {
                 // policy pages need only the theme, and the shell can start without evaluating
                 // the home view. This keeps dozens of small files out of the first load.
                 groups: [
-                  { name: 'theme', test: /\/js\/theme-manager\.ts$/, priority: 5 },
-                  { name: 'account', test: /\/js\/google-auth\.ts$/, priority: 4 },
+                  { name: 'theme', test: /\/js\/settings\/theme-manager\.ts$/, priority: 5 },
+                  { name: 'account', test: /\/js\/account\/google-auth\.ts$/, priority: 4 },
                   { name: 'menu', test: /\/components\/nav-menu\.ts$/, priority: 3 },
                   {
                     name: 'songs',
-                    test: /\/js\/song-(read|usage|identity|add|change)\.ts$/,
+                    test: /\/js\/library\/song-(read|usage|identity|add|change)\.ts$/,
                     priority: 2,
                   },
                   {
                     name: 'shell',
-                    test: /\/js\/(app-router|first-use|launch|account-name|media-player-loader)\.ts$/,
+                    test: /\/js\/(app\/app-router|settings\/first-use|app\/launch|account\/account-name|media\/media-player-loader)\.ts$/,
                     priority: 1,
                   },
                   { name: 'home', test: /\/views\/home-view\.ts$/ },

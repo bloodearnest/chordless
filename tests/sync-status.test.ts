@@ -6,9 +6,9 @@ import { expect, fixture, html } from '@open-wc/testing'
 import '../src/components/empty-space.ts'
 import type { EmptySpace } from '../src/components/empty-space.ts'
 import type { Space } from '../src/js/data-types.ts'
-import { emptySpaceKind } from '../src/js/empty-space-kind.ts'
-import { forgetSync, lastSyncOf, recordSync } from '../src/js/last-sync.ts'
-import { SyncStatusEvent, syncRunning, trackSync } from '../src/js/sync-status.ts'
+import { emptySpaceKind } from '../src/js/spaces/empty-space-kind.ts'
+import { forgetSync, lastSyncOf, recordSync } from '../src/js/sync/last-sync.ts'
+import { SyncStatusEvent, syncRunning, trackSync } from '../src/js/sync/sync-status.ts'
 import { clearToasts, shownToast, suppressConsoleLogs, waitUntil } from './test-helpers.ts'
 
 const { describe, it, beforeEach, afterEach } = window

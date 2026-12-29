@@ -1,7 +1,11 @@
 import { expect } from '@open-wc/testing'
-import { createServerShare, findServerShare, stopServerShare } from '../src/js/server-share.ts'
-import { guestShareId, pastedSetlistLink, setlistLink } from '../src/js/setlist-link.ts'
-import { TeamError } from '../src/js/worker-call.ts'
+import { TeamError } from '../src/js/account/worker-call.ts'
+import {
+  createServerShare,
+  findServerShare,
+  stopServerShare,
+} from '../src/js/share/server-share.ts'
+import { guestShareId, pastedSetlistLink, setlistLink } from '../src/js/share/setlist-link.ts'
 
 const { describe, it } = window
 

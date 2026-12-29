@@ -1,9 +1,9 @@
 /**
- * Reading the text of a PDF chart (src/js/pdf-text.ts), with a small PDF made here.
+ * Reading the text of a PDF chart (src/js/import/pdf-text.ts), with a small PDF made here.
  */
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { readPdfText } from '../src/js/pdf-text.ts'
+import { readPdfText } from '../src/js/import/pdf-text.ts'
 
 /** A one-page PDF with a line of text on it */
 function pdfWith(text: string): ArrayBuffer {

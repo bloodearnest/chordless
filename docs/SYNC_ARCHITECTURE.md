@@ -45,7 +45,7 @@ Settled when setlists first moved to the Cloudflare D1 database (2026-11-20), an
   Lock for each space stops two tabs sending together.
 - **An edit that is refused for good is kept here** and not sent again by itself. The toast gives the reason and offers to
   try again, which sends what that sync was refused and nothing that was refused before it. What the server says next is still merged in, so one refused edit does not freeze a setlist.
-- **A setlist says whether its changes have gone** (`src/js/setlist-sync.ts`, `<setlist-sync-mark>`): in the list, in its header (also while it is played),
+- **A setlist says whether its changes have gone** (`src/js/sync/setlist-sync.ts`, `<setlist-sync-mark>`): in the list, in its header (also while it is played),
   and counted on This device. *Not synced yet* is one that waits, and is only said after ten seconds; *Not synced* is one that was refused, with why, and
   a Try again that sends that setlist alone; *Only on this device* is a change that is not the person's to make for everyone, which is no warning. (Until
   2026-12-29 a refusal was told once, in a toast: seven old setlists were refused for weeks on a phone that said it was up to date.)
@@ -186,7 +186,7 @@ sync after an update, had that overwritten.) The song model test (`library-song-
 realistic library (`tests/realistic-library.ts`), has a device update its build (`update-build`) and a song's origin change
 (`change-origin`), and is run with enough runs (300) to find these; a hand-written scenario of each is beside it.
 
-Which fields are details, and in what order, is said once in `src/js/song-fields.ts`: one that is added is hashed only where it is set.
+Which fields are details, and in what order, is said once in `src/js/library/song-fields.ts`: one that is added is hashed only where it is set.
 
 ## What is not synced
 

@@ -1,5 +1,5 @@
 /**
- * A song's form from its chart (src/js/song-form.ts, `docs/RECONCILE.md`). Over generated charts (see "Property tests" in
+ * A song's form from its chart (src/js/chart/song-form.ts, `docs/RECONCILE.md`). Over generated charts (see "Property tests" in
  * docs/TESTING.md): sections of every kind, numbered or not, lettered variants, `~~` continuations, with words or only bars. The
  * form holds each written section once, as a variant of the one section its kind and number make; the guessed order keeps the
  * written order and only adds choruses (and their pre-choruses), or in a song with no chorus an instrumental between its verses,
@@ -11,8 +11,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import fc from 'fast-check'
-import { readChart } from '../src/js/chart-read.ts'
-import { chartForm, relationOf, variantWords } from '../src/js/song-form.ts'
+import { readChart } from '../src/js/chart/chart-read.ts'
+import { chartForm, relationOf, variantWords } from '../src/js/chart/song-form.ts'
 
 const params = {
   numRuns: Number(process.env.CHORDLESS_FUZZ_RUNS ?? 500),

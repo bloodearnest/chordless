@@ -1,6 +1,6 @@
 import { expect } from '@open-wc/testing'
-import type { Route } from '../src/js/router.ts'
-import { ROUTE_NAMES } from '../src/js/router.ts'
+import type { Route } from '../src/js/app/router.ts'
+import { ROUTE_NAMES } from '../src/js/app/router.ts'
 import { views } from '../src/js/views/registry.ts'
 
 const { describe, it } = window

@@ -1,6 +1,6 @@
-/** What importing shares once a song is saved on this device (src/js/keep-import.ts): its way to the server, and a way to try again */
+/** What importing shares once a song is saved on this device (src/js/import/keep-import.ts): its way to the server, and a way to try again */
 import { expect } from '@open-wc/testing'
-import { keepImport } from '../src/js/keep-import.ts'
+import { keepImport } from '../src/js/import/keep-import.ts'
 import { must } from './must.ts'
 import { clearToasts, shownToast, suppressConsoleLogs, waitUntil } from './test-helpers.ts'
 

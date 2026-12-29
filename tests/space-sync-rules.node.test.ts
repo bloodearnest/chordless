@@ -9,7 +9,7 @@ import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 import fc from 'fast-check'
 import type { Space } from '../src/js/data-types.ts'
-import { UnsentEdits, whatSyncs } from '../src/js/space-sync-rules.ts'
+import { UnsentEdits, whatSyncs } from '../src/js/sync/space-sync-rules.ts'
 
 const params = {
   numRuns: Number(process.env.CHORDLESS_FUZZ_RUNS ?? 1000),

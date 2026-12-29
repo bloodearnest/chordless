@@ -20,7 +20,7 @@ lyrics full-text search. Built (src/js/utils/song-search.ts, used by `filterSong
  `warmSearch`), which costs about 0.2 s for 600 songs on a laptop. The list includes songs of the
  device's other databases, so one index covers "From …" songs too, and there is nothing to keep
  up to date after a save, a sync, or leaving a space. Not built:
- - matchLibrary's "line of the song's words" step (src/js/import-plan.ts) still scans; it could use
+ - matchLibrary's "line of the song's words" step (src/js/import/import-plan.ts) still scans; it could use
    the same index (rejoining SongSelect's split syllables is `SPLIT_WORD` in song-filter.ts)
  - if libraries grow so that making the index is felt (thousands of songs, an old iPad), store the
    serialised index (MiniSearch toJSON/loadJSON) in its own IndexedDB store as a derived cache that

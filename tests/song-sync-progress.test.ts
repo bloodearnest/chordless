@@ -1,7 +1,11 @@
 import { expect, fixture, html } from '@open-wc/testing'
 import '../src/components/song-sync-progress.ts'
 import type { SongSyncProgress } from '../src/components/song-sync-progress.ts'
-import { songProgress, trackSongSync, watchSongProgress } from '../src/js/song-sync-progress.ts'
+import {
+  songProgress,
+  trackSongSync,
+  watchSongProgress,
+} from '../src/js/sync/song-sync-progress.ts'
 import { waitUntil } from './test-helpers.ts'
 
 const { describe, it } = window

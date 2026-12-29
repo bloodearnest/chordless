@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import type { SongRecord } from '../src/js/data-types.ts'
-import { appendSong } from '../src/js/setlist-entry.ts'
+import { appendSong } from '../src/js/setlist/setlist-entry.ts'
 import { makeSetlist, makeSong } from './builders.ts'
 
 describe('a song that is put in a setlist', () => {

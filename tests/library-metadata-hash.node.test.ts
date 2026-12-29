@@ -16,8 +16,8 @@ import {
   metadata,
   metadataHash,
   remoteMetadata,
-} from '../src/js/library-song-sync.ts'
-import type { SpaceSong } from '../src/js/space-data-types.ts'
+} from '../src/js/sync/library-song-sync.ts'
+import type { SpaceSong } from '../src/js/sync/space-data-types.ts'
 import { sha256Hex } from '../src/js/utils/bytes.ts'
 import { makeSong } from './builders.ts'
 

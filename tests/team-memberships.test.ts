@@ -6,12 +6,12 @@
  */
 
 import { expect } from '@open-wc/testing'
-import { ChurchTeamsChangedEvent, churchClient } from '../src/js/church-client.ts'
 import { type DataChange, DataChangeEvent } from '../src/js/data-changes.ts'
 import type { Space } from '../src/js/data-types.ts'
-import { getDefaultSpaceId, setDefaultSpaceId } from '../src/js/default-space.ts'
-import { createSpace, deleteSpace, getSpaceById, listSpaces } from '../src/js/space.ts'
-import { removeSpaceFromDevice } from '../src/js/space-deletion.ts'
+import { ChurchTeamsChangedEvent, churchClient } from '../src/js/spaces/church-client.ts'
+import { getDefaultSpaceId, setDefaultSpaceId } from '../src/js/spaces/default-space.ts'
+import { createSpace, deleteSpace, getSpaceById, listSpaces } from '../src/js/spaces/space.ts'
+import { removeSpaceFromDevice } from '../src/js/spaces/space-deletion.ts'
 import {
   addMissingTeamSpaces,
   CHECK_EVERY_MS,
@@ -19,8 +19,8 @@ import {
   churchTeams,
   type MyTeam,
   watchTeamMemberships,
-} from '../src/js/team-memberships.ts'
-import { syncTeamSpace, withMembershipLock } from '../src/js/team-spaces.ts'
+} from '../src/js/spaces/team-memberships.ts'
+import { syncTeamSpace, withMembershipLock } from '../src/js/spaces/team-spaces.ts'
 import { must } from './must.ts'
 import { shownToast, suppressConsoleLogs } from './test-helpers.ts'
 

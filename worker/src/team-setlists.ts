@@ -1,6 +1,6 @@
 /** Church team setlists: the same versioned changes used by the offline sync engine. */
-import { DATA_VERSION } from '../../src/js/data-version.ts'
-import type { SpaceOp, SpaceOpResult, SpaceSetlist } from '../../src/js/space-data-types.ts'
+import { DATA_VERSION } from '../../src/js/sync/data-version.ts'
+import type { SpaceOp, SpaceOpResult, SpaceSetlist } from '../../src/js/sync/space-data-types.ts'
 import type { ChurchRequest } from './church-api.ts'
 import type { D1Db } from './d1.ts'
 import { isRecord, Refusal } from './http.ts'

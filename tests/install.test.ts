@@ -6,7 +6,7 @@ import {
   installModeFor,
   isIosApp,
   promptInstall,
-} from '../src/js/install.ts'
+} from '../src/js/app/install.ts'
 
 const { describe, it } = window
 

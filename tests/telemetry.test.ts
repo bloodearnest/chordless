@@ -14,7 +14,7 @@ import {
   StackContextManager,
   TracerProvider,
 } from '@opentelemetry/sdk-trace'
-import { setTelemetryPreference } from '../src/js/preferences.ts'
+import { setTelemetryPreference } from '../src/js/settings/preferences.ts'
 import { baselineAttributes } from '../src/js/telemetry/baseline.ts'
 import { getAmbient, setAmbient } from '../src/js/telemetry/context.ts'
 import { instrumentFetch } from '../src/js/telemetry/fetch.ts'

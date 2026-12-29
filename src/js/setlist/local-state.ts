@@ -5,10 +5,11 @@
  * someone else reorders or adds to leaves them with the song they were set for. (A song that is in
  * the setlist twice shares them.) The page works on them by place, as the songs are on the page.
  */
+
+import { normalizePitch, type PitchId } from '../chart/instrument-pitch.ts'
+import { normalizeTuning, type Tuning } from '../chart/tuning.ts'
 import type { ChartAnnotation, SectionState } from '../data-types.ts'
-import { normalizePitch, type PitchId } from '../instrument-pitch.ts'
 import { reportError } from '../telemetry/telemetry.ts'
-import { normalizeTuning, type Tuning } from '../tuning.ts'
 
 /** Per song index, then by the number each section is kept under (`ChartSection.place`) */
 export type SectionStates = Record<number, Record<number, SectionState>>

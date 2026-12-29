@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { type ClashedSong, ClashTelling, clashToast } from '../src/js/song-clash-telling.ts'
+import { type ClashedSong, ClashTelling, clashToast } from '../src/js/sync/song-clash-telling.ts'
 
 const song = (uuid: string, version = 1, title = `Song ${uuid}`): ClashedSong => ({
   uuid,

@@ -1,16 +1,16 @@
-/** How a guitar is tuned (src/js/tuning.ts), and how that joins the capo */
+/** How a guitar is tuned (src/js/chart/tuning.ts), and how that joins the capo */
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 import fc from 'fast-check'
-import { PITCHES, pitchSemitones } from '../src/js/instrument-pitch.ts'
+import { PITCHES, pitchSemitones } from '../src/js/chart/instrument-pitch.ts'
 import {
   noteToSemitone,
   parseChord,
   plainChord,
   transposeChordBySemitones,
   transposeKeyName,
-} from '../src/js/transpose.ts'
-import { normalizeTuning, shapesFor, TUNINGS, tuningLabel } from '../src/js/tuning.ts'
+} from '../src/js/chart/transpose.ts'
+import { normalizeTuning, shapesFor, TUNINGS, tuningLabel } from '../src/js/chart/tuning.ts'
 import { normalizeCapo } from '../src/js/utils/capo.ts'
 
 describe('tuning', () => {

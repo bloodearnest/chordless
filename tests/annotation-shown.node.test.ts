@@ -9,8 +9,8 @@ import { barAnchor, lineAnchor, sectionAnchor } from '../src/js/annotations/anch
 import { annotationsBySection } from '../src/js/annotations/shown.ts'
 import { noSources, putAnnotation } from '../src/js/annotations/store.ts'
 import { annotationsInView, barsOfLines, type SectionView } from '../src/js/annotations/views.ts'
+import type { PlacedBar } from '../src/js/chart/section-bars.ts'
 import type { ChartLine, ChartSection } from '../src/js/data-types.ts'
-import type { PlacedBar } from '../src/js/section-bars.ts'
 import { makeAnnotation } from './builders.ts'
 
 const line = (...parts: [string, string][]): ChartLine => ({

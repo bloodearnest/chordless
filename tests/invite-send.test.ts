@@ -5,7 +5,7 @@
 import { expect, fixture, html } from '@open-wc/testing'
 import '../src/components/invite-send.ts'
 import type { InviteSend } from '../src/components/invite-send.ts'
-import { inviteMessage, inviteSendLinks } from '../src/js/team-spaces.ts'
+import { inviteMessage, inviteSendLinks } from '../src/js/spaces/team-spaces.ts'
 import { must } from './must.ts'
 
 const { describe, it, afterEach } = window

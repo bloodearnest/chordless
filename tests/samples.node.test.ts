@@ -6,7 +6,7 @@
 import assert from 'node:assert/strict'
 import { readdirSync, readFileSync } from 'node:fs'
 import { test } from 'node:test'
-import { ChordProParser } from '../src/js/parser.ts'
+import { ChordProParser } from '../src/js/chart/parser.ts'
 
 const DIR = 'public/samples'
 const index = JSON.parse(readFileSync(`${DIR}/index.json`, 'utf8'))

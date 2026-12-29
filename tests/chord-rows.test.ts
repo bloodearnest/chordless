@@ -1,7 +1,7 @@
 import { expect, fixture, html } from '@open-wc/testing'
 import '../src/components/song-section.ts'
 import type { SongSection } from '../src/components/song-section.ts'
-import { NO_CHORDS } from '../src/js/chord-rows.ts'
+import { NO_CHORDS } from '../src/js/chart/chord-rows.ts'
 
 const { describe, it } = window
 

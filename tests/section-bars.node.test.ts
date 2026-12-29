@@ -1,7 +1,5 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import type { ChartSection } from '../src/js/data-types.ts'
-import { playSteps } from '../src/js/score-structure.ts'
 import {
   barsOf,
   carriedBeats,
@@ -16,7 +14,9 @@ import {
   scoreChords,
   sectionPlacements,
   spreadChords,
-} from '../src/js/section-bars.ts'
+} from '../src/js/chart/section-bars.ts'
+import type { ChartSection } from '../src/js/data-types.ts'
+import { playSteps } from '../src/js/score/score-structure.ts'
 import { bar, measure, melodyOf, note } from './score-build.ts'
 
 describe('chordKey', () => {

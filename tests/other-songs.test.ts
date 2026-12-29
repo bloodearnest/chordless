@@ -5,12 +5,12 @@ import {
   getSongsElsewhere,
   withSongsFromElsewhere,
   withSpaceName,
-} from '../src/js/other-songs.ts'
-import { scoreRecord } from '../src/js/score-record.ts'
-import { SHARED_DB_ID } from '../src/js/share-receiver.ts'
-import { addChart } from '../src/js/song-add.ts'
-import { getLibrarySongs, getSongWithContent } from '../src/js/song-read.ts'
-import { createSpace, deleteSpace, updateSpace } from '../src/js/space.ts'
+} from '../src/js/library/other-songs.ts'
+import { addChart } from '../src/js/library/song-add.ts'
+import { getLibrarySongs, getSongWithContent } from '../src/js/library/song-read.ts'
+import { scoreRecord } from '../src/js/score/score-record.ts'
+import { SHARED_DB_ID } from '../src/js/share/share-receiver.ts'
+import { createSpace, deleteSpace, updateSpace } from '../src/js/spaces/space.ts'
 import { must } from './must.ts'
 import { deleteDatabase, suppressConsoleLogs } from './test-helpers.ts'
 

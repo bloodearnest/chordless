@@ -9,8 +9,8 @@ import {
   TINT_PRESETS,
   tintBackground,
   tintColours,
-} from '../src/js/chord-tint.ts'
-import { FONT_CHOICES, fontFamily, normaliseFont } from '../src/js/fonts.ts'
+} from '../src/js/settings/chord-tint.ts'
+import { FONT_CHOICES, fontFamily, normaliseFont } from '../src/js/settings/fonts.ts'
 
 const LIGHT_CHORD = '#1d6a9c'
 const DARK_CHORD = '#22d3ee'

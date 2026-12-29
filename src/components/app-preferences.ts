@@ -1,6 +1,9 @@
 import { css, html, LitElement, nothing } from 'lit'
+import { PITCHES, type PitchId } from '../js/chart/instrument-pitch.ts'
+import type { NashvilleMinor } from '../js/chart/transpose.ts'
+import { TUNINGS, type Tuning } from '../js/chart/tuning.ts'
 import type { IconName } from '../js/icons.ts'
-import { PITCHES, type PitchId } from '../js/instrument-pitch.ts'
+import { WakeLockController, WakeLockStateEvent, wakeLock } from '../js/setlist/wake-lock.ts'
 import {
   getCapoPreference,
   getKeepAwakeMinutes,
@@ -38,12 +41,9 @@ import {
   setUseNashvilleNumbers,
   setUseUnicodeAccidentals,
   setWindowSetting,
-} from '../js/preferences.ts'
+} from '../js/settings/preferences.ts'
+import { PLAYS } from '../js/settings/what-do-you-play.ts'
 import { t } from '../js/text.ts'
-import type { NashvilleMinor } from '../js/transpose.ts'
-import { TUNINGS, type Tuning } from '../js/tuning.ts'
-import { WakeLockController, WakeLockStateEvent, wakeLock } from '../js/wake-lock.ts'
-import { PLAYS } from '../js/what-do-you-play.ts'
 import './readability-settings.ts'
 import './theme-settings.ts'
 import { renderCheckboxSetting, renderSetting } from './setting-row.ts'

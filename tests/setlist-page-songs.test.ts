@@ -5,7 +5,7 @@ import {
 } from '../src/components/song-bar.ts'
 import type { SongDisplay } from '../src/components/song-display.ts'
 import { ChordlessDB } from '../src/js/db.ts'
-import { SpaceDataStore } from '../src/js/space-data-store.ts'
+import { SpaceDataStore } from '../src/js/sync/space-data-store.ts'
 import { makeEntry, makeFormSection } from './builders.ts'
 import { deleteDatabase, waitUntil } from './test-helpers.ts'
 /**
@@ -25,20 +25,20 @@ import {
   SongResetClickEvent,
   type SongSettingsPopover,
 } from '../src/components/song-settings-popover.ts'
-import { DoubleClickToggleEvent, SongChangeEvent } from '../src/js/app-events.ts'
-import { ChartEditedEvent } from '../src/js/chart-edited.ts'
+import { DoubleClickToggleEvent, SongChangeEvent } from '../src/js/app/app-events.ts'
+import { formOf } from '../src/js/chart/song-structures.ts'
+import { keepForm } from '../src/js/import/save-waiting.ts'
+import { ChartEditedEvent } from '../src/js/library/chart-edited.ts'
+import { overwriteSong } from '../src/js/library/song-change.ts'
+import { songNotHere } from '../src/js/library/song-read.ts'
+import { getSongUserPrefs } from '../src/js/library/song-user-prefs.ts'
+import { loadSetlistLocalState } from '../src/js/setlist/local-state.ts'
 import {
   CapoPreferenceEvent,
   SectionDefaultsEvent,
   setCapoPreference,
-} from '../src/js/preferences.ts'
-import { keepForm } from '../src/js/save-waiting.ts'
-import { loadSetlistLocalState } from '../src/js/setlist/local-state.ts'
-import { overwriteSong } from '../src/js/song-change.ts'
-import { songNotHere } from '../src/js/song-read.ts'
-import { formOf } from '../src/js/song-structures.ts'
-import { getSongUserPrefs } from '../src/js/song-user-prefs.ts'
-import { setSpaceReadOnly } from '../src/js/space.ts'
+} from '../src/js/settings/preferences.ts'
+import { setSpaceReadOnly } from '../src/js/spaces/space.ts'
 import { sampleRecord } from './score-sample.ts'
 import { chartOf, must, useSetlistPage } from './setlist-page-harness.ts'
 import { nothingFor, settle } from './test-helpers.ts'
@@ -825,7 +825,7 @@ describe('the setlist page: sections, key, tempo and capo', () => {
     it('are added with their key and tempo, and the setlist shown again', async () => {
       const setlist = await rig.open(2)
       const song = await rig.saveSong('Echo', 'E', 100)
-      const { getSongWithContent } = await import('../src/js/song-read.ts')
+      const { getSongWithContent } = await import('../src/js/library/song-read.ts')
       await rig.page.addSongToSetlist(await getSongWithContent(song.uuid, rig.db))
       expect(must(await rig.db.getSetlist(setlist.id)).songs).to.have.length(3)
     })
@@ -845,7 +845,7 @@ describe('the setlist page: sections, key, tempo and capo', () => {
       await rig.db.updateSong(song.uuid, stored => {
         stored.form = form
       })
-      const { getSongWithContent } = await import('../src/js/song-read.ts')
+      const { getSongWithContent } = await import('../src/js/library/song-read.ts')
       await rig.page.addSongToSetlist(await getSongWithContent(song.uuid, rig.db))
       expect(must(await rig.db.getSetlist(setlist.id)).songs[2]?.structure).to.equal(undefined)
     })

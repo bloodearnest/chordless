@@ -1,11 +1,11 @@
 /**
- * Reading a raw email (src/js/email-mime.ts): made-up emails, built here. The "PDFs" are small
+ * Reading a raw email (src/js/import/email-mime.ts): made-up emails, built here. The "PDFs" are small
  * text, as a PDF reader is passed in and these tests give one that returns the text as it is.
  */
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { readEmail, textOfHtml } from '../src/js/email-mime.ts'
-import { importFromEmail } from '../src/js/email-setlist.ts'
+import { readEmail, textOfHtml } from '../src/js/import/email-mime.ts'
+import { importFromEmail } from '../src/js/import/email-setlist.ts'
 
 const base64 = (text: string) => Buffer.from(text).toString('base64')
 const readText = async (pdf: ArrayBuffer) => new TextDecoder().decode(pdf)

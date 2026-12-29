@@ -11,7 +11,7 @@
 # took 'self' to mean http(s) only; naming it costs nothing, and it is our own address.
 # songselect.ccli.com: its icon in the song info dialog.
 # Verovio (docs/MELODY.md), the engraver of the melody view, is WebAssembly, which needs 'wasm-unsafe-eval'. The
-# page does not allow that: Verovio runs in a worker (src/js/verovio-worker.ts), and a worker has the
+# page does not allow that: Verovio runs in a worker (src/js/score/verovio-worker.ts), and a worker has the
 # policy of its own response, so the files named verovio-* (the worker and its module) get a policy of their
 # own, below: scripts from here, WebAssembly, and nothing else (no network, no frames, no images). The
 # `!` line takes off the page's policy first: two policies on one file are both enforced.

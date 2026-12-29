@@ -1,6 +1,6 @@
 import { expect, fixture, html } from '@open-wc/testing'
 import type { AppHelp } from '../src/components/app-help.ts'
-import type { HelpPage } from '../src/js/help-content.ts'
+import type { HelpPage } from '../src/js/app/help-content.ts'
 import '../src/components/app-help.ts'
 
 const { describe, it, afterEach } = window

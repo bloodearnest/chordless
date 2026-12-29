@@ -34,7 +34,7 @@ copy in another ChordPro program. It is per chart, so an arrangement (a variant)
 
 ## What counts as comfortable
 
-`src/js/voice-range.ts`, `rangeStatus(range, semitones)`. A rule of thumb, set by ear, and meant
+`src/js/chart/voice-range.ts`, `rangeStatus(range, semitones)`. A rule of thumb, set by ear, and meant
 to be tuned (they are constants in one place now, and a preference later).
 
 | | Green | Yellow (the edge) | Red |
@@ -102,7 +102,7 @@ written pitch: men sing the lead sheet an octave down.
 how many beats (quarter notes) the song spends on its highest and its lowest note, over the whole song as played:
 repeats and endings followed, a tie's notes added, cue notes left out ("Highest E5: 3½ beats; lowest D4: 1 beat").
 A high note held for a long time tires a singer more than one touched once. This is worked out from the stored score
-each time (`src/js/melody-analysis.ts`; the parse is cached by the score's hash), and is not written to the chart.
+each time (`src/js/score/melody-analysis.ts`; the parse is cached by the score's hash), and is not written to the chart.
 The song cards' key pickers (a setlist's edit mode) look the lead sheet up when the card is in edit mode, and not for a list as it is shown, so no score is parsed for a song whose picker is not on screen.
 The range itself is the chart's `x_chordless_range` if it has one (the person's, or what an import wrote), else the
 lead sheet's own; the dialog and the key picker both use it.
@@ -211,23 +211,23 @@ touched, and keeps hanging from it.
 
 ## Getting a range from a lead sheet
 
-The whole lead sheet is read once (`src/js/score-pdfjs.ts`, docs/LEAD_SHEETS.md), and the range
-is its lowest and highest sung note (`readOfMelody` in `src/js/lead-sheet.ts`). Two signs say a note
-is not sung, and either leaves it out (`sungNotes` in `src/js/score-transpose.ts`): it is drawn
+The whole lead sheet is read once (`src/js/score/score-pdfjs.ts`, docs/LEAD_SHEETS.md), and the range
+is its lowest and highest sung note (`readOfMelody` in `src/js/import/lead-sheet.ts`). Two signs say a note
+is not sung, and either leaves it out (`sungNotes` in `src/js/score/score-transpose.ts`): it is drawn
 small (an instrumental line: an intro, a turnaround), or its measure has no lyric under it (a
 full-size instrumental line has none). It is the measure, not each note, that needs a lyric, as a
 run of notes on one syllable has the one (and a note tied over from a sung one is sung). A sheet
 with no lyrics at all is read by size alone. The page says how it was read: the bars and notes,
 what was left out, the key signature, and the bar the lowest and the highest note are in.
 
-The bookmarklet (`src/js/songselect-bookmarklet.ts`) fetches the ChordPro in the song's original key (it asks for no
+The bookmarklet (`src/js/import/songselect-bookmarklet.ts`) fetches the ChordPro in the song's original key (it asks for no
 key, whatever is picked on SongSelect's page, and says what was picked: the import page starts from that when the song is
 added to a setlist). It fetches the lead sheet after the ChordPro,
 from `/api/GetSongLeadPdf?songNumber=…&transposeKey=<the chart's key>&…`, so its notes are in the
 chart's own `{key:}`, and sends both in its message. It takes the response as the PDF itself, or as
 JSON with the PDF in base64, like the ChordPro (the endpoint's answer was not seen, only its URL).
-The import (`src/js/read-import.ts`) reads the range, writes it into the chart as the directive
-(`src/js/chart-range.ts`). The PDF is read by the Worker and kept as the song's source (DERIVED_CHARTS.md, "Who makes what"), and the
+The import (`src/js/import/read-import.ts`) reads the range, writes it into the chart as the directive
+(`src/js/chart/chart-range.ts`). The PDF is read by the Worker and kept as the song's source (DERIVED_CHARTS.md, "Who makes what"), and the
 lead sheet read from it is kept with the song (LEAD_SHEETS.md). A lead sheet that cannot be
 fetched or read never stops the song being imported: it comes with no range, which can be typed in.
 **Files chosen together.** The file picker (and files opened with or shared to Chordless) takes a

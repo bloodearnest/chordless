@@ -1,7 +1,11 @@
 import { css, html, LitElement, nothing, type PropertyValues } from 'lit'
 import { classMap } from 'lit/directives/class-map.js'
-import { getStructureOpen, StructureOpenEvent, setStructureOpen } from '../js/preferences.ts'
-import { codeWithTimes, type ViewerEntry } from '../js/structure-viewer.ts'
+import { codeWithTimes, type ViewerEntry } from '../js/chart/structure-viewer.ts'
+import {
+  getStructureOpen,
+  StructureOpenEvent,
+  setStructureOpen,
+} from '../js/settings/preferences.ts'
 import { t } from '../js/text.ts'
 import './icon.ts'
 import { edgeTabStyles } from './shared-styles.ts'

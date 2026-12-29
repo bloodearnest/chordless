@@ -1,4 +1,4 @@
-/** The pitch of a transposing instrument (src/js/instrument-pitch.ts) */
+/** The pitch of a transposing instrument (src/js/chart/instrument-pitch.ts) */
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 import fc from 'fast-check'
@@ -8,8 +8,8 @@ import {
   pitchLabel,
   pitchSemitones,
   pitchShort,
-} from '../src/js/instrument-pitch.ts'
-import { noteToSemitone } from '../src/js/transpose.ts'
+} from '../src/js/chart/instrument-pitch.ts'
+import { noteToSemitone } from '../src/js/chart/transpose.ts'
 
 describe('instrument pitch', () => {
   test('is concert pitch, B♭, E♭ or F, and concert pitch for anything else', () => {

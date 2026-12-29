@@ -12,7 +12,7 @@ test('previews, then applies, a repair of a library with a song twice', { tag: '
   await page.goto('/dev/library-repair.html')
   const spaceId = await page.evaluate(
     async ([inG, inA]) => {
-      const { createSpace } = await import('/js/space.ts')
+      const { createSpace } = await import('/js/spaces/space.ts')
       const { ChordlessDB } = await import('/js/db.ts')
       const { hashText } = await import('/js/utils/hash.ts')
       const space = await createSpace('Repair me')
@@ -110,7 +110,7 @@ test('lets a Team’s member repair its library, without merging, and its admin 
 }, async ({ page }) => {
   await page.goto('/dev/library-repair.html')
   await page.evaluate(async () => {
-    const { createSpace, updateSpace } = await import('/js/space.ts')
+    const { createSpace, updateSpace } = await import('/js/spaces/space.ts')
     const member = await createSpace('As member')
     await updateSpace(member.id, { team: { id: 't-member', role: 'writer' } })
     const admin = await createSpace('As admin')

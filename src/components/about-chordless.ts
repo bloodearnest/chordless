@@ -1,8 +1,8 @@
 import { css, html, LitElement } from 'lit'
-import { appUpdate, type RunningVersion } from '../js/app-update.ts'
+import { appUpdate, type RunningVersion } from '../js/app/app-update.ts'
+import { versionLine } from '../js/app/version-line.ts'
 import { rich } from '../js/rich-text.ts'
 import { t } from '../js/text.ts'
-import { versionLine } from '../js/version-line.ts'
 import { buttonStyles } from './shared-styles.ts'
 
 /**

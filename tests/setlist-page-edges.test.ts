@@ -7,15 +7,15 @@ import { EditModeToggleEvent } from '../src/components/app-header.ts'
 import { SongSettingsClickEvent } from '../src/components/musical-metadata-display.ts'
 import { SongSelectEvent } from '../src/components/song-list.ts'
 import type { SongSettingsPopover } from '../src/components/song-settings-popover.ts'
-import { getLive, goLive, leaveLive } from '../src/js/live.ts'
+import { getSongWithContent } from '../src/js/library/song-read.ts'
+import { SetlistPage } from '../src/js/setlist/setlist-page.ts'
+import { setCapoPreference } from '../src/js/settings/preferences.ts'
+import { getLive, goLive, leaveLive } from '../src/js/sync/live.ts'
 import {
   announceLiveSyncStatus,
   LiveFollowEvent,
   setLeadSender,
-} from '../src/js/live-sync-status.ts'
-import { setCapoPreference } from '../src/js/preferences.ts'
-import { SetlistPage } from '../src/js/setlist-page.ts'
-import { getSongWithContent } from '../src/js/song-read.ts'
+} from '../src/js/sync/live-sync-status.ts'
 import { must, useSetlistPage } from './setlist-page-harness.ts'
 import { nothingFor, waitUntil } from './test-helpers.ts'
 

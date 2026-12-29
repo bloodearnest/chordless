@@ -49,11 +49,11 @@ async function seedSheet(page: Page): Promise<void> {
   })
   await page.evaluate(
     async ({ sheet, song, setlist }) => {
-      const { openDefaultSpace } = await import('/js/all-spaces.ts')
-      const { sheetChart } = await import('/js/sheet-chart.ts')
-      const { writeMusicXml } = await import('/js/score-musicxml.ts')
-      const { scoreRecord } = await import('/js/score-record.ts')
-      const { keepForm } = await import('/js/save-waiting.ts')
+      const { openDefaultSpace } = await import('/js/spaces/all-spaces.ts')
+      const { sheetChart } = await import('/js/chart/sheet-chart.ts')
+      const { writeMusicXml } = await import('/js/score/score-musicxml.ts')
+      const { scoreRecord } = await import('/js/score/score-record.ts')
+      const { keepForm } = await import('/js/import/save-waiting.ts')
       const db = await openDefaultSpace()
       await db.saveChordPro({
         id: song.chordproFileId,

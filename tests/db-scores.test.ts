@@ -1,9 +1,9 @@
 import { expect } from '@open-wc/testing'
 import { DataChangeEvent } from '../src/js/data-changes.ts'
 import { ChordlessDB } from '../src/js/db.ts'
-import type { Score } from '../src/js/score.ts'
-import { writeMusicXml } from '../src/js/score-musicxml.ts'
-import { scoreRecord } from '../src/js/score-record.ts'
+import type { Score } from '../src/js/score/score.ts'
+import { writeMusicXml } from '../src/js/score/score-musicxml.ts'
+import { scoreRecord } from '../src/js/score/score-record.ts'
 import { oldDatabase, SCHEMA_V14 } from './old-database.ts'
 import { deleteDatabase } from './test-helpers.ts'
 

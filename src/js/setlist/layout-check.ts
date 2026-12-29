@@ -10,7 +10,7 @@
  * layout, reports problems (`chordless.layout.check`, docs/OBSERVABILITY.md), and puts the row back
  * on the nearest song if it is stopped between two. It cannot put the buttons right; it says whether they still are.
  */
-import { getTelemetryPreference } from '../preferences.ts'
+import { getTelemetryPreference } from '../settings/preferences.ts'
 import { recordSpan } from '../telemetry/telemetry.ts'
 
 const round = (value: number) => Math.round(value * 10) / 10

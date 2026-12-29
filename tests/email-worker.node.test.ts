@@ -3,7 +3,7 @@
  */
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import type { ImportedSetlist } from '../src/js/email-setlist.ts'
+import type { ImportedSetlist } from '../src/js/import/email-setlist.ts'
 import {
   answerFor,
   handleEmail,

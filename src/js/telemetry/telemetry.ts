@@ -19,7 +19,7 @@ import {
   TraceFlags,
   trace,
 } from '@opentelemetry/api'
-import { getTelemetryPreference } from '../preferences.ts'
+import { getTelemetryPreference } from '../settings/preferences.ts'
 
 const NAME = 'chordless'
 

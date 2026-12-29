@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import { readdirSync, readFileSync } from 'node:fs'
 import type { DatabaseSync } from 'node:sqlite'
 import { test } from 'node:test'
-import { TEAM_COLOURS } from '../src/js/colour.ts'
+import { TEAM_COLOURS } from '../src/js/spaces/colour.ts'
 import { d1Sqlite } from './d1-db.ts'
 
 const DIRECTORY = new URL('../migrations/', import.meta.url)

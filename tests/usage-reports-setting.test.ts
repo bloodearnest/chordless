@@ -1,6 +1,6 @@
 import { expect, fixture, html } from '@open-wc/testing'
 import type { UsageReportsSetting } from '../src/components/usage-reports-setting.ts'
-import { TelemetryPreferenceEvent } from '../src/js/preferences.ts'
+import { TelemetryPreferenceEvent } from '../src/js/settings/preferences.ts'
 import { suppressConsoleLogs } from './test-helpers.ts'
 import '../src/components/usage-reports-setting.ts'
 

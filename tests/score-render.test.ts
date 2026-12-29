@@ -1,5 +1,5 @@
 import { expect } from '@open-wc/testing'
-import { renderScore } from '../src/js/score-render.ts'
+import { renderScore } from '../src/js/score/score-render.ts'
 
 const { describe, it } = window
 

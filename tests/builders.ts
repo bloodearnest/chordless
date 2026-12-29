@@ -5,6 +5,7 @@
  * `as unknown as T` where it uses it, so the lie is visible.
  */
 
+import type { FormDocumentSection } from '../src/js/chart/song-form-document.ts'
 import type {
   ChartAnnotation,
   ChartSection,
@@ -15,9 +16,8 @@ import type {
   SharedChartAnnotation,
   SongInput,
 } from '../src/js/data-types.ts'
-import type { ImportedSong } from '../src/js/email-setlist.ts'
-import type { PadSet } from '../src/js/pad-set-service.ts'
-import type { FormDocumentSection } from '../src/js/song-form-document.ts'
+import type { ImportedSong } from '../src/js/import/email-setlist.ts'
+import type { PadSet } from '../src/js/media/pad-set-service.ts'
 
 const NOW = '2026-10-11T10:00:00.000Z'
 

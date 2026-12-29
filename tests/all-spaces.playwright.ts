@@ -6,9 +6,9 @@ test('the home page lists every space’s setlists with a chip for each space, a
   // Personal has the seeded setlist; a team has one of its own
   await seedSetlist(page, { setlistId: 'personal-setlist' })
   await page.evaluate(async () => {
-    const { createSpace, updateSpace } = await import('/js/space.ts')
+    const { createSpace, updateSpace } = await import('/js/spaces/space.ts')
     const { openSpace } = await import('/js/db.ts')
-    const { createSetlist } = await import('/js/new-setlist.ts')
+    const { createSetlist } = await import('/js/setlist/new-setlist.ts')
     const team = await createSpace('Gateway Church')
     await updateSpace(team.id, { team: { id: 'space-tabtest1', role: 'writer' } })
     const db = await openSpace(team.id)
@@ -43,9 +43,9 @@ test('on a narrow screen a setlist’s team tag is stacked under its song count,
 }, async ({ page }) => {
   await seedSetlist(page, { setlistId: 'personal-setlist' })
   await page.evaluate(async () => {
-    const { createSpace, updateSpace } = await import('/js/space.ts')
+    const { createSpace, updateSpace } = await import('/js/spaces/space.ts')
     const { openSpace } = await import('/js/db.ts')
-    const { createSetlist } = await import('/js/new-setlist.ts')
+    const { createSetlist } = await import('/js/setlist/new-setlist.ts')
     const team = await createSpace('Gateway Church')
     await updateSpace(team.id, { team: { id: 'space-tagtest1', role: 'writer' } })
     const db = await openSpace(team.id)
@@ -86,9 +86,9 @@ test('on a narrow screen a long team name in the tag wraps into two even lines',
 }, async ({ page }) => {
   await seedSetlist(page, { setlistId: 'personal-setlist' })
   await page.evaluate(async () => {
-    const { createSpace, updateSpace } = await import('/js/space.ts')
+    const { createSpace, updateSpace } = await import('/js/spaces/space.ts')
     const { openSpace } = await import('/js/db.ts')
-    const { createSetlist } = await import('/js/new-setlist.ts')
+    const { createSetlist } = await import('/js/setlist/new-setlist.ts')
     const team = await createSpace('Gateway Leeds Worship Team')
     await updateSpace(team.id, { team: { id: 'space-balance1', role: 'writer' } })
     const db = await openSpace(team.id)

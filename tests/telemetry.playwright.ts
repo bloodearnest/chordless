@@ -114,7 +114,7 @@ test('turning the reports off in Preferences forgets this device’s id', { tag:
     )
     .not.toBeNull()
   await page.evaluate(async () => {
-    const { setTelemetryPreference } = await import('/js/preferences.ts')
+    const { setTelemetryPreference } = await import('/js/settings/preferences.ts')
     setTelemetryPreference(false)
   })
   await expect

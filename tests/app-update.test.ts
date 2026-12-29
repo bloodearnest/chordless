@@ -1,5 +1,5 @@
 import { expect } from '@open-wc/testing'
-import { AppUpdate, AppUpdateChangeEvent, type UpdateContainer } from '../src/js/app-update.ts'
+import { AppUpdate, AppUpdateChangeEvent, type UpdateContainer } from '../src/js/app/app-update.ts'
 import { must } from './must.ts'
 import { settle, wait } from './test-helpers.ts'
 

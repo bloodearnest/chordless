@@ -1,5 +1,10 @@
 import { expect } from '@open-wc/testing'
-import { type AuthMetadata, deleteBlob, type StoredUser, storeBlob } from '../src/js/auth-db.ts'
+import {
+  type AuthMetadata,
+  deleteBlob,
+  type StoredUser,
+  storeBlob,
+} from '../src/js/account/auth-db.ts'
 import {
   confirmSession,
   type EmailCodeError,
@@ -13,8 +18,8 @@ import {
   signInWithLink,
   startEmailSignIn,
   storeSignIn,
-} from '../src/js/google-auth.ts'
-import { setRouter } from '../src/js/navigation.ts'
+} from '../src/js/account/google-auth.ts'
+import { setRouter } from '../src/js/app/navigation.ts'
 import { t } from '../src/js/text.ts'
 import { type FakeAuthWorker, installFakeAuthWorker } from './fake-auth-worker.ts'
 import { must } from './must.ts'

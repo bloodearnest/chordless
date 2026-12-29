@@ -1,0 +1,2242 @@
+import {
+  type AppHeader,
+  EditModeToggleEvent,
+  HeaderInfoClickEvent,
+  HeaderShareClickEvent,
+} from '../../components/app-header.ts'
+import type { AppModal } from '../../components/app-modal.ts'
+import { CapoChangeEvent, type CapoSelector } from '../../components/capo-selector.ts'
+import {
+  ChooseReplacementEvent,
+  ReplaceDeletedSongEvent,
+} from '../../components/deleted-song-note.ts'
+import { KeyChangeEvent, type KeySelector } from '../../components/key-selector.ts'
+import {
+  type MusicalMetadataDisplay,
+  SongSettingsClickEvent,
+} from '../../components/musical-metadata-display.ts'
+import {
+  MenuOverviewClickEvent,
+  MenuSongClickEvent,
+  type NavMenu,
+} from '../../components/nav-menu.ts'
+import { PitchChangeEvent, type PitchSelector } from '../../components/pitch-selector.ts'
+import {
+  type SetlistBar,
+  SetlistBarPitchEvent,
+  SetlistBarTuningEvent,
+} from '../../components/setlist-bar.ts'
+import {
+  PrintRequestEvent,
+  type SetlistPrintDialog,
+} from '../../components/setlist-print-dialog.ts'
+import {
+  type SetlistShare,
+  SetlistShareChangeEvent,
+  SetlistSharePrintEvent,
+} from '../../components/setlist-share.ts'
+import {
+  type SongBar,
+  SongBarEditEvent,
+  SongBarStructureEvent,
+  SongBarVersionEvent,
+} from '../../components/song-bar.ts'
+import type { SongContent } from '../../components/song-content.ts'
+import type { SongDisplay } from '../../components/song-display.ts'
+import type { SongEditor } from '../../components/song-editor.ts'
+import { type SongInfoDialog, SongRangeChangedEvent } from '../../components/song-info-dialog.ts'
+import {
+  BpmChangeEvent,
+  PadSetChoiceEvent,
+  SongDisplayChangeEvent,
+  SongResetClickEvent,
+  type SongSettingsPopover,
+} from '../../components/song-settings-popover.ts'
+import type { SongStructureDialog } from '../../components/song-structure-dialog.ts'
+import { StructureJumpEvent } from '../../components/structure-viewer.ts'
+import { withAnnotations } from '../annotations/store.ts'
+import { DoubleClickToggleEvent, SongChangeEvent } from '../app/app-events.ts'
+import { runningAsIosApp } from '../app/install.ts'
+import { goTo, setPageTitle } from '../app/navigation.ts'
+import { buildUrl, type Route } from '../app/router.ts'
+import { ChordProParser } from '../chart/parser.ts'
+import { libraryStructure, type ViewerEntry, viewerEntries } from '../chart/structure-viewer.ts'
+import { sungOrderOf } from '../chart/sung-order.ts'
+import { transposeKeyName } from '../chart/transpose.ts'
+import { DataChangeEvent, touches } from '../data-changes.ts'
+import type {
+  Setlist,
+  SetlistEntry,
+  SharedChartAnnotation,
+  SongWithContent,
+  Space,
+} from '../data-types.ts'
+import { type ChordlessDB, NO_CHANGE, openSpace } from '../db.ts'
+import { ChartEditedEvent } from '../library/chart-edited.ts'
+import { goToSection } from '../library/go-to-section.ts'
+import { getSongUserPrefs, setSongUserPref } from '../library/song-user-prefs.ts'
+import { preloadPadKey, preloadPadKeysForSongs } from '../media/pad-set-service.ts'
+import type { Score } from '../score/score.ts'
+import { scoreWithKey } from '../score/score-shown.ts'
+import {
+  getScrollToTopOnSwipe,
+  getStructureViewer,
+  getTelemetryPreference,
+  SectionDefaultsEvent,
+  StructureViewerEvent,
+} from '../settings/preferences.ts'
+import { findSetlistSpace, openDefaultSpace } from '../spaces/all-spaces.ts'
+import { leaderName } from '../spaces/leaders.ts'
+import { ensureDefaultSpace, getSpaceById } from '../spaces/space.ts'
+import { goLive, leaveLive } from '../sync/live.ts'
+import {
+  getLiveSyncCanLead,
+  LiveFollowEvent,
+  LiveSyncStatusEvent,
+} from '../sync/live-sync-status.ts'
+import { describeSetlistChange } from '../sync/setlist-diff.ts'
+import { setlistContentHash } from '../sync/setlist-hash.ts'
+import { hasUnsentChanges, syncSpaceDataFor } from '../sync/space-data-runtime.ts'
+import { afterPaint } from '../telemetry/frames.ts'
+import {
+  editModeEntered,
+  endSetlistSession,
+  songShown,
+  songTransposed,
+  startSetlistSession,
+} from '../telemetry/setlist-session.ts'
+import { t } from '../text.ts'
+import { toast } from '../toast.ts'
+import { normalizeCapo } from '../utils/capo.ts'
+import { formatSetlistDate, setlistTitle } from '../utils/date-utils.ts'
+import { errorMessage } from '../utils/errors.ts'
+import { showStatusMessage } from '../utils/status-message.ts'
+import type { ViewState } from '../views/page-view.ts'
+import { AccessController } from './access-controller.ts'
+import { AddSongModal } from './add-song-modal.ts'
+import { AnnotationsController } from './annotations-controller.ts'
+import { onlyKeysChanged, placeOfViewed } from './changed-setlist.ts'
+import { DetailsController } from './details-controller.ts'
+import { DrawingController } from './drawing-controller.ts'
+import { hideEditHint, showEditHint } from './edit-hint.ts'
+import { enterEditMode, isEditMode, leaveEditMode } from './edit-mode-ui.ts'
+import { autohideHeader } from './header-autohide.ts'
+import { InstrumentController } from './instrument-controller.ts'
+import { listenForNavigationKeys } from './keyboard-navigation.ts'
+import { type LayoutWatcher, watchLayout } from './layout-check.ts'
+import {
+  afterMove,
+  carryToVersions,
+  loadSetlistLocalState,
+  renumberSongs,
+  SetlistStateTakenEvent,
+  sameSong,
+  saveSetlistLocalState,
+} from './local-state.ts'
+import { OverviewController } from './overview-controller.ts'
+import {
+  buildPrintSongs,
+  makePdf,
+  type PrintHost,
+  printChoices,
+  printSongs,
+  sharePdf,
+} from './print-controller.ts'
+import {
+  buildRuntimeSongs,
+  parseTempoMetadata,
+  type RuntimeSong,
+  songAsPlayed,
+} from './runtime-songs.ts'
+import { isJump } from './scroll-distance.ts'
+import { SectionController } from './section-controller.ts'
+import { appendSong, notInChurchYet } from './setlist-entry.ts'
+import { SetlistHeader } from './setlist-header.ts'
+import { VariantsController } from './variants-controller.ts'
+
+// Configuration constants
+
+const CONFIG = {
+  // Scrolling
+  KEYBOARD_SCROLL_AMOUNT: 200, // px - scroll distance for up/down arrows
+
+  // Intersection Observer
+  SCROLL_RESET_DELAY: 700, // ms - after a swipe, before the song left is put back to its top
+  VISIBILITY_THRESHOLD: 0.5, // 50% - section must be this visible to be considered "current"
+}
+
+/** What the page keeps of itself for when the user comes back: how far each section was scrolled */
+export interface SetlistPageState extends ViewState {
+  scrolls?: Record<string, number>
+}
+
+/**
+ * The setlist page: the overview of a setlist and each of its songs, side by
+ * side in a scroll-snap row, with the header, edit mode and the menu's song list.
+ *
+ * Shown by SetlistView, which starts it, tells it when the route changes
+ * (routeChanged) and disposes of it when the view is left: everything it does to
+ * the window, the document, <body> and the menu is undone then.
+ *
+ * Which song is showing is the route (/setlist/<id>/song/<n>). To move, it
+ * navigates (navigateTo); the route change then shows the song.
+ */
+export class SetlistPage {
+  root: HTMLElement
+  _restoredState: SetlistPageState | undefined
+  /** Where a song of this setlist is: the setlist's own route, or a share's */
+  _routeFor: (songIndex: number) => Route
+  /** A setlist received by link: nothing to edit, and nothing of a space's */
+  _readOnly: boolean
+  _setlistId: string
+  _spaceId?: string
+  /** The song the route names, until the setlist has been shown (then the page follows the route) */
+  _initialSongIndex: number
+  _starting = true
+  /** The songs shown as their melody sheet and not their lyrics, by place in the setlist: each song's own */
+  _melodyOn = new Set<number>()
+  /** The lead sheet of each song that has been looked for, and the key it is written in: null for a song with none */
+  #scores = new WeakMap<RuntimeSong, { melody: Score; key: string } | null>()
+  /** When the page was made, to say how long the setlist took to show */
+  _createdAt = performance.now()
+  _abort: AbortController
+  _disposed: boolean
+  db: ChordlessDB | null
+  parser: ChordProParser
+  /** The song being shown, -1 for the overview; NaN until the setlist has been shown */
+  currentSongIndex: number
+  songs: RuntimeSong[]
+  currentSetlistId: string | null
+  currentSetlist: Setlist | undefined
+  sections: SectionController
+  /** Which variant of a song the setlist plays */
+  variants: VariantsController
+  /** The setlist's own details and its note, and moving or deleting it */
+  details: DetailsController
+  /** Who a change to the setlist is for, and asking */
+  access: AccessController
+  /** The capo, tuning and instrument pitch the person plays it with */
+  instrument: InstrumentController
+  annotations: AnnotationsController
+  /** Which songs have their chart in the page: the ones near the one in view (docs/LAZY_SONGS.md) */
+  drawing: DrawingController
+  /** What the header shows */
+  header: SetlistHeader
+  sectionObserver: IntersectionObserver | null
+  /** The overview, and its edit mode */
+  overview: OverviewController
+  _rangeChangedHandler?: (event: SongRangeChangedEvent) => void
+  _layout?: LayoutWatcher
+  _swipeChecked = false
+  _lastVisibleSection?: string | null
+  _isProgrammaticScroll?: boolean
+  _programmaticScrollTimeout?: ReturnType<typeof setTimeout>
+  _onSectionDefaultsChanged: () => void
+  _onLiveChange: () => void
+  _addSongModal: AddSongModal
+
+  /**
+   * @param options.root the view this page is in: it looks for its elements there
+   * @param options.restoredState what captureViewState() gave when the page was left, if it is
+   *   being come back to
+   * @param options.spaceId the space already found when checking the setlist link
+   * @param options.db the local IndexedDB database for a setlist received by link
+   * @param options.routeFor the route of a song (or the overview, -1) of this setlist; defaults
+   *   to the setlist's own
+   * @param options.readOnly for a setlist received by link
+   */
+  constructor({
+    root,
+    setlistId,
+    songIndex = -1,
+    restoredState = undefined,
+    spaceId,
+    db = null,
+    routeFor = undefined,
+    readOnly = false,
+  }: {
+    root: HTMLElement
+    setlistId: string
+    songIndex?: number
+    restoredState?: SetlistPageState
+    spaceId?: string
+    db?: ChordlessDB | null
+    routeFor?: (songIndex: number) => Route
+    readOnly?: boolean
+  }) {
+    this.root = root
+    this._routeFor =
+      routeFor ??
+      (index => ({
+        name: 'setlist',
+        setlistId: this._setlistId,
+        songIndex: index,
+        ...(this._melodyOn.has(index) ? { melody: true as const } : {}),
+      }))
+    this._readOnly = readOnly
+    this._restoredState = restoredState
+    this._setlistId = setlistId
+    this._spaceId = spaceId
+    this._initialSongIndex = songIndex
+    // Aborted by dispose(): the listeners that outlive the view are added with its signal
+    this._abort = new AbortController()
+    this._disposed = false
+    this.db = db // Opened in start() unless given
+    this.parser = new ChordProParser()
+    this.currentSongIndex = Number.NaN
+    this.songs = []
+    this.currentSetlistId = null
+    this.currentSetlist = undefined
+    // Track section visibility state: { songIndex: { sectionIndex: { hideMode: 'none'|'section'|'chords'|'lyrics' } } }
+    this.access = new AccessController(this)
+    this.sections = new SectionController(this)
+    this.instrument = new InstrumentController(this)
+    this.details = new DetailsController(this)
+    this.variants = new VariantsController(this)
+    this.annotations = new AnnotationsController(this)
+    this.drawing = new DrawingController(this)
+    this.header = new SetlistHeader(this)
+    this.sectionObserver = null
+    this.overview = new OverviewController(this)
+    this._onSectionDefaultsChanged = this._handleSectionDefaultsChanged.bind(this)
+
+    this._onLiveChange = () => this.header.refreshLive()
+
+    this._addSongModal = new AddSongModal({
+      root: this.root,
+      getDb: () => this._database(),
+      onPick: song => this.addSongToSetlist(song),
+    })
+  }
+
+  /** The space the setlist is in (a section's song may have preferences of the user's) */
+  spaceId(): string {
+    return this._database().spaceId
+  }
+
+  /** The space the setlist is in */
+  async _space(): Promise<Space> {
+    /* v8 ignore next -- the setlist's database is a space's, which is kept */
+    return (await getSpaceById(this.spaceId())) ?? (await ensureDefaultSpace())
+  }
+
+  /** The space's database; start() opens it */
+  _database(): ChordlessDB {
+    if (!this.db) throw new Error('The setlist page has not been started')
+    return this.db
+  }
+
+  /** This setlist is open: join its room, so changes others make arrive at once (docs/LIVE_SYNC.md) */
+  _joinRoom(setlist: Setlist) {
+    goLive(this.header.liveUrl(), setlistTitle(setlist, 'short'), this._database().spaceId)
+    this.header.refreshLive()
+    this.header.watchSync(setlist)
+  }
+
+  async start() {
+    // (before anything is shown: the header's buttons work as soon as it shows the setlist)
+    this._listenToControls()
+    // The setlist's own space, whichever space the app was last in (setlist ids are unique across spaces)
+    if (!this.db) {
+      const spaceId = this._spaceId ?? (await findSetlistSpace(this._setlistId))?.id
+      /* v8 ignore next 2 -- a setlist that is in no space is shown as not found, by the page */
+      this.db = spaceId ? await openSpace(spaceId) : await openDefaultSpace()
+    }
+
+    // (before it is drawn: a change that is saved while it is being drawn is shown after it)
+    this.setupChangedSetlists()
+    await this.renderSetlist(this._setlistId, this._initialSongIndex)
+    this._starting = false
+    if (this._disposed) return
+    // (not waited for: looking for the lead sheets must not hold up the page's controls)
+    void this._startSession()
+
+    this.setupKeyboardNavigation()
+    const header = this.root.querySelector<AppHeader>('#app-header')
+    if (header) {
+      autohideHeader({
+        header,
+        root: this.root,
+        songShown: () => this.currentSongIndex >= 0,
+        signal: this._abort.signal,
+      })
+    }
+    this.setupDoubleClickToggle()
+    this.setupNavigationMenu()
+
+    const { signal } = this._abort
+    // (a screen turned can leave the layout wrong on an iPad: checked, reported and mended)
+    this._layout = watchLayout({ root: this.root, container: () => this._songContainer(), signal })
+    // (the row has been seen stopped between two songs, and a button squashed, with no turn of the
+    // screen: so it is checked when the setlist is opened, and after the first swipe, as well)
+    this._layout.checkSoon('open')
+    this.drawing.listen(signal)
+    window.addEventListener('storage', this._onSectionDefaultsChanged, { signal })
+    window.addEventListener(SectionDefaultsEvent.type, this._onSectionDefaultsChanged, { signal })
+    this.instrument.listen(signal)
+    this.details.listen(signal)
+    this.annotations.listen(signal)
+    window.addEventListener(StructureViewerEvent.type, () => this.refreshSongs(), {
+      signal,
+    })
+    window.addEventListener(LiveSyncStatusEvent.type, this._onLiveChange, { signal })
+    // (a leader sent everyone to a song of this setlist)
+    window.addEventListener(
+      LiveFollowEvent.type,
+      ({ place }) => {
+        if (place.setlist === this.currentSetlist?.id && place.song < this.songs.length)
+          this.navigateTo(place.song, { replace: this.currentSongIndex >= 0 })
+      },
+      { signal }
+    )
+  }
+
+  /** How many of the setlist's songs have a lead sheet in this space (what a song with none shows is a greyed-out button), for the report of it opening */
+  async _scoresIn(setlist: Setlist): Promise<number | undefined> {
+    try {
+      const database = this._database()
+      const found = await Promise.all(setlist.songs.map(entry => database.getScore(entry.songUuid)))
+      return found.filter(Boolean).length
+      /* v8 ignore start -- a database that cannot be read: the report goes without the count */
+    } catch {
+      return undefined
+    }
+    /* v8 ignore stop */
+  }
+
+  /**
+   * What drawing the setlist took, which `openMs` leaves out: the songs near the one in view are
+   * drawn (docs/LAZY_SONGS.md; every song was, before, and a browser without `content-visibility`,
+   * Safari before 18, laid all of them out). The first paint is when something could be seen;
+   * settled is when the displays drawn by then have rendered and the browser has painted after
+   * it. Nothing is measured when reports are off.
+   */
+  async _timeDrawing(timeoutMs?: number): Promise<{
+    firstPaintMs?: number
+    settledMs?: number
+    domElements?: number
+    drawn?: number
+  }> {
+    if (!getTelemetryPreference()) return {}
+    const first = await afterPaint(timeoutMs)
+    const displays = Array.from(this.root.querySelectorAll<SongDisplay>('song-display'))
+    await Promise.all(displays.map(display => display.updateComplete))
+    const settled = await afterPaint(timeoutMs)
+    let domElements = this.root.getElementsByTagName('*').length
+    for (const shadow of displays
+      .map(display => display.shadowRoot)
+      .filter(root => root !== null)) {
+      domElements += shadow.querySelectorAll('*').length
+    }
+    return {
+      ...(first === null ? {} : { firstPaintMs: first - this._createdAt }),
+      ...(settled === null ? {} : { settledMs: settled - this._createdAt }),
+      domElements,
+      drawn: this.drawing.drawnAtOpen,
+    }
+  }
+
+  /** The setlist is shown: its session begins (docs/OBSERVABILITY.md) */
+  async _startSession() {
+    const setlist = this.currentSetlist
+    if (!setlist) return
+    // (taken before looking for the lead sheets, which is not part of how long the setlist took to show)
+    const openMs = performance.now() - this._createdAt
+    const [scores, drawn] = await Promise.all([this._scoresIn(setlist), this._timeDrawing()])
+    if (this._disposed) return
+    startSetlistSession({
+      layout: this._layout?.summary,
+      setlistId: setlist.id,
+      date: setlist.date,
+      songs: this.songs.length,
+      scores,
+      ccli: this.songs.flatMap(song => song._canonicalSong.ccliNumber ?? []),
+      source: this._readOnly ? 'share' : 'library',
+      openMs,
+      ...drawn,
+      window: this.drawing.windowReport(),
+      hasUnsent: hasUnsentChanges,
+    })
+    // (the page may already show a song: it was made with the route)
+    this._reportSong()
+  }
+
+  /** What song is in view, for the session's reports (docs/OBSERVABILITY.md) */
+  _reportSong() {
+    // (a mark in the timeline of Safari's Web Inspector, when someone records one for a slow device
+    // (`src/ios-debugging.html`): which song is in view, by its number in the setlist. A call that does nothing
+    // when no recording is on)
+    console.timeStamp(this.currentSongIndex >= 0 ? `song ${this.currentSongIndex + 1}` : 'overview')
+    const song = this.currentSongIndex >= 0 ? this.songs[this.currentSongIndex] : null
+    songShown(
+      song && { songId: song.songId, index: song.songIndex },
+      this.drawing.count(),
+      this._melodyOn.size
+    )
+  }
+
+  /** How far each song (and the overview) is scrolled, to put back if the user returns */
+  captureViewState(): SetlistPageState | undefined {
+    const scrolls: Record<string, number> = {}
+    for (const section of this.root.querySelectorAll<HTMLElement>('.section')) {
+      if (section.scrollTop) scrolls[section.id] = section.scrollTop
+    }
+    // (a song that is not drawn now has no scrolling, and its place is kept for when it is)
+    for (const [id, top] of this.drawing.keptScrolls) scrolls[id] ??= top
+    return Object.keys(scrolls).length > 0 ? { scrolls } : undefined
+  }
+
+  /** Put the sections back where they were scrolled to (once: a reload of the setlist is a fresh start) */
+  _restoreScrolls() {
+    const scrolls = this._restoredState?.scrolls
+    this._restoredState = undefined
+    for (const [id, top] of Object.entries(scrolls ?? {})) {
+      // (songs start at their top, the one shown apart)
+      if (getScrollToTopOnSwipe() && id !== this._lastVisibleSection) continue
+      const section = this.root.querySelector<HTMLElement>(`#${id}`)
+      if (!section) continue
+      section.scrollTop = top
+      // (a song not drawn yet has nothing to scroll: put back when it is)
+      if (id.startsWith('song-') && !this._songDrawn(Number(id.slice(5)))) {
+        this.drawing.keptScrolls.set(id, top)
+      }
+    }
+  }
+
+  /** The route changed within this setlist: show the song it names */
+  routeChanged(route: { songIndex: number; melody?: true }) {
+    // (back, back: the route can move on while the setlist is still loading, and what is shown
+    // when it has loaded is the route as it is then)
+    if (this._starting) {
+      this._initialSongIndex = route.songIndex
+      this._setMelodyOn(route.songIndex, route.melody)
+      return
+    }
+    if (this._disposed || !this.currentSetlist) return
+    const index = route.songIndex
+    if (
+      index >= 0 &&
+      index < this.songs.length &&
+      this._melodyOn.has(index) !== Boolean(route.melody)
+    ) {
+      void this.setMelodyMode(index, Boolean(route.melody), { fromRoute: true })
+    }
+    const section = index >= 0 ? `song-${index}` : 'overview'
+    // Already showing it, e.g. the route is catching up with a swipe
+    if (section !== this._lastVisibleSection) {
+      if (index < 0) this.showOverview(false)
+      else if (index < this.songs.length) this.showSong(index, false)
+    }
+    this.updateNavigationMenu()
+  }
+
+  /**
+   * Go to a song, or the overview (-1). Moving from the overview into a song adds
+   * to the history, and back to the overview undoes it; song to song replaces.
+   */
+  navigateTo(index: number, { replace = false }: { replace?: boolean } = {}) {
+    return goTo(buildUrl(this._routeFor(index)), { replace })
+  }
+
+  /** Undo what this page did outside its own elements */
+  dispose() {
+    if (this._disposed) return
+    this._disposed = true
+    this._abort.abort()
+    leaveLive(this.header.liveUrl())
+    this.sectionObserver?.disconnect()
+    clearTimeout(this._programmaticScrollTimeout)
+    this.drawing.stop()
+
+    // A drag in progress, and the listeners for the next
+    this.overview.dispose()
+
+    // Edit mode is on <body>, which outlives the view; leaving it saves, as exiting does
+    this.exitEditMode()
+
+    // The menu is the shell's: take the setlist's songs out of it
+    const navMenu = document.getElementById('nav-menu') as NavMenu | null
+    if (navMenu) {
+      navMenu.songs = []
+      navMenu.setlistTitle = 'Setlist'
+      navMenu.showOverviewLink = false
+    }
+
+    // Nothing is current any more (what is playing carries on)
+    this.dispatchSongChange(null)
+    endSetlistSession()
+  }
+
+  /** The draw that was asked for last (it never fails: what goes wrong is shown on the page) */
+  #drawn: Promise<void> = Promise.resolve()
+
+  /**
+   * Show the setlist as it is in the local IndexedDB database. Draws take turns, and each reads the setlist when its turn comes: the last
+   * one has all that was saved before it was asked for, and one that is slow cannot put back what it read before that.
+   *
+   * `songIndex` is the song to show (-1: the overview); `stayOn` says where the one to stay on instead now is in the setlist (`#whereViewed`), -1 for the overview.
+   */
+  renderSetlist(
+    setlistId: string,
+    songIndex = -1,
+    stayOn?: (entries: SetlistEntry[]) => number
+  ): Promise<void> {
+    const draw = () => this.#draw(setlistId, songIndex, stayOn)
+    this.#drawn = this.#drawn.then(draw)
+    return this.#drawn
+  }
+
+  async #draw(
+    setlistId: string,
+    songIndex: number,
+    stayOn?: (entries: SetlistEntry[]) => number
+  ): Promise<void> {
+    try {
+      // Load setlist from IndexedDB
+      const setlist = await this._database().getSetlist(setlistId, { refreshMetadata: true })
+      // (the view can be left while this loads: back, back. A page that is gone shows nothing)
+      if (this._disposed) return
+
+      if (!setlist) {
+        console.error('[ERROR] Setlist not found in IndexedDB:', setlistId)
+        const container = this.root.querySelector<HTMLElement>('.song-container')
+        showStatusMessage(container, {
+          message: t('setlist-not-found'),
+          state: 'error',
+        })
+        return
+      }
+
+      await this.access.settle(setlist)
+
+      if (setlist.songs.length === 0) {
+        console.warn('[WARN] Setlist has no songs')
+
+        // Set instance variables for empty setlist
+        this.#sheetsFollow([])
+        this.songs = []
+        this.currentSetlistId = setlistId
+        this.currentSetlist = setlist
+        this.header.refreshShare()
+        this._joinRoom(setlist)
+        this.overview.attach(null)
+
+        // Update header to show setlist info
+        this.header.show(null, true)
+
+        // Clear container (will show Add Song button via overview)
+        const container = this._songContainer()
+        container.textContent = ''
+        container.appendChild(this.renderFullSetlist([]))
+
+        // Show overview immediately
+        if (songIndex >= 0) this.navigateTo(-1, { replace: true })
+        requestAnimationFrame(() => {
+          if (!this._disposed) this.showOverview(true)
+        })
+
+        return
+      }
+
+      // Parse each song on-demand
+      const songs = await buildRuntimeSongs(setlist, {
+        db: this._database(),
+        parser: this.parser,
+      })
+      if (this._disposed) return
+
+      // Store songs for navigation
+      this.#sheetsFollow(songs.map(song => song._setlistEntry))
+      this.songs = songs
+      this.currentSetlistId = setlistId
+      this.currentSetlist = setlist
+      this.header.refreshShare()
+      this._joinRoom(setlist)
+
+      // Kick off background pad caching for all keys in this setlist
+      preloadPadKeysForSongs(this.songs)
+
+      // (a song may play another version than when this person last saw it: what they keep for it goes with it)
+      await this.#carryToVersions()
+      // The annotations on each song, to draw with it
+      await this.annotations.load()
+      /* v8 ignore next -- the view can be left while the annotations load: the guard every load here has */
+      if (this._disposed) return
+
+      // Initialize section states (load saved overrides for this setlist)
+      this.sections.states = {}
+      this.loadState()
+
+      if (stayOn) songIndex = stayOn(songs.map(song => song._setlistEntry))
+      // Which view to start in comes from the route, as it is now; a song that isn't there means the overview
+      if (this._starting) songIndex = this._initialSongIndex
+      const shouldShowSongDirectly = songIndex >= 0 && songIndex < songs.length
+      if (songIndex >= 0 && !shouldShowSongDirectly) this.navigateTo(-1, { replace: true })
+
+      // Render all songs on one page
+      const container = this._songContainer()
+      // Clear container and append fragment
+      container.textContent = ''
+      // (a browser with no `content-visibility` has the songs that are far from the one in view hidden: `DrawingController`)
+      container.toggleAttribute('data-hide-far', !CSS.supports('content-visibility', 'auto'))
+      const fragment = this.renderFullSetlist(songs)
+      container.appendChild(fragment)
+      // (the song to show is drawn now, before it is scrolled to; the ones near it follow)
+      const shown = shouldShowSongDirectly ? songIndex : -1
+      this.drawing.open(shown)
+      // If going directly to a song, scroll to it immediately (before layout/paint)
+      if (shouldShowSongDirectly) {
+        const targetSection = container.querySelector(`#song-${songIndex}`) as HTMLElement
+        // Set scroll position immediately, before browser paints
+        // scrollTo, not scrollLeft: the stylesheet's smooth scrolling would animate that
+        container.scrollTo({ left: targetSection.offsetLeft, behavior: 'instant' })
+      }
+
+      // Set up initial view state (no scrolling on page load)
+      if (shouldShowSongDirectly) {
+        // Song is already visible from pre-render setup above
+        this._lastVisibleSection = `song-${songIndex}`
+        this.currentSongIndex = songIndex
+        void this.applyMelodyMode(songIndex)
+        this.header.show(this.songs[songIndex], true) // true = instant, no animation
+        this.exitEditMode()
+        this.dispatchSongChange(this.songs[songIndex])
+      } else {
+        // Default to overview (already visible)
+        this._lastVisibleSection = 'overview'
+        this.currentSongIndex = -1
+        this.header.show(null, true) // true = instant, no animation
+        this.exitEditMode()
+        this.dispatchSongChange(null)
+      }
+      this.updateNavigationMenu()
+
+      // Wait for layout to complete before other setup
+      requestAnimationFrame(() => {
+        if (this._disposed) return
+        // Set up drag-and-drop (only enabled in edit mode)
+        this.overview.resume()
+
+        // Set up section control buttons
+        this.sections.listen()
+
+        // Set up key selector
+        this.header.showCurrentKey()
+        this.header.showCurrentCapo()
+
+        // Set up Intersection Observer to auto-detect current song
+        this.setupSectionObserver()
+
+        this._restoreScrolls()
+      })
+    } catch (error) {
+      console.error('Error loading setlist:', error)
+      const container = this.root.querySelector<HTMLElement>('.song-container')
+      showStatusMessage(container, {
+        message: 'Error loading songs. Please check the console.',
+        state: 'error',
+      })
+      this.overview.attach(null)
+    }
+  }
+
+  _songContainer(): HTMLElement {
+    const container = this.root.querySelector<HTMLElement>('.song-container')
+    if (!container) throw new Error('The setlist page has no song container')
+    return container
+  }
+
+  /** The URL follows a swipe to another song or the overview (not a new history entry) */
+  _replaceHistoryForSong(index: number) {
+    this.navigateTo(index, { replace: true })
+  }
+
+  _replaceHistoryForOverview() {
+    this.navigateTo(-1, { replace: true })
+  }
+
+  /** Give a song everything it is shown with, as the page has it now: what has not changed draws nothing again */
+  giveSong(content: SongContent, song: RuntimeSong, index: number): void {
+    content.songIndex = index
+    content.parsed = song.parsed
+    content.order = sungOrderOf(song)
+    content.states = this.sections.statesOf(index)
+    content.editMode = isEditMode()
+    content.annotatable = true
+    content.annotations = this.annotations.chartAnnotations(index, song.parsed)
+    Object.assign(content, this.instrument.chordsFor(song))
+    content.parsed = song.parsed
+    this.#giveSheet(content, song, index)
+    this.#showDeleted(song, index)
+  }
+
+  /** Its lead sheet, whether it is shown as it, and the order beside it, which is another then */
+  #giveSheet(content: SongContent, song: RuntimeSong, index: number): void {
+    const kept = this.#scores.get(song)
+    const score = kept ?? null
+    const asSheet = this._melodyOn.has(index)
+    content.score = score
+    content.asSheet = asSheet
+    // (a horn player reads the notes at their pitch too: docs/PERSONAL_LAYER.md)
+    content.sheetKey = score
+      ? transposeKeyName(song.currentKey ?? score.key, this.instrument.pitchUpFor(song))
+      : ''
+    // (over a lead sheet there is nothing in it to go to)
+    const entries = this.structureOf(song, asSheet)
+    content.entries = asSheet ? entries.map(entry => ({ ...entry, index: null })) : entries
+  }
+
+  /** Have a song shown as everything is for it now, if it is drawn: resolves once it is */
+  async refreshSong(index: number): Promise<void> {
+    const song = this.songs[index]
+    const content = this.drawing.contentOf(index)
+    if (!song || !content) return
+    this.giveSong(content, song, index)
+    await content.updateComplete
+  }
+
+  /** The same, of every song that is drawn */
+  refreshSongs(): void {
+    for (const index of this.songs.keys()) void this.refreshSong(index)
+  }
+
+  /**
+   * The order a song is sung in (docs/RECONCILE.md, "The structure viewer"): the leader's for this setlist, or the library's. With its
+   * lead sheet only the leader's, as the sheet does not say it
+   */
+  structureOf(song: RuntimeSong, asSheet: boolean): ViewerEntry[] {
+    if (!getStructureViewer()) return []
+    const structure = song._setlistEntry.structure ?? (asSheet ? null : libraryStructure(song.form))
+    return viewerEntries(structure, song.form, song.parsed.sections)
+  }
+
+  /** Over a song that was deleted from the library: what can be played instead, for whoever may change it */
+  #showDeleted(song: RuntimeSong, index: number): void {
+    const section = this.root.querySelector(`#song-${index}`) as HTMLElement
+    const shown = section.querySelector('deleted-song-note')
+    const stored = song._canonicalSong
+    if (!stored.deletedAt) {
+      shown?.remove()
+      return
+    }
+    const note = shown ?? document.createElement('deleted-song-note')
+    note.song = stored
+    note.db = this._database()
+    note.songIndex = index
+    note.editable = this.access.mayChangeSong(song)
+    note.playsIn = song.currentKey
+    if (!shown) section.prepend(note)
+  }
+
+  #goToSection({ songIndex, sectionIndex }: StructureJumpEvent): void {
+    const song = this.root.querySelector<HTMLElement>(`#song-${songIndex}`)
+    if (song) goToSection(song, sectionIndex)
+  }
+
+  /** Whether a song has its chart in the page yet (docs/LAZY_SONGS.md) */
+  _songDrawn(index: number): boolean {
+    return this.drawing.isDrawn(index)
+  }
+
+  /** Put a song's chart in its place in the row, if it is not there: resolves once it is drawn */
+  _drawSong(index: number): Promise<void> {
+    return this.drawing.draw(index)
+  }
+
+  renderFullSetlist(songs: RuntimeSong[]) {
+    const fragment = document.createDocumentFragment()
+
+    // Create overview section rendered by Lit component
+    // biome-ignore lint/plugin: built by hand, not yet a Lit component (TODO, "ui")
+    const overview = document.createElement('div')
+    overview.id = 'overview'
+    overview.className = 'section'
+
+    // biome-ignore lint/plugin: built by hand, not yet a Lit component (TODO, "ui")
+    const place = document.createElement('div')
+    place.className = 'song-place'
+
+    place.appendChild(this.overview.create(songs))
+    this.instrument.showOnOverview()
+    this.header.refreshSubheader()
+    overview.appendChild(place)
+    fragment.appendChild(overview)
+
+    // A place in the row for every song, with the chart of those near the one in view
+    songs.forEach((song, index) => {
+      // biome-ignore lint/plugin: built by hand, not yet a Lit component (TODO, "ui")
+      const songElement = document.createElement('div')
+      songElement.classList.add('section')
+      songElement.id = `song-${index}`
+      // (its chart is put in when it is near the one in view: DrawingController)
+      if (song.parsed) {
+        // biome-ignore lint/plugin: built by hand, not yet a Lit component (TODO, "ui")
+        const place = document.createElement('div')
+        place.className = 'song-place'
+        songElement.appendChild(place)
+      }
+      fragment.appendChild(songElement)
+    })
+
+    return fragment
+  }
+
+  /**
+   * Put a section the user has left back to its top (if they prefer: "Start songs at the top"),
+   * once it is out of sight so that it doesn't jump while it slides away. Not if they are back
+   * on it by then.
+   */
+  _scrollToTopLater(sectionId: string | null | undefined) {
+    if (!sectionId || !getScrollToTopOnSwipe()) return
+    setTimeout(() => {
+      if (this._disposed || this._lastVisibleSection === sectionId) return
+      this.root
+        .querySelector<HTMLElement>(`#${sectionId}`)
+        ?.scrollTo({ top: 0, behavior: 'instant' })
+    }, CONFIG.SCROLL_RESET_DELAY)
+  }
+
+  showOverview(instant = false) {
+    this._scrollToTopLater(this._lastVisibleSection)
+    // Update the last visible section to prevent observer from triggering
+    this._lastVisibleSection = 'overview'
+
+    this.scrollToSection('overview', -1, instant)
+    // Update header with animation for programmatic navigation
+    this.header.show(null, false)
+    this.exitEditMode()
+
+    // Dispatch song-change event with null to clear media player
+    this.dispatchSongChange(null)
+  }
+
+  showSong(index: number, instant = false) {
+    this._scrollToTopLater(this._lastVisibleSection)
+    // Update the last visible section to prevent observer from triggering
+    this._lastVisibleSection = `song-${index}`
+
+    // Leaving overview edit mode when navigating into a song
+    this.overview.setEditMode(false)
+
+    this.scrollToSection(`song-${index}`, index, instant)
+    void this.applyMelodyMode(index)
+    // Update header with animation for programmatic navigation
+    this.header.show(this.songs[index], false)
+    this.exitEditMode()
+
+    // Dispatch song-change event for media player
+    if (this.songs[index]) {
+      this.dispatchSongChange(this.songs[index])
+    }
+  }
+
+  async exitEditMode() {
+    if (isEditMode()) {
+      this.header.leaveEditMode()
+
+      // Update all sections to reflect non-edit mode
+      this.sections.applyAll()
+
+      // Keep where the annotations shared with everyone are, if the chart has changed under them
+      await this.annotations.healShared()
+      // Stamp the setlist as modified (each edit saved itself as it was made)
+      await this.editSetlist(() => undefined)
+    }
+  }
+
+  /** What printing takes from the page: the songs as they are shown now (docs/PRINTING.md) */
+  _printHost(): PrintHost {
+    return {
+      songs: this.songs,
+      setlistName: () => (this.currentSetlist ? setlistTitle(this.currentSetlist, 'short') : ''),
+      melodyOf: song => this.melodyOf(song),
+      structureOf: (song, asSheet) => this.structureOf(song, asSheet),
+      shownAsSheet: song => this.isMelodyOn(song),
+      sheetKey: (song, written) =>
+        transposeKeyName(song.currentKey ?? written, this.instrument.pitchUpFor(song)),
+      capo: song => this.instrument.chordsFor(song).capo,
+      tuning: () => this.instrument.setlistTuning(),
+      pitch: song => this.instrument.chordsFor(song).pitch,
+      annotations: index => this.annotations.chartAnnotations(index),
+      licence: async () => (await this._space()).ccliLicence ?? '',
+      resolve: (songIndex, sectionIndex) => this.sections.choiceFor(songIndex, sectionIndex),
+    }
+  }
+
+  /** Print, in the share dialog, opens the choices, and the choices print. A received share has no share dialog: the header's button is for printing */
+  _listenToPrint(signal: AbortSignal) {
+    const dialog = this.root.querySelector<SetlistPrintDialog>('#setlist-print-dialog')
+    if (!dialog) return
+    // (the PDF the Worker made for what is chosen, until it is shared or what is chosen changes)
+    let pdf: Blob | null = null
+    const shareDialog = this.root.querySelector<SetlistShare>('#setlist-share')
+    ;(shareDialog ?? this.root).addEventListener(
+      shareDialog ? SetlistSharePrintEvent.type : HeaderShareClickEvent.type,
+      () => {
+        dialog.choices = []
+        // (the installed app on an iPhone or iPad has no print window: the Worker makes a PDF to share)
+        dialog.pdfApp = runningAsIosApp()
+        pdf = null
+        dialog.show()
+        // (opened at once: which songs have a lead sheet is read from this device's copy)
+        void printChoices(this._printHost()).then(choices => {
+          dialog.choices = choices
+        })
+      },
+      { signal }
+    )
+    dialog.addEventListener(
+      PrintRequestEvent.type,
+      event => {
+        const { mode, contents, blackAndWhite, share, songs, useCapo, notSung, layout } =
+          event as PrintRequestEvent
+        const host = this._printHost()
+        const options = {
+          mode,
+          blackAndWhite,
+          layout,
+          setlistName: host.setlistName(),
+          resolve: host.resolve,
+        }
+        // (the second tap: the PDF is ready, and the share sheet has to be asked for by a tap of its own)
+        if (dialog.pdfApp && share && pdf) {
+          void sharePdf(pdf, options.setlistName || 'Setlist').catch(error => {
+            console.error('[SetlistPage] Could not share the PDF:', error)
+            toast(t('toast-print-failed'), { kind: 'error', details: errorMessage(error) })
+          })
+          return
+        }
+        dialog.busy = true
+        void buildPrintSongs(host, mode, contents, { songs, useCapo, notSung })
+          .then(async songs => {
+            if (!dialog.pdfApp) {
+              await printSongs(songs, options)
+              dialog.close()
+              return
+            }
+            pdf = await makePdf(songs, options)
+            dialog.pdfReady = true
+          })
+          .catch(error => {
+            console.error('[SetlistPage] Could not print:', error)
+            toast(t(dialog.pdfApp ? 'toast-print-pdf-failed' : 'toast-print-failed'), {
+              kind: 'error',
+              details: errorMessage(error),
+            })
+          })
+          .finally(() => {
+            dialog.busy = false
+          })
+      },
+      { signal }
+    )
+  }
+
+  /**
+   * Listen to the header and its controls, once, for as long as the page is shown: the buttons
+   * (live, share, differs, edit mode, info), the song's settings, and the key and capo pickers.
+   * What each shows is set as the setlist and the song change (the `_refresh...` methods).
+   */
+  _listenToControls() {
+    const { signal } = this._abort
+    const $ = <T extends HTMLElement>(selector: string) => this.root.querySelector<T>(selector)
+
+    // A swipe or a wheel gesture takes over from a slide started by a key or the menu.
+    const row = $('.song-container')
+    const takeOver = () => {
+      clearTimeout(this._programmaticScrollTimeout)
+      this._isProgrammaticScroll = false
+    }
+    row?.addEventListener('pointerdown', takeOver, { signal, passive: true })
+    row?.addEventListener('wheel', takeOver, { signal, passive: true })
+    row?.addEventListener(StructureJumpEvent.type, event => this.#goToSection(event), { signal })
+    row?.addEventListener(
+      ReplaceDeletedSongEvent.type,
+      ({ songIndex, uuid }) => void this.variants.replaceDeleted(songIndex, uuid),
+      { signal }
+    )
+    row?.addEventListener(
+      ChooseReplacementEvent.type,
+      ({ songIndex, songId }) => void this.variants.choose(songIndex, songId),
+      { signal }
+    )
+
+    $('#live-status')?.addEventListener(
+      'click',
+      () => {
+        if (getLiveSyncCanLead() && this.currentSongIndex >= 0 && !this.header.leadToSong())
+          toast(t('live-lead-failed'), { kind: 'error' })
+      },
+      { signal }
+    )
+
+    const shareDialog = $<SetlistShare>('#setlist-share')
+    if (shareDialog) {
+      this.root.addEventListener(
+        HeaderShareClickEvent.type,
+        () => {
+          const setlist = this.currentSetlist
+          if (!setlist) return
+          // The page may have a newer copy of the setlist (after its details were edited)
+          shareDialog.setlist = setlist
+          shareDialog.songs = this.songs
+          shareDialog.leader = ''
+          shareDialog.show()
+          // (opened at once: the leader's name, for the song list, is filled in when it is read)
+          void this._database()
+            .getAllPeople()
+            .then(people => {
+              shareDialog.leader = leaderName(people, setlist.leaderId, setlist.leaderName)
+            })
+        },
+        { signal }
+      )
+      shareDialog.addEventListener(
+        SetlistShareChangeEvent.type,
+        () => this.header.refreshShareButton(),
+        { signal }
+      )
+    }
+
+    this._listenToPrint(signal)
+    this._listenToHeader(signal)
+
+    $<KeySelector>('#key-selector')?.addEventListener(
+      KeyChangeEvent.type,
+      event => void this.handleKeyChange(event.value),
+      { signal }
+    )
+    $<CapoSelector>('#capo-selector')?.addEventListener(
+      CapoChangeEvent.type,
+      event => void this.handleCapoChange(event.value),
+      { signal }
+    )
+    $<PitchSelector>('#pitch-selector')?.addEventListener(
+      PitchChangeEvent.type,
+      event => this.instrument.changeSongPitch(event.pitch),
+      { signal }
+    )
+    // (the overview's bar, in edit mode)
+    const setlistBar = $<SetlistBar>('#setlist-bar')
+    setlistBar?.addEventListener(
+      SetlistBarTuningEvent.type,
+      event => this.instrument.changeTuning(event.tuning),
+      { signal }
+    )
+    setlistBar?.addEventListener(
+      SetlistBarPitchEvent.type,
+      event => this.instrument.changePitch(event.pitch),
+      { signal }
+    )
+  }
+
+  dispatchSongChange(song: RuntimeSong | null) {
+    this._reportSong()
+    // Dispatch custom event for media player to listen to
+    const prefs = song ? getSongUserPrefs(song.songId, this._database().spaceId) : null
+    const event = new SongChangeEvent(song, {
+      doubleClick: prefs?.doubleClick,
+      padSetId: prefs?.padSetId,
+    })
+    SongChangeEvent.latest = event
+    document.dispatchEvent(event)
+  }
+
+  async showSongInfo(song: RuntimeSong) {
+    const dialog = this.root.querySelector<SongInfoDialog>('#song-info-dialog')
+    if (!dialog) return
+    dialog.db = this._database()
+    if (!this._rangeChangedHandler) {
+      this._rangeChangedHandler = event => this.rangeChanged(event)
+      dialog.addEventListener(SongRangeChangedEvent.type, this._rangeChangedHandler)
+      dialog.addEventListener(ChartEditedEvent.type, event => this.chartEdited(event))
+    }
+    await dialog.show(song.songId, { title: song.title, uuid: song._canonicalSong.uuid })
+  }
+
+  /** Send what was changed here, and wait for it */
+  syncNow(): Promise<void> {
+    return syncSpaceDataFor(this.spaceId())
+  }
+
+  /** Change the song in view itself, in the library, in the key it has here (docs/CHART_EDITOR.md, "The song editor") */
+  async editSong(): Promise<void> {
+    const song = this.songs[this.currentSongIndex]
+    const db = this._database()
+    const stored = song && (await db.getSong(song._canonicalSong.uuid))
+    if (!stored) return
+    await this.root
+      .querySelector<SongEditor>('#song-editor')
+      ?.edit(stored, db, { key: song.currentKey, inSetlist: true, order: sungOrderOf(song) })
+  }
+
+  /** A chart was edited, in the song editor or the info dialog: the song plays the variant that was made, or is drawn again if its own was changed */
+  chartEdited(event: ChartEditedEvent): void {
+    this.root.querySelector<SongInfoDialog>('#song-info-dialog')?.close()
+    if (event.from && event.from !== event.uuid)
+      event.also = this.variants.playEdited(event.from, event.uuid)
+    else void this.#drawEdited(event.uuid)
+  }
+
+  /** The setlist's songs that play this variant, drawn again, each in its place */
+  async #drawEdited(uuid: string) {
+    for (const [index, song] of [...this.songs.entries()])
+      if (song._setlistEntry.songUuid === uuid) await this.replaceSong(index, song._setlistEntry)
+  }
+
+  /**
+   * A song's melody range was set in the info dialog: the setlist's songs of it are given the new
+   * one, and the key picker shows it
+   */
+  rangeChanged(event: SongRangeChangedEvent): void {
+    for (const song of this.songs.filter(song => song.songId === event.songId)) {
+      if (event.value) song.parsed.metadata.x_chordless_range = event.value
+      else delete song.parsed.metadata.x_chordless_range
+    }
+    this.header.showCurrentKey()
+  }
+
+  /** The setlist's date, name or leader has changed: the header says them, and the menu's heading and the window's title */
+  detailsChanged(): void {
+    this.header.show(this.songs[this.currentSongIndex] ?? null, true)
+    this.updateNavigationMenu()
+  }
+
+  /** Its note has: it is above the songs */
+  noteChanged(): void {
+    this.overview.refreshNote()
+  }
+
+  /**
+   * Change the setlist as it is stored now, and stamp it as modified. The page never saves its own
+   * copy back (that would undo what a sync saved since it was loaded: docs/STATE.md); it takes the
+   * stored setlist, once changed, as its copy. `change` may return NO_CHANGE (the stored setlist is not as
+   * this page showed it) to change nothing.
+   * @returns the setlist as stored, or undefined if it is gone or `change` said false
+   */
+  async editSetlist(change: (setlist: Setlist) => unknown): Promise<Setlist | undefined> {
+    const id = this.currentSetlistId
+    if (!id) return undefined
+    const stored = await this._database().updateSetlist(id, draft => {
+      if (change(draft) === NO_CHANGE) return NO_CHANGE
+      draft.modifiedDate = new Date().toISOString()
+    })
+    if (stored && !this._disposed) this.#takeStored(stored)
+    return stored
+  }
+
+  /**
+   * The setlist as it is stored now is the page's copy of it, and each song's entry is the one in it: a song that kept an older
+   * entry, or a setlist that kept an older song, is where a key that was changed came back. A change that moves songs, or takes them in or
+   * out, draws them again or puts them in order itself (`moveSong`), and calls this when it has
+   */
+  #takeStored(stored: Setlist): void {
+    this.currentSetlist = stored
+    if (stored.songs.length !== this.songs.length) return
+    if (!this.songs.every((song, index) => sameSong(stored.songs[index], song._setlistEntry)))
+      return
+    for (const [index, song] of this.songs.entries()) song._setlistEntry = stored.songs[index]
+  }
+
+  scrollToSection(sectionId: string, newIndex: number, instant = false) {
+    const section = this.root.querySelector<HTMLElement>(`#${sectionId}`)
+    const container = this.root.querySelector<HTMLElement>('.song-container')
+
+    if (!section || !container) return
+
+    // The song is drawn before it is scrolled to, so no frame shows it empty
+    void this.drawing.around(newIndex)
+
+    // A newer move, including an instant jump, supersedes the previous slide.
+    clearTimeout(this._programmaticScrollTimeout)
+    this._isProgrammaticScroll = true
+
+    // Scroll the container to bring the section into view
+    const scrollLeft = section.offsetLeft
+
+    // (a neighbour is slid to; anything further is jumped to, as sliding would draw every song it passes)
+    if (instant || isJump(container.scrollLeft, scrollLeft, container.clientWidth)) {
+      // Jump immediately without animation
+      container.scrollTo({ left: scrollLeft, behavior: 'instant' })
+      // Re-enable observer immediately for instant scrolls
+      this._isProgrammaticScroll = false
+    } else {
+      // Smooth scroll animation
+      container.scrollTo({
+        left: scrollLeft,
+        behavior: 'smooth',
+      })
+
+      // Smooth scrolling typically takes 300–500ms. The browser can interrupt
+      // it (e.g. while restoring focus after a dialog). The observer ignored
+      // the move, so finish it before handing the row back to the observer.
+      this._programmaticScrollTimeout = setTimeout(() => {
+        if (
+          container.contains(section) &&
+          Math.abs(container.scrollLeft - section.offsetLeft) > 1
+        ) {
+          container.scrollTo({ left: section.offsetLeft, behavior: 'instant' })
+        }
+        this._isProgrammaticScroll = false
+      }, 600)
+    }
+
+    // Note: currentSongIndex is now automatically tracked by Intersection Observer
+    // but we set it here for immediate feedback before observer fires
+    this.currentSongIndex = newIndex
+  }
+
+  setupSectionObserver() {
+    // Clean up existing observer if any
+    if (this.sectionObserver) {
+      this.sectionObserver.disconnect()
+    }
+
+    const container = this.root.querySelector<HTMLElement>('.song-container')
+    if (!container) return
+
+    // (_lastVisibleSection, the section shown so far, is kept: the observer's first report is of
+    // that section, and taking it for a scroll would write the song to the URL, over wherever the
+    // router has gone since, as with back, back)
+
+    // Observer watches which section is currently in view
+    this.sectionObserver = new IntersectionObserver(
+      entries => {
+        // Skip if this is a programmatic scroll, or the page has gone
+        if (this._isProgrammaticScroll || this._disposed) return
+
+        // Find the most visible entry
+        let mostVisible: IntersectionObserverEntry | null = null
+        let maxRatio = 0
+
+        for (const entry of entries) {
+          if (entry.isIntersecting && entry.intersectionRatio > maxRatio) {
+            maxRatio = entry.intersectionRatio
+            mostVisible = entry
+          }
+        }
+
+        // Only update if we found a visible section and it's different from last time
+        if (mostVisible && mostVisible.intersectionRatio > CONFIG.VISIBILITY_THRESHOLD) {
+          const sectionId = mostVisible.target.id
+
+          // Skip if this is the same section we just updated
+          if (sectionId === this._lastVisibleSection) return
+
+          this._scrollToTopLater(this._lastVisibleSection)
+          this._lastVisibleSection = sectionId
+
+          // (a swipe, not a move the page made: the first is checked, as it is where the row was seen split)
+          if (!this._swipeChecked) {
+            this._swipeChecked = true
+            this._layout?.checkSoon('swipe')
+          }
+
+          if (sectionId === 'overview') {
+            this.currentSongIndex = -1
+            void this.drawing.around(-1)
+            this.header.show(null, false) // animate=true for smooth transition
+            this.dispatchSongChange(null)
+            this._replaceHistoryForOverview()
+          } else if (sectionId.startsWith('song-')) {
+            const index = parseInt(sectionId.split('-')[1], 10)
+            if (index >= 0 && index < this.songs.length) {
+              this.overview.setEditMode(false)
+              this.currentSongIndex = index
+              void this.drawing.around(index)
+              this.header.show(this.songs[index], false) // animate=true for smooth transition
+              this.dispatchSongChange(this.songs[index])
+              this._replaceHistoryForSong(index)
+            }
+          }
+        }
+      },
+      {
+        root: container,
+        threshold: [0, 0.5, 1], // Trigger at 0%, 50%, and 100% visibility
+        rootMargin: '0px',
+      }
+    )
+
+    // Observe all sections (overview + all songs)
+    this.root.querySelectorAll<HTMLElement>('.section').forEach(section => {
+      this.sectionObserver?.observe(section)
+    })
+  }
+
+  /** Load this setlist's section states and capos, as this device kept them (local-state.ts) */
+  loadState() {
+    const { sectionState, capoValues } = loadSetlistLocalState(
+      this.currentSetlistId,
+      this.songs.map(song => song._setlistEntry)
+    )
+    this.sections.states = sectionState
+    this.instrument.load(capoValues)
+  }
+
+  /** Keep the section states and capos on this device (see loadState) */
+  saveState() {
+    // (a section shown another way may change how the whole song is: the bar says so)
+    this.header.showDisplay()
+    saveSetlistLocalState(
+      this.currentSetlistId,
+      { sectionState: this.sections.states, capoValues: this.instrument.capos() },
+      this.songs.map(song => song._setlistEntry)
+    )
+  }
+
+  /** The model that saves a song's changes in this setlist (loaded when first needed) */
+  async _songModel(song: RuntimeSong) {
+    const { createSetlistSongModel } = await import('../library/song-model-factory.ts')
+    return createSetlistSongModel(
+      song,
+      song._setlistEntry,
+      song._canonicalSong,
+      this.currentSetlistId as string,
+      this._database(),
+      this._database().spaceId
+    )
+  }
+
+  /** The header's edit mode and info buttons, its expanding, and the song's settings (with how it is shown) */
+  _listenToHeader(signal: AbortSignal) {
+    const appHeader = this.root.querySelector<AppHeader>('#app-header')
+    if (!appHeader) return
+
+    // Listen to the edit-mode-toggle event from app-header
+    appHeader.addEventListener(
+      EditModeToggleEvent.type,
+      () => {
+        // Nothing to ask, whoever leads the setlist: much of edit mode is for oneself, and a change to what everyone has
+        // asks as it is made (`access.agreeToChange`)
+
+        // Check if we're on overview or song view
+        if (this.currentSongIndex < 0) {
+          // We're on overview - toggle overview edit mode
+          this.overview.toggleEditMode()
+          return
+        }
+
+        // We're on song view - handle song edit mode
+        if (!isEditMode()) {
+          editModeEntered()
+          enterEditMode(this.root, appHeader, {
+            capoEnabled: this.instrument.capoEnabled,
+            pitchEnabled: this.instrument.pitchEnabled,
+            keyEditable: this.access.mayChangeSong(this.songs[this.currentSongIndex]),
+          })
+          // Update all sections based on edit mode
+          this.sections.applyAll()
+          showEditHint()
+        } else {
+          hideEditHint()
+          // (each edit saved itself as it was made: this stamps the setlist as modified)
+          leaveEditMode(this.root, appHeader, async () => {
+            await this.annotations.healShared()
+            await this.editSetlist(() => undefined)
+          })
+          // Refresh song sections immediately so their controls begin fading out in sync
+          this.sections.applyAll()
+        }
+      },
+      { signal }
+    )
+
+    // Listen to info button clicks
+    appHeader.addEventListener(
+      HeaderInfoClickEvent.type,
+      () => {
+        if (this.header.songForInfo) {
+          this.showSongInfo(this.header.songForInfo)
+        } else {
+          void this.details.show()
+        }
+      },
+      { signal }
+    )
+
+    // Setup song settings popover
+    const musicalMetadata = this.root.querySelector<MusicalMetadataDisplay>('#musical-metadata')
+    const songSettingsPopover =
+      this.root.querySelector<SongSettingsPopover>('#song-settings-popover')
+    if (musicalMetadata && songSettingsPopover) {
+      // Set the trigger button for positioning
+      songSettingsPopover.setTriggerButton(musicalMetadata)
+
+      // Listen to musical metadata clicks (only works in edit mode)
+      musicalMetadata.addEventListener(
+        SongSettingsClickEvent.type,
+        () => songSettingsPopover.toggle(),
+        { signal }
+      )
+
+      songSettingsPopover.addEventListener(
+        BpmChangeEvent.type,
+        event => void this.handleBPMChange(event.value),
+        { signal }
+      )
+
+      // The bar under the header, in edit mode: each person's pads and how they show the song, and a leader's structure
+      const bar = this.root.querySelector<SongBar>('#song-bar')
+      bar?.addEventListener(
+        PadSetChoiceEvent.type,
+        event => this.saveSongMediaPref('padSetId', event.value),
+        { signal }
+      )
+      bar?.addEventListener(
+        SongBarStructureEvent.type,
+        () => void this.chooseSongStructure(this.currentSongIndex),
+        { signal }
+      )
+      bar?.addEventListener(
+        SongBarVersionEvent.type,
+        () => void this.variants.choose(this.currentSongIndex),
+        { signal }
+      )
+      bar?.addEventListener(SongBarEditEvent.type, () => void this.editSong(), { signal })
+      this.root
+        .querySelector<SongEditor>('#song-editor')
+        ?.addEventListener(ChartEditedEvent.type, event => this.chartEdited(event), { signal })
+
+      // How the whole song is shown: its lyrics, its chords, both, or its lead sheet
+      bar?.addEventListener(
+        SongDisplayChangeEvent.type,
+        async event => {
+          const index = this.currentSongIndex
+          if (index < 0) return
+          if (event.display === 'sheet') await this.setMelodyMode(index, true)
+          else {
+            if (this._melodyOn.has(index)) await this.setMelodyMode(index, false)
+            await this.sections.setSongDisplay(index, event.display)
+          }
+          this.header.showDisplay()
+        },
+        { signal }
+      )
+
+      songSettingsPopover.addEventListener(
+        SongResetClickEvent.type,
+        async () => {
+          // Close the settings first, so the question is the only thing showing
+          songSettingsPopover.close()
+          const modal = this.root.querySelector<AppModal>('#reset-confirm-modal')
+          if (modal) {
+            const confirmed = await modal.ask()
+            if (confirmed) {
+              await this.resetCurrentSong()
+            }
+          }
+        },
+        { signal }
+      )
+    }
+  }
+
+  /** Remember this user's choice for the current song, and tell the media player */
+  saveSongMediaPref(name: 'doubleClick' | 'padSetId', value: boolean | string | undefined) {
+    const song = this.currentSongIndex >= 0 ? this.songs[this.currentSongIndex] : null
+    if (!song) return
+    if (name === 'doubleClick') {
+      setSongUserPref(song.songId, this._database().spaceId, name, value as boolean)
+    } else {
+      setSongUserPref(song.songId, this._database().spaceId, name, value as string)
+    }
+    this.header.showSongSettings()
+    this.dispatchSongChange(song)
+  }
+
+  /**
+   * Save a change to a song's settings (through its SongModel), show the new value in the
+   * header's metadata, and bring the settings popover up to date
+   */
+  async _saveSongSetting(
+    song: RuntimeSong,
+    change: (model: Awaited<ReturnType<SetlistPage['_songModel']>>) => void,
+    shown: Partial<Pick<MusicalMetadataDisplay, 'keyValue' | 'capoValue' | 'bpm'>>
+  ) {
+    const model = await this._songModel(song)
+    change(model)
+    const stored = await model.save()
+    if (stored && !this._disposed) this.#takeStored(stored)
+    this.header.showMetadata(shown)
+    this.header.showSongSettings()
+  }
+
+  /** Tell the media player which song is current now (its tempo, time or key may have changed) */
+  _tellMediaPlayer() {
+    const song = this.songs[this.currentSongIndex]
+    if (song) this.dispatchSongChange(song)
+  }
+
+  async handleBPMChange(newValue: number) {
+    if (this.currentSongIndex < 0) return
+    if (this.songs[this.currentSongIndex]?.currentBPM === newValue) return
+    if (!(await this.access.agreeToChangeShown())) return
+
+    const song = this.songs[this.currentSongIndex]
+    song.currentBPM = newValue
+    song.metadata = { ...song.metadata, tempo: newValue }
+    await this._saveSongSetting(song, model => model.setTempo(newValue), { bpm: newValue })
+    this.overview.refreshSongs()
+    this._tellMediaPlayer()
+  }
+
+  async handleCapoChange(newValue: unknown) {
+    if (!this.instrument.capoEnabled || this.currentSongIndex < 0) return
+    const normalized = normalizeCapo(newValue)
+    const song = this.songs[this.currentSongIndex]
+    if (!song || song.currentCapo === normalized) return
+
+    song.currentCapo = normalized
+    const index = this.currentSongIndex
+    await this._saveSongSetting(song, model => model.setCapo(normalized), {
+      capoValue: normalized,
+    })
+    this.header.showCapo(normalized, song.currentKey)
+    void this.refreshSong(index)
+  }
+
+  async handleKeyChange(newKey: string) {
+    if (!newKey || this.currentSongIndex < 0) return
+
+    if (!(await this.access.agreeToChangeShown())) return
+    const song = this.songs[this.currentSongIndex]
+    song.currentKey = newKey
+    const index = this.currentSongIndex
+    songTransposed()
+    await this._saveSongSetting(song, model => model.setKey(newKey), { keyValue: newKey })
+
+    // Re-render the song with transposition
+    await this.reRenderSong(index)
+    this.header.showKey(newKey)
+    this._tellMediaPlayer()
+
+    // Ensure the pad for this key is cached for upcoming playback
+    preloadPadKey(newKey)
+  }
+
+  async resetCurrentSong() {
+    if (this.currentSongIndex < 0 || this.currentSongIndex >= this.songs.length) {
+      console.warn('[resetCurrentSong] Invalid song index, returning')
+      return
+    }
+
+    // Its key and tempo are everyone's: someone else's setlist has them put back only if that is meant, and the rest is one's own
+    const own = this.songs[this.currentSongIndex]._setlistEntry.local
+    const scope = own ? 'everyone' : await this.access.ask()
+    const song = this.songs[this.currentSongIndex]
+    if (!scope || !song) return
+    const shared = scope === 'everyone'
+
+    const originalKey = song.originalKey
+
+    // Put the tempo back to the song's own, the library song's or else its chart's, and save it
+    // (the setlist's tempo is for those who may change it). Not
+    // song.metadata.tempo: once the song has been drawn again, that is the setlist's tempo.
+    const originalBPM =
+      (await this._songModel(song)).getOriginalTempo() ||
+      parseTempoMetadata(this.parser.parse(song.sourceText).metadata.tempo).bpm
+    if (shared && originalBPM) await this.handleBPMChange(originalBPM)
+
+    // Reset capo to 0 (using handleCapoChange to update all displays)
+    if (this.instrument.capoEnabled && song.currentCapo !== 0) {
+      await this.handleCapoChange(0)
+    }
+
+    // Reset all section states for this song
+    if (this.sections.states[this.currentSongIndex]) {
+      delete this.sections.states[this.currentSongIndex]
+    }
+
+    // Reapply section states (all back to default)
+    this.sections.applyAll()
+
+    // The song's own instrument pitch goes too (back to the setlist's)
+    if (song.currentPitch !== null) this.instrument.changeSongPitch(null)
+
+    // Reset key last - this will handle re-rendering and updating all displays (the key is for those
+    // who control the setlist to change)
+    if (shared && originalKey && song.currentKey !== originalKey) {
+      await this.handleKeyChange(originalKey)
+    } else if (originalKey) {
+      // Key is already correct (or not theirs to put back), just update displays
+      this.header.showMetadata({ keyValue: song.currentKey })
+    } else {
+      console.warn('[resetCurrentSong] No original key found in metadata!')
+    }
+
+    // Show the tempo (the key reset does not), in the settings too, and tell the media player so
+    // the click follows
+    this.header.showMetadata({ bpm: song.currentBPM || null })
+    this.header.showSongSettings()
+    this.dispatchSongChange(song)
+    this.overview.refreshSongs()
+
+    // Save state
+    this.saveState()
+  }
+
+  /**
+   * A song card was dragged to a new place in the overview: move the song, in the
+   * setlist and on the page, and save it.
+   */
+  async moveSong(startIndex: number, newIndex: number) {
+    const moving = this.currentSetlist?.songs[startIndex]
+    if (!moving || !(await this.access.askForEveryone())) return
+
+    // Reorder songs in the setlist, as it is stored
+    const saved = await this.editSetlist(stored => {
+      if (!sameSong(stored.songs[startIndex], moving)) return NO_CHANGE
+      stored.songs.splice(newIndex, 0, ...stored.songs.splice(startIndex, 1))
+      stored.songs.forEach((song, index) => {
+        song.order = index
+      })
+    })
+    if (!saved) {
+      // It is not as this page showed it: show it as it is
+      if (this.currentSetlistId) await this.renderSetlist(this.currentSetlistId)
+      return
+    }
+
+    // Reorder runtime songs array
+    const movedRuntimeSong = this.songs.splice(startIndex, 1)[0]
+    this.songs.splice(newIndex, 0, movedRuntimeSong)
+    this.#takeStored(saved)
+    // (a song shown as its melody sheet is still that song where it now is)
+    this._melodyOn = new Set([...this._melodyOn].map(afterMove(startIndex, newIndex)))
+
+    // What was set for each song (its sections shown, its capo) goes with it
+    this.sections.states = renumberSongs(this.sections.states, afterMove(startIndex, newIndex))
+    this.saveState()
+
+    // Re-order song sections in the DOM to match new order
+    const container = this._songContainer()
+
+    // Get all song sections in their current DOM order
+    const songSections = Array.from(
+      this.root.querySelectorAll<HTMLElement>('.section[id^="song-"]')
+    )
+
+    // The section that was at startIndex moved to newIndex
+    // We need to physically move that DOM section
+    const sectionToMove = songSections[startIndex]
+
+    if (sectionToMove) {
+      // Remove the section from its current position
+      sectionToMove.remove()
+
+      // Get a fresh list of sections after removal
+      const remainingSections = Array.from(
+        this.root.querySelectorAll<HTMLElement>('.section[id^="song-"]')
+      )
+
+      // Insert before the section now at the new position (at the end when there is none)
+      container.insertBefore(sectionToMove, remainingSections[newIndex] ?? null)
+
+      // Now update all section IDs and data-song-index attributes to match new order
+      const updatedSections = Array.from(
+        this.root.querySelectorAll<HTMLElement>('.section[id^="song-"]')
+      )
+      updatedSections.forEach((section, index) => {
+        section.id = `song-${index}`
+      })
+      this.songs.forEach((song, index) => {
+        song.songIndex = index
+      })
+      // (each song knows its place, which what is pressed in it is said with)
+      await this.sections.applyAll()
+      this.drawing.moved(this.currentSongIndex)
+    }
+
+    this.overview.refreshSongs()
+  }
+
+  /**
+   * Re-render a song after key change or text edits
+   */
+  async reRenderSong(songIndex: number) {
+    if (songIndex < 0 || songIndex >= this.songs.length) return
+
+    const song = this.songs[songIndex]
+    Object.assign(song, songAsPlayed(song._canonicalSong, song._setlistEntry, this.parser), {
+      songIndex,
+    })
+    this.overview.refreshSongs()
+
+    // (a song not drawn yet is drawn with the new text when it is: nothing to draw again)
+    if (this._songDrawn(songIndex)) {
+      await this.refreshSong(songIndex)
+      await this.applyMelodyMode(songIndex)
+    }
+
+    // Update header
+    if (this.currentSongIndex === songIndex) {
+      this.header.show(song)
+    }
+  }
+
+  // ==================== Melody ====================
+
+  _setMelodyOn(index: number, on: boolean | undefined): void {
+    if (index < 0) return
+    if (on) this._melodyOn.add(index)
+    else this._melodyOn.delete(index)
+  }
+
+  /**
+   * The songs shown as their lead sheets stay so where they are in the setlist that is to be shown, whoever changed it. (Before anything
+   * is shown, the places are those the route gave)
+   */
+  #sheetsFollow(now: SetlistEntry[]): void {
+    if (!this.songs.length) return
+    const before = this.songs.map(song => song._setlistEntry)
+    const places = [...this._melodyOn].map(index => placeOfViewed(before, index, now))
+    this._melodyOn = new Set(places.filter(place => place >= 0))
+  }
+
+  /** How the parts of a song are shown, if they agree */
+  songDisplay(songIndex: number) {
+    return this.sections.songDisplay(songIndex)
+  }
+
+  /** Whether a song is shown as its melody sheet */
+  isMelodyOn(song: RuntimeSong): boolean {
+    return this._melodyOn.has(this.songs.indexOf(song))
+  }
+
+  /** The song's melody and the key it is written in, or null when it has none (docs/LEAD_SHEETS.md) */
+  async melodyOf(song: RuntimeSong): Promise<{ melody: Score; key: string } | null> {
+    return scoreWithKey(
+      await this._database().getScore(song._setlistEntry.songUuid),
+      song.originalKey
+    )
+  }
+
+  /**
+   * Show a song as its melody sheet, or as its lyrics again. It is the song's own: moving to
+   * another song leaves this one as it is. The route follows (a replace, so back does not step
+   * through each toggle), unless it is what asked.
+   */
+  async setMelodyMode(
+    index: number,
+    on: boolean,
+    { fromRoute = false }: { fromRoute?: boolean } = {}
+  ): Promise<void> {
+    this._setMelodyOn(index, on)
+    await this.applyMelodyMode(index)
+    if (index !== this.currentSongIndex) return
+    const song = this.songs[index]
+    // (a song with no melody stays in its lyrics, whatever asked)
+    const shown = this._melodyOn.has(index)
+    if (song) await this.header.showScore(song)
+    if (!fromRoute || shown !== on) this.navigateTo(index, { replace: true })
+  }
+
+  /**
+   * Look for a song's lead sheet, and have the song shown as what its mode says: that, or its lyrics. It is looked for each time the song is
+   * come to, as one may have been added; what is the same draws nothing again
+   */
+  async applyMelodyMode(index: number): Promise<void> {
+    const song = this.songs[index]
+    // (drawing it does this too)
+    if (song?.parsed && !this._songDrawn(index)) return this._drawSong(index)
+    if (!song) return
+    const score = await this.melodyOf(song)
+    this.#scores.set(song, score)
+    // (it may have been moved while this was read, or taken out)
+    const place = this.songs.indexOf(song)
+    // (a song with no melody stays in its lyrics)
+    if (!score) this._setMelodyOn(place, false)
+    const content = this.drawing.contentOf(place)
+    if (!content) return
+    this.#giveSheet(content, song, place)
+    await content.updateComplete
+  }
+
+  /** A write to this page's setlist that it did not make (a sync's, or another tab's) is followed (see applyChangedSetlist) */
+  setupChangedSetlists() {
+    window.addEventListener(
+      DataChangeEvent.type,
+      ({ change }) => {
+        const id = this._setlistId
+        if (change.spaceId !== this._database().spaceId) return
+        if ((change.origin === 'sync' || change.remote) && touches(change, 'setlist', id)) {
+          void this.applyChangedSetlist()
+        }
+      },
+      { signal: this._abort.signal }
+    )
+    // (what the person keeps for this setlist, their own annotations among it, came from another of their devices)
+    window.addEventListener(
+      SetlistStateTakenEvent.type,
+      ({ setlistId }) => {
+        if (setlistId === this._setlistId) void this.showTakenState(setlistId)
+      },
+      { signal: this._abort.signal }
+    )
+  }
+
+  /** Draw the setlist again with the state that was taken for it, staying on the song being viewed */
+  async showTakenState(id: string) {
+    // (the song being viewed is known once what is being drawn is)
+    await this.#drawn
+    const place = this.#whereViewed()
+    await this.renderSetlist(id, -1, place)
+    /* v8 ignore next -- the view can be left while it is drawn: the guard every draw here has */
+    if (this._disposed) return
+    // (none, from the overview: it stays there)
+    this.navigateTo(place(this.songs.map(song => song._setlistEntry)), { replace: true })
+  }
+
+  /** Where the song that is viewed now is among the songs of the setlist once it has changed */
+  #whereViewed(): (entries: SetlistEntry[]) => number {
+    const before = this.songs.map(song => song._setlistEntry)
+    const index = this.currentSongIndex
+    return entries => placeOfViewed(before, index, entries)
+  }
+
+  /**
+   * A sync saved this page's setlist: show the new version, staying on the song being viewed and
+   * saying what changed (docs/STATE.md). A late song is never held back, live or not.
+   */
+  async applyChangedSetlist() {
+    // (what it is compared with is what the page shows, once what is being drawn is)
+    await this.#drawn
+    const before = this.currentSetlist
+    if (!before) return
+    const id = before.id
+    const latest = await this._database().getSetlist(id)
+    // (the setlist can be gone, and the view with it)
+    if (this._disposed || !latest) return
+    // (who leads it may have changed)
+    await this.access.settle(latest)
+    if (setlistContentHash(latest) === setlistContentHash(before)) {
+      // Nothing to show: only what sync keeps of the setlist changed
+      this.#takeStored(latest)
+      return
+    }
+
+    // (what this device set for each song is kept by song, so it follows the song to its new place)
+    this.saveState()
+
+    const titles = new Map(this.songs.map(song => [song._setlistEntry.songId, song.title]))
+    // (with only keys changed, the charts there are are drawn in them)
+    const keys = onlyKeysChanged(before, latest)
+    if (
+      keys?.every(i => latest.songs[i]?.key && this.songs[i]?.originalKey && !this.songs[i].missing)
+    ) {
+      this.#takeStored(latest)
+      await Promise.all(keys.map(i => this.reRenderSong(i)))
+      if (this._disposed) return
+      if (keys.includes(this.currentSongIndex)) this._tellMediaPlayer()
+    } else {
+      const place = this.#whereViewed()
+      await this.renderSetlist(id, -1, place)
+      if (this._disposed) return
+      for (const song of this.songs) titles.set(song._setlistEntry.songId, song.title)
+      this.navigateTo(place(this.songs.map(song => song._setlistEntry)), { replace: true })
+    }
+
+    const changes = describeSetlistChange(
+      before,
+      latest,
+      entry => titles.get(entry.songId) ?? entry.songId
+    )
+    const title = setlistTitle(latest, 'short')
+    toast(
+      changes.length
+        ? t('toast-setlist-updated-with', { title, changes: changes.join(', ') })
+        : t('toast-setlist-updated', { title })
+    )
+  }
+
+  /** The media player's speed button remembers the choice for the song being viewed */
+  setupDoubleClickToggle() {
+    document.addEventListener(
+      DoubleClickToggleEvent.type,
+      e => this.saveSongMediaPref('doubleClick', e.value),
+      { signal: this._abort.signal }
+    )
+  }
+
+  setupKeyboardNavigation() {
+    listenForNavigationKeys({
+      root: this.root,
+      signal: this._abort.signal,
+      currentIndex: () => this.currentSongIndex,
+      songCount: () => this.songs.length,
+      goTo: index => this.navigateTo(index),
+      scrollAmount: CONFIG.KEYBOARD_SCROLL_AMOUNT,
+      onEscape: () => {
+        if (!isEditMode()) return false
+        this.root.querySelector<AppHeader>('#app-header')?.dispatchEvent(new EditModeToggleEvent())
+        return true
+      },
+    })
+  }
+
+  setupNavigationMenu() {
+    const navMenu = document.getElementById('nav-menu') as NavMenu | null
+
+    if (!navMenu) return
+
+    // The menu is the shell's, so these go with the abort signal when this page is disposed
+    const { signal } = this._abort
+
+    // Setup song click handler for setlist song navigation
+    navMenu.addEventListener(
+      MenuSongClickEvent.type,
+      e => {
+        const songIndex = e.index
+        if (songIndex !== undefined && songIndex >= 0) {
+          this.navigateTo(songIndex)
+        }
+      },
+      { signal }
+    )
+
+    // Setup overview click handler for setlist navigation
+    navMenu.addEventListener(MenuOverviewClickEvent.type, () => this.navigateTo(-1), { signal })
+
+    this.updateNavigationMenu()
+  }
+
+  /** The menu lists the setlist's songs, and links to the overview from a song */
+  updateNavigationMenu() {
+    // The window's title (and the browser tab's) is the setlist's date, and its name if it has one
+    if (this.currentSetlist) setPageTitle(setlistTitle(this.currentSetlist, 'short'))
+
+    const navMenu = document.getElementById('nav-menu') as NavMenu | null
+    if (!navMenu) return
+
+    if (this.songs?.length > 0) {
+      navMenu.songs = this.songs
+
+      // Set setlist title (name if available, otherwise date and type)
+      if (this.currentSetlist) {
+        if (this.currentSetlist.name) {
+          navMenu.setlistTitle = this.currentSetlist.name
+        } else {
+          const datePart = formatSetlistDate(this.currentSetlist.date, 'short')
+          const typePart = this.currentSetlist.type ? ` - ${this.currentSetlist.type}` : ''
+          navMenu.setlistTitle = datePart + typePart
+        }
+      }
+    } else {
+      navMenu.songs = []
+      navMenu.setlistTitle = 'Setlist'
+    }
+
+    // When viewing a song, show Overview in the setlist section
+    navMenu.showOverviewLink = this.currentSongIndex >= 0
+  }
+
+  async addSongToSetlist(song: SongWithContent) {
+    try {
+      const id = this.currentSetlistId
+      if (!id) {
+        console.error('No current setlist')
+        return
+      }
+
+      // Create new song entry using new schema with explicit snapshot
+      // Key and tempo are explicitly set from canonical song (snapshot in time)
+      // (A library song has no top-level key or tempo: the chart's are in its metadata)
+      const songCurrentKey = song.metadata?.key || song.parsed?.metadata?.key || null
+      const songCurrentTempo = (song.metadata?.tempo || null) as number | null
+      const space = await this._space()
+      // A locally imported song has not entered the shared church library yet. Keep its entry
+      // on this device until the library backend can give it a server version.
+      const localSong = await notInChurchYet(space, song.uuid, this._database())
+
+      // Preload pads for the song's current key in the background
+      if (songCurrentKey) {
+        preloadPadKey(songCurrentKey)
+      }
+
+      // Add to the setlist as it is stored (nothing is changed if this cannot be saved)
+      const saved = await this.editSetlist(stored => {
+        appendSong(stored, song, {
+          key: songCurrentKey, // Explicit snapshot of canonical key
+          tempo: songCurrentTempo, // Explicit snapshot of canonical tempo
+          // (someone who does not control the setlist adds for themselves alone)
+          forMe: this.access.isFor !== 'everyone' || localSong,
+        })
+      })
+      if (!saved) return
+
+      this._addSongModal.close()
+
+      // Reload the setlist to show the new song
+      await this.renderSetlist(id)
+    } catch (error) {
+      console.error('Error adding song to setlist:', error)
+      toast(t('toast-setlist-song-add-failed'), {
+        kind: 'error',
+        details: errorMessage(error),
+        action: { label: t('action-try-again'), run: () => this.addSongToSetlist(song) },
+      })
+    }
+  }
+
+  /** Offer songs to add to the setlist (someone else's: once they have said who the song is for) */
+  async addSong() {
+    if (this.access.isFor === 'ask' && !(await this.access.ask())) return
+    this._addSongModal.open()
+  }
+
+  async showDeleteSongConfirmation(shownAt: number, song: RuntimeSong) {
+    const index = await this.access.agreeToChange(shownAt)
+    if (index < 0) return
+    const text = this.root.querySelector<HTMLElement>('#delete-song-text')
+    if (text) text.textContent = t('confirm-song-remove-message', { title: song.title })
+    // ask() settles on confirm, cancel or close, leaving no listener behind: a
+    // confirm handler left by a cancelled ask would delete a second song later
+    if (await this.root.querySelector<AppModal>('#delete-song-modal')?.ask()) {
+      await this.deleteSongFromSetlist(index)
+    }
+  }
+
+  /**
+   * Set, change or take away a song's structure in the setlist (docs/RECONCILE.md, "Structures"): a leader's choice, from the song's
+   * structures in the library. Saved as any change to a song of the setlist
+   */
+  async chooseSongStructure(shownAt: number) {
+    const shown = this.songs[shownAt]
+    const dialog = this.root.querySelector<SongStructureDialog>('#song-structure-dialog')
+    if (!shown || !dialog) return
+    const chosen = await dialog.choose({
+      title: shown.title,
+      form: shown.form ?? null,
+      ...(shown._setlistEntry.structure ? { structure: shown._setlistEntry.structure } : {}),
+    })
+    if (chosen === undefined) return
+    const index = await this.access.agreeToChange(this.access.placeOf(shown._setlistEntry))
+    const song = this.songs[index]
+    if (!song) return
+    // (the setlist is not drawn again, so edit mode, and the song in view, stay: only the song's sections move)
+    await this.changeEntry(
+      index,
+      entry => {
+        if (chosen) entry.structure = chosen
+        else delete entry.structure
+      },
+      false
+    )
+    const saved = this.currentSetlist?.songs[index]
+    if (!saved || !sameSong(saved, song._setlistEntry)) return
+    song._setlistEntry = saved
+    this.overview.refreshSongs()
+    await this.refreshSong(index)
+    // (after its sections: the bar says whether they are all lyrics, or chords)
+    if (this.currentSongIndex === index) this.header.showBar(song)
+  }
+
+  /** Draw one song again from another entry, in its place, the rest of the page as it is */
+  async replaceSong(index: number, entry: SetlistEntry) {
+    const before = this.songs[index]
+    const [song] = await buildRuntimeSongs(
+      { ...(this.currentSetlist as Setlist), songs: [entry] },
+      { db: this._database(), parser: this.parser }
+    )
+    if (this._disposed || !song || this.songs[index] !== before) return
+    this.songs[index] = song
+    preloadPadKeysForSongs([song])
+    await this.#carryToVersions()
+    await this.annotations.load()
+    /* v8 ignore next -- the view can be left while it loads: the guard every draw here has */
+    if (this._disposed || this.songs[index] !== song) return
+    this.loadState()
+
+    const asSheet = this._melodyOn.has(index)
+    if (this._songDrawn(index)) await this.drawing.drawAnew(index)
+    this.overview.refreshSongs()
+    this.updateNavigationMenu()
+    if (this.currentSongIndex !== index) return
+    // (its bars, for the click and the pads; and its lead sheet, if it is shown as that and has one)
+    await this.applyMelodyMode(index)
+    void this.header.show(song, true)
+    if (asSheet && !this._melodyOn.has(index)) this.navigateTo(index, { replace: true })
+    this._tellMediaPlayer()
+  }
+
+  /** Move what this person keeps for the songs to the versions of them the setlist plays now */
+  #carryToVersions(): Promise<void> {
+    const db = this._database()
+    return carryToVersions(
+      this.currentSetlistId,
+      this.songs.map(song => song._setlistEntry),
+      async uuid => (await db.getSong(uuid))?.id ?? (await db.getSongIndex(uuid))?.songId
+    )
+  }
+
+  async changeSongKeyInSetlist(shownAt: number, newKey: string) {
+    const index = await this.access.agreeToChange(shownAt)
+    if (index < 0) return
+    await this.changeEntry(index, entry => {
+      entry.key = newKey
+    })
+  }
+
+  /** Set the annotations everyone with the setlist sees on the song at `index` (docs/ANNOTATIONS.md) */
+  async setAnnotations(index: number, annotations: SharedChartAnnotation[]) {
+    await this.changeEntry(index, entry => withAnnotations(entry, annotations), false)
+  }
+
+  /** The annotations drawn have changed: the bar says whether the song has one on the whole of it */
+  annotationsShown() {
+    this.header.showAnnotated()
+  }
+
+  /** Change the song at `index`, in the setlist as it is stored, and show it so */
+  async changeEntry(index: number, change: (entry: SetlistEntry) => void, rerender = true) {
+    const shown = this.currentSetlist?.songs?.[index]
+    if (!shown || !this.access.mayChangeSong(this.songs[index])) return
+    await this.editSetlist(stored => {
+      const entry = stored.songs[index]
+      if (!entry || !sameSong(entry, shown)) return NO_CHANGE
+      change(entry)
+    })
+    if (rerender && this.currentSetlistId) await this.renderSetlist(this.currentSetlistId)
+  }
+
+  async deleteSongFromSetlist(index: number) {
+    try {
+      const id = this.currentSetlistId
+      const shown = this.currentSetlist?.songs[index]
+      if (!id || !shown) {
+        console.error('No current setlist')
+        return
+      }
+      if (!this.access.mayChangeSong(this.songs[index])) return
+
+      // Remove the song from the setlist as it is stored
+      const saved = await this.editSetlist(stored => {
+        if (!sameSong(stored.songs[index], shown)) return NO_CHANGE
+        stored.songs.splice(index, 1)
+        stored.songs.forEach((entry, i) => {
+          entry.order = i
+        })
+      })
+
+      // (it may be in the setlist twice: the other is not shown as its lead sheet because this one was)
+      if (saved) this._melodyOn.delete(index)
+      // Reload the setlist: what this device set for the songs after it moves up with them
+      await this.renderSetlist(id)
+    } catch (error) {
+      console.error('Error deleting song from setlist:', error)
+      toast(t('toast-setlist-song-remove-failed'), {
+        kind: 'error',
+        details: errorMessage(error),
+        action: { label: t('action-try-again'), run: () => this.deleteSongFromSetlist(index) },
+      })
+    }
+  }
+
+  _handleSectionDefaultsChanged() {
+    if (Number.isNaN(this.currentSongIndex)) {
+      return
+    }
+    this.sections.applyAll()
+  }
+}

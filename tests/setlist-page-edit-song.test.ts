@@ -2,9 +2,9 @@
 import { expect } from '@open-wc/testing'
 import type { SongBar } from '../src/components/song-bar.ts'
 import type { SongEditor } from '../src/components/song-editor.ts'
-import { ChordSession } from '../src/js/chord-session.ts'
 import type { SongRecord } from '../src/js/data-types.ts'
-import { setSpaceReadOnly } from '../src/js/space.ts'
+import { ChordSession } from '../src/js/library/chord-session.ts'
+import { setSpaceReadOnly } from '../src/js/spaces/space.ts'
 import { makeEntry } from './builders.ts'
 import { addRedSky } from './red-sky.ts'
 import { must, useSetlistPage } from './setlist-page-harness.ts'
@@ -73,7 +73,7 @@ describe('the setlist page: changing a song itself', () => {
     const session = must(await ChordSession.open(rig.db, song.uuid))
     session.set({ bar: 1, index: 0 }, 'Bm')
     const saved = await session.save({ label: 'Evening', byDefault: false })
-    const { tellEdited } = await import('../src/js/chart-edited.ts')
+    const { tellEdited } = await import('../src/js/library/chart-edited.ts')
     tellEdited(editor(), saved, { from: song.uuid, label: 'Evening', defaultIn: null })
     await waitUntil(() => words().includes('C#mnight'), 'the setlist plays it')
     expect(must(await rig.db.getSetlist(setlist.id)).songs[0]?.songUuid).to.equal(saved.song.uuid)

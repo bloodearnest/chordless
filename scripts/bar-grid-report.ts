@@ -7,10 +7,10 @@
  */
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { ChordProParser } from '../src/js/parser.ts'
-import { readScorePdf } from '../src/js/score-pdfjs.ts'
-import { songCues } from '../src/js/score-section.ts'
-import { chordKey } from '../src/js/section-bars.ts'
+import { ChordProParser } from '../src/js/chart/parser.ts'
+import { chordKey } from '../src/js/chart/section-bars.ts'
+import { readScorePdf } from '../src/js/score/score-pdfjs.ts'
+import { songCues } from '../src/js/score/score-section.ts'
 
 const folder = process.argv[2]
 if (!folder) {

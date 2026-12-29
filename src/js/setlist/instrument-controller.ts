@@ -5,7 +5,8 @@
  */
 import type { SetlistBar } from '../../components/setlist-bar.ts'
 import type { SetlistOverview } from '../../components/setlist-overview.ts'
-import { type PitchId, pitchSemitones } from '../instrument-pitch.ts'
+import { type PitchId, pitchSemitones } from '../chart/instrument-pitch.ts'
+import type { Tuning } from '../chart/tuning.ts'
 import {
   CapoPreferenceEvent,
   getCapoPreference,
@@ -15,8 +16,7 @@ import {
   PitchControlsEvent,
   PitchPreferenceEvent,
   TuningPreferenceEvent,
-} from '../preferences.ts'
-import type { Tuning } from '../tuning.ts'
+} from '../settings/preferences.ts'
 import { normalizeCapo } from '../utils/capo.ts'
 import {
   loadSetlistPitch,

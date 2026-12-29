@@ -1,14 +1,14 @@
 import { css, html, LitElement, nothing } from 'lit'
 import { createRef, ref } from 'lit/directives/ref.js'
+import { openSpace } from '../js/db.ts'
 import {
   type ActivityItem,
   churchActivity,
   KIND_GROUPS,
   type KindGroup,
-} from '../js/church-activity.ts'
-import { type ChurchMember, churchClient } from '../js/church-client.ts'
-import { openSpace } from '../js/db.ts'
-import { listSpaces } from '../js/space.ts'
+} from '../js/spaces/church-activity.ts'
+import { type ChurchMember, churchClient } from '../js/spaces/church-client.ts'
+import { listSpaces } from '../js/spaces/space.ts'
 import { t } from '../js/text.ts'
 import { toast } from '../js/toast.ts'
 import { errorMessage } from '../js/utils/errors.ts'

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import type { Score, ScoreDirection } from '../src/js/score.ts'
+import type { Score, ScoreDirection } from '../src/js/score/score.ts'
 import {
   lyricSimilarity,
   matchChart,
@@ -12,7 +12,7 @@ import {
   sings,
   stepWords,
   verseRows,
-} from '../src/js/score-structure.ts'
+} from '../src/js/score/score-structure.ts'
 import { bar, melodyOf, note } from './score-build.ts'
 
 interface Spec {

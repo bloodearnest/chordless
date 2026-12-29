@@ -5,9 +5,9 @@ import {
   startMediaPlayer,
   wantsMediaPlayer,
   wantsPads,
-} from '../src/js/media-player-loader.ts'
-import type { PadSet } from '../src/js/pad-set-service.ts'
-import { preloadPadKeys } from '../src/js/pad-set-service.ts'
+} from '../src/js/media/media-player-loader.ts'
+import type { PadSet } from '../src/js/media/pad-set-service.ts'
+import { preloadPadKeys } from '../src/js/media/pad-set-service.ts'
 import { makePadSet } from './builders.ts'
 import { suppressConsoleLogs } from './test-helpers.ts'
 

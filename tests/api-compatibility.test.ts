@@ -1,9 +1,9 @@
 import { expect } from '@open-wc/testing'
-import { saveAccountName } from '../src/js/account-info.ts'
-import { ApiCompatibility, apiCompatibility } from '../src/js/api-compatibility.ts'
-import { churchClient } from '../src/js/church-client.ts'
+import { saveAccountName } from '../src/js/account/account-info.ts'
+import { ApiUpdateRequired, callWorker, TeamError } from '../src/js/account/worker-call.ts'
+import { churchClient } from '../src/js/spaces/church-client.ts'
+import { ApiCompatibility, apiCompatibility } from '../src/js/sync/api-compatibility.ts'
 import { UserError } from '../src/js/utils/errors.ts'
-import { ApiUpdateRequired, callWorker, TeamError } from '../src/js/worker-call.ts'
 
 const { describe, it, afterEach } = window
 

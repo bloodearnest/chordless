@@ -6,7 +6,7 @@
 import assert from 'node:assert/strict'
 import { existsSync, readFileSync } from 'node:fs'
 import { test } from 'node:test'
-import { matchRoute } from '../src/js/router.ts'
+import { matchRoute } from '../src/js/app/router.ts'
 
 const manifest = JSON.parse(readFileSync('public/manifest.webmanifest', 'utf8'))
 

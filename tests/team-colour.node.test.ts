@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { TEAM_COLOURS } from '../src/js/colour.ts'
+import { TEAM_COLOURS } from '../src/js/spaces/colour.ts'
 import type { Env } from '../worker/src/env.ts'
 import { signAccessToken } from '../worker/src/session-tokens.ts'
 import { contractRequest } from './contract-request.ts'

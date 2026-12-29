@@ -18,8 +18,8 @@ import { execFileSync } from 'node:child_process'
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
-import { readMusicXml } from '../src/js/score-musicxml-read.ts'
-import { type FormDocument, formDocument, isCurrent } from '../src/js/song-form-document.ts'
+import { type FormDocument, formDocument, isCurrent } from '../src/js/chart/song-form-document.ts'
+import { readMusicXml } from '../src/js/score/score-musicxml-read.ts'
 
 const args = process.argv.slice(2)
 const option = (name: string) => {

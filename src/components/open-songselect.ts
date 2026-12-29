@@ -1,5 +1,5 @@
 import { css, html, LitElement } from 'lit'
-import { songSelectLink } from '../js/songselect-link.ts'
+import { songSelectLink } from '../js/library/songselect-link.ts'
 import { t } from '../js/text.ts'
 
 /**

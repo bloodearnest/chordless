@@ -1,7 +1,7 @@
 import { html, nothing } from 'lit'
 import { keyed } from 'lit/directives/keyed.js'
 import '../../components/invite-join.ts'
-import type { Route } from '../router.ts'
+import type { Route } from '../app/router.ts'
 import { PageView } from './page-view.ts'
 
 /** The space and the invite's code, from an older link's fragment: `#<space id>.<code>` */

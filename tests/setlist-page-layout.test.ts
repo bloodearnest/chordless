@@ -4,7 +4,7 @@
 import { expect } from '@open-wc/testing'
 import { trace } from '@opentelemetry/api'
 import { InMemorySpanExporter, SimpleSpanProcessor, TracerProvider } from '@opentelemetry/sdk-trace'
-import { setTelemetryPreference } from '../src/js/preferences.ts'
+import { setTelemetryPreference } from '../src/js/settings/preferences.ts'
 import { useSetlistPage } from './setlist-page-harness.ts'
 import { waitUntil } from './test-helpers.ts'
 

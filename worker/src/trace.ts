@@ -47,7 +47,7 @@ import {
 } from '@opentelemetry/semantic-conventions/incubating'
 import { Context } from 'hono'
 import { routePath } from 'hono/route'
-import { dataVersionOf } from '../../src/js/data-version.ts'
+import { dataVersionOf } from '../../src/js/sync/data-version.ts'
 import { syncTraceAttributes } from '../../src/js/telemetry/sync-trace.ts'
 import type { Env } from './env.ts'
 import { storageBindings } from './storage-trace.ts'

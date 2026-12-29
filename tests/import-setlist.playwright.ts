@@ -24,7 +24,7 @@ const NEW_PDF = {
 async function importFromSongSelect(page, title: string, ccli: string) {
   await page.evaluate(
     async ({ title, ccli }) => {
-      const { createSong } = await import('/js/song-add.ts')
+      const { createSong } = await import('/js/library/song-add.ts')
       await createSong(`{title: ${title}}\n{key: D}\n{ccli: ${ccli}}\n\n[D]Real chart`)
     },
     { title, ccli }
@@ -68,7 +68,7 @@ test('a song the library lacks must be imported from SongSelect first, then the 
   await expect(page).toHaveURL(/\/setlist\/[0-9A-Za-z-]+$/)
 
   const result = await page.evaluate(async () => {
-    const { openDefaultSpace } = await import('/js/all-spaces.ts')
+    const { openDefaultSpace } = await import('/js/spaces/all-spaces.ts')
     const db = await openDefaultSpace()
     const setlist = (await db.getAllSetlists()).find(have => have.date === '2026-10-25')
     if (!setlist) return null

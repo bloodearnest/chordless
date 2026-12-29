@@ -15,7 +15,7 @@ import {
   resolvePerson,
   suggestPeople,
   withEmail,
-} from '../src/js/leaders.ts'
+} from '../src/js/spaces/leaders.ts'
 
 const NOW = '2026-10-29T10:00:00.000Z'
 const person = (over: Partial<Person> & { id: string; name: string }): Person => ({

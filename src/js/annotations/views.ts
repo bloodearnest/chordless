@@ -3,8 +3,9 @@
  * bars, and one on a bar is on a line where the words are shown, so that everyone has it at the same place in the song. One that has no place in a
  * view is with the section's own, on its title: it is never left out.
  */
+
+import { chordKey, type PlacedBar } from '../chart/section-bars.ts'
 import type { ChartLine, ShownAnnotation } from '../data-types.ts'
-import { chordKey, type PlacedBar } from '../section-bars.ts'
 import type { SectionAnnotations } from './shown.ts'
 
 /** What a section is shown as: its lines of words and chords, its bars, or neither of them (the notes of the lead sheet) */

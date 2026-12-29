@@ -1,15 +1,15 @@
 /**
- * A call to the Worker (src/js/worker-call.ts): no token of the page's own (the session cookie goes by itself), and
+ * A call to the Worker (src/js/account/worker-call.ts): no token of the page's own (the session cookie goes by itself), and
  * a refusal as from no one is a sign-out only when the session has ended.
  */
 import { expect } from '@open-wc/testing'
-import { CALL_LIMITS, FILE_LIMITS, isTimeout, within } from '../src/js/utils/fetch-in-time.ts'
 import {
   callWorker,
   SignedOutError,
   TeamError,
   type WorkerConnection,
-} from '../src/js/worker-call.ts'
+} from '../src/js/account/worker-call.ts'
+import { CALL_LIMITS, FILE_LIMITS, isTimeout, within } from '../src/js/utils/fetch-in-time.ts'
 
 const { describe, it } = window
 

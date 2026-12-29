@@ -1,5 +1,9 @@
 import { html, LitElement } from 'lit'
-import { DEFAULT_NASHVILLE_MINOR, isNashvilleChord, type NashvilleMinor } from '../js/transpose.ts'
+import {
+  DEFAULT_NASHVILLE_MINOR,
+  isNashvilleChord,
+  type NashvilleMinor,
+} from '../js/chart/transpose.ts'
 import { convertAccidentalsToSymbols, isBarMarker } from '../js/utils/chord-utils.ts'
 import {
   type ChordDisplaySegment,

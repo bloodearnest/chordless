@@ -1,5 +1,5 @@
 import { css, html, LitElement, nothing } from 'lit'
-import type { HelpItem, HelpPage } from '../js/help-content.ts'
+import type { HelpItem, HelpPage } from '../js/app/help-content.ts'
 
 /**
  * The Help page: one scroll of short sections, each a list of controls and gestures with what they

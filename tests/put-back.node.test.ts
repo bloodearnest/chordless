@@ -1,7 +1,7 @@
 /** What an app is too old to know, and leaves out, is put back by the Worker; what it knows and leaves out was taken out (worker/src/put-back.ts) */
 import assert from 'node:assert/strict'
 import { afterEach, test } from 'node:test'
-import { ADDED_IN, DATA_VERSION, DATA_VERSION_HEADER } from '../src/js/data-version.ts'
+import { ADDED_IN, DATA_VERSION, DATA_VERSION_HEADER } from '../src/js/sync/data-version.ts'
 import { sha256Hex } from '../src/js/utils/bytes.ts'
 import type { Env } from '../worker/src/env.ts'
 import { MAX_KEPT_BYTES } from '../worker/src/kept-fields.ts'

@@ -1,6 +1,6 @@
 import { expect } from '@open-wc/testing'
 import '../src/components/media-player.ts'
-import { SongChangeEvent } from '../src/js/app-events.ts'
+import { SongChangeEvent } from '../src/js/app/app-events.ts'
 import type { RuntimeSong } from '../src/js/setlist/runtime-songs.ts'
 import { suppressConsoleLogs, waitUntil } from './test-helpers.ts'
 

@@ -1,5 +1,5 @@
 import { css, html, LitElement, nothing } from 'lit'
-import { type Run, type StructureSection, stepsOf, tidyRuns } from '../js/song-structures.ts'
+import { type Run, type StructureSection, stepsOf, tidyRuns } from '../js/chart/song-structures.ts'
 import { t } from '../js/text.ts'
 import { buttonStyles, fieldStyles } from './shared-styles.ts'
 

@@ -1,13 +1,13 @@
 /**
- * A lead sheet that names none of its sections, read with its chart's names over them (src/js/sheet-names.ts, docs/RECONCILE.md, "A
+ * A lead sheet that names none of its sections, read with its chart's names over them (src/js/score/sheet-names.ts, docs/RECONCILE.md, "A
  * sheet that names no sections"): a box where each of the chart's sections is on it by its words, or, where they do not say, the sheet
  * as it is.
  */
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
-import type { Score, ScoreMeasure } from '../src/js/score.ts'
-import { sheetChart } from '../src/js/sheet-chart.ts'
-import { namedByChart } from '../src/js/sheet-names.ts'
+import { sheetChart } from '../src/js/chart/sheet-chart.ts'
+import type { Score, ScoreMeasure } from '../src/js/score/score.ts'
+import { namedByChart } from '../src/js/score/sheet-names.ts'
 import { bar, melodyOf, note, rest } from './score-build.ts'
 
 /** Bars of two notes: each text a row's words, two to a bar, "-" for a note with none */

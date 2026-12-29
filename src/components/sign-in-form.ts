@@ -1,5 +1,5 @@
 import { css, html, LitElement, nothing } from 'lit'
-import { authorizeWithGoogle } from '../js/google-auth.ts'
+import { authorizeWithGoogle } from '../js/account/google-auth.ts'
 import { t } from '../js/text.ts'
 import { errorMessage, failedWith } from '../js/utils/errors.ts'
 import { SignedInEvent, type StepEvent } from './email-code-sign-in.ts'

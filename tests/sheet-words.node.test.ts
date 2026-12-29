@@ -1,11 +1,11 @@
-/** Changing the words of a song on its lead sheet (src/js/sheet-words.ts): what is typed for one, and where it goes */
+/** Changing the words of a song on its lead sheet (src/js/score/sheet-words.ts): what is typed for one, and where it goes */
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import type { Score } from '../src/js/score.ts'
-import { writeMusicXml } from '../src/js/score-musicxml.ts'
-import { readMusicXml } from '../src/js/score-musicxml-read.ts'
-import { sheetChart } from '../src/js/sheet-chart.ts'
-import { traceChart } from '../src/js/sheet-chords.ts'
+import { sheetChart } from '../src/js/chart/sheet-chart.ts'
+import type { Score } from '../src/js/score/score.ts'
+import { writeMusicXml } from '../src/js/score/score-musicxml.ts'
+import { readMusicXml } from '../src/js/score/score-musicxml-read.ts'
+import { traceChart } from '../src/js/score/sheet-chords.ts'
 import {
   changeLine,
   fitTo,
@@ -14,8 +14,8 @@ import {
   withHyphens,
   withWordsOf,
   wordsOfLine,
-} from '../src/js/sheet-words.ts'
-import { markOf, syllableAt, syllableId } from '../src/js/syllable-marks.ts'
+} from '../src/js/score/sheet-words.ts'
+import { markOf, syllableAt, syllableId } from '../src/js/score/syllable-marks.ts'
 import { must } from './must.ts'
 import { measure, melodyOf } from './score-build.ts'
 

@@ -1,7 +1,7 @@
 import { css, html, svg } from 'lit'
 import { styleMap } from 'lit/directives/style-map.js'
+import type { RangeNote } from '../js/chart/voice-range.ts'
 import { t } from '../js/text.ts'
-import type { RangeNote } from '../js/voice-range.ts'
 
 /** The semitones outside the green at which a badge is fully red */
 const REDDEST = 6

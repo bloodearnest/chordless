@@ -4,13 +4,13 @@
  * What a song is shown with is the page's to say (`giveSong`): this is only when.
  */
 import type { SongContent } from '../../components/song-content.ts'
+import { songSelectLink } from '../library/songselect-link.ts'
 import {
   getLearnedWindowLevel,
   getScrollToTopOnSwipe,
   getWindowSetting,
   setLearnedWindowLevel,
-} from '../preferences.ts'
-import { songSelectLink } from '../songselect-link.ts'
+} from '../settings/preferences.ts'
 import { t } from '../text.ts'
 import type { RuntimeSong } from './runtime-songs.ts'
 import {

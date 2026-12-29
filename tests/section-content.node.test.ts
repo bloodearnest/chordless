@@ -1,8 +1,8 @@
-/** What is in a section, and so how it is best shown (src/js/section-content.ts) */
+/** What is in a section, and so how it is best shown (src/js/chart/section-content.ts) */
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { chordsAndWords, openModeOf, suits } from '../src/js/chart/section-content.ts'
 import type { ChartLine, ChartSection } from '../src/js/data-types.ts'
-import { chordsAndWords, openModeOf, suits } from '../src/js/section-content.ts'
 
 const line = (...segments: [chord: string, lyrics: string][]): ChartLine => ({
   segments: segments.map(([chord, lyrics]) => ({ chord, lyrics })),

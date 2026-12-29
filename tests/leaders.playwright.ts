@@ -10,7 +10,7 @@ test.describe('Leaders', () => {
     // Ann leads one setlist; "Ann S." (with an address) leads another
     await seedSong(page, { setlistId: 'by-ann' })
     await page.evaluate(async () => {
-      const { openDefaultSpace } = await import('/js/all-spaces.ts')
+      const { openDefaultSpace } = await import('/js/spaces/all-spaces.ts')
       const db = await openDefaultSpace()
       const now = new Date().toISOString()
       await db.savePeople([
@@ -23,7 +23,7 @@ test.describe('Leaders', () => {
 
     // (a Personal space has no Manage Users button: nobody else is in it. Its page is still there)
     const spaceId = await page.evaluate(async () => {
-      const { listSpaces } = await import('/js/space.ts')
+      const { listSpaces } = await import('/js/spaces/space.ts')
       return (await listSpaces())[0].id
     })
     await page.goto(`/account/space/${encodeURIComponent(spaceId)}`)
@@ -50,7 +50,7 @@ test.describe('Leaders', () => {
   }, async ({ page }) => {
     await seedSong(page, { setlistId: 'by-ann' })
     await page.evaluate(async () => {
-      const { openDefaultSpace } = await import('/js/all-spaces.ts')
+      const { openDefaultSpace } = await import('/js/spaces/all-spaces.ts')
       const db = await openDefaultSpace()
       await db.savePeople([
         { id: 'vic', name: 'Visiting Vic', emails: [], modifiedDate: new Date().toISOString() },
@@ -59,7 +59,7 @@ test.describe('Leaders', () => {
 
     // (a Personal space has no Manage Users button: nobody else is in it. Its page is still there)
     const spaceId = await page.evaluate(async () => {
-      const { listSpaces } = await import('/js/space.ts')
+      const { listSpaces } = await import('/js/spaces/space.ts')
       return (await listSpaces())[0].id
     })
     await page.goto(`/account/space/${encodeURIComponent(spaceId)}`)

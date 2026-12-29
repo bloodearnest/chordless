@@ -1,4 +1,4 @@
-/** A chord as a person types it, and in the key of the sheet (src/js/typed-chord.ts) */
+/** A chord as a person types it, and in the key of the sheet (src/js/chart/typed-chord.ts) */
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import fc from 'fast-check'
@@ -9,8 +9,8 @@ import {
   parseChord,
   transposeChordBySemitones,
   transposeKeyName,
-} from '../src/js/transpose.ts'
-import { asWritten, type ChordFrame, readTyped } from '../src/js/typed-chord.ts'
+} from '../src/js/chart/transpose.ts'
+import { asWritten, type ChordFrame, readTyped } from '../src/js/chart/typed-chord.ts'
 
 const frame = (key: string, over: Partial<ChordFrame> = {}): ChordFrame => ({
   key,

@@ -3,8 +3,8 @@
  * module only when first shown. There is one for each of ROUTE_NAMES.
  */
 
-import type { ViewEntry } from '../app-router.ts'
-import type { Route } from '../router.ts'
+import type { ViewEntry } from '../app/app-router.ts'
+import type { Route } from '../app/router.ts'
 import { t } from '../text.ts'
 
 /** A view entry for a custom element defined by `module` */

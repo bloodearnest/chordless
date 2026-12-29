@@ -1,14 +1,14 @@
 import { css, html, LitElement, nothing, type PropertyValues } from 'lit'
-import { keyOfChart } from '../js/chart-details.ts'
-import { ownOf } from '../js/credits.ts'
+import { goTo } from '../js/app/navigation.ts'
+import { keyOfChart } from '../js/chart/chart-details.ts'
+import { ownOf } from '../js/chart/credits.ts'
+import { markSections, nameStanzas } from '../js/chart/mark-sections.ts'
+import { type ShownStructure, songStructures, stepsOf } from '../js/chart/song-structures.ts'
+import { getAvailableKeys } from '../js/chart/transpose.ts'
 import type { Space } from '../js/data-types.ts'
 import { type ChordlessDB, openSpace } from '../js/db.ts'
-import { importTargetOf } from '../js/default-space.ts'
-import { markSections, nameStanzas } from '../js/mark-sections.ts'
-import { goTo } from '../js/navigation.ts'
-import { getSignedInUser } from '../js/people.ts'
-import { type ImportPreview, previewImport } from '../js/preview-import.ts'
-import { sendSaved } from '../js/save-ready.ts'
+import { type ImportPreview, previewImport } from '../js/import/preview-import.ts'
+import { sendSaved } from '../js/import/save-ready.ts'
 import {
   addsSheet,
   asksKnown,
@@ -18,30 +18,30 @@ import {
   saveWaiting,
   takesDefault,
   type VersionName,
-} from '../js/save-waiting.ts'
-import { savedSongsUrl } from '../js/saved-songs.ts'
-import { type SongCues, songCues } from '../js/score-section.ts'
-import { otherNumber } from '../js/song-identity.ts'
-import { songImports, type WaitingImport } from '../js/song-imports.ts'
-import { describeOrigin } from '../js/song-source.ts'
-import { type ShownStructure, songStructures, stepsOf } from '../js/song-structures.ts'
+} from '../js/import/save-waiting.ts'
+import { savedSongsUrl } from '../js/import/saved-songs.ts'
+import { songImports, type WaitingImport } from '../js/import/song-imports.ts'
+import { keepOnServer } from '../js/import/stage-pdf.ts'
+import { startingKey } from '../js/import/starting-key.ts'
+import { needOf } from '../js/import/waiting-song.ts'
+import { otherNumber } from '../js/library/song-identity.ts'
+import { describeOrigin } from '../js/library/song-source.ts'
 import {
   numbersOf,
   type OwnDetails,
   ownDetails,
   type ReportedAs,
   variantsOf,
-} from '../js/song-versions.ts'
-import { ensureDefaultSpace, isOneOfMine, listSpaces } from '../js/space.ts'
-import { keepOnServer } from '../js/stage-pdf.ts'
-import { startingKey } from '../js/starting-key.ts'
+} from '../js/library/song-versions.ts'
+import { givenName } from '../js/library/variant-name.ts'
+import { describeNumber } from '../js/library/version-views.ts'
+import { type SongCues, songCues } from '../js/score/score-section.ts'
+import { importTargetOf } from '../js/spaces/default-space.ts'
+import { getSignedInUser } from '../js/spaces/people.ts'
+import { ensureDefaultSpace, isOneOfMine, listSpaces } from '../js/spaces/space.ts'
 import { t } from '../js/text.ts'
 import { toast } from '../js/toast.ts'
-import { getAvailableKeys } from '../js/transpose.ts'
 import { errorMessage, failedWith } from '../js/utils/errors.ts'
-import { givenName } from '../js/variant-name.ts'
-import { describeNumber } from '../js/version-views.ts'
-import { needOf } from '../js/waiting-song.ts'
 import { renderImportTarget } from './import-target.ts'
 import type { NameSectionsChangeEvent } from './name-sections.ts'
 import { buttonStyles, fieldStyles, spinnerStyles } from './shared-styles.ts'

@@ -4,7 +4,7 @@
  */
 import { expect } from '@open-wc/testing'
 import { ChordlessDB, openSpace } from '../src/js/db.ts'
-import { LibraryRegistry } from '../src/js/libraries-db.ts'
+import { LibraryRegistry } from '../src/js/spaces/libraries-db.ts'
 import {
   databaseNameOf,
   forgetLibraries,
@@ -13,9 +13,9 @@ import {
   onePerLibrary,
   releaseLibraries,
   removeFromLibrary,
-} from '../src/js/library-scope.ts'
-import { createSpace, deleteSpace, updateSpace } from '../src/js/space.ts'
-import { removeSpaceFromDevice } from '../src/js/space-deletion.ts'
+} from '../src/js/spaces/library-scope.ts'
+import { createSpace, deleteSpace, updateSpace } from '../src/js/spaces/space.ts'
+import { removeSpaceFromDevice } from '../src/js/spaces/space-deletion.ts'
 import { makeSetlist } from './builders.ts'
 import { addSong } from './device-harness.ts'
 import { deleteDatabase, suppressConsoleLogs } from './test-helpers.ts'

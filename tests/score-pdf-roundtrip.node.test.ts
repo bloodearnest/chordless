@@ -6,11 +6,11 @@
  */
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import type { Score } from '../src/js/score.ts'
-import { writeMusicXml } from '../src/js/score-musicxml.ts'
-import { readScorePdf } from '../src/js/score-pdfjs.ts'
-import type { ReadStats } from '../src/js/score-read.ts'
-import { renderScoreHere } from '../src/js/score-render-engine.ts'
+import type { Score } from '../src/js/score/score.ts'
+import { writeMusicXml } from '../src/js/score/score-musicxml.ts'
+import { readScorePdf } from '../src/js/score/score-pdfjs.ts'
+import type { ReadStats } from '../src/js/score/score-read.ts'
+import { renderScoreHere } from '../src/js/score/score-render-engine.ts'
 import { bar, measure as m, melodyOf, note, rest } from './score-build.ts'
 import { svgToPdf } from './score-svg-pdf.ts'
 

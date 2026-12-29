@@ -4,19 +4,19 @@
  * (`buildPrintSongs`), and `printSongs` puts the paper in the page, waits until it is drawn, and prints.
  */
 import type { PrintSong, SetlistPrint } from '../../components/setlist-print.ts'
+import { callWorker } from '../account/worker-call.ts'
+import { workerConnection } from '../account/worker-connection.ts'
 import type { ChartAnnotations } from '../annotations/shown.ts'
-import { licenceOfChart } from '../ccli-licence.ts'
+import { licenceOfChart } from '../chart/ccli-licence.ts'
+import { currentDisplayPreferences } from '../chart/display-preferences.ts'
+import type { PitchId } from '../chart/instrument-pitch.ts'
+import { codeWithTimes, type ViewerEntry } from '../chart/structure-viewer.ts'
+import { sungOrderOf } from '../chart/sung-order.ts'
+import type { Tuning } from '../chart/tuning.ts'
 import type { SectionState } from '../data-types.ts'
-import { currentDisplayPreferences } from '../display-preferences.ts'
-import type { PitchId } from '../instrument-pitch.ts'
-import type { Score } from '../score.ts'
-import { songCues } from '../score-section.ts'
-import { codeWithTimes, type ViewerEntry } from '../structure-viewer.ts'
-import { sungOrderOf } from '../sung-order.ts'
+import type { Score } from '../score/score.ts'
+import { songCues } from '../score/score-section.ts'
 import { traced } from '../telemetry/telemetry.ts'
-import type { Tuning } from '../tuning.ts'
-import { callWorker } from '../worker-call.ts'
-import { workerConnection } from '../worker-connection.ts'
 import {
   DEFAULT_PRINT_CONTENT,
   DEFAULT_PRINT_LAYOUT,

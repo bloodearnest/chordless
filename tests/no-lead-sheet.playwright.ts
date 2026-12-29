@@ -16,8 +16,8 @@ const sideways = page =>
 /** Make the space a church's, on the server, with this person an admin of it: who the songs are shown to, and what takes lead sheets */
 const asAdmin = page =>
   page.evaluate(async () => {
-    const { findSong } = await import('/js/all-spaces.ts')
-    const { updateSpace } = await import('/js/space.ts')
+    const { findSong } = await import('/js/spaces/all-spaces.ts')
+    const { updateSpace } = await import('/js/spaces/space.ts')
     const found = await findSong('song-bravosong')
     await updateSpace(found?.space.id as string, {
       server: { libraryId: 'lib-1', movedAt: '2026-01-01' },

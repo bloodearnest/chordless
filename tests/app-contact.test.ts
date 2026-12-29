@@ -1,8 +1,8 @@
 import { expect, fixture, html } from '@open-wc/testing'
 import { AppContact } from '../src/components/app-contact.ts'
-import { appUpdate } from '../src/js/app-update.ts'
-import { CONTACT_ADDRESS } from '../src/js/contact.ts'
-import { setTelemetryPreference } from '../src/js/preferences.ts'
+import { appUpdate } from '../src/js/app/app-update.ts'
+import { CONTACT_ADDRESS } from '../src/js/app/contact.ts'
+import { setTelemetryPreference } from '../src/js/settings/preferences.ts'
 import { suppressConsoleLogs, waitUntil } from './test-helpers.ts'
 import '../src/components/app-contact.ts'
 

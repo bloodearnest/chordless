@@ -6,8 +6,8 @@
  *   node scripts/melody-spike.ts preview.json [--musicxml out.musicxml] [--dump]
  */
 import { readFileSync, writeFileSync } from 'node:fs'
-import type { ScoreNote } from '../src/js/score.ts'
-import type { ReadStats } from '../src/js/score-read.ts'
+import type { ScoreNote } from '../src/js/score/score.ts'
+import type { ReadStats } from '../src/js/score/score-read.ts'
 import { readScoreSvg } from './melody-xml.ts'
 
 interface TimeEvent {
@@ -205,6 +205,6 @@ if (args.includes('--dump')) {
 }
 const xo = args.indexOf('--musicxml')
 if (xo >= 0 && args[xo + 1]) {
-  const { writeMusicXml } = await import('../src/js/score-musicxml.ts')
+  const { writeMusicXml } = await import('../src/js/score/score-musicxml.ts')
   writeFileSync(args[xo + 1] as string, writeMusicXml(melody))
 }

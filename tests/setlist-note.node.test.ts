@@ -1,11 +1,11 @@
-/** The leader's note on a whole setlist (src/js/setlist-note.ts), and how it goes to the server and comes back */
+/** The leader's note on a whole setlist (src/js/setlist/setlist-note.ts), and how it goes to the server and comes back */
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import type { Setlist } from '../src/js/data-types.ts'
-import { setlistNote } from '../src/js/setlist-note.ts'
-import { localRecord, sharedRecord } from '../src/js/space-data-records.ts'
-import type { SpaceSetlist } from '../src/js/space-data-types.ts'
+import { setlistNote } from '../src/js/setlist/setlist-note.ts'
 import { describeSetlistChange } from '../src/js/sync/setlist-diff.ts'
+import { localRecord, sharedRecord } from '../src/js/sync/space-data-records.ts'
+import type { SpaceSetlist } from '../src/js/sync/space-data-types.ts'
 import { makeSetlist } from './builders.ts'
 
 const sent = (setlist: Setlist) => sharedRecord('setlist', setlist) as SpaceSetlist

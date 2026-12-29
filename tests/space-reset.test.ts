@@ -4,7 +4,7 @@
  */
 import { expect } from '@open-wc/testing'
 import type { Space } from '../src/js/data-types.ts'
-import { resetChurchTeam } from '../src/js/space-reset.ts'
+import { resetChurchTeam } from '../src/js/spaces/space-reset.ts'
 
 const { describe, it } = window
 

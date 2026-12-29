@@ -1,6 +1,6 @@
 import { expect } from '@open-wc/testing'
+import { ChordProParser } from '../src/js/chart/parser.ts'
 import type { ParsedChart } from '../src/js/data-types.ts'
-import { ChordProParser } from '../src/js/parser.ts'
 import { makeChart } from './builders.ts'
 import { suppressConsoleLogs } from './test-helpers.ts'
 
@@ -20,7 +20,7 @@ import {
   transposeKeyName,
   transposeNote,
   transposeSong,
-} from '../src/js/transpose.ts'
+} from '../src/js/chart/transpose.ts'
 
 function assert(condition, message) {
   expect(condition, message).to.be.true

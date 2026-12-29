@@ -8,8 +8,8 @@
  * (the same limit as for sign-in codes, since bounces from addresses that do not exist hurt every mail Chordless sends).
  */
 
-import { isShortInviteCode, showInviteCode } from '../../src/js/invite-code.ts'
-import type { MemberRole } from '../../src/js/team-roles.ts'
+import { isShortInviteCode, showInviteCode } from '../../src/js/spaces/invite-code.ts'
+import type { MemberRole } from '../../src/js/spaces/team-roles.ts'
 import type { D1Db } from './d1.ts'
 import type { Env } from './env.ts'
 import type { Identity } from './identity.ts'

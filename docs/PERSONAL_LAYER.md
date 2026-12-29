@@ -200,7 +200,7 @@ Working names:
 
 ## Where it is kept
 
-Who controls a setlist is worked out in `src/js/setlist-control.ts`, for the page, and checked by the Worker. A song someone adds for themselves is an entry marked `local`. The rest:
+Who controls a setlist is worked out in `src/js/setlist/setlist-control.ts`, for the page, and checked by the Worker. A song someone adds for themselves is an entry marked `local`. The rest:
 
 | What | Kept as | Notes |
 |---|---|---|

@@ -1,8 +1,8 @@
 import { expect, fixture, html } from '@open-wc/testing'
 import type { BarGrid } from '../src/components/bar-grid.ts'
 import '../src/components/bar-grid.ts'
-import { fitOf, forgetGrid, reportSize } from '../src/js/bar-columns.ts'
-import type { PlacedBar, PlacedChord } from '../src/js/section-bars.ts'
+import { fitOf, forgetGrid, reportSize } from '../src/js/chart/bar-columns.ts'
+import type { PlacedBar, PlacedChord } from '../src/js/chart/section-bars.ts'
 
 const { describe, it } = window
 

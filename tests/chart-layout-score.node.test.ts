@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { describeScore, layoutScore, sumScores } from '../src/js/chart-layout-score.ts'
+import { describeScore, layoutScore, sumScores } from '../src/js/chart/chart-layout-score.ts'
 
 const AUTHORED =
   '{comment: Verse}\nHoly is the Lord\nGod almighty\n\n{comment: Chorus}\nOur God reigns'

@@ -1,8 +1,9 @@
 /** A song with a lead sheet and the order it is sung in: an intro with only chords, a verse and a chorus */
+
+import { formDocument } from '../src/js/chart/song-form-document.ts'
 import type { ChordlessDB } from '../src/js/db.ts'
-import type { ScoreMeasure } from '../src/js/score.ts'
-import { writeMusicXml } from '../src/js/score-musicxml.ts'
-import { formDocument } from '../src/js/song-form-document.ts'
+import type { ScoreMeasure } from '../src/js/score/score.ts'
+import { writeMusicXml } from '../src/js/score/score-musicxml.ts'
 import { makeSong } from './builders.ts'
 import { bar, melodyOf, note } from './score-build.ts'
 

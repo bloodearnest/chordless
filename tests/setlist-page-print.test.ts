@@ -11,7 +11,7 @@ import {
 } from '../src/components/setlist-print-dialog.ts'
 import type { SetlistShare } from '../src/components/setlist-share.ts'
 import type { SharedChartAnnotation } from '../src/js/data-types.ts'
-import { setCapoPreference } from '../src/js/preferences.ts'
+import { setCapoPreference } from '../src/js/settings/preferences.ts'
 import { t } from '../src/js/text.ts'
 import { makeAnnotation, makeEntry, makeFormSection } from './builders.ts'
 import { installFakeAuthWorker, sessionFor } from './fake-auth-worker.ts'

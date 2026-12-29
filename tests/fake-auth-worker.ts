@@ -1,4 +1,4 @@
-import type { AuthMetadata, StoredBlob, StoredSession } from '../src/js/auth-db.ts'
+import type { AuthMetadata, StoredBlob, StoredSession } from '../src/js/account/auth-db.ts'
 
 /** A Chordless session, as kept with a sign-in: its access token is what the Worker is shown */
 export function sessionFor(accessToken: string, endsInMs = 3600_000): StoredSession {

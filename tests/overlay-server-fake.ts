@@ -8,7 +8,7 @@
  * Left out: the checks of the document's shape and size (the device makes only documents the Worker accepts, which the contract
  * test checks), and who is signed in.
  */
-import { RETIRED_PREFERENCE_KEYS } from '../src/js/personal-preference-keys.ts'
+import { RETIRED_PREFERENCE_KEYS } from '../src/js/sync/personal-preference-keys.ts'
 import { sha256Hex } from '../src/js/utils/bytes.ts'
 
 export interface OverlayDocument {

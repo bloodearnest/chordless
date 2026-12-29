@@ -14,7 +14,7 @@ The channel says that something `changed`, and which setlist and version. A devi
 
 Its cost is that a leader who is offline tells no one. Its speed has not been measured since setlists moved to the Cloudflare D1 database (OBSERVABILITY.md, "Not built").
 
-## The protocol (`src/js/live-protocol.ts`)
+## The protocol (`src/js/sync/live-protocol.ts`)
 
 A page opens a WebSocket to `/api/teams/<team>/live` (a team's room) or `/api/share/<id>/live` (a share's), asking for the subprotocol `chordless`. A member is known by the session cookie,
 which the browser sends with the upgrade. (The Worker still takes a session token as a second subprotocol, from a page from before the cookie: never in the URL, which gets logged.)

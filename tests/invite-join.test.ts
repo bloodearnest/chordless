@@ -6,9 +6,9 @@
 import { expect } from '@open-wc/testing'
 import '../src/components/invite-join.ts'
 import type { InviteJoin } from '../src/components/invite-join.ts'
-import type { ChurchInviteLookup } from '../src/js/church-client.ts'
-import type { JoinOs } from '../src/js/join-device.ts'
-import { TeamError } from '../src/js/worker-call.ts'
+import { TeamError } from '../src/js/account/worker-call.ts'
+import type { ChurchInviteLookup } from '../src/js/spaces/church-client.ts'
+import type { JoinOs } from '../src/js/spaces/join-device.ts'
 import { must } from './must.ts'
 import { waitUntil } from './test-helpers.ts'
 

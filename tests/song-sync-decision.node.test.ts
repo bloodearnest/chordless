@@ -19,7 +19,7 @@ import {
   decideSong,
   type SongDecision,
   whatToTrust,
-} from '../src/js/song-sync-decision.ts'
+} from '../src/js/sync/song-sync-decision.ts'
 
 const params = {
   numRuns: Number(process.env.CHORDLESS_FUZZ_RUNS ?? 1000),

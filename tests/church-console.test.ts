@@ -2,7 +2,7 @@
 import { expect } from '@open-wc/testing'
 import type { ChurchConsole } from '../src/components/church-console.ts'
 import '../src/components/church-console.ts'
-import type { ChurchInfo } from '../src/js/church-client.ts'
+import type { ChurchInfo } from '../src/js/spaces/church-client.ts'
 import { must } from './must.ts'
 import { clearToasts, shownToast, waitUntil } from './test-helpers.ts'
 

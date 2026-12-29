@@ -53,7 +53,7 @@ needs are unusual:
 - **Deferred, not precached:** the PDF reader, Verovio (the lead sheet view's engraver, 7.2 MB) and
   the Help pictures (`public/help/`) are left out of the install, which keeps the first visit
   quick (`DEFERRED` in the plugin; the plugin injects them as `__DEFERRED__`). Once the page has loaded and is idle
-  (a few seconds), `src/js/precache-deferred.ts` sends the worker `PRECACHE_DEFERRED`, and the worker fetches
+  (a few seconds), `src/js/app/precache-deferred.ts` sends the worker `PRECACHE_DEFERRED`, and the worker fetches
   what its `deferred-v1` cache does not have yet, one file at a time at low priority, and keeps it.
   So they work offline, and it is done on every load: with everything kept it costs a few cache lookups and
   no network, and a failure (offline, no room) is silent and left for the next load. Taking an update stops it (`STOP_DEFERRED`:
@@ -83,7 +83,7 @@ Playwright project) tests the build, served by `vite preview` on a port chosen f
 
 A page that starts loading before the service worker is active is not controlled by it. The auth
 blob is the worker's to answer for, but such a page (or one loaded with a hard reload, which bypasses
-the worker) reads and writes it in the same database itself (`src/js/auth-messages.ts`), so it is
+the worker) reads and writes it in the same database itself (`src/js/account/auth-messages.ts`), so it is
 signed in all the same. Where the worker's `clients.claim()` reaches the page (Chromium)
 the page becomes controlled when the worker activates, with no reload. Where it does not (a
 browser that ignores a page still loading), `public/boot.js` waits two seconds for the

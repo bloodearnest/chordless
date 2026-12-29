@@ -6,7 +6,7 @@
  * best effort: a reader finds a change that was missed when they next open the link, and nothing a person did is refused
  * for want of this.
  */
-import type { SpaceOpResult } from '../../src/js/space-data-types.ts'
+import type { SpaceOpResult } from '../../src/js/sync/space-data-types.ts'
 import type { D1Db } from './d1.ts'
 import type { Env } from './env.ts'
 import { isRecord } from './http.ts'

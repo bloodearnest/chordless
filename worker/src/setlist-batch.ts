@@ -1,5 +1,5 @@
-import { dataVersionOf } from '../../src/js/data-version.ts'
-import type { SpaceOpResult } from '../../src/js/space-data-types.ts'
+import { dataVersionOf } from '../../src/js/sync/data-version.ts'
+import type { SpaceOpResult } from '../../src/js/sync/space-data-types.ts'
 import type { Env } from './env.ts'
 import { jsonResponse, Refusal, readJson } from './http.ts'
 import { setlistBatch } from './personal-contract.ts'

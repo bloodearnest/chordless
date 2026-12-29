@@ -17,7 +17,7 @@ import {
   placesOf,
   saveLeftOut,
   spacePlaces,
-} from '../src/js/library-spaces.ts'
+} from '../src/js/library/library-spaces.ts'
 import { must } from './must.ts'
 
 const { describe, it, afterEach } = window

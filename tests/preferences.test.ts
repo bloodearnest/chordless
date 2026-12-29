@@ -5,7 +5,7 @@ const { describe, it, beforeEach, afterEach } = window
 
 suppressConsoleLogs()
 
-import * as preferencesModule from '../src/js/preferences.ts'
+import * as preferencesModule from '../src/js/settings/preferences.ts'
 
 type Preferences = typeof preferencesModule
 
@@ -459,7 +459,7 @@ describe('the usage reports preference', () => {
 
   it('is on until it is turned off', async () => {
     const { getTelemetryPreference, setTelemetryPreference } = await import(
-      '../src/js/preferences.ts'
+      '../src/js/settings/preferences.ts'
     )
     expect(getTelemetryPreference()).to.equal(true)
     setTelemetryPreference(false)
@@ -471,7 +471,7 @@ describe('the usage reports preference', () => {
 
   it('says when it changes, on the window', async () => {
     const { setTelemetryPreference, TelemetryPreferenceEvent } = await import(
-      '../src/js/preferences.ts'
+      '../src/js/settings/preferences.ts'
     )
     const seen: boolean[] = []
     const listener = (event: Event) =>

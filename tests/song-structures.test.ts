@@ -2,10 +2,10 @@
 import { expect, fixture, html } from '@open-wc/testing'
 import type { SongStructures } from '../src/components/song-structures.ts'
 import '../src/components/song-structures.ts'
+import type { FormDocument } from '../src/js/chart/song-form-document.ts'
+import { libraryStructure } from '../src/js/chart/structure-viewer.ts'
 import { ChordlessDB } from '../src/js/db.ts'
-import type { FormDocument } from '../src/js/song-form-document.ts'
-import { createSpace, deleteSpace, updateSpace } from '../src/js/space.ts'
-import { libraryStructure } from '../src/js/structure-viewer.ts'
+import { createSpace, deleteSpace, updateSpace } from '../src/js/spaces/space.ts'
 import { makeFormSection, makeSong } from './builders.ts'
 import { must } from './must.ts'
 import {
@@ -248,8 +248,8 @@ describe('song-structures', () => {
       structures: { ...FORM.structures, edited: { steps: ['c'] } },
       default: { structure: 'edited', by: 'code' },
     })
-    const { changeSongForm } = await import('../src/js/song-change.ts')
-    const { withoutEdited } = await import('../src/js/song-structures.ts')
+    const { changeSongForm } = await import('../src/js/library/song-change.ts')
+    const { withoutEdited } = await import('../src/js/chart/song-structures.ts')
     await changeSongForm('u1', withoutEdited, db)
     expect((await stored()).default).to.deep.equal({ structure: 'chart', by: 'code' })
     await db.saveSong(makeSong({ uuid: 'u2', id: 'ccli-2', title: 'No form' }))

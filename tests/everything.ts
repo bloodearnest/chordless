@@ -3,13 +3,14 @@
  * (docs/FORWARD_COMPATIBILITY.md). A field that is added to one of these types does not compile until it is given a value here, and then
  * `just released-sync` says whether the published versions of the app keep it when they send the thing back.
  */
+
+import type { SetlistStructure } from '../src/js/chart/setlist-structure.ts'
 import type { ChartAnnotation, SectionState, SetlistEntry } from '../src/js/data-types.ts'
-import type { SongBundle } from '../src/js/library-song-sync.ts'
+import type { SongUserPrefs } from '../src/js/library/song-user-prefs.ts'
 import type { StoredState } from '../src/js/setlist/local-state.ts'
-import type { SetlistStructure } from '../src/js/setlist-structure.ts'
-import type { SongUserPrefs } from '../src/js/song-user-prefs.ts'
-import type { IN_BODY, IN_EXTRA } from '../src/js/space-data-records.ts'
-import type { SpaceSetlist, SpaceSetlistSong, SpaceSong } from '../src/js/space-data-types.ts'
+import type { SongBundle } from '../src/js/sync/library-song-sync.ts'
+import type { IN_BODY, IN_EXTRA } from '../src/js/sync/space-data-records.ts'
+import type { SpaceSetlist, SpaceSetlistSong, SpaceSong } from '../src/js/sync/space-data-types.ts'
 
 const T = '2026-12-01T10:00:00.000Z'
 

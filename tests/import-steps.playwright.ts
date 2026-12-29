@@ -1,6 +1,6 @@
 // The steps of importing a song (src/components/import-steps.ts) on a phone: they only have their content once the Worker has given the
 // song, so the layout test does not see them (CLAUDE.md, "UI is fluid"). What each does is in import-steps.test.ts.
-import { writeMusicXml } from '../src/js/score-musicxml.ts'
+import { writeMusicXml } from '../src/js/score/score-musicxml.ts'
 import { expect, openApp, seedSetlist, test } from './fixtures.ts'
 import { keepSignIn } from './held-import.ts'
 import { MOBILE_VIEWPORTS } from './mobile-pages.ts'
@@ -171,8 +171,8 @@ for (const { width, height } of MOBILE_VIEWPORTS) {
     await openApp(page)
     await page.evaluate(
       async text => {
-        const { openDefaultSpace } = await import('/js/all-spaces.ts')
-        const { createSong } = await import('/js/song-add.ts')
+        const { openDefaultSpace } = await import('/js/spaces/all-spaces.ts')
+        const { createSong } = await import('/js/library/song-add.ts')
         await createSong(text, { importSource: 'songselect' }, await openDefaultSpace())
       },
       WHOLE.chordpro.replace('1234567', '7654321')

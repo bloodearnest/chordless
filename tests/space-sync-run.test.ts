@@ -6,18 +6,25 @@
  */
 import { expect } from '@open-wc/testing'
 import { LostLibraryChoiceEvent } from '../src/components/lost-library-dialog.ts'
-import { withSpace } from '../src/js/all-spaces.ts'
-import { apiCompatibility } from '../src/js/api-compatibility.ts'
-import { deleteBlob, storeBlob } from '../src/js/auth-db.ts'
+import { deleteBlob, storeBlob } from '../src/js/account/auth-db.ts'
+import { setRouter } from '../src/js/app/navigation.ts'
 import type { Setlist, Space } from '../src/js/data-types.ts'
 import type { ChordlessDB } from '../src/js/db.ts'
-import { forgetSync, lastSyncOf } from '../src/js/last-sync.ts'
-import { LibrarySongSyncConflict, songsChangedHere } from '../src/js/library-song-sync.ts'
-import { forgetLost, handleLostLibrary } from '../src/js/lost-library.ts'
-import { setRouter } from '../src/js/navigation.ts'
-import { createSong } from '../src/js/song-add.ts'
-import { overwriteSong } from '../src/js/song-change.ts'
-import { createSpace, deleteSpace, getSpaceById, listSpaces, updateSpace } from '../src/js/space.ts'
+import { createSong } from '../src/js/library/song-add.ts'
+import { overwriteSong } from '../src/js/library/song-change.ts'
+import { withSpace } from '../src/js/spaces/all-spaces.ts'
+import { forgetLost, handleLostLibrary } from '../src/js/spaces/lost-library.ts'
+import {
+  createSpace,
+  deleteSpace,
+  getSpaceById,
+  listSpaces,
+  updateSpace,
+} from '../src/js/spaces/space.ts'
+import { ServerHasDataError } from '../src/js/spaces/space-move.ts'
+import { apiCompatibility } from '../src/js/sync/api-compatibility.ts'
+import { forgetSync, lastSyncOf } from '../src/js/sync/last-sync.ts'
+import { LibrarySongSyncConflict, songsChangedHere } from '../src/js/sync/library-song-sync.ts'
 import {
   backgroundSyncsDone,
   hasUnsentChanges,
@@ -25,9 +32,8 @@ import {
   SyncPushedEvent,
   startSpaceDataSync,
   syncSpaceDataFor,
-} from '../src/js/space-data-runtime.ts'
-import type { SpaceOp } from '../src/js/space-data-types.ts'
-import { ServerHasDataError } from '../src/js/space-move.ts'
+} from '../src/js/sync/space-data-runtime.ts'
+import type { SpaceOp } from '../src/js/sync/space-data-types.ts'
 import { makeEntry, makeSetlist } from './builders.ts'
 import { FakeLibrary } from './library-server-fake.ts'
 import { must } from './must.ts'

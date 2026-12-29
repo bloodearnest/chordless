@@ -8,9 +8,9 @@
  * data is as it is in a church, and the only thing that varies is which build left it. See docs/TESTING.md, "Realistic data".
  */
 import { expect } from '@open-wc/testing'
+import type { WorkerConnection } from '../src/js/account/worker-call.ts'
 import { ChordlessDB } from '../src/js/db.ts'
-import { songsChangedHere, syncPersonalLibrarySongs } from '../src/js/library-song-sync.ts'
-import type { WorkerConnection } from '../src/js/worker-call.ts'
+import { songsChangedHere, syncPersonalLibrarySongs } from '../src/js/sync/library-song-sync.ts'
 import { FakeLibrary } from './library-server-fake.ts'
 import {
   generateLibrary,

@@ -1,14 +1,14 @@
-/** A setlist says whether what was changed in it here is on the server (src/js/setlist-sync.ts, <setlist-sync-mark>) */
+/** A setlist says whether what was changed in it here is on the server (src/js/sync/setlist-sync.ts, <setlist-sync-mark>) */
 import { expect, fixture, html } from '@open-wc/testing'
 import type { SetlistGroup } from '../src/components/setlist-group.ts'
 import '../src/components/setlist-group.ts'
 import type { SetlistSyncMark } from '../src/components/setlist-sync-mark.ts'
 import '../src/components/setlist-sync-mark.ts'
-import { withSpace } from '../src/js/all-spaces.ts'
 import { announceDataChange } from '../src/js/data-changes.ts'
 import { ChordlessDB } from '../src/js/db.ts'
-import { SETTLE_MS, setlistSync, settlesIn } from '../src/js/setlist-sync.ts'
-import { createSpace, deleteSpace } from '../src/js/space.ts'
+import { withSpace } from '../src/js/spaces/all-spaces.ts'
+import { createSpace, deleteSpace } from '../src/js/spaces/space.ts'
+import { SETTLE_MS, setlistSync, settlesIn } from '../src/js/sync/setlist-sync.ts'
 import { ulid, ulidTime } from '../src/js/ulid.ts'
 import { transactionDone } from '../src/js/utils/idb.ts'
 import { makeSetlist } from './builders.ts'

@@ -10,15 +10,15 @@ import {
   reportSize,
   spanOf,
   squeezeOf,
-} from '../js/bar-columns.ts'
-import type { ShownAnnotation } from '../js/data-types.ts'
+} from '../js/chart/bar-columns.ts'
 import {
   carriedBeats,
   emptyBarShows,
   type PlacedBar,
   type PlacedChord,
-} from '../js/section-bars.ts'
-import { DEFAULT_NASHVILLE_MINOR, type NashvilleMinor } from '../js/transpose.ts'
+} from '../js/chart/section-bars.ts'
+import { DEFAULT_NASHVILLE_MINOR, type NashvilleMinor } from '../js/chart/transpose.ts'
+import type { ShownAnnotation } from '../js/data-types.ts'
 import { annotationStyles, renderAnnotations } from './chart-annotation.ts'
 import './chord-display.ts'
 

@@ -68,7 +68,7 @@ test.describe('Themes', () => {
     await page.emulateMedia({ colorScheme: 'dark' })
     await seedSong(page)
     await page.evaluate(async () => {
-      const { createSpace } = await import('/js/space.ts')
+      const { createSpace } = await import('/js/spaces/space.ts')
       await createSpace('Dark Space')
     })
     await page.goto('/account')
@@ -131,10 +131,13 @@ test.describe('Display preferences', () => {
     await expect(chords.nth(1)).toHaveText('C')
 
     const set = (name, value) =>
-      page.evaluate(async ({ name, value }) => (await import('/js/preferences.ts'))[name](value), {
-        name,
-        value,
-      })
+      page.evaluate(
+        async ({ name, value }) => (await import('/js/settings/preferences.ts'))[name](value),
+        {
+          name,
+          value,
+        }
+      )
     await set('setUseNashvilleNumbers', true)
     await expect(chords.nth(0)).toHaveText('1')
     await expect(chords.nth(1)).toHaveText('4')
@@ -174,10 +177,13 @@ test.describe('Chord highlight and fonts', () => {
     const plain = await look(chord)
 
     const set = (name, ...args) =>
-      page.evaluate(async ({ name, args }) => (await import('/js/preferences.ts'))[name](...args), {
-        name,
-        args,
-      })
+      page.evaluate(
+        async ({ name, args }) => (await import('/js/settings/preferences.ts'))[name](...args),
+        {
+          name,
+          args,
+        }
+      )
     await set('setChartColours', 'light', { chord_tint: 'yellow' })
     await set('setChartColours', 'dark', { chord_tint: 'yellow', lyrics: '#ff8800' })
     await expect.poll(async () => (await look(chord)).background).toBe('rgb(255, 244, 163)')
@@ -186,7 +192,7 @@ test.describe('Chord highlight and fonts', () => {
     expect(must(await chord.boundingBox())).toEqual(before)
 
     await page.evaluate(async () =>
-      (await import('/js/theme-manager.ts')).themeManager.setTheme('dark')
+      (await import('/js/settings/theme-manager.ts')).themeManager.setTheme('dark')
     )
     await expect.poll(async () => (await look(chord)).background).toBe('rgb(92, 82, 18)')
     // (each theme has its own colours: the lyrics are the reader's in the dark, the theme's in the light)
@@ -338,7 +344,7 @@ test.describe('Account and Teams page', () => {
     })
     await seedSong(page) // opening the app creates the default space
     await page.evaluate(async () => {
-      const { createSpace } = await import('/js/space.ts')
+      const { createSpace } = await import('/js/spaces/space.ts')
       await createSpace('Second Org')
     })
     await page.goto('/account')
@@ -381,7 +387,7 @@ test.describe('Account and Teams page', () => {
   }, async ({ page }) => {
     await seedSong(page, { setlistId: 'delete-test-setlist' })
     await page.evaluate(async () => {
-      const { createSpace } = await import('/js/space.ts')
+      const { createSpace } = await import('/js/spaces/space.ts')
       await createSpace('Second Org')
     })
     await page.goto('/account')
@@ -403,7 +409,7 @@ test('the development server is for the development Google project, not producti
   const dev = ids('.env.development')
   const prod = ids('.env.production')
   const clientOf = (env: string) => env.match(/VITE_GOOGLE_CLIENT_ID=(\S+)/)?.[1] as string
-  const source = await (await page.request.get('/js/google-auth.ts')).text()
+  const source = await (await page.request.get('/js/account/google-auth.ts')).text()
   expect(source).toContain(clientOf(dev))
   expect(source).not.toContain(clientOf(prod))
 })

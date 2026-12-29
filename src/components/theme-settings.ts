@@ -1,11 +1,11 @@
 import { css, html, LitElement, nothing } from 'lit'
-import { t } from '../js/text.ts'
 import {
   MAX_FONT_SCALE,
   MIN_FONT_SCALE,
   type ThemeObserver,
   themeManager,
-} from '../js/theme-manager.ts'
+} from '../js/settings/theme-manager.ts'
+import { t } from '../js/text.ts'
 import { renderSetting } from './setting-row.ts'
 import { settingStyles } from './shared-styles.ts'
 

@@ -2,7 +2,7 @@ import { expect, fixture, html } from '@open-wc/testing'
 import { type SongInfo, SongRangeChangeEvent } from '../src/components/song-info.ts'
 import '../src/components/song-info.ts'
 
-import { songMelody } from '../src/js/melody-analysis.ts'
+import { songMelody } from '../src/js/score/melody-analysis.ts'
 import { sampleRecord } from './score-sample.ts'
 import { A11Y } from './test-helpers.ts'
 

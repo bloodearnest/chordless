@@ -1,8 +1,8 @@
 import { expect } from '@open-wc/testing'
 import type { SongRecord, Space } from '../src/js/data-types.ts'
-import { libraryRoot, type SongClashView } from '../src/js/library-song-sync.ts'
-import { clashPageData, libraryNameOf, libraryRootOf } from '../src/js/song-clash-page.ts'
-import type { SpaceSong } from '../src/js/space-data-types.ts'
+import { libraryRoot, type SongClashView } from '../src/js/sync/library-song-sync.ts'
+import { clashPageData, libraryNameOf, libraryRootOf } from '../src/js/sync/song-clash-page.ts'
+import type { SpaceSong } from '../src/js/sync/space-data-types.ts'
 import { makeSong } from './builders.ts'
 
 const { describe, it } = window

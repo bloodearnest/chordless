@@ -1,15 +1,15 @@
 import { expect } from '@open-wc/testing'
-import { openDefaultSpace } from '../src/js/all-spaces.ts'
+import { ChordProParser } from '../src/js/chart/parser.ts'
 import type { SetlistEntry, TempoInput } from '../src/js/data-types.ts'
 import { ChordlessDB } from '../src/js/db.ts'
-import { ChordProParser } from '../src/js/parser.ts'
+import { createSong, createVariant } from '../src/js/library/song-add.ts'
+import { createSetlistSongModel } from '../src/js/library/song-model-factory.ts'
 import {
   buildRuntimeSongs,
   parseTempoMetadata,
   type RuntimeSong,
 } from '../src/js/setlist/runtime-songs.ts'
-import { createSong, createVariant } from '../src/js/song-add.ts'
-import { createSetlistSongModel } from '../src/js/song-model-factory.ts'
+import { openDefaultSpace } from '../src/js/spaces/all-spaces.ts'
 import { makeEntry, makeSetlist } from './builders.ts'
 import { must } from './must.ts'
 import { suppressConsoleLogs } from './test-helpers.ts'

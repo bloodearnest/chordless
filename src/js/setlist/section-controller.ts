@@ -7,11 +7,11 @@
  */
 
 import { SectionActionEvent } from '../../components/song-section.ts'
+import { openModeOf } from '../chart/section-content.ts'
+import { afterAction, SHOWN, type SongShown } from '../chart/section-rules.ts'
+import { showSongAs, songShownAs } from '../chart/song-shown.ts'
+import { sungOrderOf } from '../chart/sung-order.ts'
 import type { ChartSection, SectionState } from '../data-types.ts'
-import { openModeOf } from '../section-content.ts'
-import { afterAction, SHOWN, type SongShown } from '../section-rules.ts'
-import { showSongAs, songShownAs } from '../song-shown.ts'
-import { sungOrderOf } from '../sung-order.ts'
 import type { SectionStates } from './local-state.ts'
 import type { RuntimeSong } from './runtime-songs.ts'
 import { startsAs } from './section-defaults.ts'

@@ -11,8 +11,9 @@ import { test } from 'node:test'
 import fc from 'fast-check'
 import { healSources } from '../src/js/annotations/heal.ts'
 import { putAnnotation, withAnnotations, withText } from '../src/js/annotations/store.ts'
+import { editedStructure } from '../src/js/chart/setlist-structure.ts'
 import type { ChartSection, Setlist, SetlistEntry } from '../src/js/data-types.ts'
-import { type OverlayInput, syncOverlays } from '../src/js/overlay-sync.ts'
+import { setSongUserPref } from '../src/js/library/song-user-prefs.ts'
 import {
   loadSetlistLocalState,
   loadSongCapo,
@@ -20,12 +21,11 @@ import {
   saveSetlistPitch,
   saveSetlistTuning,
 } from '../src/js/setlist/local-state.ts'
-import { appendSong } from '../src/js/setlist-entry.ts'
-import { editedStructure } from '../src/js/setlist-structure.ts'
-import { setSongUserPref } from '../src/js/song-user-prefs.ts'
-import { mergeSpaceRecord } from '../src/js/space-data-merge.ts'
-import { localRecord, sharedRecord } from '../src/js/space-data-records.ts'
-import type { SpaceOp, SpaceSetlist } from '../src/js/space-data-types.ts'
+import { appendSong } from '../src/js/setlist/setlist-entry.ts'
+import { type OverlayInput, syncOverlays } from '../src/js/sync/overlay-sync.ts'
+import { mergeSpaceRecord } from '../src/js/sync/space-data-merge.ts'
+import { localRecord, sharedRecord } from '../src/js/sync/space-data-records.ts'
+import type { SpaceOp, SpaceSetlist } from '../src/js/sync/space-data-types.ts'
 import type { Env } from '../worker/src/env.ts'
 import { signAccessToken } from '../worker/src/session-tokens.ts'
 import { modelRequest } from './contract-request.ts'

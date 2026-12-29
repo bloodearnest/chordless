@@ -1,8 +1,8 @@
 import { css, html, LitElement } from 'lit'
 import { styleMap } from 'lit/directives/style-map.js'
-import { readableOn } from '../js/colour.ts'
-import { SETLIST_TYPES } from '../js/new-setlist.ts'
-import type { SetlistSync } from '../js/setlist-sync.ts'
+import { SETLIST_TYPES } from '../js/setlist/new-setlist.ts'
+import { readableOn } from '../js/spaces/colour.ts'
+import type { SetlistSync } from '../js/sync/setlist-sync.ts'
 import './setlist-sync-mark.ts'
 
 /** A setlist as the home page lists it */

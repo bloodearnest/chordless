@@ -1,8 +1,8 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
-import type { Score, ScoreNote } from '../src/js/score.ts'
-import { pdfPageToTree } from '../src/js/score-pdf.ts'
-import { type ReadStats, readScoreTrees } from '../src/js/score-read.ts'
+import type { Score, ScoreNote } from '../src/js/score/score.ts'
+import { pdfPageToTree } from '../src/js/score/score-pdf.ts'
+import { type ReadStats, readScoreTrees } from '../src/js/score/score-read.ts'
 import { mutoolPages } from './melody-mutool.ts'
 import { readScoreSvg } from './melody-xml.ts'
 

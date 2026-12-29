@@ -9,8 +9,8 @@
  * It does what Verovio writes and nothing more: `svg` with a viewBox, `g`, `use`, `path`, `rect`,
  * `polygon`, `text` and `tspan`, and the transforms `translate`, `scale` and `matrix`.
  */
-import type { El } from '../src/js/xml.ts'
-import { parseXml } from '../src/js/xml.ts'
+import type { El } from '../src/js/score/xml.ts'
+import { parseXml } from '../src/js/score/xml.ts'
 
 /** CSS pixels to PDF points */
 const POINTS = 0.75

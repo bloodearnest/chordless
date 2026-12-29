@@ -1,5 +1,5 @@
 import { expect } from '@open-wc/testing'
-import { churchClient } from '../src/js/church-client.ts'
+import { churchClient } from '../src/js/spaces/church-client.ts'
 import { installFakeAuthWorker, sessionFor } from './fake-auth-worker.ts'
 import { must } from './must.ts'
 

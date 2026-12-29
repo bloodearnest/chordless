@@ -4,8 +4,8 @@
  */
 import assert from 'node:assert/strict'
 import { before, test } from 'node:test'
-import { writeMusicXml } from '../src/js/score-musicxml.ts'
-import { renderScoreHere } from '../src/js/score-render-engine.ts'
+import { writeMusicXml } from '../src/js/score/score-musicxml.ts'
+import { renderScoreHere } from '../src/js/score/score-render-engine.ts'
 import type { D1Db } from '../worker/src/d1.ts'
 import type { Env, SongBucket } from '../worker/src/env.ts'
 import { signAccessToken } from '../worker/src/session-tokens.ts'

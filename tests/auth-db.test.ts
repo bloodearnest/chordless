@@ -1,5 +1,5 @@
 import { expect } from '@open-wc/testing'
-import { deleteBlob, getBlob, initAuthDB, storeBlob } from '../src/js/auth-db.ts'
+import { deleteBlob, getBlob, initAuthDB, storeBlob } from '../src/js/account/auth-db.ts'
 import { requestResult } from '../src/js/utils/idb.ts'
 import { deleteDatabase } from './test-helpers.ts'
 

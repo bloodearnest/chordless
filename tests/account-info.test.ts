@@ -7,7 +7,7 @@ import {
   loadAccount,
   saveAccountName,
   setAccountStorageKey,
-} from '../src/js/account-info.ts'
+} from '../src/js/account/account-info.ts'
 import { type FakeAuthWorker, installFakeAuthWorker, sessionFor } from './fake-auth-worker.ts'
 import { suppressConsoleLogs } from './test-helpers.ts'
 

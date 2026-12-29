@@ -10,14 +10,14 @@
  * checks against the Worker's own `parseSetlist`), and it has no library to hold songs in.
  */
 import type { Setlist } from '../src/js/data-types.ts'
-import { sharedRecord } from '../src/js/space-data-records.ts'
+import { sharedRecord } from '../src/js/sync/space-data-records.ts'
 import type {
   SpaceData,
   SpaceOp,
   SpaceOpResult,
   SpaceSetlist,
   SpaceSetlistSong,
-} from '../src/js/space-data-types.ts'
+} from '../src/js/sync/space-data-types.ts'
 import { makeEntry, makeSetlist } from './builders.ts'
 
 const clone = <T>(value: T): T => structuredClone(value)

@@ -8,7 +8,7 @@ transpose it, analyse it and show it. The range comes from the notes read there.
 
 **The words.** The thing is the **lead sheet** (to people: "Show the lead sheet", "the lead sheet could not
 be read"; not "sheet music", which is any notation). Its MusicXML is the **score** in the code's own words:
-`Score` and the `Score*` types (`src/js/score.ts`), the `score-*.ts` modules that read, write, transpose
+`Score` and the `Score*` types (`src/js/score/score.ts`), the `score-*.ts` modules that read, write, transpose
 and render it, and `ScoreView` for the lead sheet's view. Some code and stored names still say `melody`
 (`melody-analysis.ts`, `x_chordless_range`, the `?melody` URL option); they are not
 renamed. On a device it is in the `scores` store (`getScore`/`saveScore`, `ScoreRecord`).
@@ -140,7 +140,7 @@ Two layers, and not one.
 Transposing is the notes moved by the interval and renamed for the new key, which
 `transposeNote`/`noteName` already do for chords. Nothing else about the song changes.
 
-`transposeScore` (`src/js/score-transpose.ts`) does it. The notes go through `octaveNearGreen`, the same
+`transposeScore` (`src/js/score/score-transpose.ts`) does it. The notes go through `octaveNearGreen`, the same
 rule as the key picker: a key is a pitch class, so of the shift and the octave either side of it the one
 that sits least outside the green range wins, and a sheet and the picker never show different octaves. The
 chords take the plain nearest interval (they have no octave) through `transposeChord`. Notes are named
@@ -198,7 +198,7 @@ turnaround). So a part of the chart can be shown as that line of music, in place
 choice in the part's Show options (All, Lyrics, Chords, **Lead sheet**, None; each is an icon, as in the bar for the whole song; the lead sheet's is a treble clef, still named "Melody" to a screen reader and on hover), `HideMode` `'melody'`.
 
 - **Which parts have it.** Only a part of the chart with no words (an intro, an instrumental; words in brackets, such as
-  "(To Br.)", are not words): a part to sing has the words as its content. `cueMeasures` (`src/js/score-section.ts`)
+  "(To Br.)", are not words): a part to sing has the words as its content. `cueMeasures` (`src/js/score/score-section.ts`)
   matches it to the sheet's section by name (Intro to INTRO, ignoring case and marks; "INTRO / TURNAROUND" is both,
   a meter after a dash is no part of a name, and "Interlude 1a" is INTERLUDE) and takes the measures from the box's
   start for as long as they are cue notes with nothing sung. It is a run, not the whole box, because the sheets do not
@@ -241,7 +241,7 @@ choice in the part's Show options (All, Lyrics, Chords, **Lead sheet**, None; ea
 
 ## How the reader and the renderer work
 
-**Rendering with Verovio (the engraver SongSelect uses; `src/js/score-render.ts`).** The sheet's SVG was written
+**Rendering with Verovio (the engraver SongSelect uses; `src/js/score/score-render.ts`).** The sheet's SVG was written
 by Verovio 6.0.1, so that exact version is the dependency (`verovio@6.0.1`, pinned; `renderScore(musicXml)`
 gives one SVG a page). It is WebAssembly embedded in a 6.4 MB JavaScript module (`verovio/wasm`) with a 14 KB wrapper
 (`verovio/esm`), imported only on first use, in a worker (below). `scripts/melody-render-check.ts` is the test of the MusicXML: write it
@@ -314,7 +314,7 @@ The sheet's order is the publisher's arrangement, a default to offer the leader 
 
 ## Tests and import
 
-A PDF from an email is still read only to know which song it is (EMAIL_IMPORT.md). The notes come only from a lead sheet someone imported themselves, and the Worker does the reading (`src/js/score-pdfjs.ts`, DERIVED_CHARTS.md, "Who makes what").
+A PDF from an email is still read only to know which song it is (EMAIL_IMPORT.md). The notes come only from a lead sheet someone imported themselves, and the Worker does the reading (`src/js/score/score-pdfjs.ts`, DERIVED_CHARTS.md, "Who makes what").
 
 **Synthetic lead sheets (built).** The real sheets are CCLI's and stay out of the repository, so the PDF reader is tested on
 sheets made from lead sheets written for the test: `tests/score-build.ts` writes a `Score` short (`C4:1:Ho-`),
@@ -338,14 +338,14 @@ puts it there), and "Repeat 3x Last time to Coda" as the third pass.
 **Words that are easily lost** (2026-12-24; 169 syllables over the 137 sheets were):
 
 - **Small print** is a lyric where it is on a row of the full-size words, and goes to the cue-size notes: what only one verse sings ("so" before its next
-  line), or an answer. Off such a row it is a direction, and is left out. A cue note with words counts as sung (`isSungNote`, `src/js/score.ts`).
+  line), or an answer. Off such a row it is a direction, and is left out. A cue note with words counts as sung (`isSungNote`, `src/js/score/score.ts`).
 - **When a cue line is sung**: the page has no spacer rests, so a line that comes in late looked as if it began with the bar. It is timed by the sung notes
-  it is drawn beside (`placeBeside`, `src/js/score-read.ts`).
+  it is drawn beside (`placeBeside`, `src/js/score/score-read.ts`).
 - **A long word under the last note of a bar** runs over the barline: it is in the bar that has a note after where the word starts.
 - **A verse's number in the middle of a bar** ("one. 2. And") moves only the words after it.
 - **A bar whose staff lines are drawn twice** (it has a clef in the middle) was not found at all.
 
-**Import keeps the lead sheet (built).** The Worker reads it with `readScorePdf`, for the whole `Score`, and the range is that lead sheet's sung notes (`readOfMelody`, `src/js/lead-sheet.ts`). It is saved (`scoreRecord`) with the song's lead sheet version
+**Import keeps the lead sheet (built).** The Worker reads it with `readScorePdf`, for the whole `Score`, and the range is that lead sheet's sung notes (`readOfMelody`, `src/js/import/lead-sheet.ts`). It is saved (`scoreRecord`) with the song's lead sheet version
 (`importLeadSheet`, SONG_VERSIONS.md, "Import"), also where the library's own chart is the same as the one that came: the lead sheet may have changed where the chart has not. A SongSelect song's lead sheet has to be in its chart's key before it can be imported
 (IMPORT_WIZARD.md), and one that cannot be read is refused as it comes. A chart that has a range already keeps it. A sheet with nothing sung makes no version: its notes alone are kept with the song.
 

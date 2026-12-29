@@ -1,8 +1,8 @@
 /** A one-measure melody for tests (C4, then G4 held three beats): the MusicXML score, and a record of it */
 
-import type { Score } from '../src/js/score.ts'
-import { writeMusicXml } from '../src/js/score-musicxml.ts'
-import { scoreRecord } from '../src/js/score-record.ts'
+import type { Score } from '../src/js/score/score.ts'
+import { writeMusicXml } from '../src/js/score/score-musicxml.ts'
+import { scoreRecord } from '../src/js/score/score-record.ts'
 import { measure, melodyOf } from './score-build.ts'
 
 export const sampleScore: Score = melodyOf('Test', [

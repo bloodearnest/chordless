@@ -1,12 +1,17 @@
 import { css, html, LitElement, nothing } from 'lit'
 import { live } from 'lit/directives/live.js'
-import { openDefaultSpace } from '../js/all-spaces.ts'
+import { TeamError } from '../js/account/worker-call.ts'
+import { type GoOptions, goTo } from '../js/app/navigation.ts'
+import type { Route } from '../js/app/router.ts'
 import type { Person, Setlist, SongWithContent, Space } from '../js/data-types.ts'
 import { type ChordlessDB, openSpace } from '../js/db.ts'
-import { importTargetOf } from '../js/default-space.ts'
-import { emailImports, IMPORT_ADDRESS, type WaitingImport } from '../js/email-imports.ts'
-import { type ImportedSetlist, type ImportedSong, nearestSunday } from '../js/email-setlist.ts'
-import { type LibrarySong, matchLibrary, type SongMatch } from '../js/import-plan.ts'
+import { emailImports, IMPORT_ADDRESS, type WaitingImport } from '../js/import/email-imports.ts'
+import {
+  type ImportedSetlist,
+  type ImportedSong,
+  nearestSunday,
+} from '../js/import/email-setlist.ts'
+import { type LibrarySong, matchLibrary, type SongMatch } from '../js/import/import-plan.ts'
 import {
   changesTo,
   copyFromElsewhere,
@@ -16,35 +21,34 @@ import {
   libraryForMatching,
   type ReviewedSong,
   updateImportedSetlist,
-} from '../js/import-setlist.ts'
-import { type JoinDevice, joinDevice } from '../js/join-device.ts'
+} from '../js/import/import-setlist.ts'
+import { waitingImports } from '../js/import/waiting-imports.ts'
+import { getSongsElsewhere } from '../js/library/other-songs.ts'
+import { isCcliNumber, songSelectLink } from '../js/library/songselect-link.ts'
+import { rich } from '../js/rich-text.ts'
+import { determineSetlistType } from '../js/setlist/new-setlist.ts'
+import { LONGEST_SETLIST_NOTE, LONGEST_SONG_NOTE, setlistNote } from '../js/setlist/setlist-note.ts'
+import { openDefaultSpace } from '../js/spaces/all-spaces.ts'
+import { importTargetOf } from '../js/spaces/default-space.ts'
+import { type JoinDevice, joinDevice } from '../js/spaces/join-device.ts'
 import {
   type LeaderMatch,
   leaderName,
   NEW_PERSON,
   normalizeEmail,
   resolveLeader,
-} from '../js/leaders.ts'
-import { type GoOptions, goTo } from '../js/navigation.ts'
-import { determineSetlistType } from '../js/new-setlist.ts'
-import { getSongsElsewhere } from '../js/other-songs.ts'
+} from '../js/spaces/leaders.ts'
 import {
   getSignedInUser,
   getSpacePeople,
   livePeople,
   newPerson,
   settleLeader,
-} from '../js/people.ts'
-import { rich } from '../js/rich-text.ts'
-import type { Route } from '../js/router.ts'
-import { LONGEST_SETLIST_NOTE, LONGEST_SONG_NOTE, setlistNote } from '../js/setlist-note.ts'
-import { isCcliNumber, songSelectLink } from '../js/songselect-link.ts'
-import { isOneOfMine, listSpaces } from '../js/space.ts'
+} from '../js/spaces/people.ts'
+import { isOneOfMine, listSpaces } from '../js/spaces/space.ts'
 import { t } from '../js/text.ts'
 import { formatSetlistDate } from '../js/utils/date-utils.ts'
 import { errorMessage, failedWith } from '../js/utils/errors.ts'
-import { waitingImports } from '../js/waiting-imports.ts'
-import { TeamError } from '../js/worker-call.ts'
 import type { SetlistDetailsSaveEvent } from './setlist-details-form.ts'
 import './setlist-details-form.ts'
 import { renderImportTarget } from './import-target.ts'

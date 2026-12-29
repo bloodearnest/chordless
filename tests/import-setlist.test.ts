@@ -7,11 +7,11 @@ import {
   libraryForMatching,
   type ReviewedSong,
   updateImportedSetlist,
-} from '../src/js/import-setlist.ts'
-import { getSongsElsewhere } from '../src/js/other-songs.ts'
-import { SHARED_DB_ID } from '../src/js/share-receiver.ts'
-import { addChart, createVariant } from '../src/js/song-add.ts'
-import { createSpace, deleteSpace } from '../src/js/space.ts'
+} from '../src/js/import/import-setlist.ts'
+import { getSongsElsewhere } from '../src/js/library/other-songs.ts'
+import { addChart, createVariant } from '../src/js/library/song-add.ts'
+import { SHARED_DB_ID } from '../src/js/share/share-receiver.ts'
+import { createSpace, deleteSpace } from '../src/js/spaces/space.ts'
 import { makeEntry, makeImportedSong, makeSetlist } from './builders.ts'
 import { must } from './must.ts'
 import { deleteDatabase, suppressConsoleLogs } from './test-helpers.ts'

@@ -1,7 +1,7 @@
 /** A space's CCLI licence number (space-licence.ts): a chart from SongSelect gives a space with none its number. */
 import { expect } from '@open-wc/testing'
-import { createSpace, deleteSpace, getSpaceById } from '../src/js/space.ts'
-import { noteLicence } from '../src/js/space-licence.ts'
+import { createSpace, deleteSpace, getSpaceById } from '../src/js/spaces/space.ts'
+import { noteLicence } from '../src/js/spaces/space-licence.ts'
 import { suppressConsoleLogs } from './test-helpers.ts'
 
 const { describe, it, afterEach } = window

@@ -1,7 +1,7 @@
-/** The key a song goes into a setlist in until somebody says (src/js/starting-key.ts) */
+/** The key a song goes into a setlist in until somebody says (src/js/import/starting-key.ts) */
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { startingKey } from '../src/js/starting-key.ts'
+import { startingKey } from '../src/js/import/starting-key.ts'
 
 test('a song starts in the key it came with, where the song can be moved to it, and else in its own', () => {
   assert.equal(startingKey('C', 'D'), 'D')

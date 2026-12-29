@@ -1,8 +1,9 @@
 import { expect } from '@open-wc/testing'
 import { type DataChange, DataChangeEvent } from '../src/js/data-changes.ts'
 import type { ChordlessDB } from '../src/js/db.ts'
-import { songsChangedHere, syncLibrarySongs } from '../src/js/library-song-sync.ts'
-import { createSpace, deleteSpace, updateSpace } from '../src/js/space.ts'
+import { createSpace, deleteSpace, updateSpace } from '../src/js/spaces/space.ts'
+import { TeamSpacesAddedEvent } from '../src/js/spaces/team-memberships.ts'
+import { songsChangedHere, syncLibrarySongs } from '../src/js/sync/library-song-sync.ts'
 import {
   BackgroundSyncFailures,
   isNetworkFailure,
@@ -10,9 +11,8 @@ import {
   NETWORK_FAILURES_SPAN_MS,
   SpaceDataAutoSync,
   type SyncTrigger,
-} from '../src/js/space-data-runtime.ts'
-import { SpaceOutboxChangedEvent } from '../src/js/space-data-store.ts'
-import { TeamSpacesAddedEvent } from '../src/js/team-memberships.ts'
+} from '../src/js/sync/space-data-runtime.ts'
+import { SpaceOutboxChangedEvent } from '../src/js/sync/space-data-store.ts'
 import { waitUntil } from './test-helpers.ts'
 
 const { describe, it } = window

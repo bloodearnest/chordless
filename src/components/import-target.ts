@@ -1,6 +1,6 @@
 import { html, nothing } from 'lit'
 import type { Space } from '../js/data-types.ts'
-import { spaceTitle } from '../js/space-label.ts'
+import { spaceTitle } from '../js/spaces/space-label.ts'
 import { t } from '../js/text.ts'
 
 /**

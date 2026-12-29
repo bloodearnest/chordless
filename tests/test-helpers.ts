@@ -179,6 +179,6 @@ export function clearToasts() {
  * test file puts its stubs back, and before counting what a sign-in asked for.
  */
 export async function settleSignIn(): Promise<void> {
-  const { signInFollowUpsDone } = await import('../src/js/google-auth.ts')
+  const { signInFollowUpsDone } = await import('../src/js/account/google-auth.ts')
   await signInFollowUpsDone()
 }

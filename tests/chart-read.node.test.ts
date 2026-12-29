@@ -1,5 +1,5 @@
 /**
- * The chart read into a typed form (src/js/chart-read.ts, `docs/RECONCILE.md`). Two properties over generated text (see
+ * The chart read into a typed form (src/js/chart/chart-read.ts, `docs/RECONCILE.md`). Two properties over generated text (see
  * "Property tests" in docs/TESTING.md): any text at all is written back exactly as it was read, and ChordPro (directives, labels
  * with notes, lines of chords and words, blank lines, any line ends and indentation, a CCLI trailer) reads as `ChordProParser`
  * reads it (but for a corner of empty brackets). Then the choices: what a label and a bracket are read as.
@@ -10,10 +10,16 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import fc from 'fast-check'
-import { type Mark, readChart, readMark, toParsedChart, writeChart } from '../src/js/chart-read.ts'
-import { ChordProParser } from '../src/js/parser.ts'
-import { type LabelPart, parseLabel, type SectionKind } from '../src/js/section-label.ts'
-import { noteToSemitone, parseChord, transposeChordBySemitones } from '../src/js/transpose.ts'
+import {
+  type Mark,
+  readChart,
+  readMark,
+  toParsedChart,
+  writeChart,
+} from '../src/js/chart/chart-read.ts'
+import { ChordProParser } from '../src/js/chart/parser.ts'
+import { type LabelPart, parseLabel, type SectionKind } from '../src/js/chart/section-label.ts'
+import { noteToSemitone, parseChord, transposeChordBySemitones } from '../src/js/chart/transpose.ts'
 
 const params = {
   numRuns: Number(process.env.CHORDLESS_FUZZ_RUNS ?? 500),

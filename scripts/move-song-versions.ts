@@ -26,6 +26,9 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync
 import { dirname, join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { resolveAnchor } from '../src/js/annotations/anchor.ts'
+import { type Derived, deriveFromLeadSheet } from '../src/js/chart/derived-chart.ts'
+import { ChordProParser } from '../src/js/chart/parser.ts'
+import { type FormDocument, formDocument, isCurrent } from '../src/js/chart/song-form-document.ts'
 import type {
   AnnotationAnchor,
   ChartSection,
@@ -35,20 +38,17 @@ import type {
   SongRecord,
 } from '../src/js/data-types.ts'
 import type { ChordlessDB } from '../src/js/db.ts'
-import { type Derived, deriveFromLeadSheet } from '../src/js/derived-chart.ts'
-import { attachLeadSheet, chartOf } from '../src/js/derived-rows.ts'
-import { readOfMelody } from '../src/js/lead-sheet.ts'
-import { ChordProParser } from '../src/js/parser.ts'
-import { writeMusicXml } from '../src/js/score-musicxml.ts'
-import { readMusicXml } from '../src/js/score-musicxml-read.ts'
-import { readScorePdf } from '../src/js/score-pdfjs.ts'
-import { originalSheet } from '../src/js/sheet-original.ts'
-import { chartFields } from '../src/js/song-add.ts'
-import { setDefaultVariant } from '../src/js/song-change.ts'
-import { type FormDocument, formDocument, isCurrent } from '../src/js/song-form-document.ts'
-import { LEAD_SHEET_SOURCE, SONGSELECT } from '../src/js/song-source.ts'
+import { readOfMelody } from '../src/js/import/lead-sheet.ts'
+import { attachLeadSheet, chartOf } from '../src/js/library/derived-rows.ts'
+import { chartFields } from '../src/js/library/song-add.ts'
+import { setDefaultVariant } from '../src/js/library/song-change.ts'
+import { LEAD_SHEET_SOURCE, SONGSELECT } from '../src/js/library/song-source.ts'
+import { UNNAMED } from '../src/js/library/variant-name.ts'
+import { writeMusicXml } from '../src/js/score/score-musicxml.ts'
+import { readMusicXml } from '../src/js/score/score-musicxml-read.ts'
+import { readScorePdf } from '../src/js/score/score-pdfjs.ts'
+import { originalSheet } from '../src/js/score/sheet-original.ts'
 import { ulid } from '../src/js/ulid.ts'
-import { UNNAMED } from '../src/js/variant-name.ts'
 
 const args = process.argv.slice(2)
 const option = (name: string) => {

@@ -1,7 +1,7 @@
 import { expect } from '@open-wc/testing'
 import { AnnotationRequestEvent } from '../src/components/song-section.ts'
-import { hideEditHint, showEditHint } from '../src/js/edit-hint.ts'
-import { getEditHint } from '../src/js/preferences.ts'
+import { hideEditHint, showEditHint } from '../src/js/setlist/edit-hint.ts'
+import { getEditHint } from '../src/js/settings/preferences.ts'
 import { toast } from '../src/js/toast.ts'
 
 const { describe, it, beforeEach, afterEach } = window

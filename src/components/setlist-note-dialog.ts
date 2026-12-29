@@ -1,6 +1,6 @@
 import { css, html, LitElement } from 'lit'
 import { createRef, type Ref, ref } from 'lit/directives/ref.js'
-import { LONGEST_SETLIST_NOTE } from '../js/setlist-note.ts'
+import { LONGEST_SETLIST_NOTE } from '../js/setlist/setlist-note.ts'
 import { t } from '../js/text.ts'
 import type { AppModal } from './app-modal.ts'
 import './app-modal.ts'

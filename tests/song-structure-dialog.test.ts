@@ -2,7 +2,7 @@
 import { expect, fixture, html } from '@open-wc/testing'
 import type { SongStructureDialog } from '../src/components/song-structure-dialog.ts'
 import '../src/components/song-structure-dialog.ts'
-import type { FormDocument } from '../src/js/song-form-document.ts'
+import type { FormDocument } from '../src/js/chart/song-form-document.ts'
 import { makeFormSection } from './builders.ts'
 import { must } from './must.ts'
 import { waitUntil } from './test-helpers.ts'

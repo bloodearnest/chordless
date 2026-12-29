@@ -1,11 +1,11 @@
 import { Task } from '@lit/task'
 import { css, html, LitElement } from 'lit'
 import { createRef, type Ref, ref } from 'lit/directives/ref.js'
-import { formatRange } from '../js/chart-range.ts'
+import { formatRange } from '../js/chart/chart-range.ts'
 import type { SongWithContent } from '../js/data-types.ts'
 import type { ChordlessDB } from '../js/db.ts'
-import { churchChanged } from '../js/library-change.ts'
-import type { SongMelody } from '../js/melody-analysis.ts'
+import { churchChanged } from '../js/library/library-change.ts'
+import type { SongMelody } from '../js/score/melody-analysis.ts'
 import { t } from '../js/text.ts'
 import { toast } from '../js/toast.ts'
 import { errorMessage } from '../js/utils/errors.ts'
@@ -117,8 +117,9 @@ export class SongInfoDialog extends LitElement {
     this._load = new Task(this, {
       autoRun: false,
       task: async ([songId, title, uuid], { signal }) => {
-        const db = this.db ?? (await (await import('../js/all-spaces.ts')).openDefaultSpace())
-        const { getSongById, getSongWithContent } = await import('../js/song-read.ts')
+        const db =
+          this.db ?? (await (await import('../js/spaces/all-spaces.ts')).openDefaultSpace())
+        const { getSongById, getSongWithContent } = await import('../js/library/song-read.ts')
         const [song, usage, versions] = await Promise.all([
           // (the version that is open or playing: each has its own key, writers and range)
           uuid ? getSongWithContent(uuid, db) : getSongById(songId, db),
@@ -126,10 +127,10 @@ export class SongInfoDialog extends LitElement {
           // (a deleted version is still what its setlists play)
           db.getSongVariants(songId, { includeDeleted: true }),
         ])
-        const { usageOfShown } = await import('../js/song-versions.ts')
-        const { songMelody } = await import('../js/melody-analysis.ts')
+        const { usageOfShown } = await import('../js/library/song-versions.ts')
+        const { songMelody } = await import('../js/score/melody-analysis.ts')
         const record = await db.getScore(song.uuid)
-        const { getSpaceById } = await import('../js/space.ts')
+        const { getSpaceById } = await import('../js/spaces/space.ts')
         const church = churchChanged(await getSpaceById(db.spaceId))
         signal.throwIfAborted()
         return {
@@ -185,8 +186,8 @@ export class SongInfoDialog extends LitElement {
   /** Save a melody range the person set (or took away), and show the song as it is now */
   async _saveRange(event: SongRangeChangeEvent): Promise<void> {
     try {
-      const { setSongRange } = await import('../js/song-change.ts')
-      const db = this.db ?? (await (await import('../js/all-spaces.ts')).openDefaultSpace())
+      const { setSongRange } = await import('../js/library/song-change.ts')
+      const db = this.db ?? (await (await import('../js/spaces/all-spaces.ts')).openDefaultSpace())
       await setSongRange(event.songUuid, event.range, db)
     } catch (error) {
       console.error('[SongInfoDialog] Could not save the range:', error)

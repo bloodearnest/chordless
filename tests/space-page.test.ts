@@ -4,11 +4,11 @@
  */
 
 import { expect, fixture, html } from '@open-wc/testing'
-import { getDefaultSpaceId, setDefaultSpaceId } from '../src/js/default-space.ts'
+import { getDefaultSpaceId, setDefaultSpaceId } from '../src/js/spaces/default-space.ts'
 import '../src/components/space-page.ts'
 import type { SpacePage } from '../src/components/space-page.ts'
-import type { Route } from '../src/js/router.ts'
-import { createSpace, deleteSpace, updateSpace } from '../src/js/space.ts'
+import type { Route } from '../src/js/app/router.ts'
+import { createSpace, deleteSpace, updateSpace } from '../src/js/spaces/space.ts'
 import { installFakeAuthWorker } from './fake-auth-worker.ts'
 import { suppressConsoleLogs, waitUntil } from './test-helpers.ts'
 

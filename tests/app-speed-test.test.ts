@@ -4,14 +4,14 @@
  */
 import { expect, fixture, html } from '@open-wc/testing'
 import { AppSpeedTest } from '../src/components/app-speed-test.ts'
-import { withSpace } from '../src/js/all-spaces.ts'
-import { appUpdate } from '../src/js/app-update.ts'
+import { appUpdate } from '../src/js/app/app-update.ts'
 import type { Space } from '../src/js/data-types.ts'
 import { ChordlessDB } from '../src/js/db.ts'
-import { getDefaultSpaceId, setDefaultSpaceId } from '../src/js/default-space.ts'
-import { createSetlist } from '../src/js/new-setlist.ts'
-import { setTelemetryPreference } from '../src/js/preferences.ts'
-import { createSpace, deleteSpace, updateSpace } from '../src/js/space.ts'
+import { createSetlist } from '../src/js/setlist/new-setlist.ts'
+import { setTelemetryPreference } from '../src/js/settings/preferences.ts'
+import { withSpace } from '../src/js/spaces/all-spaces.ts'
+import { getDefaultSpaceId, setDefaultSpaceId } from '../src/js/spaces/default-space.ts'
+import { createSpace, deleteSpace, updateSpace } from '../src/js/spaces/space.ts'
 import {
   type FinishedTest,
   runSpeedTest,

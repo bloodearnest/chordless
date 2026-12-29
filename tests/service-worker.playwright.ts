@@ -130,7 +130,7 @@ test.describe('Reloads on purpose, while offline', () => {
     await context.setOffline(true)
     try {
       await page.evaluate(async () => {
-        const { goTo } = await import('/js/navigation.ts')
+        const { goTo } = await import('/js/app/navigation.ts')
         await goTo('/', { fresh: true })
       })
       // (the home page, made afresh: no page load)

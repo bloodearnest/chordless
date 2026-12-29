@@ -3,7 +3,7 @@ import '../src/components/song-info-dialog.ts'
 import { SongRangeChangeEvent } from '../src/components/song-info.ts'
 import { SongRangeChangedEvent } from '../src/components/song-info-dialog.ts'
 import { SongVersionOpenEvent, SongVersionsChangedEvent } from '../src/components/song-versions.ts'
-import { createSpace, deleteSpace, updateSpace } from '../src/js/space.ts'
+import { createSpace, deleteSpace, updateSpace } from '../src/js/spaces/space.ts'
 import { must } from './must.ts'
 import { A11Y, clearToasts, settle, shownToast, waitUntil } from './test-helpers.ts'
 
@@ -272,8 +272,8 @@ describe('song-info-dialog', () => {
     })
 
     it('uses the space’s own database when it was not given one, as the pages do', async () => {
-      const { createSong } = await import('../src/js/song-add.ts')
-      const { getSongWithContent } = await import('../src/js/song-read.ts')
+      const { createSong } = await import('../src/js/library/song-add.ts')
+      const { getSongWithContent } = await import('../src/js/library/song-read.ts')
       const title = `Real database ${crypto.randomUUID().slice(0, 8)}`
       const song = await createSong(`{title: ${title}}\n{key: G}\n\n[G]Words`)
       dialog = document.createElement('song-info-dialog')

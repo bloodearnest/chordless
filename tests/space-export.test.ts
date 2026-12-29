@@ -1,12 +1,17 @@
 import { expect } from '@open-wc/testing'
+import { GENERATOR_VERSION } from '../src/js/chart/derived-chart.ts'
 import { ChordlessDB } from '../src/js/db.ts'
-import { GENERATOR_VERSION } from '../src/js/derived-chart.ts'
-import { attachLeadSheet, pairOf } from '../src/js/derived-rows.ts'
-import { PAD_FILE_KEYS } from '../src/js/pad-keys.ts'
-import { listPadSets, padSetSize, setPadSources, uploadPadSet } from '../src/js/pad-set-service.ts'
-import { collectPersonalLayer, restorePersonalLayer } from '../src/js/personal-layer.ts'
-import { scoreRecord } from '../src/js/score-record.ts'
-import { addChart } from '../src/js/song-add.ts'
+import { attachLeadSheet, pairOf } from '../src/js/library/derived-rows.ts'
+import { addChart } from '../src/js/library/song-add.ts'
+import { PAD_FILE_KEYS } from '../src/js/media/pad-keys.ts'
+import {
+  listPadSets,
+  padSetSize,
+  setPadSources,
+  uploadPadSet,
+} from '../src/js/media/pad-set-service.ts'
+import { scoreRecord } from '../src/js/score/score-record.ts'
+import { collectPersonalLayer, restorePersonalLayer } from '../src/js/spaces/personal-layer.ts'
 import {
   createExport,
   exportFileName,
@@ -14,7 +19,7 @@ import {
   importPadSets,
   readExport,
   readPadSetsForExport,
-} from '../src/js/space-export.ts'
+} from '../src/js/spaces/space-export.ts'
 import { readZip, writeZip } from '../src/js/utils/zip.ts'
 import { makeEntry, makeSetlist } from './builders.ts'
 import { MemoryStorage, PERSONAL_PADS, padSources } from './memory-storage.ts'

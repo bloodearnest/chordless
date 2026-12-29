@@ -12,7 +12,7 @@ import fc from 'fast-check'
 import {
   PERSONAL_PREFERENCE_KEYS,
   RETIRED_PREFERENCE_KEYS,
-} from '../src/js/personal-preference-keys.ts'
+} from '../src/js/sync/personal-preference-keys.ts'
 import type { Env } from '../worker/src/env.ts'
 import { signAccessToken } from '../worker/src/session-tokens.ts'
 import { modelRequest } from './contract-request.ts'

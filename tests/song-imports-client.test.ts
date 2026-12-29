@@ -1,6 +1,6 @@
-/** The page's calls for the songs waiting to be imported (src/js/song-imports.ts): what each asks of the Worker */
+/** The page's calls for the songs waiting to be imported (src/js/import/song-imports.ts): what each asks of the Worker */
 import { expect } from '@open-wc/testing'
-import { songImports } from '../src/js/song-imports.ts'
+import { songImports } from '../src/js/import/song-imports.ts'
 import { installFakeAuthWorker, sessionFor } from './fake-auth-worker.ts'
 
 const { it } = window

@@ -10,7 +10,7 @@ Chordless makes a setlist from it. Two ways in, one review page.
    Worker does. (The app reads a PDF only when one is shared to it, below.)
 2. The email is read: the leader (the innermost forwarded sender), the date, the songs in order
    with keys and notes, and each PDF's title, key, tempo and CCLI number
-   (`src/js/email-setlist.ts`, `email-mime.ts`, `pdf-text.ts`). The subject only says which email it was
+   (`src/js/import/email-setlist.ts`, `email-mime.ts`, `pdf-text.ts`). The subject only says which email it was
    (the reply's "Subject", the page's heading, the list of those waiting): **the setlist is not named after it**,
    since a leader's subject is rarely a name and most are a Sunday's service, which needs none. With no name its
    type is the day's (`determineSetlistType`): a Church Service on a Sunday.
@@ -20,23 +20,23 @@ Chordless makes a setlist from it. Two ways in, one review page.
 4. The **Import a Setlist page** (`/import-setlist`) lists what waits for the signed-in account: the
    imports from any of its verified addresses (`account_emails`). The only one opens at once; each is
    `/import-setlist/<id>`. An address with no account yet finds its imports once it signs in with it.
-   **The app says when one is waiting** (`src/js/waiting-imports.ts`): it asks the Worker when it starts,
+   **The app says when one is waiting** (`src/js/import/waiting-imports.ts`): it asks the Worker when it starts,
    whenever it comes back to the foreground (as it does when the person switches from Mail), and when it goes
    online. A toast tells of each one the first time this device sees it, with **Open**; while any wait, the
    menu button has the update's dot and the menu an item for them, and Import Songs' "Import a Setlist" choice
    says how many. On iOS that is how a person who forwarded the email finds it in the installed app. The page
-   checks a held setlist as untrusted (`checkImport`, `src/js/check-import.ts`):
+   checks a held setlist as untrusted (`checkImport`, `src/js/import/check-import.ts`):
    every field is validated and cut down. Once the setlist is made the import is removed; **Dismiss**
    removes it unmade.
 5. The review page (`src/components/setlist-email-import.ts`) makes the setlist in the default space
    (`importTargetOf`), or another of the person's spaces chosen in **Import into**, the song import's picker
    (`src/components/import-target.ts`); choosing one matches the songs and the leader again there, keeping what
    was decided of each song. A song another space has counts only as other spaces' songs do anywhere
-   (`src/js/other-songs.ts`): for a church's team, none but its church's own, never another church's or the person's
+   (`src/js/library/other-songs.ts`): for a church's team, none but its church's own, never another church's or the person's
    Personal ones; for a Personal space, the other spaces that are not a church's. It matches each song to that space's library
-   (`src/js/import-plan.ts`): CCLI number, then title, then close titles, then a line of a song's
+   (`src/js/import/import-plan.ts`): CCLI number, then title, then close titles, then a line of a song's
    words, the last two for the person to confirm. A song the library lacks links to SongSelect
-   (`src/js/songselect-link.ts`) and must be imported with the bookmarklet first, or left out.
+   (`src/js/library/songselect-link.ts`) and must be imported with the bookmarklet first, or left out.
    Then **Create setlist**.
 
 **The leader, so the setlist always syncs.** In a Personal space (or an older team) the email's leader is
@@ -125,7 +125,7 @@ is.
 ## The note
 
 What the leader wrote beside the songs ("Practice at 9, and keep it simple") is offered as the setlist's note (ANNOTATIONS.md, "A note on the
-whole setlist"). `noteFromText` (`src/js/email-note.ts`) takes the text of the innermost message and leaves out the lines of the song list, links,
+whole setlist"). `noteFromText` (`src/js/import/email-note.ts`) takes the text of the innermost message and leaves out the lines of the song list, links,
 addresses, phone numbers, the greeting, the sign-off and the signature, and anything quoted from an earlier message. It is cut at 2,000 characters.
 It is a guess, and nobody but the person importing sees it until they save: the page shows it in a box to trim or clear, and says who will see it.
 

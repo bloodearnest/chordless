@@ -7,7 +7,7 @@ import assert from 'node:assert/strict'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { ROUTE_NAMES } from '../src/js/router.ts'
+import { ROUTE_NAMES } from '../src/js/app/router.ts'
 import { MOBILE_PAGES, MOBILE_VIEWPORTS } from './mobile-pages.ts'
 
 test('every route is visited by the mobile layout test, or says why it cannot be', () => {

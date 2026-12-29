@@ -1,10 +1,10 @@
-/** Writing a melody as MusicXML (src/js/score-musicxml.ts) */
+/** Writing a melody as MusicXML (src/js/score/score-musicxml.ts) */
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import type { Step } from '../src/js/pitch.ts'
-import type { ScoreEvent, ScoreMeasure, ScoreNote } from '../src/js/score.ts'
-import { writeMusicXml, writeSectionsMusicXml } from '../src/js/score-musicxml.ts'
-import { readMusicXml } from '../src/js/score-musicxml-read.ts'
+import type { Step } from '../src/js/chart/pitch.ts'
+import type { ScoreEvent, ScoreMeasure, ScoreNote } from '../src/js/score/score.ts'
+import { writeMusicXml, writeSectionsMusicXml } from '../src/js/score/score-musicxml.ts'
+import { readMusicXml } from '../src/js/score/score-musicxml-read.ts'
 import { bar, measure, melodyOf, note, rest } from './score-build.ts'
 
 describe('MusicXML', () => {

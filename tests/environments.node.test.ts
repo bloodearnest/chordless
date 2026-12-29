@@ -26,7 +26,7 @@ test('dev and prod are different projects, with different clients', () => {
 })
 
 test('the page takes its project from the environment, and names none itself', () => {
-  for (const file of ['src/js/google-auth.ts']) {
+  for (const file of ['src/js/account/google-auth.ts']) {
     const source = readFileSync(file, 'utf8')
     assert.doesNotMatch(source, /\d{9,}-[a-z0-9]+\.apps\.googleusercontent\.com/, file)
     assert.doesNotMatch(source, /['"]\d{12}['"]/, `${file} has a project number in it`)

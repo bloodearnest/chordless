@@ -1,10 +1,10 @@
-/** The bars of the sections of a chart that was made from a lead sheet: those it was written from, with nothing looked for (src/js/made-bars.ts) */
+/** The bars of the sections of a chart that was made from a lead sheet: those it was written from, with nothing looked for (src/js/chart/made-bars.ts) */
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { barsOfMade } from '../src/js/made-bars.ts'
-import { ChordProParser } from '../src/js/parser.ts'
-import type { Score } from '../src/js/score.ts'
-import { sheetChart } from '../src/js/sheet-chart.ts'
+import { barsOfMade } from '../src/js/chart/made-bars.ts'
+import { ChordProParser } from '../src/js/chart/parser.ts'
+import { sheetChart } from '../src/js/chart/sheet-chart.ts'
+import type { Score } from '../src/js/score/score.ts'
 import { bar, measure as m, melodyOf, note } from './score-build.ts'
 
 /** The bars of each section of the chart that a sheet makes, by its name */

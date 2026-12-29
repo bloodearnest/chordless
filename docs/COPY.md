@@ -96,7 +96,7 @@ By hand in the file, or in the running app (`just serve`, dev only):
 Nothing of the app's own modules is Vite's (no `import.meta.hot`): the dev service worker has
 nothing cached ahead, and would fail to start the app offline on the Vite client it would need.
 
-The editor is a Vite plugin (`vite-plugins/copy-editor.ts`) and `js/copy-editor.ts`, put on the pages
+The editor is a Vite plugin (`vite-plugins/copy-editor.ts`) and `js/app/copy-editor.ts`, put on the pages
 by the dev server and in no built file. It writes a file of the repository, so it answers only to a
 request that carries its own header and that reached the server as `localhost`: not by the Tailscale
 name the dev server can also be reached by.
@@ -110,7 +110,7 @@ that is not there, and when a message is there that nothing uses.
 
 Everything the app shows is, but for these, on purpose: the text
 `describeSetlistChange` makes, the SongSelect bookmarklet (it runs in SongSelect's page), errors only a developer reads,
-the support details in Contact, the warning about a doubtful date in an email (`js/email-setlist.ts`), and the Worker's emails.
+the support details in Contact, the warning about a doubtful date in an email (`js/import/email-setlist.ts`), and the Worker's emails.
 
 Where a list of options has its words in a module (`PLAYS`, `PITCHES`, `TUNINGS`, `FONT_CHOICES`, `TINT_PRESETS`), each `label` is a getter that asks for its message, so that an edit in the
 dev editor shows at once.

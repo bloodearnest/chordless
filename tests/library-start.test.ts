@@ -4,9 +4,13 @@
  */
 import { expect } from '@open-wc/testing'
 import type { Space } from '../src/js/data-types.ts'
-import { LibraryRegistry } from '../src/js/libraries-db.ts'
-import { libraryScreen } from '../src/js/library-screen.ts'
-import { type StartDeps, type StartSummary, startLibraries } from '../src/js/library-start.ts'
+import { LibraryRegistry } from '../src/js/spaces/libraries-db.ts'
+import { libraryScreen } from '../src/js/spaces/library-screen.ts'
+import {
+  type StartDeps,
+  type StartSummary,
+  startLibraries,
+} from '../src/js/spaces/library-start.ts'
 import { deleteDatabase, wait } from './test-helpers.ts'
 
 const { describe, it, beforeEach, afterEach } = window

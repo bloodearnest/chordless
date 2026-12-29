@@ -1,6 +1,6 @@
 import { expect, fixture, html } from '@open-wc/testing'
-import { getDefaultSpaceId, setDefaultSpaceId } from '../src/js/default-space.ts'
-import { createSpace, deleteSpace, setSpaceReadOnly } from '../src/js/space.ts'
+import { getDefaultSpaceId, setDefaultSpaceId } from '../src/js/spaces/default-space.ts'
+import { createSpace, deleteSpace, setSpaceReadOnly } from '../src/js/spaces/space.ts'
 import type { ImportSetlistView } from '../src/js/views/import-setlist-view.ts'
 import { suppressConsoleLogs } from './test-helpers.ts'
 import '../src/js/views/import-setlist-view.ts'

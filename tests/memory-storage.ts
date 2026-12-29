@@ -2,7 +2,7 @@
  * An in-memory place for pad sets (src/js/storage/types.ts, `PadStorage`), for the tests of the pad code. It counts the calls made, and can
  * be told to fail the ones a test names; a test that wants a space's pads to be unreachable, or to refuse a write, says so here.
  */
-import type { PadSource } from '../src/js/pad-set-service.ts'
+import type { PadSource } from '../src/js/media/pad-set-service.ts'
 import type { PadFileEntry, PadSetEntry, PadStorage } from '../src/js/storage/types.ts'
 
 /** An error with the HTTP-like status a storage gives */

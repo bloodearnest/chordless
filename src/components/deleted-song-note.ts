@@ -1,8 +1,8 @@
 import { css, html, LitElement, nothing } from 'lit'
 import type { SongRecord } from '../js/data-types.ts'
 import type { ChordlessDB } from '../js/db.ts'
-import { replacementFor } from '../js/setlist-versions.ts'
-import { namesOf } from '../js/song-versions.ts'
+import { replacementFor } from '../js/library/setlist-versions.ts'
+import { namesOf } from '../js/library/song-versions.ts'
 import { t } from '../js/text.ts'
 import { buttonStyles } from './shared-styles.ts'
 

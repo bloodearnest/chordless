@@ -1,5 +1,5 @@
 /**
- * Notes and keys as numbers (src/js/pitch.ts), over every note and key (see "Property tests" in docs/TESTING.md). What is
+ * Notes and keys as numbers (src/js/chart/pitch.ts), over every note and key (see "Property tests" in docs/TESTING.md). What is
  * true of each, worked out here from the scale and not from the code:
  * - a note named in a key reads back as the same note, octave and all;
  * - the seven notes of a key's scale are named with seven different letters (G major has F♯, never G♭);
@@ -24,7 +24,7 @@ import {
   type Step,
   semitonesBetween,
   signatureMatchesKey,
-} from '../src/js/pitch.ts'
+} from '../src/js/chart/pitch.ts'
 
 const params = {
   numRuns: Number(process.env.CHORDLESS_FUZZ_RUNS ?? 1000),

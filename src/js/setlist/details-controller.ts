@@ -11,21 +11,21 @@ import {
   SetlistInfoSaveEvent,
 } from '../../components/setlist-info-dialog.ts'
 import type { SetlistNoteDialog } from '../../components/setlist-note-dialog.ts'
+import { goTo } from '../app/navigation.ts'
+import { buildUrl } from '../app/router.ts'
 import type { Setlist, Space } from '../data-types.ts'
 import { type ChordlessDB, openSpace, type RemovedSetlist } from '../db.ts'
-import { goTo } from '../navigation.ts'
-import { getSpacePeople, identifyMe, settleLeader } from '../people.ts'
-import { buildUrl } from '../router.ts'
-import { setlistNote } from '../setlist-note.ts'
-import { getSpaceById, listSpaces, onChordless } from '../space.ts'
-import { spaceTitle } from '../space-label.ts'
-import { transferSetlists } from '../space-transfer.ts'
+import { getSpacePeople, identifyMe, settleLeader } from '../spaces/people.ts'
+import { getSpaceById, listSpaces, onChordless } from '../spaces/space.ts'
+import { spaceTitle } from '../spaces/space-label.ts'
+import { transferSetlists } from '../spaces/space-transfer.ts'
 import { t } from '../text.ts'
 import { toast } from '../toast.ts'
 import { setlistTitle } from '../utils/date-utils.ts'
 import { errorMessage } from '../utils/errors.ts'
 import type { AccessController } from './access-controller.ts'
 import { clearSetlistLocalState } from './local-state.ts'
+import { setlistNote } from './setlist-note.ts'
 
 /** What the controller asks of the page it is in */
 export interface DetailsHost {

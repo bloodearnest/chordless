@@ -1,6 +1,6 @@
 import { css, html, LitElement, nothing } from 'lit'
-import type { Doubt, StructureName } from '../js/song-form-document.ts'
-import type { ShownStructure } from '../js/song-structures.ts'
+import type { Doubt, StructureName } from '../js/chart/song-form-document.ts'
+import type { ShownStructure } from '../js/chart/song-structures.ts'
 import { t } from '../js/text.ts'
 
 /** Each structure's heading: the messages are named here, so that the catalogue can be checked against the code */

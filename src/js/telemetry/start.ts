@@ -16,8 +16,8 @@ import {
   ATTR_SERVICE_VERSION,
   ATTR_USER_AGENT_ORIGINAL,
 } from '@opentelemetry/semantic-conventions'
-import { appUpdate } from '../app-update.ts'
-import { getTelemetryPreference, TelemetryPreferenceEvent } from '../preferences.ts'
+import { appUpdate } from '../app/app-update.ts'
+import { getTelemetryPreference, TelemetryPreferenceEvent } from '../settings/preferences.ts'
 import { resetDeviceId } from './ids.ts'
 import { reportError } from './telemetry.ts'
 
@@ -99,7 +99,7 @@ async function start(): Promise<void> {
   window.addEventListener('pagehide', flush)
   window.addEventListener('error', event => reportError(event.error ?? event.message))
   window.addEventListener('unhandledrejection', event => reportError(event.reason))
-  // Whether what the device keeps survived to this launch (src/js/storage-survival.ts)
+  // Whether what the device keeps survived to this launch (src/js/app/storage-survival.ts)
   void import('./launch.ts').then(({ reportLaunch }) => reportLaunch()).catch(() => undefined)
 }
 

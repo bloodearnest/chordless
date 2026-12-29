@@ -7,8 +7,8 @@ import {
   HeaderMenuClickEvent,
   HeaderShareClickEvent,
 } from '../src/components/app-header.ts'
-import { AppUpdateChangeEvent } from '../src/js/app-update.ts'
-import { WaitingImportsEvent } from '../src/js/waiting-imports.ts'
+import { AppUpdateChangeEvent } from '../src/js/app/app-update.ts'
+import { WaitingImportsEvent } from '../src/js/import/waiting-imports.ts'
 import { nothingFor, waitUntil } from './test-helpers.ts'
 import '../src/components/app-header.ts'
 

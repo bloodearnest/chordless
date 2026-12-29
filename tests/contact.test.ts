@@ -1,6 +1,6 @@
-/** What goes in the email to us (src/js/contact.ts) */
+/** What goes in the email to us (src/js/app/contact.ts) */
 import { expect } from '@open-wc/testing'
-import { CONTACT_ADDRESS, emailBody, emailLink, supportDetails } from '../src/js/contact.ts'
+import { CONTACT_ADDRESS, emailBody, emailLink, supportDetails } from '../src/js/app/contact.ts'
 import type { DeviceDetails } from '../src/js/telemetry/device.ts'
 
 const { describe, it } = window

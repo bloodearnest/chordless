@@ -10,7 +10,7 @@ import {
   reportSize,
   spanOf,
   squeezeOf,
-} from '../src/js/bar-columns.ts'
+} from '../src/js/chart/bar-columns.ts'
 
 describe('needsOf', () => {
   it('is the width of a typical bar: the 75th percentile, so a few crowded bars do not decide it', () => {

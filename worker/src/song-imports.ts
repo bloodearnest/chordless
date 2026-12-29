@@ -11,8 +11,8 @@
  *
  * Saving the lead sheet's PDF with its song is `PUT .../songs/<uuid>/pdf?import=<id>` (library-pdf.ts).
  */
-import { hasCcliBumph } from '../../src/js/ccli-licence.ts'
-import { majorKeyOf } from '../../src/js/pitch.ts'
+import { hasCcliBumph } from '../../src/js/chart/ccli-licence.ts'
+import { majorKeyOf } from '../../src/js/chart/pitch.ts'
 import { ulid } from '../../src/js/ulid.ts'
 import { toHex } from '../../src/js/utils/bytes.ts'
 import type { D1Db } from './d1.ts'
@@ -221,7 +221,7 @@ async function readChart(bytes: ArrayBuffer, said: Said): Promise<Arrival> {
   if (/^\s*no chordpro for this song\W*$/i.test(text))
     throw new Refusal(422, 'SongSelect has no ChordPro for this song')
   // (loaded only now, as the reader of PDFs is: most of what the Worker does needs neither)
-  const { ChordProParser } = await import('../../src/js/parser.ts')
+  const { ChordProParser } = await import('../../src/js/chart/parser.ts')
   const { metadata, sections } = new ChordProParser().parse(text)
   // (a title and no song. One whose sections have no names is taken: they are named in the steps)
   if (!sections.some(section => section.lines.length))

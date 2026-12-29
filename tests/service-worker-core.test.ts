@@ -1,16 +1,16 @@
 /**
- * The service worker's behaviour (js/service-worker-core.ts), run in a page with a fake worker
+ * The service worker's behaviour (js/app/service-worker-core.ts), run in a page with a fake worker
  * scope, a fake fetch, and the page's own Cache API under names of the test's own. The real
  * worker, installed in a browser, is in service-worker.playwright.ts.
  */
 import { expect } from '@open-wc/testing'
-import type * as AuthDB from '../src/js/auth-db.ts'
+import type * as AuthDB from '../src/js/account/auth-db.ts'
 import {
   startServiceWorker,
   type WorkerConfig,
   type WorkerScope,
-} from '../src/js/service-worker-core.ts'
-import { SHARED_CACHE_NAME, takeShared } from '../src/js/shared-incoming.ts'
+} from '../src/js/app/service-worker-core.ts'
+import { SHARED_CACHE_NAME, takeShared } from '../src/js/import/shared-incoming.ts'
 import { deleteDatabase, nothingFor, suppressConsoleLogs, waitUntil } from './test-helpers.ts'
 
 const { describe, it, beforeEach, afterEach } = window

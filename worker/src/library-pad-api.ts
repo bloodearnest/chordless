@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { PAD_FILE_KEYS } from '../../src/js/pad-keys.ts'
+import { PAD_FILE_KEYS } from '../../src/js/media/pad-keys.ts'
 import { audioContent, json } from './api-contract.ts'
 import type { LibraryOperation } from './library-api.ts'
 import { padContext, publishPads, stagePad } from './library-pads.ts'

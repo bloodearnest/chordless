@@ -1,17 +1,17 @@
 /** Setlists across spaces (all-spaces.ts): listed with their space, and found by id alone */
 import { expect } from '@open-wc/testing'
+import type { ChordProRecord, Setlist, SongRecord, Space } from '../src/js/data-types.ts'
+import { openSpace } from '../src/js/db.ts'
+import { addChart } from '../src/js/library/song-add.ts'
+import { createSetlist } from '../src/js/setlist/new-setlist.ts'
 import {
   findSetlistSpace,
   findSong,
   listAllSetlists,
   openDefaultSpace,
-} from '../src/js/all-spaces.ts'
-import type { ChordProRecord, Setlist, SongRecord, Space } from '../src/js/data-types.ts'
-import { openSpace } from '../src/js/db.ts'
-import { setDefaultSpaceId } from '../src/js/default-space.ts'
-import { createSetlist } from '../src/js/new-setlist.ts'
-import { addChart } from '../src/js/song-add.ts'
-import { createSpace, deleteSpace } from '../src/js/space.ts'
+} from '../src/js/spaces/all-spaces.ts'
+import { setDefaultSpaceId } from '../src/js/spaces/default-space.ts'
+import { createSpace, deleteSpace } from '../src/js/spaces/space.ts'
 
 const { describe, it, beforeEach, afterEach } = window
 
@@ -87,7 +87,7 @@ describe('Setlists across spaces', () => {
   })
 
   it('does not send what no space was asked for to a team of a church the person is not on', async () => {
-    const { updateSpace } = await import('../src/js/space.ts')
+    const { updateSpace } = await import('../src/js/spaces/space.ts')
     await updateSpace(b.id, {
       team: { id: 't-not-mine', role: 'writer', churchId: 'c', followed: false },
     })

@@ -4,7 +4,7 @@ import {
   isSongSelects,
   LEAD_SHEET_SOURCE,
   songSource,
-} from '../src/js/song-source.ts'
+} from '../src/js/library/song-source.ts'
 
 const { describe, it } = window
 

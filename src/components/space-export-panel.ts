@@ -1,18 +1,18 @@
 import { css, html, LitElement, nothing } from 'lit'
 import type { Space } from '../js/data-types.ts'
-import { withSource } from '../js/other-songs.ts'
-import { listPadSets, type PadSet, padSetSize } from '../js/pad-set-service.ts'
-import { restorePersonalLayer } from '../js/personal-layer.ts'
-import { downloadBackup } from '../js/space-backup.ts'
+import { withSource } from '../js/library/other-songs.ts'
+import { listPadSets, type PadSet, padSetSize } from '../js/media/pad-set-service.ts'
+import { restorePersonalLayer } from '../js/spaces/personal-layer.ts'
+import { downloadBackup } from '../js/spaces/space-backup.ts'
 import {
   importIntoSpace,
   importPadSets,
   readExport,
   readPadSetsForExport,
   type SpaceExport,
-} from '../js/space-export.ts'
-import { spaceTitle } from '../js/space-label.ts'
-import { planReset, type ResetPlan, resetToExport } from '../js/space-restore.ts'
+} from '../js/spaces/space-export.ts'
+import { spaceTitle } from '../js/spaces/space-label.ts'
+import { planReset, type ResetPlan, resetToExport } from '../js/spaces/space-restore.ts'
 import { t } from '../js/text.ts'
 import { errorMessage, failedWith, whatToSay } from '../js/utils/errors.ts'
 import { buttonStyles } from './shared-styles.ts'

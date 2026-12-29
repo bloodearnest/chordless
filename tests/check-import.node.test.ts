@@ -1,5 +1,5 @@
 /**
- * What the page trusts of a setlist read from an email (src/js/check-import.ts). Anyone can write an email, so the
+ * What the page trusts of a setlist read from an email (src/js/import/check-import.ts). Anyone can write an email, so the
  * property gives it whatever an answer could hold: what is read is either refused or within the limits, and reads the
  * same if it is checked again. Seeded, so every run is the same. To look further:
  *   CHORDLESS_FUZZ_RUNS=20000 CHORDLESS_FUZZ_SEED=$RANDOM just test-node tests/check-import.node.test.ts
@@ -7,8 +7,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import fc from 'fast-check'
-import { checkImport } from '../src/js/check-import.ts'
-import type { ImportedSetlist, ImportedSong } from '../src/js/email-setlist.ts'
+import { checkImport } from '../src/js/import/check-import.ts'
+import type { ImportedSetlist, ImportedSong } from '../src/js/import/email-setlist.ts'
 import { makeImportedSong } from './builders.ts'
 
 const song = (title: string, over: Partial<ImportedSong> = {}) =>

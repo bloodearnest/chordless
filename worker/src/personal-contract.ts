@@ -3,7 +3,7 @@ import { z } from 'zod'
 import {
   PERSONAL_PREFERENCE_KEYS,
   RETIRED_PREFERENCE_KEYS,
-} from '../../src/js/personal-preference-keys.ts'
+} from '../../src/js/sync/personal-preference-keys.ts'
 
 export const SETLIST_ID = /^[A-Za-z0-9_-]{1,64}$/
 // Validate the envelope separately. A bad change gets its own result and the rest still run.

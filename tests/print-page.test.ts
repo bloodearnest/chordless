@@ -7,8 +7,8 @@ import {
   currentDisplayPreferences,
   type DisplayPreferences,
   displayPreferencesContext,
-} from '../src/js/display-preferences.ts'
-import { ChordProParser } from '../src/js/parser.ts'
+} from '../src/js/chart/display-preferences.ts'
+import { ChordProParser } from '../src/js/chart/parser.ts'
 import '../src/js/print-page.ts'
 
 const { describe, it, afterEach } = window

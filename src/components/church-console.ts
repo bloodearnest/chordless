@@ -1,10 +1,14 @@
 import { css, html, LitElement, nothing } from 'lit'
 import { createRef, type Ref, ref } from 'lit/directives/ref.js'
-import { type ChurchInfo, ChurchTeamsChangedEvent, churchClient } from '../js/church-client.ts'
-import { countryName } from '../js/countries.ts'
-import { isAuthenticated } from '../js/google-auth.ts'
-import { goTo } from '../js/navigation.ts'
-import { checkTeamMemberships } from '../js/team-memberships.ts'
+import { isAuthenticated } from '../js/account/google-auth.ts'
+import { goTo } from '../js/app/navigation.ts'
+import {
+  type ChurchInfo,
+  ChurchTeamsChangedEvent,
+  churchClient,
+} from '../js/spaces/church-client.ts'
+import { countryName } from '../js/spaces/countries.ts'
+import { checkTeamMemberships } from '../js/spaces/team-memberships.ts'
 import { t } from '../js/text.ts'
 import { toast } from '../js/toast.ts'
 import { errorMessage } from '../js/utils/errors.ts'

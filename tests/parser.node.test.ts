@@ -1,5 +1,5 @@
 /**
- * The ChordPro parser (src/js/parser.ts), over generated charts (see "Property tests" in docs/TESTING.md). The oracle is
+ * The ChordPro parser (src/js/chart/parser.ts), over generated charts (see "Property tests" in docs/TESTING.md). The oracle is
  * a model: a chart's directives, sections (a label, a note beside it) and lines of chords and words are generated, written
  * as ChordPro here, and must be read back as they were, however the file is laid out (Windows or old Mac line ends, blank lines,
  * indentation). And for any text at all: it is read without an error, and a line's words are its text without its chords.
@@ -10,8 +10,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import fc from 'fast-check'
+import { ChordProParser } from '../src/js/chart/parser.ts'
 import type { ChartSection, ParsedChart } from '../src/js/data-types.ts'
-import { ChordProParser } from '../src/js/parser.ts'
 
 const params = {
   numRuns: Number(process.env.CHORDLESS_FUZZ_RUNS ?? 500),

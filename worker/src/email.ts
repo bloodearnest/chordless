@@ -10,9 +10,13 @@
  * The Cloudflare parts (the message, and the class that makes a reply) are passed in, so this can
  * be tested: see index.ts for where they come from, and docs/EMAIL_IMPORT.md for the set-up.
  */
-import { readEmail } from '../../src/js/email-mime.ts'
-import { cleanSubject, type ImportedSetlist, importFromEmail } from '../../src/js/email-setlist.ts'
-import { readPdfText } from '../../src/js/pdf-text.ts'
+import { readEmail } from '../../src/js/import/email-mime.ts'
+import {
+  cleanSubject,
+  type ImportedSetlist,
+  importFromEmail,
+} from '../../src/js/import/email-setlist.ts'
+import { readPdfText } from '../../src/js/import/pdf-text.ts'
 import type { D1Db } from './d1.ts'
 import { holdImport, isHeld, messageKey } from './email-imports.ts'
 import { trustedSender } from './email-sender.ts'

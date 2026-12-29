@@ -17,9 +17,9 @@ import {
   SpaceSyncedEvent,
 } from '../src/components/space-card.ts'
 import { SpaceGoneEvent } from '../src/components/space-manager.ts'
-import { getDefaultSpaceId, setDefaultSpaceId } from '../src/js/default-space.ts'
-import { createSpace, deleteSpace, renameSpace } from '../src/js/space.ts'
-import { TeamSpacesAddedEvent } from '../src/js/team-memberships.ts'
+import { getDefaultSpaceId, setDefaultSpaceId } from '../src/js/spaces/default-space.ts'
+import { createSpace, deleteSpace, renameSpace } from '../src/js/spaces/space.ts'
+import { TeamSpacesAddedEvent } from '../src/js/spaces/team-memberships.ts'
 import { installFakeAuthWorker } from './fake-auth-worker.ts'
 import { must } from './must.ts'
 import { nextTimestamp, suppressConsoleLogs, waitUntil } from './test-helpers.ts'
@@ -128,7 +128,7 @@ describe('account-page', () => {
   it('does not mark a team of a church the person is not on as the default', async () => {
     const own = await space('Own')
     const theirs = await space('Theirs')
-    const { updateSpace } = await import('../src/js/space.ts')
+    const { updateSpace } = await import('../src/js/spaces/space.ts')
     await updateSpace(theirs.id, {
       team: { id: 't-not-mine', role: 'writer', churchId: 'c', followed: false },
     })

@@ -10,7 +10,7 @@ CENTRAL_STORAGE.md, what a space is on a device in SPACES.md, who controls a set
 
 ## Roles
 
-A role is for the whole church, not for a team (`church_members.role`; `src/js/team-roles.ts`). The code's names are older than
+A role is for the whole church, not for a team (`church_members.role`; `src/js/spaces/team-roles.ts`). The code's names are older than
 the app's:
 
 | In the app | In the code | May |
@@ -48,7 +48,7 @@ the current values are kept. Making a church makes its library and its first tea
 An admin invites one address, with one role, onto one or more teams (`church_invites`). Chordless emails the link and shows it to
 be sent another way too; the invitation is made whether or not the email goes. It works once, for a week.
 
-- **The code** is 8 characters (`KXR7-M2QD`, `src/js/invite-code.ts`), in the link (`/join/<code>`) and typed at `/join`: on iOS a link
+- **The code** is 8 characters (`KXR7-M2QD`, `src/js/spaces/invite-code.ts`), in the link (`/join/<code>`) and typed at `/join`: on iOS a link
   opens in Safari, which shares nothing with the app on the Home Screen. Only its hash is kept, so a link cannot be shown again: make a
   new one. Looking codes up is rate limited.
 - **Who may use it.** A team member's or worship leader's link works for whoever has it. An admin's works only for the address it
@@ -97,7 +97,7 @@ open, and earlier ones load as the list is scrolled.
 are no chips or tags. A new setlist starts in the place chosen.
 
 **A team's colour** (`teams.colour`) is any colour an admin picks. A new team is given the next colour of the palette that its church does
-not use (`nextTeamColour`, `src/js/colour.ts`), so teams start apart. Two alike do no harm. The tag's text is black or white, whichever reads
+not use (`nextTeamColour`, `src/js/spaces/colour.ts`), so teams start apart. Two alike do no harm. The tag's text is black or white, whichever reads
 (`readableOn`). A Personal space's colour is chosen on its card, for this device.
 
 ### The library
@@ -107,13 +107,13 @@ out is remembered on this device.
 
 ### The default
 
-One place on this device (`src/js/default-space.ts`) is first in the home page's chips, and is where a new setlist or an imported song goes unless
+One place on this device (`src/js/spaces/default-space.ts`) is first in the home page's chips, and is where a new setlist or an imported song goes unless
 another is chosen at the time. It is a choice for the device, made on the Account page. With none chosen it is the first team, else the
 Personal space.
 
 ### Data on the This device page
 
-`/device` (`src/components/device-data.ts`, `src/js/device-data.ts`) says how much the browser holds, and for Personal and each church how many songs and setlists
+`/device` (`src/components/device-data.ts`, `src/js/app/device-data.ts`) says how much the browser holds, and for Personal and each church how many songs and setlists
 and about how big (worked out from the text: a browser gives no size for one database).
 
 - **Export** (`library-export.ts`): a Personal library is its songs and setlists. A church's is all of it, for **admins** only: songs, lead sheets,

@@ -1,8 +1,17 @@
 import { css, html, LitElement, nothing } from 'lit'
 import { createRef, type Ref, ref } from 'lit/directives/ref.js'
-import { copyOfStructure, editedStructure, type SetlistStructure } from '../js/setlist-structure.ts'
-import type { StructureName } from '../js/song-form-document.ts'
-import { partsFor, runsFor, type SongStructures, songStructures } from '../js/song-structures.ts'
+import {
+  copyOfStructure,
+  editedStructure,
+  type SetlistStructure,
+} from '../js/chart/setlist-structure.ts'
+import type { StructureName } from '../js/chart/song-form-document.ts'
+import {
+  partsFor,
+  runsFor,
+  type SongStructures,
+  songStructures,
+} from '../js/chart/song-structures.ts'
 import { t } from '../js/text.ts'
 import type { AppModal, ModalCloseEvent } from './app-modal.ts'
 import './app-modal.ts'

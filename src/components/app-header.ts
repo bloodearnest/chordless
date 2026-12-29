@@ -1,10 +1,10 @@
 import type { PropertyValues } from 'lit'
 import { css, html, LitElement } from 'lit'
 import { createRef, type Ref, ref } from 'lit/directives/ref.js'
-import { AppUpdateChangeEvent, appUpdate } from '../js/app-update.ts'
+import { AppUpdateChangeEvent, appUpdate } from '../js/app/app-update.ts'
+import { WaitingImportsEvent, waitingImports } from '../js/import/waiting-imports.ts'
 import { t } from '../js/text.ts'
 import { sleep } from '../js/utils/sleep.ts'
-import { WaitingImportsEvent, waitingImports } from '../js/waiting-imports.ts'
 import './icon.ts'
 
 /** The menu button was pressed; trigger is the button, to open the menu under */

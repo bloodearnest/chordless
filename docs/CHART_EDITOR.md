@@ -46,7 +46,7 @@ were the same after being written as MusicXML and read again. Not tried: adding 
 
 ### Changing words
 
-In the song editor ("The song editor", below), a line at a time. (`src/js/sheet-words.ts`.)
+In the song editor ("The song editor", below), a line at a time. (`src/js/score/sheet-words.ts`.)
 
 - **Words go onto the notes the old ones had.** They are in one box, with a hyphen where a word goes on to its next note ("mer-cy"), so what is on each note is seen, and typed. None of the 25,285
   words of the lead sheets has a hyphen of its own. What the sheet writes its own way, a capital or a comma, stays as it is there unless the person changed it.
@@ -55,7 +55,7 @@ In the song editor ("The song editor", below), a line at a time. (`src/js/sheet-
   printed on the sheet, and nobody would notice.
 - **More syllables or fewer are for the text** ("Edit as text"), and the editor says so: the notes would have to change.
 - **Words printed once and sung more than once** change in all of them, and the editor names them, as chords do.
-- **How a word is found**: each syllable of the score is marked with a character that nothing that compares words sees (a private use one: `src/js/syllable-marks.ts`), and the chart is made again. Its
+- **How a word is found**: each syllable of the score is marked with a character that nothing that compares words sees (a private use one: `src/js/score/syllable-marks.ts`), and the chart is made again. Its
   words are matched with those of the text one by one, in order, so it does not matter where the lines end now.
 - **An edited variant is laid out by the sheet of the one it was made from** (`sheetToEdit`): where lines end, and which section words are in, goes by the words and the chords, so its own would be laid out another way.
 - **Tried on every lead sheet in the backup of 2026-12-27** (145, 25,285 words): every word was found. Of 1,436 changes of a line (words changed, joined and divided), all were found again on the
@@ -70,7 +70,7 @@ In the song editor ("The song editor", below), a line at a time. (`src/js/sheet-
 | 3 | **Add chords**, on a word (built) and in the bar grid | a passing chord is added between two words |
 | 4 | **The same presses on a version with no lead sheet** (changing a word of one that has is built) | a typo is put right from its line |
 
-**Slice 1, as built** (`src/components/chart-editor.ts`, `src/js/edited-chart.ts`): "Edit chart" beside each variant in the song's details, for a worship leader or an admin,
+**Slice 1, as built** (`src/components/chart-editor.ts`, `src/js/library/edited-chart.ts`): "Edit chart" beside each variant in the song's details, for a worship leader or an admin,
 or anyone in their own space.
 
 - An edit of an import makes a variant of it (`importSource` `edited`), named by the person ("Edited" if they give no name), with its structure worked out. An edit
@@ -88,15 +88,15 @@ or anyone in their own space.
 **Slice 2, as built.** In edit mode, on the setlist page and in the library, a song made from its lead sheet has its chords in the song editor (below). For whoever may
 edit its charts.
 
-- A chord is **typed**, as the person sees the chords (`src/js/typed-chord.ts`): in the setlist's key,
+- A chord is **typed**, as the person sees the chords (`src/js/chart/typed-chord.ts`): in the setlist's key,
   or as a number. No chords are suggested (the owner, 2026-12-28). "No chord" takes it out.
 - **A chord printed once and sung more than once** changes in all of them, and the editor names them. **"Just this verse" is next** (below).
-- **The changes are in view in the editor**, marked and counted, and undone one at a time; the page is as it was until they are saved. They are kept until the tab is closed (`sessionStorage`; `src/js/chord-session.ts`).
-- **Saving** asks for a name, and whether it is to be the default; it says and undoes what the text editor does (`src/js/chart-edited.ts`), and the setlist plays the variant.
+- **The changes are in view in the editor**, marked and counted, and undone one at a time; the page is as it was until they are saved. They are kept until the tab is closed (`sessionStorage`; `src/js/library/chord-session.ts`).
+- **Saving** asks for a name, and whether it is to be the default; it says and undoes what the text editor does (`src/js/library/chart-edited.ts`), and the setlist plays the variant.
 - **Annotations** are on lines and bars, and not on chords (ANNOTATIONS.md), so one stays where it is whatever becomes of the chords, and goes with the song to the variant that is
   saved.
 - The code: `<song-editor>` is the dialog, one for each page, and `<line-chords>` a line of it. Finding the chords
-  is `src/js/sheet-chords.ts`, saving them `saveOnSheet` (`src/js/edited-chart.ts`).
+  is `src/js/score/sheet-chords.ts`, saving them `saveOnSheet` (`src/js/library/edited-chart.ts`).
 - The variant has the lead sheet, its source is `edited-lead-sheet`, and its sections, order, key and tempo are those of the one it was made from. Changing its chords again changes that variant;
   editing its *text* makes another, with no sheet.
 - **"No chord" on the last chord of a section with no words leaves "N.C."**, a bar of rest: with none it would be no section. A pickup bar left with no chord goes from the bar grid.
@@ -118,11 +118,11 @@ editor for a day, and that was not a good idea (the owner). So holding a line in
   on to its next note**, always shown; its chords are over them, and a tap on one puts it in a box of its own. Chords are in the key the song has where it was opened, with no capo and no numbers.
 - **Then what was changed is looked over**, line by line as it was and is, and saved as a variant, with a name, whether the setlist it was opened from is to play it, and whether it is to be the default.
 - **A song with no lead sheet is edited as text** (`<chart-editor>`), by the same button. So can any other be, for words, lines or sections to add or take out: it says that the variant has no sheet music.
-- What is not saved is kept until the tab is closed (`src/js/chord-session.ts`), and said when the song is opened again.
+- What is not saved is kept until the tab is closed (`src/js/library/chord-session.ts`), and said when the song is opened again.
 - **Later: download the text** (the owner, 2026-12-29). Beside the box to edit it as text, offer the chart as a ChordPro file, to change in another app and import again, with a directive of our own that says which song and
   variant it is, so that importing finds it.
 - **Everything on the chart that is annotated is pressed and held** (`src/js/long-press.ts`), never tapped: swipes and stray taps opened the editors. A right click does the same, and Enter on
-  the keyboard. As a hold cannot be seen, a toast says so ("Right-click", on a device used with a mouse) each time edit mode is turned on, with "Don’t show again", which is kept on the device (`src/js/edit-hint.ts`).
+  the keyboard. As a hold cannot be seen, a toast says so ("Right-click", on a device used with a mouse) each time edit mode is turned on, with "Don’t show again", which is kept on the device (`src/js/setlist/edit-hint.ts`).
 - **It asks first what one is doing**: *fixing a mistake*, or *making a new variant*. A variant that an edit made is itself changed, and nothing is asked.
 - **Then**: "just this verse" (below), which is asked there too.
 
@@ -131,7 +131,7 @@ editor for a day, and that was not a good idea (the owner). So holding a line in
 A wrong word is not another variant. So it is put right in the song itself, in every setlist that has it, past ones too: the review says how many. Undo is offered once it is saved, and the
 song's details say that it was fixed, with "Go back to the original". Whoever may edit the church's charts may do it.
 
-- **How a small fix is kept**: words and chords on the notes there are, as a list of what was changed, in the MusicXML itself (a `miscellaneous-field`, `chordless-fixes`; `src/js/sheet-fixes.ts`),
+- **How a small fix is kept**: words and chords on the notes there are, as a list of what was changed, in the MusicXML itself (a `miscellaneous-field`, `chordless-fixes`; `src/js/score/sheet-fixes.ts`),
   with the fixes made in the sheet too. Taking them back gives the sheet as it was (`originalSheet`). The chart's text from before is in `base`, with its hash in `editedFrom`.
 - **The list is always against the original.** The editor opens with the fixes there are, and only what is new is counted (`ChordSession`), so fixing twice is one list, and going back is one step.
 - **When the chart is made again, or the song is imported again**, the fixes are put on again (`refit`), each where the bar still has what was fixed. One that no longer fits is not dropped silently:
@@ -147,7 +147,7 @@ song's details say that it was fixed, with "Go back to the original". Whoever ma
 In a line that is open, **"Add a chord"** puts a "+" over each syllable that has none, inside a word too; the one that is tapped has the box a chord is typed in. They are not there all the time: half the lines have 8 syllables
 or more. "No chord" takes one out again.
 
-- **It is played when the syllable's note starts** (`chordOn`, `src/js/sheet-chords.ts`), so the chart, the bar grid and the sheet music all have it. Where the sheet has a chord at that time that was taken out, it is that one put back.
+- **It is played when the syllable's note starts** (`chordOn`, `src/js/score/sheet-chords.ts`), so the chart, the bar grid and the sheet music all have it. Where the sheet has a chord at that time that was taken out, it is that one put back.
 - **Every verse that sings the bar has it**, and the editor names them. One with no word at that time has it on the next, as the generator does (`placeAdded`); on the words that lead into a section, it is that section's.
 - **It is known by its bar and its beat**, not by a place among the bar's chords, so the sheet's own keep theirs. In a sheet that was fixed they are a list of their own (`added`), and the fixes are then `v: 2`: an app that only
   knows 1 would take them for the sheet's own chords.
@@ -196,7 +196,7 @@ range it opens on:
 A **"Show whole chart"** button widens the range, so the three text editors are one component. Saving **splices** the
 fragment back into the source text (a pure function, tested alone), then saves the whole text as below. Cancelling a
 changed edit asks first. An empty or unparseable result is refused (an empty text area must not wipe a song). Names typed as plain lines are
-marked as sections, and a chart is not left with none, as at import (`src/js/mark-sections.ts`; IMPORT_WIZARD.md, "A chart with no sections").
+marked as sections, and a chart is not left with none, as at import (`src/js/chart/mark-sections.ts`; IMPORT_WIZARD.md, "A chart with no sections").
 
 (What follows is from before 2026-12-28: see "The song editor" above for what a hold does.)
 

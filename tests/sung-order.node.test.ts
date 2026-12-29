@@ -1,8 +1,8 @@
-/** The order a song is drawn in where a leader edited its structure (src/js/sung-order.ts; docs/RECONCILE.md) */
+/** The order a song is drawn in where a leader edited its structure (src/js/chart/sung-order.ts; docs/RECONCILE.md) */
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
+import { sungOrder } from '../src/js/chart/sung-order.ts'
 import type { ChartSection } from '../src/js/data-types.ts'
-import { sungOrder } from '../src/js/sung-order.ts'
 import { makeFormSection } from './builders.ts'
 
 const SECTIONS = [

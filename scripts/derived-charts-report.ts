@@ -11,18 +11,18 @@
  */
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { compareCharts } from '../src/js/chart-diff.ts'
+import { compareCharts } from '../src/js/chart/chart-diff.ts'
 import {
   describeScore,
   type LayoutScore,
   layoutScore,
   sumScores,
-} from '../src/js/chart-layout-score.ts'
-import { deriveSections, toChordPro } from '../src/js/derive-chordpro.ts'
-import { reconcileChordPro } from '../src/js/reconcile-chordpro.ts'
-import { readScorePdf } from '../src/js/score-pdfjs.ts'
-import { sheetChart } from '../src/js/sheet-chart.ts'
-import { noteToSemitone } from '../src/js/transpose.ts'
+} from '../src/js/chart/chart-layout-score.ts'
+import { deriveSections, toChordPro } from '../src/js/chart/derive-chordpro.ts'
+import { reconcileChordPro } from '../src/js/chart/reconcile-chordpro.ts'
+import { sheetChart } from '../src/js/chart/sheet-chart.ts'
+import { noteToSemitone } from '../src/js/chart/transpose.ts'
+import { readScorePdf } from '../src/js/score/score-pdfjs.ts'
 
 const folder = process.argv[2]
 if (!folder) {

@@ -7,7 +7,7 @@ import {
   normalizePath,
   type Route,
   sameRoute,
-} from '../src/js/router.ts'
+} from '../src/js/app/router.ts'
 
 const { describe, it } = window
 

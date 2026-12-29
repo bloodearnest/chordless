@@ -1,5 +1,5 @@
 import { css, html, LitElement, nothing } from 'lit'
-import { churchActivity } from '../js/church-activity.ts'
+import { churchActivity } from '../js/spaces/church-activity.ts'
 import { t } from '../js/text.ts'
 import { toast } from '../js/toast.ts'
 import { errorMessage } from '../js/utils/errors.ts'

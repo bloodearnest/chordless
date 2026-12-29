@@ -1,7 +1,7 @@
-// The version as the About and This device pages say it (src/js/version-line.ts)
+// The version as the About and This device pages say it (src/js/app/version-line.ts)
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { versionLine } from '../src/js/version-line.ts'
+import { versionLine } from '../src/js/app/version-line.ts'
 
 test('says which version, and when it was released if that is known', () => {
   assert.equal(versionLine(null), 'Version unknown')

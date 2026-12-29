@@ -283,7 +283,7 @@ describe('the setlist page: a sync saves its setlist', () => {
   })
 
   it('does nothing before it has shown a setlist, and does not move on when it was left while showing the new one', async () => {
-    const { SetlistPage } = await import('../src/js/setlist-page.ts')
+    const { SetlistPage } = await import('../src/js/setlist/setlist-page.ts')
     const bare = new SetlistPage({ root: rig.root, setlistId: 'none', db: rig.db })
     await bare.applyChangedSetlist()
     expect(bare.currentSetlist).to.equal(undefined)

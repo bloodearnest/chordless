@@ -1,7 +1,11 @@
 import { css, html, LitElement, nothing } from 'lit'
-import { loadMediaSettings, type MediaSettings, saveMediaSettings } from '../js/media-settings.ts'
-import type { PadSet } from '../js/pad-set-service.ts'
-import { PadSetsController } from '../js/pad-sets-controller.ts'
+import {
+  loadMediaSettings,
+  type MediaSettings,
+  saveMediaSettings,
+} from '../js/media/media-settings.ts'
+import type { PadSet } from '../js/media/pad-set-service.ts'
+import { PadSetsController } from '../js/media/pad-sets-controller.ts'
 import { t } from '../js/text.ts'
 import './pad-set-upload.ts'
 import { renderCheckboxSetting, renderSetting } from './setting-row.ts'

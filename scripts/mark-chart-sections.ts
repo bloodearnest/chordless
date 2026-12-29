@@ -20,9 +20,7 @@ import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
-import type { SongRecord } from '../src/js/data-types.ts'
-import { deriveFromLeadSheet } from '../src/js/derived-chart.ts'
-import { chartOf } from '../src/js/derived-rows.ts'
+import { deriveFromLeadSheet } from '../src/js/chart/derived-chart.ts'
 import {
   hasSections,
   markSections,
@@ -30,12 +28,14 @@ import {
   namesOf,
   stanzasOf,
   withSections,
-} from '../src/js/mark-sections.ts'
-import { ChordProParser } from '../src/js/parser.ts'
-import { readMusicXml } from '../src/js/score-musicxml-read.ts'
-import { titleOf } from '../src/js/section-label.ts'
-import { type FormDocument, formDocument } from '../src/js/song-form-document.ts'
-import { LEAD_SHEET_SOURCE } from '../src/js/song-source.ts'
+} from '../src/js/chart/mark-sections.ts'
+import { ChordProParser } from '../src/js/chart/parser.ts'
+import { titleOf } from '../src/js/chart/section-label.ts'
+import { type FormDocument, formDocument } from '../src/js/chart/song-form-document.ts'
+import type { SongRecord } from '../src/js/data-types.ts'
+import { chartOf } from '../src/js/library/derived-rows.ts'
+import { LEAD_SHEET_SOURCE } from '../src/js/library/song-source.ts'
+import { readMusicXml } from '../src/js/score/score-musicxml-read.ts'
 import { ulid } from '../src/js/ulid.ts'
 
 const args = process.argv.slice(2)

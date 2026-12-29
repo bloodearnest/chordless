@@ -28,12 +28,12 @@ A generated chart is a function of the score, SongSelect's ChordPro where there 
 
 ## Editing
 
-The bundle can hold `base`, the text before an edit, and `editedFrom`, its hash then, so that an edit can be taken off and survives its chart being made again (`src/js/chart-edit.ts`). Nothing writes them yet: the editor is not built (CHART_EDITOR.md).
+The bundle can hold `base`, the text before an edit, and `editedFrom`, its hash then, so that an edit can be taken off and survives its chart being made again (`src/js/library/chart-edit.ts`). Nothing writes them yet: the editor is not built (CHART_EDITOR.md).
 
 ## Who makes what
 
 The Worker reads the PDF (`worker/src/library-pdf.ts`) and answers with the score as MusicXML. The generator and the detector are plain modules of `src/js`. The Worker runs them too, and its answer has what they made (`derived`), but the device makes its rows itself from the staged score
-(`attachLeadSheet`, `src/js/derived-rows.ts`): songs are written on the device and sent by the sync, so there is one copy of that logic.
+(`attachLeadSheet`, `src/js/library/derived-rows.ts`): songs are written on the device and sent by the sync, so there is one copy of that logic.
 
 **The import is staged, and it is online only.** An import is an online activity: it does not work offline, and nothing about it is built to
 (the import view says so and takes no files; a lone device with no connection has no import, only its setlists). So the PDF is read
@@ -90,7 +90,7 @@ detector also finds reader mistakes, and runs on every import.
 
 ## The generator
 
-`src/js/derive-chordpro.ts` makes ChordPro from a score alone: the sheet's sections, a verse for each line of words under the notes,
+`src/js/chart/derive-chordpro.ts` makes ChordPro from a score alone: the sheet's sections, a verse for each line of words under the notes,
 the chords on the words they fall on, a lead-in kept with the section it leads into, a word that a section box cuts in two ended in the
 section it began in, and lines chosen over the whole verse (where a sentence ends, the melody rests or breathes; lines of 2, 4 or 8
 bars cost a little less, a light preference that agreed with the SongSelect charts' own lines no worse than none and better than a
@@ -100,13 +100,13 @@ strong one; more than ten words costs more). It uses no stored data, and the sam
 
 - **What the detector compares** (`deriveSections` and `toChordPro`): it leaves out what a chart leaves out (chords between two words
   that a chart would not write, bars with nothing sung), and is what the detector was measured with. Nobody sees it.
-- **What is stored and shown** (`sheetChart`, `src/js/sheet-chart.ts`; `GENERATOR_VERSION` 14): the lead sheet's version of the song is the
+- **What is stored and shown** (`sheetChart`, `src/js/chart/sheet-chart.ts`; `GENERATOR_VERSION` 14): the lead sheet's version of the song is the
   lead sheet. It has:
   - **every chord the sheet has**, those between words and at the end of a line too;
   - **the sheet's own names** for its sections, never the ChordPro's, unless the sheet names none at all (docs/RECONCILE.md, "A sheet that
     names no sections"). A box with a row of words for each verse is a section for each:
     "VERSE 2 & 3" is VERSE 2 and VERSE 3, "VERSE" with two rows VERSE 1 and VERSE 2, and "VERSE 2" with two VERSE 2 (1) and VERSE 2 (2)
-    (`rowNames`, `src/js/section-label.ts`). "CHORUS 1 & 2" with one row and an ending each is each chorus, where they do not sing the same;
+    (`rowNames`, `src/js/chart/section-label.ts`). "CHORUS 1 & 2" with one row and an ending each is each chorus, where they do not sing the same;
   - **its sections in the order the sheet first sings them**, each written once (`GENERATOR_VERSION` 7; the owner, 2026-12-24: All Hail King Jesus
     showed its three verses together, where the third is sung after the chorus: it is V1 V2 P1 C1a, then V3). A row of words of a verse's box is where
     that verse is sung, by the same walk of the repeats as the order beside the song (`goesOf`), and a hymn printed once has its chorus after the first
@@ -162,7 +162,7 @@ strong one; more than ten words costs more). It uses no stored data, and the sam
 
 A chart stored before this is not made again by itself: it is when its lead sheet is imported again.
 
-Each version of the generator and what it changed is in the git history of this page and of `src/js/derived-chart.ts`.
+Each version of the generator and what it changed is in the git history of this page and of `src/js/chart/derived-chart.ts`.
 
 **Measured over the 137 songs, against the SongSelect ChordPro** (version 11):
 
@@ -176,7 +176,7 @@ The names are found so seldom because the sheet writes them in capitals and in i
 ChordPro's were taken, and 82% were found: a song read by its lead sheet had the ChordPro's sections.) Of the 137 songs, 113 gained chords with
 `sheetChart`, and what the detector finds did not change in any.
 
-What is left is mostly cues and directions only the ChordPro has, and lines cut or worded a little differently. It is measured by `node scripts/derived-charts-report.ts <folder of exports>` (`src/js/chart-layout-score.ts`), on the songs the rules were tuned on. The exports are copyrighted, so this runs on the
+What is left is mostly cues and directions only the ChordPro has, and lines cut or worded a little differently. It is measured by `node scripts/derived-charts-report.ts <folder of exports>` (`src/js/chart/chart-layout-score.ts`), on the songs the rules were tuned on. The exports are copyrighted, so this runs on the
 owner's computer and not in CI: **a change to the generator runs it again, and the numbers go in the pull request.**
 
 ## The bar grid
@@ -186,4 +186,4 @@ It is drawn from the lead sheet, always, and a generated chart's sections have t
 ## Not built
 
 - A PDF with no ChordPro is skipped by the import. (Someone adds one to a song that is there with "Add lead sheet".)
-- Checking a chart against its lead sheet again after an edit (`refreshDetection`, `src/js/detection-gate.ts`) waits for the editor.
+- Checking a chart against its lead sheet again after an edit (`refreshDetection`, `src/js/library/detection-gate.ts`) waits for the editor.

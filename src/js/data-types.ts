@@ -3,10 +3,10 @@
  * prose; these are what the code checks against. Types only: nothing here exists at runtime.
  */
 
-import type { PartOfSheet } from './section-place.ts'
-import type { SetlistStructure } from './setlist-structure.ts'
-import type { SpaceOp, SpaceSong } from './space-data-types.ts'
-import type { TeamRole } from './team-roles.ts'
+import type { PartOfSheet } from './chart/section-place.ts'
+import type { SetlistStructure } from './chart/setlist-structure.ts'
+import type { TeamRole } from './spaces/team-roles.ts'
+import type { SpaceOp, SpaceSong } from './sync/space-data-types.ts'
 
 // ==================== A parsed chart (ChordProParser) ====================
 

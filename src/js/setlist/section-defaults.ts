@@ -3,10 +3,11 @@
  * the defaults in their preferences (see getSectionDefaults), which are for every part ('all')
  * or for a part by its name, and from what the part has in it.
  */
+
+import { suits } from '../chart/section-content.ts'
+import { SHOWN } from '../chart/section-rules.ts'
 import type { ChartSection, HideMode, SectionState } from '../data-types.ts'
-import { getSectionDefaults, type SectionDefaults } from '../preferences.ts'
-import { suits } from '../section-content.ts'
-import { SHOWN } from '../section-rules.ts'
+import { getSectionDefaults, type SectionDefaults } from '../settings/preferences.ts'
 
 /** The hide mode a choice in the preferences stands for ('lyrics' hides the chords, and so on) */
 export function hideModeForChoice(choice: unknown): HideMode {

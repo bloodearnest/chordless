@@ -12,7 +12,7 @@ const LOCAL = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/
 
 /**
  * Editing the app's words in the running dev server (docs/COPY.md): puts the editor
- * (src/js/copy-editor.ts) on every page, and answers its two requests, the list of messages and the
+ * (src/js/app/copy-editor.ts) on every page, and answers its two requests, the list of messages and the
  * change of one, by rewriting src/text/en.ts. Vite's hot reload takes the new file into the page.
  *
  * It writes a file of the repository, so it is for the person at this computer only: dev only, only
@@ -27,7 +27,7 @@ export function copyEditor(): Plugin {
       // (first, so that it sees the first messages the app says)
       {
         tag: 'script',
-        attrs: { type: 'module', src: '/js/copy-editor.ts' },
+        attrs: { type: 'module', src: '/js/app/copy-editor.ts' },
         injectTo: 'head-prepend',
       },
     ],

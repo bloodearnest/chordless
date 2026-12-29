@@ -7,7 +7,7 @@ everyone. (#926 found this for songs; the other ways were found and closed on 20
 ## The rules
 
 1. **Keep what you do not know, and send it back as it came**, at every depth. A record made again from the fields known goes through
-   `unknownIn` and `withUnknown` (`src/js/unknown-fields.ts`). One that is only changed is changed with a spread (`{ ...was, steps }`).
+   `unknownIn` and `withUnknown` (`src/js/sync/unknown-fields.ts`). One that is only changed is changed with a spread (`{ ...was, steps }`).
 2. **Left out is not deleted.** A new field that can be taken away says so (`null`, or `{}` for an overlay), and the Worker keeps one that a
    sender does not mention.
 3. **Refuse only what is broken, too big or not allowed**, never what is unfamiliar. A field, a setting, a part of a document or a kind of
@@ -22,7 +22,7 @@ everyone. (#926 found this for songs; the other ways were found and closed on 20
 
 ## The data version
 
-`DATA_VERSION` (`src/js/data-version.ts`) is one number for all that is synced, raised by each field that is added to it. It says what an app
+`DATA_VERSION` (`src/js/sync/data-version.ts`) is one number for all that is synced, raised by each field that is added to it. It says what an app
 knows, and never what is allowed: nothing is refused, hidden or dropped for it, so an app that has the wrong one loses nothing. It is the app's,
 not a record's: a record that a new app wrote may since have been changed by an old one. (Decided 2026-12-29.)
 

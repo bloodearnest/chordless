@@ -1,7 +1,7 @@
-/** What a variant of a song is called (src/js/variant-name.ts) */
+/** What a variant of a song is called (src/js/library/variant-name.ts) */
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { givenName, kindOf, type Named, nameOf, saidOf } from '../src/js/variant-name.ts'
+import { givenName, kindOf, type Named, nameOf, saidOf } from '../src/js/library/variant-name.ts'
 
 const variant = (over: Partial<Named> = {}): Named => ({
   isDefault: false,

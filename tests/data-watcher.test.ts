@@ -2,8 +2,8 @@ import { expect } from '@open-wc/testing'
 import { LitElement } from 'lit'
 import { announceDataChange, type DataChange } from '../src/js/data-changes.ts'
 import { watchData } from '../src/js/data-watcher.ts'
-import { getDefaultSpaceId, setDefaultSpaceId } from '../src/js/default-space.ts'
-import { createSpace, deleteSpace } from '../src/js/space.ts'
+import { getDefaultSpaceId, setDefaultSpaceId } from '../src/js/spaces/default-space.ts'
+import { createSpace, deleteSpace } from '../src/js/spaces/space.ts'
 import { nothingFor, waitUntil } from './test-helpers.ts'
 
 const { describe, it, beforeEach, afterEach } = window

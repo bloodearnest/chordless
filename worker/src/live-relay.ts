@@ -5,14 +5,15 @@
  * travels by the sync, as always. The rules are here, apart from the Durable Object
  * (team-room.ts), which only holds the sockets.
  */
+
+import { atLeast, type TeamRole } from '../../src/js/spaces/team-roles.ts'
 import {
   CHANGED,
   LIVE_PROTOCOL,
   parseChanged,
   parseGoto,
   parseOpen,
-} from '../../src/js/live-protocol.ts'
-import { atLeast, type TeamRole } from '../../src/js/team-roles.ts'
+} from '../../src/js/sync/live-protocol.ts'
 import type { Identity } from './identity.ts'
 
 /**

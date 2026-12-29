@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { readChart, toParsedChart } from '../src/js/chart-read.ts'
-import { ChordProParser } from '../src/js/parser.ts'
-import type { ScoreDirection, ScoreMeasure } from '../src/js/score.ts'
-import { sheetChart } from '../src/js/sheet-chart.ts'
+import { readChart, toParsedChart } from '../src/js/chart/chart-read.ts'
+import { ChordProParser } from '../src/js/chart/parser.ts'
+import { sheetChart } from '../src/js/chart/sheet-chart.ts'
+import type { ScoreDirection, ScoreMeasure } from '../src/js/score/score.ts'
 import { type MeasureOptions, measure, melodyOf } from './score-build.ts'
 
 /** A bar of four quarter notes, sung to `words` (a string of four syllables), and to a row of its own for each of `more` */

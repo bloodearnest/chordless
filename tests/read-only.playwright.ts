@@ -10,7 +10,7 @@ test.describe('A space the user can only read', () => {
     const url = await seedSetlist(page)
     await openApp(page, '/')
     await page.evaluate(async () => {
-      const { listSpaces, updateSpace } = await import('/js/space.ts')
+      const { listSpaces, updateSpace } = await import('/js/spaces/space.ts')
       for (const space of await listSpaces()) await updateSpace(space.id, { readOnly: true })
     })
 

@@ -8,8 +8,8 @@ import {
   readsOn,
   tooAlike,
   writeChartColours,
-} from '../src/js/chart-colours.ts'
-import { LEGACY_TINTS } from '../src/js/chord-tint.ts'
+} from '../src/js/settings/chart-colours.ts'
+import { LEGACY_TINTS } from '../src/js/settings/chord-tint.ts'
 
 describe('chart colours', () => {
   it('are kept under a key for each theme', () => {

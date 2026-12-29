@@ -5,7 +5,7 @@
  * `bar`), for what the short form cannot say: give only what the test is about.
  */
 
-import { midiOf, type Step } from '../src/js/pitch.ts'
+import { midiOf, type Step } from '../src/js/chart/pitch.ts'
 import type {
   Score,
   ScoreDirection,
@@ -13,7 +13,7 @@ import type {
   ScoreMeasure,
   ScoreNote,
   ScoreRest,
-} from '../src/js/score.ts'
+} from '../src/js/score/score.ts'
 
 let ids = 0
 

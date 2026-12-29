@@ -10,8 +10,8 @@ import {
   ATTR_ENDUSER_PSEUDO_ID,
   ATTR_SESSION_ID,
 } from '@opentelemetry/semantic-conventions/incubating'
-import { DATA_VERSION } from '../data-version.ts'
-import { getLive } from '../live.ts'
+import { DATA_VERSION } from '../sync/data-version.ts'
+import { getLive } from '../sync/live.ts'
 import { getAmbient } from './context.ts'
 import { deviceDetails } from './device.ts'
 import { getDeviceId } from './ids.ts'

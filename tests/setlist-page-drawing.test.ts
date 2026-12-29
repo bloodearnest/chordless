@@ -3,7 +3,7 @@
  * paint, every song painted, and how much there is in the page.
  */
 import { expect } from '@open-wc/testing'
-import { setTelemetryPreference } from '../src/js/preferences.ts'
+import { setTelemetryPreference } from '../src/js/settings/preferences.ts'
 import { useSetlistPage } from './setlist-page-harness.ts'
 
 const { describe, it, afterEach } = window

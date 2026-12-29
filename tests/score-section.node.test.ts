@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { chartTexts, cueMeasures, sliceMeasures, songCues } from '../src/js/score-section.ts'
+import { chartTexts, cueMeasures, sliceMeasures, songCues } from '../src/js/score/score-section.ts'
 import { bar, melodyOf, note, rest } from './score-build.ts'
 
 /** An intro of two cue-size bars, a verse of sung bars, an instrumental of one bar, a chorus */

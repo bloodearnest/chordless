@@ -1,9 +1,9 @@
 /**
- * What an email changes in a setlist that has its date already (src/js/import-setlist.ts).
+ * What an email changes in a setlist that has its date already (src/js/import/import-setlist.ts).
  */
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { changesTo, hasChanges, type ReviewedSong } from '../src/js/import-setlist.ts'
+import { changesTo, hasChanges, type ReviewedSong } from '../src/js/import/import-setlist.ts'
 import { makeEntry, makeImportedSong, makeSetlist } from './builders.ts'
 
 const entry = (id: string, order: number, key: string | null = 'G') =>

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { boxLabel, partName, rowNames } from '../src/js/section-label.ts'
+import { boxLabel, partName, rowNames } from '../src/js/chart/section-label.ts'
 
 describe('rowNames', () => {
   it('leaves a box with one row of words its own name', () => {

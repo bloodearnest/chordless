@@ -1,4 +1,4 @@
-import { themeManager } from '/js/theme-manager.ts'
+import { themeManager } from '/js/settings/theme-manager.ts'
 
 // Update display
 function updateThemeDisplay() {

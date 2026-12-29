@@ -17,7 +17,7 @@ test("a setlist's title is its date, and its name when it has one", { tag: '@log
 
   // With a name, it follows the date
   await page.evaluate(async () => {
-    const { openDefaultSpace } = await import('/js/all-spaces.ts')
+    const { openDefaultSpace } = await import('/js/spaces/all-spaces.ts')
     const db = await openDefaultSpace()
     const setlist = await db.getSetlist('seeded-setlist')
     if (setlist) await db.saveSetlist({ ...setlist, name: 'Easter Sunday' })

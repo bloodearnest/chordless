@@ -5,7 +5,6 @@
 import { expect } from '@open-wc/testing'
 import { trace } from '@opentelemetry/api'
 import { InMemorySpanExporter, SimpleSpanProcessor, TracerProvider } from '@opentelemetry/sdk-trace'
-import { setTelemetryPreference } from '../src/js/preferences.ts'
 import {
   type LayoutReading,
   layoutProblems,
@@ -13,6 +12,7 @@ import {
   snapToNearest,
   watchLayout,
 } from '../src/js/setlist/layout-check.ts'
+import { setTelemetryPreference } from '../src/js/settings/preferences.ts'
 
 const { describe, it, beforeEach, afterEach } = window
 

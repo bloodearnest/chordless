@@ -1,7 +1,7 @@
 import { expect, fixture, html } from '@open-wc/testing'
 import type { AppPreferences } from '../src/components/app-preferences.ts'
-import { KeepAwakeLimitEvent, KeepAwakePreferenceEvent } from '../src/js/preferences.ts'
-import { WakeLockController, WakeLockStateEvent, wakeLock } from '../src/js/wake-lock.ts'
+import { WakeLockController, WakeLockStateEvent, wakeLock } from '../src/js/setlist/wake-lock.ts'
+import { KeepAwakeLimitEvent, KeepAwakePreferenceEvent } from '../src/js/settings/preferences.ts'
 import { suppressConsoleLogs } from './test-helpers.ts'
 import '../src/components/app-preferences.ts'
 

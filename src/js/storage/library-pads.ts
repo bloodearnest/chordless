@@ -3,9 +3,10 @@
  * than in a Drive folder (docs/CENTRAL_STORAGE.md). The same shapes as a team space's (`team-storage.ts`),
  * under the library's own path. A set's ref is its id, the same on every device.
  */
-import { PAD_FILE_KEYS } from '../pad-keys.ts'
+
+import { callWorker, TeamError, type WorkerConnection } from '../account/worker-call.ts'
+import { PAD_FILE_KEYS } from '../media/pad-keys.ts'
 import { FILE_LIMITS } from '../utils/fetch-in-time.ts'
-import { callWorker, TeamError, type WorkerConnection } from '../worker-call.ts'
 import type { PadFileEntry, PadSetEntry, PadStorage } from './types.ts'
 
 export class LibraryPads implements PadStorage {

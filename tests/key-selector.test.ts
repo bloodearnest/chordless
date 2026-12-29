@@ -168,7 +168,7 @@ describe('key-selector', () => {
     })
 
     it('names the notes plainly when the person chooses, at once', async () => {
-      const { setNoteNames } = await import('../src/js/preferences.ts')
+      const { setNoteNames } = await import('../src/js/settings/preferences.ts')
       // (F♯4 to E5 in G is E♯4 to D♯5 in F♯ major)
       await withRange({ low: 66, high: 76 })
       const notesOf = (key: string) =>

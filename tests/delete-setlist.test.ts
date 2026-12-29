@@ -1,6 +1,6 @@
 import { expect } from '@open-wc/testing'
 import { ChordlessDB } from '../src/js/db.ts'
-import { mayChangeSetlist, mayDeleteSong } from '../src/js/team-roles.ts'
+import { mayChangeSetlist, mayDeleteSong } from '../src/js/spaces/team-roles.ts'
 import { makeSetlist } from './builders.ts'
 import { must } from './must.ts'
 import { suppressConsoleLogs } from './test-helpers.ts'

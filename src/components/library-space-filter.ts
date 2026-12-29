@@ -1,5 +1,5 @@
 import { css, html, LitElement, nothing } from 'lit'
-import type { LibraryPlace } from '../js/library-spaces.ts'
+import type { LibraryPlace } from '../js/library/library-spaces.ts'
 import { t } from '../js/text.ts'
 
 /** The places left out of the library list changed */

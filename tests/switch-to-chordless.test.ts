@@ -4,7 +4,7 @@ import {
   forgetAsked,
   type SwitchDeps,
   switchIfAccountMoved,
-} from '../src/js/switch-to-chordless.ts'
+} from '../src/js/sync/switch-to-chordless.ts'
 
 const { describe, it, beforeEach } = window
 

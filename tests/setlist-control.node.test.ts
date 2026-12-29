@@ -6,9 +6,9 @@ import {
   controlsSetlist,
   isSomeoneElses,
   leadsSetlist,
-} from '../src/js/setlist-control.ts'
+} from '../src/js/setlist/setlist-control.ts'
+import { mayChangeSetlist } from '../src/js/spaces/team-roles.ts'
 import { setlistContent, setlistContentHash, withLocalSongs } from '../src/js/sync/setlist-hash.ts'
-import { mayChangeSetlist } from '../src/js/team-roles.ts'
 
 const NOW = '2026-11-14T10:00:00.000Z'
 const ann: Person = { id: 'ann', name: 'Ann', emails: ['ann@example.com'], modifiedDate: NOW }

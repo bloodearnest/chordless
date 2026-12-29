@@ -13,9 +13,9 @@ for (const { width, height } of MOBILE_VIEWPORTS) {
     await openApp(page, '/')
     await seedSetlist(page)
     const { uuid, index } = await page.evaluate(async name => {
-      const { openDefaultSpace } = await import('/js/all-spaces.ts')
-      const { createVariant } = await import('/js/song-add.ts')
-      const { makeDefault } = await import('/js/song-versions.ts')
+      const { openDefaultSpace } = await import('/js/spaces/all-spaces.ts')
+      const { createVariant } = await import('/js/library/song-add.ts')
+      const { makeDefault } = await import('/js/library/song-versions.ts')
       const db = await openDefaultSpace()
       const text = '{title: Bravo Song}\n{key: E}\n\n{comment: Verse 1}\n[E]The new [A]line'
       const { uuid } = await createVariant('song-bravosong', name, text)
@@ -30,7 +30,7 @@ for (const { width, height } of MOBILE_VIEWPORTS) {
     }, NAME)
     const inSetlist = () =>
       page.evaluate(async at => {
-        const { openDefaultSpace } = await import('/js/all-spaces.ts')
+        const { openDefaultSpace } = await import('/js/spaces/all-spaces.ts')
         const setlist = await (await openDefaultSpace()).getSetlist('seeded-setlist')
         return setlist?.songs[at as number]?.songUuid
       }, index)

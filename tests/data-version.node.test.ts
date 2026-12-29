@@ -6,8 +6,8 @@ import {
   DATA_VERSION,
   DATA_VERSION_HEADER,
   dataVersionOf,
-} from '../src/js/data-version.ts'
-import { PERSONAL_PREFERENCE_KEYS } from '../src/js/personal-preference-keys.ts'
+} from '../src/js/sync/data-version.ts'
+import { PERSONAL_PREFERENCE_KEYS } from '../src/js/sync/personal-preference-keys.ts'
 import { BUNDLE, DETAILS, OVERLAYS, SETLIST } from './everything.ts'
 
 /** (what is by a setlist's id, a song's or a section's place, and not a field of its own) */

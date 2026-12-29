@@ -3,7 +3,7 @@ import {
   type NashvilleMinor,
   plainChord,
   transposeChordBySemitones,
-} from '../transpose.ts'
+} from '../chart/transpose.ts'
 
 /** How a person has chords shown */
 export interface ChordView {

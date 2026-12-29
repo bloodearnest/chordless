@@ -5,7 +5,7 @@
  * The device's own id, its browser, screen and the rest are on every span already (baseline.ts). A song is its place in
  * the setlist: no title or chart is sent, and what the person wrote in the note is not, as it could say anything.
  */
-import { getTelemetryPreference } from '../preferences.ts'
+import { getTelemetryPreference } from '../settings/preferences.ts'
 import { recordSpan } from '../telemetry/telemetry.ts'
 import type { FrameSummary } from './measure.ts'
 import type { LowPower, SpeedTestFacts } from './report.ts'

@@ -1,7 +1,7 @@
 /** The library's index of its songs in the local IndexedDB database (`song_index`), and what a setlist's entries say of their songs from it */
-import { licenceOfChart } from './ccli-licence.ts'
+import { licenceOfChart } from './chart/ccli-licence.ts'
 import type { ChordProRecord, Setlist, SongIndexRecord, SongRecord } from './data-types.ts'
-import { queueSpaceChange } from './space-data-store.ts'
+import { queueSpaceChange } from './sync/space-data-store.ts'
 import { requestResult } from './utils/idb.ts'
 
 /** Metadata only: never copy a parsed chart, lyrics, author or copyright into the index. */

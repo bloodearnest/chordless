@@ -1,6 +1,6 @@
 import { css, html } from 'lit'
-import type { ChurchDetails, ChurchInfo } from '../js/church-client.ts'
-import { countryChoices, guessCountry } from '../js/countries.ts'
+import type { ChurchDetails, ChurchInfo } from '../js/spaces/church-client.ts'
+import { countryChoices, guessCountry } from '../js/spaces/countries.ts'
 import { t } from '../js/text.ts'
 
 /** Styles for the form `churchFields` makes: a label over its input, one to a line */

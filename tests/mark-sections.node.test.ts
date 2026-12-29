@@ -8,9 +8,9 @@ import {
   SECTION_NAMES,
   stanzasOf,
   withSections,
-} from '../src/js/mark-sections.ts'
-import { ChordProParser } from '../src/js/parser.ts'
-import { parseLabel, titleOf } from '../src/js/section-label.ts'
+} from '../src/js/chart/mark-sections.ts'
+import { ChordProParser } from '../src/js/chart/parser.ts'
+import { parseLabel, titleOf } from '../src/js/chart/section-label.ts'
 import { bar, measure, melodyOf, note } from './score-build.ts'
 
 const HEAD = '{title: Song}\n{key: G}\n\n'

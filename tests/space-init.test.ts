@@ -4,7 +4,7 @@
  * before.
  */
 import { expect } from '@open-wc/testing'
-import { listSpaces } from '../src/js/space.ts'
+import { listSpaces } from '../src/js/spaces/space.ts'
 import { suppressConsoleLogs } from './test-helpers.ts'
 
 const { describe, it } = window

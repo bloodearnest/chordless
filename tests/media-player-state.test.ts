@@ -1,5 +1,5 @@
 import { expect } from '@open-wc/testing'
-import { loadMediaPlayerState, saveMediaPlayerState } from '../src/js/media-player-state.ts'
+import { loadMediaPlayerState, saveMediaPlayerState } from '../src/js/media/media-player-state.ts'
 
 const KEYS = [
   'media-player-pads-on',

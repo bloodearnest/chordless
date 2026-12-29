@@ -107,14 +107,14 @@ for (const viewport of MOBILE_VIEWPORTS) {
           await seedSetlist(page)
           if (name === 'home') {
             await page.evaluate(async () => {
-              const { createSpace } = await import('/js/space.ts')
+              const { createSpace } = await import('/js/spaces/space.ts')
               await createSpace('Another space')
             })
           }
           if (name === 'setlist') {
             await page.evaluate(async () => {
-              const { openDefaultSpace } = await import('/js/all-spaces.ts')
-              const { updateSpace } = await import('/js/space.ts')
+              const { openDefaultSpace } = await import('/js/spaces/all-spaces.ts')
+              const { updateSpace } = await import('/js/spaces/space.ts')
               const db = await openDefaultSpace()
               await updateSpace(db.spaceId, {
                 server: { libraryId: 'library', movedAt: '2026-10-01T00:00:00Z' },
@@ -145,7 +145,7 @@ for (const viewport of MOBILE_VIEWPORTS) {
         // A long first sync must fit even when the team name has no spaces.
         if (name === 'home' || name === 'songs') {
           await page.evaluate(async () => {
-            const { trackSongSync } = await import('/js/song-sync-progress.ts')
+            const { trackSongSync } = await import('/js/sync/song-sync-progress.ts')
             void trackSongSync(
               'team',
               'Choir'.repeat(12),

@@ -8,7 +8,7 @@ import type { SongContent } from '../src/components/song-content.ts'
 import '../src/components/song-content.ts'
 import type { SongDisplay } from '../src/components/song-display.ts'
 import { SongSection } from '../src/components/song-section.ts'
-import { ChordProParser } from '../src/js/parser.ts'
+import { ChordProParser } from '../src/js/chart/parser.ts'
 import { must } from './must.ts'
 import { bar, melodyOf, note } from './score-build.ts'
 

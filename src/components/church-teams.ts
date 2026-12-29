@@ -1,5 +1,5 @@
 import { css, html, LitElement, nothing } from 'lit'
-import type { ChurchTeam } from '../js/church-client.ts'
+import type { ChurchTeam } from '../js/spaces/church-client.ts'
 import { t } from '../js/text.ts'
 import { buttonStyles, panelStyles } from './shared-styles.ts'
 

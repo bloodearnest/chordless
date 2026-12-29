@@ -7,8 +7,8 @@ import {
   type PersonRow,
   personRows,
   sortRows,
-} from '../src/js/person-rows.ts'
-import type { InviteInfo, TeamMember } from '../src/js/team-roles.ts'
+} from '../src/js/spaces/person-rows.ts'
+import type { InviteInfo, TeamMember } from '../src/js/spaces/team-roles.ts'
 
 const { describe, it } = window
 
