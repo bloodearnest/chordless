@@ -5,7 +5,7 @@ export of 2026-10-24 (149 songs). Decisions marked "open" are still the user's.
 
 ## Problem
 
-A chart's `{key:}` is taken as it comes (`song-utils.ts`: `key` and `originalKey` both copy
+A chart's `{key:}` is taken as it comes (`song-add.ts`, `chartFields`: `key` and `originalKey` both copy
 `metadata.key`). Nothing checks it. The key matters for two things: transposing (the key list is
 built around it, `transpose.ts`) and which pad plays (`pad-keys.ts`, `pad-set-service.ts`). A wrong
 key gives a wrong pad and a wrong transpose target.

@@ -11,15 +11,11 @@ import type { ChordlessDB, SongUsage } from './db.ts'
 import { isLeadSheetVersion, pairOf } from './derived-rows.ts'
 import { saveTogether } from './library-draft.ts'
 import { libraryKey, libraryTempo } from './setlist-entry.ts'
+import { overwriteSong, setDefaultVariant } from './song-change.ts'
 import { listVersions } from './song-choice.ts'
+import { type ChartIdentity, moveToIdentity } from './song-identity.ts'
 import { isSongSelects } from './song-source.ts'
-import {
-  type ChartIdentity,
-  moveToIdentity,
-  overwriteSong,
-  setDefaultVariant,
-  versionForEntry,
-} from './song-utils.ts'
+import { versionForEntry } from './song-usage.ts'
 import { givenName, nameOf, saidOf, UNNAMED } from './variant-name.ts'
 
 /** Songs to be replaced by one that is kept: the setlists that used them use it */

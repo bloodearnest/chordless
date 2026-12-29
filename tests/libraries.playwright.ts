@@ -20,7 +20,7 @@ test('a church with two teams is moved into one library, and the pages read it',
     const { createSpace, updateSpace } = await import('/js/space.ts')
     const { openSpace } = await import('/js/db.ts')
     const { createSetlist } = await import('/js/new-setlist.ts')
-    const { addChart } = await import('/js/song-utils.ts')
+    const { addChart } = await import('/js/song-add.ts')
     const sunday = await createSpace('Sunday')
     const youth = await createSpace('Youth')
     await updateSpace(sunday.id, {

@@ -14,7 +14,7 @@ import {
 } from './library-repair.ts'
 import { ChordProParser } from './parser.ts'
 import type { Score } from './score.ts'
-import { findSongsLike } from './song-utils.ts'
+import { findSongsLike } from './song-identity.ts'
 
 const parser = new ChordProParser()
 

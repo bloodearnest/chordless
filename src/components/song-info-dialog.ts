@@ -118,7 +118,7 @@ export class SongInfoDialog extends LitElement {
       autoRun: false,
       task: async ([songId, title, uuid], { signal }) => {
         const db = this.db ?? (await (await import('../js/all-spaces.ts')).openDefaultSpace())
-        const { getSongById, getSongWithContent } = await import('../js/song-utils.ts')
+        const { getSongById, getSongWithContent } = await import('../js/song-read.ts')
         const [song, usage, versions] = await Promise.all([
           // (the version that is open or playing: each has its own key, writers and range)
           uuid ? getSongWithContent(uuid, db) : getSongById(songId, db),
@@ -185,7 +185,7 @@ export class SongInfoDialog extends LitElement {
   /** Save a melody range the person set (or took away), and show the song as it is now */
   async _saveRange(event: SongRangeChangeEvent): Promise<void> {
     try {
-      const { setSongRange } = await import('../js/song-utils.ts')
+      const { setSongRange } = await import('../js/song-change.ts')
       const db = this.db ?? (await (await import('../js/all-spaces.ts')).openDefaultSpace())
       await setSongRange(event.songUuid, event.range, db)
     } catch (error) {

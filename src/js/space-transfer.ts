@@ -18,7 +18,7 @@ import type {
 import { ChordlessDB } from './db.ts'
 import { findPerson, resolvePerson } from './leaders.ts'
 import { scoreRecord } from './score-record.ts'
-import { addChart, ChartIndex } from './song-utils.ts'
+import { addChart, ChartIndex } from './song-add.ts'
 import { sameContent } from './space-data-records.ts'
 import { ulid } from './ulid.ts'
 

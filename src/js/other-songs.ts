@@ -8,7 +8,7 @@
 import type { SongSource, SongWithContent } from './data-types.ts'
 import { ChordlessDB } from './db.ts'
 import { databaseExists, SHARED_DB_ID } from './share-receiver.ts'
-import { getLibrarySongs, getSongWithContent } from './song-utils.ts'
+import { getLibrarySongs, getSongWithContent } from './song-read.ts'
 import { getSpaceById, listSpaces } from './space.ts'
 import { spaceTitle } from './space-label.ts'
 import { copySongs, emptyReport } from './space-transfer.ts'

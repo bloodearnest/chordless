@@ -10,7 +10,7 @@ import { churchChanged, churchChangeWords } from '../js/library-change.ts'
 import { unfitIn } from '../js/sheet-original.ts'
 import { listVersions } from '../js/song-choice.ts'
 import { describeOrigin } from '../js/song-source.ts'
-import { lastUsedIn, usageOfVersion } from '../js/song-utils.ts'
+import { lastUsedIn, usageOfVersion } from '../js/song-usage.ts'
 import {
   deleteOnlyVersion,
   deleteVariant,

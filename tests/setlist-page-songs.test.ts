@@ -34,9 +34,10 @@ import {
 } from '../src/js/preferences.ts'
 import { keepForm } from '../src/js/save-waiting.ts'
 import { loadSetlistLocalState } from '../src/js/setlist/local-state.ts'
+import { overwriteSong } from '../src/js/song-change.ts'
+import { songNotHere } from '../src/js/song-read.ts'
 import { formOf } from '../src/js/song-structures.ts'
 import { getSongUserPrefs } from '../src/js/song-user-prefs.ts'
-import { overwriteSong, songNotHere } from '../src/js/song-utils.ts'
 import { setSpaceReadOnly } from '../src/js/space.ts'
 import { sampleRecord } from './score-sample.ts'
 import { chartOf, must, useSetlistPage } from './setlist-page-harness.ts'
@@ -824,7 +825,7 @@ describe('the setlist page: sections, key, tempo and capo', () => {
     it('are added with their key and tempo, and the setlist shown again', async () => {
       const setlist = await rig.open(2)
       const song = await rig.saveSong('Echo', 'E', 100)
-      const { getSongWithContent } = await import('../src/js/song-utils.ts')
+      const { getSongWithContent } = await import('../src/js/song-read.ts')
       await rig.page.addSongToSetlist(await getSongWithContent(song.uuid, rig.db))
       expect(must(await rig.db.getSetlist(setlist.id)).songs).to.have.length(3)
     })
@@ -844,7 +845,7 @@ describe('the setlist page: sections, key, tempo and capo', () => {
       await rig.db.updateSong(song.uuid, stored => {
         stored.form = form
       })
-      const { getSongWithContent } = await import('../src/js/song-utils.ts')
+      const { getSongWithContent } = await import('../src/js/song-read.ts')
       await rig.page.addSongToSetlist(await getSongWithContent(song.uuid, rig.db))
       expect(must(await rig.db.getSetlist(setlist.id)).songs[2]?.structure).to.equal(undefined)
     })

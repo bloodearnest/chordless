@@ -12,7 +12,7 @@ import {
   replacementFor,
   setlistsOnAnother,
 } from '../src/js/setlist-versions.ts'
-import { createSong } from '../src/js/song-utils.ts'
+import { createSong } from '../src/js/song-add.ts'
 import { deleteVariant, makeDefault } from '../src/js/song-versions.ts'
 import { createSpace, deleteSpace, getSpaceById, updateSpace } from '../src/js/space.ts'
 import { makeEntry, makeSetlist } from './builders.ts'

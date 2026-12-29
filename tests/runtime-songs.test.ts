@@ -8,8 +8,8 @@ import {
   parseTempoMetadata,
   type RuntimeSong,
 } from '../src/js/setlist/runtime-songs.ts'
+import { createSong, createVariant } from '../src/js/song-add.ts'
 import { createSetlistSongModel } from '../src/js/song-model-factory.ts'
-import { createSong, createVariant } from '../src/js/song-utils.ts'
 import { makeEntry, makeSetlist } from './builders.ts'
 import { must } from './must.ts'
 import { suppressConsoleLogs } from './test-helpers.ts'

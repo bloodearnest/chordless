@@ -13,7 +13,7 @@ import {
   shareSetlistId,
   tidySharedWithMe,
 } from '../src/js/share-receiver.ts'
-import { addChart } from '../src/js/song-utils.ts'
+import { addChart } from '../src/js/song-add.ts'
 import { must } from './must.ts'
 import { deleteDatabase, suppressConsoleLogs } from './test-helpers.ts'
 

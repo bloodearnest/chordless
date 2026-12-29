@@ -53,3 +53,30 @@ export function ownOf(chordpro: string): { ccli: string | null; arranger: string
     /^CCLI Song #\s*(\d+)/im.exec(chordpro)?.[1] ?? /^\d+$/.exec(metadata.ccli ?? '')?.[0]
   return { ccli: said ?? null, arranger: metadata.arranger ?? null }
 }
+
+/**
+ * Format artist names from a delimited string
+ * Cleans up common prefixes like "Words by", "Music by", etc.
+ *
+ * @param artistString - Artist string (may contain multiple artists)
+ * @returns Array of cleaned artist names
+ */
+export function formatArtistNames(artistString: string | null | undefined): string[] {
+  if (!artistString) return []
+
+  // Split by comma, semicolon, or pipe
+  const artists = artistString.split(/[,;|]/).map(a => a.trim())
+
+  // Clean up each artist name by removing "Words by", "Music by", "Music:", etc.
+  const cleanedArtists = artists
+    .map(artist => {
+      return artist
+        .replace(/^Words\s+by\s+/i, '')
+        .replace(/^Music\s+by\s+/i, '')
+        .replace(/^Music:\s*/i, '')
+        .trim()
+    })
+    .filter(a => a.length > 0) // Remove empty strings
+
+  return cleanedArtists
+}

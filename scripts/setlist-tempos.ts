@@ -1,7 +1,7 @@
 /** What `fill-setlist-tempos.ts` works out, apart from reading the backup and writing to Cloudflare, so that it is tested */
 
 import { ChordProParser } from '../src/js/parser.ts'
-import { chartFields } from '../src/js/song-utils.ts'
+import { chartFields } from '../src/js/song-add.ts'
 import { tempoBpm } from '../src/js/tempo.ts'
 
 export interface StoredSetlist {

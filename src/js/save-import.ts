@@ -11,14 +11,10 @@ import { type ImportedSheet, importLeadSheet } from './lead-sheet-import.ts'
 import type { ChartComparison } from './library-repair.ts'
 import type { ReadSong } from './read-import.ts'
 import type { Score } from './score.ts'
+import { createSong } from './song-add.ts'
+import { importAsOriginal, importAsVariant, replaceSong } from './song-change.ts'
+import { otherNumber } from './song-identity.ts'
 import { isSongSelects, SONGSELECT } from './song-source.ts'
-import {
-  createSong,
-  importAsOriginal,
-  importAsVariant,
-  otherNumber,
-  replaceSong,
-} from './song-utils.ts'
 
 /**
  * What to do with a chart of a song the library has: import it as the original (the library's

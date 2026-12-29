@@ -14,7 +14,7 @@ for (const { width, height } of MOBILE_VIEWPORTS) {
     await seedSetlist(page)
     const { uuid, index } = await page.evaluate(async name => {
       const { openDefaultSpace } = await import('/js/all-spaces.ts')
-      const { createVariant } = await import('/js/song-utils.ts')
+      const { createVariant } = await import('/js/song-add.ts')
       const { makeDefault } = await import('/js/song-versions.ts')
       const db = await openDefaultSpace()
       const text = '{title: Bravo Song}\n{key: E}\n\n{comment: Verse 1}\n[E]The new [A]line'

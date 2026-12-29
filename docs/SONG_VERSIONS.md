@@ -15,7 +15,7 @@ bars and notation from the sheet. Two people in one band could be reading two so
 - **A setlist entry names a version** (`songUuid`, as now). The leader chooses it; each person chooses their view of it.
 - **A song has one default version.** It changes only when someone makes another the default (or an import does, below), never because a chart arrived.
 - **An entry plays the version it names**, everywhere: on the page, in a share, in its key and tempo, and in "last played" (`versionForEntry`, `songOfEntry`,
-  `src/js/song-utils.ts`). If that version is not here, it plays the song's default.
+  `src/js/song-usage.ts`). If that version is not here, it plays the song's default.
 - **Another key is not another version.** A version has other words, sections or chords. Two charts that differ only in key, or in what is about the song (title,
   copyright, tempo), are one: `chartFingerprint` (`src/js/library-repair.ts`) reduces a chart to its words, and its chords as numbers from the key.
 - **Each CCLI number is its own song**, even where a hymn has several. They are not merged, unless a person does it: by "Keep both" as one is imported, or by merging.

@@ -121,7 +121,7 @@ test('a PDF chart shared to the app finds its song in the library, for a setlist
   await withWaitingSongs(page)
   const songUuid = await page.evaluate(async () => {
     const { openDefaultSpace } = await import('/js/all-spaces.ts')
-    const { createSong } = await import('/js/song-utils.ts')
+    const { createSong } = await import('/js/song-add.ts')
     const { createSetlist } = await import('/js/new-setlist.ts')
     const db = await openDefaultSpace()
     await db.addSetlist(createSetlist({ date: '2099-01-04' }))

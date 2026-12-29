@@ -2,7 +2,7 @@
 import { expect, fixture, html } from '@open-wc/testing'
 import type { DeletedSongNote } from '../src/components/deleted-song-note.ts'
 import type { SongVersionDialog } from '../src/components/song-version-dialog.ts'
-import { createSong } from '../src/js/song-utils.ts'
+import { createSong } from '../src/js/song-add.ts'
 import { makeDefault } from '../src/js/song-versions.ts'
 import { must } from './must.ts'
 import { chartOf, useSetlistPage } from './setlist-page-harness.ts'

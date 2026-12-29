@@ -273,7 +273,7 @@ The import does not offer it: a song that comes with no lead sheet is given its 
 - **Not behind edit mode.** It changes the song's chart, not the setlist, and it is reached from
   the library and the setlist alike, live too (docs: "permissive in the moment"). The friction is
   the dialog and the two taps.
-- **The chart's text changes, and nothing else** (`setSongRange` in `song-utils.ts`): the chart, its
+- **The chart's text changes, and nothing else** (`setSongRange` in `song-change.ts`): the chart, its
   hash and its date, for sync to see. Not the key or tempo saved on the song: `overwriteSong`
   takes those back from the chart, which would undo a key someone had chosen. A chart with no
   `{key:}` is given the song's, which the notes are then in; a song with no key at all cannot be

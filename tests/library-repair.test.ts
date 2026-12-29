@@ -27,7 +27,7 @@ import {
   wordSimilarity,
 } from '../src/js/library-repair.ts'
 import { LEAD_SHEET_SOURCE } from '../src/js/song-source.ts'
-import { hashText } from '../src/js/song-utils.ts'
+import { hashText } from '../src/js/utils/hash.ts'
 import { makeEntry, makeSetlist, makeSong } from './builders.ts'
 import { must } from './must.ts'
 import { deleteDatabase, suppressConsoleLogs } from './test-helpers.ts'

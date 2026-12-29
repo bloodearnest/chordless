@@ -1,7 +1,7 @@
 import { expect } from '@open-wc/testing'
 import { DataChangeEvent, type DataOrigin } from '../src/js/data-changes.ts'
 import { ChordlessDB, NO_CHANGE, openSpace } from '../src/js/db.ts'
-import { hashText } from '../src/js/song-utils.ts'
+import { hashText } from '../src/js/utils/hash.ts'
 import { makeSetlist, makeSong } from './builders.ts'
 import { deleteDatabase, suppressConsoleLogs, uniqueName } from './test-helpers.ts'
 

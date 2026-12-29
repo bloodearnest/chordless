@@ -4,7 +4,7 @@ import { RouteChangeEvent } from '../src/js/app-router.ts'
 import { getDefaultSpaceId, setDefaultSpaceId } from '../src/js/default-space.ts'
 
 import { maybeShowFirstUseSetup, startFirstUseSetup } from '../src/js/first-use.ts'
-import { createSong } from '../src/js/song-utils.ts'
+import { createSong } from '../src/js/song-add.ts'
 import { createSpace, deleteSpace, listSpaces } from '../src/js/space.ts'
 import { suppressConsoleLogs } from './test-helpers.ts'
 

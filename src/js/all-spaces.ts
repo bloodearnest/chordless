@@ -6,7 +6,7 @@
 import type { Setlist, SongWithContent, Space } from './data-types.ts'
 import { type ChordlessDB, openSpace } from './db.ts'
 import { defaultSpaceOf, importTargetOf } from './default-space.ts'
-import { getSongWithContent } from './song-utils.ts'
+import { getSongWithContent } from './song-read.ts'
 import { ensureDefaultSpace, isOneOfMine, listSpaces } from './space.ts'
 
 /** Run something with a space's database open, and let go of it after (many spaces are read in turn) */
