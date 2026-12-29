@@ -4,10 +4,18 @@ import { rangeOfChart, withRange } from '../src/js/chart-range.ts'
 import type { ChordProRecord, ScoreRecord, SongRecord } from '../src/js/data-types.ts'
 import type { ChordlessDB } from '../src/js/db.ts'
 import { type Derived, GENERATOR_VERSION } from '../src/js/derived-chart.ts'
-import { attachLeadSheet, pairOf } from '../src/js/derived-rows.ts'
+import { attachLeadSheet, pairOf, sheetText } from '../src/js/derived-rows.ts'
+import type { Score } from '../src/js/score.ts'
+import { writeMusicXml } from '../src/js/score-musicxml.ts'
+import { readMusicXml } from '../src/js/score-musicxml-read.ts'
+import { sheetChart } from '../src/js/sheet-chart.ts'
+import { traceChart } from '../src/js/sheet-chords.ts'
+import { withFixes } from '../src/js/sheet-fixes.ts'
 import { LEAD_SHEET_SOURCE } from '../src/js/song-source.ts'
 import { hashText } from '../src/js/utils/hash.ts'
 import type { NoteRange } from '../src/js/voice-range.ts'
+import { must } from './must.ts'
+import { measure, melodyOf } from './score-build.ts'
 
 const CHART = '{title: Holy}\n{key: G}\n{artist: A. Writer}\n\n{comment: Verse 1}\n[G]Holy is He'
 
@@ -296,6 +304,117 @@ describe('attachLeadSheet, again', () => {
     assert.notEqual(get('chart').chordproFileId, before)
     assert.equal(state.scores.get('chart')?.xml, 'newer')
     assert.equal(state.scores.has(chart.uuid), false)
+  })
+
+  describe('with mistakes in it that a person put right', () => {
+    const sung = (words: string[], chords: [number, string][]) =>
+      melodyOf(null, [
+        measure(
+          1,
+          words.map(word => `G4:2:${word}`),
+          { section: 'VERSE', chords }
+        ),
+        measure(2, ['B4:4:night'], { chords: [[0, 'D']] }),
+      ])
+    const SHEET = sung(
+      ['Holi', 'is'],
+      [
+        [0, 'G'],
+        [2, 'C'],
+      ]
+    )
+    const sheetFor = (score: Score) => ({
+      musicxml: writeMusicXml(score),
+      derived: derived({ generated: sheetChart(score, CHART, { key: 'G' }) }),
+      range: null,
+    })
+    /** The lead sheet's version with "Holi" put right, and the C an Am, and what it is remade by */
+    async function fixed() {
+      const text = sheetText('Holy', sheetFor(SHEET), CHART)
+      const traced = must(traceChart(SHEET, text, [CHART]))
+      const at = { bar: 0, voice: 0, event: 0, row: 0 }
+      const words = [{ at, shown: 'Holi', wasJoined: false, to: 'Holy', isJoined: false }]
+      const changed = traced.change({ chords: [{ bar: 0, index: 1, to: 'Am' }], words })
+      const sheet = song({
+        uuid: 'sheet',
+        variantOf: 'chart',
+        importSource: 'songselect-lead-sheet',
+        chordproFileId: 'sheet-file',
+        generator: 1,
+      })
+      const chart = song({ uuid: 'chart', importSource: 'songselect' })
+      const device = database(
+        [chart, sheet],
+        [
+          chartRecord(),
+          chartRecord({ id: 'sheet-file', content: changed.text, base: text, editedFrom: 'then' }),
+        ],
+        [scoreOf('sheet', writeMusicXml(withFixes(SHEET, changed)))]
+      )
+      const remake = async (score: Score) => {
+        await attachLeadSheet(device.db, chart, sheetFor(score))
+        const row = device.get('sheet')
+        const record = must(device.state.charts.get(row.chordproFileId))
+        return { record, score: must(readMusicXml(must(device.state.scores.get('sheet')).xml)) }
+      }
+      return { ...device, text, changed, remake }
+    }
+
+    it('has them put right again when the chart is made again from the same sheet', async () => {
+      const { remake, changed, text, writes } = await fixed()
+      const { record, score } = await remake(SHEET)
+      assert.equal(record.content, changed.text)
+      assert.equal(record.base, text)
+      assert.notEqual(record.editedFrom, 'then')
+      assert.deepEqual([score.fixes?.chords.length, score.fixes?.words.length], [1, 1])
+      assert.equal(score.fixes?.unfit, undefined)
+      // (and nothing is written once it is as it would be made)
+      writes.length = 0
+      await remake(SHEET)
+      assert.ok(!writes.includes('saveLibraryBundle'))
+    })
+
+    it('counts them all where its chart is not found on the sheet', async () => {
+      const { db, get, state } = await fixed()
+      const sheet = sheetFor(SHEET)
+      const other = derived({ generated: '{comment: VERSE}\n[E]Something [B]else' })
+      await attachLeadSheet(db, get('chart'), { ...sheet, derived: other })
+      const record = must(state.charts.get(get('sheet').chordproFileId))
+      assert.equal(record.base, undefined)
+      const score = must(readMusicXml(must(state.scores.get('sheet')).xml))
+      assert.equal(score.fixes?.unfit, 2)
+    })
+
+    it('has those that still fit another reading of the sheet, and counts the others', async () => {
+      const { remake } = await fixed()
+      const { record, score } = await remake(
+        sung(
+          ['Holi', 'is'],
+          [
+            [0, 'G'],
+            [2, 'Em'],
+          ]
+        )
+      )
+      assert.match(record.content, /\[G\]Holy is|\[G\]Holy \[Em\]is/)
+      assert.equal(score.fixes?.unfit, 1)
+      assert.deepEqual([score.fixes?.chords.length, score.fixes?.words.length], [0, 1])
+    })
+
+    it('needs none of them where the sheet is right by itself', async () => {
+      const { remake } = await fixed()
+      const { record, score } = await remake(
+        sung(
+          ['Holy', 'is'],
+          [
+            [0, 'G'],
+            [2, 'Am'],
+          ]
+        )
+      )
+      assert.equal(score.fixes?.unfit ?? 0, 1)
+      assert.equal(record.base, undefined)
+    })
   })
 
   it('keeps an edit of the version, and puts the new text beside it', async () => {

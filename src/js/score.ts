@@ -7,6 +7,7 @@
  * as the sheet writes it; `midi` is derived and kept because analysis and checks want the number.
  */
 import type { Step } from './pitch.ts'
+import type { SheetFixes } from './sheet-fixes.ts'
 
 export interface ScoreNote {
   kind: 'note'
@@ -116,4 +117,6 @@ export interface Score {
   measures: ScoreMeasure[]
   /** The text under the music that has to travel with it: copyright, CCLI numbers (docs/LEAD_SHEETS.md, "The terms") */
   notice: string[]
+  /** The mistakes that a person put right in it, if any (`sheet-fixes.ts`) */
+  fixes?: SheetFixes
 }

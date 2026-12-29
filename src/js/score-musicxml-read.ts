@@ -20,6 +20,7 @@ import type {
   ScoreNote,
 } from './score.ts'
 import { parseDirection } from './score-directions.ts'
+import { FIXES_FIELD, type SheetFixes } from './sheet-fixes.ts'
 import { type El, parseXml } from './xml.ts'
 
 const child = (e: El, name: string) => e.children.find(c => c.name === name)
@@ -186,6 +187,16 @@ function titleOf(root: El): string | null {
   return best?.text ?? null
 }
 
+/** The fixes that were put in a sheet (`writeMusicXml`): none where there are not any, or not in a form that is known here */
+function fixesIn(root: El): SheetFixes | null {
+  const kept = child(child(root, 'identification') ?? root, 'miscellaneous')
+  const field =
+    kept && kids(kept, 'miscellaneous-field').find(each => each.attrs.name === FIXES_FIELD)
+  if (!field) return null
+  const fixes = JSON.parse(field.text) as SheetFixes
+  return fixes.v === 1 ? fixes : null
+}
+
 /** The melody of a MusicXML document, or null if it is not a partwise score with a part */
 export function readMusicXml(xml: string): Score | null {
   const root = parseXml(xml)
@@ -193,6 +204,7 @@ export function readMusicXml(xml: string): Score | null {
   if (!root || !part) return null
   const title = titleOf(root)
   const notice = kids(child(root, 'identification') ?? root, 'rights').map(r => r.text.trim())
+  const fixes = fixesIn(root)
 
   const measures: ScoreMeasure[] = []
   let divisions = 1
@@ -370,5 +382,5 @@ export function readMusicXml(xml: string): Score | null {
       measures.push(measure)
     })
 
-  return { title, measures, notice }
+  return { title, measures, notice, ...(fixes ? { fixes } : {}) }
 }

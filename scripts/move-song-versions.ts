@@ -42,6 +42,7 @@ import { ChordProParser } from '../src/js/parser.ts'
 import { writeMusicXml } from '../src/js/score-musicxml.ts'
 import { readMusicXml } from '../src/js/score-musicxml-read.ts'
 import { readScorePdf } from '../src/js/score-pdfjs.ts'
+import { originalSheet } from '../src/js/sheet-original.ts'
 import { type FormDocument, formDocument, isCurrent } from '../src/js/song-form-document.ts'
 import { LEAD_SHEET_SOURCE, SONGSELECT } from '../src/js/song-source.ts'
 import { chartFields, setDefaultVariant } from '../src/js/song-utils.ts'
@@ -99,6 +100,8 @@ interface Bundle {
   musicxml: string | null
   base?: string
   editedFrom?: string
+  /** What else it has, which is kept as it is */
+  [field: string]: unknown
 }
 
 // (the export creates and fills its tables in its own order: keys are not checked)
@@ -244,11 +247,20 @@ function memory(records: SongRecord[], scores: Map<string, string>) {
     songs,
     bundle(song: SongRecord): Bundle {
       const { content, base, editedFrom } = charts.get(song.chordproFileId) as ChordProRecord
+      const {
+        format,
+        chordpro,
+        musicxml,
+        base: _b,
+        editedFrom: _e,
+        ...others
+      } = bundles.get(song.uuid) ?? { format: 1, chordpro: '', musicxml: null }
       return {
         format: 1,
         chordpro: content,
         musicxml: kept.get(song.uuid)?.xml ?? null,
         ...(base !== undefined && editedFrom !== undefined ? { base, editedFrom } : {}),
+        ...others,
       }
     },
   }
@@ -437,7 +449,9 @@ for (const songId of songIds) {
       const again = readPdfs ? await readAgain(scored, before) : null
       if (again && again !== before) report.readAgain.push(chartRow.title)
       if (readPdfs && !again) report.noPdf.push(chartRow.title)
-      const musicxml = again ?? before
+      // (what a person put right in it is put right again: `remakeSheetRow`)
+      const musicxml = again ?? originalSheet(before)
+      const isFixed = originalSheet(before) !== before
       const score = scoreOf(musicxml)
       const chartText = bundleOf(chartRow).chordpro
       const derived = await deriveFromLeadSheet(score, musicxml, chartText)
@@ -453,7 +467,10 @@ for (const songId of songIds) {
           recordOf(row, row === chartRow && official ? SONGSELECT : row.import_source)
         )
         // (a song with one row is as one whose lead sheet has just come: its row has the chart alone)
-        const local = memory(songs, new Map(sheetRow ? [[sheetRow.song_uuid, musicxml]] : []))
+        const local = memory(
+          songs,
+          new Map(sheetRow ? [[sheetRow.song_uuid, isFixed ? before : musicxml]] : [])
+        )
         const melody = readOfMelody(score)
         await attachLeadSheet(local.device, local.songs.get(chartRow.song_uuid) as SongRecord, {
           musicxml,

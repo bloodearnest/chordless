@@ -10,6 +10,7 @@ import { attachLeadSheet, pairOf } from './derived-rows.ts'
 import { readOfMelody } from './lead-sheet.ts'
 import type { Score } from './score.ts'
 import { writeMusicXml } from './score-musicxml.ts'
+import { originalSheet } from './sheet-original.ts'
 import { listVersions } from './song-choice.ts'
 
 /** What came of a lead sheet in an import */
@@ -54,7 +55,8 @@ export async function importLeadSheet(
     matches: derived.proposal !== 'two-rows',
     differing: sections.filter(section => section.differences > 0).map(section => section.label),
     otherKey: derived.detection?.key === false,
-    unchanged: kept?.xml === musicxml,
+    // (what a person put right in it is no other sheet)
+    unchanged: kept !== undefined && originalSheet(kept.xml) === musicxml,
     had: Boolean(kept),
   }
   const melody = readOfMelody(score)
