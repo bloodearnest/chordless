@@ -191,7 +191,7 @@ async function replayEverything(dir: string): Promise<{ lost: string[]; notYet: 
   expected.setlists.sunday.state.tuning = 5
   assert.deepEqual(await overlaysAfter(OVERLAYS), expected)
 
-  const songAfter = async (bundle: typeof BUNDLE) => {
+  const songAfter = async (bundle: object) => {
     const { syncLibrarySongs }: typeof import('../src/js/library-song-sync.ts') =
       await load('library-song-sync')
     const { NO_CHANGE }: typeof import('../src/js/db.ts') = await load('db')
@@ -203,19 +203,39 @@ async function replayEverything(dir: string): Promise<{ lost: string[]; notYet: 
     Object.assign(local() ?? {}, { title: 'Another' })
     await syncLibrarySongs('team-1', db, connection)
     const { contentHash: _hash, version: _version, modifiedAt: _at, ...details } = library.song
-    return { bundle: library.bundle, details }
+    const after = { bundle: library.bundle, details }
+    // Whatever was put back into what it sent, it settles: it does not send the song for ever, or take the next change for a clash
+    // (a version that drops a field takes a song that has it for one that was edited there, once it has it from the library)
+    for (const _ of [1, 2, 3]) await syncLibrarySongs('team-1', db, connection)
+    const { version } = library.song
+    const elsewhere = { ...after.bundle, chordpro: '{title: Song}\n[E]Holy' }
+    library.bundle = elsewhere
+    const contentHash = await sha256Hex(JSON.stringify(elsewhere))
+    library.song = { ...library.song, version: version + 1, contentHash }
+    try {
+      for (const _ of [1, 2]) await syncLibrarySongs('team-1', db, connection)
+    } catch (error) {
+      assert.equal((error as Error).name, 'LibrarySongSyncConflict')
+      return { ...after, clashes: true }
+    }
+    assert.equal(chart().content, elsewhere.chordpro)
+    assert.deepEqual(library.bundle, elsewhere)
+    return { ...after, clashes: false }
   }
   const { contentHash: _hash, version: _version, modifiedAt: _at, ...details } = DETAILS
   const chordpro = '{title: Song}\n[D]Holy'
-  const after = await songAfter(BUNDLE)
-  const back = after.bundle as Record<string, unknown>
-  const notYet = NOT_WRITTEN_YET.filter(field => back[field] !== BUNDLE[field])
-  const without = (bundle: object) =>
-    Object.fromEntries(Object.entries(bundle).filter(([field]) => !notYet.some(f => f === field)))
-  assert.deepEqual(
-    { bundle: without(back), details: after.details },
-    { bundle: without({ ...BUNDLE, chordpro }), details: { ...details, title: 'Another' } }
+  const written = Object.fromEntries(
+    Object.entries(BUNDLE).filter(([field]) => !NOT_WRITTEN_YET.some(each => each === field))
   )
+  assert.deepEqual(await songAfter(written), {
+    bundle: { ...written, chordpro },
+    details: { ...details, title: 'Another' },
+    clashes: false,
+  })
+  // (one that is not written yet is not lost, as the Worker puts it back, but may be taken for a clash)
+  const whole = await songAfter(BUNDLE)
+  assert.deepEqual(whole.bundle, { ...BUNDLE, chordpro })
+  const notYet = whole.clashes ? [...NOT_WRITTEN_YET] : []
 
   // What nobody writes yet must not stop it, whatever becomes of that
   const newer = <T>(value: T, except?: string[]) => withNewFields(value, () => 1, except)
@@ -389,7 +409,10 @@ for (const version of syncedReleases(process.argv.slice(2))) {
         ? `  It would lose a new field put in: ${lost.join(', ')}`
         : '  It keeps a new field wherever it is put'
     )
-    if (notYet.length) console.log(`  It loses what is not written yet: ${notYet.join(', ')}`)
+    if (notYet.length)
+      console.log(
+        `  It says two people changed a song that has what is not written yet: ${notYet.join(', ')}`
+      )
     for (const field of notYet) waiting.add(field)
   } finally {
     rmSync(dir, { recursive: true, force: true })
@@ -397,4 +420,4 @@ for (const version of syncedReleases(process.argv.slice(2))) {
 }
 const ready = NOT_WRITTEN_YET.filter(field => !waiting.has(field))
 if (ready.length)
-  console.log(`Every client tested keeps ${ready.join(', ')}: it may be written now`)
+  console.log(`Every client tested gets on with ${ready.join(', ')}: it may be written now`)

@@ -34,7 +34,7 @@ const FIELDS = [
   ]),
 ].sort()
 
-/** The fields of version 1, as they were on 2026-12-29. Never added to: a new field is in `ADDED_IN` */
+/** The fields from before there were versions, as they were on 2026-12-29. Never added to: a new field is in `ADDED_IN` */
 const FIRST: string[] = [
   'details.ccli',
   'details.contentHash',
@@ -154,14 +154,13 @@ const FIRST: string[] = [
   'setlist.type',
   'setlist.version',
   'song.base',
-  'song.baseMusicxml',
   'song.chordpro',
   'song.editedFrom',
   'song.format',
   'song.musicxml',
 ]
 
-test('a field that is synced is of the first version, or is listed with the one it came with', () => {
+test('a field that is synced is from before there were versions, or is listed with the one it came with', () => {
   const first = new Set(FIRST)
   const unlisted = FIELDS.filter(field => !first.has(field) && !(field in ADDED_IN))
   assert.deepEqual(unlisted, [], 'raise DATA_VERSION, and list these in ADDED_IN with it')

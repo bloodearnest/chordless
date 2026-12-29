@@ -1,10 +1,12 @@
 /** Library song bundles: D1 owns the current pointer and version; private R2 holds immutable bytes. */
+import { dataVersionOf } from '../../src/js/data-version.ts'
 import { sha256Hex } from '../../src/js/utils/bytes.ts'
 import type { D1Db } from './d1.ts'
 import type { Env, SongBucket } from './env.ts'
 import { conditionalJson, isRecord, jsonResponse, limitedJson, Refusal, readJson } from './http.ts'
 import { requireSession } from './identity.ts'
 import { parseBatchId, songActivity, type WriteSide } from './library-activity.ts'
+import { mayLeaveOut, putBack } from './put-back.ts'
 import { notifySongShares } from './share-notify.ts'
 import { bundle as bundleSchema, metadata } from './song-contract.ts'
 
@@ -196,6 +198,34 @@ export async function listSongCreators({ db, libraryId }: Authorized) {
   return Response.json({ creators: rows.results })
 }
 
+/** A song's bundle as it is stored */
+async function storedBundle(
+  bucket: SongBucket,
+  ref: string,
+  hash: string | null
+): Promise<unknown> {
+  const serialized = await (await bucket.get(ref))?.text()
+  if (serialized === undefined || (await sha256Hex(serialized)) !== hash)
+    throw new Refusal(503, 'Song content is temporarily unavailable')
+  return JSON.parse(serialized)
+}
+
+/** A bundle that was sent, with what its app is too old to know as it is in the library (put-back.ts) */
+async function withLeftOut(
+  bucket: SongBucket,
+  current: SongRow,
+  sent: unknown,
+  parsed: ReturnType<typeof parseBundle>,
+  request: Request
+) {
+  const known = dataVersionOf(request.headers)
+  // (a song that has no content yet has nothing to leave out)
+  if (!current.bundle_ref || !mayLeaveOut('song', known)) return parsed
+  const stored = await storedBundle(bucket, current.bundle_ref, current.content_hash)
+  const whole = putBack('song', stored, sent, known)
+  return whole === sent ? parsed : parseBundle(whole)
+}
+
 export async function readSongBundle({ db, bucket, libraryId }: Authorized, songId: string) {
   const row = await db
     .prepare('SELECT * FROM library_songs WHERE library_id = ? AND song_uuid = ?')
@@ -318,8 +348,8 @@ export async function putSong(
     throw new Refusal(400, 'Invalid base version')
   const meta = parseMeta(body.song)
   const batchId = parseBatchId(body.batch)
-  const { serialized, hasScore } = parseBundle(body.bundle)
-  const hash = await sha256Hex(serialized)
+  const parsedBundle = parseBundle(body.bundle)
+  const sentHash = await sha256Hex(parsedBundle.serialized)
   const now = new Date().toISOString()
   const current = await db
     .prepare('SELECT * FROM library_songs WHERE library_id = ? AND song_uuid = ?')
@@ -329,6 +359,18 @@ export async function putSong(
     return jsonResponse({ error: 'Song changed elsewhere', current: song(current) }, 409)
   if (!current && base !== null)
     return jsonResponse({ error: 'Song no longer exists', current: null }, 409)
+  const { serialized, hasScore } = current
+    ? await withLeftOut(bucket, current, body.bundle, parsedBundle, request)
+    : parsedBundle
+  const hash = serialized === parsedBundle.serialized ? sentHash : await sha256Hex(serialized)
+  /**
+   * The song as its sender is told it. Where something was put back, it is told the hash of what it sent, which is what it has: its next sync
+   * takes the whole song as the library's own change. (Told the other, it would take its own copy for one that was edited there.)
+   */
+  const asSent = (row: SongRow) => ({
+    ...song(row),
+    ...(hash === sentHash ? {} : { contentHash: sentHash }),
+  })
   // What a chart is, and what was found of it: left as it was where the sender does not say (an older app does not), cleared where
   // it says null.
   const importSource =
@@ -368,7 +410,7 @@ export async function putSong(
     current.detection === detection &&
     current.form === form
   if (current && sameMetadata && current.content_hash === hash)
-    return jsonResponse({ song: song(current) }, 200)
+    return jsonResponse({ song: asSent(current) }, 200)
   const key =
     current?.content_hash === hash && current.bundle_ref
       ? current.bundle_ref
@@ -482,5 +524,5 @@ export async function putSong(
   /* v8 ignore next -- a successful conditional D1 write must be readable in the same database */
   if (!saved) throw new Refusal(503, 'Song could not be saved')
   await notifySongShares(env, songId)
-  return jsonResponse({ song: song(saved) }, current ? 200 : 201)
+  return jsonResponse({ song: asSent(saved) }, current ? 200 : 201)
 }

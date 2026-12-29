@@ -1,11 +1,13 @@
 /** One song on a device and in its library, in memory: what a sync of the songs sends, asks for and keeps */
 import assert from 'node:assert/strict'
 import type { ChordProRecord, ScoreRecord, SongRecord } from '../src/js/data-types.ts'
+import { dataVersionOf } from '../src/js/data-version.ts'
 import { type ChordlessDB, NO_CHANGE } from '../src/js/db.ts'
 import type { SpaceSong } from '../src/js/space-data-types.ts'
 import { sha256Hex } from '../src/js/utils/bytes.ts'
 import { hashText } from '../src/js/utils/hash.ts'
 import type { WorkerConnection } from '../src/js/worker-call.ts'
+import { putBack } from '../worker/src/put-back.ts'
 
 export const CHART = '{title: Song}\n[G]Holy'
 
@@ -114,9 +116,14 @@ export function harness(
       puts.push({ song: request.song, bundle: request.bundle })
       if ((library.song?.version ?? null) !== request.baseVersion)
         return Response.json({ error: 'conflict' }, { status: 409 })
-      library.bundle = request.bundle
+      // (as the Worker does: what the sender's app is too old to know is put back, and the sender is told the hash of what it sent)
+      const known = dataVersionOf(new Headers(init.headers))
+      const bundle = library.bundle
+        ? putBack('song', library.bundle, request.bundle, known)
+        : request.bundle
+      const sentHash = await sha256Hex(JSON.stringify(request.bundle))
       const sent = request.song as Record<string, never>
-      library.song = {
+      const next = {
         ...library.song,
         songUuid: 'song-1',
         songId: sent.songId,
@@ -137,11 +144,15 @@ export function harness(
         detection:
           sent.detection === undefined ? (library.song?.detection ?? null) : sent.detection,
         form: sent.form === undefined ? (library.song?.form ?? null) : sent.form,
-        contentHash: await sha256Hex(JSON.stringify(request.bundle)),
+        contentHash: await sha256Hex(JSON.stringify(bundle)),
         version: (library.song?.version ?? 0) + 1,
         modifiedAt: new Date().toISOString(),
       } as SpaceSong
-      return Response.json({ song: library.song })
+      // (the same as it has: nothing is written)
+      const same = (each: SpaceSong | null) =>
+        JSON.stringify({ ...each, version: 0, modifiedAt: '' })
+      if (same(next) !== same(library.song)) Object.assign(library, { song: next, bundle })
+      return Response.json({ song: { ...library.song, contentHash: sentHash } })
     },
   }
   return { db, connection, library, puts, asked, local: () => localSong, chart: () => localChart }

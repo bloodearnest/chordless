@@ -101,7 +101,8 @@ export const OVERLAYS = {
 }
 
 /**
- * The fields of a song's bundle that this version keeps and does not write yet, as versions still in use lose them. `just released-sync` says
+ * The fields of a song's bundle that this version keeps and does not write yet, as versions still in use lose them, or say that a song
+ * with one was changed by two people. `just released-sync` says
  * when none does: a field is taken off this list in the change that first writes it, and not before
  */
 export const NOT_WRITTEN_YET = ['baseMusicxml'] as const satisfies (keyof SongBundle)[]
