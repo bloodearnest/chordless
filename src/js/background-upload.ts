@@ -1,6 +1,7 @@
 import { refreshUpcoming } from './background-refresh.ts'
 import { type Delivery, deliveryFor, libraryName } from './background-setlists.ts'
 import type { Person, SongRecord, Space, SpaceOutboxRecord } from './data-types.ts'
+import { DATA_VERSION, DATA_VERSION_HEADER } from './data-version.ts'
 import { DB_VERSION } from './release-versions.ts'
 import { SpaceDataStore } from './space-data-store.ts'
 import type { SpaceOp, SpaceOpResult, SpaceSetlist } from './space-data-types.ts'
@@ -91,7 +92,11 @@ export async function sendBackgroundBatch(db: IDBDatabase, delivery: Delivery, s
           method: 'POST',
           credentials: 'same-origin',
           redirect: 'error',
-          headers: { 'Content-Type': 'application/json', 'X-Chordless-Account': account },
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Chordless-Account': account,
+            [DATA_VERSION_HEADER]: String(DATA_VERSION),
+          },
           body: JSON.stringify({ ops: await wireChanges(db, ops, Boolean(teamId)) }),
           signal: AbortSignal.timeout(15000),
         })

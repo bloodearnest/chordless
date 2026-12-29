@@ -150,6 +150,8 @@ test('it records the route, the status, the ray and what the runtime knows of wh
     'geo.locality.name': 'Bracknell',
     'chordless.geo.timezone': 'Europe/London',
     'cloudflare.script_version.id': 'version-1',
+    // (the app that asked is from before it said what it knows: docs/FORWARD_COMPATIBILITY.md)
+    'chordless.data.version': 0,
     'chordless.outcome': 'ok',
   })
 })

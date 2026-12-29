@@ -1149,7 +1149,7 @@ describe('space-data record round trips and malformed replies', () => {
       enabled: true,
       complete: true,
       etag: 'etag-1',
-      readAs: 'less',
+      readAs: 0,
     })
     await transactionDone(tx)
     expect((await store.state()).etag).to.equal(null)
