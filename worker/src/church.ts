@@ -14,6 +14,15 @@ import { isRecord, jsonResponse, limitedJson, Refusal, readJson } from './http.t
 import type { Identity } from './identity.ts'
 import { sendInviteEmail } from './invite-email.ts'
 import { peopleEntry } from './library-activity.ts'
+import { insertInto, query, type Sql, sql } from './sql.ts'
+
+/**
+ * That a person is an admin of a church that has not ended. It goes in the statement that makes the change, so that one who stops being an
+ * admin meanwhile cannot make it
+ */
+const isAdmin = (church: string, account: string): Sql =>
+  sql`EXISTS (SELECT 1 FROM church_members m JOIN churches c ON c.church_id = m.church_id
+    WHERE m.church_id = ${church} AND m.account_id = ${account} AND m.role = 'admin' AND c.ended_at IS NULL)`
 
 function field(value: unknown, name: string, optional = false): string | null {
   if (optional && (value === null || value === undefined || value === '')) return null
@@ -29,44 +38,49 @@ function field(value: unknown, name: string, optional = false): string | null {
 
 export async function matches(request: Request, db: D1Db) {
   const licence = field(new URL(request.url).searchParams.get('licence'), 'CCLI licence')
-  const { results } = await db
-    .prepare(
-      'SELECT name, city, country FROM churches WHERE ccli_licence = ? AND ended_at IS NULL ORDER BY name LIMIT 10'
-    )
-    .bind(licence)
-    .all()
+  const { results } = await query(
+    db,
+    sql`SELECT name, city, country
+      FROM churches
+      WHERE ccli_licence = ${licence} AND ended_at IS NULL
+      ORDER BY name LIMIT 10`
+  ).all()
   return jsonResponse(results)
 }
 
 export async function listChurches(db: D1Db, identity: Identity) {
-  const { results } = await db
-    .prepare(
-      'SELECT c.church_id AS id, c.name, c.country, c.city, c.postcode, c.ccli_licence AS ccliLicence, c.licences, m.role FROM churches c JOIN church_members m ON m.church_id = c.church_id WHERE m.account_id = ? AND c.ended_at IS NULL ORDER BY c.name, c.church_id'
-    )
-    .bind(identity.sub)
-    .all<{ licences: string }>()
+  const { results } = await query(
+    db,
+    sql`SELECT c.church_id AS id, c.name, c.country, c.city, c.postcode, c.ccli_licence AS ccliLicence, c.licences, m.role
+      FROM churches c
+      JOIN church_members m ON m.church_id = c.church_id
+      WHERE m.account_id = ${identity.sub} AND c.ended_at IS NULL
+      ORDER BY c.name, c.church_id`
+  ).all<{ licences: string }>()
   return jsonResponse(results.map(row => ({ ...row, licences: JSON.parse(row.licences) })))
 }
 
 export async function readChurch(db: D1Db, id: string, identity: Identity) {
-  const row = await db
-    .prepare(
-      'SELECT c.church_id AS id, c.name, c.country, c.city, c.postcode, c.ccli_licence AS ccliLicence, c.licences, m.role FROM churches c JOIN church_members m ON m.church_id = c.church_id WHERE c.church_id = ? AND m.account_id = ? AND c.ended_at IS NULL'
-    )
-    .bind(id, identity.sub)
-    .first<{ licences: string }>()
+  const row = await query(
+    db,
+    sql`SELECT c.church_id AS id, c.name, c.country, c.city, c.postcode, c.ccli_licence AS ccliLicence, c.licences, m.role
+      FROM churches c
+      JOIN church_members m ON m.church_id = c.church_id
+      WHERE c.church_id = ${id} AND m.account_id = ${identity.sub} AND c.ended_at IS NULL`
+  ).first<{ licences: string }>()
   if (!row) throw new Refusal(404, 'No such church')
   return jsonResponse({ ...row, licences: JSON.parse(row.licences) })
 }
 
 // Check access before reading the body. Writes still enforce the role in their own SQL.
 async function requireChurchMember(db: D1Db, church: string, account: string) {
-  const member = await db
-    .prepare(
-      'SELECT m.role FROM church_members m JOIN churches c ON c.church_id = m.church_id WHERE m.church_id = ? AND m.account_id = ? AND c.ended_at IS NULL'
-    )
-    .bind(church, account)
-    .first<{ role: MemberRole }>()
+  const member = await query(
+    db,
+    sql`SELECT m.role
+      FROM church_members m
+      JOIN churches c ON c.church_id = m.church_id
+      WHERE m.church_id = ${church} AND m.account_id = ${account} AND c.ended_at IS NULL`
+  ).first<{ role: MemberRole }>()
   if (!member) throw new Refusal(404, 'No such church')
   return member
 }
@@ -94,12 +108,11 @@ export async function saveChurch(
   if (licencesJson === null) throw new Refusal(400, 'Invalid licences')
   const now = new Date().toISOString()
   if (id) {
-    const changed = await db
-      .prepare(
-        "UPDATE churches SET name = ?, country = ?, city = ?, postcode = ?, ccli_licence = ?, licences = ?, updated_at = ? WHERE church_id = ? AND ended_at IS NULL AND EXISTS (SELECT 1 FROM church_members WHERE church_id = ? AND account_id = ? AND role = 'admin')"
-      )
-      .bind(name, country, city, postcode, licence, licencesJson, now, id, id, identity.sub)
-      .run()
+    const changed = await query(
+      db,
+      sql`UPDATE churches SET name = ${name}, country = ${country}, city = ${city}, postcode = ${postcode}, ccli_licence = ${licence}, licences = ${licencesJson}, updated_at = ${now}
+      WHERE church_id = ${id} AND ended_at IS NULL AND EXISTS (SELECT 1 FROM church_members WHERE church_id = ${id} AND account_id = ${identity.sub} AND role = 'admin')`
+    ).run()
     if (!changed.meta.changes) throw new Refusal(403, 'Only an admin can change church settings')
     return jsonResponse({ id })
   }
@@ -107,36 +120,44 @@ export async function saveChurch(
   const library = ulid()
   const firstTeam = ulid()
   await db.batch([
-    db
-      .prepare(
-        'INSERT INTO churches (church_id, name, country, city, postcode, ccli_licence, licences, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
-      )
-      .bind(church, name, country, city, postcode, licence, licencesJson, now, now),
-    db
-      .prepare('INSERT INTO libraries (library_id, church_id, created_at) VALUES (?, ?, ?)')
-      .bind(library, church, now),
-    db
-      .prepare(
-        "INSERT INTO church_members (church_id, account_id, role, joined_at) VALUES (?, ?, 'admin', ?)"
-      )
-      .bind(church, identity.sub, now),
-    db
-      .prepare(
-        'INSERT INTO teams (space_id, name, owner_account_id, owner_email, created_at, updated_at, church_id, colour) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
-      )
-      .bind(
-        firstTeam,
-        `${name} Worship Team`,
-        identity.sub,
-        identity.email.toLowerCase(),
-        now,
-        now,
-        church,
-        nextTeamColour([])
-      ),
-    db
-      .prepare('INSERT INTO followed_teams (account_id, space_id) VALUES (?, ?)')
-      .bind(identity.sub, firstTeam),
+    query(
+      db,
+      insertInto('churches', {
+        church_id: church,
+        name,
+        country,
+        city,
+        postcode,
+        ccli_licence: licence,
+        licences: licencesJson,
+        created_at: now,
+        updated_at: now,
+      })
+    ),
+    query(db, insertInto('libraries', { library_id: library, church_id: church, created_at: now })),
+    query(
+      db,
+      insertInto('church_members', {
+        church_id: church,
+        account_id: identity.sub,
+        role: 'admin',
+        joined_at: now,
+      })
+    ),
+    query(
+      db,
+      insertInto('teams', {
+        space_id: firstTeam,
+        name: `${name} Worship Team`,
+        owner_account_id: identity.sub,
+        owner_email: identity.email.toLowerCase(),
+        created_at: now,
+        updated_at: now,
+        church_id: church,
+        colour: nextTeamColour([]),
+      })
+    ),
+    query(db, insertInto('followed_teams', { account_id: identity.sub, space_id: firstTeam })),
   ])
   return jsonResponse({ id: church }, 201)
 }
@@ -156,54 +177,53 @@ export async function manageMembers(
   if (!target && request.method === 'GET') {
     // An admin sees an address where a person has no name (so an account is not left as an id); others see names only. `me` is
     // the person asking, so the page can offer them to leave
-    const { results } = await db
-      .prepare(
-        'SELECT m.account_id AS id, a.name, m.role, m.joined_at AS joinedAt, CASE WHEN ? THEN (SELECT min(e.email) FROM account_emails e WHERE e.account_id = m.account_id) END AS email, m.account_id = ? AS me FROM church_members m JOIN accounts a ON a.account_id = m.account_id WHERE m.church_id = ? ORDER BY a.name, m.account_id'
-      )
-      .bind(actor.role === 'admin' ? 1 : 0, account, church)
-      .all()
+    const { results } = await query(
+      db,
+      sql`SELECT m.account_id AS id, a.name, m.role, m.joined_at AS joinedAt, CASE WHEN ${actor.role === 'admin' ? 1 : 0} THEN (SELECT min(e.email) FROM account_emails e WHERE e.account_id = m.account_id) END AS email, m.account_id = ${account} AS me
+      FROM church_members m
+      JOIN accounts a ON a.account_id = m.account_id
+      WHERE m.church_id = ${church}
+      ORDER BY a.name, m.account_id`
+    ).all()
     return jsonResponse(results)
   }
   if (!target || !['PUT', 'DELETE'].includes(request.method)) throw new Refusal(404, 'Not found')
   const leaving = request.method === 'DELETE' && target === account
   if (actor.role !== 'admin' && !leaving) throw new Refusal(403, 'Only an admin can manage members')
-  const existing = await db
-    .prepare('SELECT role FROM church_members WHERE church_id = ? AND account_id = ?')
-    .bind(church, target)
-    .first<{ role: string }>()
+  const existing = await query(
+    db,
+    sql`SELECT role FROM church_members WHERE church_id = ${church} AND account_id = ${target}`
+  ).first<{ role: string }>()
   if (!existing) throw new Refusal(404, 'No such member')
   const role = request.method === 'PUT' ? (await readJson(request)).role : null
   if (request.method === 'PUT' && !['admin', 'writer', 'reader'].includes(String(role)))
     throw new Refusal(400, 'Invalid role')
-  const safeguard =
-    " AND EXISTS (SELECT 1 FROM church_members a JOIN churches c ON c.church_id = a.church_id WHERE a.church_id = ? AND a.account_id = ? AND a.role = 'admin' AND c.ended_at IS NULL) AND (role <> 'admin' OR ? = 'admin' OR EXISTS (SELECT 1 FROM church_members other WHERE other.church_id = ? AND other.role = 'admin' AND other.account_id <> ?))"
-  const mutation =
-    request.method === 'DELETE'
-      ? actor.role === 'admin'
-        ? db
-            .prepare(
-              `DELETE FROM church_members WHERE church_id = ? AND account_id = ?${safeguard}`
-            )
-            .bind(church, target, church, account, null, church, target)
+  /** Only an admin's to do, and a church keeps one: `next` is the role the person is to have, if any */
+  const safeguard = (next: string | null) =>
+    sql`${isAdmin(church, account)} AND (role <> 'admin' OR ${next} = 'admin' OR EXISTS (
+      SELECT 1 FROM church_members other
+      WHERE other.church_id = ${church} AND other.role = 'admin' AND other.account_id <> ${target}))`
+  const membership = sql`church_id = ${church} AND account_id = ${target}`
+  const mutation = query(
+    db,
+    request.method === 'PUT'
+      ? sql`UPDATE church_members SET role = ${role as string} WHERE ${membership} AND ${safeguard(role as string)}`
+      : actor.role === 'admin'
+        ? sql`DELETE FROM church_members WHERE ${membership} AND ${safeguard(null)}`
         : // (a member who is not an admin leaves: only their own membership, and no one is left without an admin by it)
-          db
-            .prepare('DELETE FROM church_members WHERE church_id = ? AND account_id = ?')
-            .bind(church, target)
-      : db
-          .prepare(
-            `UPDATE church_members SET role = ? WHERE church_id = ? AND account_id = ?${safeguard}`
-          )
-          .bind(role, church, target, church, account, role, church, target)
+          sql`DELETE FROM church_members WHERE ${membership}`
+  )
   const result =
     request.method === 'DELETE'
       ? (
           await db.batch([
             mutation,
-            db
-              .prepare(
-                'DELETE FROM followed_teams WHERE account_id = ? AND space_id IN (SELECT space_id FROM teams WHERE church_id = ?) AND NOT EXISTS (SELECT 1 FROM church_members WHERE church_id = ? AND account_id = ?)'
-              )
-              .bind(target, church, church, target),
+            query(
+              db,
+              sql`DELETE
+      FROM followed_teams
+      WHERE account_id = ${target} AND space_id IN (SELECT space_id FROM teams WHERE church_id = ${church}) AND NOT EXISTS (SELECT 1 FROM church_members WHERE church_id = ${church} AND account_id = ${target})`
+            ),
             // (in the history, once they are gone: a removal that was refused, as the last admin's, leaves none)
             peopleEntry(
               db,
@@ -215,10 +235,7 @@ export async function manageMembers(
                 summary: { role: existing.role },
                 at: new Date().toISOString(),
               },
-              {
-                sql: 'NOT EXISTS (SELECT 1 FROM church_members WHERE church_id = ? AND account_id = ?)',
-                values: [church, target],
-              }
+              sql`NOT EXISTS (SELECT 1 FROM church_members WHERE ${membership})`
             ),
           ])
         )[0]
@@ -237,14 +254,16 @@ export async function manageTeams(
 ): Promise<Response> {
   const actor = await requireChurchMember(db, church, identity.sub)
   if (!target && request.method === 'GET') {
-    const { results } = await db
-      .prepare(
-        // `followed` is what the stored name is: whether the team is the person's, which it is for a team they are on, and for every
-        // team to an admin (who runs the church). Who is on a team is shown to an admin only.
-        'SELECT t.space_id AS id, t.name, t.colour, t.ended_at AS archivedAt, (? OR EXISTS (SELECT 1 FROM followed_teams f WHERE f.space_id = t.space_id AND f.account_id = ?)) AS followed, CASE WHEN ? THEN (SELECT json_group_array(f.account_id) FROM followed_teams f WHERE f.space_id = t.space_id) END AS people FROM teams t WHERE t.church_id = ? ORDER BY t.name, t.space_id'
-      )
-      .bind(actor.role === 'admin' ? 1 : 0, identity.sub, actor.role === 'admin' ? 1 : 0, church)
-      .all<{ people: string | null }>()
+    const { results } =
+      await // `followed` is what the stored name is: whether the team is the person's, which it is for a team they are on, and for every
+      // team to an admin (who runs the church). Who is on a team is shown to an admin only.
+      query(
+        db,
+        sql`SELECT t.space_id AS id, t.name, t.colour, t.ended_at AS archivedAt, (${actor.role === 'admin' ? 1 : 0} OR EXISTS (SELECT 1 FROM followed_teams f WHERE f.space_id = t.space_id AND f.account_id = ${identity.sub})) AS followed, CASE WHEN ${actor.role === 'admin' ? 1 : 0} THEN (SELECT json_group_array(f.account_id) FROM followed_teams f WHERE f.space_id = t.space_id) END AS people
+      FROM teams t
+      WHERE t.church_id = ${church}
+      ORDER BY t.name, t.space_id`
+      ).all<{ people: string | null }>()
     return jsonResponse(
       results.map(row => ({ ...row, people: row.people ? JSON.parse(row.people) : undefined }))
     )
@@ -255,28 +274,28 @@ export async function manageTeams(
     const name = field((await readJson(request)).name, 'name')
     const id = ulid()
     // (it starts with the palette's next colour that the church's other teams do not have; an admin may change it to any)
-    const { results: others } = await db
-      .prepare('SELECT colour FROM teams WHERE church_id = ?')
-      .bind(church)
-      .all<{ colour: string | null }>()
+    const { results: others } = await query(
+      db,
+      sql`SELECT colour FROM teams WHERE church_id = ${church}`
+    ).all<{ colour: string | null }>()
     const colour = nextTeamColour(others.map(other => other.colour))
-    const result = await db
-      .prepare(
-        "INSERT INTO teams (space_id, name, owner_account_id, owner_email, created_at, updated_at, church_id, colour) SELECT ?, ?, ?, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM church_members m JOIN churches c ON c.church_id = m.church_id WHERE m.church_id = ? AND m.account_id = ? AND m.role = 'admin' AND c.ended_at IS NULL)"
+    const result = await query(
+      db,
+      insertInto(
+        'teams',
+        {
+          space_id: id,
+          name,
+          owner_account_id: identity.sub,
+          owner_email: identity.email.toLowerCase(),
+          created_at: now,
+          updated_at: now,
+          church_id: church,
+          colour,
+        },
+        isAdmin(church, identity.sub)
       )
-      .bind(
-        id,
-        name,
-        identity.sub,
-        identity.email.toLowerCase(),
-        now,
-        now,
-        church,
-        colour,
-        church,
-        identity.sub
-      )
-      .run()
+    ).run()
     /* v8 ignore next -- another request can remove the admin after the access check */
     if (!result.meta.changes) throw new Refusal(403, 'Only an admin can manage teams')
     return jsonResponse({ id }, 201)
@@ -284,23 +303,22 @@ export async function manageTeams(
   if (target && request.method === 'DELETE' && new URL(request.url).searchParams.has('permanent')) {
     // only a team that has been archived: archiving is the step that asks "are you sure" first, and it stops the team being used
     // (what it holds goes with it: setlists, people and follows are deleted with the team, the church's songs stay)
-    const result = await db
-      .prepare(
-        "DELETE FROM teams WHERE space_id = ? AND church_id = ? AND ended_at IS NOT NULL AND EXISTS (SELECT 1 FROM church_members m JOIN churches c ON c.church_id = m.church_id WHERE m.church_id = ? AND m.account_id = ? AND m.role = 'admin' AND c.ended_at IS NULL)"
-      )
-      .bind(target, church, church, identity.sub)
-      .run()
+    const result = await query(
+      db,
+      sql`DELETE
+      FROM teams
+      WHERE space_id = ${target} AND church_id = ${church} AND ended_at IS NOT NULL AND ${isAdmin(church, identity.sub)}`
+    ).run()
     if (!result.meta.changes) throw new Refusal(404, 'No such archived team')
     return new Response(null, { status: 204 })
   }
   if (target && (request.method === 'DELETE' || request.method === 'PUT')) {
     const archived = request.method === 'DELETE' ? now : null
-    const result = await db
-      .prepare(
-        "UPDATE teams SET ended_at = ?, updated_at = ? WHERE space_id = ? AND church_id = ? AND EXISTS (SELECT 1 FROM church_members m JOIN churches c ON c.church_id = m.church_id WHERE m.church_id = ? AND m.account_id = ? AND m.role = 'admin' AND c.ended_at IS NULL)"
-      )
-      .bind(archived, now, target, church, church, identity.sub)
-      .run()
+    const result = await query(
+      db,
+      sql`UPDATE teams SET ended_at = ${archived}, updated_at = ${now}
+      WHERE space_id = ${target} AND church_id = ${church} AND ${isAdmin(church, identity.sub)}`
+    ).run()
     if (!result.meta.changes) throw new Refusal(404, 'No such team')
     return new Response(null, { status: 204 })
   }
@@ -313,12 +331,13 @@ async function liveTeams(
   church: string,
   teams: string
 ): Promise<{ id: string; name: string }[]> {
-  const { results } = await db
-    .prepare(
-      'SELECT space_id AS id, name FROM teams WHERE church_id = ? AND ended_at IS NULL AND space_id IN (SELECT value FROM json_each(?))'
-    )
-    .bind(church, teams)
-    .all<{ id: string; name: string }>()
+  const { results } = await query(
+    db,
+    sql`SELECT space_id AS id, name
+      FROM teams
+      WHERE church_id = ${church} AND ended_at IS NULL AND space_id IN (SELECT value
+      FROM json_each(${teams}))`
+  ).all<{ id: string; name: string }>()
   const order = JSON.parse(teams) as string[]
   return [...results].sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id))
 }
@@ -352,10 +371,7 @@ export async function createInvite(
   const teams = [...new Set(asked.map(each => field(each, 'team') as string))]
   const now = new Date()
   const expires = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000).toISOString()
-  await db.prepare('DELETE FROM church_invites WHERE expires_at < ?').bind(now.toISOString()).run()
-  const insert = db.prepare(
-    "INSERT INTO church_invites (id, church_id, teams, email, role, created_by, created_at, expires_at) SELECT ?, c.church_id, ?, ?, ?, ?, ?, ? FROM churches c JOIN church_members m ON m.church_id = c.church_id WHERE c.church_id = ? AND c.ended_at IS NULL AND m.account_id = ? AND m.role = 'admin' AND (SELECT COUNT(*) FROM teams t WHERE t.church_id = c.church_id AND t.ended_at IS NULL AND t.space_id IN (SELECT value FROM json_each(?))) = ?"
-  )
+  await query(db, sql`DELETE FROM church_invites WHERE expires_at < ${now.toISOString()}`).run()
   const listed = JSON.stringify(teams)
   let code = ''
   let hash = ''
@@ -367,18 +383,14 @@ export async function createInvite(
     try {
       result = (
         await db.batch([
-          insert.bind(
-            hash,
-            listed,
-            email,
-            role,
-            actor.email.toLowerCase(),
-            now.toISOString(),
-            expires,
-            church,
-            actor.sub,
-            listed,
-            teams.length
+          query(
+            db,
+            sql`INSERT INTO church_invites (id, church_id, teams, email, role, created_by, created_at, expires_at)
+              SELECT ${hash}, c.church_id, ${listed}, ${email}, ${role as string}, ${actor.email.toLowerCase()}, ${now.toISOString()}, ${expires}
+              FROM churches c JOIN church_members m ON m.church_id = c.church_id
+              WHERE c.church_id = ${church} AND c.ended_at IS NULL AND m.account_id = ${actor.sub} AND m.role = 'admin'
+                AND (SELECT COUNT(*) FROM teams t WHERE t.church_id = c.church_id AND t.ended_at IS NULL
+                  AND t.space_id IN (SELECT value FROM json_each(${listed}))) = ${teams.length}`
           ),
           // (made only if the invitation was: it is in the history with the address, which the daily run takes out after a month)
           peopleEntry(
@@ -391,7 +403,7 @@ export async function createInvite(
               summary: { role, teams: teams.length, email },
               at: now.toISOString(),
             },
-            { sql: 'EXISTS (SELECT 1 FROM church_invites WHERE id = ?)', values: [hash] }
+            sql`EXISTS (SELECT 1 FROM church_invites WHERE id = ${hash})`
           ),
         ])
       )[0]
@@ -415,10 +427,10 @@ export async function createInvite(
     now
   )
   if (emailed)
-    await db
-      .prepare('UPDATE church_invites SET emailed_at = ? WHERE id = ?')
-      .bind(now.toISOString(), hash)
-      .run()
+    await query(
+      db,
+      sql`UPDATE church_invites SET emailed_at = ${now.toISOString()} WHERE id = ${hash}`
+    ).run()
   return jsonResponse({ code, expiresAt: expires, emailed }, 201)
 }
 
@@ -429,33 +441,29 @@ export async function createInvite(
  */
 export async function listInvites(db: D1Db, church: string, account: string): Promise<Response> {
   const now = new Date().toISOString()
-  const admin = await db
-    .prepare(
-      "SELECT 1 AS found FROM church_members m JOIN churches c ON c.church_id = m.church_id WHERE m.church_id = ? AND m.account_id = ? AND m.role = 'admin' AND c.ended_at IS NULL"
-    )
-    .bind(church, account)
-    .first()
+  const admin = await query(db, sql`SELECT 1 AS found WHERE ${isAdmin(church, account)}`).first()
   if (!admin) throw new Refusal(404, 'No such church')
-  const { results } = await db
-    .prepare(
-      'SELECT id, email, role, teams, created_at AS createdAt, expires_at AS expiresAt, emailed_at AS emailedAt FROM church_invites WHERE church_id = ? AND expires_at > ? ORDER BY created_at, id'
-    )
-    .bind(church, now)
-    .all<{
-      id: string
-      email: string
-      role: string
-      teams: string
-      createdAt: string
-      expiresAt: string
-      emailedAt: string | null
-    }>()
+  const { results } = await query(
+    db,
+    sql`SELECT id, email, role, teams, created_at AS createdAt, expires_at AS expiresAt, emailed_at AS emailedAt
+      FROM church_invites
+      WHERE church_id = ${church} AND expires_at > ${now}
+      ORDER BY created_at, id`
+  ).all<{
+    id: string
+    email: string
+    role: string
+    teams: string
+    createdAt: string
+    expiresAt: string
+    emailedAt: string | null
+  }>()
   const live = new Map(
     (
-      await db
-        .prepare('SELECT space_id AS id, name FROM teams WHERE church_id = ? AND ended_at IS NULL')
-        .bind(church)
-        .all<{ id: string; name: string }>()
+      await query(
+        db,
+        sql`SELECT space_id AS id, name FROM teams WHERE church_id = ${church} AND ended_at IS NULL`
+      ).all<{ id: string; name: string }>()
     ).results.map(team => [team.id, team.name])
   )
   return jsonResponse(
@@ -476,12 +484,12 @@ export async function cancelInvite(
   invite: string,
   account: string
 ): Promise<Response> {
-  const result = await db
-    .prepare(
-      "DELETE FROM church_invites WHERE id = ? AND church_id = ? AND EXISTS (SELECT 1 FROM church_members m JOIN churches c ON c.church_id = m.church_id WHERE m.church_id = ? AND m.account_id = ? AND m.role = 'admin' AND c.ended_at IS NULL)"
-    )
-    .bind(invite, church, church, account)
-    .run()
+  const result = await query(
+    db,
+    sql`DELETE
+      FROM church_invites
+      WHERE id = ${invite} AND church_id = ${church} AND ${isAdmin(church, account)}`
+  ).run()
   if (!result.meta.changes) throw new Refusal(404, 'No such invitation')
   return new Response(null, { status: 204 })
 }
@@ -499,12 +507,13 @@ async function allowInviteLookup(request: Request, env: Env): Promise<boolean> {
 
 /** An invite that has not run out, by its code's hash, with its church (a church that has ended has none) */
 async function liveInvite(db: D1Db, hash: string, now: string) {
-  return db
-    .prepare(
-      'SELECT i.church_id, i.teams, i.role, i.email, c.name AS churchName FROM church_invites i JOIN churches c ON c.church_id = i.church_id WHERE i.id = ? AND i.expires_at > ? AND c.ended_at IS NULL'
-    )
-    .bind(hash, now)
-    .first<{ church_id: string; teams: string; role: string; email: string; churchName: string }>()
+  return query(
+    db,
+    sql`SELECT i.church_id, i.teams, i.role, i.email, c.name AS churchName
+      FROM church_invites i
+      JOIN churches c ON c.church_id = i.church_id
+      WHERE i.id = ${hash} AND i.expires_at > ${now} AND c.ended_at IS NULL`
+  ).first<{ church_id: string; teams: string; role: string; email: string; churchName: string }>()
 }
 
 /**
@@ -560,33 +569,33 @@ export async function joinChurch(
   if (teams.length === 0) throw new Refusal(404, 'Invalid or expired invitation')
   if (invite.role === 'admin' && invite.email !== identity.email.toLowerCase())
     throw new Refusal(403, 'This admin invitation is for another address')
-  const member = await db
-    .prepare('SELECT role FROM church_members WHERE church_id = ? AND account_id = ?')
-    .bind(invite.church_id, identity.sub)
-    .first()
+  const member = await query(
+    db,
+    sql`SELECT role
+      FROM church_members
+      WHERE church_id = ${invite.church_id} AND account_id = ${identity.sub}`
+  ).first()
   const results = await db.batch([
-    db
-      .prepare(
-        "INSERT OR IGNORE INTO church_members (church_id, account_id, role, joined_at, invited_as) SELECT i.church_id, ?, i.role, ?, CASE WHEN i.email = ? THEN NULL ELSE i.email END FROM church_invites i JOIN churches c ON c.church_id = i.church_id WHERE i.id = ? AND i.expires_at > ? AND c.ended_at IS NULL AND (i.role <> 'admin' OR i.email = ?)"
-      )
-      .bind(
-        identity.sub,
-        now,
-        identity.email.toLowerCase(),
-        hash,
-        now,
-        identity.email.toLowerCase()
-      ),
-    db
-      .prepare(
-        'INSERT OR IGNORE INTO followed_teams (account_id, space_id) SELECT ?, t.space_id FROM church_invites i, json_each(i.teams) j JOIN teams t ON t.space_id = j.value AND t.church_id = i.church_id AND t.ended_at IS NULL WHERE i.id = ? AND i.expires_at > ? AND EXISTS (SELECT 1 FROM church_members WHERE church_id = i.church_id AND account_id = ?)'
-      )
-      .bind(identity.sub, hash, now, identity.sub),
-    db
-      .prepare(
-        'DELETE FROM church_invites WHERE id = ? AND expires_at > ? AND EXISTS (SELECT 1 FROM church_members WHERE church_id = church_invites.church_id AND account_id = ?)'
-      )
-      .bind(hash, now, identity.sub),
+    query(
+      db,
+      sql`INSERT OR IGNORE INTO church_members (church_id, account_id, role, joined_at, invited_as) SELECT i.church_id, ${identity.sub}, i.role, ${now}, CASE WHEN i.email = ${identity.email.toLowerCase()} THEN NULL ELSE i.email END
+      FROM church_invites i
+      JOIN churches c ON c.church_id = i.church_id
+      WHERE i.id = ${hash} AND i.expires_at > ${now} AND c.ended_at IS NULL AND (i.role <> 'admin' OR i.email = ${identity.email.toLowerCase()})`
+    ),
+    query(
+      db,
+      sql`INSERT OR IGNORE INTO followed_teams (account_id, space_id) SELECT ${identity.sub}, t.space_id
+      FROM church_invites i, json_each(i.teams) j
+      JOIN teams t ON t.space_id = j.value AND t.church_id = i.church_id AND t.ended_at IS NULL
+      WHERE i.id = ${hash} AND i.expires_at > ${now} AND EXISTS (SELECT 1 FROM church_members WHERE church_id = i.church_id AND account_id = ${identity.sub})`
+    ),
+    query(
+      db,
+      sql`DELETE
+      FROM church_invites
+      WHERE id = ${hash} AND expires_at > ${now} AND EXISTS (SELECT 1 FROM church_members WHERE church_id = church_invites.church_id AND account_id = ${identity.sub})`
+    ),
     // (only for one who has just become a member: `joined_at` is the moment of this join)
     peopleEntry(
       db,
@@ -598,10 +607,8 @@ export async function joinChurch(
         summary: { role: invite.role },
         at: now,
       },
-      {
-        sql: 'EXISTS (SELECT 1 FROM church_members WHERE church_id = ? AND account_id = ? AND joined_at = ?)',
-        values: [invite.church_id, identity.sub, now],
-      }
+      sql`EXISTS (SELECT 1 FROM church_members
+        WHERE church_id = ${invite.church_id} AND account_id = ${identity.sub} AND joined_at = ${now})`
     ),
   ])
   // (someone who is a member joins nothing: it is the invitation that was used or not)
@@ -629,19 +636,11 @@ export async function setTeamColour(
   const { colour } = await readJson(request)
   if (colour !== null && !(typeof colour === 'string' && isColour(colour)))
     throw new Refusal(400, 'Invalid colour')
-  const result = await db
-    .prepare(
-      "UPDATE teams SET colour = ?, updated_at = ? WHERE space_id = ? AND church_id = ? AND ended_at IS NULL AND EXISTS (SELECT 1 FROM church_members m JOIN churches c ON c.church_id = m.church_id WHERE m.church_id = ? AND m.account_id = ? AND m.role = 'admin' AND c.ended_at IS NULL)"
-    )
-    .bind(
-      colour === null ? null : (colour as string).toLowerCase(),
-      new Date().toISOString(),
-      team,
-      church,
-      church,
-      account
-    )
-    .run()
+  const result = await query(
+    db,
+    sql`UPDATE teams SET colour = ${colour === null ? null : (colour as string).toLowerCase()}, updated_at = ${new Date().toISOString()}
+      WHERE space_id = ${team} AND church_id = ${church} AND ended_at IS NULL AND ${isAdmin(church, account)}`
+  ).run()
   if (!result.meta.changes) throw new Refusal(404, 'No such team')
   return new Response(null, { status: 204 })
 }
@@ -659,12 +658,11 @@ export async function renameTeam(
   account: string
 ): Promise<Response> {
   const name = field((await readJson(request)).name, 'name')
-  const result = await db
-    .prepare(
-      "UPDATE teams SET name = ?, updated_at = ? WHERE space_id = ? AND church_id = ? AND ended_at IS NULL AND EXISTS (SELECT 1 FROM church_members m JOIN churches c ON c.church_id = m.church_id WHERE m.church_id = ? AND m.account_id = ? AND m.role = 'admin' AND c.ended_at IS NULL)"
-    )
-    .bind(name, new Date().toISOString(), team, church, church, account)
-    .run()
+  const result = await query(
+    db,
+    sql`UPDATE teams SET name = ${name}, updated_at = ${new Date().toISOString()}
+      WHERE space_id = ${team} AND church_id = ${church} AND ended_at IS NULL AND ${isAdmin(church, account)}`
+  ).run()
   if (!result.meta.changes) throw new Refusal(404, 'No such team')
   return new Response(null, { status: 204 })
 }
@@ -678,36 +676,38 @@ export async function teamPerson(
   person: string,
   admin: string
 ): Promise<Response> {
-  const allowed = await db
-    .prepare(
-      "SELECT 1 AS ok FROM teams t JOIN churches c ON c.church_id = t.church_id JOIN church_members m ON m.church_id = c.church_id WHERE t.space_id = ? AND t.church_id = ? AND t.ended_at IS NULL AND c.ended_at IS NULL AND m.account_id = ? AND m.role = 'admin'"
-    )
-    .bind(team, church, admin)
-    .first()
+  const allowed = await query(
+    db,
+    sql`SELECT 1 AS ok
+      FROM teams t
+      JOIN churches c ON c.church_id = t.church_id
+      JOIN church_members m ON m.church_id = c.church_id
+      WHERE t.space_id = ${team} AND t.church_id = ${church} AND t.ended_at IS NULL AND c.ended_at IS NULL AND m.account_id = ${admin} AND m.role = 'admin'`
+  ).first()
   if (!allowed) throw new Refusal(404, 'No such team')
   if (request.method === 'PUT') {
-    const result = await db
-      .prepare(
-        'INSERT OR IGNORE INTO followed_teams (account_id, space_id) SELECT m.account_id, ? FROM church_members m WHERE m.church_id = ? AND m.account_id = ?'
-      )
-      .bind(team, church, person)
-      .run()
+    const result = await query(
+      db,
+      sql`INSERT OR IGNORE INTO followed_teams (account_id, space_id) SELECT m.account_id, ${team}
+      FROM church_members m
+      WHERE m.church_id = ${church} AND m.account_id = ${person}`
+    ).run()
     if (!result.meta.changes && !(await onTeam(db, team, person)))
       throw new Refusal(404, 'No such member')
   } else {
-    await db
-      .prepare('DELETE FROM followed_teams WHERE account_id = ? AND space_id = ?')
-      .bind(person, team)
-      .run()
+    await query(
+      db,
+      sql`DELETE FROM followed_teams WHERE account_id = ${person} AND space_id = ${team}`
+    ).run()
   }
   return new Response(null, { status: 204 })
 }
 
 async function onTeam(db: D1Db, team: string, person: string): Promise<boolean> {
   return Boolean(
-    await db
-      .prepare('SELECT 1 AS ok FROM followed_teams WHERE space_id = ? AND account_id = ?')
-      .bind(team, person)
-      .first()
+    await query(
+      db,
+      sql`SELECT 1 AS ok FROM followed_teams WHERE space_id = ${team} AND account_id = ${person}`
+    ).first()
   )
 }

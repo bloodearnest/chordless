@@ -99,6 +99,19 @@ caps it) and out of any index; **a field that has to be queried is a column**, n
   the owner, and no code, test or pull request that depends on the change goes on until it is approved.
 - **Back up first** (`just db-backup`), and rehearse on a copy of the data when the migration is not additive.
 
+## SQL in the Worker
+
+**Write each value where it is used**, with `sql` and `query` (`worker/src/sql.ts`): `query(db, sql`… WHERE space_id = ${team}`).run()`. D1 takes only `?` and `?1`, and no named
+parameters, so a statement with `.bind(…)` beside it has to be counted, and one with 25 values cannot be read. `sql` makes the question marks and the list together, and refuses a `?` in the text.
+
+- **A value is always bound**, and never becomes part of the text. A boolean is `flag ? 1 : 0`, as SQLite has none.
+- **A condition that is used in more than one statement is a function** that gives a piece of SQL with its values: `AND ${isAdmin(church, account)}` (`church.ts`). It stays in the statement that makes the
+  change, so that somebody who may not make it any more cannot.
+- **A row is put in with `insertInto(table, { column: value }, where?)`**, so that no value is beside the wrong column.
+- **SQL stays beside the code that uses it**: of 166 statements 156 were different (2026-12-29), so a module of them all would only take each away from its reader.
+
+Being moved over a file at a time, from `.prepare(…).bind(…)`: `church.ts` is. When all are, a lint rule refuses the old way.
+
 ## The diagram
 
 A pull request that adds or changes a table, a column or an index **regenerates the picture with its migration marked**,
