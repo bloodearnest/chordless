@@ -2,7 +2,6 @@
  * The chords and words a person has changed on a song's lead sheet and not saved (docs/CHART_EDITOR.md, "Changing chords"): the song is shown with them
  * in every form, and they are kept until the tab is closed, so that no way of leaving the song loses them.
  */
-import type { ChartSection } from './data-types.ts'
 import type { ChordlessDB } from './db.ts'
 import {
   type EditChoices,
@@ -11,23 +10,22 @@ import {
   saveOnSheet,
   sheetToEdit,
 } from './edited-chart.ts'
+import type { LineChords } from './line-chords.ts'
 import { ChordProParser } from './parser.ts'
-import { chordKey } from './section-bars.ts'
 import {
   type ChordAt,
   type ChordChange,
-  type ChordPlace,
   chordId,
   type SheetChanges,
-  type ShownChords,
   type TracedChart,
 } from './sheet-chords.ts'
-import { type LineWord, type WordChange, wordId, wordsOfLine } from './sheet-words.ts'
+import { type SyllableChange, type WordChange, wordsOfLine } from './sheet-words.ts'
+import { type SyllableAt, syllableId } from './syllable-marks.ts'
+import { groupSegmentsIntoUnits } from './utils/chart-line-units.ts'
 
 type Change = ChordChange | WordChange
-const isWord = (change: Change): change is WordChange => 'word' in change
-const isOfChord = (change: Change): change is ChordChange => !isWord(change)
-const idOf = (change: Change) => (isWord(change) ? wordId(change.word) : chordId(change))
+const isOfWords = (change: Change): change is WordChange => 'syllables' in change
+const isOfChord = (change: Change): change is ChordChange => 'index' in change
 const NONE: SheetChanges = { chords: [], words: [] }
 
 const draftKey = (uuid: string) => `chord-draft:${uuid}`
@@ -41,7 +39,22 @@ interface Draft {
 function draftOf(uuid: string, before: string): Change[] {
   const kept = sessionStorage.getItem(draftKey(uuid))
   const draft = kept ? (JSON.parse(kept) as Draft) : null
-  return draft?.before === before ? draft.log : []
+  if (draft?.before !== before) return []
+  // (one of an app before this can have words in another form)
+  return draft.log.filter(change => isOfChord(change) || isOfWords(change))
+}
+
+/** A song with the changes in it, in the sheet's own key, as it is given to a person to change */
+export interface EditedSong {
+  text: string
+  sections: { label: string; lines: LineChords[] }[]
+}
+
+/** A line of the chart before and after, as ChordPro */
+export interface ChangedLine {
+  section: string
+  from: string
+  to: string
 }
 
 export class ChordSession {
@@ -59,7 +72,7 @@ export class ChordSession {
   #traced: TracedChart
   #before: string
   #sections: { label: string; chords: number }[]
-  #shown: ShownChords | null = null
+  #shown: EditedSong | null = null
 
   /** Start on a variant of a library: null for one whose chords cannot be changed on a lead sheet */
   static async open(db: ChordlessDB, uuid: string): Promise<ChordSession | null> {
@@ -98,60 +111,111 @@ export class ChordSession {
 
   /** The chords and words that are not as the sheet and the chart have them */
   get changes(): SheetChanges {
-    const last = [...new Map(this.#log.map(change => [idOf(change), change])).values()]
+    const chords = new Map(this.#log.filter(isOfChord).map(change => [chordId(change), change]))
     return {
-      chords: last.filter(isOfChord).filter(at => at.to !== this.#traced.textAt(at)),
-      words: last.filter(isWord).filter(({ to, shown }) => to.join('/') !== shown.join('/')),
+      chords: [...chords.values()].filter(change => change.to !== this.#traced.textAt(change)),
+      words: this.#words().flatMap(({ syllables }) => syllables),
     }
   }
 
-  /** How many there are */
+  /** Each time words were changed, with those of its notes that are as it left them, and not as they were at first */
+  #words(): WordChange[] {
+    const last = new Map<string, SyllableChange>()
+    const log = this.#log.filter(isOfWords)
+    for (const { syllables } of log)
+      for (const change of syllables) {
+        // (what it was at first is what the sheet's own is told by)
+        const { shown, wasJoined } = last.get(syllableId(change.at)) ?? change
+        last.set(syllableId(change.at), { ...change, shown, wasJoined })
+      }
+    const left = new Map(last)
+    return log
+      .reverse()
+      .map(({ syllables }) => ({
+        syllables: syllables.flatMap(({ at }) => {
+          const change = left.get(syllableId(at))
+          left.delete(syllableId(at))
+          const isChanged =
+            change && (change.to !== change.shown || change.isJoined !== change.wasJoined)
+          return isChanged ? [change] : []
+        }),
+      }))
+      .filter(({ syllables }) => syllables.length)
+  }
+
+  /** How many there are: a chord, or words that were changed together */
   get count(): number {
-    const { chords, words } = this.changes
-    return chords.length + words.length
+    return this.changes.chords.length + this.#words().length
   }
 
   /** The song with the changes in it: the same object until there is another change */
-  get shown(): ShownChords {
+  get shown(): EditedSong {
     this.#shown ??= this.#show()
     return this.#shown
   }
 
-  #show(): ShownChords {
-    const { changes } = this
-    const { text, score, chords, bars, words } = this.#traced.change(changes)
-    const changed = new Set(changes.chords.map(chordId))
+  #show(): EditedSong {
+    const { text, chords, words } = this.#traced.change(this.changes)
     // (none where the words were not found)
     const { text: withMarks, places } = words ?? { text: '', places: [] }
-    const marked = new ChordProParser().parse(withMarks).sections
-    const wordsIn = (section: ChartSection | undefined): Pick<LineWord, 'parts' | 'at'>[][] =>
-      (section?.lines ?? []).map(({ segments }) =>
+    const marked = new ChordProParser().parse(withMarks).sections.map(({ label, lines }) => ({
+      label: label as string,
+      lines: lines.map(({ segments }) =>
         wordsOfLine(segments.map(({ lyrics }) => lyrics).join(''), places)
-      )
-    const placeOf = (at: ChordAt): ChordPlace => ({ at, changed: changed.has(chordId(at)) })
-    return {
-      text,
-      score,
-      inText: chords.map(placeOf),
-      inBar: (bar, nth) => {
-        const drawn = score.measures[bar]?.chords.flatMap((chord, i) =>
-          chordKey(chord.text) === null ? [] : [bars[bar]?.[i]]
+      ),
+    }))
+    /** The sections that a word's notes are sung in */
+    const sungIn = (at: SyllableAt[]): string[] => {
+      const ids = new Set(at.map(syllableId))
+      return marked
+        .filter(({ lines }) =>
+          lines.some(line => line.some(word => word.at.some(each => ids.has(syllableId(each)))))
         )
-        const at = drawn?.[nth]
-        return at && placeOf(at)
-      },
-      wordsOf: (section, line) =>
-        (wordsIn(marked[section])[line] ?? []).map(word => ({
-          ...word,
-          sungIn: marked
-            .filter(each =>
-              wordsIn(each).some(own =>
-                own.some(({ at }) => at.length && word.at.length && wordId(at) === wordId(word.at))
-              )
-            )
-            .map(({ label }) => label as string),
-        })),
+        .map(({ label }) => label)
     }
+    let n = 0
+    const sections = new ChordProParser().parse(text).sections.map(({ label, lines }, section) => ({
+      label: label as string,
+      lines: lines.map(({ segments }, line): LineChords => {
+        const units = groupSegmentsIntoUnits(segments)
+        const own = marked[section]?.lines[line] ?? []
+        return {
+          units: units.map(unit =>
+            unit.map(({ lyrics, chord }) => ({
+              lyrics,
+              chord,
+              at: chord ? chords[n++] : undefined,
+            }))
+          ),
+          words: own.map(word => ({ ...word, sungIn: sungIn(word.at) })),
+        }
+      }),
+    }))
+    return { text, sections }
+  }
+
+  /** The lines that are not as they were, each with what it was, and is: '' for one that has gone */
+  get lines(): ChangedLine[] {
+    const sectionsOf = (text: string) =>
+      new ChordProParser().parse(text).sections.map(({ label, lines }) => ({
+        label: label as string,
+        lines: lines.map(({ segments }) =>
+          segments.map(({ chord, lyrics }) => (chord ? `[${chord}]${lyrics}` : lyrics)).join('')
+        ),
+      }))
+    const now = sectionsOf(this.shown.text)
+    return sectionsOf(this.#before).flatMap(({ label, lines }, i) => {
+      const own = (now[i] as (typeof now)[number]).lines
+      const gone = lines.filter(line => !own.includes(line))
+      const come = own.filter(line => !lines.includes(line))
+      // (a line of chords alone is not there at all once they are taken out)
+      let taken = gone.length - come.length
+      return gone.map(from => {
+        const isTaken = taken > 0 && !from.replace(/\[[^\]]*\]/g, '').trim()
+        if (isTaken) taken--
+        return { section: label, from, to: isTaken ? '' : (come.shift() as string) }
+      })
+    })
   }
 
   /** The sections a chord of the sheet is sung in, each time it is */
@@ -184,11 +248,9 @@ export class ChordSession {
     this.#keep([...this.#log, { ...at, to }])
   }
 
-  /** Put a word in the place of another: `shown` is what is there now, on each of its notes */
-  setWord({ word, shown, to }: WordChange): void {
-    // (what it was at first is what the sheet's own is told by)
-    const first = this.#log.filter(isWord).find(each => wordId(each.word) === wordId(word))
-    this.#keep([...this.#log, { word, shown: first?.shown ?? shown, to }])
+  /** Put words in the place of others: they are told from what is there now */
+  setWords(change: WordChange): void {
+    this.#keep([...this.#log, change])
   }
 
   /** Take back the last change */

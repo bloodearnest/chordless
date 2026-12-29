@@ -5,7 +5,6 @@
 
 import type { PartOfSheet } from './section-place.ts'
 import type { SetlistStructure } from './setlist-structure.ts'
-import type { ChordPlace } from './sheet-chords.ts'
 import type { SpaceOp, SpaceSong } from './space-data-types.ts'
 import type { TeamRole } from './team-roles.ts'
 
@@ -15,8 +14,6 @@ import type { TeamRole } from './team-roles.ts'
 export interface ChartSegment {
   chord: string
   lyrics: string
-  /** Which chord of the lead sheet its chord is, where it can be pressed to change it, put there to be drawn (never by the parser) */
-  place?: ChordPlace
   /** Set by transposeSong */
   transposed?: boolean
   valid?: boolean

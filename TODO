@@ -1,6 +1,6 @@
 song data
-- chart editor: docs/CHART_EDITOR.md, "Decided 2026-12-26". Editing the whole chart as text, and changing chords on the lead sheet, are
-  built, and so is a wrong word put right on the sheet. Next: chords added, then a chord changed in one verse alone
+- chart editor: docs/CHART_EDITOR.md, "The song editor". A song's words and chords are changed on its lead sheet, or its chart as text, and saved as
+  a variant. Next: fixing a mistake in the song itself, chords added, then a chord changed in one verse alone
 - songs in more than one language, a section at a time, chosen in a setlist's structure: docs/SONG_LANGUAGES.md. Its second slice waits
   for a real example (Holy Forever, from the owner)
 - at import, when the chart's CCLI number finds a song and a song with no CCLI number has the same title,

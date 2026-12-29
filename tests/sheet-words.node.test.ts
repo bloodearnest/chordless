@@ -7,15 +7,15 @@ import { readMusicXml } from '../src/js/score-musicxml-read.ts'
 import { sheetChart } from '../src/js/sheet-chart.ts'
 import { traceChart } from '../src/js/sheet-chords.ts'
 import {
-  divide,
+  changeLine,
   fitTo,
   markChart,
-  type WordChange,
+  type SyllableChange,
+  withHyphens,
   withWordsOf,
-  wordId,
   wordsOfLine,
 } from '../src/js/sheet-words.ts'
-import { markOf, syllableAt } from '../src/js/syllable-marks.ts'
+import { markOf, syllableAt, syllableId } from '../src/js/syllable-marks.ts'
 import { must } from './must.ts'
 import { measure, melodyOf } from './score-build.ts'
 
@@ -52,11 +52,23 @@ const wordsIn = (traced: ReturnType<typeof trace>) => {
     .filter(line => line && !line.startsWith('{'))
     .flatMap(line => wordsOfLine(line.replace(/\[[^\]]*\]/g, ''), places))
 }
-/** Put a word in the place of the one that is shown as this */
-function put(traced: ReturnType<typeof trace>, shown: string, to: string[]): WordChange {
-  const { at, parts } = must(wordsIn(traced).find(({ parts }) => parts.join('') === shown))
-  return { word: at, shown: parts, to }
+/** What is to be changed for a line to be as it is typed */
+const put = (words: Old[], typed: string): SyllableChange[] => {
+  const changes = changeLine(typed, words)
+  assert.ok(Array.isArray(changes), JSON.stringify(changes))
+  return changes.flatMap(({ syllables }) => syllables)
 }
+type Old = Parameters<typeof changeLine>[1][number]
+/** Words of a line on notes of their own, as they are typed */
+const line = (text: string): Old[] => {
+  let event = 0
+  return text.split(' ').map(word => {
+    const parts = word.split('-')
+    return { parts, at: parts.map(() => ({ bar: 0, voice: 0, event: event++, row: 0 })) }
+  })
+}
+const notesOf = (typed: string, words: Old[]) =>
+  put(words, typed).map(({ at, to, isJoined }) => `${at.event} ${to}${isJoined ? '-' : ''}`)
 const syllablesOf = (score: Score, bar = 0) =>
   must(score.measures[bar])
     .voices.flat()
@@ -70,18 +82,13 @@ describe('the words of a chart, on its sheet', () => {
       ['Mer|cy', 'falls', 'Power', 'Glo|ry', 'falls', 'down', 'Sing']
     )
     assert.deepEqual(must(words[2]).at, [{ bar: 0, voice: 0, event: 3, row: 0 }])
-    assert.equal(wordId(must(words[3]).at), 'word 0/0/0/1')
     assert.equal(trace().change(NONE).text, text)
     assert.deepEqual(trace().change(NONE).score, sheet)
   })
 
   it('are changed in the text and the sheet, which keeps its own capitals and commas', () => {
     const traced = trace()
-    const words = [
-      put(traced, 'Mercy', ['Bless', 'ing']),
-      put(traced, 'Power', ['Here']),
-      put(traced, 'Sing', ['Shout']),
-    ]
+    const words = put(wordsIn(traced), 'Bless-ing falls Here Glo-ry falls down Shout')
     const { text: changed, score } = traced.change({ chords: [], words })
     assert.match(changed, /\[G\]Bless\[C\]ing falls\nHere/)
     assert.match(changed, /\[D\]Shout/)
@@ -97,7 +104,7 @@ describe('the words of a chart, on its sheet', () => {
 
   it('are found again after they are changed, by the sheet that the variant was made from', () => {
     const traced = trace()
-    const words = [put(traced, 'Mercy', ['Wa', 'ter']), put(traced, 'Power', ['Here'])]
+    const words = put(wordsIn(traced), 'Wa-ter falls Here Glory falls down Sing')
     const chords = [{ bar: 0, index: 1, to: null }]
     const { text: changed, score } = traced.change({ chords, words })
     const again = trace(score, changed, [sheet, score])
@@ -110,8 +117,33 @@ describe('the words of a chart, on its sheet', () => {
       { bar: 0, index: 0 },
       { bar: 1, index: 0 },
     ])
-    const back = again.change({ chords: [], words: [put(again, 'Here', ['Power'])] })
+    const back = again.change({
+      chords: [],
+      words: put(wordsIn(again), 'Water falls Power Glory falls down Sing'),
+    })
     assert.match(back.text, /Power/)
+  })
+
+  it('can be joined or divided, on the chart and the sheet, with a chord between them, and are found again', () => {
+    const traced = trace()
+    const change = (typed: string) =>
+      traced.change({ chords: [], words: put(wordsIn(traced), typed) })
+    const parted = change('Mer cy falls Power Glo-ry falls-down Sing')
+    assert.match(parted.text, /\[G\]Mer \[C\]cy falls/)
+    assert.match(parted.text, /ry fallsdown/)
+    assert.deepEqual(
+      syllablesOf(parted.score).map(row => row.join('/')),
+      ['Mer/Glo-', 'cy/ry', 'falls,/falls-', "pow'r/down"]
+    )
+    const again = trace(parted.score, parted.text, [sheet])
+    const ids = (words: Old[]) => words.flatMap(({ at }) => at.map(syllableId))
+    assert.deepEqual(ids(wordsIn(again)), ids(wordsIn(traced)))
+    const back = again.change({
+      chords: [],
+      words: put(wordsIn(again).slice(0, 2), 'Mer-cy'),
+    })
+    assert.match(back.text, /\[G\]Mer\[C\]cy falls/)
+    assert.deepEqual(syllablesOf(back.score)[0], ['Mer-', 'Glo-'])
   })
 
   it('are not looked for on a sheet with other notes, and its chords are found where its words are not', () => {
@@ -165,32 +197,80 @@ describe('a word that is typed', () => {
     assert.equal(fitTo('“sing', 'sing', '(sing'), '“sing')
     assert.equal(fitTo('sing', '', '…'), 'sing…')
   })
+})
 
-  it('is one word, that a chart can hold', () => {
-    for (const typed of ['', '  ', 'two words', '…', '[G]', '{x', '#one', 'a|b', 'mer-'])
-      assert.equal(divide(typed, ['a']), 'word', typed)
-    assert.deepEqual(divide(' heaven ', ['God']), ['heaven'])
-    assert.deepEqual(divide('ever-present', ['God']), ['ever-present'])
+describe('a line that is typed', () => {
+  const words = line('Rip-ping through the vleil')
+
+  it('has a hyphen where a word goes on to its next note, and is as it was without them too', () => {
+    assert.equal(withHyphens(words), 'Rip-ping through the vleil')
+    assert.equal(withHyphens([{ parts: ['', 'power'] }]), 'power')
+    assert.deepEqual(changeLine('Rip-ping through the vleil', words), [])
+    assert.deepEqual(changeLine('  Ripping  through the\nvleil ', words), [])
   })
 
-  it('is divided as the old one was, where what changed is within a syllable', () => {
-    assert.deepEqual(divide('Mercy', ['mer', 'cy']), ['Mer', 'cy'])
-    assert.deepEqual(divide('mercyy,', ['mer', 'cy']), ['mer', 'cyy,'])
-    assert.deepEqual(divide('hallelujaah', ['hal', 'le', 'lu', 'jah']), ['hal', 'le', 'lu', 'jaah'])
+  it('changes only the words that are others, each run of them by itself', () => {
+    assert.deepEqual(notesOf('Rip-ping through the veil', words), ['4 veil'])
+    assert.equal((changeLine('Tear-ing through the veil', words) as unknown[]).length, 2)
+    assert.deepEqual(notesOf('Tear-ing through a veil', words), [
+      '0 Tear-',
+      '1 ing',
+      '3 a',
+      '4 veil',
+    ])
+  })
+
+  it('joins words and divides them, where there are as many pieces as notes', () => {
+    assert.deepEqual(notesOf('Rip-ping through the-vleil', words), ['3 the-', '4 vleil'])
+    assert.deepEqual(notesOf('Rip ping through the vleil', words), ['0 Rip', '1 ping'])
+    assert.deepEqual(notesOf('Rip-ping-through the vleil', words), [
+      '0 Rip-',
+      '1 ping-',
+      '2 through',
+    ])
+  })
+
+  it('divides a word typed with no hyphens as the old one was, where what changed is within a syllable', () => {
+    assert.deepEqual(notesOf('ripping through the vleil', words), ['0 rip-', '1 ping'])
+    const long = line('hal-le-lu-jah')
+    assert.deepEqual(notesOf('hallelujaah', long), ['0 hal-', '1 le-', '2 lu-', '3 jaah'])
+    assert.deepEqual(notesOf('haallelujah', long), ['0 haal-', '1 le-', '2 lu-', '3 jah'])
     // (between two, it could be of either)
-    assert.equal(divide('halleluljah', ['hal', 'le', 'lu', 'jah']), 'divide')
-    assert.deepEqual(divide('tommorrow', ['to', 'mor', 'row']), ['to', 'mmor', 'row'])
+    assert.deepEqual(changeLine('halleluljah', long), {
+      kind: 'divide',
+      text: 'halleluljah',
+      notes: 4,
+      pieces: 1,
+    })
   })
 
-  it('is divided at its hyphens, and otherwise asked about', () => {
-    assert.deepEqual(divide('bless-ing', ['mer', 'cy']), ['bless', 'ing'])
-    assert.equal(divide('bless-ed-ness', ['mer', 'cy']), 'notes')
-    assert.equal(divide('love-', ['mer', 'cy']), 'word')
-    assert.equal(divide('blessing', ['mer', 'cy']), 'divide')
-    assert.equal(divide('mercifully', ['mer', 'cy']), 'divide')
-    assert.equal(divide('mercy', ['', 'mercy']), 'divide')
-    // (a hyphen it had already divides nothing)
-    assert.deepEqual(divide('well-knownn', ['well-', 'known']), ['well', 'knownn'])
-    assert.deepEqual(divide('a-b-c', ['a-', 'b']), ['a-', 'b-c'])
+  it('says which word it cannot place, and why', () => {
+    const why = (typed: string) => {
+      const problem = changeLine(typed, words)
+      assert.ok(!Array.isArray(problem))
+      const { kind, text, notes, pieces } = problem
+      return [kind, text, notes, pieces]
+    }
+    assert.deepEqual(why('Tearing through the vleil'), ['divide', 'Tearing', 2, 1])
+    assert.deepEqual(why('Mercifully through the vleil'), ['divide', 'Mercifully', 2, 1])
+    assert.deepEqual(why('Rip-ping-ly through the vleil'), ['notes', 'Rip-ping-ly', 2, 3])
+    assert.deepEqual(why('Rip-ping right through the vleil'), ['extra', 'right', 0, 1])
+    assert.deepEqual(why('Rip-ping the vleil'), ['missing', 'through', 1, 0])
+    assert.deepEqual(why(''), ['missing', 'Ripping through the vleil', 5, 0])
+    assert.deepEqual(why('Rip-ping in to it all vleil'), ['notes', 'in to it all', 2, 4])
+    for (const wrong of ['[G]', '{x', '#one', 'a|b', 'vleil-', '–'])
+      assert.deepEqual(why(`Rip-ping through the ${wrong}`).slice(0, 2), ['word', wrong])
+    // (a word that was there already is not looked at)
+    assert.ok(Array.isArray(changeLine('– sing', [...line('–'), ...line('sin')])))
+  })
+
+  it('that has a word with no letters on a note asks where another in its place divides', () => {
+    const odd = [{ parts: ['', 'power'], at: must(line('a-b')[0]).at }]
+    assert.deepEqual(changeLine('powers', odd), {
+      kind: 'divide',
+      text: 'powers',
+      notes: 2,
+      pieces: 1,
+    })
   })
 })

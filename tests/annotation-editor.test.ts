@@ -5,10 +5,6 @@ import type {
   AnnotationEditorRequest,
 } from '../src/components/annotation-editor.ts'
 
-import type { LineChordsEditor } from '../src/components/line-chords.ts'
-import type { LineChords } from '../src/js/line-chords.ts'
-import { A11Y, waitUntil } from './test-helpers.ts'
-
 const { describe, it } = window
 
 const request = (set: Partial<AnnotationEditorRequest> = {}): AnnotationEditorRequest => ({
@@ -58,7 +54,6 @@ describe('annotation-editor', () => {
       action: 'save',
       text: 'softly',
       kind: 'private',
-      changes: { chords: [], words: [] },
     })
     expect(dialog.open).to.equal(false)
   })
@@ -81,7 +76,7 @@ describe('annotation-editor', () => {
     expect(text.value).to.equal('repeat 4×')
     expect(radio('Everyone').checked).to.equal(true)
     button('Delete')?.click()
-    expect(await answer).to.deep.equal({ action: 'delete', changes: { chords: [], words: [] } })
+    expect(await answer).to.deep.equal({ action: 'delete' })
   })
 
   it('shares with everyone only for those who can, and says what everyone is', async () => {
@@ -109,12 +104,7 @@ describe('annotation-editor', () => {
     writer.radio('Everyone').click()
     await writer.editor.updateComplete
     writer.button('Done')?.click()
-    expect(await writer.answer).to.deep.equal({
-      action: 'save',
-      text: '',
-      kind: 'shared',
-      changes: { chords: [], words: [] },
-    })
+    expect(await writer.answer).to.deep.equal({ action: 'save', text: '', kind: 'shared' })
   })
 
   it('has no choice of where it is shown: an annotation is for this song in this setlist', async () => {
@@ -135,124 +125,6 @@ describe('annotation-editor', () => {
     await editor.updateComplete
     ;((editor.shadowRoot as ShadowRoot).querySelector('dialog') as HTMLDialogElement).close()
     expect(await latest).to.equal(null)
-  })
-
-  describe('on a line whose chords can be changed', () => {
-    const at = { bar: 0, index: 0 }
-    const chords: LineChords = {
-      units: [[{ lyrics: 'grace', chord: 'G', at }]],
-      frame: { key: 'G', capo: 0, nashville: false, nashvilleMinor: 'relative-major' },
-    }
-    const parts = ({ editor, dialog }: Awaited<ReturnType<typeof open>>) => {
-      const line = dialog.querySelector('line-chords') as LineChordsEditor
-      return {
-        line,
-        details: dialog.querySelector('details') as HTMLDetailsElement,
-        seenBy: dialog.querySelector('fieldset') as HTMLFieldSetElement,
-        field: () => line.shadowRoot?.querySelector('input') as HTMLInputElement,
-        focused: () => editor.shadowRoot?.activeElement?.localName,
-        async unfold() {
-          ;(dialog.querySelector('summary') as HTMLElement).click()
-          await editor.updateComplete
-          await line.updateComplete
-          await Promise.resolve()
-        },
-      }
-    }
-
-    it('is the annotation first, with the chords folded away; a chord typed there goes with it', async () => {
-      const opened = await open({ chords })
-      const { details, seenBy, field, focused, unfold } = parts(opened)
-      expect(details.open).to.equal(false)
-      expect(focused()).to.equal('textarea')
-      await expect(opened.editor).to.be.accessible(A11Y)
-      await unfold()
-      expect(details.open).to.equal(true)
-      expect(focused()).to.equal('line-chords')
-      // (who sees it is asked once there is something to see)
-      expect(seenBy.hidden).to.equal(true)
-      await expect(opened.editor).to.be.accessible(A11Y)
-      type(opened.text, 'softly')
-      await opened.editor.updateComplete
-      expect(seenBy.hidden).to.equal(false)
-      field().value = 'em'
-      field().dispatchEvent(new Event('input'))
-      opened.button('Done')?.click()
-      expect(await opened.answer).to.deep.equal({
-        action: 'save',
-        text: 'softly',
-        kind: 'private',
-        changes: { chords: [{ at, to: 'Em' }], words: [] },
-      })
-    })
-
-    it('stays open for the next line, at its chords, until it is folded', async () => {
-      const opened = await open({ chords })
-      const { details, focused, unfold } = parts(opened)
-      await unfold()
-      opened.button('Cancel')?.click()
-      await opened.answer
-      const again = opened.editor.edit(request({ chords: { ...chords } }))
-      await waitUntil(
-        () => opened.dialog.open && focused() === 'line-chords',
-        'it is at the chords'
-      )
-      expect(details.open).to.equal(true)
-      await unfold()
-      expect(details.open).to.equal(false)
-      opened.button('Cancel')?.click()
-      await again
-    })
-
-    it('is done with Enter in the chord’s box, but not on a chord or with what is no chord', async () => {
-      const opened = await open({ chords, isNew: false, text: 'softly' })
-      const { line, field, details, unfold } = parts(opened)
-      const enter = (on: Element | null | undefined) =>
-        on?.dispatchEvent(
-          new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, composed: true })
-        )
-      await unfold()
-      enter(line.shadowRoot?.querySelector('button'))
-      field().dispatchEvent(
-        new KeyboardEvent('keydown', { key: 'a', bubbles: true, composed: true })
-      )
-      field().value = 'hello'
-      field().dispatchEvent(new Event('input'))
-      await unfold()
-      for (const label of ['Done', 'Delete']) opened.button(label)?.click()
-      await opened.editor.updateComplete
-      await line.updateComplete
-      expect(opened.dialog.open).to.equal(true)
-      expect(details.open).to.equal(true)
-      expect(line.shadowRoot?.querySelector('.error')).to.not.equal(null)
-      field().value = 'D'
-      field().dispatchEvent(new Event('input'))
-      enter(field())
-      expect(await opened.answer).to.deep.include({
-        text: 'softly',
-        changes: { chords: [{ at, to: 'D' }], words: [] },
-      })
-    })
-
-    it('says that there are words to change, where there are', async () => {
-      const word = { parts: ['grace'], at: [{ bar: 0, voice: 0, event: 0, row: 0 }], sungIn: [] }
-      const units = [[{ lyrics: 'grace', chord: 'G', at, word }]]
-      const opened = await open({ chords: { ...chords, units } })
-      expect(opened.dialog.querySelector('summary')?.textContent).to.equal('Edit chords and words')
-      opened.button('Cancel')?.click()
-      const alone = await open({ chords: { ...chords, units }, chordsOnly: true })
-      expect(alone.dialog.querySelector('h2')?.textContent).to.equal('Chords and words of “grace”')
-      alone.button('Cancel')?.click()
-    })
-
-    it('has only them where there are no annotations', async () => {
-      const opened = await open({ chords, chordsOnly: true })
-      expect(opened.text).to.equal(null)
-      expect(opened.dialog.querySelector('details')).to.equal(null)
-      expect(parts(opened).line.sungIn(at)).to.deep.equal([])
-      opened.button('Cancel')?.click()
-      expect(await opened.answer).to.equal(null)
-    })
   })
 
   describe('where it opens', () => {

@@ -1,5 +1,5 @@
 /**
- * What to do in edit mode, said as it is turned on (docs/CHART_EDITOR.md, "Press and hold"): a hold cannot be seen, so it is told. Until it is
+ * What to do in edit mode, said as it is turned on (docs/CHART_EDITOR.md, "The song editor"): a hold cannot be seen, so it is told. Until it is
  * told not to on this device; and it goes once something was held, or edit mode is left, as it may be over what comes next.
  */
 
@@ -16,10 +16,9 @@ export function hideEditHint(): void {
   shown = ''
 }
 
-/** `of`: what holding a line is for on the page (the library has no annotations) */
-export function showEditHint(of: 'line' | 'chords'): void {
+export function showEditHint(): void {
   if (!getEditHint()) return
-  shown = t(of === 'line' ? 'edit-hint-line' : 'edit-hint-chords', { by: pressedBy() })
+  shown = t('edit-hint-line', { by: pressedBy() })
   toast(shown, { action: { label: t('edit-hint-off'), run: () => setEditHint(false) } })
   window.addEventListener(AnnotationRequestEvent.type, hideEditHint, { once: true })
 }

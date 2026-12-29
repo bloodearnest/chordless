@@ -183,15 +183,6 @@ body {
   z-index: 1000;
 }
 
-/* (above the bar that says how many chords are changed: chord-editor.ts) */
-body[data-chords-changed] #media-player {
-  bottom: calc(3.6rem + env(safe-area-inset-bottom));
-}
-
-body[data-chords-changed] song-content {
-  padding-bottom: 4.5rem;
-}
-
 /* View Transitions: the router starts one when it swaps the view */
 ::view-transition-old(root),
 ::view-transition-new(root) {

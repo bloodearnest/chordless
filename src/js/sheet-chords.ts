@@ -13,10 +13,9 @@ import { isChord, sheetChart } from './sheet-chart.ts'
 import {
   changeMarked,
   changeSyllables,
-  type LineWord,
   markChart,
+  type SyllableChange,
   typedSyllables,
-  type WordChange,
   withWordsOf,
 } from './sheet-words.ts'
 import { markSyllables, type SyllableAt, syllableAt, unmarked } from './syllable-marks.ts'
@@ -44,7 +43,7 @@ export interface TracedChart {
 /** What is to be changed */
 export interface SheetChanges {
   chords: ChordChange[]
-  words: WordChange[]
+  words: SyllableChange[]
 }
 
 /** A sheet and its chart with some chords and words changed, and which chord of the sheet before that each of theirs is */
@@ -53,28 +52,8 @@ export interface ChangedChart {
   text: string
   /** Those of the chart, in the order it writes them */
   chords: ChordAt[]
-  /** Those of each bar of the sheet */
-  bars: ChordAt[][]
   /** The text with the mark of each syllable of the sheet in it, and which each is: null where its words were not found */
   words: Words | null
-}
-
-/** A chord that is shown, and can be pressed: which of the sheet's it is, and whether it was changed */
-export interface ChordPlace {
-  at: ChordAt
-  changed: boolean
-}
-
-/** A song with the changes in it, and which chord and syllables of the sheet what is shown is */
-export interface ShownChords {
-  text: string
-  score: Score
-  /** The chords of the chart, in the order it writes them */
-  inText: ChordPlace[]
-  /** The nth chord of a bar of the sheet, as the bar grid has them (it draws no words that are written as chords) */
-  inBar(bar: number, nth: number): ChordPlace | undefined
-  /** The words of a line of a section of the chart: none where they were not found on the sheet */
-  wordsOf(section: number, line: number): LineWord[]
 }
 
 /** What stands for a bar of rest, where a section with no words has no chord left: with none it would be no section */
@@ -167,9 +146,6 @@ function tracedChart(
       )
       return {
         chords: chords.filter(stays),
-        bars: score.measures.map((measure, bar) =>
-          measure.chords.map((_, index) => ({ bar, index })).filter(stays)
-        ),
         score: changeSyllables(
           withChords(score, (chord, at) => next(at, chord)),
           syllables

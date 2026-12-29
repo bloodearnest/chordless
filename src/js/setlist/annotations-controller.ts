@@ -20,14 +20,13 @@ import {
   sharedAnnotations,
 } from '../annotations/store.ts'
 import { isAnnotation } from '../annotations/validate.ts'
-import type { ChartAnnotation, ParsedChart, Setlist, SharedChartAnnotation } from '../data-types.ts'
+import type { ChartAnnotation, Setlist, SharedChartAnnotation } from '../data-types.ts'
 import { reportError } from '../telemetry/telemetry.ts'
 import { t } from '../text.ts'
 import { toast } from '../toast.ts'
 import { ulid } from '../ulid.ts'
 import { errorMessage } from '../utils/errors.ts'
 import type { AccessController } from './access-controller.ts'
-import type { ChordsController } from './chords-controller.ts'
 import { loadSetlistAnnotations, type SongRef, saveSetlistAnnotations } from './local-state.ts'
 import type { RuntimeSong } from './runtime-songs.ts'
 
@@ -37,16 +36,12 @@ export interface AnnotationsHost {
   readonly songs: RuntimeSong[]
   readonly currentSetlist: Setlist | undefined
   readonly currentSetlistId: string | null
-  /** A song's chart as it is shown: with chords in it that were changed and are not saved, if there are any */
-  chartShown(song: RuntimeSong): ParsedChart
   /** Keep these as the annotations everyone with the setlist sees on the song at `index` */
   setAnnotations(index: number, annotations: SharedChartAnnotation[]): Promise<void>
   /** Whether the user may change the setlist for everyone, its shared annotations too, and share one with everyone */
   readonly access: Pick<AccessController, 'mayControl' | 'mayShare'>
   /** Have a song shown as everything is for it now, if it is drawn */
   refreshSong(index: number): Promise<void>
-  /** The songs' chords, which are changed in the same editor as a line's annotation */
-  readonly chords: Pick<ChordsController, 'sungIn' | 'change'>
   /** The annotations drawn have changed: the bar under the header says whether the song has one */
   annotationsShown(): void
 }
@@ -181,13 +176,8 @@ export class AnnotationsController {
     )
   }
 
-  /** Edit mode was left: the chords are folded away in the editor when it is next opened */
-  foldChords(): void {
-    if (this.#editor) this.#editor.chordsOpen = false
-  }
-
   async #edit(event: AnnotationRequestEvent) {
-    const { songIndex: index, chords } = event
+    const { songIndex: index } = event
     const song = this.#host.songs[index]
     const sources = song && this.#sources.get(song)
     if (!song || !sources) return
@@ -212,11 +202,8 @@ export class AnnotationsController {
       kind: existing?.kind ?? DEFAULT_ANNOTATION_KIND,
       canShare: await this.#host.access.mayShare(),
       isNew: !existing,
-      chords,
-      sungIn: at => this.#host.chords.sungIn(song, at),
     })
     if (!result) return
-    if (chords) this.#host.chords.change(song, result.changes, chords.frame)
 
     if (result.action === 'delete' || !result.text) {
       if (existing)
@@ -228,7 +215,7 @@ export class AnnotationsController {
         )
       return
     }
-    // (only its chords were changed)
+    // (it was left as it is)
     if (existing && result.text === annotation.body.text && result.kind === existing.kind) return
     const next = putAnnotation(
       sources,
@@ -242,7 +229,7 @@ export class AnnotationsController {
     { spot, sectionIndex: index }: AnnotationRequestEvent,
     song: RuntimeSong
   ): ChartAnnotation['anchor'] {
-    const { sections } = this.#host.chartShown(song)
+    const { sections } = song.parsed
     if (spot.place === 'song' || !sections[index]) return { kind: 'song' }
     if (spot.place === 'line') return lineAnchor(sections, index, spot.line)
     if (spot.place === 'bar') return barAnchor(sections, index, spot.bar)
@@ -251,7 +238,7 @@ export class AnnotationsController {
 
   /** What the annotation is on, for the editor's heading: “Amazing grace”, a bar of Intro, Chorus, the song */
   #about({ spot, sectionIndex }: AnnotationRequestEvent, song: RuntimeSong): string {
-    const section = this.#host.chartShown(song).sections[sectionIndex]
+    const section = song.parsed.sections[sectionIndex]
     if (spot.place === 'song') return t('annotation-about-song')
     const label = section?.label
     if (spot.place === 'bar')

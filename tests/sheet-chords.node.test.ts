@@ -83,8 +83,7 @@ describe('the chords of a chart on its lead sheet', () => {
   })
 
   it('say which of the sheet’s they were, once some are taken out', () => {
-    const { chords, bars } = trace(song).change(ofChords([{ bar: 1, index: 0, to: null }]))
-    assert.deepEqual(bars, [[{ bar: 0, index: 0 }], [{ bar: 1, index: 1 }]])
+    const { chords } = trace(song).change(ofChords([{ bar: 1, index: 0, to: null }]))
     assert.deepEqual(chords, [
       { bar: 0, index: 0 },
       { bar: 1, index: 1 },

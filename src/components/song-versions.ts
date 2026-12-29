@@ -29,8 +29,8 @@ import { toast } from '../js/toast.ts'
 import { errorMessage } from '../js/utils/errors.ts'
 import { givenName } from '../js/variant-name.ts'
 import { describeNumber, describeUse, viewsOf } from '../js/version-views.ts'
-import type { ChartEditor } from './chart-editor.ts'
-import './chart-editor.ts'
+import type { SongEditor } from './song-editor.ts'
+import './song-editor.ts'
 import { buttonStyles } from './shared-styles.ts'
 import { renderVariantName, variantNameStyles } from './variant-name.ts'
 
@@ -120,7 +120,7 @@ export class SongVersions extends LitElement {
   /** The church whose song they change, '' for none (`churchChanged`) */
   declare _church: string
 
-  #editor: Ref<ChartEditor> = createRef()
+  #editor: Ref<SongEditor> = createRef()
 
   static override styles = [
     buttonStyles,
@@ -518,7 +518,7 @@ export class SongVersions extends LitElement {
             `
             : nothing
         }
-        <chart-editor ${ref(this.#editor)} @chart-editor:edited=${() => this.#edited()}></chart-editor>
+        <song-editor ${ref(this.#editor)} @chart-editor:edited=${() => this.#edited()}></song-editor>
       </section>
     `
   }

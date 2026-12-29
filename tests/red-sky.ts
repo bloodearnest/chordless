@@ -43,3 +43,29 @@ export async function addRedSky(db: ChordlessDB): Promise<SongRecord> {
   await db.saveScore(scoreRecord(song.uuid, writeMusicXml(SCORE), 'G'))
   return song
 }
+
+const STARS_SCORE = melodyOf(null, [
+  measure(1, ['r:4'], {
+    section: 'INTRO',
+    chords: [
+      [0, 'G'],
+      [2, 'C'],
+    ],
+  }),
+  measure(2, ['B4:4:Stars'], { section: 'CHORUS', chords: [[0, 'D']] }),
+  measure(3, ['r:4'], {
+    chords: [
+      [0, 'G'],
+      [1, 'C'],
+      [2, 'Em'],
+    ],
+  }),
+])
+
+/** Another, with an intro of chords alone, and a line of them after its words */
+export async function addStars(db: ChordlessDB): Promise<SongRecord> {
+  const text = `{title: Stars}\n{key: G}\n\n${sheetChart(STARS_SCORE, null, { key: 'G' })}`
+  const song = await createSong(text, { importSource: 'songselect-lead-sheet' }, db)
+  await db.saveScore(scoreRecord(song.uuid, writeMusicXml(STARS_SCORE), 'G'))
+  return song
+}

@@ -86,6 +86,11 @@ async function write(page: Page, about: string, text: string) {
   await editor(page).getByRole('button', { name: 'Done' }).click()
   await expect(editor(page)).toBeHidden()
 }
+/** A chord: as wide as its text, and as tall as its row (a font is taller than that, by as much as the browser likes) */
+const boxOfChord = async (chord: Locator) => {
+  const [text, row] = [await boxOf(chord.locator('chord-display')), await boxOf(chord)]
+  return { x: text.x, width: text.width, y: row.y, height: row.height }
+}
 const boxOf = async (locator: Locator) =>
   (await locator.boundingBox()) as { x: number; y: number; width: number; height: number }
 
@@ -131,8 +136,8 @@ for (const width of [320, 375, 1100])
     }).toPass()
     const clear = async () => {
       const own = await boxOf(note.first())
-      for (const chord of await lines.nth(1).locator('.placed').all()) {
-        const { x, y, width, height } = await boxOf(chord)
+      for (const chord of await lines.nth(1).locator('.chord:not(.chord-empty)').all()) {
+        const { x, y, width, height } = await boxOfChord(chord)
         const isApart =
           own.x >= x + width ||
           own.x + own.width <= x ||
@@ -144,7 +149,7 @@ for (const width of [320, 375, 1100])
     await expect(clear).toPass()
     if (width < 400) {
       const long = await boxOf(lines.nth(0).locator('.annotation'))
-      const chord = await boxOf(lines.nth(0).locator('.placed').first())
+      const chord = await boxOfChord(lines.nth(0).locator('.chord:not(.chord-empty)').first())
       expect(long.y + long.height).toBeLessThanOrEqual(chord.y + 4)
     }
     const overBar = async (grid: Locator, bar: number, text: string) => {
@@ -185,6 +190,6 @@ for (const width of [320, 375, 1100])
     await expect(editor(page).getByRole('textbox')).toHaveValue('drums in')
     await editor(page).getByRole('button', { name: 'Delete' }).click()
     await expect(lines.nth(1).locator('.annotation')).toHaveText(['stop'])
-    await hold(lines.nth(1).locator('.placed').first(), editor(page))
+    await hold(lines.nth(1).locator('chord-display').first(), editor(page))
     await expect(editor(page)).toContainText('New annotation')
   })
