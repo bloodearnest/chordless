@@ -67,7 +67,7 @@ In the song editor ("The song editor", below), a line at a time. (`src/js/sheet-
 |---|---|---|
 | 1 | **The fallback**: "Edit chart" in the song's details, the whole chart as text, saved as a variant with a name; "Use in this setlist" and "Make this the default"; Undo | a chart is edited, saved, used in a setlist and undone |
 | 2 | **Change and remove chords** of a lead sheet version, on the chart: saved as a new variant, or into one of the person's | a chorus is reharmonised, and the chart, the grid and the sheet all show it, in any key |
-| 3 | **Add chords**, on a word and in the bar grid | a passing chord is added between two words |
+| 3 | **Add chords**, on a word (built) and in the bar grid | a passing chord is added between two words |
 | 4 | **The same presses on a version with no lead sheet** (changing a word of one that has is built) | a typo is put right from its line |
 
 **Slice 1, as built** (`src/components/chart-editor.ts`, `src/js/edited-chart.ts`): "Edit chart" beside each variant in the song's details, for a worship leader or an admin,
@@ -124,7 +124,7 @@ editor for a day, and that was not a good idea (the owner). So holding a line in
 - **Everything on the chart that is annotated is pressed and held** (`src/js/long-press.ts`), never tapped: swipes and stray taps opened the editors. A right click does the same, and Enter on
   the keyboard. As a hold cannot be seen, a toast says so ("Right-click", on a device used with a mouse) each time edit mode is turned on, with "Don’t show again", which is kept on the device (`src/js/edit-hint.ts`).
 - **It asks first what one is doing**: *fixing a mistake*, or *making a new variant*. A variant that an edit made is itself changed, and nothing is asked.
-- **Then**: adding a chord to a word; then "just this verse" (below), which is asked there too.
+- **Then**: "just this verse" (below), which is asked there too.
 
 ### Fixing a mistake (the owner, 2026-12-28; built 2026-12-29)
 
@@ -141,6 +141,20 @@ song's details say that it was fixed, with "Go back to the original". Whoever ma
 - **A larger change**, of the notes or the bars, is to be a fork: the whole changed sheet, copy on write, with the whole original beside it (`baseMusicxml` in the song's bundle, CENTRAL_STORAGE.md).
   Devices keep `baseMusicxml`, and any field they do not know, since 2026-12-29: before, one that did not know a field sent the song back without it.
 - Tried on every lead sheet in the backup of 2026-12-29 (145): 870 fixes, each taken back to the very same sheet, and each put on again the same.
+
+### Adding a chord (the owner, 2026-12-29; built)
+
+In a line that is open, **"Add a chord"** puts a "+" over each syllable that has none, inside a word too; the one that is tapped has the box a chord is typed in. They are not there all the time: half the lines have 8 syllables
+or more. "No chord" takes one out again.
+
+- **It is played when the syllable's note starts** (`chordOn`, `src/js/sheet-chords.ts`), so the chart, the bar grid and the sheet music all have it. Where the sheet has a chord at that time that was taken out, it is that one put back.
+- **Every verse that sings the bar has it**, and the editor names them. One with no word at that time has it on the next, as the generator does (`placeAdded`); on the words that lead into a section, it is that section's.
+- **It is known by its bar and its beat**, not by a place among the bar's chords, so the sheet's own keep theirs. In a sheet that was fixed they are a list of their own (`added`), and the fixes are then `v: 2`: an app that only
+  knows 1 would take them for the sheet's own chords.
+- **An edited variant is laid out by the sheet it was made from**, and the chords that one has not are put where they were put at first, so it can be edited again.
+- Tried on the 145 lead sheets of the backup of 2026-12-29, at each of the 21,150 times that have a syllable and no chord: 96% gave the very chart the generator makes of a sheet with that chord. The others differ by a word, in a verse with
+  none there. Six at once were taken back to the same sheet in all, and put on again the same. As a variant, the words of two (In Christ Alone, King Of Kings) were not found again: their chords can be changed, and their text.
+- **Left**: a chord where nobody sings (in an intro, or between two lines), from the bar grid.
 
 ### Next: every verse, or just this one (the owner, 2026-12-28)
 

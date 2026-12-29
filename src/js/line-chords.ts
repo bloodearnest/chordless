@@ -12,11 +12,15 @@ export interface LinePiece {
   chord: string
   /** Which of the sheet's it is */
   at?: ChordAt | undefined
+  /** With no chord: where one that is added over its start would be */
+  free?: ChordAt | undefined
 }
 
 export interface LineChords {
   /** The line breaks between units, never inside one */
   units: LinePiece[][]
+  /** The same, with a piece for each syllable, to add chords to: none where there is nowhere to */
+  places: LinePiece[][]
   /** Its words, with the notes of the sheet they are on: none where they were not found there */
   words: LineWord[]
 }

@@ -3,11 +3,13 @@ import { expect } from '@open-wc/testing'
 import { ChordSession } from '../src/js/chord-session.ts'
 import type { SongRecord } from '../src/js/data-types.ts'
 import { type ChordlessDB, openSpace } from '../src/js/db.ts'
+import { undoFixes } from '../src/js/edited-chart.ts'
+import { readMusicXml } from '../src/js/score-musicxml-read.ts'
 import { changeLine, type WordChange } from '../src/js/sheet-words.ts'
 import { createSong } from '../src/js/song-utils.ts'
 import { createSpace, deleteSpace } from '../src/js/space.ts'
 import { must } from './must.ts'
-import { addRedSky, addStars, RED_SKY } from './red-sky.ts'
+import { addMorning, addRedSky, addStars, RED_SKY } from './red-sky.ts'
 import { suppressConsoleLogs } from './test-helpers.ts'
 
 const { describe, it, beforeEach, afterEach } = window
@@ -65,6 +67,74 @@ describe('the changes of a song that are not saved', () => {
     ])
     expect(session.sungIn(C)).to.deep.equal(['VERSE 1', 'VERSE 2'])
     expect(session.sungIn(D)).to.deep.equal(['CHORUS'])
+  })
+
+  describe('can be chords more', () => {
+    const [ING, COMES] = [
+      { bar: 0, start: 1 },
+      { bar: 0, start: 2 },
+    ]
+    const placesOf = (session: ChordSession, section = 0) =>
+      lineOf(session, section)
+        .places.flat()
+        .map(({ lyrics, chord, at, free }) => [lyrics, chord, at ?? free])
+
+    it('on any syllable that has none, in all the verses that sing it', async () => {
+      const session = await start((await addMorning(db)).uuid)
+      expect(placesOf(session)).to.deep.equal([
+        ['Morn', 'G', G],
+        ['ing ', '', ING],
+        ['comes', '', COMES],
+      ])
+      expect(session.sungIn(ING)).to.deep.equal(['VERSE 1', 'VERSE 2'])
+      session.set(ING, 'D')
+      expect(session.shown.text).to.contain('[G]Morn[D]ing comes').and.to.contain('[G]Eve[D]ning')
+      expect(placesOf(session, 1)[1]).to.deep.equal(['ning ', 'D', ING])
+      expect(lineOf(session, 0).units.flat()[1]?.at).to.deep.equal(ING)
+      expect([session.count, session.lines.length]).to.deep.equal([1, 2])
+
+      // Taken out again, it is nothing that was changed
+      session.set(ING, null)
+      expect([session.count, session.changes.chords]).to.deep.equal([0, []])
+    })
+
+    it('but not on what is on no note', async () => {
+      const morning = await addMorning(db)
+      const chart = must(await db.getChordPro(morning.chordproFileId))
+      await db.saveChordPro({ ...chart, content: chart.content.replace('[G]Morn', '– [G]Morn') })
+      expect(placesOf(await start(morning.uuid))[0]).to.deep.equal(['– ', '', undefined])
+    })
+
+    it('where one was taken out, which is then that one changed', async () => {
+      const session = await start()
+      session.set(C, null)
+      expect(placesOf(session)[1]).to.deep.equal(['sky', '', C])
+    })
+
+    it('kept until they are saved: as a fix, which can be added to and taken back, or a variant, which can be changed again', async () => {
+      const morning = await addMorning(db)
+      const first = await start(morning.uuid)
+      first.set(COMES, 'Em')
+      const session = await start(morning.uuid)
+      expect(session.count).to.equal(1)
+      const saved = await session.save({ label: 'Evening', byDefault: false })
+      const again = await start(saved.song.uuid)
+      expect(placesOf(again)[2]).to.deep.equal(['comes', 'Em', { bar: 0, index: 1 }])
+      again.set({ bar: 0, index: 1 }, null)
+      expect(again.shown.text).to.not.contain('[Em]')
+
+      await session.fix()
+      session.clear()
+      const fixed = await start(morning.uuid)
+      expect([fixed.count, placesOf(fixed)[2]]).to.deep.equal([0, ['comes', 'Em', COMES]])
+      fixed.set(ING, 'D')
+      await fixed.fix()
+      fixed.clear()
+      const xml = must(await db.getScore(morning.uuid)).xml
+      expect(must(readMusicXml(xml)).fixes?.added).to.have.length(2)
+      await undoFixes(db, morning.uuid)
+      expect((await start(morning.uuid)).shown.text).to.not.match(/\[(Em|D)\]/)
+    })
   })
 
   it('are the last of each chord, and none for one that is what it was; they are taken back one at a time', async () => {

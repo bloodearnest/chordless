@@ -236,6 +236,42 @@ for (const width of [320, 1100])
     expect(xml).not.toContain('chordless-fixes')
   })
 
+for (const [width, height] of [
+  [320, 568],
+  [1100, 800],
+] as const)
+  test(`a chord is added to part of a word, at ${width} x ${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height })
+    await seedSheet(page)
+    await openApp(page, '/setlist/sheet-setlist/song/0')
+    await enterEditMode(page)
+    await page
+      .locator('#song-bar')
+      .getByRole('button', { name: /words and chords/ })
+      .click()
+    await choose(page, 'Fixing a mistake')
+    await line(page, 1).click()
+    await button(page, 'Add a chord').click()
+    await button(page, 'Add a chord on “ing”').scrollIntoViewIfNeeded()
+    await shot(page, `add-${width}`)
+    expect(await fits(page)).toBe(true)
+    await button(page, 'Add a chord on “ing”').click()
+    await expect(chordBox(page)).toBeFocused()
+    await chordBox(page).fill('f#m')
+    await expect(editor(page)).toContainText('VERSE 1 and VERSE 2')
+    await shot(page, `added-${width}`)
+    expect(await fits(page)).toBe(true)
+    await chordBox(page).press('Enter')
+    await expect(line(page, 1)).toContainText(/A\s*Morn\s*F#m\s*ing\s*E\s*light/)
+    await button(page, 'Next').click()
+    await button(page, 'Fix the song').click()
+    await expect(page.locator('app-toast')).toContainText('Fixed Morning Light.')
+    await expect(page.locator('song-section[data-label="VERSE 2"]')).toContainText('F#m')
+    // (in the sheet's own key)
+    const { xml } = await fromDB(page, 'getScore', 'sheet-song')
+    expect(xml).toMatch(/<root-step>E<\/root-step>\s*<\/root>\s*<kind[^>]*>minor</)
+  })
+
 test('an annotation stays on its line in the variant that a change of the song makes', async ({
   page,
 }) => {

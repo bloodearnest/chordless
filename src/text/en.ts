@@ -2328,6 +2328,12 @@ chords-hint = Tap a chord to change it.
 chord-label = Chord
 chord-wrong = That is not a chord. Try something like Am7, Gsus4 or D/F#.
 chord-none = No chord
+chord-add = Add a chord
+chord-add-where = Where does it go?
+chord-add-tap = Tap the + over a word, or over part of one.
+# $word: the word or the part of one that it goes over
+chord-add-on = Add a chord on “{ $word }”
+chord-add-not = Don’t add one
 # --- Changing a song itself (docs/CHART_EDITOR.md, "The song editor") ---
 
 song-bar-edit = Edit song

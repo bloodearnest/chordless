@@ -9,7 +9,7 @@ import { readMusicXml } from '../src/js/score-musicxml-read.ts'
 import { chartTexts } from '../src/js/score-section.ts'
 import { sectionPlacements } from '../src/js/section-bars.ts'
 import { sheetChart } from '../src/js/sheet-chart.ts'
-import { type ChordChange, traceChart } from '../src/js/sheet-chords.ts'
+import { type ChordChange, chordId, traceChart } from '../src/js/sheet-chords.ts'
 import { must } from './must.ts'
 import { type MeasureOptions, measure, melodyOf } from './score-build.ts'
 
@@ -61,6 +61,129 @@ const song = melodyOf(null, [
     'Sun and moon star'
   ),
 ])
+
+describe('a chord added to a lead sheet', () => {
+  const G7 = (bar: number, start: number) => ({ bar, start, to: 'G7' })
+  const add = (score: Score, ...changes: ChordChange[]) => trace(score).change(ofChords(changes))
+
+  it('is on the syllable it was put on, in every verse, and in its place on the sheet', () => {
+    const { score, text, chords } = add(song, G7(1, 1))
+    assert.deepEqual(chordsOf(score), [['C'], ['F', 'G7', 'G']])
+    assert.deepEqual(linesOf(text), [
+      '[C]',
+      '[F]Red [G7]and [G]blue green',
+      '[F]Sun [G7]and [G]moon star',
+    ])
+    assert.equal(text, chartOf(score))
+    assert.deepEqual(chords.map(chordId).slice(0, 4), ['0/0', '1/0', '1@1000', '1/1'])
+    // (and is none once it is taken out)
+    assert.equal(add(song, { ...G7(1, 1), to: null }).text, chartOf(song))
+  })
+
+  it('is on the next word in a verse that has none there, or after its last', () => {
+    const gaps = (second: string) =>
+      melodyOf(null, [
+        bar(1, { section: 'VERSE 1 & 2', chords: [[0, 'F']] }, 'Red and blue green', second),
+      ])
+    assert.equal(linesOf(add(gaps('Sun _ moon star'), G7(0, 1)).text)[1], '[F]Sun [G7]moon star')
+    assert.equal(linesOf(add(gaps('Sun moon _ _'), G7(0, 2)).text)[1], '[F]Sun moon [G7]')
+  })
+
+  it('is on the first word of a verse that starts after it', () => {
+    const late = melodyOf(null, [
+      bar(1, { section: 'VERSE 1 & 2', chords: [[3, 'F']] }, 'Red and blue green', '_ _ moon star'),
+    ])
+    assert.equal(linesOf(add(late, G7(0, 1)).text)[1], '[G7]moon [F]star')
+  })
+
+  it('is at the end of a line, where the next line starts with a chord of its own', () => {
+    const lines = melodyOf(null, [
+      bar(
+        1,
+        { section: 'VERSE 1 & 2', chords: [[0, 'F']] },
+        'Red and blue green',
+        'Sun and moon _'
+      ),
+      bar(2, { chords: [[0, 'C']] }, 'grass is high up', 'light is low down'),
+    ])
+    const chart =
+      '{comment: Verse 1}\nRed and blue green\ngrass is high up\n\n{comment: Verse 2}\nSun and moon\nlight is low down\n'
+    const { text } = trace(lines, chartOf(lines, chart), [chart]).change(ofChords([G7(0, 3)]))
+    assert.deepEqual(linesOf(text), [
+      '[F]Red and blue [G7]green',
+      '[C]Grass is high up',
+      '[F]Sun and moon [G7]',
+      '[C]Light is low down',
+    ])
+  })
+
+  it('has nowhere to go where the words are not found on the sheet', () => {
+    assert.equal(trace(song).syllables.length, 8)
+    const other = trace(song, chartOf(song).replace('Red', 'Rod'))
+    assert.deepEqual([other.chords.length, other.syllables], [5, []])
+  })
+
+  it('is not in the section before, where it is on the words that lead into one', () => {
+    const pickup = melodyOf(null, [
+      bar(1, { section: 'VERSE', chords: [[0, 'F']] }, 'Red and blue green'),
+      bar(2, { chords: [[0, 'C']] }, 'sky _ and then'),
+      bar(3, { section: 'CHORUS', chords: [[0, 'G']] }, 'Sing it out loud'),
+    ])
+    const { text } = add(pickup, G7(1, 3))
+    assert.equal(text.match(/\[G7\]/g)?.length, 1)
+    assert.match(text, /\[G7\]then/)
+  })
+
+  it('is not in another ending, which does not come to its bar', () => {
+    const ending = (label: string) => ({ label, start: true, stop: true, closed: true })
+    const endings = melodyOf(null, [
+      bar(
+        1,
+        { section: 'VERSE 1 & 2', repeatStart: true, chords: [[0, 'F']] },
+        'Red and blue green',
+        'Sun and moon star'
+      ),
+      bar(
+        2,
+        { ending: ending('1'), barline: 'repeat-end', chords: [[0, 'C']] },
+        'grass is high up'
+      ),
+      bar(3, { ending: ending('2'), chords: [[0, 'G']] }, '_ _ _ _', 'light is low down'),
+    ])
+    const { text } = add(endings, G7(1, 2))
+    assert.equal(text.match(/\[G7\]/g)?.length, 1)
+    assert.match(text, /\[G7\]high/)
+  })
+
+  it('is found again on the sheet it is saved in, by the one it was added to, and can be changed and taken out', () => {
+    const first = trace(song)
+    const added = first.change(ofChords([G7(1, 1), { bar: 1, index: 0, to: 'Dm' }]))
+    const again = must(traceChart(added.score, added.text, [], [song, added.score]))
+    assert.deepEqual(again.chords, trace(added.score, added.text).chords)
+    const back = again.change(
+      ofChords([
+        { bar: 1, index: 1, to: null },
+        { bar: 1, index: 0, to: 'F' },
+      ])
+    )
+    assert.equal(back.text, chartOf(song))
+    assert.deepEqual(chordsOf(back.score), chordsOf(song))
+  })
+
+  it('is in the place of one the sheet has at that time', () => {
+    const traced = trace(song)
+    const on = (event: number) => traced.chordOn({ bar: 1, voice: 0, event, row: 0 })
+    assert.deepEqual(
+      [on(0), on(1), on(2)],
+      [
+        { bar: 1, index: 0 },
+        { bar: 1, start: 1 },
+        { bar: 1, index: 1 },
+      ]
+    )
+    assert.equal(traced.textAt(on(1)), undefined)
+  })
+})
 
 describe('the chords of a chart on its lead sheet', () => {
   it('are found where they are, one that is sung twice both times', () => {
@@ -259,8 +382,8 @@ describe('any chords of any sheet', () => {
           // (a bar of rest may stand for the last chord of a section with no words)
           const chords = (all: (string | null | undefined)[]) =>
             all.filter(each => each !== null && each !== 'N.C.')
-          const to = new Map(changes.map(each => [`${each.bar}/${each.index}`, each.to]))
-          const asked = traced.chords.map(({ bar, index }) => to.get(`${bar}/${index}`))
+          const to = new Map(changes.map(each => [chordId(each), each.to]))
+          const asked = traced.chords.map(at => to.get(chordId(at)))
           const shown = [...changed.text.matchAll(/\[([^\]]*)\]/g)].map(match => match[1])
           assert.deepEqual(chords(shown), chords(asked))
         }
