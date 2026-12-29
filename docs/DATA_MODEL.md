@@ -13,7 +13,7 @@ CENTRAL_STORAGE.md, and how the two are kept in step in SYNC_ARCHITECTURE.md.
 | `shared-with-me` | setlists received by link (SHARING.md), in the same stores |
 | named by a space's id | from before there were libraries: left as they were, and not read |
 
-The stores of a library (`src/js/db.ts`; the version is `DB_VERSION`, `release-versions.ts`):
+The stores of a library (`src/js/db-schema.ts` makes them, `src/js/db.ts` reads and writes them; the version is `DB_VERSION`, `release-versions.ts`):
 
 | Store | Key | What it holds |
 |---|---|---|

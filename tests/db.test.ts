@@ -5,7 +5,9 @@ const { describe, it, afterEach } = window
 
 suppressConsoleLogs()
 
-import { ChordlessDB, createSetlist, determineSetlistType, tempoBpm } from '../src/js/db.ts'
+import { ChordlessDB } from '../src/js/db.ts'
+import { createSetlist, determineSetlistType } from '../src/js/new-setlist.ts'
+import { tempoBpm } from '../src/js/tempo.ts'
 import { transactionDone, transactionError } from '../src/js/utils/idb.ts'
 import { makeSong } from './builders.ts'
 import { must } from './must.ts'

@@ -2,7 +2,7 @@ import { css, html, LitElement, nothing } from 'lit'
 import { live } from 'lit/directives/live.js'
 import { openDefaultSpace } from '../js/all-spaces.ts'
 import type { Person, Setlist, SongWithContent, Space } from '../js/data-types.ts'
-import { type ChordlessDB, determineSetlistType, openSpace } from '../js/db.ts'
+import { type ChordlessDB, openSpace } from '../js/db.ts'
 import { importTargetOf } from '../js/default-space.ts'
 import { emailImports, IMPORT_ADDRESS, type WaitingImport } from '../js/email-imports.ts'
 import { type ImportedSetlist, type ImportedSong, nearestSunday } from '../js/email-setlist.ts'
@@ -26,6 +26,7 @@ import {
   resolveLeader,
 } from '../js/leaders.ts'
 import { type GoOptions, goTo } from '../js/navigation.ts'
+import { determineSetlistType } from '../js/new-setlist.ts'
 import { getSongsElsewhere } from '../js/other-songs.ts'
 import {
   getSignedInUser,

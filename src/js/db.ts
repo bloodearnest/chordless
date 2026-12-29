@@ -1,4 +1,3 @@
-import { licenceOfChart } from './ccli-licence.ts'
 import { announceDataChange, type DataKind, type DataOrigin } from './data-changes.ts'
 import type {
   ChordProRecord,
@@ -9,91 +8,35 @@ import type {
   SongIndexRecord,
   SongInput,
   SongRecord,
-  TempoInput,
 } from './data-types.ts'
+import { upgradeSchema } from './db-schema.ts'
+import { fillEntryMetadata, writeSongIndex } from './db-song-index.ts'
+import {
+  DatabaseNewerError,
+  DatabaseTooOldError,
+  tellDatabaseIsNewer,
+  tellDatabaseIsTooOld,
+  tellDatabaseWasUpgraded,
+} from './db-version.ts'
 import { leaderName } from './leaders.ts'
 import { DB_VERSION, OLDEST_UPGRADABLE } from './release-versions.ts'
 import { queueSpaceChange, SpaceDataStore } from './space-data-store.ts'
 import type { SpaceRecordKind } from './space-data-types.ts'
 import { setAmbient } from './telemetry/context.ts'
 import { recordSpan } from './telemetry/telemetry.ts'
+import { withNumericSongTempos, withNumericTempos } from './tempo.ts'
 import { t } from './text.ts'
 import { ulid } from './ulid.ts'
-import { parseLocalDate, toLocalDateString } from './utils/date-utils.ts'
 import { UserError } from './utils/errors.ts'
 import { requestResult, transactionDone } from './utils/idb.ts'
 import { ensurePersistentStorage } from './utils/persistence.ts'
+import { cloneForStorage } from './utils/storable.ts'
 
 // IndexedDB wrapper for database operations
 // Manages space-specific data: songs, chordpro content, setlists, and local state
 //
 // NOTE: This now stores ALL space data in one database per space.
 // Space metadata is stored separately in the 'spaces' database.
-
-export { DB_VERSION, OLDEST_UPGRADABLE }
-
-// Setlist types
-export const SETLIST_TYPES: Readonly<Record<string, string>> = {
-  CHURCH_SERVICE: 'Church Service',
-  PRAYER_MEETING: 'Prayer Meeting',
-  EVENT: 'Event',
-  OTHER: 'Other',
-}
-
-/**
- * A copy of a value that IndexedDB can store: dates as ISO strings, functions, symbols and
- * promises dropped. What goes in is what comes out, apart from those.
- */
-function cloneForStorage(value: unknown, path = ''): unknown {
-  if (value === null || value === undefined) {
-    return value
-  }
-
-  // Primitive values can be stored as-is
-  const type = typeof value
-  if (type === 'string' || type === 'number' || type === 'boolean') {
-    return value
-  }
-
-  if (value instanceof Date) {
-    return value.toISOString()
-  }
-
-  if (Array.isArray(value)) {
-    return value.map((item, index) => cloneForStorage(item, `${path}[${index}]`))
-  }
-
-  if (type === 'object') {
-    const object = value as Record<string, unknown>
-    if (typeof object.then === 'function' && typeof object.catch === 'function') {
-      console.warn(`[ChordlessDB] Dropping Promise at ${path || '<root>'} before storage`)
-      return null
-    }
-
-    const cloned: Record<string, unknown> = {}
-    for (const [key, val] of Object.entries(object)) {
-      if (typeof val === 'function' || typeof val === 'symbol') {
-        console.warn(
-          `[ChordlessDB] Dropping non-serializable property ${path ? `${path}.` : ''}${key}`
-        )
-        continue
-      }
-      const sanitized = cloneForStorage(val, path ? `${path}.${key}` : key)
-      if (sanitized !== undefined) {
-        cloned[key] = sanitized
-      }
-    }
-    return cloned
-  }
-
-  // A BigInt is stored as a string
-  if (type === 'bigint') {
-    return (value as bigint).toString()
-  }
-
-  // A function or symbol, in a list (as a property it is dropped and warned about above)
-  return undefined
-}
 
 /** A time a song was played in a setlist (see getSongUsageFromSetlists) */
 export interface SongUsage {
@@ -125,66 +68,6 @@ export interface LibraryChanges {
 
 /** What the function given to updateSetlist or updateSong returns to leave the record as it is */
 export const NO_CHANGE = Symbol('no change')
-
-/** The database on this device is of a newer version than this code can read (it cannot be downgraded) */
-export class DatabaseNewerError extends Error {
-  constructor() {
-    super('The data on this device is from a newer version of Chordless than this one can read.')
-    this.name = 'DatabaseNewerError'
-  }
-}
-
-/** The database on this device is older than this code upgrades, and there is no sign-in to make it again from the server */
-export class DatabaseTooOldError extends Error {
-  readonly version: number
-  constructor(version: number) {
-    super('The data on this device is from a version of Chordless that is too old to be upgraded.')
-    this.name = 'DatabaseTooOldError'
-    this.version = version
-  }
-}
-
-let toldDatabaseIsNewer = false
-let toldDatabaseIsTooOld = false
-
-/** Say, once, that the data is too old to upgrade, that it is untouched, and what makes it again */
-async function tellDatabaseIsTooOld(): Promise<void> {
-  if (toldDatabaseIsTooOld) return
-  toldDatabaseIsTooOld = true
-  const { toast } = await import('./toast.ts')
-  toast(t('toast-db-too-old'), { kind: 'error', details: t('toast-db-too-old-details') })
-}
-
-/** Say, once, that the data is newer than the app, and offer to look for a newer app (docs/MIGRATIONS.md) */
-async function tellDatabaseIsNewer(): Promise<void> {
-  if (toldDatabaseIsNewer) return
-  toldDatabaseIsNewer = true
-  const [{ toast }, { appUpdate }] = await Promise.all([
-    import('./toast.ts'),
-    import('./app-update.ts'),
-  ])
-  toast(t('toast-db-too-new'), {
-    kind: 'error',
-    details: t('toast-db-too-new-details', { version: DB_VERSION }),
-    action: {
-      label: t('action-check-for-updates'),
-      run: () => void appUpdate.check({ force: true }),
-    },
-  })
-}
-
-/** Say that another window upgraded the data, so that this one, which let go of it, has to be reloaded */
-async function tellDatabaseWasUpgraded(): Promise<void> {
-  const [{ toast }, { appUpdate }] = await Promise.all([
-    import('./toast.ts'),
-    import('./app-update.ts'),
-  ])
-  toast(t('toast-db-updated-elsewhere'), {
-    kind: 'error',
-    /* v8 ignore next -- reloading the page would end the test run */
-    action: { label: t('action-reload'), run: () => appUpdate.apply() },
-  })
-}
 
 /** A setlist taken out by `removeSetlist`, as it was, with this device's state for it */
 export interface RemovedSetlist {
@@ -364,7 +247,6 @@ export class ChordlessDB {
       }
 
       request.onupgradeneeded = event => {
-        const db = request.result
         const oldVersion = event.oldVersion
         // Older than this build upgrades: leave it as it is (aborting the upgrade changes nothing),
         // and let `init()` decide what is to be done (docs/MIGRATIONS.md, "The floor")
@@ -375,74 +257,7 @@ export class ChordlessDB {
         }
         if (oldVersion > 0) upgradedFrom = oldVersion
 
-        // Create Songs store (moved from global SongsDB)
-        // Now uses uuid as keyPath instead of id
-        if (!db.objectStoreNames.contains('songs')) {
-          const songStore = db.createObjectStore('songs', { keyPath: 'uuid' })
-          songStore.createIndex('id', 'id', { unique: false })
-          songStore.createIndex('ccliNumber', 'ccliNumber', { unique: false })
-          songStore.createIndex('titleNormalized', 'titleNormalized', { unique: false })
-          songStore.createIndex('isDefault', 'isDefault', { unique: false })
-          songStore.createIndex('importDate', 'importDate', { unique: false })
-        }
-
-        // Create ChordPro store (moved from global ChordProDB)
-        if (!db.objectStoreNames.contains('chordpro')) {
-          const chordproStore = db.createObjectStore('chordpro', { keyPath: 'id' })
-          chordproStore.createIndex('contentHash', 'contentHash', { unique: false })
-        }
-
-        // Create/Update Setlists store
-        if (!db.objectStoreNames.contains('setlists')) {
-          const setlistStore = db.createObjectStore('setlists', { keyPath: 'id' })
-          setlistStore.createIndex('date', 'date', { unique: false })
-          setlistStore.createIndex('type', 'type', { unique: false })
-        }
-
-        // Create setlist_local store (new in v5)
-        if (!db.objectStoreNames.contains('setlist_local')) {
-          db.createObjectStore('setlist_local', { keyPath: 'setlistId' })
-        }
-
-        // Files whose records were deleted here and were once to go in the Drive trash (new in v9; no longer used)
-        if (!db.objectStoreNames.contains('pending_deletions')) {
-          db.createObjectStore('pending_deletions', { keyPath: 'ref' })
-        }
-
-        // The scores of the songs, one for a song that has its lead sheet's MusicXML (new in v13 as
-        // `melodies`, renamed in v15)
-        if (!db.objectStoreNames.contains('scores')) {
-          db.createObjectStore('scores', { keyPath: 'uuid' })
-        }
-
-        // The space's people, who lead setlists (new in v10)
-        if (!db.objectStoreNames.contains('people')) {
-          db.createObjectStore('people', { keyPath: 'id' })
-        }
-
-        // D1's metadata and queued edits are separate from the content records.
-        if (!db.objectStoreNames.contains('song_index')) {
-          const index = db.createObjectStore('song_index', { keyPath: 'songUuid' })
-          index.createIndex('songId', 'songId', { unique: false })
-        }
-        if (!db.objectStoreNames.contains('space_outbox')) {
-          db.createObjectStore('space_outbox', { keyPath: 'id' })
-        }
-        if (!db.objectStoreNames.contains('pad_sets')) {
-          db.createObjectStore('pad_sets', { keyPath: 'padSetId' })
-        }
-
-        if (!db.objectStoreNames.contains('space_data')) {
-          db.createObjectStore('space_data', { keyPath: 'id' })
-        }
-        const outbox = request.transaction?.objectStore('space_outbox')
-        if (outbox && !outbox.indexNames.contains('record')) {
-          outbox.createIndex('record', ['change.kind', 'change.id'], { unique: false })
-        }
-
-        if (oldVersion > 0 && oldVersion < DB_VERSION) {
-          upgradeRecords(request.transaction as IDBTransaction, oldVersion)
-        }
+        upgradeSchema(request.transaction as IDBTransaction, oldVersion)
       }
     })
   }
@@ -1120,203 +935,6 @@ export class ChordlessDB {
   }
 }
 
-// Utility functions
-export function normalizeTitle(title: string): string {
-  return title
-    .toLowerCase()
-    .replace(/[^\w\s]/g, '') // Remove punctuation
-    .replace(/\s+/g, '') // Remove all whitespace
-    .trim()
-}
-
-/** A tempo (number, or a chart's text such as '72' or '150 (1/8)') as a number of BPM, or null */
-export function tempoBpm(tempo: TempoInput): number | null {
-  const [bpm] = (tempo && String(tempo).match(/\d+/)) || []
-  return bpm === undefined ? null : parseInt(bpm, 10)
-}
-
-/**
- * Tempos are stored as numbers of BPM. The save methods below convert them, so
- * whatever a caller passes (a chart's text, from an import or an older
- * record), what's stored is a number or null.
- */
-function numericTempo(tempo: TempoInput): number | null | undefined {
-  if (typeof tempo === 'number') return tempo
-  return tempo == null ? (tempo as null | undefined) : tempoBpm(tempo)
-}
-
-/** The song with its tempo and original tempo as numbers */
-function withNumericSongTempos(song: SongInput): SongRecord {
-  const tempo = numericTempo(song.tempo)
-  const originalTempo = numericTempo(song.originalTempo)
-  if (tempo === song.tempo && originalTempo === song.originalTempo) return song as SongRecord
-  return { ...song, tempo: tempo ?? null, originalTempo: originalTempo ?? null }
-}
-
-/** The setlist with each song's tempo a number (older setlists may hold a chart's text) */
-export function withNumericTempos<T extends { songs?: { tempo?: TempoInput }[] }>(setlist: T): T {
-  if (!Array.isArray(setlist?.songs)) return setlist
-  return {
-    ...setlist,
-    songs: setlist.songs.map(entry =>
-      entry.tempo === numericTempo(entry.tempo)
-        ? entry
-        : { ...entry, tempo: numericTempo(entry.tempo) }
-    ),
-  }
-}
-
-/**
- * Bring a database of at least `OLDEST_UPGRADABLE` up to date (what is older is not upgraded: see
- * docs/MIGRATIONS.md, "The floor"). The steps of versions before 14 were dropped when that floor was set;
- * `git log -S` finds them.
- *
- * Version 15: the `melodies` store is `scores`, and a pending deletion of a melody's file is of a score's.
- * Their files kept elsewhere keep the old name and properties until a device that can write rewrites them,
- * which `legacyFile` says.
- */
-function upgradeRecords(transaction: IDBTransaction, oldVersion: number) {
-  if (oldVersion < 16) {
-    migrateSpaceData(transaction)
-  }
-  if (oldVersion < 15) {
-    migrateMelodiesToScores(transaction)
-  }
-}
-
-/** Metadata only: never copy a parsed chart, lyrics, author or copyright into the index. */
-function songIndex(
-  song: SongRecord,
-  previous?: SongIndexRecord,
-  chart?: ChordProRecord
-): SongIndexRecord {
-  return {
-    songUuid: song.uuid,
-    songId: song.id,
-    title: song.title,
-    ccli: song.ccliNumber,
-    key: song.key,
-    licence:
-      song.licence ??
-      (chart
-        ? licenceOfChart(chart.content) || previous?.licence || null
-        : (previous?.licence ?? null)),
-    isDefault: song.isDefault,
-    variantOf: song.variantOf,
-    variantLabel: song.variantLabel,
-    contentHash: song.contentHash,
-    version: previous?.version ?? song.version ?? null,
-    modifiedAt: song.modifiedDate,
-    ...(song.deletedAt ? { deletedAt: song.deletedAt } : {}),
-  }
-}
-
-async function writeSongIndex(tx: IDBTransaction, song: SongRecord): Promise<void> {
-  const store = tx.objectStore('song_index')
-  const previous = await requestResult(store.get(song.uuid))
-  const chart = await requestResult(tx.objectStore('chordpro').get(song.chordproFileId))
-  const next = songIndex(song, previous, chart)
-  await queueSpaceChange(tx, 'song', song.uuid, next)
-  store.put(next)
-}
-
-async function fillEntryMetadata(tx: IDBTransaction, setlist: Setlist): Promise<void> {
-  const index = tx.objectStore('song_index')
-  for (const entry of setlist.songs ?? []) {
-    // Older entries name only the deterministic song id, or a variant no longer held here.
-    let song: SongIndexRecord | undefined = entry.songUuid
-      ? await requestResult(index.get(entry.songUuid))
-      : undefined
-    if (song?.songId !== entry.songId) song = undefined
-    if (!song && entry.songId) {
-      const variants: SongIndexRecord[] = await requestResult(
-        index.index('songId').getAll(entry.songId)
-      )
-      song = variants.find(variant => variant.isDefault) ?? variants[0]
-    }
-    if (!song) continue
-    // An entry that names only the id is the song's default variant: name it, as the server needs
-    if (!entry.songUuid) entry.songUuid = song.songUuid
-    entry.title = song.title
-    entry.ccli = song.ccli
-  }
-}
-
-/** Version 16: seed metadata without changing identities, links or the local layer. */
-function migrateSpaceData(tx: IDBTransaction): void {
-  const chartsRead = tx.objectStore('chordpro').getAll()
-  const read = tx.objectStore('songs').getAll()
-  read.onsuccess = () => {
-    const charts = new Map(
-      (chartsRead.result as { id: string; content: string }[]).map(chart => [chart.id, chart])
-    )
-    const songs = new Map<string, { songId: string; title: string; ccli: string | null }>()
-    const defaults = new Map<string, { songId: string; title: string; ccli: string | null }>()
-    // Read the v15 records directly. Keep this projection frozen when the live index changes.
-    for (const song of read.result) {
-      const chart = charts.get(song.chordproFileId)?.content ?? ''
-      const directive = /\{\s*ccli_license\s*:\s*([^}\s]+)\s*\}/i.exec(chart)
-      const trailer = /CCLI®?\s+Licen[cs]e\s*(?:#|No\.?|Number)?\s*:?\s*(\d[\d ]*\d|\d)/i.exec(
-        chart
-      )
-      const indexed = {
-        songUuid: song.uuid,
-        songId: song.id,
-        title: song.title,
-        ccli: song.ccliNumber,
-        key: song.key,
-        licence: (directive?.[1] ?? trailer?.[1] ?? '').replace(/\s+/g, '') || null,
-        isDefault: song.isDefault,
-        variantOf: song.variantOf,
-        variantLabel: song.variantLabel,
-        contentHash: song.contentHash,
-        version: null,
-        modifiedAt: song.modifiedDate,
-      }
-      songs.set(song.uuid, indexed)
-      if (song.isDefault || !defaults.has(song.id)) defaults.set(song.id, indexed)
-      tx.objectStore('song_index').put(indexed)
-      tx.objectStore('songs').put({ ...song, version: song.version ?? null })
-    }
-    const setlists = tx.objectStore('setlists').openCursor()
-    setlists.onsuccess = () => {
-      const cursor = setlists.result
-      if (!cursor) return
-      const setlist = cursor.value
-      for (const entry of setlist.songs ?? []) {
-        const variant = songs.get(entry.songUuid)
-        const song = variant?.songId === entry.songId ? variant : defaults.get(entry.songId)
-        if (song) {
-          entry.title = song.title
-          entry.ccli = song.ccli
-        }
-      }
-      cursor.update({ ...setlist, version: setlist.version ?? null })
-      cursor.continue()
-    }
-  }
-  const people = tx.objectStore('people').openCursor()
-  people.onsuccess = () => {
-    const cursor = people.result
-    if (!cursor) return
-    cursor.update({ ...cursor.value, version: cursor.value.version ?? null })
-    cursor.continue()
-  }
-}
-
-/** Version 15: the records of the `melodies` store are put in `scores`, and the old store goes */
-function migrateMelodiesToScores(transaction: IDBTransaction) {
-  const old = transaction.objectStore('melodies')
-  const read = old.getAll()
-  read.onsuccess = () => {
-    const scores = transaction.objectStore('scores')
-    for (const record of read.result as ScoreRecord[]) {
-      scores.put(record)
-    }
-    transaction.db.deleteObjectStore('melodies')
-  }
-}
-
 /** The database of a space (an import may go to any of them) */
 export async function openSpace(spaceId: string, origin?: DataOrigin): Promise<ChordlessDB> {
   const { libraryScopeOf } = await import('./library-scope.ts')
@@ -1332,88 +950,4 @@ export async function openSpace(spaceId: string, origin?: DataOrigin): Promise<C
       team.churchId ? { readKinds: ['setlist', 'person'], writeKinds: ['setlist'] } : {}
     ).probe({ onlyUnknown: true })
   return db
-}
-
-// Setlist utility functions
-
-/**
- * Get the next Sunday from today
- */
-export function getNextSunday(): Date {
-  const today = new Date()
-  const dayOfWeek = today.getDay()
-  const daysUntilSunday = dayOfWeek === 0 ? 7 : 7 - dayOfWeek
-  const nextSunday = new Date(today)
-  nextSunday.setDate(today.getDate() + daysUntilSunday)
-  nextSunday.setHours(0, 0, 0, 0)
-  return nextSunday
-}
-
-/**
- * Determine setlist type based on date and name
- */
-export function determineSetlistType(dateString: string, name?: string | null): string {
-  const date = parseLocalDate(dateString)
-  const dayOfWeek = date.getDay()
-
-  // If there's a name, default to Event
-  if (name?.trim()) {
-    return SETLIST_TYPES.EVENT
-  }
-
-  // Sunday = Church Service
-  if (dayOfWeek === 0) {
-    return SETLIST_TYPES.CHURCH_SERVICE
-  }
-
-  // Tuesday or Wednesday = Prayer Meeting
-  if (dayOfWeek === 2 || dayOfWeek === 3) {
-    return SETLIST_TYPES.PRAYER_MEETING
-  }
-
-  // Default to Event for other days
-  return SETLIST_TYPES.EVENT
-}
-
-/**
- * Create a new setlist object with defaults
- */
-export function createSetlist({
-  date,
-  time,
-  type,
-  name,
-  leaderId,
-  leaderName,
-  note,
-  createdBy,
-}: {
-  date?: string | Date
-  time?: string
-  type?: string
-  name?: string
-  leaderId?: string | null
-  /** A leader named in words, who is not a person of the space (a church team's leader with no account); never beside `leaderId` */
-  leaderName?: string | null
-  /** The leader's note on the whole setlist */
-  note?: string
-  /** Who made it (see Setlist.createdBy) */
-  createdBy?: string
-} = {}): Setlist {
-  const setlistDate = date || getNextSunday()
-  const dateString = typeof setlistDate === 'string' ? setlistDate : toLocalDateString(setlistDate)
-
-  return {
-    id: ulid(),
-    date: dateString,
-    time: time || '10:30',
-    type: type || determineSetlistType(dateString, name),
-    name: name || '',
-    ...(leaderId ? { leaderId } : leaderName?.trim() ? { leaderName: leaderName.trim() } : {}),
-    ...(note?.trim() ? { note: note.trim() } : {}),
-    ...(createdBy ? { createdBy } : {}),
-    songs: [],
-    createdDate: new Date().toISOString(),
-    modifiedDate: new Date().toISOString(),
-  }
 }

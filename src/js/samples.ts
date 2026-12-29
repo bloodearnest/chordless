@@ -5,7 +5,7 @@
  */
 import { openDefaultSpace } from './all-spaces.ts'
 import type { SetlistEntry } from './data-types.ts'
-import { createSetlist } from './db.ts'
+import { createSetlist } from './new-setlist.ts'
 import { createSong, findExistingSong } from './song-utils.ts'
 
 /** What public/samples/index.json holds */

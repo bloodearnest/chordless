@@ -7,14 +7,10 @@
 import { expect } from '@open-wc/testing'
 import { trace } from '@opentelemetry/api'
 import { InMemorySpanExporter, SimpleSpanProcessor, TracerProvider } from '@opentelemetry/sdk-trace'
-import {
-  ChordlessDB,
-  DatabaseNewerError,
-  DatabaseTooOldError,
-  DB_VERSION,
-  OLDEST_UPGRADABLE,
-} from '../src/js/db.ts'
+import { ChordlessDB } from '../src/js/db.ts'
+import { DatabaseNewerError, DatabaseTooOldError } from '../src/js/db-version.ts'
 import { setTelemetryPreference } from '../src/js/preferences.ts'
+import { DB_VERSION, OLDEST_UPGRADABLE } from '../src/js/release-versions.ts'
 import { baselineAttributes } from '../src/js/telemetry/baseline.ts'
 import { setAmbient } from '../src/js/telemetry/context.ts'
 import { oldDatabase, SCHEMA_V14 } from './old-database.ts'

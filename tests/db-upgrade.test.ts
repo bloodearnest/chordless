@@ -4,7 +4,8 @@
  * old-database.ts, so a change to the stores that skips it, or a version without a snapshot, fails here.
  */
 import { expect } from '@open-wc/testing'
-import { ChordlessDB, DB_VERSION, OLDEST_UPGRADABLE } from '../src/js/db.ts'
+import { ChordlessDB } from '../src/js/db.ts'
+import { DB_VERSION, OLDEST_UPGRADABLE } from '../src/js/release-versions.ts'
 import { SpaceDataStore } from '../src/js/space-data-store.ts'
 import {
   oldDatabase,

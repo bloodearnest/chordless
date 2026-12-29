@@ -6,7 +6,8 @@ import {
   SetlistDetailsIdentifyEvent,
   SetlistDetailsSaveEvent,
 } from '../src/components/setlist-details-form.ts'
-import { type ChordlessDB, getNextSunday, openSpace } from '../src/js/db.ts'
+import { type ChordlessDB, openSpace } from '../src/js/db.ts'
+import { getNextSunday } from '../src/js/new-setlist.ts'
 import { createSpace, deleteSpace } from '../src/js/space.ts'
 import { toLocalDateString } from '../src/js/utils/date-utils.ts'
 import { installFakeAuthWorker } from './fake-auth-worker.ts'

@@ -1,0 +1,63 @@
+/** The library's index of its songs in the local IndexedDB database (`song_index`), and what a setlist's entries say of their songs from it */
+import { licenceOfChart } from './ccli-licence.ts'
+import type { ChordProRecord, Setlist, SongIndexRecord, SongRecord } from './data-types.ts'
+import { queueSpaceChange } from './space-data-store.ts'
+import { requestResult } from './utils/idb.ts'
+
+/** Metadata only: never copy a parsed chart, lyrics, author or copyright into the index. */
+function songIndex(
+  song: SongRecord,
+  previous?: SongIndexRecord,
+  chart?: ChordProRecord
+): SongIndexRecord {
+  return {
+    songUuid: song.uuid,
+    songId: song.id,
+    title: song.title,
+    ccli: song.ccliNumber,
+    key: song.key,
+    licence:
+      song.licence ??
+      (chart
+        ? licenceOfChart(chart.content) || previous?.licence || null
+        : (previous?.licence ?? null)),
+    isDefault: song.isDefault,
+    variantOf: song.variantOf,
+    variantLabel: song.variantLabel,
+    contentHash: song.contentHash,
+    version: previous?.version ?? song.version ?? null,
+    modifiedAt: song.modifiedDate,
+    ...(song.deletedAt ? { deletedAt: song.deletedAt } : {}),
+  }
+}
+
+export async function writeSongIndex(tx: IDBTransaction, song: SongRecord): Promise<void> {
+  const store = tx.objectStore('song_index')
+  const previous = await requestResult(store.get(song.uuid))
+  const chart = await requestResult(tx.objectStore('chordpro').get(song.chordproFileId))
+  const next = songIndex(song, previous, chart)
+  await queueSpaceChange(tx, 'song', song.uuid, next)
+  store.put(next)
+}
+
+export async function fillEntryMetadata(tx: IDBTransaction, setlist: Setlist): Promise<void> {
+  const index = tx.objectStore('song_index')
+  for (const entry of setlist.songs ?? []) {
+    // Older entries name only the deterministic song id, or a variant no longer held here.
+    let song: SongIndexRecord | undefined = entry.songUuid
+      ? await requestResult(index.get(entry.songUuid))
+      : undefined
+    if (song?.songId !== entry.songId) song = undefined
+    if (!song && entry.songId) {
+      const variants: SongIndexRecord[] = await requestResult(
+        index.index('songId').getAll(entry.songId)
+      )
+      song = variants.find(variant => variant.isDefault) ?? variants[0]
+    }
+    if (!song) continue
+    // An entry that names only the id is the song's default variant: name it, as the server needs
+    if (!entry.songUuid) entry.songUuid = song.songUuid
+    entry.title = song.title
+    entry.ccli = song.ccli
+  }
+}

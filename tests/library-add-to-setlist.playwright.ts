@@ -6,7 +6,7 @@ async function openSong(page) {
   await seedSetlist(page)
   await page.evaluate(async () => {
     const { openDefaultSpace } = await import('/js/all-spaces.ts')
-    const { createSetlist } = await import('/js/db.ts')
+    const { createSetlist } = await import('/js/new-setlist.ts')
     const db = await openDefaultSpace()
     await db.addSetlist({ ...createSetlist({ date: '2099-01-04', name: 'A name for a setlist that runs on for longer than a phone is wide' }), id: 'to-come' }) // biome-ignore format: one line
   })

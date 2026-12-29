@@ -24,17 +24,12 @@ import { openDefaultSpace, withSpace } from '../all-spaces.ts'
 import { CreateSetlistEvent } from '../create-setlist-event.ts'
 import type { Person, Setlist, Space } from '../data-types.ts'
 import { watchData } from '../data-watcher.ts'
-import {
-  type ChordlessDB,
-  createSetlist,
-  determineSetlistType,
-  getNextSunday,
-  openSpace,
-} from '../db.ts'
+import { type ChordlessDB, openSpace } from '../db.ts'
 import { bySpaceAge, defaultSpaceOf, importTargetOf } from '../default-space.ts'
 import { emptySpaceKind } from '../empty-space-kind.ts'
 import { leaderName } from '../leaders.ts'
 import { goTo } from '../navigation.ts'
+import { createSetlist, determineSetlistType, getNextSunday } from '../new-setlist.ts'
 import { getSignedInUser, getSpacePeople, identifyMe, settleLeader } from '../people.ts'
 import { listSharedWithMe } from '../share-receiver.ts'
 import { ensureDefaultSpace, getSpaceById, isOneOfMine, listSpaces } from '../space.ts'
