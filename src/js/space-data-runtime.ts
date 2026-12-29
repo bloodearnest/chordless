@@ -487,15 +487,20 @@ function scheduleUpload(id: string) {
 }
 /* v8 ignore stop */
 
+/** The syncs that were started by themselves and are not over: nobody waits for them, but for a test, whose space would be gone from under one */
+const underway = new Set<Promise<void>>()
+
+/** Wait for the syncs that were started by themselves, and what is said of them */
+export async function backgroundSyncsDone(): Promise<void> {
+  while (underway.size) await Promise.all(underway)
+}
+
 /** Network failures retain the outbox; ticks, reconnect, and an explicit retry can send it later. */
 function send(spaceId: string | undefined, trigger: SyncTrigger): void {
   if (!spaceId || apiCompatibility.retired) return
-  void syncSpaceDataFor(spaceId, { trigger }).catch(error => {
+  const sync = syncSpaceDataFor(spaceId, { trigger }).catch(async error => {
     if (apiCompatibility.retired) return
-    if (error instanceof LibrarySongSyncConflict) {
-      void tellClashes(spaceId)
-      return
-    }
+    if (error instanceof LibrarySongSyncConflict) return tellClashes(spaceId)
     if (isNetworkFailure(error) && unsent.has(spaceId)) scheduleUpload(spaceId)
     const reason = failures.failed(spaceId, error)
     if (reason === null) return
@@ -508,6 +513,8 @@ function send(spaceId: string | undefined, trigger: SyncTrigger): void {
       },
     })
   })
+  underway.add(sync)
+  void sync.finally(() => underway.delete(sync))
 }
 
 export function startSpaceDataSync(): () => void {

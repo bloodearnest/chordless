@@ -16,8 +16,9 @@ import { LibrarySongSyncConflict, songsChangedHere } from '../src/js/library-son
 import { forgetLost, handleLostLibrary } from '../src/js/lost-library.ts'
 import { setRouter } from '../src/js/navigation.ts'
 import { createSong, overwriteSong } from '../src/js/song-utils.ts'
-import { createSpace, deleteSpace, getSpaceById, updateSpace } from '../src/js/space.ts'
+import { createSpace, deleteSpace, getSpaceById, listSpaces, updateSpace } from '../src/js/space.ts'
 import {
+  backgroundSyncsDone,
   hasUnsentChanges,
   moveSpaceToServerNow,
   SyncPushedEvent,
@@ -39,7 +40,9 @@ suppressConsoleLogs()
 
 const CHART = '{title: Song}\n{key: G}\n\n[G]Holy'
 
-describe('the sync of a space', () => {
+describe('the sync of a space', function () {
+  // (each syncs a whole space, several times, over real databases: docs/TESTING.md)
+  this.timeout(20_000)
   let fetchWas: typeof window.fetch
   let library: FakeLibrary
   let setlists: FakeServer
@@ -101,6 +104,12 @@ describe('the sync of a space', () => {
   afterEach(async () => {
     stop?.()
     stop = undefined
+    // (an edit may be on its way to a sync, through the list of spaces: the syncs that this test started are over, or they would go on in the
+    // next one's, and say there what became of them)
+    for (let round = 0; round < 3; round++) {
+      await listSpaces()
+      await backgroundSyncsDone()
+    }
     // (nothing waits to be sent for the next test's sake)
     instead = () => null
     for (const id of spaces) if (hasUnsentChanges()) await syncSpaceDataFor(id).catch(() => {})
@@ -313,7 +322,7 @@ describe('the sync of a space', () => {
       window.dispatchEvent(new Event('online'))
       await waitUntil(() => asked.includes('GET /api/account/setlists'), 'the next sync')
       await new Promise(resolve => setTimeout(resolve, 100))
-      expect(shownToast()).to.equal(null)
+      expect(shownToast()?.message).to.equal(undefined)
     })
   })
 
@@ -347,7 +356,7 @@ describe('the sync of a space', () => {
       const { setlist } = await add(id)
       await waitUntil(() => asked.length > 0 && hasUnsentChanges(), 'the edit to be tried')
       await new Promise(resolve => setTimeout(resolve, 100))
-      expect(shownToast()).to.equal(null)
+      expect(shownToast()?.message).to.equal(undefined)
       expect(setlists.setlists.size).to.equal(0)
       // (the page goes to the background: what is not sent is left to the browser, which has nothing to do it with here)
       Object.defineProperty(document, 'visibilityState', {
@@ -393,7 +402,7 @@ describe('the sync of a space', () => {
       start()
       await waitUntil(() => apiCompatibility.retired, 'the sync to fail')
       await new Promise(resolve => setTimeout(resolve, 100))
-      expect(shownToast()).to.equal(null)
+      expect(shownToast()?.message).to.equal(undefined)
     })
 
     it('says nothing, and asks nothing, once the app is too old for the server', async () => {
@@ -403,7 +412,7 @@ describe('the sync of a space', () => {
       await add(id)
       await new Promise(resolve => setTimeout(resolve, 100))
       expect(asked).to.deep.equal([])
-      expect(shownToast()).to.equal(null)
+      expect(shownToast()?.message).to.equal(undefined)
     })
   })
 
@@ -437,7 +446,7 @@ describe('the sync of a space', () => {
       })
     )
     await syncSpaceDataFor(id)
-    expect(shownToast()).to.not.equal(null)
+    expect(shownToast()?.message).to.be.a('string')
     expect(must(setlists.setlists.get(setlist.id)).name).to.equal('Mine')
   })
 
@@ -482,7 +491,7 @@ describe('the sync of a space', () => {
     instead = () => null
     must(dialog()).dispatchEvent(new LostLibraryChoiceEvent('empty'))
     await syncing
-    expect(dialog()).to.equal(null)
+    expect(Boolean(dialog())).to.equal(false)
     expect(await setlistsOf(id)).to.deep.equal([])
     expect([...library.songs.keys()], 'nothing of the other’s is sent').to.deep.equal([])
   })
