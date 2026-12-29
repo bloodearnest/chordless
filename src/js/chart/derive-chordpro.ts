@@ -9,6 +9,9 @@ import { isSungNote, type Score, type ScoreMeasure, type ScoreNote } from '../sc
 import {
   barsByPass,
   goesThrough,
+  landingBars,
+  type Played,
+  playOrder,
   playSteps,
   type SheetSection,
   sheetSections,
@@ -18,6 +21,8 @@ import {
 export interface DerivedWord {
   chord: string
   text: string
+  /** How many of its chords, the last of them, are of the next box's first bar, where its word ends: that section has them too */
+  shared?: number
 }
 
 export interface DerivedSection {
@@ -82,6 +87,7 @@ interface Token {
   /** The silence before the next word, in beats (0 where it follows on, or there is none) */
   silence: number
   chord?: string
+  shared?: number
 }
 
 /** The part of a measure a section reads: from `from` to before `to` (beats) */
@@ -90,6 +96,8 @@ interface Window {
   from: number
   to: number
   pickup?: boolean
+  /** The end of a word that began in this measure: only a pass that plays it sings that end */
+  begunIn?: number
   /** Where its chords start, if that is before where its words do (a measure that begins with the end of the section before's last word) */
   chordFrom?: number
 }
@@ -97,6 +105,11 @@ interface Window {
 interface Pickup {
   index: number
   at: number
+}
+
+/** The end of a word that began in another section: up to where in a section's first measure, and the measure it began in */
+interface Tail extends Pickup {
+  begunIn: number
 }
 
 const sungNotes = (m: ScoreMeasure): ScoreNote[] =>
@@ -195,6 +208,40 @@ function pickupAt(m: ScoreMeasure, least: number): number | null {
   return null
 }
 
+/** Where the words of a measure start, if the last of them is not finished in it */
+function unfinishedAt(m: ScoreMeasure): number | null {
+  const worded = sungNotes(m).filter(e => e.syllables.some(s => s.trim()))
+  return worded.at(-1)?.syllables.some(s => s.trim().endsWith('-')) ? item(worded, 0).start : null
+}
+
+/**
+ * Where the words of a coda stop being what was sung already, when the music jumps to it in the middle of a word: "You gave ev-" and, in the coda,
+ * "'rything for me", which is what comes next where the jump is not taken too. The section it leaves has them (Holding Nothing Back: its coda is in the
+ * box of VERSE 2, and they are the end of the CHORUS). Only where they are the same words, up to the end of the coda's first measure
+ */
+function sungBeforeCoda(measures: ScoreMeasure[], order: Played[]): Pickup | null {
+  const [coda] = landingBars(measures)
+  // (a sheet with no coda has its segno here, which is jumped back to: a coda is always further on)
+  const at = order.findIndex(({ measure }, i) => {
+    const from = order[i - 1]?.measure
+    return measure === coda && from !== undefined && from < measure - 1
+  })
+  const left = order[at - 1]?.measure
+  if (coda === undefined || left === undefined || unfinishedAt(item(measures, left)) === null)
+    return null
+  const wordsAt = (index: number) =>
+    sungNotes(item(measures, index)).filter(e => e.syllables.some(s => s.trim()))
+  const lettersOf = (e: ScoreNote | undefined) =>
+    e?.syllables.map(s => s.toLowerCase().replace(/[^\p{L}-]/gu, '')).join('/')
+  const next = wordsAt(left + 1)
+  const words = wordsAt(coda)
+  const same = words.findIndex((e, i) => lettersOf(e) !== lettersOf(next[i]))
+  const last = words[(same < 0 ? words.length : same) - 1]
+  // (a word that both begin and only one ends that way is not the same)
+  if (!last || last.syllables.some(s => s.trim().endsWith('-'))) return null
+  return { index: coda, at: last.start + last.duration }
+}
+
 /** How many of the last words lead back into the repeat (`leadsBack`) */
 function wordsBack(measures: ScoreMeasure[], tokens: Token[]): number {
   const { measure } = tokens.at(-1) as Token
@@ -224,9 +271,10 @@ function tailAt(
   from: number,
   before: number,
   pickup: Pickup | null
-): Pickup | null {
+): Tail | null {
   const first = item(measures, from)
   let open = false
+  let begunIn = from
   for (let i = from - 1; i >= before; i--) {
     // (the notes of a pickup into this section are this section's, and their end is not the end of the word before it)
     const last = sungNotes(item(measures, i))
@@ -235,26 +283,31 @@ function tailAt(
       .find(e => e.syllables.some(s => s.trim()))
     if (last) {
       open = last.syllables.some(s => s.trim().endsWith('-'))
+      begunIn = i
       break
     }
   }
   if (!open) return null
   let end = 0
   for (const e of sungNotes(first)) {
-    // (a note with a word of its own of the same verse as the one being finished is where the tail stops)
-    if (e.syllables.some(s => s.trim()) && !open) break
-    open = e.syllables.some(s => s.trim().endsWith('-'))
+    // (a note with a word of its own of the same verse as the one being finished is where the tail stops. One with none holds the syllable
+    // before it, over the bar line maybe, and the word is as finished as it was)
+    if (e.syllables.some(s => s.trim())) {
+      if (!open) break
+      open = e.syllables.some(s => s.trim().endsWith('-'))
+    }
     end = e.start + e.duration
   }
-  return end > 0 ? { index: from, at: end } : null
+  return end > 0 ? { index: from, at: end, begunIn } : null
 }
 
 function windowsOf(
   measures: ScoreMeasure[],
   pickupIn: Pickup | null,
   pickupOut: Pickup | null,
-  tailIn: Pickup | null,
-  tailOut: Pickup | null,
+  tailIn: Tail | null,
+  tailOut: Tail | null,
+  sungBefore: Pickup | null,
   home: number[],
   section: number
 ): Window[] {
@@ -262,14 +315,15 @@ function windowsOf(
   if (pickupIn) out.push({ index: pickupIn.index, from: pickupIn.at, to: Infinity, pickup: true })
   measures.forEach((_, i) => {
     if (home[i] !== section) return
+    const begun = [tailIn, sungBefore].find(each => each?.index === i)
     out.push({
       index: i,
-      from: tailIn && tailIn.index === i ? tailIn.at : 0,
-      ...(tailIn && tailIn.index === i ? { chordFrom: 0 } : {}),
+      from: begun?.at ?? 0,
+      ...(begun ? { chordFrom: 0 } : {}),
       to: pickupOut && pickupOut.index === i ? pickupOut.at : Infinity,
     })
   })
-  if (tailOut) out.push({ index: tailOut.index, from: 0, to: tailOut.at })
+  if (tailOut) out.push({ index: tailOut.index, from: 0, to: tailOut.at, begunIn: tailOut.begunIn })
   return out
 }
 
@@ -303,7 +357,7 @@ function sharedBars(measures: ScoreMeasure[], windows: Window[], row: number): S
 
 /** The windows a pass of the box's repeat plays */
 const inPass = (measures: ScoreMeasure[], windows: Window[], pass: number): Window[] =>
-  windows.filter(w => w.pickup || playsIn(measures, w.index, pass))
+  windows.filter(w => w.pickup || playsIn(measures, w.begunIn ?? w.index, pass))
 
 /** The words of a row in the windows it plays; `shared` are the bars it sings with the first row's words (`sharedBars`) */
 function tokensOf(
@@ -319,9 +373,12 @@ function tokensOf(
     const notes = sungNotes(m)
     // (the words that lead into a section are in its own rows, though they are printed in an ending of the one before)
     const line = w.pickup ? row : rowOf(measures, w.index, row, verses)
-    // (a numbered ending with no words of its own for this verse shares the first it has)
+    // (a numbered ending with no words of its own for this verse shares the first it has, and so does the end of a word in the next box,
+    // whose rows are its own)
     const own =
-      m.ending || shared?.has(w.index) ? notes.some(e => (e.syllables[line] ?? '').trim()) : true
+      m.ending || w.begunIn !== undefined || shared?.has(w.index)
+        ? notes.some(e => (e.syllables[line] ?? '').trim())
+        : true
     for (const e of notes) {
       if (e.start < w.from - EPS || e.start >= w.to - EPS) continue
       const s = (own ? e.syllables[line] : e.syllables.find(x => x.trim())) ?? ''
@@ -449,9 +506,11 @@ function linesOf(tokens: Token[]): DerivedWord[][] {
   for (let j = n - 1; j >= 0; ) {
     const i = item(from, j)
     lines.unshift(
-      tokens
-        .slice(i, j + 1)
-        .map(t => ({ chord: t.chord ?? '', text: t.text + (t.join ? '' : ' ') }))
+      tokens.slice(i, j + 1).map(t => ({
+        chord: t.chord ?? '',
+        text: t.text + (t.join ? '' : ' '),
+        ...(t.shared ? { shared: t.shared } : {}),
+      }))
     )
     j = i - 1
   }
@@ -504,9 +563,20 @@ export function deriveSections(
   const ms = score.measures
   const secs = sectionsOf(score)
   const drawing = options.forDrawing
-  const steps = drawing ? playSteps(score) : []
+  const order = playOrder(score)
+  const steps = drawing ? playSteps(score, order) : []
   // (a lone pickup before the first box was taken into it: the boxes are still counted as the sheet has them)
   const taken = sheetSections(score).length - secs.length
+  const home = homeOf(ms, secs)
+  /** The passes a box is read for, from 1 */
+  const passesOf = (k: number): number[] => {
+    const own = ms.filter((_, i) => home[i] === k)
+    const read =
+      drawing?.filter(part => part.box === k + taken).map(part => part.row + 1) ??
+      own.flatMap((_, i) => (i < rowsIn(own) ? [i + 1] : []))
+    const top = Math.max(0, ...own.flatMap(endingNumbers))
+    return options.lastRowLastPass && top ? [...read, top] : read
+  }
   // the pickup into each section: in the last measure of the one before it
   const pickups = secs.map((s, k): Pickup | null => {
     if (k === 0) return null
@@ -517,16 +587,21 @@ export function deriveSections(
     const read = drawing?.filter(part => part.box === k - 1 + taken).map(part => part.row + 1)
     if (read && options.lastRowLastPass) read.push(topEnding(ms, last))
     const unsung = read?.length && !read.some(pass => playsIn(ms, last, pass))
-    const at = pickupAt(item(ms, last), unsung ? UNSUNG_REST : LEAD_IN_REST)
+    // (or it has the start of a word that this one ends, with no rest before: There Is No Striving's INTRO has "There is no striv-" in its 2nd ending)
+    const at =
+      pickupAt(item(ms, last), unsung ? UNSUNG_REST : LEAD_IN_REST) ??
+      (unsung ? unfinishedAt(item(ms, last)) : null)
     if (at === null) return null
     return continuesWord(ms, item(secs, k - 1).from, last, at) ? null : { index: last, at }
   })
   // the end of a word that the section before began, in the first measure of each
   const tails = secs.map((sec, k) => {
     const prev = secs[k - 1]
-    return prev ? tailAt(ms, sec.from, prev.from, pickups[k] ?? null) : null
+    const tail = prev ? tailAt(ms, sec.from, prev.from, pickups[k] ?? null) : null
+    // (nobody has the start of it: its end stays where it is)
+    return tail && passesOf(k - 1).some(pass => playsIn(ms, tail.begunIn, pass)) ? tail : null
   })
-  const home = homeOf(ms, secs)
+  const sungBefore = sungBeforeCoda(ms, order)
   secs.forEach((sec, k) => {
     const box = k + taken
     const isOwn = (bar: number) => home[bar] === k
@@ -536,6 +611,7 @@ export function deriveSections(
       pickups[k + 1] ?? null,
       tails[k] ?? null,
       tails[k + 1] ?? null,
+      sungBefore,
       home,
       k
     )
@@ -612,8 +688,10 @@ export function deriveSections(
         const at = tokens.find(
           t => t.measure > c.index || (t.measure === c.index && t.at >= c.start - EPS)
         )
-        if (at) at.chord = at.chord ? `${at.chord} ${c.text}` : c.text
-        else after.push(c)
+        if (at) {
+          at.chord = at.chord ? `${at.chord} ${c.text}` : c.text
+          if (c.index === tails[k + 1]?.index) at.shared = (at.shared ?? 0) + 1
+        } else after.push(c)
       }
       out.push({
         name: sec.name,

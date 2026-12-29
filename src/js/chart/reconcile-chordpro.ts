@@ -316,8 +316,22 @@ function readSection(section: DerivedSection, chart: ChartIndex): ReadSection {
   }
 }
 
+const chordsOf = (piece: DerivedWord) => piece.chord.split(' ').filter(chord => chord)
+
+/** The chords on words, but for those of the next section's first bar, which that one has too (`DerivedWord.shared`) */
 const chordsOn = (words: Word[]) =>
-  words.flatMap(word => word.pieces.flatMap(piece => piece.chord.split(' ').filter(chord => chord)))
+  words.flatMap(word =>
+    word.pieces.flatMap(piece => {
+      const chords = chordsOf(piece)
+      return chords.slice(0, chords.length - (piece.shared ?? 0))
+    })
+  )
+
+/** The chords on words that are the next section's as well */
+const sharedOn = (words: Word[]) =>
+  words.flatMap(word =>
+    word.pieces.flatMap(piece => (piece.shared ? chordsOf(piece).slice(-piece.shared) : []))
+  )
 
 /** Whether words with a chord on them are a line of their own, and not on their way into another: more than the first has one, or they end a sentence */
 const isLine = (words: Word[]) =>
@@ -341,12 +355,11 @@ const timesIn = (list: string[], run: string[]) =>
 const chartKeysOf = ({ matched }: ReadSection) =>
   matched ? matched.lines.flat().map(word => word.key) : []
 
-/** The words of a section, without the chords after the last of them (a word with no letters) */
-function keysOf({ words }: ReadSection): string[] {
-  const keys = words.map(word => unelide(word.raw))
-  while (keys.length && !keys[keys.length - 1]) keys.pop()
-  return keys
-}
+/** Keys without those at the end that are of chords alone (a word with no letters) */
+const withoutChords = (keys: string[]) => keys.slice(0, keys.findLastIndex(key => key) + 1)
+
+/** The words of a section, without the chords after the last of them */
+const keysOf = ({ words }: ReadSection) => withoutChords(words.map(word => unelide(word.raw)))
 
 const copyOf = (word: Word): Word => ({ ...word, pieces: word.pieces.map(p => ({ ...p })) })
 
@@ -463,12 +476,14 @@ function placeOpenings(sections: ReadSection[], chart: ChartIndex) {
           runsFrom(theirs, 0, [...written.slice(0, -1), last, ...own.slice(1, 2)])
         )
           return [{ to, has: false, cut: true }]
-        if (cut)
-          return last?.startsWith(cut) &&
-            runsFrom(whole, 0, tail.length ? tail : whole) &&
-            runsFrom(own, 0, whole)
-            ? [{ to, has: true }]
-            : []
+        if (cut) {
+          if (!last?.startsWith(cut) || !runsFrom(whole, 0, tail.length ? tail : whole)) return []
+          // (or it is given them by another, which has the whole of the last: it was finished in this one's first bar)
+          const isGiven =
+            runsFrom(theirs, count, own.slice(0, 2)) &&
+            keys.some((other, i) => i !== n && endsWith(other, whole))
+          return isGiven || runsFrom(own, 0, whole) ? [{ to, has: true }] : []
+        }
         if (!runsFrom(theirs, 0, tail)) return []
         // (first: where the opening words are sung again and again, what comes after them looks the same with or without them)
         if (runsFrom(own, 0, theirs.slice(0, count + 1))) return [{ to, has: true }]
@@ -497,7 +512,7 @@ function placeOpenings(sections: ReadSection[], chart: ChartIndex) {
     let mine = keys[n] as string[]
     for (let move = cutFrom(from, n, mine); move; move = cutFrom(from, n, mine)) {
       moves.push(move)
-      mine = mine.slice(0, -move.count)
+      mine = withoutChords(mine.slice(0, -move.count))
     }
   })
   // (all are found before any is moved, so each section is looked at as the sheet has it)
@@ -517,6 +532,13 @@ function placeOpenings(sections: ReadSection[], chart: ChartIndex) {
       opened.add(section)
       const start = words.slice(0, lacks).map(copyOf)
       if (cut) section.words[0] = joined(start.pop() as Word, section.words[0] as Word)
+      // (the chords of the bar the last of them ends in are on it now, and are not said again)
+      const first = section.words[0]?.pieces[0]
+      if (first) {
+        const again = chordsOf(first)
+        for (const chord of sharedOn(start)) if (again[0] === chord) again.shift()
+        first.chord = again.join(' ')
+      }
       section.words.unshift(...start)
       section.ends.unshift(...start.map(() => false))
     }
