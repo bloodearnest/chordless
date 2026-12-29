@@ -413,12 +413,12 @@ describe('device-status', () => {
   })
 
   describe('sync', () => {
-    const synced = { signedIn: true, synced: new Date().toISOString(), waiting: 0 }
+    const synced = { signedIn: true, synced: new Date().toISOString(), waiting: 0, refused: 0 }
 
     it('follows a sync that ends and a change that waits, until it is removed', async () => {
       const el = await show()
       let reads = 0
-      let now = { ...synced, waiting: 1 }
+      let now = { ...synced, waiting: 1, refused: 0 }
       el.readSync = async () => {
         reads++
         return now
@@ -457,7 +457,7 @@ describe('device-status', () => {
       expect(state(el, 'device-summary')).to.equal('checking')
       expect(el.shadowRoot?.querySelector('details')).to.equal(null)
       expect(el.shadowRoot?.querySelector('#repair-link')).to.not.equal(null)
-      answer({ signedIn: true, synced: new Date().toISOString(), waiting: 0 })
+      answer({ signedIn: true, synced: new Date().toISOString(), waiting: 0, refused: 0 })
       await waitUntil(() => state(el, 'sync-status') === 'synced', 'the rows')
       expect(el.shadowRoot?.querySelector('details')).to.not.equal(null)
     } finally {

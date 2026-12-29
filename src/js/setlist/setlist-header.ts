@@ -13,6 +13,8 @@ import type { MusicalMetadataDisplay } from '../../components/musical-metadata-d
 import type { PitchSelector } from '../../components/pitch-selector.ts'
 import type { SetlistOverview } from '../../components/setlist-overview.ts'
 import type { SetlistShare } from '../../components/setlist-share.ts'
+import type { SetlistSyncMark } from '../../components/setlist-sync-mark.ts'
+import '../../components/setlist-sync-mark.ts'
 import type { SongBar } from '../../components/song-bar.ts'
 import type { SongSettingsPopover } from '../../components/song-settings-popover.ts'
 import type { Setlist, Space } from '../data-types.ts'
@@ -423,6 +425,14 @@ export class SetlistHeader {
     icon.setAttribute('aria-label', label)
     icon.title = label
     icon.setAttribute('aria-disabled', String(!lead))
+  }
+
+  /** The mark that says whether what was changed here is on the server: not of a share that was received, which is nobody's to send */
+  watchSync(setlist: Setlist) {
+    const mark = this.#find<SetlistSyncMark>('#setlist-sync')
+    if (!mark || setlist.received) return
+    mark.setlistId = setlist.id
+    mark.spaceId = this.host._database().spaceId
   }
 
   /** The live icon was pressed on a song, by a leader (the page checks): send everyone to the song being viewed */

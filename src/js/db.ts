@@ -8,6 +8,7 @@ import type {
   SongIndexRecord,
   SongInput,
   SongRecord,
+  SpaceOutboxRecord,
 } from './data-types.ts'
 import { upgradeSchema } from './db-schema.ts'
 import { fillEntryMetadata, writeSongIndex } from './db-song-index.ts'
@@ -380,6 +381,30 @@ export class ChordlessDB {
     const store = tx.objectStore('setlists')
     const all = (await requestResult(store.getAll())) as Setlist[]
     return this.teamId && !acrossLibrary ? all.filter(setlist => this.#mine(setlist)) : all
+  }
+
+  /** The setlists with a change made here that the server has not taken, by id, as they are in the outbox (setlist-sync.ts) */
+  async getUnsentSetlists(): Promise<Map<string, SpaceOutboxRecord>> {
+    const tx = this.#transaction(['space_outbox'], 'readonly')
+    const entries: SpaceOutboxRecord[] = await requestResult(
+      tx.objectStore('space_outbox').getAll()
+    )
+    return new Map(
+      entries
+        .filter(({ change }) => change.kind === 'setlist' && change.op === 'put')
+        .map(entry => [entry.change.id, entry])
+    )
+  }
+
+  /** Have a setlist that the server refused sent again by the next sync: that one, and no other that was refused */
+  async retrySetlist(id: string): Promise<void> {
+    const tx = this.#transaction(['space_outbox'], 'readwrite')
+    const store = tx.objectStore('space_outbox')
+    const entries: SpaceOutboxRecord[] = await requestResult(
+      store.index('record').getAll(['setlist', id])
+    )
+    for (const { refusal: _refusal, ...entry } of entries) store.put(entry)
+    await transactionDone(tx)
   }
 
   /** Edit references to a library's shared songs, including in other teams' setlists. */

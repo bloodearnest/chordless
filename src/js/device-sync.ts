@@ -15,34 +15,47 @@ export interface DeviceSync {
   synced: string | null
   /** Setlist changes made here and not sent. (An edited song is found by the sync itself, and is not counted.) */
   waiting: number
+  /** Setlists changed here that the server did not accept, and that are not sent again by themselves */
+  refused: number
 }
 
 /** Older than this, what is here may well be behind: an open app that is online syncs every minute */
 const STALE_MS = 24 * 3_600_000
 
-/** The setlist changes a library has waiting, from its outbox: not those the server refused, which stay here on purpose */
+/** The setlist changes a library has waiting, from its outbox: not those the server refused, which do not go by themselves */
 export function waitingIn(outbox: Pick<SpaceOutboxRecord, 'change' | 'refusal'>[]): number {
   return outbox.filter(entry => entry.change.kind === 'setlist' && !entry.refusal).length
 }
 
-/** The setlist changes waiting in every library on this device, from their local IndexedDB databases */
-export async function waitingChanges(given?: LibraryRegistry): Promise<number> {
+/** Those the server did not accept: not a change that is not this person's to make for everyone, which stays here on purpose */
+export function refusedIn(outbox: Pick<SpaceOutboxRecord, 'change' | 'refusal'>[]): number {
+  return outbox.filter(
+    ({ change, refusal }) => change.kind === 'setlist' && refusal && refusal.status !== 'forbidden'
+  ).length
+}
+
+/** The setlist changes waiting, and refused, in every library on this device, from their local IndexedDB databases */
+export async function waitingChanges(
+  given?: LibraryRegistry
+): Promise<Pick<DeviceSync, 'waiting' | 'refused'>> {
   const registry = given ?? new LibraryRegistry()
   await registry.init()
   try {
-    let waiting = 0
+    const found = { waiting: 0, refused: 0 }
     for (const library of await registry.listLibraries()) {
       const db = await openLibrary(library)
       try {
         const outbox = (db.db as IDBDatabase)
           .transaction('space_outbox', 'readonly')
           .objectStore('space_outbox')
-        waiting += waitingIn((await requestResult(outbox.getAll())) as SpaceOutboxRecord[])
+        const entries = (await requestResult(outbox.getAll())) as SpaceOutboxRecord[]
+        found.waiting += waitingIn(entries)
+        found.refused += refusedIn(entries)
       } finally {
         db.db?.close()
       }
     }
-    return waiting
+    return found
   } finally {
     // (a registry that was given is its giver's to close)
     if (!given) registry.db?.close()
@@ -55,7 +68,7 @@ export function leastRecentSync(times: (string | null)[]): string | null {
 }
 
 export async function deviceSync(): Promise<DeviceSync> {
-  const [signIn, spaces, waiting] = await Promise.all([
+  const [signIn, spaces, changes] = await Promise.all([
     getSignInState(),
     listSpaces(),
     waitingChanges(),
@@ -63,7 +76,7 @@ export async function deviceSync(): Promise<DeviceSync> {
   return {
     signedIn: signIn !== 'signed-out',
     synced: leastRecentSync(spaces.filter(isOneOfMine).map(space => lastSyncOf(space.id))),
-    waiting,
+    ...changes,
   }
 }
 
@@ -89,6 +102,15 @@ export function syncStatus(
       detail: t('device-sync-signed-out-detail'),
     }
   const when = sync.synced ? t('space-synced', { when: formatSyncTime(sync.synced, now) }) : ''
+  // (before what waits: that goes by itself, and this does not)
+  if (sync.refused > 0)
+    return {
+      state: 'refused',
+      look: 'warn',
+      icon: 'warning',
+      label: t('device-sync-refused', { count: sync.refused }),
+      detail: t('device-sync-refused-detail'),
+    }
   if (sync.waiting > 0)
     return {
       state: 'waiting',
