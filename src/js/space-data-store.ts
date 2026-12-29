@@ -639,13 +639,16 @@ export class SpaceDataStore {
     return { conflict, refusal }
   }
 
-  async retryRefused(): Promise<void> {
+  /** Have the refused edits with these ids (an outbox entry's) sent again by the next sync, and no other that was refused */
+  async retryRefused(ids: readonly string[]): Promise<void> {
     const tx = this.#tx('readwrite')
     const store = tx.objectStore('space_outbox')
     const entries = ((await requestResult(store.getAll())) as SpaceOutboxRecord[]).filter(
       this.#mine
     )
     for (const entry of entries) {
+      // (one edited since has another id, and is sent anyway)
+      if (!ids.includes(entry.id)) continue
       const { refusal: _refusal, ...retry } = entry
       store.put(retry)
     }

@@ -153,7 +153,8 @@ describe('two teams syncing into one library', () => {
       setlist.name = 'Youth edit'
     })
 
-    await youthStore.retryRefused()
+    const both = [...(await youthStore.pending()), ...(await sundayStore.pending())]
+    await youthStore.retryRefused(both.map(entry => entry.id))
     await sundayStore.notMoved()
 
     expect(await sundayStore.pending()).to.have.length(0)

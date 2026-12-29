@@ -148,7 +148,8 @@ export class SpaceDataSync {
   #running: Promise<void> | null = null
   #again = false
   #all = false
-  #retry = false
+  /** The refused edits to send again, by their ids in the outbox */
+  #retry: string[] = []
   /** What the last read had that this version of the app cannot read, by id */
   #unread: string[] = []
   readonly #store: SpaceDataStore
@@ -179,13 +180,13 @@ export class SpaceDataSync {
   /** Calls made during an in-flight request get a trailing run, never a parallel sender. */
   sync({
     all = false,
-    retryRefused = false,
+    retryRefused = [],
   }: {
     all?: boolean
-    retryRefused?: boolean
+    retryRefused?: readonly string[]
   } = {}): Promise<void> {
     this.#all ||= all
-    this.#retry ||= retryRefused
+    this.#retry.push(...retryRefused)
     this.#again = true
     if (this.#running) return this.#running
     this.#running = this.#lock(async () => {
@@ -195,7 +196,7 @@ export class SpaceDataSync {
         const all = this.#all
         this.#all = false
         const retry = this.#retry
-        this.#retry = false
+        this.#retry = []
         await this.#sync(all, retry)
       } while (this.#again && this.#online())
     }).finally(() => {
@@ -204,13 +205,13 @@ export class SpaceDataSync {
     return this.#running
   }
 
-  async #sync(all: boolean, retry: boolean): Promise<void> {
+  async #sync(all: boolean, retry: string[]): Promise<void> {
     const state = await this.#store.state()
     if (!state.enabled) {
       await this.#store.probe()
       if (!(await this.#read(true))) return
     }
-    if (retry) await this.#store.retryRefused()
+    if (retry.length) await this.#store.retryRefused(retry)
     await this.#beforeSend?.()
     // Bounded work, including conflicts and edits saved during a request; the next tick retries contention.
     await phase('chordless.sync.push', {}, async () => {

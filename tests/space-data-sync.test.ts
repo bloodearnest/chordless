@@ -373,7 +373,9 @@ describe('D1 device data sync and outbox', () => {
       await store.apply(spaceData([remote({ name: 'Server', version: 2 })]), 'updated')
       expect(must(await db.getSetlist('setlist-1')).name).to.equal('Local choice')
       expect((await store.pending())[0].refusal?.status).to.equal(status)
-      await store.retryRefused()
+      await store.retryRefused(['another'])
+      expect((await store.pending())[0].refusal?.status).to.equal(status)
+      await store.retryRefused([sent.id])
       expect((await store.pending())[0].refusal).to.equal(undefined)
     })
   }
@@ -911,7 +913,7 @@ describe('space-data retries and record kinds', () => {
     const sync = engine(store, server)
     let trailing: Promise<void> | undefined
     server.beforeWrite = async () => {
-      trailing = sync.sync({ all: true, retryRefused: true })
+      trailing = sync.sync({ all: true, retryRefused: ['gone'] })
     }
     await sync.sync()
     await trailing
@@ -1018,9 +1020,11 @@ describe('space-data retries and record kinds', () => {
       write: async () => [{ status: 'forbidden', error: 'Role changed' }],
     }
     let notified = ''
+    let id = ''
     await engine(store, transport, () => true, {
-      refused: (reason: string) => {
+      refused: (reason: string, entry: string) => {
         notified = reason
+        id = entry
       },
     }).sync()
     expect(notified).to.equal('Role changed')
@@ -1028,7 +1032,7 @@ describe('space-data retries and record kinds', () => {
     const sync = engine(store, server)
     await sync.sync()
     expect(server.writes).to.deep.equal([])
-    await sync.sync({ retryRefused: true })
+    await sync.sync({ retryRefused: [id] })
     expect(server.data.setlists[0].name).to.equal('Retry')
   })
 })

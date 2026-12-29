@@ -112,9 +112,9 @@ class ChurchDevice {
   }
 
   async trySync(team: string) {
-    await this.stream(team)
-      .sync.sync({ retryRefused: true })
-      .catch(() => undefined)
+    const { store, sync } = this.stream(team)
+    const retryRefused = (await store.pending()).map(entry => entry.id)
+    await sync.sync({ retryRefused }).catch(() => undefined)
   }
 
   async close() {
