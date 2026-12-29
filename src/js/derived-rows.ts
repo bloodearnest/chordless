@@ -9,10 +9,17 @@ import { rangeOfChart, withRange } from './chart-range.ts'
 import type { ChordProRecord, SongRecord } from './data-types.ts'
 import type { ChordlessDB } from './db.ts'
 import { type Derived, GENERATOR_VERSION } from './derived-chart.ts'
+import type { Score } from './score.ts'
+import { writeMusicXml } from './score-musicxml.ts'
+import { readMusicXml } from './score-musicxml-read.ts'
 import { scoreRecord } from './score-record.ts'
+import { traceChart } from './sheet-chords.ts'
+import { countOf, refit, type SheetFixes, withFixes } from './sheet-fixes.ts'
+import { originalSheet } from './sheet-original.ts'
 import { LEAD_SHEET_SOURCE, SONGSELECT } from './song-source.ts'
 import { keepShown, setDefaultVariant } from './song-utils.ts'
 import { ulid } from './ulid.ts'
+import { sha256Hex } from './utils/bytes.ts'
 import { hashText } from './utils/hash.ts'
 import { UNNAMED } from './variant-name.ts'
 import type { NoteRange } from './voice-range.ts'
@@ -229,7 +236,30 @@ async function takeRowForSheet(
   }
 }
 
-/** Make a lead sheet's version again for a new PDF: its text is replaced, and an edit of it is kept, with the new text beside it */
+/**
+ * Put right again what a person had put right, in a chart and a sheet that were made again: what is still there to be. The others are counted in the
+ * sheet, and the song's details say so
+ */
+function fixAgain(
+  fixes: SheetFixes,
+  musicxml: string,
+  text: string,
+  chartText: string
+): { text: string; xml: string; isFixed: boolean } {
+  const score = readMusicXml(musicxml) as Score
+  const traced = traceChart(score, text, [chartText])
+  const { changes, unfit } = traced
+    ? refit(fixes, score, traced)
+    : { changes: { chords: [], words: [] }, unfit: countOf(fixes) }
+  const changed = traced?.change(changes) ?? { score, text, changes }
+  return {
+    text: changed.text,
+    xml: writeMusicXml(withFixes(score, changed, unfit)),
+    isFixed: changes.chords.length + changes.words.length > 0,
+  }
+}
+
+/** Make a lead sheet's version again for a new PDF: its text is replaced, and what a person put right is put right again, or an edit of it kept, with the new text beside it */
 async function remakeSheetRow(
   db: ChordlessDB,
   row: SongRecord,
@@ -238,7 +268,9 @@ async function remakeSheetRow(
 ): Promise<SongRecord> {
   const current = (await db.getChordPro(row.chordproFileId)) as ChordProRecord
   const score = await db.getScore(row.uuid)
-  const sameScore = score?.xml === sheet.musicxml
+  // (what a person put right is apart from what the sheet is)
+  const fixes = score && readMusicXml(score.xml)?.fixes
+  const sameScore = score !== undefined && originalSheet(score.xml) === sheet.musicxml
   const edited = current.base !== undefined
   const made = current.base ?? current.content
   const text = sheetText(row.title, sheet, chartText, { text: made, sameScore })
@@ -248,9 +280,19 @@ async function remakeSheetRow(
   const { sheetKey } = sheet.derived
   // (an edited row keeps what it shows; the text the sheet makes is now what the edit is of, and `editedFrom` no longer matches it.
   // Another text is another chart record: what was parsed is remembered by the record's id)
-  const chart: ChordProRecord = edited
-    ? { ...current, base: text, modifiedDate: now }
-    : { ...current, id: fileId(), content: text, contentHash: hashText(text), modifiedDate: now }
+  const { base: _base, editedFrom: _from, ...plain } = current
+  const again = fixes && fixAgain(fixes, sheet.musicxml, text, chartText)
+  const chart: ChordProRecord =
+    edited && !fixes
+      ? { ...current, base: text, modifiedDate: now }
+      : {
+          ...plain,
+          id: fileId(),
+          content: again?.text ?? text,
+          contentHash: hashText(again?.text ?? text),
+          modifiedDate: now,
+          ...(again?.isFixed ? { base: text, editedFrom: await sha256Hex(text) } : {}),
+        }
   const song: SongRecord = {
     ...row,
     chordproFileId: chart.id,
@@ -261,7 +303,11 @@ async function remakeSheetRow(
     modifiedDate: now,
     contentHash: chart.contentHash,
   }
-  await db.saveLibraryBundle(song, chart, scoreRecord(row.uuid, sheet.musicxml, sheetKey, score))
+  await db.saveLibraryBundle(
+    song,
+    chart,
+    scoreRecord(row.uuid, again?.xml ?? sheet.musicxml, sheetKey, score)
+  )
   // (no setlist changes key with it)
   await keepShown(db, row, song)
   return song

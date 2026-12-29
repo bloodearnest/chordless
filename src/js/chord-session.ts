@@ -4,9 +4,11 @@
  */
 import type { ChordlessDB } from './db.ts'
 import {
+  type EditableSheet,
   type EditChoices,
   isEditedSheet,
   type SavedEdit,
+  saveFix,
   saveOnSheet,
   sheetToEdit,
 } from './edited-chart.ts'
@@ -26,7 +28,6 @@ import { groupSegmentsIntoUnits } from './utils/chart-line-units.ts'
 type Change = ChordChange | WordChange
 const isOfWords = (change: Change): change is WordChange => 'syllables' in change
 const isOfChord = (change: Change): change is ChordChange => 'index' in change
-const NONE: SheetChanges = { chords: [], words: [] }
 
 const draftKey = (uuid: string) => `chord-draft:${uuid}`
 
@@ -67,6 +68,8 @@ export class ChordSession {
   readonly db: ChordlessDB
   /** The key the sheet is written in */
   readonly key: string
+  /** The mistakes that were put right before, which are in the song as it is */
+  #fixes: Change[]
   /** The changes as they were made: the last of a chord or a word is what it is now */
   #log: Change[]
   #traced: TracedChart
@@ -77,9 +80,9 @@ export class ChordSession {
   /** Start on a variant of a library: null for one whose chords cannot be changed on a lead sheet */
   static async open(db: ChordlessDB, uuid: string): Promise<ChordSession | null> {
     const song = await db.getSong(uuid)
-    const traced = song && (await sheetToEdit(db, song))
-    if (!traced) return null
-    return new ChordSession(db, traced, {
+    const sheet = song && (await sheetToEdit(db, song))
+    if (!sheet) return null
+    return new ChordSession(db, sheet, {
       uuid,
       label: song.variantLabel,
       inPlace: isEditedSheet(song),
@@ -89,7 +92,7 @@ export class ChordSession {
 
   constructor(
     db: ChordlessDB,
-    traced: TracedChart,
+    { traced, fixes }: Pick<EditableSheet, 'traced' | 'fixes'>,
     song: { uuid: string; label: string; inPlace: boolean; isDefault: boolean }
   ) {
     this.db = db
@@ -98,7 +101,8 @@ export class ChordSession {
     this.inPlace = song.inPlace
     this.isDefault = song.isDefault
     this.#traced = traced
-    this.#before = traced.change(NONE).text
+    this.#fixes = [...fixes.chords, { syllables: fixes.words }]
+    this.#before = traced.change(fixes).text
     const { metadata, sections } = new ChordProParser().parse(this.#before)
     this.key = metadata.key as string
     this.#sections = sections.map(({ label, lines }) => ({
@@ -109,43 +113,46 @@ export class ChordSession {
     this.#log = draftOf(this.uuid, this.#before)
   }
 
-  /** The chords and words that are not as the sheet and the chart have them */
+  /** The chords and words that are not as the sheet and the chart first had them: what was put right before, and what is changed now */
   get changes(): SheetChanges {
-    const chords = new Map(this.#log.filter(isOfChord).map(change => [chordId(change), change]))
-    return {
-      chords: [...chords.values()].filter(change => change.to !== this.#traced.textAt(change)),
-      words: this.#words().flatMap(({ syllables }) => syllables),
+    const { chords, syllables } = this.#after(this.#log)
+    return { chords: [...chords.values()], words: [...syllables.values()] }
+  }
+
+  /** What is not as it first was, once these are done: chords by their place, and what is on each note */
+  #after(log: Change[]) {
+    const all = [...this.#fixes, ...log]
+    const chords = new Map(all.filter(isOfChord).map(change => [chordId(change), change]))
+    for (const [id, change] of chords)
+      if (change.to === this.#traced.textAt(change)) chords.delete(id)
+    const syllables = new Map<string, SyllableChange>()
+    for (const change of all.filter(isOfWords).flatMap(each => each.syllables)) {
+      const id = syllableId(change.at)
+      // (what it was at first is what the sheet's own is told by)
+      const { shown, wasJoined } = syllables.get(id) ?? change
+      syllables.set(id, { ...change, shown, wasJoined })
     }
+    for (const [id, { to, shown, isJoined, wasJoined }] of syllables)
+      if (to === shown && isJoined === wasJoined) syllables.delete(id)
+    return { chords, syllables }
   }
 
-  /** Each time words were changed, with those of its notes that are as it left them, and not as they were at first */
-  #words(): WordChange[] {
-    const last = new Map<string, SyllableChange>()
-    const log = this.#log.filter(isOfWords)
-    for (const { syllables } of log)
-      for (const change of syllables) {
-        // (what it was at first is what the sheet's own is told by)
-        const { shown, wasJoined } = last.get(syllableId(change.at)) ?? change
-        last.set(syllableId(change.at), { ...change, shown, wasJoined })
-      }
-    const left = new Map(last)
-    return log
-      .reverse()
-      .map(({ syllables }) => ({
-        syllables: syllables.flatMap(({ at }) => {
-          const change = left.get(syllableId(at))
-          left.delete(syllableId(at))
-          const isChanged =
-            change && (change.to !== change.shown || change.isJoined !== change.wasJoined)
-          return isChanged ? [change] : []
-        }),
-      }))
-      .filter(({ syllables }) => syllables.length)
-  }
-
-  /** How many there are: a chord, or words that were changed together */
+  /** How many there are now: a chord, or words that were changed together */
   get count(): number {
-    return this.changes.chords.length + this.#words().length
+    const [was, now] = [this.#after([]), this.#after(this.#log)]
+    const chords = [...now.chords.keys(), ...was.chords.keys()].filter(
+      id => now.chords.get(id)?.to !== was.chords.get(id)?.to
+    )
+    const isOther = (id: string) => {
+      const [before, after] = [was.syllables.get(id), now.syllables.get(id)]
+      return before?.to !== after?.to || before?.isJoined !== after?.isJoined
+    }
+    // (each note is counted with what was last done to it)
+    const last = new Map<string, WordChange>()
+    for (const change of this.#log.filter(isOfWords))
+      for (const { at } of change.syllables) last.set(syllableId(at), change)
+    const words = [...last].filter(([id]) => isOther(id)).map(([, change]) => change)
+    return new Set(chords).size + new Set(words).size
   }
 
   /** The song with the changes in it: the same object until there is another change */
@@ -267,5 +274,10 @@ export class ChordSession {
 
   save(choices: EditChoices): Promise<SavedEdit> {
     return saveOnSheet(this.db, this.uuid, this.changes, choices)
+  }
+
+  /** Put the song itself right */
+  fix(): Promise<SavedEdit> {
+    return saveFix(this.db, this.uuid, this.changes)
   }
 }

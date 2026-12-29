@@ -16,6 +16,9 @@ for (const [width, height] of [
     const song = page.locator('song-display')
     await expect(song).toContainText('Bravo')
     await page.getByRole('button', { name: 'Edit chart' }).click()
+    const question = page.locator('song-editor app-modal[open]')
+    await question.getByRole('radio', { name: 'Making a new variant' }).check()
+    await question.getByRole('button', { name: 'Next' }).click()
 
     const editor = page.locator('chart-editor')
     const text = editor.getByRole('textbox', { name: 'The chart, in ChordPro' })

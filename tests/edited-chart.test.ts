@@ -3,23 +3,29 @@
  * is changed itself, what is not a chart of the song is refused, and all of it can be undone.
  */
 import { expect } from '@open-wc/testing'
+import { ChordSession } from '../src/js/chord-session.ts'
 import { ChordlessDB } from '../src/js/db.ts'
 import {
   isEdited,
   problemWith,
   saveEdit,
+  saveFix,
   saveOnSheet,
+  saveTextFix,
   sheetToEdit,
   stepsOnto,
   textToEdit,
+  undoFixes,
 } from '../src/js/edited-chart.ts'
 import { keepForm } from '../src/js/save-waiting.ts'
 import { writeMusicXml } from '../src/js/score-musicxml.ts'
+import { readMusicXml } from '../src/js/score-musicxml-read.ts'
 import { scoreRecord } from '../src/js/score-record.ts'
 import { sheetChart } from '../src/js/sheet-chart.ts'
 import { changeLine, type WordChange, wordsOfLine } from '../src/js/sheet-words.ts'
 import { formOf, songStructures, summaryOf, withEdited } from '../src/js/song-structures.ts'
 import { createSong } from '../src/js/song-utils.ts'
+import { sha256Hex } from '../src/js/utils/bytes.ts'
 import { kindOf } from '../src/js/variant-name.ts'
 import { must } from './must.ts'
 import { measure, melodyOf } from './score-build.ts'
@@ -340,7 +346,7 @@ describe('an edited chart', () => {
     it('can have words changed, and again in the variant that made, laid out by the sheet of the one it was made from', async () => {
       const from = await sheetVersion()
       const put = async (uuid: string, to: string) => {
-        const traced = must(await sheetToEdit(db, await row(uuid)))
+        const { traced } = must(await sheetToEdit(db, await row(uuid)))
         const { text: marked, places } = must(traced.change({ chords: [], words: [] }).words)
         const line = must(marked.split('\n').find(each => each.startsWith('['))).replace(
           /\[.*?\]/g,
@@ -363,9 +369,108 @@ describe('an edited chart', () => {
       expect(await text(saved)).to.contain(']Gold')
     })
 
+    describe('to put a mistake right', () => {
+      const record = async (uuid: string) =>
+        must(await db.getChordPro((await row(uuid)).chordproFileId))
+      /** All that is stored of a song, but for when it was written */
+      const all = async (uuid: string) => {
+        const { modifiedDate: _at, metadataChangedAt: _changed, ...song } = await row(uuid)
+        const { content, base, editedFrom } = await record(uuid)
+        return { song, content, base, editedFrom, xml: await xml(uuid) }
+      }
+
+      it('are in the song itself, which keeps the chart from before and what was changed, and can be undone', async () => {
+        const from = await sheetVersion()
+        await db.updateSong(from.uuid, stored => {
+          Object.assign(stored, { key: 'A', tempo: 80 })
+        })
+        const before = await all(from.uuid)
+        const { song: fixed, undo } = await saveFix(db, from.uuid, E_MINOR)
+        expect(fixed).to.include({
+          uuid: from.uuid,
+          key: 'A',
+          tempo: 80,
+          importSource: 'songselect-lead-sheet',
+        })
+        const after = await all(from.uuid)
+        expect(after.content).to.equal(TEXT.replace('[G]', '[Em]'))
+        expect([after.base, after.editedFrom]).to.deep.equal([TEXT, await sha256Hex(TEXT)])
+        expect(must(readMusicXml(must(after.xml))).fixes?.chords).to.deep.equal([
+          { bar: 0, index: 0, start: 0, from: 'G', to: 'Em' },
+        ])
+        expect(await db.getSongVariants(from.id)).to.have.length(2)
+        await undo()
+        expect(await all(from.uuid)).to.deep.equal(before)
+      })
+
+      it('can be added to, and all given back at once, which can be undone too', async () => {
+        const from = await sheetVersion()
+        const before = await all(from.uuid)
+        await saveFix(db, from.uuid, E_MINOR)
+        const session = must(await ChordSession.open(db, from.uuid))
+        expect(session.count).to.equal(0)
+        expect(session.shown.text).to.contain('[Em]Red')
+        session.set({ bar: 1, index: 0 }, 'Bm')
+        expect([session.count, session.lines.length]).to.deep.equal([1, 1])
+        await session.fix()
+        session.clear()
+        const both = await all(from.uuid)
+        expect(both.content).to.contain('[Em]Red').and.to.contain('[Bm]night')
+        expect(both.base).to.equal(TEXT)
+
+        const { undo } = await undoFixes(db, from.uuid)
+        expect(await all(from.uuid)).to.deep.equal(before)
+        await undo()
+        expect(await all(from.uuid)).to.deep.equal(both)
+      })
+
+      it('are none once each is back as it was', async () => {
+        const from = await sheetVersion()
+        const before = await all(from.uuid)
+        await saveFix(db, from.uuid, E_MINOR)
+        const session = must(await ChordSession.open(db, from.uuid))
+        session.set({ bar: 0, index: 0 }, 'G')
+        expect(session.count).to.equal(1)
+        await session.fix()
+        session.clear()
+        expect(await all(from.uuid)).to.deep.equal(before)
+      })
+
+      it('are in a variant that is made of it, as its own', async () => {
+        const from = await sheetVersion()
+        await saveFix(db, from.uuid, E_MINOR)
+        const session = must(await ChordSession.open(db, from.uuid))
+        session.set({ bar: 1, index: 0 }, 'Bm')
+        const { song: variant } = await session.save(NEW)
+        session.clear()
+        const made = await all(variant.uuid)
+        expect(made.content).to.contain('[Em]Red').and.to.contain('[Bm]night')
+        expect(made.base).to.equal(undefined)
+        expect(must(readMusicXml(must(made.xml))).fixes).to.equal(undefined)
+        expect(await ChordSession.open(db, variant.uuid)).to.not.equal(null)
+      })
+
+      it('are of the text of a song that has no lead sheet, and can be given back', async () => {
+        const { uuid } = await song()
+        const { content } = await record(uuid)
+        const right = content.replace('Amazing', 'Amazed')
+        await saveTextFix(db, uuid, right)
+        await saveTextFix(db, uuid, right.replace('[C]', '[Am]'))
+        expect(await record(uuid)).to.include({
+          content: right.replace('[C]', '[Am]'),
+          base: content,
+        })
+        await undoFixes(db, uuid)
+        expect((await record(uuid)).content).to.equal(content)
+        expect(await record(uuid)).to.not.have.property('base')
+        await saveTextFix(db, uuid, content)
+        expect(await record(uuid)).to.not.have.property('base')
+      })
+    })
+
     it('cannot be changed where the chart was not made from its sheet, or either is not here', async () => {
       const from = await sheetVersion()
-      expect(must(await sheetToEdit(db, from)).chords).to.have.length(3)
+      expect(must(await sheetToEdit(db, from)).traced.chords).to.have.length(3)
       expect(await sheetToEdit(db, await row(must(from.variantOf)))).to.equal(null)
       expect(await sheetToEdit(db, { ...from, chordproFileId: 'gone' })).to.equal(null)
       await db.deleteScore(from.uuid)

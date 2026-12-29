@@ -226,6 +226,26 @@ export const wordsOfLine = (text: string, places: SyllableAt[]): Pick<LineWord, 
       }
     })
 
+/** What a chart shows on a note, and whether its word goes on to the next */
+export interface ShownSyllable {
+  at: SyllableAt
+  shown: string
+  isJoined: boolean
+}
+
+/** What a marked chart shows on each of its notes, each time it is sung */
+export function syllablesIn(text: string, places: SyllableAt[]): ShownSyllable[] {
+  return sungLines(text).flatMap(line =>
+    wordsOfLine(line.replace(/\[[^\]]*\]/g, ''), places).flatMap(({ parts, at }) =>
+      at.map((place, i) => ({
+        at: place,
+        shown: parts[i] as string,
+        isJoined: i < at.length - 1,
+      }))
+    )
+  )
+}
+
 /** Another score's words, on the notes of this one: null where it has others */
 export function withWordsOf(score: Score, other: Score): Score | null {
   const shape = ({ measures }: Score) =>

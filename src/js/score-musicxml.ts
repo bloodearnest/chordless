@@ -13,6 +13,7 @@ import type {
   ScoreMeasure,
   ScoreNote,
 } from './score.ts'
+import { FIXES_FIELD } from './sheet-fixes.ts'
 
 const DIVISIONS = 24 // per quarter: whole divisions for 16ths, 32nds, and triplets of them
 
@@ -302,6 +303,12 @@ function lanesOf(voice: ScoreEvent[]): ScoreEvent[][] {
   return lanes.map(l => l.events)
 }
 
+/** The fixes in a sheet, where MusicXML has a place for what an application keeps of its own: other programs pass it over */
+const fixesOf = ({ fixes }: Score): string =>
+  fixes
+    ? `<miscellaneous><miscellaneous-field name="${FIXES_FIELD}">${esc(JSON.stringify(fixes))}</miscellaneous-field></miscellaneous>`
+    : ''
+
 export function writeMusicXml(melody: Score): string {
   const out: string[] = []
   out.push('<?xml version="1.0" encoding="UTF-8"?>')
@@ -311,7 +318,7 @@ export function writeMusicXml(melody: Score): string {
   out.push('<score-partwise version="4.0">')
   out.push(`<work><work-title>${esc(melody.title ?? '')}</work-title></work>`)
   out.push(
-    `<identification>${melody.notice.map(n => `<rights>${esc(n)}</rights>`).join('')}</identification>`
+    `<identification>${melody.notice.map(n => `<rights>${esc(n)}</rights>`).join('')}${fixesOf(melody)}</identification>`
   )
   out.push(
     '<part-list><score-part id="P1"><part-name print-object="no">Melody</part-name></score-part></part-list>'

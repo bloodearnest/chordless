@@ -31,11 +31,26 @@ export interface EditFrom {
   inSetlist?: boolean
 }
 
+/** A song that is to be edited, and what of it can be */
+interface Asking extends EditFrom {
+  song: SongRecord
+  db: ChordlessDB
+  /** None for a song that was not made from its lead sheet, or is not found on it: it is edited as text */
+  session: ChordSession | null
+  /** It can be put right as it is: one that has a sheet it is not found on would no longer be what that says */
+  canFix: boolean
+  isFix: boolean
+}
+
 /** What is being edited */
 interface Editing extends EditFrom {
   song: SongRecord
   db: ChordlessDB
   session: ChordSession
+  /** The song itself is put right, and no variant made of it */
+  isFix: boolean
+  /** How many setlists have it: they all get a fix */
+  used: number
   /** There were changes from before, that had not been saved */
   resumed: boolean
 }
@@ -47,8 +62,9 @@ interface Place {
 }
 
 /**
- * Changing a song itself, its words and its chords (docs/CHART_EDITOR.md, "The song editor"): all of the song in a dialog over the page, with nothing else to do
- * there, so that a tap opens a line. Then what was changed is looked over, and saved as a variant of the song. A song that was not
+ * Changing a song itself, its words and its chords (docs/CHART_EDITOR.md, "The song editor"). It is asked first whether a mistake is put right, in the song
+ * itself, or a variant made. Then all of the song is there, in a dialog over the page, with nothing else to do, so that a tap opens a line; and what was
+ * changed is looked over, and saved. A song that was not
  * made from its lead sheet has its text to edit (`<chart-editor>`), which any song can have. The page behind stays as it was.
  *
  *   <song-editor></song-editor>
@@ -59,6 +75,7 @@ interface Place {
  */
 export class SongEditor extends LitElement {
   static override properties = {
+    _asking: { state: true },
     _editing: { state: true },
     _open: { state: true },
     _isSaving: { state: true },
@@ -69,6 +86,7 @@ export class SongEditor extends LitElement {
     _problem: { state: true },
   }
 
+  declare _asking: Asking | null
   declare _editing: Editing | null
   /** The line that is being changed */
   declare _open: Place | null
@@ -80,6 +98,7 @@ export class SongEditor extends LitElement {
   declare _useHere: boolean
   declare _problem: string
 
+  #question: Ref<AppModal> = createRef()
   #modal: Ref<AppModal> = createRef()
   #text: Ref<ChartEditor> = createRef()
   #line: Ref<LineChordsEditor> = createRef()
@@ -259,11 +278,57 @@ export class SongEditor extends LitElement {
       .error {
         color: var(--color-danger);
       }
+
+      fieldset {
+        display: grid;
+        gap: 0.75rem;
+        margin: 0;
+        padding: 0;
+        border: none;
+      }
+
+      legend {
+        padding: 0 0 0.75rem;
+        font-weight: 600;
+      }
+
+      .what {
+        display: flex;
+        gap: 0.75rem;
+        padding: 0.9rem;
+        border: 1px solid var(--border-color, #d5dbdb);
+        border-radius: 8px;
+        line-height: 1.4;
+        color: var(--text-secondary);
+        cursor: pointer;
+      }
+
+      .what:has(input:checked) {
+        border-color: var(--button-bg, #2477ad);
+        box-shadow: 0 0 0 1px var(--button-bg, #2477ad);
+      }
+
+      .what:has(input:disabled) {
+        cursor: not-allowed;
+      }
+
+      .what input {
+        flex: none;
+        width: 1.2rem;
+        height: 1.2rem;
+      }
+
+      .what b {
+        display: block;
+        font-size: var(--font-ui);
+        color: var(--text-color);
+      }
     `,
   ]
 
   constructor() {
     super()
+    this._asking = null
     this._editing = null
     this._open = null
     this._isReviewing = false
@@ -274,11 +339,26 @@ export class SongEditor extends LitElement {
     this._problem = ''
   }
 
-  /** Open a variant of a song, to be changed */
+  /** Open a variant of a song, to be changed. One that was made by an edit is itself changed; of any other, it is asked what for */
   async edit(song: SongRecord, db: ChordlessDB, from: EditFrom = {}): Promise<void> {
     const session = await this.#sessionOf(song, db)
-    if (!session) return this.#text.value?.edit(song, db)
-    this._editing = { song, db, session, ...from, resumed: session.count > 0 }
+    const { isEdited, isEditedSheet } = await import('../js/edited-chart.ts')
+    const canFix = session !== null || !(await db.getScore(song.uuid))
+    const asking: Asking = { song, db, session, ...from, canFix, isFix: false }
+    if (isEdited(song) || isEditedSheet(song)) return this.#start(asking)
+    this._asking = { ...asking, isFix: canFix }
+    await this.updateComplete
+    this.#question.value?.show()
+  }
+
+  async #start(asking: Asking): Promise<void> {
+    const { song, db, session, isFix } = asking
+    this._asking = null
+    if (!session) return this.#text.value?.edit(song, db, { isFix })
+    const { setlistsUsing } = await import('../js/song-versions.ts')
+    const used = isFix ? await setlistsUsing(db, song.uuid) : 0
+    const { key, inSetlist } = asking
+    this._editing = { song, db, session, key, inSetlist, isFix, used, resumed: session.count > 0 }
     this._open = null
     this._isReviewing = false
     this._label = session.inPlace ? session.label : t('chart-edit-name-default')
@@ -391,20 +471,32 @@ export class SongEditor extends LitElement {
     if (isChanged) toast(t('toast-chart-not-saved'))
   }
 
+  /** (nothing is left to save: closing it has nothing to say) */
+  #saved(session: ChordSession): void {
+    session.clear()
+    this.#modal.value?.close()
+  }
+
   async #save(event: Event, editing: Editing): Promise<void> {
     event.preventDefault()
     if (this._isSaving) return
-    const { session, db, inSetlist } = editing
+    const { session, db, inSetlist, isFix } = editing
     this._isSaving = true
     this._problem = ''
     try {
+      if (isFix) {
+        const saved = await session.fix()
+        this.#saved(session)
+        const said = t('toast-song-fixed', { title: editing.song.title })
+        tellEdited(this, saved, { from: session.uuid, label: '', defaultIn: null, said })
+        return
+      }
       const { getSignedInUser } = await import('../js/people.ts')
       const label = this._label.trim() || t('chart-edit-name-default')
       const byDefault = this._byDefault
       const by = (await getSignedInUser())?.name
       const saved = await session.save({ label, byDefault, by })
-      session.clear()
-      this.#modal.value?.close()
+      this.#saved(session)
       tellEdited(this, saved, {
         from: inSetlist && !this._useHere ? null : session.uuid,
         label,
@@ -500,8 +592,17 @@ export class SongEditor extends LitElement {
   }
 
   #form(editing: Editing) {
-    const { session, inSetlist } = editing
+    const { session, inSetlist, isFix, used } = editing
     const { inPlace, isDefault } = session
+    const problem = this._problem
+      ? html`<p class="error" role="alert">${this._problem}</p>`
+      : nothing
+    const changes = html`<ul aria-label=${t('song-editor-changes')}>${session.lines.map(line => this.#changed(editing, line))}</ul>`
+    if (isFix)
+      return html`<form id="save" @submit=${(event: Event) => this.#save(event, editing)}>
+        <p>${t('song-editor-fix-saves')} ${used ? t('song-editor-fix-setlists', { count: used }) : nothing} ${t('song-editor-fix-back')}</p>
+        ${problem} ${changes}
+      </form>`
     const check = (is: boolean, change: (is: boolean) => void, text: string, name: string) =>
       html`<label class="choice ${name}">
         <input type="checkbox" .checked=${is} @change=${(event: Event) => change((event.target as HTMLInputElement).checked)} />
@@ -525,20 +626,19 @@ export class SongEditor extends LitElement {
           ? nothing
           : check(this._byDefault, is => (this._byDefault = is), t('chart-edit-default'), 'default')
       }
-      ${this._problem ? html`<p class="error" role="alert">${this._problem}</p>` : nothing}
-      <ul aria-label=${t('song-editor-changes')}>${session.lines.map(line => this.#changed(editing, line))}</ul>
+      ${problem} ${changes}
     </form>`
   }
 
   #foot(editing: Editing) {
-    const { session } = editing
+    const { session, isFix } = editing
     if (this._isReviewing)
       return html`
         <button class="btn back" type="button" @click=${() => {
           this._isReviewing = false
         }}>${t('action-back')}</button>
         <button class="btn primary save" type="submit" form="save" ?disabled=${this._isSaving}>
-          ${t(session.inPlace ? 'action-save' : 'chart-edit-save-new')}
+          ${t(isFix ? 'song-editor-fix-save' : session.inPlace ? 'action-save' : 'chart-edit-save-new')}
         </button>`
     const { count } = session
     return html`
@@ -547,16 +647,57 @@ export class SongEditor extends LitElement {
       <button class="btn primary next" type="button" ?disabled=${!count && !this._open} @click=${() => this.#review()}>${t('action-next')}</button>`
   }
 
+  #heading({ song: { title }, session, isFix }: Editing): string {
+    if (isFix) return t('song-editor-fixing', { title })
+    return session.inPlace
+      ? t('chart-edit-heading', { title })
+      : t('song-editor-new-variant', { title })
+  }
+
+  #ask(asking: Asking) {
+    const choice = (isFix: boolean, name: string, words: string) => html`<label class="what">
+      <input
+        type="radio"
+        name="what"
+        .checked=${asking.isFix === isFix}
+        ?disabled=${isFix && !asking.canFix}
+        @change=${() => {
+          this._asking = { ...asking, isFix }
+        }}
+      />
+      <span><b>${name}</b> ${words}</span>
+    </label>`
+    return html`<app-modal
+      ${ref(this.#question)}
+      heading=${t('chart-edit-heading', { title: asking.song.title })}
+      @app-modal:close=${(event: ModalCloseEvent) => {
+        event.stopPropagation()
+        this._asking = null
+      }}
+    >
+      <fieldset>
+        <legend>${t('song-editor-what')}</legend>
+        ${choice(true, t('song-editor-fix'), t(asking.canFix ? 'song-editor-fix-is' : 'song-editor-fix-cannot'))}
+        ${choice(false, t('song-editor-variant'), t('song-editor-variant-is'))}
+      </fieldset>
+      <div class="foot" slot="actions">
+        <button class="btn" type="button" @click=${() => this.#question.value?.close()}>${t('action-cancel')}</button>
+        <button class="btn primary go" type="button" @click=${() => this.#start(asking)}>${t('action-next')}</button>
+      </div>
+    </app-modal>`
+  }
+
   override render() {
     const editing = this._editing
     return html`
       <chart-editor ${ref(this.#text)}></chart-editor>
+      ${this._asking ? this.#ask(this._asking) : nothing}
       ${
         editing
           ? html`<app-modal
               ${ref(this.#modal)}
               size="fullscreen"
-              heading=${t('chart-edit-heading', { title: editing.song.title })}
+              heading=${this.#heading(editing)}
               @app-modal:close=${(event: ModalCloseEvent) => this.#closed(event)}
             >
               ${this._isReviewing ? this.#form(editing) : this.#song(editing)}

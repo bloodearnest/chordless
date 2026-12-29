@@ -2,7 +2,8 @@
 
 Status: **built**: editing the whole chart as text, and changing the chords of a lead sheet (slices 1 and 2 of the first table below, but for what they say is left). The rest is a design. Settled with the user on 2026-12-05, and **changed on 2026-12-23**: SONG_VERSIONS.md, "Editing makes a version", comes first where the two differ.
 
-- **An edit always makes a version.** An import is never changed in place, so "Fix the song" below is an edited version that is then made the default.
+- **An edit makes a version, but for a mistake put right.** Since 2026-12-29 a mistake is fixed in the song itself, with the original kept ("Fixing a mistake", below). Where "Fix the song" below says
+  that it makes an edited version the default, that is from before.
 - Later edits change that version in place, for those who may.
 
 Two questions, answered separately: **how** a person edits (the editor), and **where the edit is kept** (the scope).
@@ -117,13 +118,24 @@ editor for a day, and that was not a good idea (the owner). So holding a line in
 - What is not saved is kept until the tab is closed (`src/js/chord-session.ts`), and said when the song is opened again.
 - **Everything on the chart that is annotated is pressed and held** (`src/js/long-press.ts`), never tapped: swipes and stray taps opened the editors. A right click does the same, and Enter on
   the keyboard. As a hold cannot be seen, a toast says so ("Right-click", on a device used with a mouse) each time edit mode is turned on, with "Don’t show again", which is kept on the device (`src/js/edit-hint.ts`).
-- **Next: it asks first what one is doing**: *fixing a mistake*, which is put right in the song itself, in every setlist that has it, with the original kept to go back to; or *making a
-  new variant*. This changes the rule that an import is never changed ("An edit always makes a version", above), as a wrong word is not another variant: the owner, 2026-12-28.
-- **How a fix is kept** (the owner, 2026-12-29). *A small one*, words and chords on the notes there are, is a list of what was changed, in the MusicXML itself (a `miscellaneous-field`), so it can be
-  taken back, and put on again when the chart is made again or comes again from an import. *A larger one*, that changes the notes or the bars, is a fork: the whole changed sheet, copy on write, with the whole
-  original beside it (`baseMusicxml` in the song's bundle, CENTRAL_STORAGE.md). Either keeps the chart's text from before in `base`. Devices keep `baseMusicxml`, and any field they do not know, since 2026-12-29:
-  before, one that did not know a field sent the song back without it.
+- **It asks first what one is doing**: *fixing a mistake*, or *making a new variant*. A variant that an edit made is itself changed, and nothing is asked.
 - **Then**: adding a chord to a word; then "just this verse" (below), which is asked there too.
+
+### Fixing a mistake (the owner, 2026-12-28; built 2026-12-29)
+
+A wrong word is not another variant. So it is put right in the song itself, in every setlist that has it, past ones too: the review says how many. Undo is offered once it is saved, and the
+song's details say that it was fixed, with "Go back to the original". Whoever may edit the church's charts may do it.
+
+- **How a small fix is kept**: words and chords on the notes there are, as a list of what was changed, in the MusicXML itself (a `miscellaneous-field`, `chordless-fixes`; `src/js/sheet-fixes.ts`),
+  with the fixes made in the sheet too. Taking them back gives the sheet as it was (`originalSheet`). The chart's text from before is in `base`, with its hash in `editedFrom`.
+- **The list is always against the original.** The editor opens with the fixes there are, and only what is new is counted (`ChordSession`), so fixing twice is one list, and going back is one step.
+- **When the chart is made again, or the song is imported again**, the fixes are put on again (`refit`), each where the bar still has what was fixed. One that no longer fits is not dropped silently:
+  it is counted, and the song's details say how many.
+- **It is of the variant that was edited**, and no other one of the song.
+- **A song with no lead sheet** has its text put right, with `base` alone. One that has a sheet its chart is no longer found on can only be changed as a variant, and the question says why.
+- **A larger change**, of the notes or the bars, is to be a fork: the whole changed sheet, copy on write, with the whole original beside it (`baseMusicxml` in the song's bundle, CENTRAL_STORAGE.md).
+  Devices keep `baseMusicxml`, and any field they do not know, since 2026-12-29: before, one that did not know a field sent the song back without it.
+- Tried on every lead sheet in the backup of 2026-12-29 (145): 870 fixes, each taken back to the very same sheet, and each put on again the same.
 
 ### Next: every verse, or just this one (the owner, 2026-12-28)
 
@@ -135,7 +147,7 @@ It is to be tried on all the songs with such chords (101 of 145 in the backup of
 **Left**: a hidden section is kept by its number, so adding or taking out a section of a variant that is edited again can hide another one, on each device that hid one.
 
 **A mistake in a lead sheet song is not for the text** (the owner, 2026-12-28: "sometimes it will be a variant, sometimes a correction to the default"): losing the sheet
-music for one word is not all right. It is put right on the sheet, by the slices that follow, and that version made the default.
+music for one word is not all right. It is put right on the sheet ("Fixing a mistake", above).
 
 The fallback is first as it is the smallest, serves every use at once, and has the saving that the others need.
 Then "This setlist only", as below: a reharmonisation is often for one Sunday.

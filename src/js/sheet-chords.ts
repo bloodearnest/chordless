@@ -14,7 +14,9 @@ import {
   changeMarked,
   changeSyllables,
   markChart,
+  type ShownSyllable,
   type SyllableChange,
+  syllablesIn,
   typedSyllables,
   withWordsOf,
 } from './sheet-words.ts'
@@ -34,6 +36,8 @@ export interface ChordChange extends ChordAt {
 export interface TracedChart {
   /** The chord of the sheet that each chord of the chart is, in the order the chart writes them: one the sheet prints once can be sung more than once */
   chords: ChordAt[]
+  /** What it shows on each note: none where its words were not found */
+  readonly syllables: ShownSyllable[]
   /** What a chord of the sheet is */
   textAt(at: ChordAt): string | undefined
   /** The sheet and its chart with these changes */
@@ -52,6 +56,8 @@ export interface ChangedChart {
   text: string
   /** Those of the chart, in the order it writes them */
   chords: ChordAt[]
+  /** What was changed: as it was asked, but for a chord that had to leave a bar of rest behind */
+  changes: SheetChanges
   /** The text with the mark of each syllable of the sheet in it, and which each is: null where its words were not found */
   words: Words | null
 }
@@ -127,6 +133,9 @@ function tracedChart(
   const places = words?.places ?? []
   return {
     chords,
+    get syllables() {
+      return syllablesIn(marked, places)
+    },
     textAt: ({ bar, index }) => score.measures[bar]?.chords[index]?.text,
     change({ chords: changes, words: typed }) {
       const to = new Map(changes.map(each => [chordId(each), each.to]))
@@ -151,6 +160,10 @@ function tracedChart(
           syllables
         ),
         text: head + unmarked(text),
+        changes: {
+          chords: changes.map(each => ({ ...each, to: to.get(chordId(each)) as string | null })),
+          words: typed,
+        },
         words: words && { text: head + text, places },
       }
     },

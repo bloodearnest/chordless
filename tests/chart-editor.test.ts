@@ -5,6 +5,7 @@
 import { expect, fixture, html } from '@open-wc/testing'
 import type { ChartEditor } from '../src/components/chart-editor.ts'
 import '../src/components/chart-editor.ts'
+import type { SongEditor } from '../src/components/song-editor.ts'
 import { type SongVersions, SongVersionsChangedEvent } from '../src/components/song-versions.ts'
 import { ChartEditedEvent } from '../src/js/chart-edited.ts'
 import '../src/components/song-versions.ts'
@@ -71,6 +72,17 @@ describe('chart-editor', () => {
   /** Press "Edit chart" on the variant at this place in the list */
   async function edit(at = 0) {
     must(inList('.edit')[at]).click()
+    // (it is asked what for, but of a variant that an edit made)
+    const songEditor = () => inList('song-editor')[0] as SongEditor | undefined
+    const asked = (selector: string) => [
+      ...(songEditor()?.shadowRoot?.querySelectorAll<HTMLElement>(selector) ?? []),
+    ]
+    await waitUntil(() => isOpen() || asked('.go').length > 0, 'the question, or the editor')
+    if (!isOpen()) {
+      must(asked('.what input')[1]).click()
+      await songEditor()?.updateComplete
+      must(asked('.go')[0]).click()
+    }
     await waitUntil(isOpen, 'the editor to open')
     await editor().updateComplete
   }
