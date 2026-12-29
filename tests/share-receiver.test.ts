@@ -1,6 +1,7 @@
 import { expect } from '@open-wc/testing'
 import { apiCompatibility } from '../src/js/api-compatibility.ts'
-import { ChordlessDB, createSetlist } from '../src/js/db.ts'
+import { ChordlessDB } from '../src/js/db.ts'
+import { createSetlist } from '../src/js/new-setlist.ts'
 import {
   databaseExists,
   forgetShare,

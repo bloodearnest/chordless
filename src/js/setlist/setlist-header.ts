@@ -16,7 +16,7 @@ import type { SetlistShare } from '../../components/setlist-share.ts'
 import type { SongBar } from '../../components/song-bar.ts'
 import type { SongSettingsPopover } from '../../components/song-settings-popover.ts'
 import type { Setlist, Space } from '../data-types.ts'
-import { type ChordlessDB, SETLIST_TYPES } from '../db.ts'
+import type { ChordlessDB } from '../db.ts'
 import { pitchShort } from '../instrument-pitch.ts'
 import { leaderName } from '../leaders.ts'
 import {
@@ -26,6 +26,7 @@ import {
   leadFollowers,
 } from '../live-sync-status.ts'
 import { wantsPads } from '../media-player-loader.ts'
+import { SETLIST_TYPES } from '../new-setlist.ts'
 import { listPadSets } from '../pad-set-service.ts'
 import { buildUrl, type Route } from '../router.ts'
 import { listVersions } from '../song-choice.ts'

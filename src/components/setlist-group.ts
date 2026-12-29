@@ -1,7 +1,7 @@
 import { css, html, LitElement } from 'lit'
 import { styleMap } from 'lit/directives/style-map.js'
 import { readableOn } from '../js/colour.ts'
-import { SETLIST_TYPES } from '../js/db.ts'
+import { SETLIST_TYPES } from '../js/new-setlist.ts'
 
 /** A setlist as the home page lists it */
 export interface SetlistRow {

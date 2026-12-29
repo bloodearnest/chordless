@@ -5,8 +5,9 @@ import {
   SetlistShareChangeEvent,
 } from '../src/components/setlist-share.ts'
 import { openDefaultSpace } from '../src/js/all-spaces.ts'
-import { type ChordlessDB, createSetlist } from '../src/js/db.ts'
+import type { ChordlessDB } from '../src/js/db.ts'
 import { getDefaultSpaceId, setDefaultSpaceId } from '../src/js/default-space.ts'
+import { createSetlist } from '../src/js/new-setlist.ts'
 import { createSpace, deleteSpace, updateSpace } from '../src/js/space.ts'
 import '../src/components/setlist-share.ts'
 import { must } from './must.ts'

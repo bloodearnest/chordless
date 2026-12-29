@@ -34,6 +34,7 @@ The [upgrade tests](#tests) exercise the actual migrations.
 ## The local IndexedDB database
 
 One local IndexedDB database for each library (DEVICE_LIBRARIES.md), opened by `ChordlessDB.init()` in `src/js/db.ts`.
+Its stores and the steps between versions are in `src/js/db-schema.ts`, and what a person is told of another version in `src/js/db-version.ts`.
 The browser and the release manifest use the same schema version, `DB_VERSION` in
 `src/js/release-versions.ts`. The browser handles upgrades as follows.
 

@@ -4,9 +4,10 @@
  * components/setlist-email-import.ts; what it decides is passed in here.
  */
 import type { Setlist, SetlistEntry, SongRecord, SongWithContent } from './data-types.ts'
-import { type ChordlessDB, createSetlist } from './db.ts'
+import type { ChordlessDB } from './db.ts'
 import type { ImportedSong } from './email-setlist.ts'
 import { type LibrarySong, lyricsOf } from './import-plan.ts'
+import { createSetlist } from './new-setlist.ts'
 import { addToLibrary } from './other-songs.ts'
 import { libraryKey, libraryTempo } from './setlist-entry.ts'
 

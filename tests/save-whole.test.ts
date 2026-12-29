@@ -5,11 +5,12 @@
 import { expect, fixture, html } from '@open-wc/testing'
 import type { ImportSteps } from '../src/components/import-steps.ts'
 import '../src/components/import-steps.ts'
-import { type ChordlessDB, createSetlist, openSpace } from '../src/js/db.ts'
+import { type ChordlessDB, openSpace } from '../src/js/db.ts'
 import { getDefaultSpaceId, setDefaultSpaceId } from '../src/js/default-space.ts'
 import { saveTogether } from '../src/js/library-draft.ts'
 import { applyRepair, planRepair } from '../src/js/library-repair.ts'
 import { setRouter } from '../src/js/navigation.ts'
+import { createSetlist } from '../src/js/new-setlist.ts'
 import { previewImport } from '../src/js/preview-import.ts'
 import {
   addToSetlist,

@@ -7,8 +7,9 @@ import {
   openDefaultSpace,
 } from '../src/js/all-spaces.ts'
 import type { ChordProRecord, Setlist, SongRecord, Space } from '../src/js/data-types.ts'
-import { createSetlist, openSpace } from '../src/js/db.ts'
+import { openSpace } from '../src/js/db.ts'
 import { setDefaultSpaceId } from '../src/js/default-space.ts'
+import { createSetlist } from '../src/js/new-setlist.ts'
 import { addChart } from '../src/js/song-utils.ts'
 import { createSpace, deleteSpace } from '../src/js/space.ts'
 

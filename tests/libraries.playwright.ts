@@ -18,7 +18,8 @@ test('a church with two teams is moved into one library, and the pages read it',
   await openApp(page, '/')
   const ids = await page.evaluate(async () => {
     const { createSpace, updateSpace } = await import('/js/space.ts')
-    const { openSpace, createSetlist } = await import('/js/db.ts')
+    const { openSpace } = await import('/js/db.ts')
+    const { createSetlist } = await import('/js/new-setlist.ts')
     const { addChart } = await import('/js/song-utils.ts')
     const sunday = await createSpace('Sunday')
     const youth = await createSpace('Youth')
@@ -101,7 +102,8 @@ test('a church with two teams is moved into one library, and the pages read it',
 
   // An edit under a team is kept in the one library, marked with that team, and the other team does not see it
   const kept = await page.evaluate(async youth => {
-    const { openSpace, createSetlist } = await import('/js/db.ts')
+    const { openSpace } = await import('/js/db.ts')
+    const { createSetlist } = await import('/js/new-setlist.ts')
     const db = await openSpace(youth)
     await db.saveSetlist(createSetlist({ name: 'Youth, added', date: '2031-03-16' }))
     const own = (await db.getAllSetlists()).map(setlist => setlist.name).sort()

@@ -68,7 +68,7 @@ declare global {
 
 /**
  * Whether two entries of a setlist are the same song. An older entry named the song by its id alone, and is given the
- * uuid when it is saved (db.ts, `fillEntryMetadata`), so a copy taken before then, with no uuid, is the same song.
+ * uuid when it is saved (db-song-index.ts, `fillEntryMetadata`), so a copy taken before then, with no uuid, is the same song.
  */
 export function sameSong(a: SongRef | undefined, b: SongRef): boolean {
   return a?.songId === b.songId && (a.songUuid === b.songUuid || !a.songUuid || !b.songUuid)

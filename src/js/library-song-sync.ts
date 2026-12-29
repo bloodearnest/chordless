@@ -9,7 +9,7 @@ import type {
   SongRecord,
 } from './data-types.ts'
 import type { ChordlessDB } from './db.ts'
-import { NO_CHANGE, normalizeTitle, tempoBpm } from './db.ts'
+import { NO_CHANGE } from './db.ts'
 import { ChordProParser } from './parser.ts'
 import { eachThenTell, PartlySynced } from './partly-synced.ts'
 import {
@@ -28,9 +28,11 @@ import {
   whatToTrust,
 } from './song-sync-decision.ts'
 import type { ReportSongs } from './song-sync-progress.ts'
+import { normalizeTitle } from './song-title.ts'
 import { chartFields } from './song-utils.ts'
 import type { SpaceSong } from './space-data-types.ts'
 import { recordSpan, tally } from './telemetry/telemetry.ts'
+import { tempoBpm } from './tempo.ts'
 import { t } from './text.ts'
 import { ulid } from './ulid.ts'
 import { unknownIn, withUnknown } from './unknown-fields.ts'
