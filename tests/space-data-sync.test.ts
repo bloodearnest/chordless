@@ -19,6 +19,7 @@ import type {
   SpaceSetlist,
 } from '../src/js/sync/space-data-types.ts'
 import { pushSpaceBatch } from '../src/js/sync/space-push.ts'
+import { CHURCH_TEAM } from '../src/js/sync/space-sync-rules.ts'
 import { transactionDone } from '../src/js/utils/idb.ts'
 import { makeAnnotation, makeEntry, makeLocalState, makeSetlist, makeSong } from './builders.ts'
 import { must } from './must.ts'
@@ -110,7 +111,7 @@ function engine(
 }
 
 describe('D1 device data sync and outbox', () => {
-  it('keeps Drive-only writes out of the outbox, including after a not-moved probe', async () => {
+  it('keeps writes out of the outbox of a space of this device alone, and forgets those of one that was not', async () => {
     const db = await open()
     const store = new SpaceDataStore(db)
     await db.saveSetlist(makeSetlist())
@@ -120,7 +121,7 @@ describe('D1 device data sync and outbox', () => {
       row.name = 'During probe'
     })
     expect(await store.pending()).to.have.length(1)
-    await engine(store, { read: async () => ({ moved: false }), write: async () => [] }).sync()
+    await store.forgetServer()
     expect((await store.state()).enabled).to.equal(false)
     expect(await store.pending()).to.deep.equal([])
     expect(must(await db.getSetlist('setlist-1')).name).to.equal('During probe')
@@ -597,7 +598,7 @@ describe('space-data HTTP transport', () => {
       }) as typeof fetch,
     })
     expect(await transport.read({ all: true, etag: 'tag' })).to.deep.equal({ unchanged: true })
-    expect(requests[0].url).to.equal('https://chordless.test/api/space/team%2Fid/data?all=1')
+    expect(requests[0].url).to.equal('https://chordless.test/api/teams/team%2Fid/data?all=1')
     expect(new Headers(requests[0].init.headers).get('Authorization')).to.equal(null)
     expect(new Headers(requests[0].init.headers).get('If-None-Match')).to.equal('tag')
     expect(
@@ -944,7 +945,7 @@ describe('space-data retries and record kinds', () => {
     expect(await store.pending()).to.have.length(1)
   })
 
-  it('refuses a missing first space data response and a rollback from D1 to Drive', async () => {
+  it('refuses a missing first space data response', async () => {
     const db = await open()
     const store = new SpaceDataStore(db)
     const fails = async (read: () => Promise<SpaceDataResponse>) => {
@@ -957,8 +958,6 @@ describe('space-data retries and record kinds', () => {
       return error
     }
     expect(await fails(async () => ({ unchanged: true }))).to.contain('First space data response')
-    await store.apply(spaceData(), 'tag')
-    expect(await fails(async () => ({ moved: false }))).to.contain('may not revert')
   })
 
   it('sends one bounded batch without a pull and leaves the next edit for another run', async function () {
@@ -1213,14 +1212,12 @@ describe('space-data record round trips and malformed replies', () => {
     expect((await store.state()).etag).to.equal('etag-1')
   })
 
-  it('reads not-moved responses, JSON data, server errors and rejects malformed HTTP batches', async () => {
-    let response = Response.json({ error: 'not_moved' }, { status: 409 })
+  it('reads JSON data, server errors and rejects malformed HTTP batches', async () => {
+    let response = Response.json(spaceData(), { headers: { ETag: 'tag' } })
     const transport = spaceDataTransport('team', {
       origin: 'https://chordless.test',
       fetch: (async () => response) as typeof fetch,
     })
-    expect(await transport.read({ all: false, etag: null })).to.deep.equal({ moved: false })
-    response = Response.json(spaceData(), { headers: { ETag: 'tag' } })
     expect(await transport.read({ all: false, etag: null })).to.deep.equal({
       data: spaceData(),
       etag: 'tag',
@@ -1297,38 +1294,43 @@ describe('server data deletion and merge edge cases', () => {
 })
 
 describe('a Team first opened offline', () => {
-  it('queues edits before knowing its server mode and stops this provisional queue for a known Drive Team', async () => {
+  it('queues edits made before the server was ever asked', async () => {
     const { createSpace, updateSpace, deleteSpace } = await import('../src/js/spaces/space.ts')
     const { openSpace } = await import('../src/js/db.ts')
     const space = await createSpace(`Offline Team ${crypto.randomUUID()}`)
-    await updateSpace(space.id, { team: { id: 'offline-team', role: 'writer' } })
+    await updateSpace(space.id, {
+      team: { id: 'offline-team', role: 'writer', churchId: 'church', followed: true },
+    })
     const db = await openSpace(space.id)
     try {
-      const store = new SpaceDataStore(db)
+      const store = new SpaceDataStore(db, CHURCH_TEAM)
       await db.saveSetlist(makeSetlist({ name: 'Created offline' }))
       expect(await store.pending()).to.have.length(1)
-      await engine(
-        store,
-        { read: async () => ({ moved: false }), write: async () => [] },
-        () => false
-      ).sync()
+      await engine(store, new Server(), () => false).sync()
       expect(await store.pending()).to.have.length(1)
-      await engine(store, { read: async () => ({ moved: false }), write: async () => [] }).sync()
-      expect(await store.pending()).to.deep.equal([])
-      const reopened = await openSpace(space.id)
-      try {
-        await reopened.updateSetlist('setlist-1', row => {
-          row.name = 'Drive owns this edit'
-        })
-      } finally {
-        reopened.db?.close()
-      }
-      expect(await store.pending()).to.deep.equal([])
-      expect(must(await db.getSetlist('setlist-1')).name).to.equal('Drive owns this edit')
       // An already enabled checkpoint is not turned back into a probe by another handle.
       await store.apply(spaceData([remote()]), 'active')
       await store.probe({ onlyUnknown: true })
       expect((await store.state()).probing).to.equal(false)
+    } finally {
+      db.db?.close()
+      await deleteSpace(space.id)
+    }
+  })
+
+  it('keeps what a team of no church holds, from before every team was one’s, and queues none of it', async () => {
+    const { createSpace, updateSpace, deleteSpace } = await import('../src/js/spaces/space.ts')
+    const { openSpace } = await import('../src/js/db.ts')
+    const space = await createSpace(`Old Team ${crypto.randomUUID()}`)
+    await updateSpace(space.id, { team: { id: 'old-team', role: 'writer' } })
+    const db = await openSpace(space.id)
+    try {
+      await db.saveSetlist(makeSetlist({ name: 'Still here' }))
+      await db.updateSetlist('setlist-1', row => {
+        row.name = 'And can be changed'
+      })
+      expect(await new SpaceDataStore(db).pending()).to.deep.equal([])
+      expect(must(await db.getSetlist('setlist-1')).name).to.equal('And can be changed')
     } finally {
       db.db?.close()
       await deleteSpace(space.id)

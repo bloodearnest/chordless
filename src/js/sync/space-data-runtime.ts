@@ -319,7 +319,7 @@ export async function syncSpaceDataFor(
       online: () => navigator.onLine,
       transport: personal
         ? personalDataTransport(connection, leadersOf(db), remember)
-        : spaceDataTransport(teamId, connection, church, remember),
+        : spaceDataTransport(teamId, connection, remember),
       lock: work => {
         const asked = performance.now()
         return navigator.locks.request(`chordless-space-data-${spaceId}`, () => {

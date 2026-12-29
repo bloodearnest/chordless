@@ -155,7 +155,7 @@ describe('two teams syncing into one library', () => {
 
     const both = [...(await youthStore.pending()), ...(await sundayStore.pending())]
     await youthStore.retryRefused(both.map(entry => entry.id))
-    await sundayStore.notMoved()
+    await sundayStore.forgetServer()
 
     expect(await sundayStore.pending()).to.have.length(0)
     expect((await youthStore.pending()).map(entry => entry.change.id)).to.deep.equal(['b'])

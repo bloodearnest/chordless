@@ -135,7 +135,17 @@ export const teamSyncOperations: ChurchOperation[] = [
     operationId: 'readTeamData',
     handler: input => teamSetlists(input, 'data'),
     fallback: teamSetlists,
-    request: conditionalRead,
+    request: {
+      ...conditionalRead,
+      query: z.object({
+        all: z
+          .enum(['1'])
+          .optional()
+          .describe(
+            'Everything, and not only the setlists from a day on. Every answer is everything today: a device asks for it so that this can change.'
+          ),
+      }),
+    },
     responses: {
       200: {
         description: 'Team setlists and people',

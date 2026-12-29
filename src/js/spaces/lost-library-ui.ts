@@ -37,7 +37,7 @@ export const lostLibraryDeps: LostDeps = {
       await new SpaceDataStore(db, {
         readKinds: ['song', 'setlist', 'person', 'pad-set'],
         writeKinds: ['song', 'setlist', 'person', 'pad-set'],
-      }).notMoved()
+      }).forgetServer()
     } finally {
       db.db?.close()
     }

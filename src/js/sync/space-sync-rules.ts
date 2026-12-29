@@ -4,32 +4,31 @@ import type { SpaceRecordKind } from './space-data-types.ts'
 
 /** What of a space syncs, and as what */
 export interface SpaceSyncs {
-  as: 'personal' | 'church' | 'team'
+  as: 'personal' | 'church'
   /** What the server knows it by: the team, or this space where it is a person's own */
   teamId: string
-  /** What is read and written there; none given: every kind */
-  kinds: { readKinds?: SpaceRecordKind[]; writeKinds?: SpaceRecordKind[] }
+  /** What is read and written there */
+  kinds: { readKinds: SpaceRecordKind[]; writeKinds: SpaceRecordKind[] }
 }
 
 /** What a Personal space on the server holds there: its setlists (its songs are the library's) */
-export const PERSONAL: { readKinds: SpaceRecordKind[]; writeKinds: SpaceRecordKind[] } = {
+export const PERSONAL: SpaceSyncs['kinds'] = {
   readKinds: ['setlist'],
   writeKinds: ['setlist'],
 }
 
-/** A Team's syncs, and a Personal space's that has moved to the server (`space.server`). Null for one that is on this device alone */
+/** A church team's setlists, and its people, who are the server's: read here, and never written */
+export const CHURCH_TEAM: SpaceSyncs['kinds'] = {
+  readKinds: ['setlist', 'person'],
+  writeKinds: ['setlist'],
+}
+
+/** A church team's syncs, and a Personal space's that has moved to the server (`space.server`). Null for one that is on this device alone */
 export function whatSyncs(space: Pick<Space, 'id' | 'team' | 'server'>): SpaceSyncs | null {
   if (!space.team)
     return space.server ? { as: 'personal', teamId: space.id, kinds: PERSONAL } : null
-  const { id: teamId, churchId } = space.team
-  // (a church's people are the server's: read here, and never written)
-  return churchId
-    ? {
-        as: 'church',
-        teamId,
-        kinds: { readKinds: ['setlist', 'person'], writeKinds: ['setlist'] },
-      }
-    : { as: 'team', teamId, kinds: {} }
+  // (a team is a church's: one that names none is from before, and is only on this device)
+  return space.team.churchId ? { as: 'church', teamId: space.team.id, kinds: CHURCH_TEAM } : null
 }
 
 /** The spaces with edits that are queued and not sent yet, as far as this tab knows */

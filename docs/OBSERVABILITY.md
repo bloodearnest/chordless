@@ -212,7 +212,7 @@ exchange is a child of `/oauth/callback`). Error statuses are traced too, but Cl
 This export does not go through the telemetry route, so **its attributes are not redacted**. It carries
 the geography of the sender (country, region, city) and the network (ASN) from the address, the parsed
 user agent, the Cloudflare ray id, and the URL as it came: `url.path` has the ids of spaces and shares
-(`/api/space/<id>/...`), which are identifiers, not content. There is no `http.route`, so group by
+(`/api/teams/<id>/...`), which are identifiers, not content. There is no `http.route`, so group by
 path with care. The privacy text says all of this. (No client address is exported.)
 
 ## Context propagation

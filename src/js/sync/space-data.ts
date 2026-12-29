@@ -2,7 +2,7 @@
 
 import { answerOf } from '../account/api-answer.ts'
 import { requestApi } from '../account/call-api.ts'
-import { callWorker, TeamError, type WorkerConnection } from '../account/worker-call.ts'
+import { callWorker, type WorkerConnection } from '../account/worker-call.ts'
 import { phase, recordSpan, tally } from '../telemetry/telemetry.ts'
 import { t } from '../text.ts'
 import { PartlySynced } from './partly-synced.ts'
@@ -10,47 +10,42 @@ import type { SpaceDataStore } from './space-data-store.ts'
 import type { SpaceData, SpaceOp, SpaceOpResult, SpaceSetlist } from './space-data-types.ts'
 import { type PushNotifications, pushSpaceBatch } from './space-push.ts'
 
-export type SpaceDataResponse =
-  { moved: false } | { unchanged: true } | { data: SpaceData; etag: string | null }
+export type SpaceDataResponse = { unchanged: true } | { data: SpaceData; etag: string | null }
 export interface SpaceDataTransport {
+  /** `all`: everything, though the server may one day answer only a window of dates (docs/SYNC_ARCHITECTURE.md) */
   read(options: { all: boolean; etag: string | null }): Promise<SpaceDataResponse>
   write(ops: SpaceOp[]): Promise<SpaceOpResult[]>
 }
 
+/** A church team's setlists and people (`/api/teams/<team>`, worker/src/church-data-api.ts) */
 export function spaceDataTransport(
-  spaceId: string,
+  teamId: string,
   connection: WorkerConnection,
-  churchTeam = false,
   onAccount?: (account: string) => void
 ): SpaceDataTransport {
-  const path = `/api/${churchTeam ? 'teams' : 'space'}/${encodeURIComponent(spaceId)}`
   return {
     async read({ all, etag }) {
-      try {
-        const response = await callWorker(
-          {
-            path: `${path}/data`,
-            query: all ? { all: '1' } : undefined,
-            headers: etag ? { 'If-None-Match': etag } : undefined,
-            allowNotModified: true,
-          },
-          connection
-        )
-        onAccount?.(response.headers.get('X-Chordless-Account') ?? '')
-        if (response.status === 304) return { unchanged: true }
-        return {
-          data: await answerOf('GET /api/teams/{teamId}/data', response),
-          etag: response.headers.get('ETag'),
-        }
-      } catch (error) {
-        if (error instanceof TeamError && error.status === 409 && error.message === 'not_moved')
-          return { moved: false }
-        throw error
+      const response = await requestApi(
+        'GET /api/teams/{teamId}/data',
+        {
+          params: { teamId },
+          query: all ? { all: '1' } : undefined,
+          headers: etag ? { 'If-None-Match': etag } : undefined,
+          allowNotModified: true,
+        },
+        connection
+      )
+      onAccount?.(response.headers.get('X-Chordless-Account') ?? '')
+      if (response.status === 304) return { unchanged: true }
+      return {
+        data: await answerOf('GET /api/teams/{teamId}/data', response),
+        etag: response.headers.get('ETag'),
       }
     },
     async write(ops) {
+      // (a batch is a list of any change: the Worker looks at each by itself)
       const response = await callWorker(
-        { method: 'POST', path: `${path}/batch`, body: { ops } },
+        { method: 'POST', path: `/api/teams/${encodeURIComponent(teamId)}/batch`, body: { ops } },
         connection
       )
       const { results } = await answerOf('POST /api/teams/{teamId}/batch', response)
@@ -215,7 +210,7 @@ export class SpaceDataSync {
     const state = await this.#store.state()
     if (!state.enabled) {
       await this.#store.probe()
-      if (!(await this.#read(true))) return
+      await this.#read(true)
     }
     if (retry.length) await this.#store.retryRefused(retry)
     await this.#beforeSend?.()
@@ -235,21 +230,15 @@ export class SpaceDataSync {
     }
   }
 
-  async #read(all: boolean): Promise<boolean> {
+  async #read(all: boolean): Promise<void> {
     const state = await this.#store.state()
     const result = await this.#transport.read({
       all: all || !state.complete,
       etag: all ? null : state.etag,
     })
-    if ('moved' in result) {
-      if (state.enabled) throw new Error('A D1 space may not revert to Drive')
-      await this.#store.notMoved()
-      return false
-    }
     if ('data' in result) {
       this.#unread = (await this.#store.apply(result.data, result.etag)).unread
       tally('chordless.sync.setlist_rows', result.data.setlists.length)
     } else if (!state.enabled) throw new Error('First space data response was not returned')
-    return true
   }
 }

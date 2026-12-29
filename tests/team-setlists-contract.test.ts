@@ -52,19 +52,15 @@ it('syncs a church team between devices, preserving offline edits and local song
       .bind(id)
       .first<{ space_id: string }>()
   )?.space_id as string
-  const transport = spaceDataTransport(
-    team,
-    {
-      origin: 'https://chordless.test',
-      // (the browser sends the session cookie by itself: here, the Worker is told who it is as a page from before did)
-      fetch: (async (input, init) => {
-        const request = new Request(String(input), init)
-        request.headers.set('Authorization', `Bearer ${token}`)
-        return contractRequest(request, env)
-      }) as typeof fetch,
-    },
-    true
-  )
+  const transport = spaceDataTransport(team, {
+    origin: 'https://chordless.test',
+    // (the browser sends the session cookie by itself: here, the Worker is told who it is as a page from before did)
+    fetch: (async (input, init) => {
+      const request = new Request(String(input), init)
+      request.headers.set('Authorization', `Bearer ${token}`)
+      return contractRequest(request, env)
+    }) as typeof fetch,
+  })
   const a = new ChordlessDB(`test-team-a-${crypto.randomUUID()}`)
   const b = new ChordlessDB(`test-team-b-${crypto.randomUUID()}`)
   await a.init()

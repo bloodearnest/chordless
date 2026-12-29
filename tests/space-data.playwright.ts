@@ -5,7 +5,7 @@ test('D1 metadata sends after the local commit without a debounce and replays of
   page,
   context,
 }) => {
-  // (A team with no church, made from a space on the page: not a thing on a device on libraries, whose teams come from churches)
+  // (a church's team, made from a space on the page: not a thing on a device on libraries, whose teams come from what the server lists)
   await page.addInitScript(() => localStorage.setItem('libraries', '0'))
   await seedSong(page, { setlistId: 'd1-service' })
   const initial: SpaceSetlist = {
@@ -35,7 +35,16 @@ test('D1 metadata sends after the local commit without a debounce and replays of
       const url = new URL(input instanceof Request ? input.url : String(input), location.href)
       // (the made-up session below is one the Worker would not know: the app's check of it at start says it is good)
       if (url.pathname === '/session/cookie') return Response.json({ signed_in: true })
-      if (!url.pathname.startsWith('/api/space/wire-team/')) return realFetch(input, init)
+      // (the church has the team, and nothing in its library: the song on the page is this person's to read there, not to add)
+      if (url.pathname === '/api/churches')
+        return Response.json([{ id: 'wire-church', name: 'Wire', role: 'writer', licences: {} }])
+      if (url.pathname === '/api/churches/wire-church/teams')
+        return Response.json([{ id: 'wire-team', name: 'Wire', archivedAt: null, followed: 1 }])
+      if (!url.pathname.startsWith('/api/teams/wire-team/')) return realFetch(input, init)
+      if (url.pathname.startsWith('/api/teams/wire-team/library/'))
+        return init?.method === 'PUT'
+          ? Response.json({ error: 'Read only' }, { status: 403 })
+          : Response.json({ songs: [], creators: [] })
       if (url.pathname.endsWith('/batch')) {
         const { ops } = JSON.parse(String(init?.body))
         const results = ops.map(op => {
@@ -66,7 +75,9 @@ test('D1 metadata sends after the local commit without a debounce and replays of
     const db = await openDefaultSpace()
     const id = db.spaceId
     db.db?.close()
-    await updateSpace(id, { team: { id: 'wire-team', role: 'writer' } })
+    await updateSpace(id, {
+      team: { id: 'wire-team', role: 'writer', churchId: 'wire-church', followed: true },
+    })
     await syncSpaceDataFor(id)
   }, initial)
   const serverName = () => page.evaluate(() => window.d1SpaceServer?.row.name)
