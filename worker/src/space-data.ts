@@ -4,7 +4,12 @@
  * no chart, lyrics or chords (CLAUDE.md, "Churches, spaces and copyright").
  */
 import { isAnnotation } from '../../src/js/annotations/validate.ts'
-import type { SpaceSetlist, SpaceSetlistSong } from '../../src/js/space-data-types.ts'
+import {
+  ENTRY_FIELDS,
+  type SpaceSetlist,
+  type SpaceSetlistSong,
+} from '../../src/js/space-data-types.ts'
+import { unknownIn, withUnknown } from '../../src/js/unknown-fields.ts'
 import { isRecord, limitedJson } from './http.ts'
 
 /** The most songs one setlist holds, and the most annotations one song of it */
@@ -91,6 +96,7 @@ function sharedAnnotations(value: unknown, title: string): unknown[] {
   return annotations
 }
 
+/** (a field that this Worker does not know, of a newer app's, is kept with the rest: the songs are one JSON document) */
 function parseSetlistSong(value: unknown): SpaceSetlistSong {
   if (!isRecord(value)) throw new Invalid('A song of a setlist must be an object')
   const { tempo } = value
@@ -102,7 +108,7 @@ function parseSetlistSong(value: unknown): SpaceSetlistSong {
     throw new Invalid('tempo must be a whole number of beats a minute, or none')
   }
   const title = text(value.title, 'title', 300)
-  return {
+  const song: SpaceSetlistSong = {
     songUuid: id(value.songUuid, 'songUuid'),
     songId: text(value.songId, 'songId', 300),
     title,
@@ -116,6 +122,7 @@ function parseSetlistSong(value: unknown): SpaceSetlistSong {
     annotations: value.annotations === undefined ? [] : sharedAnnotations(value.annotations, title),
     extra: value.extra === undefined ? {} : object(value.extra, 'extra'),
   }
+  return withUnknown(song, unknownIn(value, ENTRY_FIELDS))
 }
 
 export function parseSetlist(

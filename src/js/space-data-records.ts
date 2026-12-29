@@ -1,15 +1,52 @@
-/** The shared metadata sent to D1. Projections are explicit: chart text and device state never travel. */
+/**
+ * The shared metadata sent to D1. Projections are explicit: chart text and device state never travel. What a setlist came with that this
+ * version of the app does not know is kept with it, and sent back as it came (docs/FORWARD_COMPATIBILITY.md).
+ */
 import type { Person, Setlist, SetlistEntry, SongIndexRecord } from './data-types.ts'
 import { setlistNote } from './setlist-note.ts'
 import { readStructure } from './setlist-structure.ts'
-import type {
-  SpacePadSet,
-  SpacePerson,
-  SpaceRecordKind,
-  SpaceSetlist,
-  SpaceSong,
+import {
+  ENTRY_FIELDS,
+  SETLIST_FIELDS,
+  type SpacePadSet,
+  type SpacePerson,
+  type SpaceRecordKind,
+  type SpaceSetlist,
+  type SpaceSetlistSong,
+  type SpaceSong,
 } from './space-data-types.ts'
 import { withLocalSongs } from './sync/setlist-hash.ts'
+import { unknownIn, withUnknown } from './unknown-fields.ts'
+
+/** What is read out of a setlist's `body` and an entry's `extra`, where it is of the kind this app reads */
+export const IN_BODY = ['owner', 'ownerId', 'note'] as const
+export const IN_EXTRA = ['structure'] as const
+
+/**
+ * What this version of the app reads of a setlist. A device that read its setlists with another version reads them whole again, once
+ * (`SpaceDataStore.state`): what it did not know then is kept beside them, and is not where this version looks for it
+ */
+export const SETLISTS_READ_AS = [
+  ...Object.keys(SETLIST_FIELDS),
+  ...Object.keys(ENTRY_FIELDS).map(field => `songs.${field}`),
+  ...IN_BODY.map(field => `body.${field}`),
+  ...IN_EXTRA.map(field => `extra.${field}`),
+].join(' ')
+
+/** What a setlist's body says of a field that is read out of it as text; undefined where it is not text, which stays in the body */
+const textIn = (body: Record<string, unknown>, field: (typeof IN_BODY)[number]) =>
+  typeof body[field] === 'string' ? body[field] : undefined
+
+/** A setlist's body without what was read out of it, and without the share link of the Drive days */
+function restOfBody(body: Record<string, unknown> = {}): Record<string, unknown> {
+  return Object.fromEntries(
+    Object.entries(body).filter(
+      ([field, value]) =>
+        field !== 'share' &&
+        !((IN_BODY as readonly string[]).includes(field) && typeof value === 'string')
+    )
+  )
+}
 
 export type SpaceRecord = SpaceSong | SpaceSetlist | SpacePerson | SpacePadSet
 export const SPACE_STORES = {
@@ -45,15 +82,8 @@ export function sharedRecord(kind: SpaceRecordKind, value: unknown): SpaceRecord
   if (kind === 'setlist') {
     const setlist = value as Setlist
     if (setlist.deletedAt) return null
-    const {
-      owner: _owner,
-      ownerId: _ownerId,
-      share: _share,
-      note: _note,
-      ...unknownBody
-    } = setlist.spaceDataBody ?? {}
     const note = setlistNote(setlist)
-    return {
+    const known: SpaceSetlist = {
       setlistId: setlist.id,
       date: setlist.date,
       time: setlist.time,
@@ -64,30 +94,34 @@ export function sharedRecord(kind: SpaceRecordKind, value: unknown): SpaceRecord
       createdBy: setlist.createdBy ?? null,
       createdAt: setlist.createdDate,
       body: {
-        ...unknownBody,
+        ...restOfBody(setlist.spaceDataBody),
         ...(setlist.owner !== undefined ? { owner: setlist.owner } : {}),
         ...(setlist.ownerId !== undefined ? { ownerId: setlist.ownerId } : {}),
         ...(note ? { note } : {}),
       },
       songs: setlist.songs
         .filter(entry => !entry.local)
-        .map(entry => ({
-          songUuid: entry.songUuid || entry.songId,
-          songId: entry.songId,
-          title: entry.title ?? entry.songId,
-          ccli: entry.ccli ?? null,
-          key: entry.key,
-          tempo: entry.tempo,
-          notes: entry.notes,
-          annotations: entry.annotations ?? [],
-          extra: {
-            ...entry.spaceDataExtra,
-            ...(entry.structure ? { structure: entry.structure } : {}),
-          },
-        })),
+        .map(entry => {
+          const song: SpaceSetlistSong = {
+            songUuid: entry.songUuid || entry.songId,
+            songId: entry.songId,
+            title: entry.title ?? entry.songId,
+            ccli: entry.ccli ?? null,
+            key: entry.key,
+            tempo: entry.tempo,
+            notes: entry.notes,
+            annotations: entry.annotations ?? [],
+            extra: {
+              ...entry.spaceDataExtra,
+              ...(entry.structure ? { structure: entry.structure } : {}),
+            },
+          }
+          return withUnknown(song, entry.unknown)
+        }),
       version: setlist.version ?? 0,
       modifiedAt: setlist.modifiedDate,
     }
+    return withUnknown(known, setlist.unknown)
   }
   if (kind === 'person') {
     const person = value as Person
@@ -150,6 +184,7 @@ export function localRecord(
             undefined
             ? (song.annotations as SetlistEntry['annotations'])
             : undefined,
+        unknown: unknownIn(song, ENTRY_FIELDS),
         order,
       })
     )
@@ -169,9 +204,10 @@ export function localRecord(
       version: setlist.version,
       songs: withLocalSongs(songs, old?.songs),
       deletedAt: null,
-      owner: typeof setlist.body.owner === 'string' ? setlist.body.owner : undefined,
-      ownerId: typeof setlist.body.ownerId === 'string' ? setlist.body.ownerId : undefined,
-      note: typeof setlist.body.note === 'string' ? setlist.body.note : undefined,
+      owner: textIn(setlist.body, 'owner'),
+      ownerId: textIn(setlist.body, 'ownerId'),
+      note: textIn(setlist.body, 'note'),
+      unknown: unknownIn(setlist, SETLIST_FIELDS),
     }
   }
   if (kind === 'person') {

@@ -372,7 +372,8 @@ request body mandatory fail the check. Review warnings and keep old requests wor
 while adding a replacement. A field added to an answer is a warning
 (`scripts/oasdiff-severity.txt`; decided 2026-12-27), though the schemas list every field and
 allow no others: that holds the Worker to its contract, not its clients. A client ignores a
-field it does not know, and one that refuses an answer for it is at fault. Removing a field or
+field it does not know, and one that refuses an answer for it is at fault. So is an object that may now
+have fields that are not listed (2026-12-29: a newer app's, kept as they came, [FORWARD_COMPATIBILITY.md](FORWARD_COMPATIBILITY.md)). Removing a field or
 changing its type still fails. The comparison covers only the documented contract.
 Keep testing behaviour such as invalidating a session on logout in the Worker.
 

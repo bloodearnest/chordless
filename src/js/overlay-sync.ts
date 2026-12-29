@@ -16,6 +16,9 @@
  * which wrote a setlist's state before its first sync of what the person keeps), is neither sent over what is there nor
  * replaced: the two are put together (`combined`), the annotations of both kept, and what both have is this device's.
  *
+ * What an item has that this version of the app does not know is kept beside it (`overlay-unknown-<space>`) and goes back with it
+ * (docs/FORWARD_COMPATIBILITY.md).
+ *
  * A church team's space syncs only its setlists' overlays (`only: 'setlists'`): the songs' and the person's settings
  * are their Personal space's to sync, as the songs of a church are shared by its teams and would be sent by each.
  * A page that is open is told when a setlist's state is taken (`SetlistStateTakenEvent`), to show it.
@@ -25,6 +28,8 @@ import type { ChordlessDB } from './db.ts'
 import { PERSONAL_PREFERENCE_KEYS } from './personal-preference-keys.ts'
 import { SetlistStateTakenEvent } from './setlist/local-state.ts'
 import { withoutRetired } from './song-user-prefs.ts'
+import { stableStringify } from './sync/setlist-hash.ts'
+import { type Unknown, unknownIn, withUnknown } from './unknown-fields.ts'
 import { sha256Hex } from './utils/bytes.ts'
 import { callWorker, TeamError, type WorkerConnection } from './worker-call.ts'
 
@@ -55,6 +60,7 @@ type KeyValues = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>
 
 const snapshotKey = (spaceId: string) => `overlay-sync-${spaceId}`
 const attemptsKey = (spaceId: string) => `overlay-attempts-${spaceId}`
+const unknownKey = (spaceId: string) => `overlay-unknown-${spaceId}`
 const stateKey = (setlistId: string) => `state-${setlistId}`
 const songPrefsKey = (spaceId: string) => `song-prefs-${spaceId}`
 
@@ -91,6 +97,27 @@ function loadAttempts(storage: KeyValues, spaceId: string): Attempts {
   return isRecord(value) ? (value as Attempts) : {}
 }
 
+/** The fields of a setlist's overlay that this version of the app keeps where they are used. (A song's is kept whole) */
+const SETLIST_OVERLAY = { state: true, local: true } as const
+
+/** What the setlists' overlays have beside those, by item */
+function loadUnknown(storage: KeyValues, spaceId: string): Record<ItemKey, Unknown> {
+  const value = readJson(storage, unknownKey(spaceId))
+  return isRecord(value) ? (value as Record<ItemKey, Unknown>) : {}
+}
+
+function keepUnknown(
+  storage: KeyValues,
+  spaceId: string,
+  key: ItemKey,
+  unknown: Unknown | undefined
+): void {
+  const { [key]: was, ...others } = loadUnknown(storage, spaceId)
+  if (!was && !unknown) return
+  const all = unknown ? { ...others, [key]: unknown } : others
+  storage.setItem(unknownKey(spaceId), JSON.stringify(all))
+}
+
 /** How many items sent with no answer an item remembers */
 const MAX_ATTEMPTS = 5
 
@@ -125,14 +152,17 @@ async function collect({
   const add = async (key: ItemKey, body: Record<string, unknown>) =>
     items.set(key, { body, hash: await sha256Hex(JSON.stringify(body)) })
 
+  const unknown = loadUnknown(storage, db.spaceId)
   for (const setlist of await db.getAllSetlists()) {
+    const key = `setlist:${setlist.id}`
     const state = readJson(storage, stateKey(setlist.id))
     const local = setlist.songs.filter(entry => entry.local)
-    if (state === undefined && local.length === 0) continue
-    await add(`setlist:${setlist.id}`, {
+    if (state === undefined && local.length === 0 && !unknown[key]) continue
+    const known: Record<string, unknown> = {
       ...(state === undefined ? {} : { state }),
       ...(local.length > 0 ? { local } : {}),
-    })
+    }
+    await add(key, withUnknown(known, unknown[key]))
   }
 
   if (only) return items
@@ -173,6 +203,7 @@ async function take(
     const setlist = await db.getSetlist(id)
     // (a setlist this device has not received yet: its overlay is taken when it has)
     if (!setlist) return false
+    keepUnknown(storage, db.spaceId, key, unknownIn(body, SETLIST_OVERLAY))
     const before = storage.getItem(stateKey(id))
     if (body.state === undefined) storage.removeItem(stateKey(id))
     else storage.setItem(stateKey(id), JSON.stringify(body.state))
@@ -202,6 +233,21 @@ async function take(
   if (taken === null) storage.removeItem(id)
   else if (typeof body.value === 'string') storage.setItem(id, body.value)
   return true
+}
+
+/** What was kept of a setlist's overlay while it was not known, and is known since an update, is put where this version of the app keeps it */
+async function takeWhatIsKnownNow(input: OverlayInput): Promise<void> {
+  const { db, storage = localStorage } = input
+  const known = new Set(
+    Object.entries(loadUnknown(storage, db.spaceId))
+      .filter(([, unknown]) =>
+        Object.keys(unknown).some(field => Object.hasOwn(SETLIST_OVERLAY, field))
+      )
+      .map(([key]) => key)
+  )
+  if (!known.size) return
+  for (const [key, { body }] of await collect(input))
+    if (known.has(key)) await take(input, key, body)
 }
 
 /**
@@ -285,6 +331,7 @@ export async function syncOverlays(input: OverlayInput): Promise<OverlaySyncRepo
   // change lost). If what the server holds for an item is one of these, that is what this device sent: where it began.
   const attempts = loadAttempts(storage, db.spaceId)
   const report: OverlaySyncReport = { sent: 0, taken: 0 }
+  await takeWhatIsKnownNow(input)
 
   for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
     const remote = (await (
@@ -306,8 +353,12 @@ export async function syncOverlays(input: OverlayInput): Promise<OverlaySyncRepo
       const here = local.get(key)
       // (none: the server does not show it, which leaves what is here alone; null: it says it was deleted)
       const remoteBody = there.get(key)
-      const remoteHash =
+      const sentHash =
         remoteBody === undefined ? null : remoteBody === null ? DELETED : await hashOf(remoteBody)
+      // (the same with its fields in another order, as a newer app writes those it knows, is no change)
+      const isSame =
+        here && remoteBody && stableStringify(remoteBody) === stableStringify(here.body)
+      const remoteHash = isSame ? here.hash : sentHash
       if (remoteHash !== null && attempts[key]?.includes(remoteHash)) {
         seen[key] = remoteHash
         delete attempts[key]
@@ -324,6 +375,7 @@ export async function syncOverlays(input: OverlayInput): Promise<OverlaySyncRepo
         // changed here (or never sent): it goes over what is there, or is said to be deleted
         place(document, key, here?.body ?? null)
         pushed.push([key, here?.hash ?? DELETED])
+        if (!here) keepUnknown(storage, db.spaceId, key, undefined)
       } else if (remoteHash !== before) {
         // changed elsewhere, and not here: take it, or delete it (what the server stopped showing is kept here, and forgotten)
         if (remoteBody === undefined) delete seen[key]

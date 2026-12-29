@@ -18,6 +18,7 @@ import {
   putAnnotation,
   removeAnnotation,
   sharedAnnotations,
+  withText,
 } from '../annotations/store.ts'
 import { isAnnotation } from '../annotations/validate.ts'
 import type { ChartAnnotation, Setlist, SharedChartAnnotation } from '../data-types.ts'
@@ -217,11 +218,7 @@ export class AnnotationsController {
     }
     // (it was left as it is)
     if (existing && result.text === annotation.body.text && result.kind === existing.kind) return
-    const next = putAnnotation(
-      sources,
-      { ...annotation, body: { kind: 'text', text: result.text } },
-      result.kind
-    )
+    const next = putAnnotation(sources, withText(annotation, result.text), result.kind)
     await this.#apply(song, next)
   }
 

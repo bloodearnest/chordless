@@ -25,8 +25,11 @@ export interface SongRef {
   songUuid?: string
 }
 
-/** What is stored: by song, marked with its version (before it, by place in the setlist) */
-interface StoredState {
+/**
+ * What is stored: by song, marked with its version (before it, by place in the setlist). A field that is added does not raise the version:
+ * a build from before it keeps it when it saves, as it does all it does not know (docs/FORWARD_COMPATIBILITY.md)
+ */
+export interface StoredState {
   v: 2
   sections: Record<string, Record<number, SectionState>>
   capos: Record<string, unknown>
@@ -128,9 +131,12 @@ function byPlace(saved: Record<string, unknown>): SetlistLocalState {
   }
 }
 
+/** Whether it is kept by song: as version 2 has it, or one after it, which is read as far as it can be and never made again as if there were none */
+const isBySong = (saved: Record<string, unknown>) => typeof saved.v === 'number' && saved.v >= 2
+
 /** What was kept, by song, as it is in the stored form (what was kept by place is taken to be where the songs are now) */
 function bySong(saved: Record<string, unknown>, songs: SongRef[]): StoredState {
-  if (saved.v === 2) return byUuid(saved as unknown as StoredState, songs)
+  if (isBySong(saved)) return byUuid(saved as unknown as StoredState, songs)
   const old = byPlace(saved)
   const stored: StoredState = { v: 2, sections: {}, capos: {} }
   songs.forEach((song, index) => {
@@ -149,7 +155,7 @@ export function loadSetlistLocalState(
   songs: SongRef[]
 ): SetlistLocalState {
   const saved = readSaved(setlistId)
-  if (saved.v !== 2) return byPlace(saved)
+  if (!isBySong(saved)) return byPlace(saved)
   const { sections, capos } = bySong(saved, songs)
   const state: SetlistLocalState = { sectionState: {}, capoValues: {} }
   songs.forEach((song, index) => {
@@ -163,7 +169,7 @@ export function loadSetlistLocalState(
 /** The capo kept for one song (`index` is its place, for what was kept by place) */
 export function loadSongCapo(setlistId: string | null, song: SongRef, index: number): unknown {
   const saved = readSaved(setlistId)
-  return saved.v === 2
+  return isBySong(saved)
     ? keptFor((saved as unknown as StoredState).capos, song)
     : byPlace(saved).capoValues[index]
 }
@@ -171,7 +177,7 @@ export function loadSongCapo(setlistId: string | null, song: SongRef, index: num
 /** The tuning kept for this setlist, or null for the device's */
 export function loadSetlistTuning(setlistId: string | null): Tuning | null {
   const saved = readSaved(setlistId)
-  return saved.v === 2 && (saved as unknown as StoredState).tuning !== undefined
+  return isBySong(saved) && (saved as unknown as StoredState).tuning !== undefined
     ? normalizeTuning((saved as unknown as StoredState).tuning)
     : null
 }
@@ -196,7 +202,7 @@ export function saveSetlistTuning(
 /** The instrument pitch kept for this setlist, or null for the device's */
 export function loadSetlistPitch(setlistId: string | null): PitchId | null {
   const saved = readSaved(setlistId)
-  const pitch = saved.v === 2 ? (saved as unknown as StoredState).pitch : undefined
+  const pitch = isBySong(saved) ? (saved as unknown as StoredState).pitch : undefined
   return pitch === undefined ? null : normalizePitch(pitch)
 }
 
@@ -223,7 +229,7 @@ export function loadSongPitches(
   songs: SongRef[]
 ): Record<number, PitchId> {
   const saved = readSaved(setlistId)
-  const kept = saved.v === 2 ? (saved as unknown as StoredState).pitches : undefined
+  const kept = isBySong(saved) ? (saved as unknown as StoredState).pitches : undefined
   const pitches: Record<number, PitchId> = {}
   songs.forEach((song, index) => {
     const pitch = keptFor(kept, song)
@@ -255,7 +261,7 @@ export function saveSongPitch(
 /** The private annotations kept for one song in this setlist (by song, so a reordered setlist keeps them) */
 export function loadSetlistAnnotations(setlistId: string | null, song: SongRef): ChartAnnotation[] {
   const saved = readSaved(setlistId)
-  if (saved.v !== 2) return []
+  if (!isBySong(saved)) return []
   const stored = saved as unknown as StoredState
   return keptFor(stored.annotations ?? stored.notes, song) ?? []
 }
@@ -349,7 +355,7 @@ export async function carryToVersions(
     ) as Record<string, unknown>[]
   try {
     const saved = readSaved(setlistId)
-    if (saved.v !== 2) return
+    if (!isBySong(saved)) return
     const here = new Set(songs.flatMap(song => [song.songUuid, song.songId]))
     const elsewhere = new Set(
       carried(saved as unknown as StoredState)

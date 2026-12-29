@@ -11,6 +11,7 @@ import type {
 import type { ChordlessDB } from './db.ts'
 import { NO_CHANGE, normalizeTitle, tempoBpm } from './db.ts'
 import { ChordProParser } from './parser.ts'
+import { eachThenTell, PartlySynced } from './partly-synced.ts'
 import {
   detailsHere,
   detailsThere,
@@ -32,11 +33,12 @@ import type { SpaceSong } from './space-data-types.ts'
 import { recordSpan, tally } from './telemetry/telemetry.ts'
 import { t } from './text.ts'
 import { ulid } from './ulid.ts'
+import { unknownIn, withUnknown } from './unknown-fields.ts'
 import { sha256Hex } from './utils/bytes.ts'
 import { hashText } from './utils/hash.ts'
 import { callWorker, TeamError, type WorkerConnection } from './worker-call.ts'
 
-interface SongBundle {
+export interface SongBundle {
   format: 1
   chordpro: string
   musicxml: string | null
@@ -48,20 +50,18 @@ interface SongBundle {
 }
 
 /** The fields of a bundle that this version of the app knows. The hash goes by their order, so a new one goes last (docs/CENTRAL_STORAGE.md) */
-const BUNDLE_FIELDS: readonly string[] = [
-  'format',
-  'chordpro',
-  'musicxml',
-  'base',
-  'editedFrom',
-  'baseMusicxml',
-]
+const BUNDLE_FIELDS = {
+  format: true,
+  chordpro: true,
+  musicxml: true,
+  base: true,
+  editedFrom: true,
+  baseMusicxml: true,
+} as const satisfies Record<keyof SongBundle, true>
 
-/** What a bundle has that this version of the app does not know, to be sent again as it came */
-function unknownIn(bundle: SongBundle): Pick<ChordProRecord, 'unknown'> {
-  const unknown = Object.entries(bundle).filter(([field]) => !BUNDLE_FIELDS.includes(field))
-  return unknown.length ? { unknown: Object.fromEntries(unknown) } : {}
-}
+/** Whether a chart was taken by a version of the app that did not know a field of its bundle that this one does: it is taken again, to be read */
+const isFromBefore = (chart: ChordProRecord | undefined) =>
+  Object.keys(chart?.unknown ?? {}).some(field => Object.hasOwn(BUNDLE_FIELDS, field))
 
 /** Who added a song to the library (null: no name given, or gone) and when (null: not known) */
 interface SongCreator {
@@ -83,7 +83,19 @@ const MAX_CLASH_SPANS = 25
 /** A fact for a span, which has no null: nothing is an empty string */
 const fact = (value: string | number | null | undefined): string | number => value ?? ''
 
-export class LibrarySongSyncConflict extends Error {
+/** A song's bundle that this version of the app cannot read: the song stays as it is here, and in the library */
+class UnreadableBundle extends Error {}
+
+/** Songs that could not be taken or sent, each for a reason of its own: all the others were synced */
+export class LibrarySongsNotSynced extends PartlySynced {
+  constructor(reasons: ReadonlyMap<string, string>) {
+    const each = [...new Set(reasons.values())].join('; ')
+    super(`${t('library-songs-not-synced', { count: reasons.size })} (${each})`)
+    this.name = 'LibrarySongsNotSynced'
+  }
+}
+
+export class LibrarySongSyncConflict extends PartlySynced {
   /** Which songs clashed and why (ids and reason codes, never titles or chart text): so a conflict that does not clear can be found */
   readonly songs: string[]
   constructor(songs: string[] = []) {
@@ -97,21 +109,24 @@ export class LibrarySongSyncConflict extends Error {
   }
 }
 
-async function localBundle(db: ChordlessDB, song: SongRecord): Promise<SongBundle | null> {
+async function chartAndBundle(db: ChordlessDB, song: SongRecord) {
   tally('chordless.sync.song_bundle_reads')
   const [chart, score] = await Promise.all([
     db.getChordPro(song.chordproFileId),
     db.getScore(song.uuid),
   ])
-  return bundleOf(chart, score)
+  return { bundle: bundleOf(chart, score), isFromBefore: isFromBefore(chart) }
 }
+
+const localBundle = async (db: ChordlessDB, song: SongRecord): Promise<SongBundle | null> =>
+  (await chartAndBundle(db, song)).bundle
 
 function bundleOf(
   chart: ChordProRecord | undefined,
   score: ScoreRecord | undefined
 ): SongBundle | null {
   if (!chart) return null
-  return {
+  const known: SongBundle = {
     format: 1,
     chordpro: chart.content,
     musicxml: score?.xml ?? null,
@@ -120,8 +135,8 @@ function bundleOf(
       ? { base: chart.base, editedFrom: chart.editedFrom }
       : {}),
     ...(score?.base !== undefined ? { baseMusicxml: score.base } : {}),
-    ...chart.unknown,
   }
+  return withUnknown(known, chart.unknown)
 }
 
 const bundleHash = (bundle: SongBundle) => sha256Hex(JSON.stringify(bundle))
@@ -227,14 +242,15 @@ async function download(
     !(bundle.editedFrom === undefined || typeof bundle.editedFrom === 'string') ||
     !(bundle.baseMusicxml === undefined || typeof bundle.baseMusicxml === 'string')
   )
-    throw new Error('The library returned an invalid song bundle')
+    throw new UnreadableBundle('The library returned an invalid song bundle')
   if ((await bundleHash(bundle)) !== remote.contentHash)
-    throw new Error('The library song bundle failed its integrity check')
+    throw new UnreadableBundle('The library song bundle failed its integrity check')
   const parser = new ChordProParser()
   const parsed = parser.parse(bundle.chordpro)
   const now = remote.modifiedAt
   const chordproFileId = previous?.chordproFileId ?? `chordpro-${ulid()}`
   const chartHash = hashText(bundle.chordpro)
+  const unknown = unknownIn(bundle, BUNDLE_FIELDS)
   const fields = chartFields(parsed.metadata)
   const sharedMetadataHash = await metadataHash(remoteMetadata(remote))
   // (the library's details, unless this device's own are being kept)
@@ -274,7 +290,7 @@ async function download(
     ...(bundle.base !== undefined && bundle.editedFrom !== undefined
       ? { base: bundle.base, editedFrom: bundle.editedFrom }
       : {}),
-    ...unknownIn(bundle),
+    ...(unknown ? { unknown } : {}),
     ...(previous ? {} : { createdDate: now }),
     modifiedDate: now,
   }
@@ -502,6 +518,8 @@ interface SongPass {
   readonly racing: Set<string>
   /** Everything the compare knew of a song when it found it clashing: hashes and versions, never titles or chart text */
   readonly clashes: Record<string, string | number | boolean>[]
+  /** Why each song that could not be taken or sent could not (ids and reasons, never titles or chart text) */
+  readonly notSynced: Map<string, string>
   /** Whether it left something of this device's to send (a song's details kept while its chart was taken from the library) */
   unfinished: boolean
 }
@@ -547,6 +565,7 @@ async function syncLibrarySongsNow(
     found: new Map(),
     racing: new Set(),
     clashes: [],
+    notSynced: new Map(),
     unfinished: false,
   }
   const { local, remote, verified } = pass
@@ -570,7 +589,12 @@ async function syncLibrarySongsNow(
   if (total) report?.(0, total)
 
   // Each UUID occurs once. Finish reconciling these songs before sending any new local ones.
-  await inParallel(pending, SONGS_AT_ONCE, song => reconcileSong(pass, song), completed)
+  await inParallel(
+    pending,
+    SONGS_AT_ONCE,
+    song => aloneIfItFails(pass, song[0], () => reconcileSong(pass, song)),
+    completed
+  )
   const { sent, merged } = await sendNewSongs(pass, additions, completed, progress)
   await recordClashes(db, pass.found, pass.racing, local, remote)
   // (a library with no songs has nobody to name)
@@ -582,6 +606,17 @@ async function syncLibrarySongsNow(
   }
   // (songs that were the church's already are downloaded in place of this device's own, once more through)
   if (merged && !second) return syncLibrarySongsNow(root, key, db, connection, { report }, true)
+  if (pass.notSynced.size) {
+    for (const [id, reason] of pass.notSynced)
+      recordSpan('chordless.sync.song_not_synced', {
+        'chordless.sync.library_root': root,
+        'chordless.sync.song.id': id,
+        'chordless.sync.reason': reason,
+        'chordless.sync.songs_local': local.size,
+        'chordless.sync.songs_compared': pending.length,
+      })
+    throw new LibrarySongsNotSynced(pass.notSynced)
+  }
   const next = whatToTrust({
     etag: response.headers.get('ETag'),
     settled: changes === changesBefore && !pass.unfinished,
@@ -589,6 +624,23 @@ async function syncLibrarySongsNow(
     replacedCharts: pass.replacedCharts,
   })
   if (next) compared.set(key, { etag: next.etag, verified, changedCharts: pass.replacedCharts })
+}
+
+/**
+ * Take or send a song. Where that fails for what the song is (this version of the app cannot read it, or the library will not have it), it is
+ * noted, to be told at the end, and the others go on. Any other failure is of the connection, the account, or a race with another device
+ */
+async function aloneIfItFails(pass: SongPass, id: string, work: () => Promise<void>) {
+  try {
+    await work()
+  } catch (error) {
+    const isOfTheSong =
+      error instanceof UnreadableBundle ||
+      (error instanceof TeamError && (error.status === 400 || error.status === 413))
+    if (!isOfTheSong) throw error
+    pass.notSynced.set(id, error.message)
+    pass.unfinished = true
+  }
 }
 
 /** The library's chart and lead sheet of a song */
@@ -611,7 +663,7 @@ async function reconcileSong(pass: SongPass, [id, indexed]: [string, SpaceSong])
   const localStarted = performance.now()
   const spent = () =>
     tally('chordless.sync.songs_local_ms', Math.round(performance.now() - localStarted))
-  const bundle = await localBundle(db, song)
+  const { bundle, isFromBefore } = await chartAndBundle(db, song)
   if (!bundle) {
     spent()
     const response = await bundleThere(pass, id)
@@ -627,7 +679,13 @@ async function reconcileSong(pass: SongPass, [id, indexed]: [string, SpaceSong])
   spent()
   await carryOut(
     pass,
-    await compareSong(pass, song, server, indexed.version, { bundle, chart, details, detailsThere })
+    await compareSong(pass, song, server, indexed.version, {
+      bundle,
+      isFromBefore,
+      chart,
+      details,
+      detailsThere,
+    })
   )
 }
 
@@ -678,6 +736,7 @@ async function settleDeletion(
 /** What a song's chart and details are here, and its details in the library, as they are compared */
 interface SongHashes {
   bundle: SongBundle
+  isFromBefore: boolean
   chart: string
   details: string
   detailsThere: string
@@ -746,6 +805,11 @@ async function carryOut(pass: SongPass, comparison: SongComparison): Promise<voi
   const id = song.uuid
   switch (decision.do) {
     case 'settle':
+      if (comparison.isFromBefore) {
+        pass.replacedCharts.add(song.chordproFileId)
+        await download(db, await bundleThere(pass, id), song, chart, false, details)
+        return
+      }
       // (the charts are the same, so the library's hash is this one)
       await saveVersion(db, id, server.version, chart, detailsThere, song)
       pass.verified.set(id, { chart: song.chordproFileId, hash: chart })
@@ -822,11 +886,12 @@ function noteClash(
 
 /** Send the songs the library does not have. `merged`: it had one of them already, under another id */
 async function sendNewSongs(
-  { root, db, connection }: SongPass,
+  pass: SongPass,
   songs: SongRecord[],
   completed: () => void,
   progress: SongSyncOptions['progress']
 ): Promise<{ sent: number; merged: boolean }> {
+  const { root, db, connection } = pass
   const toSend: [SongRecord, SongBundle][] = []
   const started = performance.now()
   for (const song of songs) {
@@ -842,7 +907,9 @@ async function sendNewSongs(
     toSend,
     SONGS_AT_ONCE,
     async ([song, bundle]) => {
-      if (await upload(root, db, song, bundle, null, connection)) merged = true
+      await aloneIfItFails(pass, song.uuid, async () => {
+        if (await upload(root, db, song, bundle, null, connection)) merged = true
+      })
       progress?.(++sent, toSend.length)
     },
     completed
@@ -880,23 +947,13 @@ function tellOfClashes(
 /**
  * The songs of a library are synced, and then what goes with them (a space's setlists). A song changed in two places ends the
  * sync of the songs with `LibrarySongSyncConflict`, and must not hold the rest up: it waits for a choice, and the setlists are
- * synced meanwhile (they were not, and a clash that was not resolved stopped them for as long as it lasted). The clash is thrown
- * after, so that it is told as it always was.
+ * synced meanwhile (they were not, and a clash that was not resolved stopped them for as long as it lasted). Nor must a song that
+ * cannot be read or is refused (`LibrarySongsNotSynced`). It is thrown after, so that it is told as it always was.
  */
-export async function syncSongsThen(
+export const syncSongsThen = (
   songs: () => Promise<void>,
   then: () => Promise<void>
-): Promise<void> {
-  let clash: LibrarySongSyncConflict | undefined
-  try {
-    await songs()
-  } catch (error) {
-    if (!(error instanceof LibrarySongSyncConflict)) throw error
-    clash = error
-  }
-  await then()
-  if (clash) throw clash
-}
+): Promise<void> => eachThenTell(songs, then)
 
 /** The library's version of a song is not the one the person chose over: what there is now has to be looked at again */
 export class LibraryClashChanged extends Error {

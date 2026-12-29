@@ -8,7 +8,12 @@
  *
  * One that cannot be read (`isAnnotation`) is in neither what is shown nor what is edited, and stays in its list, to be sent back as it came.
  */
-import type { ChartAnnotation, SetlistEntry, SharedChartAnnotation } from '../data-types.ts'
+import type {
+  AnnotationBody,
+  ChartAnnotation,
+  SetlistEntry,
+  SharedChartAnnotation,
+} from '../data-types.ts'
 import { atLeast, type TeamRole } from '../team-roles.ts'
 import { ulid } from '../ulid.ts'
 import { isAnnotation } from './validate.ts'
@@ -103,6 +108,11 @@ export function putAnnotation(
   return kind === 'shared'
     ? { ...without, shared: [...without.shared, put as SharedChartAnnotation] }
     : { ...without, private: [...without.private, put] }
+}
+
+/** The annotation with other words, and all else it has as it was (a newer app may keep more with them) */
+export function withText(annotation: ChartAnnotation, text: string): ChartAnnotation {
+  return { ...annotation, body: { ...annotation.body, kind: 'text', text } as AnnotationBody }
 }
 
 /** Which places differ between two states of the sources, so only those are written */

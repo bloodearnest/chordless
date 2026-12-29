@@ -37,7 +37,7 @@ export function copyOfStructure(form: unknown, name: StructureName): SetlistStru
 /** A setlist's structure after a leader's edit: edited where its steps are not those it had */
 export function editedStructure(base: SetlistStructure, steps: string[]): SetlistStructure {
   const same = steps.length === base.steps.length && steps.every((id, i) => id === base.steps[i])
-  return { steps: [...steps], from: base.from, edited: base.edited || !same }
+  return { ...base, steps: [...steps], edited: base.edited || !same }
 }
 
 /** A setlist structure as it came from storage or the network, or none where it is not one */
@@ -45,5 +45,6 @@ export function readStructure(value: unknown): SetlistStructure | undefined {
   if (!value || typeof value !== 'object') return undefined
   const { steps, from, edited } = value as Record<string, unknown>
   if (!isSteps(steps) || !NAMES.includes(from as StructureName)) return undefined
-  return { steps: [...steps], from: from as StructureName, edited: edited === true }
+  // (with what else it has: a newer app may keep more in it)
+  return { ...value, steps: [...steps], from: from as StructureName, edited: edited === true }
 }

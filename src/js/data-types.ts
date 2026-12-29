@@ -319,6 +319,8 @@ export interface SetlistEntry {
   deletedChart?: boolean
   /** Unrecognised D1 metadata retained for newer clients. Never populated from a chart. */
   spaceDataExtra?: Record<string, unknown>
+  /** Fields of the entry itself that this version of the app does not know: sent back as they came (docs/FORWARD_COMPATIBILITY.md) */
+  unknown?: Record<string, unknown>
   /** Kept even when this device has no chart */
   title?: string
   ccli?: string | null
@@ -369,6 +371,8 @@ export interface Setlist {
   teamId?: string
   /** Unrecognised shared metadata retained across a round trip. */
   spaceDataBody?: Record<string, unknown>
+  /** Fields of the setlist itself that this version of the app does not know: sent back as they came (docs/FORWARD_COMPATIBILITY.md) */
+  unknown?: Record<string, unknown>
   version?: number | null
   id: string
   /** YYYY-MM-DD */

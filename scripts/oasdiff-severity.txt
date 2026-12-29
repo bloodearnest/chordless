@@ -1,2 +1,3 @@
 response-optional-property-added warn
 response-required-property-added warn
+response-property-additional-properties-widened warn

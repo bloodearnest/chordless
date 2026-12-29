@@ -1,8 +1,10 @@
 /** The device's D1 sync: read space data responses, then send durable record edits without a debounce. */
+import { PartlySynced } from './partly-synced.ts'
 import type { SpaceDataStore } from './space-data-store.ts'
 import type { SpaceData, SpaceOp, SpaceOpResult, SpaceSetlist } from './space-data-types.ts'
 import { type PushNotifications, pushSpaceBatch } from './space-push.ts'
-import { phase, tally } from './telemetry/telemetry.ts'
+import { phase, recordSpan, tally } from './telemetry/telemetry.ts'
+import { t } from './text.ts'
 import { callWorker, TeamError, type WorkerConnection } from './worker-call.ts'
 
 export type SpaceDataResponse =
@@ -147,6 +149,8 @@ export class SpaceDataSync {
   #again = false
   #all = false
   #retry = false
+  /** What the last read had that this version of the app cannot read, by id */
+  #unread: string[] = []
   readonly #store: SpaceDataStore
   readonly #transport: SpaceDataTransport
   readonly #online: () => boolean
@@ -215,6 +219,13 @@ export class SpaceDataSync {
       }
     })
     await phase('chordless.sync.pull', {}, () => this.#read(all))
+    if (this.#unread.length) {
+      recordSpan('chordless.sync.records_unread', {
+        'chordless.sync.unread_count': this.#unread.length,
+        'chordless.sync.unread': this.#unread.join('; '),
+      })
+      throw new PartlySynced(t('space-data-not-read', { count: this.#unread.length }))
+    }
   }
 
   async #read(all: boolean): Promise<boolean> {
@@ -229,7 +240,7 @@ export class SpaceDataSync {
       return false
     }
     if ('data' in result) {
-      await this.#store.apply(result.data, result.etag)
+      this.#unread = (await this.#store.apply(result.data, result.etag)).unread
       tally('chordless.sync.setlist_rows', result.data.setlists.length)
     } else if (!state.enabled) throw new Error('First space data response was not returned')
     return true

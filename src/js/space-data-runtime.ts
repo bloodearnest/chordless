@@ -22,6 +22,7 @@ import {
 } from './library-song-sync.ts'
 import { handleLostLibrary, isLibraryLost } from './lost-library.ts'
 import { goTo } from './navigation.ts'
+import { PartlySynced } from './partly-synced.ts'
 import { personFor } from './people.ts'
 import { waitingClashes } from './song-clash-page.ts'
 import { ClashTelling, clashToast } from './song-clash-telling.ts'
@@ -299,8 +300,11 @@ export async function syncSpaceDataFor(
   const church = syncs.as === 'church'
   const db = await openSpace(spaceId, 'sync')
   const latestAtStart = unsent.latest(spaceId)
-  /** Songs changed in two places: they wait for a choice, and all else of the space is synced meanwhile. Thrown at the end, to be told */
-  let clash: LibrarySongSyncConflict | undefined
+  /**
+   * What could not be synced: songs changed in two places, which wait for a choice, or what a newer app wrote. All else of the space is synced
+   * meanwhile. Thrown at the end, to be told
+   */
+  let left: PartlySynced | undefined
   try {
     const store = new SpaceDataStore(db, syncs.kinds)
     const sync = new SpaceDataSync({
@@ -361,8 +365,8 @@ export async function syncSpaceDataFor(
         )
       }
     ).catch(error => {
-      if (!(error instanceof LibrarySongSyncConflict)) throw error
-      clash = error
+      if (!(error instanceof PartlySynced)) throw error
+      left = error
     })
     allowBackground(space, db, account, signIn.updated_at)
     unsent.synced(spaceId, latestAtStart, (await store.pending()).length > 0)
@@ -376,14 +380,16 @@ export async function syncSpaceDataFor(
   } finally {
     db.db?.close()
   }
-  failures.succeeded(spaceId)
-  if (!clash) clashTelling.forget(spaceId)
+  const isClash = left instanceof LibrarySongSyncConflict
+  // (what is told as a failure is told once, until there is none)
+  if (!left || isClash) failures.succeeded(spaceId)
+  if (!isClash) clashTelling.forget(spaceId)
   // (the account page says when a space last synced: the every-minute sync counts)
   recordSync(spaceId)
   // (a church team's setlists' overlays too: what the person keeps for them, their own annotations among it)
   if (personal || church)
     await syncOverlaysOf(spaceId, connection, personal ? undefined : 'setlists')
-  if (clash) throw clash
+  if (left) throw left
 }
 
 /** Whether a sync's span is open: the calls are counted on one at a time (telemetry.ts), so a second sync running meanwhile makes none */
