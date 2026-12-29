@@ -21,10 +21,10 @@ import {
 } from '../js/save-waiting.ts'
 import { savedSongsUrl } from '../js/saved-songs.ts'
 import { type SongCues, songCues } from '../js/score-section.ts'
+import { otherNumber } from '../js/song-identity.ts'
 import { songImports, type WaitingImport } from '../js/song-imports.ts'
 import { describeOrigin } from '../js/song-source.ts'
 import { type ShownStructure, songStructures, stepsOf } from '../js/song-structures.ts'
-import { otherNumber } from '../js/song-utils.ts'
 import {
   numbersOf,
   type OwnDetails,

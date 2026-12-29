@@ -24,7 +24,7 @@ const NEW_PDF = {
 async function importFromSongSelect(page, title: string, ccli: string) {
   await page.evaluate(
     async ({ title, ccli }) => {
-      const { createSong } = await import('/js/song-utils.ts')
+      const { createSong } = await import('/js/song-add.ts')
       await createSong(`{title: ${title}}\n{key: D}\n{ccli: ${ccli}}\n\n[D]Real chart`)
     },
     { title, ccli }

@@ -10,7 +10,7 @@ import {
 } from '../src/js/import-setlist.ts'
 import { getSongsElsewhere } from '../src/js/other-songs.ts'
 import { SHARED_DB_ID } from '../src/js/share-receiver.ts'
-import { addChart, createVariant } from '../src/js/song-utils.ts'
+import { addChart, createVariant } from '../src/js/song-add.ts'
 import { createSpace, deleteSpace } from '../src/js/space.ts'
 import { makeEntry, makeImportedSong, makeSetlist } from './builders.ts'
 import { must } from './must.ts'

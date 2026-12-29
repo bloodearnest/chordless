@@ -15,7 +15,7 @@ import {
 } from '../src/js/live-sync-status.ts'
 import { setCapoPreference } from '../src/js/preferences.ts'
 import { SetlistPage } from '../src/js/setlist-page.ts'
-import { getSongWithContent } from '../src/js/song-utils.ts'
+import { getSongWithContent } from '../src/js/song-read.ts'
 import { must, useSetlistPage } from './setlist-page-harness.ts'
 import { nothingFor, waitUntil } from './test-helpers.ts'
 

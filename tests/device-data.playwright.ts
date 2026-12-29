@@ -12,7 +12,7 @@ for (const width of [320, 768]) {
       await openApp(page, '/')
       await page.evaluate(async () => {
         const { openDefaultSpace } = await import('/js/all-spaces.ts')
-        const { addChart } = await import('/js/song-utils.ts')
+        const { addChart } = await import('/js/song-add.ts')
         const db = await openDefaultSpace()
         await addChart(db, '{title: One Song}\n{key: G}\n[G]Words', {
           variantLabel: 'x',

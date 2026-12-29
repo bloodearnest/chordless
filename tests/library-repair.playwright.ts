@@ -14,7 +14,7 @@ test('previews, then applies, a repair of a library with a song twice', { tag: '
     async ([inG, inA]) => {
       const { createSpace } = await import('/js/space.ts')
       const { ChordlessDB } = await import('/js/db.ts')
-      const { hashText } = await import('/js/song-utils.ts')
+      const { hashText } = await import('/js/utils/hash.ts')
       const space = await createSpace('Repair me')
       const db = new ChordlessDB(space.id)
       await db.init()

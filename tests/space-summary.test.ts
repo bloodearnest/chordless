@@ -1,6 +1,6 @@
 import { expect } from '@open-wc/testing'
 import { ChordlessDB } from '../src/js/db.ts'
-import { addChart } from '../src/js/song-utils.ts'
+import { addChart } from '../src/js/song-add.ts'
 import { summaryOf } from '../src/js/space-summary.ts'
 import { formatBytes } from '../src/js/utils/bytes.ts'
 import { makeSetlist } from './builders.ts'

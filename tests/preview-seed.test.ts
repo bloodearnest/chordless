@@ -1,7 +1,7 @@
 import { expect } from '@open-wc/testing'
 import { ChordlessDB } from '../src/js/db.ts'
 import { seedFromPreview, seedIfEmpty } from '../src/js/preview-seed.ts'
-import { addChart } from '../src/js/song-utils.ts'
+import { addChart } from '../src/js/song-add.ts'
 import { createExport, readExport } from '../src/js/space-export.ts'
 import { deleteDatabase, suppressConsoleLogs } from './test-helpers.ts'
 

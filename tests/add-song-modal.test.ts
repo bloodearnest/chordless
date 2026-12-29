@@ -7,7 +7,7 @@ import { SongSelectEvent } from '../src/components/song-list.ts'
 import type { SongRecord, SongWithContent } from '../src/js/data-types.ts'
 import { ChordlessDB } from '../src/js/db.ts'
 import { AddSongModal } from '../src/js/setlist/add-song-modal.ts'
-import { addChart, createSong, createVariant } from '../src/js/song-utils.ts'
+import { addChart, createSong, createVariant } from '../src/js/song-add.ts'
 import { deleteDatabase, settle, suppressConsoleLogs, waitUntil } from './test-helpers.ts'
 
 const { describe, it, before, after, beforeEach, afterEach } = window

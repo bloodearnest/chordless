@@ -72,7 +72,7 @@ export default defineConfig(({ command, isPreview }) => {
                   { name: 'menu', test: /\/components\/nav-menu\.ts$/, priority: 3 },
                   {
                     name: 'songs',
-                    test: /\/js\/song-utils\.ts$/,
+                    test: /\/js\/song-(read|usage|identity|add|change)\.ts$/,
                     priority: 2,
                   },
                   {

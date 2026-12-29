@@ -8,7 +8,7 @@ const LONG_NAME = 'Acoustic, the short one without the second bridge, for the ev
 async function addVersion(page) {
   return page.evaluate(async variantLabel => {
     const { openDefaultSpace } = await import('/js/all-spaces.ts')
-    const { createVariant } = await import('/js/song-utils.ts')
+    const { createVariant } = await import('/js/song-add.ts')
     const db = await openDefaultSpace()
     const text =
       '{title: Bravo Song}\n{key: E}\n\n{comment: Verse 1}\n[E]Another [A]line\n\n{comment: Tag}\n[E]Hallelujah'

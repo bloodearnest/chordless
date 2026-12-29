@@ -6,7 +6,7 @@ import type { ScoreMeasure } from '../src/js/score.ts'
 import { writeMusicXml } from '../src/js/score-musicxml.ts'
 import { scoreRecord } from '../src/js/score-record.ts'
 import { sheetChart } from '../src/js/sheet-chart.ts'
-import { createSong } from '../src/js/song-utils.ts'
+import { createSong } from '../src/js/song-add.ts'
 import { measure, melodyOf } from './score-build.ts'
 
 /** The bar with a second row of words */

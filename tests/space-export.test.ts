@@ -6,7 +6,7 @@ import { PAD_FILE_KEYS } from '../src/js/pad-keys.ts'
 import { listPadSets, padSetSize, setPadSources, uploadPadSet } from '../src/js/pad-set-service.ts'
 import { collectPersonalLayer, restorePersonalLayer } from '../src/js/personal-layer.ts'
 import { scoreRecord } from '../src/js/score-record.ts'
-import { addChart } from '../src/js/song-utils.ts'
+import { addChart } from '../src/js/song-add.ts'
 import {
   createExport,
   exportFileName,

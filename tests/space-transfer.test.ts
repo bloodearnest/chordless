@@ -1,7 +1,7 @@
 import { expect } from '@open-wc/testing'
 import { ChordlessDB } from '../src/js/db.ts'
 import { scoreRecord } from '../src/js/score-record.ts'
-import { addChart } from '../src/js/song-utils.ts'
+import { addChart } from '../src/js/song-add.ts'
 import { SpaceDataStore } from '../src/js/space-data-store.ts'
 import {
   bringAcross,

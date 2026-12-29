@@ -28,7 +28,7 @@ import {
   syncPersonalLibrarySongs,
   viewSongClash,
 } from '../src/js/library-song-sync.ts'
-import { overwriteSong } from '../src/js/song-utils.ts'
+import { overwriteSong } from '../src/js/song-change.ts'
 import { hashText } from '../src/js/utils/hash.ts'
 import type { WorkerConnection } from '../src/js/worker-call.ts'
 import { makeSong } from './builders.ts'

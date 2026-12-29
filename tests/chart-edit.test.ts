@@ -10,7 +10,7 @@ import {
 import type { ChordlessDB } from '../src/js/db.ts'
 import { writeMusicXml } from '../src/js/score-musicxml.ts'
 import { scoreRecord } from '../src/js/score-record.ts'
-import { createSong } from '../src/js/song-utils.ts'
+import { createSong } from '../src/js/song-add.ts'
 import { sha256Hex } from '../src/js/utils/bytes.ts'
 import { must } from './must.ts'
 import { measure, melodyOf } from './score-build.ts'

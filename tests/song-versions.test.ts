@@ -9,7 +9,7 @@ import type { SongRecord } from '../src/js/data-types.ts'
 import { ChordlessDB } from '../src/js/db.ts'
 import { ChordProParser } from '../src/js/parser.ts'
 import { buildRuntimeSongs } from '../src/js/setlist/runtime-songs.ts'
-import { createSong, hashText } from '../src/js/song-utils.ts'
+import { createSong } from '../src/js/song-add.ts'
 import {
   deleteOnlyVersion,
   deleteVariant,
@@ -22,6 +22,7 @@ import {
   usageOfShown,
   variantsOf,
 } from '../src/js/song-versions.ts'
+import { hashText } from '../src/js/utils/hash.ts'
 import { makeEntry, makeSetlist, makeSong } from './builders.ts'
 import { must } from './must.ts'
 import { deleteDatabase, suppressConsoleLogs } from './test-helpers.ts'

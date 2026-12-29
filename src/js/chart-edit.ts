@@ -8,7 +8,7 @@ import type { ChordlessDB } from './db.ts'
 import { refreshDetection } from './detection-gate.ts'
 import { saveTogether } from './library-draft.ts'
 import { scoreRecord } from './score-record.ts'
-import { createSong } from './song-utils.ts'
+import { createSong } from './song-add.ts'
 import { sha256Hex } from './utils/bytes.ts'
 import { hashText } from './utils/hash.ts'
 

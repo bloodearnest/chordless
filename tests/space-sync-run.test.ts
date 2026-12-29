@@ -15,7 +15,8 @@ import { forgetSync, lastSyncOf } from '../src/js/last-sync.ts'
 import { LibrarySongSyncConflict, songsChangedHere } from '../src/js/library-song-sync.ts'
 import { forgetLost, handleLostLibrary } from '../src/js/lost-library.ts'
 import { setRouter } from '../src/js/navigation.ts'
-import { createSong, overwriteSong } from '../src/js/song-utils.ts'
+import { createSong } from '../src/js/song-add.ts'
+import { overwriteSong } from '../src/js/song-change.ts'
 import { createSpace, deleteSpace, getSpaceById, listSpaces, updateSpace } from '../src/js/space.ts'
 import {
   backgroundSyncsDone,

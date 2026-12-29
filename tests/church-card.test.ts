@@ -6,7 +6,7 @@ import { SpaceDefaultEvent, SpaceSyncedEvent } from '../src/components/space-car
 import type { Space } from '../src/js/data-types.ts'
 import { ChordlessDB } from '../src/js/db.ts'
 import { forgetSync, recordSync } from '../src/js/last-sync.ts'
-import { addChart } from '../src/js/song-utils.ts'
+import { addChart } from '../src/js/song-add.ts'
 import { createSpace, deleteSpace, updateSpace } from '../src/js/space.ts'
 import { makeSetlist } from './builders.ts'
 import { must } from './must.ts'

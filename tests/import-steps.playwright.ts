@@ -172,7 +172,7 @@ for (const { width, height } of MOBILE_VIEWPORTS) {
     await page.evaluate(
       async text => {
         const { openDefaultSpace } = await import('/js/all-spaces.ts')
-        const { createSong } = await import('/js/song-utils.ts')
+        const { createSong } = await import('/js/song-add.ts')
         await createSong(text, { importSource: 'songselect' }, await openDefaultSpace())
       },
       WHOLE.chordpro.replace('1234567', '7654321')

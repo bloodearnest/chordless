@@ -1,31 +1,27 @@
 import { expect } from '@open-wc/testing'
 import { openDefaultSpace } from '../src/js/all-spaces.ts'
+import { formatArtistNames } from '../src/js/credits.ts'
 import type { SongUsage } from '../src/js/db.ts'
-
+import { addChart, createSong, createVariant } from '../src/js/song-add.ts'
 import {
-  addChart,
-  chartIdentity,
-  createSong,
-  createVariant,
-  findExistingSong,
-  findSongsLike,
-  formatArtistNames,
+  importAsOriginal,
+  importAsVariant,
+  overwriteSong,
+  replaceSong,
+  setDefaultVariant,
+  setSongRange,
+} from '../src/js/song-change.ts'
+import { chartIdentity, findExistingSong, findSongsLike } from '../src/js/song-identity.ts'
+import {
   getDefaultVariant,
   getLibrarySongs,
   getSongById,
   getSongVariants,
   getSongWithContent,
-  hashText,
-  importAsOriginal,
-  importAsVariant,
-  lastUsedIn,
-  overwriteSong,
-  replaceSong,
-  setDefaultVariant,
-  setSongRange,
   songOfEntry,
-  versionForEntry,
-} from '../src/js/song-utils.ts'
+} from '../src/js/song-read.ts'
+import { lastUsedIn, versionForEntry } from '../src/js/song-usage.ts'
+import { hashText } from '../src/js/utils/hash.ts'
 import { transactionDone } from '../src/js/utils/idb.ts'
 import { makeEntry, makeSetlist, makeSong } from './builders.ts'
 import { must } from './must.ts'

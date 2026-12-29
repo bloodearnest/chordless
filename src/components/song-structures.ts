@@ -2,6 +2,7 @@ import { css, html, LitElement, nothing } from 'lit'
 import { openDefaultSpace } from '../js/all-spaces.ts'
 import type { ChordlessDB } from '../js/db.ts'
 import { churchChanged } from '../js/library-change.ts'
+import { changeSongForm } from '../js/song-change.ts'
 import type { FormDocument, StructureName } from '../js/song-form-document.ts'
 import {
   chosenStructure,
@@ -14,7 +15,6 @@ import {
   withoutEdited,
   withStructuresOf,
 } from '../js/song-structures.ts'
-import { changeSongForm } from '../js/song-utils.ts'
 import { getSpaceById } from '../js/space.ts'
 import { mayChangeSong } from '../js/team-roles.ts'
 import { t } from '../js/text.ts'

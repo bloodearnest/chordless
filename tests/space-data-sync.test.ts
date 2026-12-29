@@ -2,7 +2,7 @@ import { expect } from '@open-wc/testing'
 import { apiCompatibility } from '../src/js/api-compatibility.ts'
 import { ChordlessDB } from '../src/js/db.ts'
 import { PartlySynced } from '../src/js/partly-synced.ts'
-import { getLibrarySongs, getSongWithContent } from '../src/js/song-utils.ts'
+import { getLibrarySongs, getSongWithContent } from '../src/js/song-read.ts'
 import {
   type SpaceDataResponse,
   SpaceDataSync,

@@ -18,8 +18,8 @@ import {
   nothingAsked,
   saveWaiting,
 } from '../src/js/save-waiting.ts'
+import { createSong } from '../src/js/song-add.ts'
 import type { WaitingImport } from '../src/js/song-imports.ts'
-import { createSong } from '../src/js/song-utils.ts'
 import { linkSong, makeDefault } from '../src/js/song-versions.ts'
 import { createSpace, deleteSpace, getSpaceById } from '../src/js/space.ts'
 import { must } from './must.ts'

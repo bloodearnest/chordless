@@ -272,7 +272,8 @@ describe('song-info-dialog', () => {
     })
 
     it('uses the space’s own database when it was not given one, as the pages do', async () => {
-      const { createSong, getSongWithContent } = await import('../src/js/song-utils.ts')
+      const { createSong } = await import('../src/js/song-add.ts')
+      const { getSongWithContent } = await import('../src/js/song-read.ts')
       const title = `Real database ${crypto.randomUUID().slice(0, 8)}`
       const song = await createSong(`{title: ${title}}\n{key: G}\n\n[G]Words`)
       dialog = document.createElement('song-info-dialog')

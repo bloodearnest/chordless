@@ -10,7 +10,7 @@ import type { ChordProRecord, Setlist, SongRecord, Space } from '../src/js/data-
 import { openSpace } from '../src/js/db.ts'
 import { setDefaultSpaceId } from '../src/js/default-space.ts'
 import { createSetlist } from '../src/js/new-setlist.ts'
-import { addChart } from '../src/js/song-utils.ts'
+import { addChart } from '../src/js/song-add.ts'
 import { createSpace, deleteSpace } from '../src/js/space.ts'
 
 const { describe, it, beforeEach, afterEach } = window

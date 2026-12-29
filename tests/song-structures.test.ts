@@ -248,7 +248,7 @@ describe('song-structures', () => {
       structures: { ...FORM.structures, edited: { steps: ['c'] } },
       default: { structure: 'edited', by: 'code' },
     })
-    const { changeSongForm } = await import('../src/js/song-utils.ts')
+    const { changeSongForm } = await import('../src/js/song-change.ts')
     const { withoutEdited } = await import('../src/js/song-structures.ts')
     await changeSongForm('u1', withoutEdited, db)
     expect((await stored()).default).to.deep.equal({ structure: 'chart', by: 'code' })
