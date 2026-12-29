@@ -147,6 +147,9 @@ function applyRemoteMetadata(
       libraryHash: remote.contentHash,
       libraryMetadataHash: metadataDigest,
     })
+    // (an upload from before this has not arrived, and the library would refuse it now: were it remembered, another device that puts the
+    // details back to what they were then would be taken for it)
+    delete current.libraryAttempts
   })
 }
 

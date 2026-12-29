@@ -346,7 +346,7 @@ function sync(device: Device, library: Song, fault: Fault): SongDecision {
     case 'upload': {
       if (decision.takeDetails) {
         device.details = library.details
-        device.agreed = { ...library }
+        agree()
       }
       const { chart, details } = device
       device.sent.push({ chart, details })
@@ -425,13 +425,13 @@ describe('devices that do what is decided', () => {
         const { library, devices } = start(2)
         const last: Song = { ...library }
         const owned: Part[] = ['chart', 'details']
-        for (const [at, step] of steps.entries()) {
+        for (const step of steps) {
           const device = devices[step.device]
           if (step.do === 'edit') {
-            // (each has a part of its own, whichever the step names; and no edit puts back what was there before: see below)
+            // (each has a part of its own, whichever the step names)
             const part = owned[step.device]
-            device[part] = `${step.value}${at}`
-            last[part] = device[part]
+            device[part] = step.value
+            last[part] = step.value
           } else assert.notEqual(sync(device, library, step.fault).do, 'clash')
         }
         settle(devices, library)
@@ -442,11 +442,9 @@ describe('devices that do what is decided', () => {
     )
   })
 
-  // Found by the test above on 2026-12-28, with edits that put back what was there. The first upload that was lost is remembered with the
-  // details as they were then, so when the other device puts them back, they are taken for this device's own
-  test('details that another device puts back are not taken for an upload of this one’s that was lost', {
-    todo: 'the uploads that were lost are to be forgotten when the library’s details are taken',
-  }, () => {
+  // Found by the test above on 2026-12-28, in its 13,286th case: the first upload that was lost was still remembered, with the details as
+  // they were then, so when the other device put them back they were taken for this device's own
+  test('details that another device puts back are not taken for an upload of this one’s that was lost', () => {
     const { library, devices } = start(2)
     const [one, other] = devices
     one.chart = 'z'

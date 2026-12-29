@@ -113,7 +113,8 @@ upload, the device never heard, so it did not know the version it had uploaded; 
 was not the one it began from, and said that two edits were made offline: a conflict that did not clear, with the new edit never
 sent. Now a song remembers the hashes it has uploaded with no answer (`libraryAttempts`, the last five, noted before the
 upload), and a compare in which the library's chart hash, or its details hash, is one of them takes that as where this device
-began (`syncLibrarySongsNow`); an answer, or a download, drops them. A conflict that is real (another device changed the chart
+began (`agreedByUpload`); an answer, a download, or taking the library's details, drops them (the last since 2026-12-28: until then
+another device that put the details back to what they were at a lost upload had its change written over). A conflict that is real (another device changed the chart
 after the lost upload) is still told.
 
 ## What a person keeps for themselves (the overlays)
