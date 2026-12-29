@@ -863,6 +863,30 @@ body.edit-mode structure-viewer {
   color: var(--text-secondary, #95a5a6);
 }
 
+/* The browser's own × to clear the search. Chrome shows it only while the box has the focus or the pointer: here it is
+   there whenever there is something to clear (the browser still hides it when the box is empty), and it is big enough
+   to press. The box's padding gives way to it, so the box is not much taller for it. Its height is said because Chrome
+   does not count the × in it, as Safari does. */
+.song-search-input[type="search"] {
+  min-height: 3.5rem;
+  padding-block: 0.25rem;
+  padding-inline-end: 0.25rem;
+}
+
+.song-search-input::-webkit-search-cancel-button {
+  appearance: none;
+  flex: none;
+  width: 2.75rem;
+  height: 2.75rem;
+  margin: 0;
+  background-color: var(--text-secondary, #7f8c8d);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M18 6 6 18M6 6l12 12'/%3E%3C/svg%3E")
+    center / 1.5rem no-repeat;
+  opacity: 1;
+  pointer-events: auto;
+  cursor: pointer;
+}
+
 #add-song-songselect {
   max-width: 800px;
   margin: 0 auto 1rem;

@@ -1,5 +1,6 @@
 import type { MediaPlayer } from '../src/components/media-player.ts'
 import { enterEditMode, expect, openApp, seedSetlist, seedSong, test } from './fixtures.ts'
+import { must } from './must.ts'
 
 // The pages that are views of the app shell change in place: the document, and
 // anything living in it (the media player, to come), stays.
@@ -334,6 +335,42 @@ test.describe('Coming back to a view', () => {
     await expect(page.locator('#song-search')).toHaveValue('info')
     await page.locator('#song-search').fill('')
     await expect(page).toHaveURL(/\/songs$/)
+  })
+
+  test.describe('the × in the search box', () => {
+    test.use({ hasTouch: true })
+
+    test('is there after coming back from a song, and a touch clears the box and puts the cursor in it', async ({
+      page,
+    }) => {
+      await seedSong(page)
+      await openApp(page, '/songs')
+      const box = page.locator('#song-search')
+      await box.fill('info')
+      await expect(page).toHaveURL(/\/songs\?q=info$/)
+      await page.locator('song-card').first().click()
+      await expect(page.locator('library-view song-content')).toBeVisible()
+      await page.goBack()
+      await expect(page).toHaveURL(/\/songs\?q=info$/)
+      await expect(box).toHaveValue('info')
+      await expect(box).toBeInViewport({ ratio: 1 })
+      await expect(box).not.toBeFocused()
+
+      // (it is the browser's own, which no locator finds: the end of the box is looked at, and pressed)
+      const at = must(await box.boundingBox())
+      const end = { x: at.x + at.width - 50, y: at.y + 4, width: 44, height: at.height - 8 }
+      const shown = await page.screenshot({ clip: end })
+      // By its edge: it is 44px across, not the browser's small one
+      await page.touchscreen.tap(end.x + 6, at.y + at.height / 2)
+      await expect(box).toHaveValue('')
+      await expect(box).toBeFocused()
+      await expect(page).toHaveURL(/\/songs$/)
+
+      // With nothing to clear it is not there
+      await box.blur()
+      const empty = await page.screenshot({ clip: end })
+      expect(shown.equals(empty)).toBe(false)
+    })
   })
 
   test('a new visit to the library starts with no search', { tag: '@logic' }, async ({ page }) => {
