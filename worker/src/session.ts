@@ -9,7 +9,9 @@ import { cleanName } from '../../src/js/account/clean-name.ts'
 import type { D1Db } from './d1.ts'
 import type { Env } from './env.ts'
 import { type GoogleApi, realGoogle } from './google-auth.ts'
-import { jsonResponse, Refusal, readJson, refusing } from './http.ts'
+import { jsonResponse, Refusal, refusing } from './http.ts'
+import { readBody, readBodyIfAny } from './request.ts'
+import { googleCode, optionalRefresh, refresh } from './session-contract.ts'
 import { sessionCookieOf, withoutSessionCookie, withSessionCookie } from './session-cookie.ts'
 import {
   issueSession,
@@ -103,12 +105,6 @@ async function startSession(
   }
 }
 
-/** A text field of a request's body, or undefined if it is missing, empty or not text */
-function textField(body: Record<string, unknown>, name: string): string | undefined {
-  const value = body[name]
-  return typeof value === 'string' && value ? value : undefined
-}
-
 /**
  * POST /oauth/callback and /oauth/link
  *
@@ -138,16 +134,11 @@ export function handleOAuthCallback(
   now: Date = new Date()
 ): Promise<Response> {
   return refusing(async () => {
-    const body = await readJson(request)
-    const code = textField(body, 'code')
-
-    if (!code) {
-      return jsonResponse({ error: 'Missing code' }, 400)
-    }
+    const { code, redirect_uri } = await readBody(request, googleCode)
 
     // Use the redirect_uri supplied by the client (its own origin), falling back to the
     // env var. The client passes its origin so this works from localhost, Tailscale, etc.
-    const redirectUri = textField(body, 'redirect_uri') ?? env.GOOGLE_REDIRECT_URI
+    const redirectUri = redirect_uri ?? env.GOOGLE_REDIRECT_URI
     if (!redirectUri) {
       return jsonResponse({ error: 'Missing redirect_uri' }, 400)
     }
@@ -224,9 +215,7 @@ export function handleSessionToken(
   now: Date = new Date()
 ): Promise<Response> {
   return refusing(async () => {
-    const body = await readJson(request)
-    const refreshToken = textField(body, 'refresh_token')
-    if (!refreshToken) return jsonResponse({ error: 'Missing refresh_token' }, 400)
+    const { refresh_token: refreshToken } = await readBody(request, refresh)
     const db = sessionsOf(env)
     const result = await refreshSession(db, env, refreshToken, now)
     annotateRequest({ 'chordless.auth.session_result': result.ok ? 'refreshed' : result.why })
@@ -267,9 +256,8 @@ export function handleSessionCookie(
 ): Promise<Response> {
   return refusing(async () => {
     const db = sessionsOf(env)
-    const body = await readJson(request).catch(() => ({}))
+    const { refresh_token: given } = await readBodyIfAny(request, optionalRefresh)
     const cookie = sessionCookieOf(request)
-    const given = textField(body, 'refresh_token')
     let token: string | undefined
     if (cookie && (await lookupSession(db, cookie, now))) token = cookie
     else if (given && (await lookupSession(db, given, now))) token = given
@@ -297,7 +285,7 @@ export function handleSessionCookie(
  */
 export function handleSessionLogout(request: Request, env: Env): Promise<Response> {
   return refusing(async () => {
-    const given = textField(await readJson(request).catch(() => ({})), 'refresh_token')
+    const { refresh_token: given } = await readBodyIfAny(request, optionalRefresh)
     for (const token of new Set([given, sessionCookieOf(request)])) {
       if (token && env.DB) await revokeSession(env.DB, token)
     }

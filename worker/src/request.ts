@@ -25,6 +25,22 @@ export const readBody = async <T extends z.ZodObject>(
   schema: T
 ): Promise<z.output<T>> => checked(schema, await readJson(request))
 
+/** The same, where a request may have no body at all, which is one that says nothing */
+export const readBodyIfAny = async <T extends z.ZodObject>(
+  request: Request,
+  schema: T
+): Promise<z.output<T>> =>
+  (await request.clone().text()) === '' ? checked(schema, {}) : readBody(request, schema)
+
+/** The same, or null for a body that the schema does not take, where the route has an answer of its own for that. (Not for one that is no JSON) */
+export async function readBodyOrNull<T extends z.ZodObject>(
+  request: Request,
+  schema: T
+): Promise<z.output<T> | null> {
+  const read = schema.safeParse(await readJson(request))
+  return read.success ? read.data : null
+}
+
 /** The same, with what was `sent` as it came: for what is kept to the letter, its fields in their order and those that nothing here knows */
 export async function readBodyAsSent<T extends z.ZodObject>(
   request: Request,

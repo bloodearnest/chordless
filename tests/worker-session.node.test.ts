@@ -9,11 +9,12 @@ import fc from 'fast-check'
 import * as jose from 'jose'
 import { sha256Hex } from '../src/js/utils/bytes.ts'
 import { accountSchema, internalRoutes, routeApi } from '../worker/src/api.ts'
-import { CODE_TTL_MS, cleanNext, loginEmail } from '../worker/src/email-login.ts'
+import { CODE_TTL_MS, loginEmail } from '../worker/src/email-login.ts'
 import type { Env } from '../worker/src/env.ts'
 import type { GoogleApi } from '../worker/src/google-auth.ts'
 import { UPDATE_REQUIRED } from '../worker/src/identity.ts'
 import { handleRequest } from '../worker/src/router.ts'
+import { cleanNext } from '../worker/src/session-contract.ts'
 import {
   lookupSession,
   refreshSession,
@@ -633,25 +634,45 @@ describe('signing in with an emailed code', () => {
     )
   })
 
+  test('says that a code is wrong when it is not six digits, as the person typed it, and counts no try', async () => {
+    const w = world()
+    await sessionRequest(post('/session/email/start', { address: 'ann@example.com' }), w.e, NOW)
+    for (const typed of [
+      { address: 'ann@example.com', code: '12345' },
+      { address: 'ann@example.com', code: 'abcdef' },
+      { address: 'ann@example.com' },
+      { address: 'ann', code: '123456' },
+    ]) {
+      const answer = await sessionRequest(post('/session/email/verify', typed), w.e, NOW)
+      assert.equal(answer.status, 401)
+      assert.deepEqual(await bodyOf(answer), { error: 'invalid_code', reason: 'wrong' })
+    }
+    const row = await w.e.DB.prepare('SELECT attempts FROM login_codes').first<{
+      attempts: number
+    }>()
+    assert.equal(row?.attempts, 0)
+  })
+
   test('refuses an id that is not one, or is not there, or was never asked for, without a query for the shape', async () => {
     const w = world()
-    for (const id of [
-      '',
-      'short',
-      'has space and is long enough',
-      5,
-      null,
-      `${'a'.repeat(65)}`,
-      'a'.repeat(22),
-    ]) {
+    // (one that is there no longer, or never was, is the person's to be told of; one that is no id is not a request to it)
+    for (const [id, status] of [
+      ['', 400],
+      ['short', 400],
+      ['has space and is long enough', 400],
+      [5, 400],
+      [null, 400],
+      [`${'a'.repeat(65)}`, 400],
+      ['a'.repeat(22), 401],
+    ] as const) {
       assert.equal(
         (await sessionRequest(post('/session/email/link', { id }), w.e, NOW)).status,
-        401,
+        status,
         String(id)
       )
       assert.equal(
         (await sessionRequest(post('/session/email/link/peek', { id }), w.e, NOW)).status,
-        401,
+        status,
         String(id)
       )
     }
@@ -745,8 +766,6 @@ describe('signing in with an emailed code', () => {
       'join',
       '/a b',
       `/${'a'.repeat(300)}`,
-      5,
-      null,
     ]) {
       at += 1000
       await asked(bad, later(at))
@@ -757,6 +776,7 @@ describe('signing in with an emailed code', () => {
       )
       assert.equal(((await bodyOf(answer)) as { next: string }).next, '/', String(bad))
     }
+    for (const none of [5, null]) assert.equal((await asked(none, later(at + 2))).status, 400)
     assert.equal(cleanNext('/songs?q=a'), '/songs?q=a')
   })
 
@@ -1556,6 +1576,23 @@ describe('the session cookie', () => {
       )
       .run(await sha256Hex('w'.repeat(43)), id)
     assert.equal((await lookupSession(e.DB, `${id}.${secret}`, NOW))?.sessionId, id)
+  })
+
+  test('is neither set again nor ended by a body that is not one, which leaves the session as it is', async () => {
+    const { env: e } = withDb()
+    const { session } = await signedIn(e)
+    for (const path of ['/session/cookie', '/session/logout'])
+      for (const body of ['{', '[]', '{"refresh_token":5}', '{"refresh_token":""}']) {
+        const request = new Request(`https://chordless.test${path}`, {
+          method: 'POST',
+          headers: { Cookie: `${NAME}=${session.refresh_token}` },
+          body,
+        })
+        const answer = await handleRequest(request, e, { waitUntil() {} })
+        assert.equal(answer.status, 400, `${path} ${body}`)
+        assert.equal(answer.headers.get('Set-Cookie'), null)
+      }
+    assert.ok(await lookupSession(e.DB, session.refresh_token, NOW))
   })
 
   test('is set again with no body, and ended with none, through the router', async () => {

@@ -225,9 +225,10 @@ methods on valid paths, including HEAD, authenticate before returning 404.
 
 ### Sign-in and sessions
 
-All ten operations accept POST. Other methods fall through to assets. The existing
-handlers still parse requests, so older clients keep their error responses and can
-renew a cookie or sign out without sending a body.
+All ten operations accept POST. Other methods fall through to assets. The session is the
+cookie, so a page can renew it or sign out without sending a body; one that is sent has to be
+well formed. Text typed for a code that is not six digits is answered as a wrong code
+(401), not as a bad request: the form does not check it, so this is what the person is told.
 
 | Path | Purpose |
 | --- | --- |
@@ -319,10 +320,9 @@ the Worker cannot say different things. What the schema gives back is what is ke
 - `lint/no-hand-read-body.grit` refuses a body read any other way.
 - What is kept to the letter is checked, and kept as it was sent: `readBodyAsSent` gives both. A song's chart is known by the hash of its JSON, with its fields in
   their order and those of a newer app.
-- Three things are read more loosely than they are published, by decision, and the test names them: a change in a batch that is not well formed has an answer of
+- Some things are apart, by decision, and the test names them. A typed code is above ("Sign-in and sessions"), and `/session/upgrade` refuses everyone. Three are read more
+  loosely than they are published: a change in a batch that is not well formed has an answer of
   its own, and does not stop the others; a printed setlist takes the default for an option it does not know; and what a newer app keeps of a person's settings is kept as it came.
-- **Not all routes are moved yet.** The files left out of the rule in `biome.json`, and the routes in the test's `BY_HAND`, check their bodies by hand. Take them
-  out as they are moved, and add none.
 
 ### From the page
 

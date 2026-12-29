@@ -251,13 +251,7 @@
     },
     {
       "path": "lint/no-hand-read-body.grit",
-      "includes": [
-        "**/worker/src/**",
-        "!**/worker/src/http.ts",
-        "!**/worker/src/request.ts",
-        "!**/worker/src/email-login.ts",
-        "!**/worker/src/session.ts"
-      ]
+      "includes": ["**/worker/src/**", "!**/worker/src/http.ts", "!**/worker/src/request.ts"]
     },
     {
       "path": "lint/no-sql-by-position.grit",
