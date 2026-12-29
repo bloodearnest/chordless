@@ -175,7 +175,8 @@ In a song's details (`src/components/song-versions.ts`, `src/js/song-versions.ts
 
 ## Editing makes a version
 
-**An import is never changed by a person.** So importing again cannot overwrite anyone's work, and the original is always there.
+**An import is changed by a person only to put a mistake right** (the owner, 2026-12-28; CHART_EDITOR.md, "Fixing a mistake"): the original is kept with it to go back to, and the fixes are put on again
+when it is imported again, or its chart is made again. Anything else makes a version, so importing again cannot overwrite anyone's work, and the original is always there.
 
 - **The first edit makes a version**, named by the person, `variant_of` the one it was made from.
 - **Later edits change that version in place**, for those who may (the roles in `docs/CHART_EDITOR.md`). For someone who may make versions but not
@@ -187,8 +188,7 @@ In a song's details (`src/components/song-versions.ts`, `src/js/song-versions.ts
 - **"This setlist only"** is a hidden version that belongs to one setlist (CHART_EDITOR.md).
 - When an import is made again and its text changes, versions made from it say that their original has changed.
 
-The layer that keeps an edit on the imported row (`base`, `editedFrom`, `resetEdit`) is then not needed for imports. Nothing has written it,
-as the editor is not built. `editedFrom` may still serve the last point above.
+The layer that keeps an edit on the imported row (`base`, `editedFrom`) is what a fix is kept in.
 
 ## How the songs there were got two versions
 
@@ -256,7 +256,7 @@ Edits make a lead sheet version, by the same rules as above. Chords and words ar
 
 ## Decided (the owner, 2026-12-23)
 
-1. **Edits of either source make a version**; an import is never changed by a person.
+1. **Edits of either source make a version**; an import is never changed by a person. (Changed on 2026-12-28: a mistake is put right in the import itself, with the original kept.)
 2. **The lead sheet version is the default**, whether or not it agrees with the chart. Where it agrees, it is the one version shown: the chart is
    stored, and is not an option.
 3. **Past setlists may show the lead sheet's words** after the move, with small differences from what was shown at the time.

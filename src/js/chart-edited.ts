@@ -28,28 +28,30 @@ export function tellEdited(
     from,
     label,
     defaultIn,
+    said = t('toast-chart-saved', { variant: label }),
   }: {
     /** The variant it was made from; null where what plays that is to go on doing so */
     from: string | null
     label: string
     /** The library, where the edit was made the song's default: setlists go on playing what they name */
     defaultIn: ChordlessDB | null
+    /** What is said of it, where that is not that it is saved as a variant */
+    said?: string
   }
 ): void {
   const event = new ChartEditedEvent(saved.song.uuid, from)
   host.dispatchEvent(event)
-  void say(host, saved, label, event.also, defaultIn)
+  void say(host, saved, said, event.also, defaultIn)
 }
 
 async function say(
   host: EventTarget,
   saved: SavedEdit,
-  variant: string,
+  said: string,
   also: ChartEditedEvent['also'],
   defaultIn: ChordlessDB | null
 ): Promise<void> {
   let undone = false
-  const said = t('toast-chart-saved', { variant })
   const undo = (more?: () => Promise<void>) => ({
     action: {
       label: t('action-undo'),

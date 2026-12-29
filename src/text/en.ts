@@ -372,7 +372,7 @@ help-song-edit-mode-chords-intro = Change a song’s words and chords in the lib
 help-song-edit-mode-chords-tap-label = Tap a line
 help-song-edit-mode-chords-tap-text = The whole song opens, and a tap on a line opens that. Type its words: a hyphen is where a word moves to the next note, so new words need as many syllables. Tap a chord to change it, in the key you are playing in. Verses that share a line of music on the lead sheet share their chords, so they change together. A song with no lead sheet is edited as text.
 help-song-edit-mode-chords-save-label = Save
-help-song-edit-mode-chords-save-text = Press Next to look over what you changed, and save it as a new variant of the song, with its chart, its bars and its sheet music. The setlist you are in can play it. The one you started from stays as it was.
+help-song-edit-mode-chords-save-text = It asks first what you are doing. Fixing a mistake puts it right in the song itself, in every setlist that has it, and you can go back to the original in the song’s details. Making a new variant leaves the song as it is, and the setlist you are in can play yours. Press Next to look over what you changed before you save it.
 help-song-edit-mode-annotations-heading = Edit mode: annotations
 help-song-edit-mode-annotations-intro = Write an annotation on the chart: how to play a part, where to drop out, when to come in. It is set in handwriting, at the end of its line, over a bar, or beside the name of a section. Annotations are shown when you are not editing too. An annotation belongs to this song in this setlist.
 help-song-edit-mode-annotations-tap-label = Press and hold a line, a bar or a name
@@ -2332,6 +2332,33 @@ chord-none = No chord
 
 song-bar-edit = Edit song
 song-bar-edit-label = Edit the song’s words and chords
+song-editor-what = What are you doing?
+song-editor-fix = Fixing a mistake
+song-editor-fix-is = A wrong word or chord. It’s put right in the song itself, in every setlist that has it.
+song-editor-fix-cannot = This song’s chart no longer matches its lead sheet, so it can only be changed as a new variant.
+song-editor-variant = Making a new variant
+song-editor-variant-is = Your own words or chords. The original stays as it is.
+# $title: the song's
+song-editor-fixing = Fixing { $title }
+song-editor-new-variant = New variant of { $title }
+song-editor-fix-save = Fix the song
+song-editor-fix-saves = This changes the song for everyone who has it.
+# $count: how many setlists have the song, past ones too
+song-editor-fix-setlists = { $count ->
+    [one] It is in 1 setlist.
+   *[other] It is in { $count } setlists.
+  }
+song-editor-fix-back = You can go back to the original in the song’s details.
+versions-fixed = Mistakes in it have been fixed here.
+# $count: how many
+versions-fixed-unfit = { $count ->
+    [one] 1 fix no longer fits, as the lead sheet has changed there.
+   *[other] { $count } fixes no longer fit, as the lead sheet has changed there.
+  }
+versions-fixed-back = Go back to the original
+toast-song-fixed = Fixed { $title }.
+toast-song-original = { $title } is as it first was.
+toast-song-original-failed = Couldn’t go back to the original.
 # $key: the key the song is shown in
 song-editor-hint = Tap a line to change its words or chords. The chords are in { $key }.
 song-editor-more = To add or take out words, lines or sections:

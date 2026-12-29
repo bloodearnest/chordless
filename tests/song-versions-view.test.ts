@@ -8,10 +8,15 @@ import {
 import '../src/components/song-versions.ts'
 import type { SongRecord } from '../src/js/data-types.ts'
 import { ChordlessDB } from '../src/js/db.ts'
-import { hashText } from '../src/js/song-utils.ts'
+import { saveTextFix } from '../src/js/edited-chart.ts'
+import { writeMusicXml } from '../src/js/score-musicxml.ts'
+import { readMusicXml } from '../src/js/score-musicxml-read.ts'
+import { withFixes } from '../src/js/sheet-fixes.ts'
+import { createSong, hashText } from '../src/js/song-utils.ts'
 import { createSpace, deleteSpace, updateSpace } from '../src/js/space.ts'
 import { makeEntry, makeSetlist, makeSong } from './builders.ts'
 import { must } from './must.ts'
+import { addRedSky, RED_SKY } from './red-sky.ts'
 import {
   A11Y,
   clearToasts,
@@ -606,6 +611,90 @@ describe('song-versions', () => {
       }
       expect(shownToast()?.message).to.contain("Couldn't delete the song")
       expect(await db.getSong('only')).to.not.equal(undefined)
+    })
+  })
+
+  describe('of a song that a person put right', () => {
+    beforeEach(async () => {
+      // (who may change its chart goes by its space)
+      const { id } = await createSpace(`Fixed ${crypto.randomUUID().slice(0, 8)}`)
+      must(db.db).close()
+      await deleteDatabase(dbName)
+      dbName = id
+      db = new ChordlessDB(id)
+      await db.init()
+    })
+    afterEach(() => deleteSpace(dbName))
+
+    const chartOf = async (uuid: string) =>
+      must(await db.getChordPro(must(await db.getSong(uuid)).chordproFileId))
+
+    it('says so, and gives back the original, which can be undone', async () => {
+      const typed = await createSong('{title: Typed}\n{key: G}\n[G]Wrods', {}, db)
+      expect($(await show(typed.id), '.fixed'), 'one that nobody did').to.equal(null)
+      await saveTextFix(db, typed.uuid, '{title: Typed}\n{key: G}\n[G]Words')
+
+      const el = await show(typed.id)
+      expect(text($(el, '.fixed'))).to.equal(
+        'Mistakes in it have been fixed here. Go back to the original'
+      )
+      await expect(el).to.be.accessible(A11Y)
+      let told = changed(el)
+      must($(el, '.give-back')).click()
+      await told
+      expect((await chartOf(typed.uuid)).content).to.contain('Wrods')
+      await waitUntil(() => !$(el, '.fixed'), 'the note to go')
+      expect(shownToast()?.message).to.equal('Typed is as it first was.')
+
+      told = changed(el)
+      must(shownToast()?.action).run()
+      await told
+      expect(await chartOf(typed.uuid)).to.deep.include({
+        content: '{title: Typed}\n{key: G}\n[G]Words',
+        base: '{title: Typed}\n{key: G}\n[G]Wrods',
+      })
+      await waitUntil(() => $(el, '.fixed'), 'the note to be back')
+    })
+
+    it('gives nothing back for someone who only reads the library', async () => {
+      const typed = await createSong('{title: Typed}\n{key: G}\n[G]Wrods', {}, db)
+      await saveTextFix(db, typed.uuid, '{title: Typed}\n{key: G}\n[G]Words')
+      await updateSpace(dbName, { team: { id: 't1', role: 'reader' } })
+      const el = await show(typed.id)
+      expect(text($(el, '.fixed'))).to.equal('Mistakes in it have been fixed here.')
+      expect($(el, '.give-back')).to.equal(null)
+    })
+
+    it('says how many of the fixes no longer fit', async () => {
+      const song = await addRedSky(db)
+      const score = must(await db.getScore(song.uuid))
+      const sheet = must(readMusicXml(score.xml))
+      const none = { score: sheet, changes: { chords: [], words: [] } }
+      await db.saveScore({ ...score, xml: writeMusicXml(withFixes(sheet, none, 2)) })
+      const el = await show(song.id)
+      expect(text($(el, '.fixed'))).to.contain(
+        '2 fixes no longer fit, as the lead sheet has changed there.'
+      )
+      // (going back to the original is to be done with them)
+      must($(el, '.give-back')).click()
+      await waitUntil(() => !$(el, '.fixed'), 'the note to go')
+      expect((await chartOf(song.uuid)).content).to.equal(RED_SKY)
+    })
+
+    it('says why, where the original cannot be given back, and leaves it as it was', async () => {
+      const typed = await createSong('{title: Typed}\n{key: G}\n[G]Wrods', {}, db)
+      await saveTextFix(db, typed.uuid, '{title: Typed}\n{key: G}\n[G]Words')
+      const el = await show(typed.id)
+      await db.updateSong(typed.uuid, stored => {
+        stored.chordproFileId = 'gone'
+      })
+      must($(el, '.give-back')).click()
+      await waitUntil(shownToast, 'it to be said')
+      expect(shownToast()).to.include({
+        message: 'Couldn’t go back to the original.',
+        kind: 'error',
+      })
+      expect($(el, '.fixed')).to.not.equal(null)
     })
   })
 

@@ -3,9 +3,11 @@ import { createRef, type Ref, ref } from 'lit/directives/ref.js'
 import './help-tooltip.ts'
 import './setlists-on-another.ts'
 import { openDefaultSpace } from '../js/all-spaces.ts'
+import { tellEdited } from '../js/chart-edited.ts'
 import type { SongRecord } from '../js/data-types.ts'
 import type { ChordlessDB } from '../js/db.ts'
 import { churchChanged, churchChangeWords } from '../js/library-change.ts'
+import { unfitIn } from '../js/sheet-original.ts'
 import { listVersions } from '../js/song-choice.ts'
 import { describeOrigin } from '../js/song-source.ts'
 import { lastUsedIn, usageOfVersion } from '../js/song-utils.ts'
@@ -91,6 +93,7 @@ export class SongVersions extends LitElement {
     _own: { state: true },
     _mayChange: { state: true },
     _mayEdit: { state: true },
+    _fixed: { state: true },
     _church: { state: true },
   }
 
@@ -117,6 +120,8 @@ export class SongVersions extends LitElement {
   declare _mayChange: boolean
   /** Whether they may edit its charts: not in a space this device only reads */
   declare _mayEdit: boolean
+  /** The variants a person put right, and how many of the fixes of each could not be put on again */
+  declare _fixed: ReadonlyMap<string, number>
   /** The church whose song they change, '' for none (`churchChanged`) */
   declare _church: string
 
@@ -231,6 +236,7 @@ export class SongVersions extends LitElement {
     this._own = new Map()
     this._mayChange = false
     this._mayEdit = false
+    this._fixed = new Map()
     this._church = ''
   }
 
@@ -247,9 +253,16 @@ export class SongVersions extends LitElement {
       const db = await this._database()
       const variants = await variantsOf(db, this.songId)
       const withSheet = new Set<string>()
-      for (const variant of variants)
-        if (await db.getScore(variant.uuid)) withSheet.add(variant.uuid)
+      const fixed = new Map<string, number>()
+      for (const variant of variants) {
+        const score = await db.getScore(variant.uuid)
+        if (score) withSheet.add(variant.uuid)
+        const unfit = score ? unfitIn(score.xml) : 0
+        const isFixed = (await db.getChordPro(variant.chordproFileId))?.base !== undefined
+        if (isFixed || unfit) fixed.set(variant.uuid, unfit)
+      }
       this._withSheet = withSheet
+      this._fixed = fixed
       const usage = await db.getSongUsageFromSetlists(this.songId)
       // (a deleted version is still what its setlists play)
       const every = await db.getSongVariants(this.songId, { includeDeleted: true })
@@ -311,6 +324,34 @@ export class SongVersions extends LitElement {
 
   async #edit(variant: SongRecord): Promise<void> {
     await this.#editor.value?.edit(variant, await this._database())
+  }
+
+  /** Give a variant back as it was before anybody put it right, with a way to undo that */
+  async #giveBack({ uuid, title }: SongRecord): Promise<void> {
+    try {
+      const { undoFixes } = await import('../js/edited-chart.ts')
+      const saved = await undoFixes(await this._database(), uuid)
+      const said = t('toast-song-original', { title })
+      // (told by the editor, as an edit is: the list and the page hear of it, and of its undoing)
+      const host = this.#editor.value as SongEditor
+      tellEdited(host, saved, { from: uuid, label: '', defaultIn: null, said })
+    } catch (error) {
+      console.error('[SongVersions] Could not give the original back:', error)
+      toast(t('toast-song-original-failed'), { kind: 'error', details: errorMessage(error) })
+    }
+  }
+
+  #renderFixed(variant: SongRecord) {
+    const unfit = this._fixed.get(variant.uuid)
+    if (unfit === undefined) return nothing
+    return html`<div class="origin fixed">
+      ${t('versions-fixed')} ${unfit ? t('versions-fixed-unfit', { count: unfit }) : nothing}
+      ${
+        this._mayEdit
+          ? html`<div class="actions"><button class="btn give-back" @click=${() => this.#giveBack(variant)}>${t('versions-fixed-back')}</button></div>`
+          : nothing
+      }
+    </div>`
   }
 
   /** A chart was edited, or that was undone: the list is another, and the page is told (by the same event, which goes on to it) */
@@ -390,7 +431,7 @@ export class SongVersions extends LitElement {
         <div class="origin">
           ${variant.key ? t('versions-origin-key', { origin, key: variant.key }) : origin}
         </div>
-        ${this._renderOwn(variant)}
+        ${this._renderOwn(variant)} ${this.#renderFixed(variant)}
         <div class="origin used">${describeUse(variant.lastUsed)}</div>
         ${
           renaming

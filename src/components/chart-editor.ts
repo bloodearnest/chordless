@@ -46,6 +46,8 @@ interface Editing {
   hasSheet: boolean
   /** Saving changes this variant: it was made by an edit */
   inPlace: boolean
+  /** A mistake is put right in the song itself: it stays the variant it is, and can be given back as it was */
+  isFix: boolean
 }
 
 /**
@@ -151,7 +153,7 @@ export class ChartEditor extends LitElement {
   }
 
   /** Open a variant's chart to be edited */
-  async edit(song: SongRecord, db: ChordlessDB): Promise<void> {
+  async edit(song: SongRecord, db: ChordlessDB, { isFix = false } = {}): Promise<void> {
     try {
       const { isEdited, keyOf, textToEdit } = await import('../js/edited-chart.ts')
       const chart = await db.getChordPro(song.chordproFileId)
@@ -166,6 +168,7 @@ export class ChartEditor extends LitElement {
         resumed: draft !== null,
         key: keyOf(before),
         inPlace,
+        isFix,
         hasSheet: Boolean(await db.getScore(song.uuid)),
       }
       this._text = draft?.text ?? before
@@ -234,11 +237,11 @@ export class ChartEditor extends LitElement {
   async #save(event: Event): Promise<void> {
     event.preventDefault()
     if (!this._editing || this._saving) return
-    const { db, song, before } = this._editing
+    const { db, song, before, isFix } = this._editing
     this._saving = true
     this._problem = ''
     try {
-      const { problemWith, saveEdit } = await import('../js/edited-chart.ts')
+      const { problemWith, saveEdit, saveTextFix } = await import('../js/edited-chart.ts')
       const problem = problemWith(song, before, this._text)
       if (problem) {
         this._problem = t(PROBLEM_TEXT[problem])
@@ -246,17 +249,24 @@ export class ChartEditor extends LitElement {
       }
       const { getSignedInUser } = await import('../js/people.ts')
       const label = this._label.trim() || t('chart-edit-name-default')
-      const saved = await saveEdit(db, song.uuid, this._text, {
-        label,
-        byDefault: this._byDefault,
-        by: (await getSignedInUser())?.name,
-      })
+      const saved = isFix
+        ? await saveTextFix(db, song.uuid, this._text)
+        : await saveEdit(db, song.uuid, this._text, {
+            label,
+            byDefault: this._byDefault,
+            by: (await getSignedInUser())?.name,
+          })
       // (it is saved: closing it has nothing to say)
       sessionStorage.removeItem(draftKey(song.uuid))
       const modal = this._modal.value
       this._editing = null
       modal?.close()
-      tellEdited(this, saved, { from: song.uuid, label, defaultIn: this._byDefault ? db : null })
+      tellEdited(this, saved, {
+        from: song.uuid,
+        label,
+        defaultIn: this._byDefault && !isFix ? db : null,
+        ...(isFix ? { said: t('toast-song-fixed', { title: song.title }) } : {}),
+      })
     } catch (error) {
       console.error('[ChartEditor] Could not save the chart:', error)
       this._problem = t('chart-edit-failed', { reason: errorMessage(error) })
@@ -265,12 +275,34 @@ export class ChartEditor extends LitElement {
     }
   }
 
-  #form({ song, key, hasSheet, inPlace, resumed }: Editing) {
+  /** What it is called, and whether it is to be the default */
+  #asVariant(song: SongRecord, inPlace: boolean) {
+    return html`
+        <label class="name">
+          ${t('versions-variant-name')}
+          <input class="field" type="text" .value=${this._label} @input=${(event: Event) => {
+            this._label = (event.target as HTMLInputElement).value
+          }} />
+        </label>
+        ${
+          inPlace && song.isDefault
+            ? nothing
+            : html`<label class="default">
+              <input type="checkbox" .checked=${this._byDefault} @change=${(event: Event) => {
+                this._byDefault = (event.target as HTMLInputElement).checked
+              }} />
+              ${t('chart-edit-default')}
+            </label>`
+        }
+    `
+  }
+
+  #form({ song, key, hasSheet, inPlace, isFix, resumed }: Editing) {
     return html`
       <form @submit=${(event: Event) => this.#save(event)}>
         <p>
           ${t('chart-edit-brackets')} ${key ? t('chart-edit-in-key', { key }) : nothing}
-          ${t(inPlace ? 'chart-edit-saves-here' : 'chart-edit-saves-new')}
+          ${isFix ? `${t('song-editor-fix-saves')} ${t('song-editor-fix-back')}` : t(inPlace ? 'chart-edit-saves-here' : 'chart-edit-saves-new')}
         </p>
         ${
           resumed
@@ -297,26 +329,11 @@ export class ChartEditor extends LitElement {
             ? html`<p class="note new-key" role="status">${t('chart-edit-new-key', { from: key, to: this._key })}</p>`
             : nothing
         }
-        <label class="name">
-          ${t('versions-variant-name')}
-          <input class="field" type="text" .value=${this._label} @input=${(event: Event) => {
-            this._label = (event.target as HTMLInputElement).value
-          }} />
-        </label>
-        ${
-          inPlace && song.isDefault
-            ? nothing
-            : html`<label class="default">
-              <input type="checkbox" .checked=${this._byDefault} @change=${(event: Event) => {
-                this._byDefault = (event.target as HTMLInputElement).checked
-              }} />
-              ${t('chart-edit-default')}
-            </label>`
-        }
+        ${isFix ? nothing : this.#asVariant(song, inPlace)}
         ${this._problem ? html`<p class="error" role="alert">${this._problem}</p>` : nothing}
         <div class="actions">
           <button class="btn primary save" type="submit" ?disabled=${this._saving || !this.#changed}>
-            ${t(inPlace ? 'action-save' : 'chart-edit-save-new')}
+            ${t(isFix ? 'song-editor-fix-save' : inPlace ? 'action-save' : 'chart-edit-save-new')}
           </button>
           <button class="btn cancel" type="button" @click=${() => this._modal.value?.close()}>${t('action-cancel')}</button>
         </div>
