@@ -984,7 +984,7 @@ describe('the setlist page: header, menu and keys', () => {
           expect(toggle()?.getAttribute('aria-selected')).to.equal('false')
           expect(rig.page.navigateTo(1)).to.not.equal(undefined)
           expect(rig.visited.at(-1)?.url).to.not.contain('melody')
-          rig.page.navigateTo(0)
+          void rig.page.navigateTo(0)
           expect(rig.visited.at(-1)?.url).to.contain('/song/0?melody')
 
           // and back to the lyrics

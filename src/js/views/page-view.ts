@@ -48,7 +48,7 @@ export class PageView extends LitElement {
   }
 
   override firstUpdated() {
-    this.restoreScroll(this.querySelector('main'), this.restoredState?.scroll)
+    void this.restoreScroll(this.querySelector('main'), this.restoredState?.scroll)
   }
 
   /**

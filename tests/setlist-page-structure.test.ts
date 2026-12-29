@@ -15,6 +15,7 @@ import { setStructureViewer } from '../src/js/settings/preferences.ts'
 import { makeEntry } from './builders.ts'
 import { must, useSetlistPage } from './setlist-page-harness.ts'
 import { saveStructuredSong } from './structured-song.ts'
+import { clearToasts, shownToast } from './test-helpers.ts'
 
 const { describe, it, beforeEach } = window
 
@@ -70,6 +71,26 @@ describe('the setlist page: the order a song is sung in', () => {
   const listed = () => viewer() !== null
   const codes = () => viewer()?.entries.map(codeWithTimes).join(' ')
   const places = () => viewer()?.entries.map(each => each.index)
+
+  it('says so when the order that the leader set cannot be saved, and shows the one there was', async () => {
+    await open('VERSE 1', 'CHORUS')
+    const before = shown()
+    const realSave = rig.db.updateSetlist
+    rig.db.updateSetlist = async () => {
+      throw new Error('disk full')
+    }
+    try {
+      await change('CHORUS', 'VERSE 1')
+    } finally {
+      rig.db.updateSetlist = realSave
+    }
+    expect(shownToast()).to.include({
+      message: "Couldn't change the structure of the song.",
+      details: 'disk full',
+    })
+    expect(shown()).to.deep.equal(before)
+    clearToasts()
+  })
 
   it('is the library’s where the leader set none, by the names of the chart’s sections, without being turned on', async () => {
     await open()

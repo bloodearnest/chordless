@@ -184,7 +184,7 @@ export class OverviewReorder {
         if (event.pointerId !== this.#drag.pointerId) return
         if (this.#drag.active) {
           event.preventDefault() // Prevent click event
-          this.#endDrag()
+          void this.#endDrag()
         }
         this.#drag.pointerId = null
         this.#drag.button = null

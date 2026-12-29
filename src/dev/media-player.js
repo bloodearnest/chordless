@@ -79,7 +79,7 @@ async function initSongFeed() {
   sendSongChange()
 }
 
-initSongFeed()
+void initSongFeed()
 
 player.addEventListener('play-state-change', e => {
   console.log('Player state changed:', e.detail)

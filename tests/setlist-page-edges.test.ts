@@ -281,7 +281,7 @@ describe('the setlist page: corners', () => {
     setCapoPreference(true)
     expect(rig.page.instrument.capoEnabled).to.equal(true)
     rig.page.header.showCurrentKey()
-    rig.page.header.show(rig.page.songs[0])
+    void rig.page.header.show(rig.page.songs[0])
     rig.page.currentSongIndex = -1
     setCapoPreference(false)
     setCapoPreference(true)

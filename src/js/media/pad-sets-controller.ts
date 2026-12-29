@@ -52,7 +52,7 @@ export class PadSetsController implements ReactiveController {
   hostConnected() {
     window.addEventListener(PadSetListUpdatedEvent.type, this._onListUpdated)
     window.addEventListener(PadSetChangedEvent.type, this._onChanged)
-    this.load()
+    void this.load()
   }
 
   hostDisconnected() {

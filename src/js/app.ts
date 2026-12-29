@@ -102,11 +102,13 @@ void import('./telemetry/start.ts')
   .catch(error => console.warn('[telemetry] could not load', error))
 // Whether this device is still signed in: the session cookie, set again for another 400 days (and swapped for the
 // refresh token of a device from before it)
-import('./account/google-auth.ts').then(({ confirmSession }) => confirmSession())
+void import('./account/google-auth.ts').then(({ confirmSession }) => confirmSession())
 // Setlists shared by link are kept only until they end (their songs stay)
-import('./share/share-receiver.ts').then(({ tidySharedWithMe }) => tidySharedWithMe())
+void import('./share/share-receiver.ts').then(({ tidySharedWithMe }) => tidySharedWithMe())
 // The teams the person is in that this device has not set up (a second device, a new browser)
-import('./spaces/team-memberships.ts').then(({ watchTeamMemberships }) => watchTeamMemberships())
+void import('./spaces/team-memberships.ts').then(({ watchTeamMemberships }) =>
+  watchTeamMemberships()
+)
 void appUpdate.start()
 function showRetirement() {
   if (!apiCompatibility.retired) return
@@ -119,16 +121,16 @@ function showRetirement() {
 apiCompatibility.addEventListener('change', showRetirement)
 showRetirement()
 // Setlists from the person's emails, waiting to be made: told of with a toast and the menu (docs/EMAIL_IMPORT.md)
-import('./import/waiting-imports.ts').then(({ waitingImports }) => waitingImports.start())
+void import('./import/waiting-imports.ts').then(({ waitingImports }) => waitingImports.start())
 // The heavy files the worker did not install (the PDF reader, Verovio): fetched once the page is idle, for offline
-import('./app/precache-deferred.ts').then(({ startDeferredPrecache }) =>
+void import('./app/precache-deferred.ts').then(({ startDeferredPrecache }) =>
   startDeferredPrecache(navigator.serviceWorker)
 )
 // While live on a team space, its devices tell each other of changes, to sync at once (live-sync.ts)
-import('./sync/live-sync.ts').then(({ startLiveSync }) => startLiveSync())
+void import('./sync/live-sync.ts').then(({ startLiveSync }) => startLiveSync())
 // ...and the pages hear of what other tabs of the app write
-import('./data-changes.ts').then(({ listenForOtherTabs }) => listenForOtherTabs())
+void import('./data-changes.ts').then(({ listenForOtherTabs }) => listenForOtherTabs())
 // Files the system opens with the installed app, and links for its open window
 listenForLaunches()
-import('./sync/space-data-runtime.ts').then(({ startSpaceDataSync }) => startSpaceDataSync())
+void import('./sync/space-data-runtime.ts').then(({ startSpaceDataSync }) => startSpaceDataSync())
 /* v8 ignore stop */

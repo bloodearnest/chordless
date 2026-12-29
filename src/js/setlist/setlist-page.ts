@@ -105,6 +105,7 @@ import {
   songTransposed,
   startSetlistSession,
 } from '../telemetry/setlist-session.ts'
+import { reportError } from '../telemetry/telemetry.ts'
 import { t } from '../text.ts'
 import { toast } from '../toast.ts'
 import { normalizeCapo } from '../utils/capo.ts'
@@ -385,7 +386,7 @@ export class SetlistPage {
       LiveFollowEvent.type,
       ({ place }) => {
         if (place.setlist === this.currentSetlist?.id && place.song < this.songs.length)
-          this.navigateTo(place.song, { replace: this.currentSongIndex >= 0 })
+          void this.navigateTo(place.song, { replace: this.currentSongIndex >= 0 })
       },
       { signal }
     )
@@ -552,7 +553,7 @@ export class SetlistPage {
     this.overview.dispose()
 
     // Edit mode is on <body>, which outlives the view; leaving it saves, as exiting does
-    this.exitEditMode()
+    void this.exitEditMode()
 
     // The menu is the shell's: take the setlist's songs out of it
     const navMenu = document.getElementById('nav-menu') as NavMenu | null
@@ -622,7 +623,7 @@ export class SetlistPage {
         this.overview.attach(null)
 
         // Update header to show setlist info
-        this.header.show(null, true)
+        void this.header.show(null, true)
 
         // Clear container (will show Add Song button via overview)
         const container = this._songContainer()
@@ -630,7 +631,7 @@ export class SetlistPage {
         container.appendChild(this.renderFullSetlist([]))
 
         // Show overview immediately
-        if (songIndex >= 0) this.navigateTo(-1, { replace: true })
+        if (songIndex >= 0) void this.navigateTo(-1, { replace: true })
         requestAnimationFrame(() => {
           if (!this._disposed) this.showOverview(true)
         })
@@ -671,7 +672,7 @@ export class SetlistPage {
       // Which view to start in comes from the route, as it is now; a song that isn't there means the overview
       if (this._starting) songIndex = this._initialSongIndex
       const shouldShowSongDirectly = songIndex >= 0 && songIndex < songs.length
-      if (songIndex >= 0 && !shouldShowSongDirectly) this.navigateTo(-1, { replace: true })
+      if (songIndex >= 0 && !shouldShowSongDirectly) void this.navigateTo(-1, { replace: true })
 
       // Render all songs on one page
       const container = this._songContainer()
@@ -698,15 +699,15 @@ export class SetlistPage {
         this._lastVisibleSection = `song-${songIndex}`
         this.currentSongIndex = songIndex
         void this.applyMelodyMode(songIndex)
-        this.header.show(this.songs[songIndex], true) // true = instant, no animation
-        this.exitEditMode()
+        void this.header.show(this.songs[songIndex], true) // true = instant, no animation
+        void this.exitEditMode()
         this.dispatchSongChange(this.songs[songIndex])
       } else {
         // Default to overview (already visible)
         this._lastVisibleSection = 'overview'
         this.currentSongIndex = -1
-        this.header.show(null, true) // true = instant, no animation
-        this.exitEditMode()
+        void this.header.show(null, true) // true = instant, no animation
+        void this.exitEditMode()
         this.dispatchSongChange(null)
       }
       this.updateNavigationMenu()
@@ -748,11 +749,11 @@ export class SetlistPage {
 
   /** The URL follows a swipe to another song or the overview (not a new history entry) */
   _replaceHistoryForSong(index: number) {
-    this.navigateTo(index, { replace: true })
+    void this.navigateTo(index, { replace: true })
   }
 
   _replaceHistoryForOverview() {
-    this.navigateTo(-1, { replace: true })
+    void this.navigateTo(-1, { replace: true })
   }
 
   /** Give a song everything it is shown with, as the page has it now: what has not changed draws nothing again */
@@ -903,8 +904,8 @@ export class SetlistPage {
 
     this.scrollToSection('overview', -1, instant)
     // Update header with animation for programmatic navigation
-    this.header.show(null, false)
-    this.exitEditMode()
+    void this.header.show(null, false)
+    void this.exitEditMode()
 
     // Dispatch song-change event with null to clear media player
     this.dispatchSongChange(null)
@@ -921,8 +922,8 @@ export class SetlistPage {
     this.scrollToSection(`song-${index}`, index, instant)
     void this.applyMelodyMode(index)
     // Update header with animation for programmatic navigation
-    this.header.show(this.songs[index], false)
-    this.exitEditMode()
+    void this.header.show(this.songs[index], false)
+    void this.exitEditMode()
 
     // Dispatch song-change event for media player
     if (this.songs[index]) {
@@ -935,7 +936,7 @@ export class SetlistPage {
       this.header.leaveEditMode()
 
       // Update all sections to reflect non-edit mode
-      this.sections.applyAll()
+      void this.sections.applyAll()
 
       // Keep where the annotations shared with everyone are, if the chart has changed under them
       await this.annotations.healShared()
@@ -1198,7 +1199,7 @@ export class SetlistPage {
 
   /** The setlist's date, name or leader has changed: the header says them, and the menu's heading and the window's title */
   detailsChanged(): void {
-    this.header.show(this.songs[this.currentSongIndex] ?? null, true)
+    void this.header.show(this.songs[this.currentSongIndex] ?? null, true)
     this.updateNavigationMenu()
   }
 
@@ -1335,7 +1336,7 @@ export class SetlistPage {
           if (sectionId === 'overview') {
             this.currentSongIndex = -1
             void this.drawing.around(-1)
-            this.header.show(null, false) // animate=true for smooth transition
+            void this.header.show(null, false) // animate=true for smooth transition
             this.dispatchSongChange(null)
             this._replaceHistoryForOverview()
           } else if (sectionId.startsWith('song-')) {
@@ -1344,7 +1345,7 @@ export class SetlistPage {
               this.overview.setEditMode(false)
               this.currentSongIndex = index
               void this.drawing.around(index)
-              this.header.show(this.songs[index], false) // animate=true for smooth transition
+              void this.header.show(this.songs[index], false) // animate=true for smooth transition
               this.dispatchSongChange(this.songs[index])
               this._replaceHistoryForSong(index)
             }
@@ -1426,7 +1427,7 @@ export class SetlistPage {
             keyEditable: this.access.mayChangeSong(this.songs[this.currentSongIndex]),
           })
           // Update all sections based on edit mode
-          this.sections.applyAll()
+          void this.sections.applyAll()
           showEditHint()
         } else {
           hideEditHint()
@@ -1436,7 +1437,7 @@ export class SetlistPage {
             await this.editSetlist(() => undefined)
           })
           // Refresh song sections immediately so their controls begin fading out in sync
-          this.sections.applyAll()
+          void this.sections.applyAll()
         }
       },
       { signal }
@@ -1447,7 +1448,7 @@ export class SetlistPage {
       HeaderInfoClickEvent.type,
       () => {
         if (this.header.songForInfo) {
-          this.showSongInfo(this.header.songForInfo)
+          void this.showSongInfo(this.header.songForInfo)
         } else {
           void this.details.show()
         }
@@ -1547,19 +1548,24 @@ export class SetlistPage {
 
   /**
    * Save a change to a song's settings (through its SongModel), show the new value in the
-   * header's metadata, and bring the settings popover up to date
+   * header's metadata, and bring the settings popover up to date. One that could not be saved is told of, and is
+   * shown all the same: a late change of key has to work in a service, saved or not
    */
   async _saveSongSetting(
     song: RuntimeSong,
     change: (model: Awaited<ReturnType<SetlistPage['_songModel']>>) => void,
     shown: Partial<Pick<MusicalMetadataDisplay, 'keyValue' | 'capoValue' | 'bpm'>>
-  ) {
+  ): Promise<boolean> {
     const model = await this._songModel(song)
     change(model)
-    const stored = await model.save()
-    if (stored && !this._disposed) this.#takeStored(stored)
+    const failed = t('toast-setlist-song-setting-failed', { title: song.title })
+    const saved = await this.#orSay(failed, async () => {
+      const stored = await model.save()
+      if (stored && !this._disposed) this.#takeStored(stored)
+    })
     this.header.showMetadata(shown)
     this.header.showSongSettings()
+    return saved
   }
 
   /** Tell the media player which song is current now (its tempo, time or key may have changed) */
@@ -1604,7 +1610,11 @@ export class SetlistPage {
     song.currentKey = newKey
     const index = this.currentSongIndex
     songTransposed()
-    await this._saveSongSetting(song, model => model.setKey(newKey), { keyValue: newKey })
+    const saved = await this._saveSongSetting(song, model => model.setKey(newKey), {
+      keyValue: newKey,
+    })
+    // (it is drawn from its entry, which has the old key where the new one was not kept)
+    if (!saved) song._setlistEntry = { ...song._setlistEntry, key: newKey }
 
     // Re-render the song with transposition
     await this.reRenderSong(index)
@@ -1649,7 +1659,7 @@ export class SetlistPage {
     }
 
     // Reapply section states (all back to default)
-    this.sections.applyAll()
+    void this.sections.applyAll()
 
     // The song's own instrument pitch goes too (back to the setlist's)
     if (song.currentPitch !== null) this.instrument.changeSongPitch(null)
@@ -1676,12 +1686,36 @@ export class SetlistPage {
     this.saveState()
   }
 
+  /** Make a change that a person asked for; whether it was made. One that could not be saved is told of, with a way to try again */
+  async #orSay(failed: string, change: () => Promise<void>): Promise<boolean> {
+    try {
+      await change()
+      return true
+    } catch (error) {
+      console.error(`[SetlistPage] ${failed}`, error)
+      reportError(error, { 'chordless.error.where': 'setlist.change' })
+      toast(failed, {
+        kind: 'error',
+        details: errorMessage(error),
+        action: { label: t('action-try-again'), run: () => void this.#orSay(failed, change) },
+      })
+      return false
+    }
+  }
+
   /**
    * A song card was dragged to a new place in the overview: move the song, in the
    * setlist and on the page, and save it.
    */
-  async moveSong(startIndex: number, newIndex: number) {
+  async moveSong(startIndex: number, newIndex: number): Promise<void> {
+    // (the song that was dragged: tried again later, another may be in its place)
     const moving = this.currentSetlist?.songs[startIndex]
+    await this.#orSay(t('toast-setlist-song-move-failed'), () =>
+      this.#moveSong(moving, startIndex, newIndex)
+    )
+  }
+
+  async #moveSong(moving: SetlistEntry | undefined, startIndex: number, newIndex: number) {
     if (!moving || !(await this.access.askForEveryone())) return
 
     // Reorder songs in the setlist, as it is stored
@@ -1771,7 +1805,7 @@ export class SetlistPage {
 
     // Update header
     if (this.currentSongIndex === songIndex) {
-      this.header.show(song)
+      void this.header.show(song)
     }
   }
 
@@ -1829,7 +1863,7 @@ export class SetlistPage {
     // (a song with no melody stays in its lyrics, whatever asked)
     const shown = this._melodyOn.has(index)
     if (song) await this.header.showScore(song)
-    if (!fromRoute || shown !== on) this.navigateTo(index, { replace: true })
+    if (!fromRoute || shown !== on) void this.navigateTo(index, { replace: true })
   }
 
   /**
@@ -1885,7 +1919,7 @@ export class SetlistPage {
     /* v8 ignore next -- the view can be left while it is drawn: the guard every draw here has */
     if (this._disposed) return
     // (none, from the overview: it stays there)
-    this.navigateTo(place(this.songs.map(song => song._setlistEntry)), { replace: true })
+    void this.navigateTo(place(this.songs.map(song => song._setlistEntry)), { replace: true })
   }
 
   /** Where the song that is viewed now is among the songs of the setlist once it has changed */
@@ -1934,7 +1968,7 @@ export class SetlistPage {
       await this.renderSetlist(id, -1, place)
       if (this._disposed) return
       for (const song of this.songs) titles.set(song._setlistEntry.songId, song.title)
-      this.navigateTo(place(this.songs.map(song => song._setlistEntry)), { replace: true })
+      void this.navigateTo(place(this.songs.map(song => song._setlistEntry)), { replace: true })
     }
 
     const changes = describeSetlistChange(
@@ -1989,7 +2023,7 @@ export class SetlistPage {
       e => {
         const songIndex = e.index
         if (songIndex !== undefined && songIndex >= 0) {
-          this.navigateTo(songIndex)
+          void this.navigateTo(songIndex)
         }
       },
       { signal }
@@ -2082,7 +2116,7 @@ export class SetlistPage {
   /** Offer songs to add to the setlist (someone else's: once they have said who the song is for) */
   async addSong() {
     if (this.access.isFor === 'ask' && !(await this.access.ask())) return
-    this._addSongModal.open()
+    void this._addSongModal.open()
   }
 
   async showDeleteSongConfirmation(shownAt: number, song: RuntimeSong) {
@@ -2112,6 +2146,12 @@ export class SetlistPage {
     })
     if (chosen === undefined) return
     const index = await this.access.agreeToChange(this.access.placeOf(shown._setlistEntry))
+    await this.#orSay(t('toast-setlist-song-structure-failed'), () =>
+      this.#setStructure(index, chosen)
+    )
+  }
+
+  async #setStructure(index: number, chosen: SetlistEntry['structure'] | null) {
     const song = this.songs[index]
     if (!song) return
     // (the setlist is not drawn again, so edit mode, and the song in view, stay: only the song's sections move)
@@ -2156,7 +2196,7 @@ export class SetlistPage {
     // (its bars, for the click and the pads; and its lead sheet, if it is shown as that and has one)
     await this.applyMelodyMode(index)
     void this.header.show(song, true)
-    if (asSheet && !this._melodyOn.has(index)) this.navigateTo(index, { replace: true })
+    if (asSheet && !this._melodyOn.has(index)) void this.navigateTo(index, { replace: true })
     this._tellMediaPlayer()
   }
 
@@ -2173,9 +2213,11 @@ export class SetlistPage {
   async changeSongKeyInSetlist(shownAt: number, newKey: string) {
     const index = await this.access.agreeToChange(shownAt)
     if (index < 0) return
-    await this.changeEntry(index, entry => {
-      entry.key = newKey
-    })
+    await this.#orSay(t('toast-setlist-song-key-failed'), () =>
+      this.changeEntry(index, entry => {
+        entry.key = newKey
+      })
+    )
   }
 
   /** Set the annotations everyone with the setlist sees on the song at `index` (docs/ANNOTATIONS.md) */
@@ -2237,6 +2279,6 @@ export class SetlistPage {
     if (Number.isNaN(this.currentSongIndex)) {
       return
     }
-    this.sections.applyAll()
+    void this.sections.applyAll()
   }
 }

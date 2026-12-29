@@ -303,7 +303,7 @@ export class AppRouter {
       // Back and forward end any change of view still on its way: it was for an entry the
       // person has now left, and would otherwise show over the one they came back to
       this.#navigation++
-      this.#show(route)
+      void this.#show(route)
     } else {
       // biome-ignore lint/plugin: no view for this entry, so load it as a page
       window.location.reload()
@@ -330,7 +330,7 @@ export class AppRouter {
     if (!this.handles(route)) return
 
     event.preventDefault()
-    this.navigate(url.href)
+    void this.navigate(url.href)
   }
 
   /**

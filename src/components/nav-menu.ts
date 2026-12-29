@@ -538,8 +538,8 @@ export class NavMenu extends LitElement {
     const path = new URL(link.href).pathname
     if (path !== '/preferences' && path !== '/media') return
     event.preventDefault()
-    if (path === '/media') this._handleMediaClick()
-    else this._handlePreferencesClick()
+    if (path === '/media') void this._handleMediaClick()
+    else void this._handlePreferencesClick()
   }
 
   /** Help for the page being shown, in a modal */

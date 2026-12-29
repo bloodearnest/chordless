@@ -113,7 +113,7 @@ export class PadSetUpload extends LitElement {
 
   override connectedCallback(): void {
     super.connectedCallback()
-    this._loadDestinations()
+    void this._loadDestinations()
   }
 
   async _loadDestinations(): Promise<void> {

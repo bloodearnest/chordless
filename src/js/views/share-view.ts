@@ -70,7 +70,7 @@ export class ShareView extends PageView {
 
     this.#db = opening.db
     await this.updateComplete
-    this.#page.start(
+    void this.#page.start(
       {
         root: this,
         setlistId: shareSetlistId(fileId),

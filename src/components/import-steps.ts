@@ -530,7 +530,7 @@ export class ImportSteps extends LitElement {
       if (!this.isConnected) return
       const key = startingKey(song.key, (this.#whole as WaitingImport).import.pickedKey)
       const songs = [{ uuid: song.uuid, key }]
-      goTo(savedSongsUrl({ spaceId: this._spaceId, songs }), { replace: true })
+      void goTo(savedSongsUrl({ spaceId: this._spaceId, songs }), { replace: true })
     } catch (error) {
       console.error('[Import] Could not save a waiting song:', error)
       toast(t('toast-import-save-failed', { title: preview.read.title }), {
@@ -584,7 +584,7 @@ export class ImportSteps extends LitElement {
     this._saving = true
     try {
       await this.api.remove(this.importId)
-      goTo(LIST)
+      void goTo(LIST)
     } catch (error) {
       console.error('[Import] Could not remove a waiting song:', error)
       toast(

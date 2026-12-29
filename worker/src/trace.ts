@@ -104,7 +104,7 @@ class ForwardingExporter implements SpanExporter {
 
   export(spans: ReadableSpan[], done: (result: ExportResult) => void): void {
     const body = JsonTraceSerializer.serializeRequest(spans)
-    this.#allowed
+    void this.#allowed
       .then(allowed =>
         allowed
           ? forward(

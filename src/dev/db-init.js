@@ -187,4 +187,4 @@ async function test() {
 }
 
 // Run tests
-test()
+void test()
