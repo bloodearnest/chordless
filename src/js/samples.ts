@@ -8,6 +8,7 @@ import type { SetlistEntry } from './data-types.ts'
 import { createSetlist } from './new-setlist.ts'
 import { createSong } from './song-add.ts'
 import { findExistingSong } from './song-identity.ts'
+import { fetchInTime } from './utils/fetch-in-time.ts'
 
 /** What public/samples/index.json holds */
 interface SampleIndex {
@@ -20,7 +21,7 @@ interface SampleIndex {
 export const SAMPLE_SOURCE = 'sample'
 
 async function fetchText(path: string): Promise<string> {
-  const response = await fetch(path)
+  const response = await fetchInTime(path)
   if (!response.ok) throw new Error(`Could not load ${path} (${response.status})`)
   return response.text()
 }

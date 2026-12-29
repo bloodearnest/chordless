@@ -28,6 +28,7 @@ import { jwtClaims } from './base64url.ts'
 import { reportError, timedFetch, traced } from './telemetry/telemetry.ts'
 import { t } from './text.ts'
 import { errorMessage, UserError } from './utils/errors.ts'
+import { CALL_LIMITS, fetchInTime, within } from './utils/fetch-in-time.ts'
 
 /** The signed-in user, as the UI shows them */
 export interface UserInfo {
@@ -174,7 +175,7 @@ function signInWith(operation: 'callback' | 'link'): Promise<AuthorizeResult> {
             throw new Error(response.error)
           }
 
-          const blobResponse = await fetch(`${AUTH_PROXY_URL}/oauth/${operation}`, {
+          const blobResponse = await fetchInTime(`${AUTH_PROXY_URL}/oauth/${operation}`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ code: response.code, redirect_uri: window.location.origin }),
@@ -303,7 +304,7 @@ export class EmailCodeError extends Error {
 
 /** Ask for a sign-in code to be emailed to this address (the Worker answers the same for any address) */
 export async function startEmailSignIn(address: string, next?: string): Promise<void> {
-  const response = await fetch(`${AUTH_PROXY_URL}/session/email/start`, {
+  const response = await fetchInTime(`${AUTH_PROXY_URL}/session/email/start`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ address, next }),
@@ -321,7 +322,7 @@ export async function startEmailSignIn(address: string, next?: string): Promise<
  */
 export async function signInWithEmail(address: string, code: string): Promise<void> {
   return sessionChange(async () => {
-    const response = await fetch(`${AUTH_PROXY_URL}/session/email/verify`, {
+    const response = await fetchInTime(`${AUTH_PROXY_URL}/session/email/verify`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ address, code }),
@@ -341,7 +342,7 @@ export async function signInWithEmail(address: string, code: string): Promise<vo
  */
 export async function signInWithLink(id: string): Promise<string> {
   return sessionChange(async () => {
-    const response = await fetch(`${AUTH_PROXY_URL}/session/email/link`, {
+    const response = await fetchInTime(`${AUTH_PROXY_URL}/session/email/link`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ id }),
@@ -357,7 +358,7 @@ export async function signInWithLink(id: string): Promise<string> {
 export async function peekSignInLink(
   id: string
 ): Promise<{ address: string; code: string; next: string }> {
-  const response = await fetch(`${AUTH_PROXY_URL}/session/email/link/peek`, {
+  const response = await fetchInTime(`${AUTH_PROXY_URL}/session/email/link/peek`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ id }),
@@ -434,12 +435,16 @@ export async function confirmSession(): Promise<'signed-in' | 'signed-out' | 'un
     let status: number
     try {
       status = await traced('chordless.auth.cookie', {}, async span => {
-        const send = timedFetch(undefined, () => span)
-        const response = await send(`${AUTH_PROXY_URL}/session/cookie`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(refresh_token ? { refresh_token } : {}),
-        })
+        const response = await fetchInTime(
+          `${AUTH_PROXY_URL}/session/cookie`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(refresh_token ? { refresh_token } : {}),
+          },
+          CALL_LIMITS,
+          timedFetch(undefined, () => span)
+        )
         span.setAttribute('chordless.auth.cookie_status', response.status)
         return response.status
       })
@@ -483,7 +488,7 @@ async function buildStoredUserProfile(user: StoredUser): Promise<StoredUser> {
   const picture = user.picture as string
 
   try {
-    const response = await fetch(picture, {
+    const response = await fetchInTime(picture, {
       mode: 'cors',
       credentials: 'omit',
       cache: 'force-cache',
@@ -554,12 +559,15 @@ export async function logout(): Promise<void> {
     // (the session ends at the Worker too, by its cookie, if it can be reached; the device is signed out whatever happens)
     const session = (await getStoredBlob())?.metadata.session
     if (navigator.onLine)
-      await fetch(`${AUTH_PROXY_URL}/session/logout`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(session ? { refresh_token: session.refresh_token } : {}),
-        signal: AbortSignal.timeout(10_000),
-      }).catch(
+      await fetchInTime(
+        `${AUTH_PROXY_URL}/session/logout`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(session ? { refresh_token: session.refresh_token } : {}),
+        },
+        within(10_000)
+      ).catch(
         /* v8 ignore next -- offline: the session ends by itself, after 400 days unused */
         () => undefined
       )

@@ -4,6 +4,7 @@
  * under the library's own path. A set's ref is its id, the same on every device.
  */
 import { PAD_FILE_KEYS } from '../pad-keys.ts'
+import { FILE_LIMITS } from '../utils/fetch-in-time.ts'
 import { callWorker, TeamError, type WorkerConnection } from '../worker-call.ts'
 import type { PadFileEntry, PadSetEntry, PadStorage } from './types.ts'
 
@@ -99,7 +100,7 @@ export class LibraryPads implements PadStorage {
 
   #file(fileRef: string): Promise<Response> {
     return callWorker(
-      { path: `${this.#base}/files/${encodeURIComponent(fileRef)}` },
+      { path: `${this.#base}/files/${encodeURIComponent(fileRef)}`, limits: FILE_LIMITS },
       this.#connection
     )
   }

@@ -224,6 +224,9 @@ describe('which background sync failures are told', () => {
       'NetworkError when attempting to fetch resource.',
     ])
       expect(isNetworkFailure(new TypeError(message)), message).to.equal(true)
+    // (a call that was given up after too long: fetch-in-time.ts)
+    expect(isNetworkFailure(new DOMException('No answer', 'TimeoutError'))).to.equal(true)
+    expect(isNetworkFailure(new DOMException('Stopped', 'AbortError'))).to.equal(false)
     expect(isNetworkFailure(new Error('Failed to fetch'))).to.equal(false)
     expect(isNetworkFailure(new TypeError('x is not a function'))).to.equal(false)
   })

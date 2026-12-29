@@ -25,6 +25,7 @@ import { DATA_VERSION, DATA_VERSION_HEADER } from './data-version.ts'
 import { timedFetch } from './telemetry/telemetry.ts'
 import { t } from './text.ts'
 import { UserError } from './utils/errors.ts'
+import { CALL_LIMITS, FILE_LIMITS, fetchInTime, type TimeLimits } from './utils/fetch-in-time.ts'
 
 export interface WorkerCall {
   headers?: Record<string, string>
@@ -35,6 +36,8 @@ export interface WorkerCall {
   query?: Record<string, string>
   /** Sent as JSON, but a Blob, which is sent as it is with its type (pad audio) */
   body?: unknown
+  /** How long it may take: a call that carries records, or a file if the body is one, unless it says */
+  limits?: TimeLimits
 }
 
 /** A 401 from the Worker, and the Worker says the session has ended: this device is signed out now */
@@ -74,9 +77,14 @@ export class ApiUpdateRequired extends UserError {
 
 /** Both signed-in and public business calls must notice retirement. Leave other
  * responses intact for the caller, including a share's own 410 Gone. */
-export async function fetchBusinessApi(input: string | URL, init: RequestInit, send = fetch) {
+export async function fetchBusinessApi(
+  input: string | URL,
+  init: RequestInit,
+  send?: typeof fetch,
+  limits: TimeLimits = CALL_LIMITS
+) {
   if (!(await apiCompatibility.canSync())) throw new ApiUpdateRequired()
-  const response = await send(input, init)
+  const response = await fetchInTime(input, init, limits, send)
   if (response.status === 410 || response.status === 403) {
     const reply = await response
       .clone()
@@ -92,10 +100,18 @@ export async function fetchBusinessApi(input: string | URL, init: RequestInit, s
 
 /**
  * Make a call to the Worker. Resolves with the response when it is a success; throws a
- * `TeamError` when it is not. `describe` may add to the reason.
+ * `TeamError` when it is not, and a `TimeoutError` when it takes too long. `describe` may add to the reason.
  */
 export async function callWorker(
-  { method = 'GET', path, query, body, headers: extraHeaders, allowNotModified }: WorkerCall,
+  {
+    method = 'GET',
+    path,
+    query,
+    body,
+    headers: extraHeaders,
+    allowNotModified,
+    limits,
+  }: WorkerCall,
   connection: WorkerConnection,
   describe?: (reason: string, status: number) => string
 ): Promise<Response> {
@@ -118,7 +134,8 @@ export async function callWorker(
       headers,
       body: body === undefined ? undefined : raw ? body : JSON.stringify(body),
     },
-    timedFetch(connection.fetch)
+    timedFetch(connection.fetch),
+    limits ?? (raw ? FILE_LIMITS : CALL_LIMITS)
   )
   if (response.ok || (allowNotModified && response.status === 304)) return response
   // (the answer is read first: it is not left open while the session is asked about)

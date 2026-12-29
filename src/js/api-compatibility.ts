@@ -1,4 +1,5 @@
 import { CLIENT_API_VERSION } from './release-versions.ts'
+import { fetchInTime, within } from './utils/fetch-in-time.ts'
 
 export const UPDATE_REQUIRED = 'CLIENT_UPDATE_REQUIRED'
 
@@ -46,11 +47,11 @@ export class ApiCompatibility extends EventTarget {
   async #probe() {
     const revision = this.#revision
     try {
-      const response = await fetch('/api/compatibility', {
-        cache: 'no-store',
-        credentials: 'omit',
-        signal: AbortSignal.timeout(2000),
-      })
+      const response = await fetchInTime(
+        '/api/compatibility',
+        { cache: 'no-store', credentials: 'omit' },
+        within(2000)
+      )
       if (response.status !== 200) return
       const retired = verdict(await response.json())
       // A direct refusal during this check takes precedence over its older snapshot.

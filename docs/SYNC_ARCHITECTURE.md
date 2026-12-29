@@ -54,6 +54,14 @@ Settled when setlists first moved to the Cloudflare D1 database (2026-11-20), an
   for a person to do.
 - **What a newer app wrote is kept and sent back**, and one record that cannot be read does not stop the others (FORWARD_COMPATIBILITY.md).
 
+## A call has a time limit
+
+A sync holds a lock on its space while it waits for the Worker, so a call that is never answered would hold up every sync of that space, in every tab.
+`fetchInTime` (`src/js/utils/fetch-in-time.ts`) gives up: half a minute for the answer to begin and five for all of it, or ten and thirty minutes for a file
+(pad audio, a PDF). `callWorker` uses it, and `lint/no-fetch-without-limit.grit` refuses a plain `fetch` in the page's code. A call that is given up is
+a network failure to the automatic sync: it tries again by itself, and says so only when it keeps happening. A write that was given up may have been
+made, which is the next section.
+
 ## When the answer to a write is lost
 
 A write the server applied, whose answer never reached the device, is unknown to the device: the edit is still in
