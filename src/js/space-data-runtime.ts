@@ -299,6 +299,8 @@ export async function syncSpaceDataFor(
   const church = syncs.as === 'church'
   const db = await openSpace(spaceId, 'sync')
   const latestAtStart = unsent.latest(spaceId)
+  /** Songs changed in two places: they wait for a choice, and all else of the space is synced meanwhile. Thrown at the end, to be told */
+  let clash: LibrarySongSyncConflict | undefined
   try {
     const store = new SpaceDataStore(db, syncs.kinds)
     const sync = new SpaceDataSync({
@@ -358,7 +360,10 @@ export async function syncSpaceDataFor(
           () => sync.sync(options)
         )
       }
-    )
+    ).catch(error => {
+      if (!(error instanceof LibrarySongSyncConflict)) throw error
+      clash = error
+    })
     allowBackground(space, db, account, signIn.updated_at)
     unsent.synced(spaceId, latestAtStart, (await store.pending()).length > 0)
   } catch (error) {
@@ -372,12 +377,13 @@ export async function syncSpaceDataFor(
     db.db?.close()
   }
   failures.succeeded(spaceId)
-  clashTelling.forget(spaceId)
+  if (!clash) clashTelling.forget(spaceId)
   // (the account page says when a space last synced: the every-minute sync counts)
   recordSync(spaceId)
   // (a church team's setlists' overlays too: what the person keeps for them, their own annotations among it)
   if (personal || church)
     await syncOverlaysOf(spaceId, connection, personal ? undefined : 'setlists')
+  if (clash) throw clash
 }
 
 /** Whether a sync's span is open: the calls are counted on one at a time (telemetry.ts), so a second sync running meanwhile makes none */

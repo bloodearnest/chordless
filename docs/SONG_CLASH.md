@@ -47,6 +47,8 @@ doing is not one either (`legacyMetadataHash`).
   device holds what the library holds, a choice does what it says, and a chart is kept as a version exactly when it was asked
   for and differed. Scenarios for each kind and choice, a choice over a version the person was not shown, and a clash that stops
   being one. With the engine broken three ways (nothing sent, nothing kept, nothing recorded) the random run fails.
+- **Nor anything else of the space** (since 2026-12-29). `syncSpaceDataFor` finishes, and throws the clash last: until then, for as long as a clash lasted, what the person keeps for
+  themselves was not synced, when the space last synced was not noted, and its edits were thought not to be sent.
 - **Telemetry:** `chordless.sync.song_clash_resolved`, with every fact of the choice.
 
 ## Built: the page (slice 2, first part)

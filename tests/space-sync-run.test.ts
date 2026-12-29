@@ -296,6 +296,28 @@ describe('the sync of a space', function () {
       expect((await setlistsOf(id)).some(each => each.id === 'theirs')).to.equal(true)
     })
 
+    it('holds up nothing else: what the person keeps is synced, and what was sent is known to be, at every sync until it is chosen', async () => {
+      const id = await personal()
+      const { song } = await add(id)
+      await syncSpaceDataFor(id)
+      await clash(id, song.uuid)
+      start()
+      await waitUntil(() => shownToast(), 'the clash to be told of')
+      await inSpace(id, db => db.addSetlist(makeSetlist({ id: 'after', songs: [] })))
+      await waitUntil(() => setlists.setlists.has('after'), 'the edit to be sent')
+      await waitUntil(() => !hasUnsentChanges(), 'the edit to be known as sent')
+
+      forgetSync(id)
+      asked = []
+      let said: unknown
+      await syncSpaceDataFor(id).catch(error => {
+        said = error
+      })
+      expect(said).to.be.instanceOf(LibrarySongSyncConflict)
+      expect(asked).to.include('GET /api/account/overlays')
+      expect(lastSyncOf(id)).to.be.a('string')
+    })
+
     it('tells the person of it once, with the way to choose, and not as a failure', async () => {
       const id = await personal()
       const { song } = await add(id)
