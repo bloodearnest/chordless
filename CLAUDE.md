@@ -165,6 +165,7 @@ Changes reach `main` only through pull requests (`docs/CI.md`): never commit to 
 - Before asking for review: run `just ci` (the checks CI runs, on Linux), and push the branch. A hook refuses `git push` and `gh pr create` until `just ci` has passed on the commit (`docs/CI.md`): fix what fails, never work around it.
   Stacked PRs target the branch below them; merge from the bottom up without rebasing merely because
   a lower PR landed. Rebase only when changes or conflicts require it, then rerun checks.
+  **Never merge `main` into a branch: rebase the branch onto `origin/main`** (`git rebase --onto origin/main <old base>` for one that was stacked).
   Open the pull request with `gh pr create`, ready for review (a draft only for a spike).
 - **Read the result of every check; never throw it away.** Do not send a check's output to `/dev/null`
   or run it and look only at the next one: a suite's failure then goes unseen and reaches CI (a removed
