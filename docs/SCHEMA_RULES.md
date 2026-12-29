@@ -108,9 +108,10 @@ parameters, so a statement with `.bind(…)` beside it has to be counted, and on
 - **A condition that is used in more than one statement is a function** that gives a piece of SQL with its values: `AND ${isAdmin(church, account)}` (`church.ts`). It stays in the statement that makes the
   change, so that somebody who may not make it any more cannot.
 - **A row is put in with `insertInto(table, { column: value }, where?)`, and changed with `SET ${setting({ column: value })}`**, so that no value is beside the wrong column.
+- **A list is `IN (${listOf(values)})`** if it is short. D1 binds at most 100 values in a statement, so one that may be long goes as JSON: `IN (SELECT value FROM json_each(${JSON.stringify(ids)}))`.
 - **SQL stays beside the code that uses it**: of 166 statements 156 were different (2026-12-29), so a module of them all would only take each away from its reader.
 
-Being moved over a file at a time, from `.prepare(…).bind(…)`: those of churches, the library, setlists, shares and overlays are. When all are, a lint rule refuses the old way.
+`lint/no-sql-by-position.grit` refuses `.prepare(…)`, `.bind(…)` and `new Sql(…)` in `worker/src/`, but for `sql.ts` itself and `storage-trace.ts`, which wraps D1 to time it.
 
 ## The diagram
 
