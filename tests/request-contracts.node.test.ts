@@ -33,14 +33,8 @@ const BY_HAND = new Set([
   'googleSignIn',
   'linkGoogleAccount',
   'previewEmailLink',
-  'putLibrarySong',
-  'putTeamSong',
   'redeemEmailLink',
   'renewSessionCookie',
-  'restoreLibrarySong',
-  'restoreTeamSong',
-  'setLibrarySongState',
-  'setTeamSongState',
   'startEmailSignIn',
   'upgradeSession',
   'verifyEmailCode',
@@ -121,6 +115,20 @@ const anything = fc.oneof(
   ),
   fc.array(text, { maxLength: 3 })
 )
+const SONG = {
+  songId: 'title-song',
+  title: 'Song',
+  ccli: null,
+  key: 'D',
+  licence: null,
+  isDefault: true,
+  variantOf: null,
+  variantLabel: 'Original',
+  form: { sections: [] },
+  newer: 1,
+}
+const BUNDLE = { format: 1, chordpro: '{title: Song}', musicxml: null, newer: 1 }
+
 /** What a field may well be, so that a body with several of them is often right */
 const LIKELY: Record<string, unknown> = {
   name: ' St Mary ',
@@ -139,15 +147,35 @@ const LIKELY: Record<string, unknown> = {
   ops: [{ kind: 'setlist', op: 'delete', id: 'x' }, 'not a change'],
   baseVersion: 0,
   body: { settings: { pitch: 'Bb', newer: 1 }, setlists: {}, songs: { a: {} }, newer: 1 },
+  song: SONG,
+  bundle: BUNDLE,
+  batch: '01KDM5M3C4YV7Q8R9S0T1V2W3X',
+  deleted: false,
+  keepAsVariant: { label: ' Ours ' },
 }
-const bodies = (schema: z.ZodObject) =>
+/** One with a field of it that is something else (but what a newer app keeps, which has a limit of its own with what is there: kept-fields.ts) */
+const nearly = (record: Record<string, unknown>) =>
+  fc
+    .tuple(
+      fc.constantFrom(...Object.keys(record).filter(name => name !== 'newer'), 'detection', 'base'),
+      anything
+    )
+    .map(([name, value]) => ({ ...record, [name]: value }))
+const likely = (name: string, route: string): fc.Arbitrary<unknown> => {
+  if (name === 'song') return fc.oneof(fc.constant(SONG), nearly(SONG))
+  if (name === 'bundle') return fc.oneof(fc.constant(BUNDLE), nearly(BUNDLE))
+  // (a song is written over a version that there is, or is new)
+  if (name === 'baseVersion' && /Song/.test(route)) return fc.constantFrom(1, null)
+  return fc.constant(LIKELY[name])
+}
+const bodies = (schema: z.ZodObject, route: string) =>
   fc.record(
     Object.fromEntries(
       [...Object.keys(schema.shape), 'other'].map(name => [
         name,
         name in LIKELY
           ? fc.oneof(
-              { weight: 4, arbitrary: fc.constant(LIKELY[name]) },
+              { weight: 8, arbitrary: likely(name, route) },
               { arbitrary: anything, weight: 1 }
             )
           : anything,
@@ -161,6 +189,7 @@ const PLACES: Record<string, string> = {
   teamId: 'sunday',
   memberId: 'member',
   importId: '01KDM5M3C4YV7Q8R9S0T1V2W3X',
+  songId: 'song',
 }
 /** A library is a person's own by its id, or a church's by one of its teams */
 const placeOf = (path: string, name: string) =>
@@ -170,7 +199,9 @@ const placeOf = (path: string, name: string) =>
       : 'own'
     : (PLACES[name] ?? 'none')
 
+/** An admin of a church, with a song in its library and in their own, and what they send to a route */
 async function admin() {
+  const kept = new Map<string, string>()
   const { db, sql } = d1Db()
   const now = '2026-12-29T00:00:00.000Z'
   sql.exec(`INSERT INTO accounts (account_id, created_at) VALUES ('admin', '${now}'), ('member', '${now}');
@@ -187,8 +218,11 @@ async function admin() {
   const env = {
     DB: db,
     SONG_BUCKET: {
-      get: async () => null,
-      put: async () => null,
+      get: async (key: string) => {
+        const text = kept.get(key)
+        return text === undefined ? null : ({ text: async () => text } as never)
+      },
+      put: async (key: string, value: unknown) => void kept.set(key, String(value)) as never,
       list: async () => ({ objects: [], truncated: false }),
       delete: async () => undefined,
     },
@@ -201,10 +235,11 @@ async function admin() {
     { accountId: 'admin', sessionId: 's', email: 'admin@example.com' },
     env
   )
-  return (route: RouteConfig, body: unknown) =>
+  let entryId = 'none'
+  const send = (route: RouteConfig, body: unknown) =>
     handleRequest(
       new Request(
-        `https://chordless.test${route.path.replace(/\{(\w+)\}/g, (_, name) => placeOf(route.path, name))}`,
+        `https://chordless.test${route.path.replace(/\{(\w+)\}/g, (_, name) => (name === 'entryId' ? entryId : placeOf(route.path, name)))}`,
         {
           method: route.method.toUpperCase(),
           headers: {
@@ -218,6 +253,20 @@ async function admin() {
       env,
       { waitUntil: () => undefined }
     )
+  return async (route: RouteConfig) => {
+    if (route.path.includes('{songId}')) {
+      const put = internalRoutes.find(
+        each =>
+          each.method === 'put' && each.path === route.path.replace(/\{songId\}.*/, '{songId}')
+      )
+      assert.ok(put)
+      const made = await send(put, { baseVersion: null, song: SONG, bundle: BUNDLE })
+      assert.equal(made.status, 201, await made.text())
+      entryId = (sql.prepare('SELECT activity_id FROM activity').get() as { activity_id: string })
+        .activity_id
+    }
+    return (body: unknown) => send(route, body)
+  }
 }
 
 describe('what a route’s contract refuses, it refuses, and nothing else', () => {
@@ -226,12 +275,12 @@ describe('what a route’s contract refuses, it refuses, and nothing else', () =
     const schema = READ_AS[name] ?? bodyOf(route)
     if (!schema || BY_HAND.has(name) || DEFAULTS.has(name)) continue
     test(name, async () => {
-      const send = await admin()
+      const send = await (await admin())(route)
       const seen = { taken: 0, refused: 0 }
       await fc.assert(
-        fc.asyncProperty(bodies(schema), async body => {
+        fc.asyncProperty(bodies(schema, name), async body => {
           const read = schema.safeParse(body)
-          const response = await send(route, body)
+          const response = await send(body)
           assert.ok(response.status < 500, `${response.status} for ${JSON.stringify(body)}`)
           const refused =
             response.status === 400 &&

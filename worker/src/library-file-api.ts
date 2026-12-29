@@ -4,6 +4,7 @@ import type { LibraryOperation } from './library-api.ts'
 import { history } from './library-history.ts'
 import { songPdf, stagePdf } from './library-pdf.ts'
 import { song } from './library-song-api.ts'
+import { songRestore } from './song-contract.ts'
 
 const text = z.string().nullable()
 const entry = z
@@ -19,12 +20,6 @@ const entry = z
     actor: z.strictObject({ name: text, me: z.boolean() }).nullable(),
   })
   .meta({ id: 'HistoryEntry' })
-const restore = z
-  .object({
-    baseVersion: z.int().positive(),
-    keepAsVariant: z.object({ label: z.string().min(1).max(200) }).optional(),
-  })
-  .meta({ id: 'RestoreSong' })
 const uploadErrors = {
   400: { description: 'Invalid PDF or import parameters', content: errorBody },
   413: { description: 'PDF exceeds 1 MiB', content: errorBody },
@@ -65,7 +60,7 @@ export const fileOperations: LibraryOperation[] = [
     operationId: { libraries: 'restoreLibrarySong', teams: 'restoreTeamSong' },
     handler: input => history(input, 'restore'),
     fallback: history,
-    request: { body: { required: true, content: json(restore) } },
+    request: { body: { required: true, content: json(songRestore) } },
     responses: {
       200: {
         description: 'Restored song and optional saved variant',

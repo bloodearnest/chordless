@@ -466,11 +466,11 @@
               "variantLabel"
             ]
           },
-          "bundle": {
-            "$ref": "#/components/schemas/SongBundle"
-          },
           "batch": {
             "type": "string"
+          },
+          "bundle": {
+            "$ref": "#/components/schemas/SongBundle"
           },
           "deleted": {
             "type": "boolean"

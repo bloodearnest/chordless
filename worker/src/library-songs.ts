@@ -4,20 +4,17 @@ import { unknownIn } from '../../src/js/sync/unknown-fields.ts'
 import { sha256Hex } from '../../src/js/utils/bytes.ts'
 import type { D1Db } from './d1.ts'
 import type { Env, SongBucket } from './env.ts'
-import { conditionalJson, isRecord, jsonResponse, limitedJson, Refusal, readJson } from './http.ts'
+import { conditionalJson, jsonResponse, limitedJson, Refusal } from './http.ts'
 import { requireSession } from './identity.ts'
 import { toKeep, withKept } from './kept-fields.ts'
 import { parseBatchId, songActivity, type WriteSide } from './library-activity.ts'
 import { mayLeaveOut, putBack } from './put-back.ts'
+import { readBody, readBodyAsSent } from './request.ts'
 import { notifySongShares } from './share-notify.ts'
-import { bundle as bundleSchema, metadata } from './song-contract.ts'
+import { metadata, SONG_WORDS, songState, songUpload } from './song-contract.ts'
 import { insertInto, query, setting, sql } from './sql.ts'
 
 const MAX_BUNDLE_BYTES = 8 * 1024 * 1024
-/** What the detector's result may come to as JSON: a song with a hundred sections is a few KB */
-const MAX_DETECTION_BYTES = 32 * 1024
-/** What a song's form may come to as JSON: 1.8 KB for the middle song of a real library, 3.8 KB for its largest */
-const MAX_FORM_BYTES = 32 * 1024
 
 export interface LibraryAccess {
   library_id: string
@@ -102,38 +99,6 @@ export function sideOf(row: SongRow): WriteSide {
     generator: row.generator,
     contentHash: row.content_hash,
   }
-}
-
-// Bound these open-ended records before Zod copies their keys. Keep the exact JSON
-// for comparison and storage, including fields the Worker does not interpret.
-function storedRecord(value: unknown, limit: number) {
-  if (value === undefined || value === null) return value
-  if (!isRecord(value)) throw new Refusal(400, 'Invalid song metadata')
-  const serialized = limitedJson(value, limit)
-  if (serialized === null) throw new Refusal(400, 'Invalid song metadata')
-  return serialized
-}
-
-function parseMeta(value: unknown) {
-  if (!isRecord(value)) throw new Refusal(400, 'Invalid song metadata')
-  const detection = storedRecord(value.detection, MAX_DETECTION_BYTES)
-  const form = storedRecord(value.form, MAX_FORM_BYTES)
-  const parsed = metadata.safeParse(value)
-  if (!parsed.success) throw new Refusal(400, 'Invalid song metadata')
-  return { ...parsed.data, detection, form, beside: unknownIn(value, KNOWN_DETAILS) }
-}
-
-function parseBundle(value: unknown) {
-  const parsed = bundleSchema.safeParse(value)
-  if (
-    !parsed.success ||
-    (parsed.data.base === undefined) !== (parsed.data.editedFrom === undefined)
-  )
-    throw new Refusal(400, 'Invalid song bundle')
-  // Hash and store the original field order and any fields added by newer clients.
-  const serialized = limitedJson(value, MAX_BUNDLE_BYTES)
-  if (serialized === null) throw new Refusal(413, 'Song bundle is too large')
-  return { serialized, hasScore: parsed.data.musicxml === null ? 0 : 1 }
 }
 
 export function canWrite(access: LibraryAccess): boolean {
@@ -231,12 +196,22 @@ async function storedBundle(
   return JSON.parse(serialized)
 }
 
+/** A bundle as it is kept, and known by its hash: to the letter, its fields in their order and those of a newer app */
+function asKept(value: unknown) {
+  const read = songUpload.shape.bundle.safeParse(value)
+  /* v8 ignore next -- what was sent is checked, and so was what is put back into it */
+  if (!read.success) throw new Refusal(400, SONG_WORDS.bundle)
+  const serialized = limitedJson(value, MAX_BUNDLE_BYTES)
+  if (serialized === null) throw new Refusal(413, 'Song bundle is too large')
+  return { serialized, hasScore: read.data.musicxml === null ? 0 : 1 }
+}
+
 /** A bundle that was sent, with what its app is too old to know as it is in the library (put-back.ts) */
 async function withLeftOut(
   bucket: SongBucket,
   current: SongRow,
   sent: unknown,
-  parsed: ReturnType<typeof parseBundle>,
+  parsed: ReturnType<typeof asKept>,
   request: Request
 ) {
   const known = dataVersionOf(request.headers)
@@ -244,7 +219,7 @@ async function withLeftOut(
   if (!current.bundle_ref || !mayLeaveOut('song', known)) return parsed
   const stored = await storedBundle(bucket, current.bundle_ref, current.content_hash)
   const whole = putBack('song', stored, sent, known)
-  return whole === sent ? parsed : parseBundle(whole)
+  return whole === sent ? parsed : asKept(whole)
 }
 
 export async function readSongBundle({ db, bucket, libraryId }: Authorized, songId: string) {
@@ -279,9 +254,7 @@ export async function changeSongState(
 ) {
   if (!canWrite(permitted))
     throw new Refusal(403, 'Only a worship leader or admin can change this library')
-  const { deleted, baseVersion } = await readJson(request)
-  if (typeof deleted !== 'boolean' || !Number.isInteger(baseVersion) || Number(baseVersion) < 1)
-    throw new Refusal(400, 'A song deletion needs a state and a version')
+  const { deleted, baseVersion } = await readBody(request, songState)
   const current = await librarySong(db, libraryId, songId)
   if (!current) throw new Refusal(404, 'No such song')
   if (Boolean(current.deleted_at) === deleted) return jsonResponse({ song: song(current) })
@@ -355,13 +328,10 @@ export async function putSong(
 ) {
   if (!canWrite(permitted))
     throw new Refusal(403, 'Only a worship leader or admin can change this library')
-  const body = await readJson(request)
-  const base = body.baseVersion
-  if (!(base === null || (Number.isInteger(base) && (base as number) >= 1)))
-    throw new Refusal(400, 'Invalid base version')
-  const meta = parseMeta(body.song)
-  const batchId = parseBatchId(body.batch)
-  const parsedBundle = parseBundle(body.bundle)
+  const { read, sent } = await readBodyAsSent(request, songUpload, SONG_WORDS)
+  const { baseVersion: base, song: meta } = read
+  const batchId = parseBatchId(read.batch)
+  const parsedBundle = asKept(sent.bundle)
   const sentHash = await sha256Hex(parsedBundle.serialized)
   const now = new Date().toISOString()
   const current = await librarySong(db, libraryId, songId)
@@ -370,7 +340,7 @@ export async function putSong(
   if (!current && base !== null)
     return jsonResponse({ error: 'Song no longer exists', current: null }, 409)
   const { serialized, hasScore } = current
-    ? await withLeftOut(bucket, current, body.bundle, parsedBundle, request)
+    ? await withLeftOut(bucket, current, sent.bundle, parsedBundle, request)
     : parsedBundle
   const hash = serialized === parsedBundle.serialized ? sentHash : await sha256Hex(serialized)
   /**
@@ -386,15 +356,23 @@ export async function putSong(
   const importSource =
     meta.importSource === undefined ? (current?.import_source ?? null) : meta.importSource
   const generator = meta.generator === undefined ? (current?.generator ?? null) : meta.generator
-  const detection = meta.detection === undefined ? (current?.detection ?? null) : meta.detection
-  const form = meta.form === undefined ? (current?.form ?? null) : meta.form
+  const said = sent.song as Record<string, unknown>
+  const recorded = (name: 'detection' | 'form') =>
+    said[name] === undefined
+      ? (current?.[name] ?? null)
+      : said[name] === null
+        ? null
+        : JSON.stringify(said[name])
+  const detection = recorded('detection')
+  const form = recorded('form')
   const there = current?.unknown ?? null
-  const kept = meta.beside ? toKeep(meta.beside, there) : there
+  const beside = unknownIn(said, KNOWN_DETAILS)
+  const kept = beside ? toKeep(beside, there) : there
   if (kept === undefined) throw new Refusal(400, 'Invalid song metadata')
   // A chart that is in a church's library already, under another id, is not added again: the one that is there is told back, and
   // the sender takes it in place of its own (docs/CENTRAL_STORAGE.md: two teams' libraries become one). A person's own
   // library keeps what it is given
-  const deleted = base === null && body.deleted === true
+  const deleted = base === null && read.deleted === true
   const church = permitted.account_id === null && !deleted
   const twinOf = () =>
     query(

@@ -317,6 +317,8 @@ the Worker cannot say different things. What the schema gives back is what is ke
 - `tests/request-contracts.node.test.ts` sends each route that takes JSON bodies of every kind: it answers 400 when its schema does not take the body, and never
   when it does. A new route is in it by itself.
 - `lint/no-hand-read-body.grit` refuses a body read any other way.
+- What is kept to the letter is checked, and kept as it was sent: `readBodyAsSent` gives both. A song's chart is known by the hash of its JSON, with its fields in
+  their order and those of a newer app.
 - Three things are read more loosely than they are published, by decision, and the test names them: a change in a batch that is not well formed has an answer of
   its own, and does not stop the others; a printed setlist takes the default for an option it does not know; and what a newer app keeps of a person's settings is kept as it came.
 - **Not all routes are moved yet.** The files left out of the rule in `biome.json`, and the routes in the test's `BY_HAND`, check their bodies by hand. Take them
