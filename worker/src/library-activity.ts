@@ -173,7 +173,7 @@ export function peopleEntry(
     summary: Record<string, unknown>
     at: string
   },
-  guard: { sql: string; values: unknown[] }
+  guard: { sql: string; values: readonly unknown[] }
 ): D1Statement {
   return db
     .prepare(`INSERT INTO activity (activity_id, church_id, kind, actor_account_id, subject_account_id, at, summary)
