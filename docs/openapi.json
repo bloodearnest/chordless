@@ -627,7 +627,7 @@
           },
           "country": {
             "type": "string",
-            "pattern": "^[A-Z]{2}$"
+            "description": "An ISO 3166-1 two-letter code, in capitals."
           },
           "city": {
             "type": "string",
@@ -636,12 +636,10 @@
           },
           "postcode": {
             "type": ["string", "null"],
-            "minLength": 1,
             "maxLength": 200
           },
           "ccliLicence": {
             "type": ["string", "null"],
-            "minLength": 1,
             "maxLength": 200
           },
           "licences": {
@@ -9446,13 +9444,12 @@
               "schema": {
                 "type": "object",
                 "properties": {
-                  "code": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 200
-                  },
                   "teamId": {
                     "type": ["string", "null"],
+                    "maxLength": 200
+                  },
+                  "code": {
+                    "type": "string",
                     "minLength": 1,
                     "maxLength": 200
                   }

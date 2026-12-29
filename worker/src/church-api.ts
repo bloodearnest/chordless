@@ -1,11 +1,11 @@
 /** Register the same operations for the Worker and the internal OpenAPI document. */
 import type { RouteConfig } from '@hono/zod-openapi'
 import type { Handler, Hono } from 'hono'
-import { z } from 'zod'
 import type { Api } from './api.ts'
 import { answer, authenticated, body, errorBody, invalid } from './api-contract.ts'
 import { pathRoutes } from './api-paths.ts'
 import { lookupInvite } from './church.ts'
+import { invitationCode } from './church-contract.ts'
 import { activityOperations, teamSyncOperations } from './church-data-api.ts'
 import { churchOperations, inviteDetails, limited } from './church-management-api.ts'
 import type { D1Db } from './d1.ts'
@@ -111,7 +111,7 @@ export function registerChurches(api: Hono<Api>, routes: RouteConfig[]) {
     operationId: 'lookupChurchInvite',
     tags: authenticated.tags,
     security: [],
-    request: body(z.object({ code: z.string().min(1).max(200) })),
+    request: body(invitationCode),
     responses: {
       200: answer('Invitation for the welcome page', inviteDetails),
       400: invalid,

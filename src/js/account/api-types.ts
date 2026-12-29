@@ -766,7 +766,7 @@ export interface Api {
   'POST /api/church-invites/join': {
     params: Record<string, never>
     query: Record<string, never>
-    body: { code: string; teamId?: string | null }
+    body: { teamId?: string | null; code: string }
     answer: { churchId: string; teamId: string; teams: string[] }
   }
   'GET /api/churches/{churchId}/activity': {

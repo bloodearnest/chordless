@@ -13,15 +13,15 @@
  * only moves forward.
  */
 import type { ChurchRequest } from './church-api.ts'
-import { jsonResponse, Refusal, readJson } from './http.ts'
-import { ACTIVITY_KINDS, ENTRY_ID } from './library-activity.ts'
+import { activitySearch, digestSetting, seenEntry } from './church-contract.ts'
+import { jsonResponse, Refusal } from './http.ts'
+import { readBody, readQuery } from './request.ts'
 import { listOf, query, sql } from './sql.ts'
 
 const DEFAULT_LIMIT = 30
 const MAX_LIMIT = 100
 /** The most songs one import opens to. */
 const MAX_BATCH_SONGS = 500
-export const MAX_SONG_SEARCH = 40
 
 interface Row {
   id: string
@@ -74,7 +74,6 @@ export async function churchActivity(
   { request, db, identity, params: { churchId: church, batchId: batch } }: ChurchRequest,
   sub: 'feed' | 'batch' | 'seen' | 'new' | 'digest'
 ) {
-  const url = new URL(request.url)
   const library = await query(
     db,
     sql`SELECT l.library_id AS id, m.activity_seen_id AS seen, m.role, m.activity_digest AS digest FROM libraries l JOIN churches c ON c.church_id = l.church_id
@@ -82,7 +81,6 @@ export async function churchActivity(
         WHERE l.church_id = ${church} AND c.ended_at IS NULL AND m.account_id = ${identity.sub}`
   ).first<{ id: string; seen: string | null; role: string; digest: number }>()
   if (!library) throw new Refusal(404, 'No such church')
-  const params = url.searchParams
 
   if (batch) {
     const { results } = await query(
@@ -99,8 +97,7 @@ export async function churchActivity(
     if (request.method === 'GET')
       return jsonResponse({ enabled: library.digest === 1, mayEnable: admin })
     if (!admin) throw new Refusal(403, 'Only an admin can ask for the daily email')
-    const { enabled } = await readJson(request)
-    if (typeof enabled !== 'boolean') throw new Refusal(400, 'Invalid setting')
+    const { enabled } = await readBody(request, digestSetting)
     // (turned on, it starts from the newest entry, so the first email is of what comes after; asked for again, it keeps its place)
     await query(
       db,
@@ -113,8 +110,7 @@ export async function churchActivity(
   }
 
   if (sub === 'seen') {
-    const { entry } = await readJson(request)
-    if (typeof entry !== 'string' || !ENTRY_ID.test(entry)) throw new Refusal(400, 'Invalid entry')
+    const { entry } = await readBody(request, seenEntry)
     const known = await query(
       db,
       sql`SELECT 1 AS found
@@ -141,23 +137,14 @@ export async function churchActivity(
     return jsonResponse({ count: (counted as { n: number }).n })
   }
 
-  const requested = Number(params.get('limit')) || DEFAULT_LIMIT
-  const limit = Math.floor(Math.min(Math.max(requested, 1), MAX_LIMIT))
-  const before = params.get('before')
-  if (before !== null && !ENTRY_ID.test(before)) throw new Refusal(400, 'Invalid entry')
-  // Bind each kind once so duplicates cannot exhaust the D1 parameter limit.
-  const kinds = [...new Set((params.get('kinds') ?? '').split(',').filter(Boolean))]
-  if (kinds.some(kind => !(ACTIVITY_KINDS as readonly string[]).includes(kind)))
-    throw new Refusal(400, 'Invalid kind')
-  const person = params.get('person')
-  const search = (params.get('song') ?? '').trim()
-  if (search.length > MAX_SONG_SEARCH) throw new Refusal(400, 'That song search is too long')
+  const { limit: asked, before, kinds = [], person, song } = readQuery(request, activitySearch)
+  const limit = Math.floor(Math.min(Math.max(Number(asked) || DEFAULT_LIMIT, 1), MAX_LIMIT))
   let where = sql`(a.library_id = ${library.id} OR a.church_id = ${church}) AND ${ITEMS}`
   if (before) where = sql`${where} AND a.activity_id < ${before}`
   if (kinds.length) where = sql`${where} AND a.kind IN (${listOf(kinds)})`
   if (person) where = sql`${where} AND a.actor_account_id = ${person}`
   // A literal substring can exceed the 50-byte LIKE pattern limit in the Cloudflare D1 database.
-  if (search) where = sql`${where} AND instr(lower(s.title), lower(${search})) > 0`
+  if (song) where = sql`${where} AND instr(lower(s.title), lower(${song})) > 0`
   const { results } = await query(
     db,
     sql`SELECT a.activity_id AS id, a.kind, a.at, a.song_uuid AS songUuid, s.song_id AS songId, s.title,

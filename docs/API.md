@@ -307,6 +307,19 @@ loading charts from R2. The contract tests check declared ETag and cache headers
 Run `just openapi` and commit [the generated specification](openapi.json) and the page's types of it
 (`src/js/account/api-types.ts`, below) with the route. `just check` rejects drift. The generator runs in Node and no endpoint serves the spec.
 
+### What a request may say
+
+**The schema that a route publishes is the one its body is read by**: `readBody(request, schema)`, and `readQuery` for what follows the `?` (`worker/src/request.ts`).
+Its rules and the words of each refusal are in one place, `church-contract.ts` for a church's routes, so that the specification, the page's types and
+the Worker cannot say different things. What the schema gives back is what is kept: trimmed, or null for nothing.
+
+- A rule that JSON Schema has no word for (no control characters, a country that there is) is a `refine`, with a `describe` where a caller should know.
+- `tests/request-contracts.node.test.ts` sends each route that takes JSON bodies of every kind: it answers 400 when its schema does not take the body, and never
+  when it does. A new route is in it by itself.
+- `lint/no-hand-read-body.grit` refuses a body read any other way.
+- **Not all routes are moved yet.** The files left out of the rule in `biome.json`, and the routes in the test's `BY_HAND`, check their bodies by hand. Take them
+  out as they are moved, and add none.
+
 ### From the page
 
 The page calls a route by its name, and has its types from the contract:
