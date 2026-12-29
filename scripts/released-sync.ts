@@ -1,7 +1,7 @@
 /** Exercise the published client's wire format and conflict handling against today's Worker. */
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { globSync, mkdtempSync, rmSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
 import type { Setlist } from '../src/js/data-types.ts'
 import { type OverlayInput, syncOverlays } from '../src/js/overlay-sync.ts'
@@ -115,9 +115,21 @@ function device(connection: WorkerConnection) {
   } satisfies OverlayInput
 }
 
+/** A module of a published version, by its name: it may be in another folder of `src/js` than it is in now */
+async function releasedModule(dir: string, name: string) {
+  const found = globSync(`${dir}/src/js/**/${name}.ts`)
+  assert.equal(
+    found.length,
+    1,
+    `${name}.ts of the published version: ${found.join(', ') || 'none'}`
+  )
+  return import(pathToFileURL(found[0]).href)
+}
+
 async function replaySettings(dir: string, connection: WorkerConnection) {
-  const released: typeof import('../src/js/overlay-sync.ts') = await import(
-    pathToFileURL(`${dir}/src/js/overlay-sync.ts`).href
+  const released: typeof import('../src/js/overlay-sync.ts') = await releasedModule(
+    dir,
+    'overlay-sync'
   )
   const current = device(connection)
   const old = device(connection)
@@ -144,7 +156,7 @@ const sent = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T
  * version would lose a field that nobody writes yet: a new one (`lost`), and those of a song that this version only keeps (`notYet`).
  */
 async function replayEverything(dir: string): Promise<{ lost: string[]; notYet: string[] }> {
-  const load = (name: string) => import(pathToFileURL(`${dir}/src/js/${name}.ts`).href)
+  const load = (name: string) => releasedModule(dir, name)
   const records: typeof import('../src/js/space-data-records.ts') = await load('space-data-records')
   const store: typeof import('../src/js/space-data-store.ts') = await load('space-data-store')
   const setlistAfter = (from: SpaceSetlist) => {
@@ -255,11 +267,10 @@ async function replayEverything(dir: string): Promise<{ lost: string[]; notYet: 
 }
 
 async function exercise(dir: string) {
-  const released: typeof import('../src/js/space-data.ts') = await import(
-    pathToFileURL(`${dir}/src/js/space-data.ts`).href
-  )
-  const { mergeSpaceRecord }: typeof import('../src/js/space-data-merge.ts') = await import(
-    pathToFileURL(`${dir}/src/js/space-data-merge.ts`).href
+  const released: typeof import('../src/js/space-data.ts') = await releasedModule(dir, 'space-data')
+  const { mergeSpaceRecord }: typeof import('../src/js/space-data-merge.ts') = await releasedModule(
+    dir,
+    'space-data-merge'
   )
   const { db, sql } = d1Db()
   try {
