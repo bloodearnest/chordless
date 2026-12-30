@@ -1,5 +1,6 @@
 import type { Setlist, SetlistEntry, SongRecord, Space } from '../data-types.ts'
 import type { ChordlessDB } from '../db.ts'
+import { t } from '../text.ts'
 
 /**
  * The key the library has a song in: its own, else its chart's. It is copied into the entry when a song goes in a setlist, so that a
@@ -38,6 +39,21 @@ export function appendSong(
     ...(forMe ? { local: true as const } : {}),
   }
   setlist.songs.push(entry)
+}
+
+/** Where a setlist has a song already (any version of it: the first, where it is there more than once), and what to say of it; undefined where it has it not */
+export function songAlreadyIn(
+  { songs }: Pick<Setlist, 'songs'>,
+  { id, title }: { id: string; title: string }
+): { index: number; entry: SetlistEntry; message: string } | undefined {
+  const index = songs.findIndex(({ songId }) => songId === id)
+  const entry = songs[index]
+  if (!entry) return undefined
+  const place = index + 1
+  const message = entry.key
+    ? t('song-twice-message-key', { title, place, key: entry.key })
+    : t('song-twice-message', { title, place })
+  return { index, entry, message }
 }
 
 /**

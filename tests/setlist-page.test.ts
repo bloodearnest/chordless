@@ -283,6 +283,74 @@ describe('the setlist page', () => {
     })
   })
 
+  describe('a song that is chosen to be added, and is there already', () => {
+    const dialog = () => must(root.querySelector('song-twice-dialog'))
+    const isAsked = () => Boolean(dialog().shadowRoot?.querySelector('app-modal')?.open)
+    const press = (id: string) =>
+      must(dialog().shadowRoot?.querySelector<HTMLButtonElement>(`#${id}`)).click()
+    /** The songs the page was moved to */
+    let went: number[]
+    /** Choose the second song of three, and wait for the question */
+    const choose = async () => {
+      const setlist = await open(3)
+      // (the page is not laid out as it is in a browser tab: what it says is in view is not so)
+      page.sectionObserver?.disconnect()
+      went = []
+      page.navigateTo = async index => {
+        went.push(index)
+      }
+      void page.addSong()
+      await waitUntil(() => root.querySelector('song-list'))
+      const picked = page.addPicked(asLibrarySong(songs[1]))
+      await waitUntil(isAsked)
+      return { setlist, picked }
+    }
+    const count = async (id: string) => must(await db.getSetlist(id)).songs.length
+
+    it('can be gone to, and is not added', async () => {
+      const { setlist, picked } = await choose()
+      expect(dialog().shadowRoot?.textContent).to.contain('song 2')
+      press('go')
+      await picked
+      expect(await count(setlist.id)).to.equal(3)
+      expect(
+        must(root.querySelector<HTMLElementTagNameMap['app-modal']>('#add-song-modal')).open
+      ).to.equal(false)
+      expect(went).to.deep.equal([1])
+    })
+
+    it('can be added again, and the question closed with nothing done', async () => {
+      const { setlist, picked } = await choose()
+      must(dialog().shadowRoot?.querySelector('app-modal')).close()
+      await picked
+      expect(await count(setlist.id)).to.equal(3)
+      expect(
+        must(root.querySelector<HTMLElementTagNameMap['app-modal']>('#add-song-modal')).open
+      ).to.equal(true)
+
+      const again = page.addPicked(asLibrarySong(songs[1]))
+      await waitUntil(isAsked)
+      press('again')
+      await again
+      expect(await count(setlist.id)).to.equal(4)
+    })
+
+    it('is gone to where it is by then, and nowhere if it was taken out while this was asked', async () => {
+      const { picked } = await choose()
+      page.songs = []
+      press('go')
+      await picked
+      expect(went).to.deep.equal([])
+    })
+
+    it('is not asked about where it is not there', async () => {
+      const setlist = await open(3)
+      await page.addPicked(asLibrarySong(songs[3]))
+      expect(await count(setlist.id)).to.equal(4)
+      expect(isAsked()).to.equal(false)
+    })
+  })
+
   describe('someone who does not control the setlist', () => {
     const saved = async (id: string) => must(await db.getSetlist(id)).songs
 

@@ -1516,6 +1516,14 @@ saved-already = Already in this setlist
 # The button that adds them to none.
 saved-not-now = Not now
 
+# Before a song is added to a setlist that has it already. { $title } is the song, { $place } its number in the setlist (from 1), { $key } the key it is in there ("A").
+song-twice-heading = Already in this setlist
+song-twice-message = { $title } is in this setlist already: song { $place }.
+song-twice-message-key = { $title } is in this setlist already: song { $place }, in { $key }.
+# The buttons: open the setlist at the song that is there, or add a second one all the same.
+song-twice-go = Go to it
+song-twice-add = Add it again
+
 # A song from a bookmark made before the original key was always asked for. <link> opens the page that has the new bookmark.
 import-old-bookmark = Your SongSelect bookmark is an old one, so this song is in the key picked on SongSelect, which may not be its original key. <link>Set the bookmark up again</link>, then import the song again to put it right.
 import-add-to-setlist = Add to Setlist

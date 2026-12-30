@@ -22,6 +22,7 @@ import '../../components/setlist-note-dialog.ts'
 import '../../components/song-structure-dialog.ts'
 import '../../components/song-version-dialog.ts'
 import '../../components/song-section.ts'
+import '../../components/song-twice-dialog.ts'
 import '../../components/song-bar.ts'
 import '../../components/song-settings-popover.ts'
 import { currentInstallMode } from '../app/install.ts'
@@ -135,6 +136,7 @@ export function setlistTemplate({
         </div>
       </app-modal>
       <song-version-dialog id="add-song-version-dialog"></song-version-dialog>
+      <song-twice-dialog id="song-twice-dialog"></song-twice-dialog>
 
       <app-modal
         id="delete-setlist-modal"
