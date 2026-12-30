@@ -372,11 +372,13 @@ describe('an import is saved whole', function () {
   it('writes nothing on this device while the song is looked at', async () => {
     const db = await library()
     setDefaultSpaceId(db.spaceId)
-    await createSong(chartText('Known', { chord: 'G' }), { importSource: 'songselect' }, db)
+    const known = { importSource: 'songselect', ccliNumber: '1111' }
+    await createSong(chartText('Known', { chord: 'G' }), known, db)
+    // (songs of the same words are others by their numbers)
     for (const [song, seen] of [
-      [waiting('New'), 'song structure'],
-      [waiting('Clash', { chordpro: clashing('Clash') }), 'song structure'],
-      [waiting('Known'), 'known song structure'],
+      [waiting('New', {}, { ccli: '2222' }), 'song structure'],
+      [waiting('Clash', { chordpro: clashing('Clash') }, { ccli: '3333' }), 'song structure'],
+      [waiting('Known', {}, { ccli: '1111' }), 'known song structure'],
     ] as const) {
       const shown: (string | undefined)[] = []
       const watched = await whileWritesAreWatched(0, async () => {

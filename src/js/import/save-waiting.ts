@@ -14,6 +14,7 @@ import { getSpaceById } from '../spaces/space.ts'
 import { noteLicence } from '../spaces/space-licence.ts'
 import { isAnotherArrangement } from './chart-differs.ts'
 import type { ImportPreview } from './preview-import.ts'
+import type { ExistingSong, ReadSong } from './read-import.ts'
 import {
   type DuplicateChoice,
   saveDuplicate,
@@ -55,21 +56,27 @@ export function takesDefault({ read }: ImportPreview, known: ImportChoices['know
   return known !== 'as-variant' && !read.existing.hasSheet
 }
 
+/** Whether a chart is the library's own, brought up to date */
+const isUpdate = (existing: ExistingSong, { origin, ccliNumber }: ReadSong): boolean =>
+  updatesWithoutAsking({ ...existing, source: origin, ccliNumber })
+
 /** Whether the library has the song with a chart that a person has to choose between */
 export function asksKnown(preview: ImportPreview): boolean {
-  const { existing, origin } = preview.read
+  const { existing } = preview.read
   if (!existing || isSameSong(preview)) return false
-  // (what was read from a PDF never takes the place of a chart by itself: docs/PDF_CHARTS.md)
-  if (preview.read.fromPdf) return true
-  return !updatesWithoutAsking({ ...existing, source: origin, ccliNumber: preview.read.ccliNumber })
+  // (what was read from a PDF never takes the place of a chart by itself, docs/PDF_CHARTS.md, nor does one that was found by its words alone)
+  if (preview.read.fromPdf || existing.byWords) return true
+  return !isUpdate(existing, preview.read)
 }
 
 /**
- * What to suggest for a chart from a PDF of a song the library has: keep it as a variant where it is likely to be another arrangement, and else the library's.
- * Only what is chosen to begin with: a person can choose any other. Null for one that did not come from a PDF
+ * What to suggest for a song the library has: to keep a chart from a PDF as a variant where it is likely to be another arrangement, and else the library's;
+ * and to bring up to date a song that was found by its words, and would be with nothing asked if it had been found by its title.
+ * Only what is chosen to begin with: a person can choose any other. Null where nothing is
  */
-export function suggestedFor({ read, sheet }: ImportPreview): 'both' | 'skip' | null {
+export function suggestedFor({ read, sheet }: ImportPreview): 'both' | 'skip' | 'update' | null {
   const differences = read.existing?.differences
+  if (!read.fromPdf && read.existing?.byWords && isUpdate(read.existing, read)) return 'update'
   // (its lead sheet is worth having, whatever its chart is: SongSelect's own two PDFs)
   if (!differences || (sheet && !read.existing?.hasSheet)) return null
   return isAnotherArrangement(differences) ? 'both' : 'skip'
