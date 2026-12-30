@@ -153,7 +153,7 @@ share link does not carry it: the receiver's charts are new songs with no form, 
 leaves out a section). Where a leader has **edited** a song's structure for a setlist, the song is drawn in it: B1 B2 C is Bridge 1, Bridge 2, Chorus.
 
 - **Each section once**, where it is first sung. How often, and when it comes back, is the list's to say ("The structure viewer", below): no section is
-  ever repeated on the page.
+  ever repeated on the page. (But for a change of key, where that is built: KEY_CHANGES.md; the owner, 2026-12-30.)
 - **A section that is not sung is hidden**, not collapsed (a row for each would take the room of the words). Nothing on the page says so but edit mode, where those
   sections come after the others, struck through as any hidden one is, with the same buttons. On paper they are printed (docs/PRINTING.md).
 - **A person can show one** in edit mode, for themselves alone (`SectionState.showsNotSung`, kept with their other choices for the setlist). Without that mark it is
