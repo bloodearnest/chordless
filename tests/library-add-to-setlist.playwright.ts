@@ -53,13 +53,13 @@ test('a song goes in a setlist in the key and with the sections it was tried wit
   await expect(page.locator('#musical-metadata')).toContainText('A')
   const chorus = page.locator('#song-0 song-section[data-label="Chorus"]')
   await expect(chorus).toBeVisible()
-  await expect(chorus.locator('chord-display').first()).toBeHidden()
+  await expect(chorus.locator('.chord-text').first()).toBeHidden()
   await expect(
-    page.locator('#song-0 song-section[data-label="Verse 1"] chord-display').first()
+    page.locator('#song-0 song-section[data-label="Verse 1"] .chord-text').first()
   ).toBeVisible()
   // (and in the library it is as it was)
   await page.goto('/songs/song-alphasong')
-  await expect(page.locator('#library-song-content song-section chord-display').first()).toHaveText(
+  await expect(page.locator('#library-song-content song-section .chord-text').first()).toHaveText(
     'G'
   )
 })

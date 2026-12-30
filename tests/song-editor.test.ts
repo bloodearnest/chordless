@@ -2,7 +2,6 @@
 import { expect, fixture, html } from '@open-wc/testing'
 import type { BarGrid } from '../src/components/bar-grid.ts'
 import type { ChartEditor } from '../src/components/chart-editor.ts'
-import { ChordDisplay } from '../src/components/chord-display.ts'
 import type { LineChordsEditor } from '../src/components/line-chords.ts'
 import type { EditFrom, SongEditor } from '../src/components/song-editor.ts'
 import '../src/components/song-editor.ts'
@@ -59,8 +58,8 @@ describe('song-editor', () => {
   /** The words of a line, each with the chord that is over it */
   const shown = () =>
     lines().map(line =>
-      within(line, 'chord-display, .lyrics')
-        .map(each => (each instanceof ChordDisplay ? each.chord : each.textContent))
+      within(line, '.chord-text, .lyrics')
+        .map(each => each.textContent)
         .join('')
         .trim()
     )
@@ -183,7 +182,7 @@ describe('song-editor', () => {
     must(root.querySelector<HTMLElement>('.none')).click()
     await press('.done')
     expect(shown()[2]).to.equal('night')
-    expect(within(must(lines()[2]), 'chord-display')).to.deep.equal([])
+    expect(within(must(lines()[2]), '.chord-text')).to.deep.equal([])
   })
 
   it('goes from one line to the next, but not from one that says something that cannot be', async () => {

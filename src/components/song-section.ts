@@ -28,7 +28,7 @@ import { chordsAndWords } from '../js/chart/section-content.ts'
 import { isFolded } from '../js/chart/section-rules.ts'
 import './bar-grid.ts'
 import { annotationStyles, renderAnnotations } from './chart-annotation.ts'
-import './chord-display.ts'
+import { renderChord } from './chord-text.ts'
 import './icon.ts'
 
 /** A Show option or the collapse button was pressed: action is show-all, show-lyrics, show-chords, show-none or collapse */
@@ -670,7 +670,7 @@ export class SongSection extends LitElement {
 
     /* A tint behind the chords (Preferences: Chord highlight), on the chord's text so it also covers
        one that spills over the words after it. The bleed is a shadow, so no chord moves or measures wider. */
-    .song-section-wrapper .chord chord-display {
+    .song-section-wrapper .chord .chord-text {
       background: var(--chord-tint-bg, transparent);
       border-radius: 0.2em;
       box-shadow: 0.12em 0 0 var(--chord-tint-bg, transparent), -0.12em 0 0 var(--chord-tint-bg, transparent);
@@ -679,8 +679,8 @@ export class SongSection extends LitElement {
     }
 
     /* (a bar line and a chord that is not one are not tinted) */
-    .song-section-wrapper .chord.bar chord-display,
-    .song-section-wrapper .chord.invalid chord-display {
+    .song-section-wrapper .chord.bar .chord-text,
+    .song-section-wrapper .chord.invalid .chord-text {
       background: none;
       box-shadow: none;
     }
@@ -1332,20 +1332,9 @@ export class SongSection extends LitElement {
       bar: isBarMarker(chordText),
       invalid: !!isInvalid,
     })
-    const chord = html`<chord-display
-          .chord=${chordText}
-          .displayKey=${this.displayKey}
-          .displayAsNashville=${this.displayAsNashville}
-          .nashvilleMinor=${this.nashvilleMinor}
-          .unicodeAccidentals=${this.unicodeAccidentals}
-          .plainNames=${this.plainNames}
-          .invalid=${!!isInvalid}
-          .capo=${this.capo}
-          .capoKey=${this.capoKey}
-        ></chord-display>`
     return html`
       <span class=${classes}>
-        ${chord}
+        ${renderChord(chordText, this)}
       </span>
     `
   }

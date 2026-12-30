@@ -20,7 +20,7 @@ import {
 import { DEFAULT_NASHVILLE_MINOR, type NashvilleMinor } from '../js/chart/transpose.ts'
 import type { ShownAnnotation } from '../js/data-types.ts'
 import { annotationStyles, renderAnnotations } from './chart-annotation.ts'
-import './chord-display.ts'
+import { renderChord } from './chord-text.ts'
 
 /** Where a bar is in its line of bars */
 interface Place {
@@ -325,7 +325,7 @@ export class BarGrid extends LitElement implements Columned {
 
     /* A long chord is squeezed across and not up, as iReal's narrow chords are: the same height as the others, and only as narrow as
        the bar makes it. */
-    .chord chord-display {
+    .chord .chord-text {
       display: inline-block;
       transform: scaleX(var(--bar-squeeze, 1));
       transform-origin: 0 50%;
@@ -439,14 +439,9 @@ export class BarGrid extends LitElement implements Columned {
     if (this.notes.size) void document.fonts?.ready.then(() => this.measure())
   }
 
-  /** The chords are measured once they are drawn: a new `<chord-display>` has no width until it has rendered */
+  /** Measured once the grids that are drawn with this one are too: each measure has the page laid out */
   private async measure(): Promise<void> {
-    const drawn = [
-      ...this.renderRoot.querySelectorAll<HTMLElement & { updateComplete?: Promise<unknown> }>(
-        'chord-display'
-      ),
-    ]
-    await Promise.all(drawn.map(c => c.updateComplete))
+    await this.updateComplete
     for (const row of this.renderRoot.querySelectorAll<HTMLElement>('.notes')) stackBarNotes(row)
     if (this.isConnected) this.report()
   }
@@ -474,7 +469,7 @@ export class BarGrid extends LitElement implements Columned {
       for (const chord of bar.querySelectorAll<HTMLElement>('.chord')) {
         /* v8 ignore next 3 -- guards for a chord that has not been drawn: the bar has them all when it is measured */
         const span = Number(chord.dataset.span) || 1
-        const text = chord.querySelector('chord-display')?.getBoundingClientRect().width ?? 0
+        const text = chord.querySelector('.chord-text')?.getBoundingClientRect().width ?? 0
         font = Number.parseFloat(getComputedStyle(chord).fontSize) || font
         const gap = 0.45 * font
         // (the space the chord is given is its share of the bar, so a bar must be as many times its width, and have its sides)
@@ -580,20 +575,6 @@ export class BarGrid extends LitElement implements Columned {
     </div>`
   }
 
-  private renderChord(text: string) {
-    const chord = html`<chord-display
-        .chord=${text}
-        .displayKey=${this.displayKey}
-        .displayAsNashville=${this.displayAsNashville}
-        .nashvilleMinor=${this.nashvilleMinor}
-        .unicodeAccidentals=${this.unicodeAccidentals}
-        .plainNames=${this.plainNames}
-        .capo=${this.capo}
-        .capoKey=${this.capoKey}
-      ></chord-display>`
-    return chord
-  }
-
   private renderBar(
     bar: PlacedBar,
     { first, rowStart, lineEnd, span }: Place,
@@ -610,7 +591,7 @@ export class BarGrid extends LitElement implements Columned {
       data-span=${to - from}
       style="grid-column: ${from + 1} / ${to + 1}; grid-row: 1"
       title=${this.hover(chord)}
-      >${this.renderChord(chord.text)}</span>`
+      >${renderChord(chord.text, this)}</span>`
     }
     let body: unknown[]
     if (chords.length) {

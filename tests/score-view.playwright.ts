@@ -194,7 +194,7 @@ test('an instrumental part shows chords by default, and melody when chosen', asy
   await enterEditMode(page)
   const melody = intro.getByRole('button', { name: 'Show Melody in Intro' })
   const chords = intro.getByRole('button', { name: 'Show Chords in Intro' })
-  const introChord = intro.locator('chord-display').first()
+  const introChord = intro.locator('.chord-text').first()
   await expect(melody).toHaveAttribute('aria-pressed', 'false')
   await expect(chords).toHaveAttribute('aria-pressed', 'true')
   await expect(introChord).toBeVisible()

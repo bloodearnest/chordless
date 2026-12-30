@@ -124,7 +124,7 @@ describe('bar-grid', () => {
     ])
     const widths = bars(el).map(b => Math.round(b.getBoundingClientRect().width))
     expect(new Set(widths).size).to.equal(1)
-    expect(el.shadowRoot?.querySelectorAll('chord-display')).to.have.length(5)
+    expect(el.shadowRoot?.querySelectorAll('.chord-text')).to.have.length(5)
   })
 
   it('puts a chord at its beat: the second of two is in the second half of the bar', async () => {
@@ -353,12 +353,12 @@ describe('bar-grid', () => {
     await el.updateComplete
     await new Promise(resolve => setTimeout(resolve, 150))
     const wide = el.columns
-    const before = [...(el.shadowRoot?.querySelectorAll('chord-display') ?? [])]
+    const before = [...(el.shadowRoot?.querySelectorAll('.chord-text') ?? [])]
     // (a narrow page: fewer bars to a line, so bars move to other lines)
     el.style.width = '120px'
     await new Promise(resolve => setTimeout(resolve, 300))
     expect(el.columns).to.be.lessThan(wide)
-    const after = [...(el.shadowRoot?.querySelectorAll('chord-display') ?? [])]
+    const after = [...(el.shadowRoot?.querySelectorAll('.chord-text') ?? [])]
     expect(after).to.have.length(8)
     expect(after.filter((chord, i) => chord !== before[i])).to.have.length(0)
   })
@@ -600,7 +600,7 @@ describe('bar-grid', () => {
         [2, 'D'],
       ]),
     ])
-    const chord = el.shadowRoot?.querySelector('.chord chord-display') as HTMLElement
+    const chord = el.shadowRoot?.querySelector('.chord .chord-text') as HTMLElement
     const normal = chord.getBoundingClientRect()
     ;(bars(el)[0] as HTMLElement).style.setProperty('--bar-squeeze', '0.8')
     const squeezed = chord.getBoundingClientRect()

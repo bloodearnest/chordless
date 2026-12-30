@@ -130,7 +130,7 @@ describe('annotations on a chart', () => {
       const now = () => ({
         line: rects('.chord-line')[0] as DOMRect,
         note: rects('.line-annotations')[0] as DOMRect,
-        chords: rects('.chord:not(.chord-empty) chord-display'),
+        chords: rects('.chord:not(.chord-empty) .chord-text'),
         lyrics: rects('.lyrics'),
       })
       return { ...now(), now, wrapper, root }

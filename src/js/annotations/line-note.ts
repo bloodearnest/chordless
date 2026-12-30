@@ -44,7 +44,7 @@ export function placeLineNote(line: HTMLElement): void {
       .flatMap(unit => [...unit.querySelectorAll(selector)])
       .map(each => each.getBoundingClientRect())
       .filter(rect => rect.width)
-  const chords = all('.chord chord-display')
+  const chords = all('.chord .chord-text')
   const words = all('.lyrics')
   const endOf = (rects: DOMRect[]) => Math.max(0, ...rects.map(rect => rect.right - box.left))
 

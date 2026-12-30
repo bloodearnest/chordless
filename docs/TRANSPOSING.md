@@ -62,7 +62,7 @@ are known, so it is ♯4.
 
 **Plain names**, a preference (`note-names`: Preferences, Chords; it syncs with the person's other settings): correct naming
 gives E♯ in F♯ major, B♯ in C♯, F♭ and C♭ in C♭, which some players do not read easily. With plain names they are shown as
-the white notes they sound, F, C, E and B, in chords (`plainChord`, applied last in `chord-display`, after the capo) and in
+the white notes they sound, F, C, E and B, in chords (`plainChord`, applied last in `shownChord`, after the capo) and in
 ranges (`noteName(midi, key, 'plain')`). Nothing else changes: no other note has another name, a Nashville number is a
 number, and what is kept stays by the scale (a chart's range directive, a lead sheet, whose staff needs no sign for E♯ in F♯
 major where F would need a natural). `tests/transpose.node.test.ts`, `tests/pitch.node.test.ts` and
