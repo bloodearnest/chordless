@@ -1,5 +1,7 @@
 import { css, html, LitElement } from 'lit'
 import { tuningLabel } from '../js/chart/tuning.ts'
+import { t } from '../js/text.ts'
+import { forEveryoneStyles } from './shared-styles.ts'
 
 /** The key/BPM box was pressed in edit mode, to open the song settings */
 export class SongSettingsClickEvent extends Event {
@@ -22,6 +24,7 @@ export class SongSettingsClickEvent extends Event {
  * @property {number} bpm - Beats per minute
  * @property {string} timeSignature - Time signature (e.g., "4/4")
  * @property {boolean} editMode - Whether in edit mode
+ * @property {boolean} everyone - Whether its settings (the key, the tempo) are changed for everyone: said in edit mode
  *
  * Events:
  * @fires SongSettingsClickEvent - When clicked in edit mode
@@ -35,6 +38,7 @@ export class MusicalMetadataDisplay extends LitElement {
     bpm: { type: Number },
     timeSignature: { type: String, attribute: 'time-signature' },
     editMode: { type: Boolean, attribute: 'edit-mode', reflect: true },
+    everyone: { type: Boolean },
   }
 
   declare keyValue: string
@@ -46,8 +50,11 @@ export class MusicalMetadataDisplay extends LitElement {
   declare bpm: number | null
   declare timeSignature: string
   declare editMode: boolean
+  declare everyone: boolean
 
-  static override styles = css`
+  static override styles = [
+    forEveryoneStyles,
+    css`
     :host {
       display: inline-flex;
     }
@@ -114,7 +121,8 @@ export class MusicalMetadataDisplay extends LitElement {
         font-size: var(--font-ui);
       }
     }
-  `
+  `,
+  ]
 
   constructor() {
     super()
@@ -125,6 +133,7 @@ export class MusicalMetadataDisplay extends LitElement {
     this.bpm = null
     this.timeSignature = ''
     this.editMode = false
+    this.everyone = false
   }
 
   _handleClick() {
@@ -141,14 +150,18 @@ export class MusicalMetadataDisplay extends LitElement {
   }
 
   override render() {
+    const isMarked = this.editMode && this.everyone
+    const open = isMarked
+      ? t('label-for-everyone', { label: t('song-settings-open') })
+      : t('song-settings-open')
     return html`
       <div
-        class="metadata-container"
+        class=${isMarked ? 'metadata-container for-everyone' : 'metadata-container'}
         @click=${this._handleClick}
         @keydown=${this._handleKeyDown}
         tabindex="${this.editMode ? '0' : '-1'}"
         role="${this.editMode ? 'button' : 'group'}"
-        aria-label="${this.editMode ? 'Open song settings' : 'Song information'}"
+        aria-label="${this.editMode ? open : 'Song information'}"
       >
         ${
           this.keyValue

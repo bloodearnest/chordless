@@ -249,6 +249,17 @@ describe('the setlist page: a setlist someone else leads', () => {
     }
   })
 
+  it('marks the controls of a team’s song that would change it for everyone, and none where they cannot, or it is their own', async () => {
+    const access = () => rig.page.access
+    const song = () => rig.page.songs[0]
+    await open()
+    expect(access().changesForEveryone(song()), 'someone else’s, asked about').to.equal(true)
+    const own = { ...song(), _setlistEntry: { ...song()._setlistEntry, local: true as const } }
+    expect(access().changesForEveryone(own), 'added for oneself').to.equal(false)
+    await open({}, { role: 'reader' })
+    expect([access().isTeams, access().changesForEveryone(song())]).to.deep.equal([true, false])
+  })
+
   it('has no answer if the page was left meanwhile', async () => {
     await open()
     const asked = rig.page.access.ask()

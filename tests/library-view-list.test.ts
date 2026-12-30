@@ -157,6 +157,23 @@ describe('the library view', () => {
     })
   })
 
+  it('marks Edit song as for everyone in a church’s library, and not in one’s own', async () => {
+    const { uuid } = must(await addChart(db, ALPHA, ADD))
+    const bar = () => view.querySelector('song-bar')
+    for (const team of [
+      undefined,
+      { id: 'team-1', churchId: 'church-1', role: 'writer' } as const,
+    ]) {
+      await updateSpace(spaceId, { team })
+      await open({ name: 'songs', songUuid: uuid })
+      await waitUntil(() => bar()?.editable, 'the edit button to be offered')
+      expect(bar()?.editForEveryone).to.equal(Boolean(team))
+      // (a key is only tried here: nobody else has it)
+      expect(view.querySelector('musical-metadata-display')?.everyone).to.equal(false)
+      view.remove()
+    }
+  })
+
   describe('the songs with no lead sheet', () => {
     const toggle = () =>
       view

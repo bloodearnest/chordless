@@ -86,14 +86,12 @@ describe('song-bar', () => {
     expect(root(element).querySelector('[data-menu="structure"]')).to.equal(null)
     element.hasForm = true
     await settled(element)
-    expect(box(element, 'structure').classList.contains('lit')).to.equal(false)
     expect(box(element, 'structure').getAttribute('aria-label')).to.equal('Song structure')
     element.structure = [
       { section: v, times: 1 },
       { section: c, times: 2 },
     ]
     await settled(element)
-    expect(box(element, 'structure').classList.contains('lit')).to.equal(true)
     expect(box(element, 'structure').getAttribute('aria-label')).to.equal(
       'Song structure: Verse 1 · Chorus ×2'
     )
@@ -116,6 +114,43 @@ describe('song-bar', () => {
     element.addEventListener(SongBarVersionEvent.type, () => asked++)
     button.click()
     expect(asked).to.equal(1)
+  })
+
+  it('marks what everyone has, by an edge and in words, and nothing where there is nobody else', async () => {
+    const element = await show(
+      { leader: true, hasForm: true, hasVersions: true, editable: true },
+      true
+    )
+    const names = ['structure', 'version', 'edit', 'annotation', 'show']
+    const marked = () => names.filter(name => box(element, name).classList.contains('for-everyone'))
+    const said = () =>
+      names.filter(name => box(element, name).getAttribute('aria-label')?.endsWith('for everyone'))
+    expect([marked(), said()]).to.deep.equal([[], []])
+    const height = element.offsetHeight
+    element.forEveryone = true
+    await settled(element)
+    expect(marked()).to.deep.equal(['structure', 'version'])
+    element.editForEveryone = true
+    await settled(element)
+    expect([marked(), said()]).to.deep.equal([names.slice(0, 3), names.slice(0, 3)])
+    // (the edge takes no room)
+    expect(element.offsetHeight).to.equal(height)
+    expect(getComputedStyle(box(element, 'edit')).borderBottomColor).to.equal('rgb(255, 159, 122)')
+  })
+
+  it('has an annotation with what is each person’s own', async () => {
+    const element = await show({ leader: true, hasForm: true })
+    expect(part(element, 'annotation').closest('.group')?.classList.contains('mine')).to.equal(true)
+    expect(part(element, 'structure').closest('.group')?.classList.contains('mine')).to.equal(false)
+  })
+
+  it('says in its lists that a choice is the person’s own, where others have the setlist too', async () => {
+    const element = await show()
+    const heading = () => list(element, 'show').querySelector('.heading')?.textContent?.trim()
+    expect(heading()).to.equal('Show')
+    element.team = true
+    await settled(element)
+    expect(heading()?.replace(/\s+/g, '')).to.equal('ShowJustyou')
   })
 
   it('asks for an annotation on the whole song, for anyone', async () => {

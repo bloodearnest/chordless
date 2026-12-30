@@ -106,3 +106,38 @@ test('your own setlist asks nothing', { tag: '@logic' }, async ({ page }) => {
   await enterEditMode(page)
   await expect(page.locator('song-card .delete-button').first()).toBeVisible()
 })
+
+for (const [width, height] of [
+  [375, 667],
+  [900, 700],
+])
+  test(`the song’s controls say which are for everyone, at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height })
+    await page.addInitScript(() => localStorage.setItem('enable_capo', 'true'))
+    await openRuths(page)
+    await page.keyboard.press('ArrowRight')
+    const key = page.locator('#musical-metadata .metadata-container')
+    await expect(key).toBeVisible()
+    await expect(key).not.toHaveClass(/for-everyone/)
+    await enterEditMode(page)
+    await expect(key).toHaveClass(/for-everyone/)
+    const bar = page.locator('#song-bar')
+    await expect(
+      bar.getByRole('button', { name: /words and chords in the library, for everyone$/ })
+    ).toBeVisible()
+    await expect(bar.getByRole('button', { name: /^Annotation/ })).not.toHaveClass(/for-everyone/)
+    const shot = async (name: string) => {
+      if (process.env.SCOPE_SHOTS)
+        await page.screenshot({ path: `${process.env.SCOPE_SHOTS}/${name}-${width}.png` })
+    }
+    await shot('bar')
+
+    await bar.getByRole('button', { name: /^Capo/ }).click()
+    await expect(bar.getByText('Just you').filter({ visible: true })).toBeVisible()
+    await shot('capo')
+    await page.keyboard.press('Escape')
+
+    await key.click()
+    await expect(page.locator('#song-settings-popover .said-for-everyone')).toBeVisible()
+    await shot('key')
+  })

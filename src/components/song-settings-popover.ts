@@ -3,6 +3,7 @@ import { ref } from 'lit/directives/ref.js'
 import { DialogPopup } from '../js/dialog-popup.ts'
 import { t } from '../js/text.ts'
 import { frameBounds } from '../js/utils/frame.ts'
+import { forEveryoneStyles } from './shared-styles.ts'
 
 /** The BPM was changed with - or + */
 export class BpmChangeEvent extends Event {
@@ -58,6 +59,7 @@ export class SongSettingsPopover extends LitElement {
     bpmValue: { type: Number, attribute: 'bpm-value' },
     bpmLocked: { type: Boolean, attribute: 'bpm-locked' },
     hasTempo: { attribute: false },
+    everyone: { attribute: false },
     bpmMin: { type: Number, attribute: 'bpm-min' },
     bpmMax: { type: Number, attribute: 'bpm-max' },
   }
@@ -68,13 +70,17 @@ export class SongSettingsPopover extends LitElement {
   declare bpmLocked: boolean
   /** The tempo is offered: it is not where there is nothing to change it for (the library) */
   declare hasTempo: boolean
+  /** The key and the tempo are changed for everyone: it says so */
+  declare everyone: boolean
   declare bpmMin: number
   declare bpmMax: number
 
   _popup: DialogPopup
   triggerButton: HTMLElement | null
 
-  static override styles = css`
+  static override styles = [
+    forEveryoneStyles,
+    css`
     /* Room between the controls, and each a full touch target (48px), so a finger lands on the one it
        means: the key and capo pickers in the slots take the size too */
     :host {
@@ -178,6 +184,13 @@ export class SongSettingsPopover extends LitElement {
       font-family: inherit;
     }
 
+    /* Who has what is changed here, over it */
+    .said-for-everyone {
+      grid-column: 1 / 5;
+      justify-self: start;
+      font-size: var(--font-ui-small);
+    }
+
     .reset-button {
       grid-column: 1 / 5;
       margin-top: 0.5rem;
@@ -216,7 +229,8 @@ export class SongSettingsPopover extends LitElement {
       border-color: var(--button-bg, white);
       color: white;
     }
-  `
+  `,
+  ]
 
   constructor() {
     super()
@@ -226,6 +240,7 @@ export class SongSettingsPopover extends LitElement {
     this.bpmValue = 120
     this.bpmLocked = false
     this.hasTempo = true
+    this.everyone = false
     this.bpmMin = 40
     this.bpmMax = 240
   }
@@ -321,6 +336,7 @@ export class SongSettingsPopover extends LitElement {
         @close=${this._popup.onClose}
       >
         <div class="settings-content">
+          ${this.everyone ? html`<div class="said-for-everyone">${t('for-everyone')}</div>` : nothing}
           <!-- Row 1: Key selector and Capo selector -->
           <slot name="key-selector"></slot>
 

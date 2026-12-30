@@ -15,6 +15,15 @@ describe('song-settings-popover', () => {
   const button = (el: SongSettingsPopover, label: string) =>
     el.shadowRoot?.querySelector(`[aria-label="${label}"]`) as HTMLButtonElement
 
+  it('says when the key and tempo are changed for everyone', async () => {
+    const el = await show()
+    const said = () => el.shadowRoot?.querySelector('.said-for-everyone')?.textContent
+    expect(said()).to.equal(undefined)
+    el.everyone = true
+    await el.updateComplete
+    expect(said()).to.equal('For everyone')
+  })
+
   describe('the BPM', () => {
     it('steps down and up by one, and says the new value', async () => {
       const el = await show()

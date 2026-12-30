@@ -28,6 +28,8 @@ export interface SongShown {
   originalKey: string
   /** The key and the tempo are the person's to change */
   mayChange: boolean
+  /** What is changed of it in the setlist (its key, tempo, structure, variant), others have too */
+  forEveryone: boolean
   capo: number
   /** The key the shapes are in with no capo */
   capoKey: string
@@ -40,6 +42,8 @@ export interface SongShown {
   hasForm: boolean
   hasVersions: boolean
   editable: boolean
+  /** A change of the song itself is for everyone with the library */
+  editForEveryone: boolean
   annotated: boolean
   padSetId: string | undefined
 }
@@ -65,6 +69,8 @@ export interface HeaderShown {
   live: { sync: LiveStatus | null; leader: boolean; others: number }
   /** The person controls the setlist */
   controls: boolean
+  /** The setlist is a team's: others have it too */
+  team: boolean
   /** How they play it (`InstrumentController`) */
   capoEnabled: boolean
   pitchEnabled: boolean
@@ -175,6 +181,7 @@ export class SetlistHeaderView extends LitElement {
             id="musical-metadata"
             style=${shown && !song ? 'display: none' : nothing}
             .editMode=${editing.song}
+            .everyone=${song?.forEveryone ?? false}
             .keyValue=${song?.key ?? ''}
             .capoValue=${shown?.capoEnabled ? (song?.capo ?? 0) : 0}
             .tuning=${shown?.tuning ?? 0}
@@ -188,6 +195,7 @@ export class SetlistHeaderView extends LitElement {
             id="song-settings-popover"
             .bpmValue=${song?.bpm || DEFAULT_BPM}
             .bpmLocked=${song ? !song.mayChange : false}
+            .everyone=${song?.forEveryone ?? false}
           >
             <key-selector
               id="key-selector"
@@ -205,6 +213,7 @@ export class SetlistHeaderView extends LitElement {
           id="setlist-bar"
           slot="bar"
           .editMode=${editing.overview}
+          .team=${shown?.team ?? false}
           .showTuning=${shown?.setlist.showTuning ?? false}
           .tuning=${shown?.setlist.tuning ?? null}
           .deviceTuning=${shown?.setlist.deviceTuning ?? 0}
@@ -217,7 +226,7 @@ export class SetlistHeaderView extends LitElement {
   }
 
   /**
-   * The bar under the header, in edit mode: the song's structure and annotation, and each person's own (how it is shown, capo, instrument pitch, pads)
+   * The bar under the header, in edit mode: the song's structure, variant and edit, and each person's own (an annotation, how it is shown, capo, instrument pitch, pads)
    */
   #renderSongBar(shown: HeaderShown | null, song: SongShown | null, isEditing: boolean) {
     return html`
@@ -235,6 +244,9 @@ export class SetlistHeaderView extends LitElement {
         .editable=${song?.editable ?? false}
         .annotated=${song?.annotated ?? false}
         .leader=${shown?.controls ?? false}
+        .team=${shown?.team ?? false}
+        .forEveryone=${song?.forEveryone ?? false}
+        .editForEveryone=${song?.editForEveryone ?? false}
         .capo=${shown?.capoEnabled ?? false}
         .pitch=${shown?.pitchEnabled ?? false}
         .pads=${shown?.pads.enabled ?? false}
