@@ -124,6 +124,8 @@ const LIKELY: Record<string, unknown> = {
   country: 'GB',
   city: 'York',
   role: 'writer',
+  colour: '#aAbBcC',
+  entry: '01KDM5M3C4YV7Q8R9S0T1V2W3X',
   email: 'ann@example.com',
   teams: ['sunday'],
   code: '123 456',
@@ -134,7 +136,6 @@ const LIKELY: Record<string, unknown> = {
   redirect_uri: 'https://chordless.test',
   next: '/songs',
   id: 'a'.repeat(22),
-  refresh_token: 'no.such',
   own: true,
   files: PAD_FILE_KEYS.map(() => 'a'.repeat(64)),
   expected: null,
@@ -148,16 +149,16 @@ const LIKELY: Record<string, unknown> = {
   keepAsVariant: { label: ' Ours ' },
 }
 /** One with a field of it that is something else (but what a newer app keeps, which has a limit of its own with what is there: kept-fields.ts) */
-const nearly = (record: Record<string, unknown>) =>
+const nearly = (record: Record<string, unknown>, optional: string) =>
   fc
     .tuple(
-      fc.constantFrom(...Object.keys(record).filter(name => name !== 'newer'), 'detection', 'base'),
+      fc.constantFrom(...Object.keys(record).filter(name => name !== 'newer'), optional),
       anything
     )
     .map(([name, value]) => ({ ...record, [name]: value }))
 const likely = (name: string, route: string): fc.Arbitrary<unknown> => {
-  if (name === 'song') return fc.oneof(fc.constant(SONG), nearly(SONG))
-  if (name === 'bundle') return fc.oneof(fc.constant(BUNDLE), nearly(BUNDLE))
+  if (name === 'song') return fc.oneof(fc.constant(SONG), nearly(SONG, 'detection'))
+  if (name === 'bundle') return fc.oneof(fc.constant(BUNDLE), nearly(BUNDLE, 'base'))
   // (a song is written over a version that there is, or is new)
   if (name === 'baseVersion' && /Song/.test(route)) return fc.constantFrom(1, null)
   return fc.constant(LIKELY[name])
