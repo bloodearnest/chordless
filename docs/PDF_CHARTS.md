@@ -48,7 +48,19 @@ A chord is where the PDF has it, right or wrong: many OnSong charts were typed w
 | chords | 2384 of 2413 |
 | chords on the very same letters | 2329 of 2413 |
 
-**OnSong's have nothing to be compared with**, so how right their chords are has only been looked at by eye, in a few. No PDF from any other program has been tried.
+**OnSong's were compared with SongSelect's ChordPro of the same song** (the owner's idea): 297 of the 362 are of 82 songs in the export, found by CCLI number (75) or by their words (222). They are other
+people's transcriptions, so only the lines with the very same words were compared (4652 of 5674), in whatever key each is, and a chord counts as the same by its root and whether it is minor:
+
+| of the 7916 chords on those lines | |
+|---|---|
+| SongSelect has the same chord on that word or the one beside it | 7431 (94%) |
+| on that word | 7087 (90%) |
+| on the very same letter | 6132 (77%) |
+
+Of those on the word but not the letter, most are one letter late (531) or two (244), as they were typed. In the charts that agree least, the differences looked at were other arrangements and not misread. So these are the least
+the reader gets right, not its faults. It does not say how many chords the reader missed, as OnSong charts often leave out the chords of later verses. The comparison was a throwaway script: slice 3 needs it again, and is to keep it.
+
+No PDF from any other program has been tried.
 
 ## Slices
 
@@ -60,4 +72,5 @@ A chord is where the PDF has it, right or wrong: many OnSong charts were typed w
 | 4 | From an email: import the song the library lacks, or a chart that is significantly different as a variant, through the same steps | |
 
 **To be settled in slice 3**: how different "significantly" is. `compareCharts` (`library-repair.ts`) says whether the words or the chords differ, but an OnSong chart often has a section fewer, or a chord
-simplified, and is not another arrangement for that. It is to be measured on the emails' charts of songs the library has.
+simplified, and is not another arrangement for that. It is to be measured on the emails' charts of songs the library has. To begin from: of the 287 of those charts with 8 chords
+or more to compare, 225 agree with SongSelect's on 90% of them, 48 on 70 to 90%, and 14 (7 songs) on fewer.
