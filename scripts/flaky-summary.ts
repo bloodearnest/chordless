@@ -1,6 +1,6 @@
 // The tests that only passed on a retry, from Playwright's JSON report, for a CI job's summary:
 // `retries: 2` in CI (playwright.config.ts) keeps one flaky test from failing a run, and would also
-// hide it. Each is worth a line in docs/test-catches.jsonl (kind `flaky`) and a look.
+// hide it. Each is worth a look, and a line in the log (`just test-catch`, kind `flaky`).
 // Usage: node scripts/flaky-summary.ts [test-results/results.json]
 import { appendFileSync, existsSync, readFileSync } from 'node:fs'
 

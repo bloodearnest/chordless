@@ -58,7 +58,7 @@ runs iOS 17 (375 x 667) in its usual state: a long part of it (a list of songs) 
   `min(400px, 90%)`), not a `width` or `min-width`. A fixed width of 15rem (240px) or more is refused by
   `tests/fluid-layout.node.test.ts` unless it says in `ALLOWED` what keeps it on a screen. A small control (an icon, a button) may have a size.
 - **A page or a dialog that is added is tested on a phone.** `tests/mobile-layout.playwright.ts` visits every page of
-  `tests/mobile-pages.ts` at 320 x 568, 375 x 667 and 390 x 844 (Chromium, and WebKit in the iOS job), fails on anything that
+  `tests/mobile-pages.ts` at 320 x 568, 375 x 667 and 390 x 844 (Chromium, and WebKit in its own CI job), fails on anything that
   scrolls sideways, and opens every `<app-modal>` on the page to measure it. A new route fails the node test until it is in that
   list (or says why it cannot be). A dialog on a page the test visits is opened by it; one that only has its content after something
   happens (data, a choice) also gets a test of its own at 320px, as the print dialog's (`tests/setlist-print.playwright.ts`).
@@ -154,8 +154,8 @@ Names of stores and tables say which they are in (an IndexedDB *store*, a D1 *ta
 
 Changes reach `main` only through pull requests (`docs/CI.md`): never commit to or push `main`.
 
-- Work on a branch, `<agent>/<topic>` (e.g. `claude/pad-fades`), in a git worktree of your own when
-  another agent may be working in the same checkout: inside the repository, in
+- Work on a branch, `<agent>/<topic>` (e.g. `claude/pad-fades`), in a git worktree of your own (several
+  agents work at once, and the primary checkout is the user's): inside the repository, in
   `.claude/worktrees/<topic>` (git-ignored; what `claude --worktree` makes), not next to it.
   **Run `just setup` in a new worktree before anything else**: it has no `node_modules` of its own, and
   tools then quietly use the primary checkout's, which can be a different version (the browser tests
@@ -169,16 +169,16 @@ Changes reach `main` only through pull requests (`docs/CI.md`): never commit to 
 - **Read the result of every check; never throw it away.** Do not send a check's output to `/dev/null`
   or run it and look only at the next one: a suite's failure then goes unseen and reaches CI (a removed
   component left two unused messages, which the node tests catch, and the node tests had been run with
-  their output discarded). Run every step `just ci` runs, one at a time, as its `just` recipe, each with its exit status and
-  failure lines in view: `just format`, `just check` (Biome, `tsc -b`, knip), `just test-node`, `just test-unit`,
-  `just coverage-check` after a full run of both, and Playwright (`just test-e2e chromium`). If `just ci`
-  cannot run to the end here (the dependency audit needs the network), run the rest as those recipes:
+  their output discarded). `just ci` stops at the first step that fails: read that step's failure lines, fix it and run it again.
+  If it cannot run to the end here (the dependency audit needs the network), run the steps after that one as
+  their own recipes (the `ci` recipe in the `justfile` lists them), each with its exit status and failure lines in view:
   that is no reason to skip any of them. Say a check passes only when its result was seen to; when one was not run, say so.
+- **Log what a test catches**, once its cause is known: a real defect, or a test that was wrong or flaky (`just test-catch '<json>'`;
+  the fields are in `docs/TESTING.md`, "The log of what the tests catch"). It is one file for all the worktrees, not in the repository: never make one in `docs/`.
 - Never merge your own pull request. They are merged with "Create a merge commit": no rebase or squash.
-- At the end of a session, `just wrap-up`: it fast-forwards the primary checkout's `main` to
-  `origin/main` and lists the worktrees and branches whose pull request has merged (`--prune`
-  removes the clean ones). A session confined to its own worktree cannot touch the primary checkout:
-  say so and ask the user to run it (`! just wrap-up`).
+- Nothing needs tidying at the end of a session: a new worktree starts from `origin/main`, not from the primary
+  checkout. `just wrap-up` (bring the primary checkout's `main` up to date, list or `--prune` what has merged) is the user's,
+  for now and then. Do not run it or ask for it as a routine: `--prune` also removes a clean worktree another agent is still in.
 
 ## Previewing a branch for the user (away from the computer)
 

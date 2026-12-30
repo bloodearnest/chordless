@@ -12,7 +12,8 @@ so what CI runs can be run, and fixed, locally.
    For an agent this is enforced: `just ci` leaves the commit's SHA in `ci-passed` in the checkout's git directory when it passes
    with nothing uncommitted, and a Claude Code hook (`.claude/settings.json`, `scripts/require-ci.sh`) refuses `git push` and
    `gh pr create` while the stamp is not this commit's (a new commit needs a new run). A change that touches only `docs/`,
-   `.github/`, `TODO` or Markdown at the root is not checked by CI either, and goes without. The hook is a guard against
+   `.github/`, `TODO` or Markdown at the root goes without. (CI does check `.github/`, root Markdown and `docs/openapi.json`, below:
+   run `just lint-actions` for a workflow and `just check` for the API contract before pushing.) The hook is a guard against
    skipping the run, not a substitute for reading its result.
 3. The pull request needs `ci-ok` to pass, CodeQL's findings below the ruleset's thresholds, and the
    approvals the ruleset asks for. It need not be up to date with `main` (that would cost another run of
@@ -31,8 +32,7 @@ to an underlying branch or merge conflicts can still require an update and fresh
 PR's base does not itself trigger this repository's CI (`pull_request` uses the default opened,
 synchronize and reopened events). The checks on `main` before deployment still run after merges.
 
-`docs/test-catches.jsonl` continues to name a fix by its pull request (`"#42"`), including fixes from
-before merge commits were enabled; `docs/stats.jsonl` records each run's tree as well as its commit.
+`docs/stats.jsonl` records each run's tree as well as its commit.
 
 To switch an existing repository, first apply the `main` ruleset change (allow `merge`, remove linear
 history), then enable merge commits and disable rebase merging in GitHub's repository settings.
@@ -125,7 +125,7 @@ outside `ci-ok` and any failure shows on the scheduled workflow.
 On a failure, the end-to-end jobs keep the Playwright report and traces as an artifact for a week, and
 the failing tests are marked on the pull request's diff. Each also lists, in its summary, the tests that
 only passed on a retry (`scripts/flaky-summary.ts`, from the JSON report): `retries: 2` keeps one flaky
-test from failing a run, and would hide it. Log each in `docs/test-catches.jsonl` (kind `flaky`).
+test from failing a run, and would hide it. Find out why each did, and log it (`just test-catch`, kind `flaky`: `docs/TESTING.md`).
 
 ### Performance budgets
 

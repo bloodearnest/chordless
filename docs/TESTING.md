@@ -42,8 +42,24 @@ coverage (lines, branches, functions; the end-to-end suite has none, and the nod
 wrangler, listed as `notMeasured`) with the commit, as a
 line in `docs/stats.jsonl`: one line per commit, the latest run on it. The suites leave what it
 reads in `.stats/` and `coverage/` when they run in full, so a run of some files does not
-record anything. `docs/test-catches.jsonl` is the other record: the real bugs the tests found,
-which the agent logs as it works (see CLAUDE.md).
+record anything.
+
+### The log of what the tests catch
+
+When a test fails, and the cause is known, add a line for it:
+
+```bash
+just test-catch '{"suite": "node|unit|e2e", "test": "file › name", "kind": "regression|existing-bug|test-bug|flaky", "summary": "one sentence", "caught_by": "new-test|existing-test"}'
+```
+
+- It is one file, `test-catches.jsonl` in the git directory that every worktree of a clone shares (`just test-catch` says where), so
+  it outlives the worktree. It is not committed. (Until 2026-12-30 each worktree had its own in `docs/`, which went with it.)
+- `regression` is a bug in code being changed at the time, work in progress too; `existing-bug` was already there. `test-bug` and
+  `flaky` are failures where the test was at fault, to see which tests cost more than they catch.
+- `caught_by`, for the two kinds of bug only, is `existing-test` when a test that was already there failed, and `new-test` when one
+  written with the change found it.
+- `fix` is the branch you are on unless you give it (`"#42"`), and `date` is today.
+- Not logged: a test written first that fails as expected, or code broken on purpose to check a test.
 
 The Help pages show pictures of the real controls (`public/help/`, light and dark). `just test`
 retakes them first, with `tests/help-images.shots.ts` (`just help-images` alone does the same), so
@@ -296,8 +312,7 @@ the generators could not reach.
   throws), not what the code does. Where the code and the rule disagree, either the code is wrong
   or the rule is: `{ todo: '...' }` keeps a disagreement that is for the owner to decide in view
   (it runs, reports, and does not fail the suite) until it is settled.
-- A bug a generator finds is kept as an example test as well, and logged in
-  `docs/test-catches.jsonl`.
+- A bug a generator finds is kept as an example test as well, and logged (`just test-catch`).
 - A property that cannot fail is no property: break the code on purpose once and see it fail.
 - `tests/space-data-merge.node.test.ts` checks the three-way merge of a space record
   (`mergeSpaceRecord`, which lays this device's edits over the server's) with generated edits: an edit

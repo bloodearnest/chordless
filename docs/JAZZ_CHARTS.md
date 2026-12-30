@@ -167,8 +167,8 @@ Read through the reader (`Moonlight Sonata (leadsheet)`, 69 measures, from a not
   squeezed has its chords fitted smaller (`fitOf`, to 60%: five chords in a bar). On a narrow screen the whole page's chords are a
   little smaller (to 88%) rather than have fewer cells.
 - **Each bar is measured at full size, on its own** (the page's scale and its own fit are put to 1 for the measure and back, with no paint
-  between): a measure of the chords as drawn would depend on the size it chose, and the page would never settle (a catch, in
-  `test-catches.jsonl`). The grid waits for its chords to be drawn before it measures.
+  between): a measure of the chords as drawn would depend on the size it chose, and the page would never settle (a test
+  caught it). The grid waits for its chords to be drawn before it measures.
 - Equal widths apply to every bar group, including charts that mark their bars by hand.
 
 ## Odd bars: 3/4 among 4/4, 5/4, 6/8 and 3/8

@@ -45,16 +45,16 @@ just format lint test
 | Recipe | What it does |
 | --- | --- |
 | `just format` | Formats with Biome |
-| `just lint` | Lints with Biome, type-checks with `tsc -b`, and runs knip (unused files, exports and dependencies; see `knip.json`) |
+| `just lint` | `just check` (Biome, `tsc -b`, knip and `wrangler.toml`; no network), and the Terraform stacks, the workflows and the npm packages |
 | `just test` | Runs the three suites below |
-| `just test-node` | Node tests (the worker, event names) |
+| `just test-node` | Node tests (the Worker, the scripts and code that needs no browser). Takes files too |
 | `just test-unit` | Browser unit tests, in Web Test Runner. Takes files: `just test-unit tests/db.test.ts` |
 | `just test-browser-headless` | End-to-end tests, in Playwright. Takes files and options: `just test-browser-headless tests/live.playwright.ts --repeat-each=5` |
 | `just test-browser-ui` | Playwright's UI, to step through a test |
 | `just test-browser-headed` | Playwright with a visible browser |
 | `just coverage` | Node and browser unit test coverage, merged, in `coverage/index.html` |
 | `just ci` | What CI runs, on Linux: run it before opening a pull request ([docs/CI.md](docs/CI.md)) |
-| `just wrap-up` | At the end of a session: fast-forward `main`, list merged branches and worktrees |
+| `just wrap-up` | Now and then: fast-forward `main`, list merged branches and worktrees (`--prune` removes them) |
 
 [docs/TESTING.md](docs/TESTING.md) covers what each suite is for and how to write tests.
 
@@ -64,7 +64,7 @@ just format lint test
 | --- | --- |
 | `just setup` | First-time setup (see above) |
 | `just build` | Builds the app and the Worker into `dist/` |
-| `just preview` | Serves the build in `dist/` on port 8788, as production would |
+| `just preview` | Builds, and serves the build in `dist/` on port 8788, as production would |
 | `just deploy` | Builds, then deploys the Worker and the built app to Cloudflare |
 
 ## Conventions
