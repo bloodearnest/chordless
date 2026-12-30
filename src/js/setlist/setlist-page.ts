@@ -118,7 +118,7 @@ import { onlyKeysChanged, placeOfViewed } from './changed-setlist.ts'
 import { DetailsController } from './details-controller.ts'
 import { DrawingController } from './drawing-controller.ts'
 import { hideEditHint, showEditHint } from './edit-hint.ts'
-import { enterEditMode, isEditMode, leaveEditMode } from './edit-mode-ui.ts'
+import { isEditMode, setBodyEditMode } from './edit-mode-ui.ts'
 import { autohideHeader } from './header-autohide.ts'
 import { InstrumentController } from './instrument-controller.ts'
 import { listenForNavigationKeys } from './keyboard-navigation.ts'
@@ -298,7 +298,7 @@ export class SetlistPage {
     this.overview = new OverviewController(this)
     this._onSectionDefaultsChanged = this._handleSectionDefaultsChanged.bind(this)
 
-    this._onLiveChange = () => this.header.refreshLive()
+    this._onLiveChange = () => this.header.refresh()
   }
 
   /** The space the setlist is in (a section's song may have preferences of the user's) */
@@ -321,8 +321,7 @@ export class SetlistPage {
   /** This setlist is open: join its room, so changes others make arrive at once (docs/LIVE_SYNC.md) */
   _joinRoom(setlist: Setlist) {
     goLive(this.header.liveUrl(), setlistTitle(setlist, 'short'), this._database().spaceId)
-    this.header.refreshLive()
-    this.header.watchSync(setlist)
+    this.header.refresh()
   }
 
   async start() {
@@ -713,8 +712,7 @@ export class SetlistPage {
         this.sections.listen()
 
         // Set up key selector
-        this.header.showCurrentKey()
-        this.header.showCurrentCapo()
+        this.header.refresh()
 
         // Set up Intersection Observer to auto-detect current song
         this.setupSectionObserver()
@@ -924,7 +922,8 @@ export class SetlistPage {
 
   async exitEditMode() {
     if (isEditMode()) {
-      this.header.leaveEditMode()
+      setBodyEditMode(false)
+      this.header.refresh()
 
       // Update all sections to reflect non-edit mode
       void this.sections.applyAll()
@@ -1090,11 +1089,9 @@ export class SetlistPage {
         },
         { signal }
       )
-      shareDialog.addEventListener(
-        SetlistShareChangeEvent.type,
-        () => this.header.refreshShareButton(),
-        { signal }
-      )
+      shareDialog.addEventListener(SetlistShareChangeEvent.type, () => this.header.refresh(), {
+        signal,
+      })
     }
 
     this._listenToPrint(signal)
@@ -1192,7 +1189,7 @@ export class SetlistPage {
       if (event.value) song.parsed.metadata.x_chordless_range = event.value
       else delete song.parsed.metadata.x_chordless_range
     }
-    this.header.showCurrentKey()
+    this.header.refreshRange()
   }
 
   /** The setlist's date, name or leader has changed: the header says them, and the menu's heading and the window's title */
@@ -1376,7 +1373,7 @@ export class SetlistPage {
   /** Keep the section states and capos on this device (see loadState) */
   saveState() {
     // (a section shown another way may change how the whole song is: the bar says so)
-    this.header.showDisplay()
+    this.header.refresh()
     saveSetlistLocalState(
       this.currentSetlistId,
       { sectionState: this.sections.states, capoValues: this.instrument.capos() },
@@ -1419,23 +1416,14 @@ export class SetlistPage {
         // We're on song view - handle song edit mode
         if (!isEditMode()) {
           editModeEntered()
-          enterEditMode(this.root, appHeader, {
-            capoEnabled: this.instrument.capoEnabled,
-            pitchEnabled: this.instrument.pitchEnabled,
-            keyEditable: this.access.mayChangeSong(this.songs[this.currentSongIndex]),
-          })
+          setBodyEditMode(true)
+          this.header.refresh()
           // Update all sections based on edit mode
           void this.sections.applyAll()
           showEditHint()
         } else {
           hideEditHint()
-          // (each edit saved itself as it was made: this stamps the setlist as modified)
-          leaveEditMode(this.root, appHeader, async () => {
-            await this.annotations.healShared()
-            await this.editSetlist(() => undefined)
-          })
-          // Refresh song sections immediately so their controls begin fading out in sync
-          void this.sections.applyAll()
+          void this.exitEditMode()
         }
       },
       { signal }
@@ -1508,7 +1496,7 @@ export class SetlistPage {
             if (this._melodyOn.has(index)) await this.setMelodyMode(index, false)
             await this.sections.setSongDisplay(index, event.display)
           }
-          this.header.showDisplay()
+          this.header.refresh()
         },
         { signal }
       )
@@ -1540,19 +1528,17 @@ export class SetlistPage {
     } else {
       setSongUserPref(song.songId, this._database().spaceId, name, value as string)
     }
-    this.header.showSongSettings()
+    this.header.refresh()
     this.dispatchSongChange(song)
   }
 
   /**
-   * Save a change to a song's settings (through its SongModel), show the new value in the
-   * header's metadata, and bring the settings popover up to date. One that could not be saved is told of, and is
+   * Save a change to a song's settings (through its SongModel), and have the header show it. One that could not be saved is told of, and is
    * shown all the same: a late change of key has to work in a service, saved or not
    */
   async _saveSongSetting(
     song: RuntimeSong,
-    change: (model: Awaited<ReturnType<SetlistPage['_songModel']>>) => void,
-    shown: Partial<Pick<MusicalMetadataDisplay, 'keyValue' | 'capoValue' | 'bpm'>>
+    change: (model: Awaited<ReturnType<SetlistPage['_songModel']>>) => void
   ): Promise<boolean> {
     const model = await this._songModel(song)
     change(model)
@@ -1561,8 +1547,7 @@ export class SetlistPage {
       const stored = await model.save()
       if (stored && !this._disposed) this.#takeStored(stored)
     })
-    this.header.showMetadata(shown)
-    this.header.showSongSettings()
+    this.header.refresh()
     return saved
   }
 
@@ -1580,7 +1565,7 @@ export class SetlistPage {
     const song = this.songs[this.currentSongIndex]
     song.currentBPM = newValue
     song.metadata = { ...song.metadata, tempo: newValue }
-    await this._saveSongSetting(song, model => model.setTempo(newValue), { bpm: newValue })
+    await this._saveSongSetting(song, model => model.setTempo(newValue))
     this.overview.refreshSongs()
     this._tellMediaPlayer()
   }
@@ -1593,10 +1578,7 @@ export class SetlistPage {
 
     song.currentCapo = normalized
     const index = this.currentSongIndex
-    await this._saveSongSetting(song, model => model.setCapo(normalized), {
-      capoValue: normalized,
-    })
-    this.header.showCapo(normalized, song.currentKey)
+    await this._saveSongSetting(song, model => model.setCapo(normalized))
     void this.refreshSong(index)
   }
 
@@ -1608,15 +1590,13 @@ export class SetlistPage {
     song.currentKey = newKey
     const index = this.currentSongIndex
     songTransposed()
-    const saved = await this._saveSongSetting(song, model => model.setKey(newKey), {
-      keyValue: newKey,
-    })
+    const saved = await this._saveSongSetting(song, model => model.setKey(newKey))
     // (it is drawn from its entry, which has the old key where the new one was not kept)
     if (!saved) song._setlistEntry = { ...song._setlistEntry, key: newKey }
 
     // Re-render the song with transposition
     await this.reRenderSong(index)
-    this.header.showKey(newKey)
+    this.header.refresh()
     this._tellMediaPlayer()
 
     // Ensure the pad for this key is cached for upcoming playback
@@ -1666,17 +1646,13 @@ export class SetlistPage {
     // who control the setlist to change)
     if (shared && originalKey && song.currentKey !== originalKey) {
       await this.handleKeyChange(originalKey)
-    } else if (originalKey) {
-      // Key is already correct (or not theirs to put back), just update displays
-      this.header.showMetadata({ keyValue: song.currentKey })
-    } else {
+    } else if (!originalKey) {
       console.warn('[resetCurrentSong] No original key found in metadata!')
     }
 
     // Show the tempo (the key reset does not), in the settings too, and tell the media player so
     // the click follows
-    this.header.showMetadata({ bpm: song.currentBPM || null })
-    this.header.showSongSettings()
+    this.header.refresh()
     this.dispatchSongChange(song)
     this.overview.refreshSongs()
 
@@ -2184,7 +2160,7 @@ export class SetlistPage {
     this.overview.refreshSongs()
     await this.refreshSong(index)
     // (after its sections: the bar says whether they are all lyrics, or chords)
-    if (this.currentSongIndex === index) this.header.showBar(song)
+    if (this.currentSongIndex === index) this.header.refresh()
   }
 
   /** Draw one song again from another entry, in its place, the rest of the page as it is */
@@ -2242,7 +2218,7 @@ export class SetlistPage {
 
   /** The annotations drawn have changed: the bar says whether the song has one on the whole of it */
   annotationsShown() {
-    this.header.showAnnotated()
+    this.header.refresh()
   }
 
   /** Change the song at `index`, in the setlist as it is stored, and show it so */

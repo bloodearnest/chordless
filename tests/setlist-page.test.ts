@@ -300,7 +300,8 @@ describe('the setlist page', () => {
         went.push(index)
       }
       void page.addSong()
-      await waitUntil(() => root.querySelector('song-list'))
+      // (its list is there before the window is, and before its songs are)
+      await waitUntil(() => root.querySelector('app-modal#add-song-modal')?.hasAttribute('open'))
       const picked = page.addPicked(asLibrarySong(songs[1]))
       await waitUntil(isAsked)
       return { setlist, picked }
@@ -1029,7 +1030,7 @@ describe('the setlist page', () => {
         await open()
         page.sectionObserver?.disconnect()
         page.currentSongIndex = 0
-        page.header.showCurrentCapo()
+        await page.header.show(must(page.songs[0]), true)
         const selector = must(
           root.querySelector<HTMLElement & { referenceKey: string }>('#capo-selector')
         )
@@ -1144,7 +1145,7 @@ describe('the setlist page', () => {
         page.sectionObserver?.disconnect()
         page.currentSongIndex = 0
         const metadata = must(root.querySelector<MusicalMetadataDisplay>('#musical-metadata'))
-        page.header.showPitch()
+        await page.header.show(must(page.songs[0]), true)
         expect(metadata.instrument).to.equal('')
         setPitchPreference('eb')
         window.dispatchEvent(new PitchPreferenceEvent('eb'))
@@ -1165,7 +1166,7 @@ describe('the setlist page', () => {
         page.sectionObserver?.disconnect()
         page.currentSongIndex = 0
         const bar = must(root.querySelector<SongBar>('#song-bar'))
-        page.header.showPitch()
+        page.header.refresh()
         expect(bar.pitch).to.equal(true)
         setPitchControlsPreference(false)
         window.dispatchEvent(new PitchControlsEvent(false))

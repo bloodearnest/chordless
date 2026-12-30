@@ -3,12 +3,7 @@ import { t } from '../text.ts'
 import '../../components/add-song-modal.ts'
 import '../../components/app-header.ts'
 import '../../components/app-modal.ts'
-import '../../components/capo-selector.ts'
-import '../../components/key-selector.ts'
-import '../../components/live-status.ts'
-import '../../components/pitch-selector.ts'
-import '../../components/musical-metadata-display.ts'
-import '../../components/setlist-bar.ts'
+import '../../components/setlist-header.ts'
 import '../../components/setlist-info-dialog.ts'
 import '../../components/setlist-overview.ts'
 import '../../components/setlist-print-dialog.ts'
@@ -24,8 +19,6 @@ import '../../components/song-structure-dialog.ts'
 import '../../components/song-version-dialog.ts'
 import '../../components/song-section.ts'
 import '../../components/song-twice-dialog.ts'
-import '../../components/song-bar.ts'
-import '../../components/song-settings-popover.ts'
 import { currentInstallMode } from '../app/install.ts'
 import { goTo } from '../app/navigation.ts'
 import { buildUrl } from '../app/router.ts'
@@ -53,38 +46,7 @@ export function setlistTemplate({
   belowHeader?: unknown
 }) {
   return html`
-      <app-header
-        id="app-header"
-        heading=${t('page-loading')}
-        ?show-edit-toggle=${editable}
-        show-info-button
-      >
-        <setlist-sync-mark slot="live" id="setlist-sync"></setlist-sync-mark>
-        <live-status slot="live"></live-status>
-        <div slot="controls" class="header-controls-slot">
-          <!-- Musical metadata display / settings trigger -->
-          <musical-metadata-display
-            id="musical-metadata"
-            key-value=""
-            capo-value="0"
-            bpm=""
-            time-signature=""
-          ></musical-metadata-display>
-
-          <!-- Song settings popover (the key, the tempo, and reset) -->
-          <song-settings-popover id="song-settings-popover">
-            <key-selector id="key-selector" slot="key-selector"></key-selector>
-          </song-settings-popover>
-        </div>
-        <!-- The bar under the header, in edit mode: the song's structure and annotation, and each person's own (how it is
-             shown, capo, instrument pitch, pads) -->
-        <song-bar id="song-bar" slot="bar" hidden>
-          <capo-selector id="capo-selector" slot="capo"></capo-selector>
-          <pitch-selector id="pitch-selector" slot="pitch"></pitch-selector>
-        </song-bar>
-        <!-- The same for the overview: how the person plays this setlist (tuning, instrument pitch) -->
-        <setlist-bar id="setlist-bar" slot="bar"></setlist-bar>
-      </app-header>
+      <setlist-header ?editable=${editable}></setlist-header>
       ${belowHeader}
 
       <main id="main-content">

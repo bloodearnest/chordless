@@ -3,7 +3,6 @@
  * section, and the overview's drag and add-song wiring, driven as a user does.
  */
 import { expect } from '@open-wc/testing'
-import { EditModeToggleEvent } from '../src/components/app-header.ts'
 import { SongSettingsClickEvent } from '../src/components/musical-metadata-display.ts'
 import { SongSelectEvent } from '../src/components/song-list.ts'
 import type { SongSettingsPopover } from '../src/components/song-settings-popover.ts'
@@ -26,23 +25,6 @@ const { describe, it, afterEach } = window
 describe('the setlist page: corners', () => {
   const rig = useSetlistPage()
   const { $, $$ } = rig
-  const header = () => must($<HTMLElement>('#app-header'))
-
-  it('fades the edit controls with edit mode, and hides them once faded out', async () => {
-    await rig.open()
-    rig.page.showSong(0, true)
-    const edit = document.createElement('button')
-    edit.className = 'edit-mode-control'
-    edit.style.display = 'none'
-    rig.root.append(edit)
-    header().dispatchEvent(new EditModeToggleEvent())
-    expect(edit.style.display).to.equal('')
-    await waitUntil(() => edit.classList.contains('fade-in'), 'the controls to fade in')
-    header().dispatchEvent(new EditModeToggleEvent())
-    expect(edit.classList.contains('fade-in')).to.equal(false)
-    await waitUntil(() => edit.style.display === 'none')
-    expect(edit.style.display).to.equal('none')
-  })
 
   it('opens the song settings from the musical metadata', async () => {
     await rig.open()
@@ -264,11 +246,11 @@ describe('the setlist page: corners', () => {
     ]) {
       $(selector)?.remove()
     }
-    rig.page.header.showButtons()
+    rig.page.header.refresh()
     rig.page.header.refreshShare()
-    rig.page.header.refreshLive()
+    rig.page.header.refresh()
     rig.page._listenToControls()
-    rig.page.header.showCurrentKey()
+    rig.page.header.refresh()
     rig.page.sections.listen()
     rig.page.setupSectionObserver()
     rig.page.setupKeyboardNavigation()
@@ -278,19 +260,18 @@ describe('the setlist page: corners', () => {
   it('shows no capo when it is off, and a capo of none when a song has not one', async () => {
     await rig.open()
     rig.page.showSong(0, true)
-    rig.page.header.showCapo(2)
+    rig.page.header.refresh()
     rig.page.songs[0].currentCapo = undefined as never
     setCapoPreference(true)
     expect(rig.page.instrument.capoEnabled).to.equal(true)
-    rig.page.header.showCurrentKey()
+    rig.page.header.refresh()
     void rig.page.header.show(rig.page.songs[0])
     rig.page.currentSongIndex = -1
     setCapoPreference(false)
     setCapoPreference(true)
-    rig.page.header.showCurrentCapo()
-    rig.page.header.showCurrentKey()
+    rig.page.header.refresh()
     rig.page.currentSongIndex = 0
-    rig.page.header.showCurrentCapo()
+    rig.page.header.refresh()
     expect(rig.errors).to.deep.equal([])
   })
 
@@ -447,7 +428,7 @@ describe('the setlist page: corners', () => {
     it('has nothing to update when the page has no dot', async () => {
       await rig.open()
       $('live-status')?.remove()
-      expect(() => rig.page.header.refreshLive()).to.not.throw()
+      expect(() => rig.page.header.refresh()).to.not.throw()
     })
   })
 })

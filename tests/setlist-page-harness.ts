@@ -48,6 +48,7 @@ export function useSetlistPage() {
     giveChart,
     addedForOneself,
     open,
+    view,
     drawAll,
     $,
     $$,
@@ -142,6 +143,12 @@ export function useSetlistPage() {
     // about what reaches every song, so every one is drawn, unless a test asks for the page as it is
     if (!options.windowed) await drawAll()
     return setlist
+  }
+
+  /** Go to a song, with the header's controls its own at once and not after their fade */
+  async function view(index: number) {
+    rig.page.showSong(index, true)
+    await rig.page.header.show(must(rig.page.songs[index]), true)
   }
 
   /** Draw every song of the page, as the page does for the ones near the one in view */
