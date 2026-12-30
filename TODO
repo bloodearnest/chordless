@@ -1,6 +1,7 @@
 song data
 - chart editor: docs/CHART_EDITOR.md, "The song editor". A song's words and chords are changed on its lead sheet, or its chart as text, and saved as
   a variant, or a mistake is put right in the song itself. Next: a chord changed in one verse alone; then chords added where nobody sings, from the bar grid
+- key changes in a setlist, and those written in charts shown in the order: docs/KEY_CHANGES.md, a design for the owner to approve
 - chart editor, later: beside the box to edit a chart as text, offer to download it as a ChordPro file, to change in another app and import again
   (the owner, 2026-12-29). The file says which song it is, by its id, in a directive of our own (as `x_chordless_part` is), so that importing it finds the
   song and variant it came from. An id is a hint and not a permission: the import still looks at the library the person may change
