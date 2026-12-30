@@ -74,14 +74,8 @@ help
   and wrapped in a 90% wide modal
 
 ui (Lit components: CLAUDE.md, "UI is Lit components"; each hand-built place is marked "not yet a Lit component")
-- the setlist page (setlist-page.ts, SetlistPage and its helpers in src/js/setlist/) is a plain class
-  that drives setlist-view's DOM by hand (about 100 querySelector/hidden/textContent/classList uses).
-  Move it into Lit in steps, each its own PR: the header (SetlistHeader sets hidden and aria-label on
-  app-header's parts: make them app-header properties), the missing-song note in _drawSong, the
-  #overview and #song-N wrappers of renderFullSetlist (render them from setlist-view's template), then
-  the section and edit-mode state. Plan it first: this is the live page, keep swipe/scroll behaviour
-- the grit rule cannot see a component's parts being changed from outside (querySelector then hidden,
-  textContent, classList): consider a second rule for that once the setlist page is moved
+- the setlist page (SetlistPage and its helpers in src/js/setlist/) changes its page by hand: moving it into Lit, in steps, is docs/SETLIST_PAGE_LIT.md
+  (step 1 is done). The last step is a second lint rule, for a component's parts being changed from outside, which the one there is cannot see
 - the installed Android app has a navy strip behind the system's bar at the bottom: Chrome paints it in the
   manifest's theme_color. The page is only drawn there with viewport-fit=cover and Chrome's
   WebAppShortEdgesCutoutMode, with its enable_standalone parameter, which is off by default (read in Chrome's
