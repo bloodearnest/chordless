@@ -1,4 +1,4 @@
-/** The chart in a PDF, as ChordPro (docs/PDF_CHARTS.md) */
+/** The chart in a PDF, as ChordPro (docs/PDF_CHARTS.md). For the Worker: the app reads no PDFs (tests/no-pdf-reader-in-app.node.test.ts) */
 import { readPages } from '../score/score-pdfjs.ts'
 import { type LaidOutChart, readChartLayout } from './chart-layout.ts'
 
