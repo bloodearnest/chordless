@@ -180,6 +180,14 @@ describe('the sync of a space', function () {
     songsChangedHere()
   }
 
+  it('recognises the account on the first song index before the setlist read', async () => {
+    const id = await church()
+    instead = request =>
+      request === 'GET /api/teams/team-1/library/songs' ? json(200, { songs: [] }) : null
+    await syncSpaceDataFor(id)
+    expect(asked).to.include('GET /api/teams/team-1/data')
+  })
+
   for (const [name, make, songs, data] of [
     ['Personal space', personal, '/api/libraries/lib1/songs', '/api/account/setlists'],
     ['church team', church, '/api/teams/team-1/library/songs', '/api/teams/team-1/data'],

@@ -8,7 +8,7 @@ import type { LibraryClash, LibraryClashKind, SongRecord } from '../data-types.t
 import type { ChordlessDB } from '../db.ts'
 import { NO_CHANGE } from '../db.ts'
 import { copyAsVariant } from '../library/chart-edit.ts'
-import { type LibraryRoot, libraryRoot } from '../library/library-root.ts'
+import { type LibraryRoot, libraryRoot, librarySyncKey } from '../library/library-root.ts'
 import { firstDetails, recordFrom, sentAsTheyAre } from '../library/song-fields.ts'
 import { normalizeTitle } from '../library/song-title.ts'
 import { recordSpan, tally } from '../telemetry/telemetry.ts'
@@ -23,7 +23,8 @@ import {
   metadataHash,
   prepareBundle,
   remoteMetadata,
-  type SongBundle,UnreadableBundle,
+  type SongBundle,
+  UnreadableBundle,
 } from './library-bundle.ts'
 import { eachThenTell, PartlySynced } from './partly-synced.ts'
 import {
@@ -218,6 +219,7 @@ export async function syncPersonalLibrarySongs(
 }
 
 export interface SongSyncOptions {
+  onAccount?: (account: string) => void
   /** Songs processed in this pass, including downloads, updates and new uploads. */
   report?: ReportSongs
   /** Told how many of the songs to send have been sent, as they go (a move shows it) */
@@ -325,7 +327,7 @@ async function syncLibrarySongsAt(
   connection: WorkerConnection,
   options: SongSyncOptions = {}
 ): Promise<void> {
-  const key = db.teamId ? db.dbName : `${root.name}:${db.dbName ?? ''}`
+  const key = librarySyncKey(root, db.dbName ?? '', Boolean(db.teamId))
   const active = running.get(key)
   // Two team routes can reach the same church library on this device. Its setlists still
   // sync independently. An edit during the pass always gets another comparison.
@@ -384,7 +386,7 @@ async function syncLibrarySongsNow(
   key: string,
   db: ChordlessDB,
   connection: WorkerConnection,
-  { progress, report }: SongSyncOptions,
+  { progress, report, onAccount }: SongSyncOptions,
   second = false
 ): Promise<void> {
   const changesBefore = changes
@@ -400,6 +402,7 @@ async function syncLibrarySongsNow(
     },
     connection
   )
+  onAccount?.(response.headers.get('X-Chordless-Account') ?? '')
   if (response.status === 304) {
     // (nothing new: no song is read, which is what a sync with nothing to do should cost)
     tally('chordless.sync.songs_index_ms', Math.round(performance.now() - indexStarted))

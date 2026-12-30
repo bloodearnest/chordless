@@ -1,4 +1,5 @@
 import { chromium } from '@playwright/test'
+import { sha256Hex } from '../src/js/utils/bytes.ts'
 import { makeSetlist } from './builders.ts'
 import { expect, openApp, test } from './fixtures.ts'
 import { initialSetlist } from './space-server-fake.ts'
@@ -63,9 +64,13 @@ test('a worker sends and refreshes setlists after the last Chordless tab closes'
         window.fetch = async (input, init) => {
           const path = new URL(input instanceof Request ? input.url : String(input), location.href)
             .pathname
-          if (path === '/api/libraries/mine/songs') return Response.json({ songs: [] })
-          if (path === '/api/account/setlists')
+          if (path === '/api/libraries/mine/songs')
+            return Response.json({ songs: [] }, { headers: { 'X-Chordless-Account': 'owner' } })
+          if (path === '/api/account/setlists') {
+            // The first song index must schedule downloads before this read completes.
+            await tag
             return Response.json({ setlists: [] }, { headers: { 'X-Chordless-Account': 'owner' } })
+          }
           if (path === '/api/account/overlays')
             return Response.json({ body: { settings: {}, songs: {}, setlists: {} }, version: 0 })
           return send(input, init)
@@ -107,11 +112,40 @@ test('a worker sends and refreshes setlists after the last Chordless tab closes'
       })
     await expect.poll(readSaved).toEqual({ count: 0, version: 1 })
 
+    const headers = { 'X-Chordless-Account': 'owner' }
+    const bundle = { format: 1, chordpro: '{title: On the way}', musicxml: null }
+    const song = {
+      songUuid: 'uuid-a',
+      songId: 'a',
+      title: 'On the way',
+      key: null,
+      ccli: null,
+      licence: null,
+      isDefault: true,
+      variantOf: null,
+      variantLabel: '',
+      version: 1,
+      modifiedAt: '2026-12-25',
+      contentHash: await sha256Hex(JSON.stringify(bundle)),
+    }
+    await context.route('**/api/libraries/mine/songs', async route => {
+      await route.fulfill({ headers, json: { songs: [song] } })
+    })
+    await context.route('**/api/libraries/mine/songs/uuid-a/bundle', async route => {
+      await route.fulfill({ headers, json: { song, bundle } })
+    })
     await context.route('**/api/account/setlists', async route => {
       await route.fulfill({
         headers: { 'X-Chordless-Account': 'owner' },
         json: {
-          setlists: [{ ...initialSetlist('setlist-1'), date: '2999-01-01', songs: [], version: 2 }],
+          setlists: [
+            {
+              ...initialSetlist('setlist-1'),
+              date: '2999-01-01',
+              songs: initialSetlist('setlist-1').songs.slice(0, 1),
+              version: 2,
+            },
+          ],
         },
       })
     })

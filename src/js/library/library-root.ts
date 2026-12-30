@@ -30,3 +30,8 @@ export function libraryRootOf(
   if (space?.server) return libraryRoot.personal(space.server.libraryId)
   return null
 }
+
+/** Team routes in a church share one local library and must use the same Web Lock. */
+export function librarySyncKey(root: LibraryRoot, name: string, team: boolean) {
+  return team ? name : `${root.name}:${name}`
+}

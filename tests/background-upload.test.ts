@@ -94,6 +94,7 @@ describe('background setlist delivery', () => {
   it('preserves upcoming sets on partial, stale, wrong-account or invalid responses', async () => {
     const { db, store } = await library(undefined, 'blue')
     const handle = must(db.db)
+    await store.probe()
     let calls = 0
     await refreshUpcoming(
       handle,
@@ -121,6 +122,7 @@ describe('background setlist delivery', () => {
         handle,
         church,
         async (path, init) => {
+          if (String(path).endsWith('/songs')) return snapshot({ songs: [] })
           expect(path).to.equal('/api/teams/blue/data')
           expect(new Headers(init?.headers).get('If-None-Match')).to.equal('tag')
           return response
@@ -231,7 +233,8 @@ describe('background setlist delivery', () => {
           await refreshUpcoming(
             must(db.db),
             personal,
-            async () => {
+            async path => {
+              if (String(path).endsWith('/songs')) return snapshot({ songs: [] })
               for (const [i, item] of cases.entries())
                 if (item.edited)
                   await db.updateSetlist(String(i), row => {
@@ -375,6 +378,7 @@ describe('background setlist delivery', () => {
     await deliverSetlists(
       personal,
       async path => {
+        if (String(path).endsWith('/songs')) return snapshot({ songs: [] })
         expect(path).to.equal('/api/account/setlists')
         return snapshot({ setlists: [list('new', '2999-01-01')] })
       },

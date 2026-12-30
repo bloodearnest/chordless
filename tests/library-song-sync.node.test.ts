@@ -188,7 +188,9 @@ test('library song sync reconciles offline charts, metadata and conflicts withou
     },
   }
 
-  await syncLibrarySongs('team-1', db, connection)
+  const seen: string[] = []
+  await syncLibrarySongs('team-1', db, connection, { onAccount: id => seen.push(id) })
+  assert.deepEqual(seen, [''])
   assert.equal(central.song?.version, 1)
   assert.equal(localSong?.version, 1)
   assert.equal(localSong?.libraryHash, central.song?.contentHash)
