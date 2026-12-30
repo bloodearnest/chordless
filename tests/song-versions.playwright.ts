@@ -110,6 +110,8 @@ test.describe('A song with several versions', () => {
     await page.locator('#add-song-search-input').fill('acoustic')
     await page.locator('#add-song-results song-card').click()
     await page.locator('song-version-dialog button.version', { hasText: LONG_NAME }).click()
+    // (the setlist has the song already, in its other version: both can be meant)
+    await page.locator('song-twice-dialog').getByRole('button', { name: 'Add it again' }).click()
     await expect
       .poll(() =>
         page.evaluate(async () => {

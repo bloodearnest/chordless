@@ -11,6 +11,7 @@ import {
   placesFor,
   type TriedSong,
 } from '../js/library/add-library-song.ts'
+import { songAlreadyIn } from '../js/setlist/setlist-entry.ts'
 import type { SpaceSetlist } from '../js/spaces/all-spaces.ts'
 import { spaceTitle } from '../js/spaces/space-label.ts'
 import { t } from '../js/text.ts'
@@ -82,12 +83,13 @@ export class AddToSetlistDialog extends LitElement {
 
       .actions {
         display: flex;
+        flex-wrap: wrap;
         gap: 0.75rem;
         margin-top: 1.25rem;
       }
 
       .actions .btn {
-        flex: 1;
+        flex: 1 1 auto;
         min-width: 0;
       }
     `,
@@ -129,6 +131,12 @@ export class AddToSetlistDialog extends LitElement {
     if (scope) await this.#add(tried, place, { forMe: scope === 'me' })
   }
 
+  /** Leave the library for a song of a setlist */
+  #goTo(setlistId: string, songIndex: number): void {
+    this.#modal.value?.close()
+    void goTo(buildUrl({ name: 'setlist', setlistId, songIndex }))
+  }
+
   async #makeNew(): Promise<void> {
     this._newDb = await openSpace(this._chosen.slice(NEW.length))
     await this.updateComplete
@@ -149,7 +157,7 @@ export class AddToSetlistDialog extends LitElement {
         {
           action: {
             label: t('add-setlist-open'),
-            run: () => void goTo(buildUrl({ name: 'setlist', setlistId: setlist.id, songIndex })),
+            run: () => this.#goTo(setlist.id, songIndex),
           },
         }
       )
@@ -206,7 +214,8 @@ export class AddToSetlistDialog extends LitElement {
       html`<option value=${value} ?selected=${value === this._chosen}>${words}</option>`
     const listed = ({ setlist, space }: SpaceSetlist) =>
       option(setlist.id, named(setlistTitle(setlist, 'short'), space))
-    const has = this.#place?.setlist.songs.some(({ songId }) => songId === song.id)
+    const place = this.#place
+    const has = place && songAlreadyIn(place.setlist, song)
     return html`
       <label>
         ${t('saved-setlist')}
@@ -219,14 +228,24 @@ export class AddToSetlistDialog extends LitElement {
           ${earlier.length ? html`<optgroup label=${t('add-setlist-earlier')}>${earlier.map(listed)}</optgroup>` : nothing}
         </select>
       </label>
-      ${has ? html`<p class="has">${t('saved-already')}</p>` : nothing}
+      ${has ? html`<p class="has">${has.message}</p>` : nothing}
       <p class="quiet">
         ${key ? t('add-setlist-key', { title: song.title, key }) : song.title}
         ${Object.keys(sections).length ? t('add-setlist-sections') : nothing}
       </p>
       <div class="actions">
-        <button class="btn cancel" @click=${() => this.#modal.value?.close()}>${t('action-cancel')}</button>
-        <button class="btn primary add" @click=${this.#press}>${t('import-add')}</button>
+        ${
+          // (no Cancel: a third button is more than the smallest phone has room for, and the dialog has its own to close it)
+          has
+            ? html`
+                <button class="btn add" @click=${this.#press}>${t('song-twice-add')}</button>
+                <button class="btn primary go" @click=${() => this.#goTo(place.setlist.id, has.index)}>${t('song-twice-go')}</button>
+              `
+            : html`
+                <button class="btn cancel" @click=${() => this.#modal.value?.close()}>${t('action-cancel')}</button>
+                <button class="btn primary add" @click=${this.#press}>${t('import-add')}</button>
+              `
+        }
       </div>
     `
   }

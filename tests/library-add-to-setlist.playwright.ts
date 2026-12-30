@@ -18,6 +18,18 @@ const add = page => page.getByRole('button', { name: 'Add to Setlist' })
 const dialog = page => page.locator('add-to-setlist-dialog')
 const opened = page => page.getByRole('dialog', { name: 'Add to Setlist' })
 
+/** How much of a dialog is out of sight, each way, and of the page behind it */
+const spare = (page, name: string) =>
+  page.evaluate(name => {
+    const modal = document.querySelector(name)?.shadowRoot?.querySelector('app-modal')
+    const body = modal?.shadowRoot?.querySelector('[part="body"]') as HTMLElement
+    return {
+      sideways: body.scrollWidth - body.clientWidth,
+      down: body.scrollHeight - body.clientHeight,
+      page: document.documentElement.scrollWidth - innerWidth,
+    }
+  }, name)
+
 test('a song goes in a setlist in the key and with the sections it was tried with, and the library stays open', async ({
   page,
 }) => {
@@ -62,16 +74,36 @@ for (const viewport of [
     await add(page).click()
     await expect(opened(page)).toBeVisible()
     await expect(dialog(page).getByRole('combobox')).toBeVisible()
-    const room = await page.evaluate(() => {
-      const modal = document
-        .querySelector('add-to-setlist-dialog')
-        ?.shadowRoot?.querySelector('app-modal')
-      const body = modal?.shadowRoot?.querySelector('[part="body"]') as HTMLElement
-      return {
-        sideways: body.scrollWidth - body.clientWidth,
-        down: body.scrollHeight - body.clientHeight,
-        page: document.documentElement.scrollWidth - innerWidth,
-      }
-    })
+    const room = await spare(page, 'add-to-setlist-dialog')
     expect(room).toEqual({ sideways: 0, down: 0, page: 0 })
   })
+
+test.describe('a song that the setlist has already', () => {
+  test.use({ viewport: { width: 320, height: 568 } })
+
+  test('is gone to from the library or from Add Song, and the question fits a small phone', async ({
+    page,
+  }) => {
+    await openSong(page)
+    await add(page).click()
+    await dialog(page).getByRole('button', { name: 'Add', exact: true }).click()
+    await expect(page.locator('app-toast')).toContainText('Added to')
+    await page.locator('app-toast').getByRole('button', { name: 'Dismiss' }).click()
+    await add(page).click()
+    await expect(dialog(page)).toContainText('Alpha Song is in this setlist already: song 1, in G.')
+    expect(await spare(page, 'add-to-setlist-dialog')).toEqual({ sideways: 0, down: 0, page: 0 })
+    await dialog(page).getByRole('button', { name: 'Go to it' }).click()
+    await expect(page).toHaveURL(/\/setlist\/to-come\/song\/0$/)
+
+    await page.goto('/setlist/to-come')
+    await enterEditMode(page, '#app-header')
+    await page.getByRole('button', { name: 'Add Song' }).click()
+    await page.locator('#add-song-results song-card').filter({ hasText: 'Alpha Song' }).click()
+    const twice = page.locator('song-twice-dialog')
+    await expect(twice).toContainText('song 1, in G')
+    expect(await spare(page, 'song-twice-dialog')).toEqual({ sideways: 0, down: 0, page: 0 })
+    await twice.getByRole('button', { name: 'Go to it' }).click()
+    await expect(page).toHaveURL(/\/setlist\/to-come\/song\/0$/)
+    await expect(page.locator('#add-song-modal')).not.toHaveAttribute('open')
+  })
+})

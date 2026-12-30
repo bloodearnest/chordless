@@ -288,7 +288,8 @@ export function moveEntries(
 
 /**
  * Of the setlists a song is in, those that play a version of it as a person sees it: with those of the chart it stands for, or that stands for
- * it, which is not listed as it says the same (docs/SONG_VERSIONS.md, "Collapsed"). `versions` are all the song's, those deleted too
+ * it, which is not listed as it says the same (docs/SONG_VERSIONS.md, "Collapsed"). `versions` are all the song's, those deleted too. Each setlist
+ * once: a song that is in one twice was played on one day, and not on two
  */
 export function usageOfShown(
   uuid: string,
@@ -304,7 +305,13 @@ export function usageOfShown(
     )
     if (sheet && (uuid === chart.uuid || uuid === sheet.uuid)) same.add(chart.uuid).add(sheet.uuid)
   }
-  return usage.filter(entry => same.has(versionForEntry(entry, versions)?.uuid ?? ''))
+  const counted = new Set<string>()
+  return usage.filter(entry => {
+    if (counted.has(entry.setlistId) || !same.has(versionForEntry(entry, versions)?.uuid ?? ''))
+      return false
+    counted.add(entry.setlistId)
+    return true
+  })
 }
 
 /** How many setlists any of these versions of a song is in */

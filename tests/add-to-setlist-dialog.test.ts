@@ -200,12 +200,26 @@ describe('adding a library song to a setlist', () => {
     clearToasts()
 
     const again = await open(song)
-    expect(again.text()).to.contain('Already in this setlist')
+    expect(again.text()).to.contain('is in this setlist already: song 1, in ')
     expect(again.text()).not.to.contain('The sections you changed')
     again.add()
     await added()
     expect(await songsOf(id, first)).to.have.length(2)
     expect((await sectionsOf(id, first))[1]).to.deep.equal({ 1: LYRICS })
+  })
+
+  it('opens the setlist at the song that is there, where that is chosen', async () => {
+    const id = await space('Mine')
+    const setlist = await setlistOn(id, '2099-01-04')
+    const song = await tried(id)
+    ;(await open(song)).add()
+    await added()
+    const { $, isOpen } = await open(song)
+    expect($('.add').textContent).to.equal('Add it again')
+    $('.go').click()
+    expect(isOpen()).to.equal(false)
+    expect(visited.at(-1)).to.equal(`/setlist/${setlist}/song/0`)
+    expect(await songsOf(id, setlist)).to.have.length(1)
   })
 
   it('shows its sections as they start, where the setlist had it once and the person has changed none', async () => {

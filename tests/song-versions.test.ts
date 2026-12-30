@@ -106,6 +106,16 @@ describe('the versions of a song', () => {
     expect(played('mine')).to.deep.equal(['mine'])
     expect(played('gone')).to.deep.equal(['gone'])
     expect(played('unused')).to.deep.equal([])
+
+    // (a setlist that has it twice is one time it was played, and one that has two versions of it is one of each)
+    const entries = ['mine', 'mine', 'sheet', 'chart'].map(songUuid =>
+      makeEntry({ songUuid, songId: 'ccli-1' })
+    )
+    await db.saveSetlist(makeSetlist({ id: 'twice', date: '2026-01-09', songs: entries }))
+    const more = await db.getSongUsageFromSetlists('ccli-1')
+    const times = (uuid: string) =>
+      usageOfShown(uuid, more, versions).filter(({ setlistId }) => setlistId === 'twice').length
+    expect(['mine', 'sheet', 'chart', 'unused'].map(times)).to.deep.equal([1, 1, 1, 0])
   })
 
   describe('an entry of a setlist that is to play another version', () => {

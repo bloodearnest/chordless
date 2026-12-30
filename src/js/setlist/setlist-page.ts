@@ -53,6 +53,7 @@ import {
   type SongSettingsPopover,
 } from '../../components/song-settings-popover.ts'
 import type { SongStructureDialog } from '../../components/song-structure-dialog.ts'
+import type { SongTwiceDialog } from '../../components/song-twice-dialog.ts'
 import { StructureJumpEvent } from '../../components/structure-viewer.ts'
 import { withAnnotations } from '../annotations/store.ts'
 import { DoubleClickToggleEvent, SongChangeEvent } from '../app/app-events.ts'
@@ -151,7 +152,7 @@ import {
 } from './runtime-songs.ts'
 import { isJump } from './scroll-distance.ts'
 import { SectionController } from './section-controller.ts'
-import { appendSong, notInChurchYet } from './setlist-entry.ts'
+import { appendSong, notInChurchYet, songAlreadyIn } from './setlist-entry.ts'
 import { SetlistHeader } from './setlist-header.ts'
 import { VariantsController } from './variants-controller.ts'
 
@@ -306,7 +307,7 @@ export class SetlistPage {
     this._addSongModal = new AddSongModal({
       root: this.root,
       getDb: () => this._database(),
-      onPick: song => this.addSongToSetlist(song),
+      onPick: song => void this.addPicked(song),
     })
   }
 
@@ -2063,6 +2064,20 @@ export class SetlistPage {
 
     // When viewing a song, show Overview in the setlist section
     navMenu.showOverviewLink = this.currentSongIndex >= 0
+  }
+
+  /** A song was chosen to be added: one that the setlist has already can be gone to in place of that */
+  async addPicked(song: SongWithContent): Promise<void> {
+    const there = this.currentSetlist && songAlreadyIn(this.currentSetlist, song)
+    if (!there) return this.addSongToSetlist(song)
+    const dialog = this.root.querySelector<SongTwiceDialog>('#song-twice-dialog')
+    const answer = await dialog?.ask(there.message)
+    if (answer === 'add') return this.addSongToSetlist(song)
+    if (answer !== 'go') return
+    this._addSongModal.close()
+    // (a sync can have moved it while this was asked)
+    const place = this.access.placeOf(there.entry)
+    if (place >= 0) void this.navigateTo(place)
   }
 
   async addSongToSetlist(song: SongWithContent) {
