@@ -3,7 +3,6 @@
  * song can have its own of, and whether capos are shown. All of it is theirs, kept on this device. It says what each song's chords are written
  * for, and shows it on the overview, in its bar and in the header.
  */
-import type { SetlistOverview } from '../../components/setlist-overview.ts'
 import { type PitchId, pitchSemitones } from '../chart/instrument-pitch.ts'
 import type { Tuning } from '../chart/tuning.ts'
 import {
@@ -34,8 +33,7 @@ export interface InstrumentHost {
   /** The song being viewed, -1 for the overview */
   readonly currentSongIndex: number
   readonly currentSetlistId: string | null
-  /** The overview, once it is made */
-  readonly overview: { readonly component: SetlistOverview | null }
+  readonly overview: { refresh(): void }
   readonly header: { refresh(): void }
   /** Have every song that is drawn shown as everything is for it now */
   refreshSongs(): void
@@ -183,14 +181,9 @@ export class InstrumentController {
     }
   }
 
-  showOnOverview(): void {
-    const { component } = this.#host.overview
-    if (component) Object.assign(component, this.onSetlist())
-  }
-
   /** There, in the songs' chords, and in the header. (A song shown as its lead sheet is engraved again at a new pitch; one that is not drawn, when it is) */
   #apply(): void {
-    this.showOnOverview()
+    this.#host.overview.refresh()
     this.#host.refreshSongs()
     this.#host.header.refresh()
   }

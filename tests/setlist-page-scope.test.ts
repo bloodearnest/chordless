@@ -63,7 +63,7 @@ describe('the setlist page: a setlist someone else leads', () => {
     await open()
     toggle()
     expect(rig.page.overview.editMode, 'at once').to.equal(true)
-    expect(rig.page.overview.create(rig.page.songs).controls).to.equal(true)
+    expect(rig.page.overview.component?.controls).to.equal(true)
     toggle()
 
     await rig.view(0)

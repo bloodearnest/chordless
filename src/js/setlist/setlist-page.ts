@@ -32,6 +32,7 @@ import {
   PrintRequestEvent,
   type SetlistPrintDialog,
 } from '../../components/setlist-print-dialog.ts'
+import type { SetlistRow } from '../../components/setlist-row.ts'
 import {
   type SetlistShare,
   SetlistShareChangeEvent,
@@ -44,7 +45,6 @@ import {
   SongBarStructureEvent,
   SongBarVersionEvent,
 } from '../../components/song-bar.ts'
-import '../../components/setlist-song.ts'
 import type { SongDisplay } from '../../components/song-display.ts'
 import type { SongEditor } from '../../components/song-editor.ts'
 import { type SongInfoDialog, SongRangeChangedEvent } from '../../components/song-info-dialog.ts'
@@ -111,7 +111,6 @@ import { toast } from '../toast.ts'
 import { normalizeCapo } from '../utils/capo.ts'
 import { formatSetlistDate, setlistTitle } from '../utils/date-utils.ts'
 import { errorMessage } from '../utils/errors.ts'
-import { showStatusMessage } from '../utils/status-message.ts'
 import type { ViewState } from '../views/page-view.ts'
 import { AccessController } from './access-controller.ts'
 import { AnnotationsController } from './annotations-controller.ts'
@@ -591,11 +590,7 @@ export class SetlistPage {
 
       if (!setlist) {
         console.error('[ERROR] Setlist not found in IndexedDB:', setlistId)
-        const container = this.root.querySelector<HTMLElement>('.song-container')
-        showStatusMessage(container, {
-          message: t('setlist-not-found'),
-          state: 'error',
-        })
+        this._row?.fail(t('setlist-not-found'))
         return
       }
 
@@ -611,15 +606,12 @@ export class SetlistPage {
         this.currentSetlist = setlist
         this.header.refreshShare()
         this._joinRoom(setlist)
-        this.overview.attach(null)
 
         // Update header to show setlist info
         void this.header.show(null, true)
 
-        // Clear container (will show Add Song button via overview)
-        const container = this._songContainer()
-        container.textContent = ''
-        container.appendChild(this.renderFullSetlist([]))
+        // (the overview has the Add Song button)
+        this.#showRow()
 
         // Show overview immediately
         if (songIndex >= 0) void this.navigateTo(-1, { replace: true })
@@ -666,13 +658,7 @@ export class SetlistPage {
       if (songIndex >= 0 && !shouldShowSongDirectly) void this.navigateTo(-1, { replace: true })
 
       // Render all songs on one page
-      const container = this._songContainer()
-      // Clear container and append fragment
-      container.textContent = ''
-      // (a browser with no `content-visibility` has the songs that are far from the one in view hidden: `DrawingController`)
-      container.toggleAttribute('data-hide-far', !CSS.supports('content-visibility', 'auto'))
-      const fragment = this.renderFullSetlist(songs)
-      container.appendChild(fragment)
+      const container = this.#showRow()
       // (the song to show is drawn now, before it is scrolled to; the ones near it follow)
       const shown = shouldShowSongDirectly ? songIndex : -1
       this.drawing.open(shown)
@@ -722,19 +708,27 @@ export class SetlistPage {
       })
     } catch (error) {
       console.error('Error loading setlist:', error)
-      const container = this.root.querySelector<HTMLElement>('.song-container')
-      showStatusMessage(container, {
-        message: 'Error loading songs. Please check the console.',
-        state: 'error',
-      })
-      this.overview.attach(null)
+      this._row?.fail('Error loading songs. Please check the console.')
     }
   }
 
-  _songContainer(): HTMLElement {
-    const container = this.root.querySelector<HTMLElement>('.song-container')
-    if (!container) throw new Error('The setlist page has no song container')
-    return container
+  /** The row that is swiped through: the overview, and a place for each song */
+  get _row(): SetlistRow | null {
+    return this.root.querySelector('setlist-row')
+  }
+
+  _songContainer(): SetlistRow {
+    const row = this._row
+    if (!row) throw new Error('The setlist page has no song container')
+    return row
+  }
+
+  /** Show the setlist in the row, with a place for each song and none drawn yet */
+  #showRow(): SetlistRow {
+    const row = this._songContainer()
+    this.overview.takeSongs()
+    row.show(this.overview.shown(), this.songs.length)
+    return row
   }
 
   /** The URL follows a swipe to another song or the overview (not a new history entry) */
@@ -825,37 +819,6 @@ export class SetlistPage {
   /** Put a song's chart in its place in the row, if it is not there: resolves once it is drawn */
   _drawSong(index: number): Promise<void> {
     return this.drawing.draw(index)
-  }
-
-  renderFullSetlist(songs: RuntimeSong[]) {
-    const fragment = document.createDocumentFragment()
-
-    // Create overview section rendered by Lit component
-    // biome-ignore lint/plugin: built by hand, not yet a Lit component (TODO, "ui")
-    const overview = document.createElement('div')
-    overview.id = 'overview'
-    overview.className = 'section'
-
-    // biome-ignore lint/plugin: built by hand, not yet a Lit component (TODO, "ui")
-    const place = document.createElement('div')
-    place.className = 'song-place'
-
-    place.appendChild(this.overview.create(songs))
-    this.instrument.showOnOverview()
-    this.header.refreshSubheader()
-    overview.appendChild(place)
-    fragment.appendChild(overview)
-
-    // A place in the row for every song, with the chart of those near the one in view
-    songs.forEach((_, index) => {
-      const place = document.createElement('setlist-song')
-      place.id = `song-${index}`
-      place.className = 'section'
-      // (its chart is put in when it is near the one in view: DrawingController)
-      fragment.appendChild(place)
-    })
-
-    return fragment
   }
 
   /**
@@ -1020,7 +983,8 @@ export class SetlistPage {
     const $ = <T extends HTMLElement>(selector: string) => this.root.querySelector<T>(selector)
 
     // A swipe or a wheel gesture takes over from a slide started by a key or the menu.
-    const row = $('.song-container')
+    const row = this._row
+    if (row) this.overview.listen(row, signal)
     const takeOver = () => {
       clearTimeout(this._programmaticScrollTimeout)
       this._isProgrammaticScroll = false
@@ -1187,7 +1151,7 @@ export class SetlistPage {
 
   /** Its note has: it is above the songs */
   noteChanged(): void {
-    this.overview.refreshNote()
+    this.overview.refresh()
   }
 
   /**
@@ -1704,44 +1668,13 @@ export class SetlistPage {
     this.sections.states = renumberSongs(this.sections.states, afterMove(startIndex, newIndex))
     this.saveState()
 
-    // Re-order song sections in the DOM to match new order
-    const container = this._songContainer()
-
-    // Get all song sections in their current DOM order
-    const songSections = Array.from(
-      this.root.querySelectorAll<HTMLElement>('.section[id^="song-"]')
-    )
-
-    // The section that was at startIndex moved to newIndex
-    // We need to physically move that DOM section
-    const sectionToMove = songSections[startIndex]
-
-    if (sectionToMove) {
-      // Remove the section from its current position
-      sectionToMove.remove()
-
-      // Get a fresh list of sections after removal
-      const remainingSections = Array.from(
-        this.root.querySelectorAll<HTMLElement>('.section[id^="song-"]')
-      )
-
-      // Insert before the section now at the new position (at the end when there is none)
-      container.insertBefore(sectionToMove, remainingSections[newIndex] ?? null)
-
-      // Now update all section IDs and data-song-index attributes to match new order
-      const updatedSections = Array.from(
-        this.root.querySelectorAll<HTMLElement>('.section[id^="song-"]')
-      )
-      updatedSections.forEach((section, index) => {
-        section.id = `song-${index}`
-      })
-      this.songs.forEach((song, index) => {
-        song.songIndex = index
-      })
-      // (each song knows its place, which what is pressed in it is said with)
-      await this.sections.applyAll()
-      this.drawing.moved(this.currentSongIndex)
-    }
+    this.songs.forEach((song, index) => {
+      song.songIndex = index
+    })
+    this._row?.move(startIndex, newIndex)
+    // (each song knows its place, which what is pressed in it is said with)
+    await this.sections.applyAll()
+    this.drawing.moved(this.currentSongIndex)
 
     this.overview.refreshSongs()
   }

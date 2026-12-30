@@ -6,7 +6,6 @@
 
 import type { KeySelector } from '../../components/key-selector.ts'
 import type { HeaderShown, SetlistHeaderView, SongShown } from '../../components/setlist-header.ts'
-import type { SetlistOverview } from '../../components/setlist-overview.ts'
 import type { SetlistShare } from '../../components/setlist-share.ts'
 import { buildUrl, type Route } from '../app/router.ts'
 import { pitchShort } from '../chart/instrument-pitch.ts'
@@ -60,8 +59,8 @@ export interface HeaderHost {
   songDisplay(songIndex: number): 'lyrics' | 'chords' | 'both' | ''
   /** The route of a song of this setlist, or of its overview (-1) */
   _routeFor(songIndex: number): Route
-  /** The overview, once it is made */
-  readonly overview: { readonly component: SetlistOverview | null; readonly editMode: boolean }
+  /** The overview: whether it is in edit mode, and to have it show what has changed */
+  readonly overview: { readonly editMode: boolean; refresh(): void }
   /** The annotations on its songs */
   readonly annotations: { hasForSong(index: number): boolean }
 }
@@ -330,10 +329,14 @@ export class SetlistHeader {
     }
   }
 
-  /** Give the overview its line (the page calls it when the overview is made) */
+  /** What the line above the overview's songs says */
+  get subheader(): string {
+    return this.#subheader
+  }
+
+  /** Have the overview show its line */
   refreshSubheader() {
-    const overview = this.host.overview.component
-    if (overview) overview.subheader = this.#subheader
+    this.host.overview.refresh()
   }
 
   /** The instrument pitch as the metadata says it: "B♭", or nothing for concert pitch */

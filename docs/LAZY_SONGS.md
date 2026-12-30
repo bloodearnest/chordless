@@ -11,7 +11,7 @@ place in the row, and only the songs near the one in view have their chart in it
 When songs are drawn and taken away is `src/js/setlist/drawing-controller.ts` (`page.drawing`); what a song is shown with is the page's
 (`songInPlace` in `src/js/setlist/setlist-page.ts`).
 
-- **A place for every song.** `renderFullSetlist` makes a `<setlist-song>` (`.section#song-N`) for every song, with an
+- **A place for every song.** `<setlist-row>` has a `<setlist-song>` (`.section#song-N`) for every song, with an
   empty `.song-place` in it. The row, the snap points, the section observer, the addresses and the
   overview are the same whatever is drawn.
 - **The window.** The song in view, and some either side (`js/setlist/song-window.ts`:

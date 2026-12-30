@@ -180,9 +180,9 @@ export function useSetlistPage() {
     localStorage.removeItem('section_defaults')
     rig.root = document.createElement('div')
     document.body.append(rig.root)
-    // (a song's place is a block, as style.css has it, so that it can be scrolled)
+    // (the row and the places in it are blocks, as style.css has them, so that they can be scrolled)
     render(
-      html`<style>setlist-song { display: block }</style>${setlistTemplate({ editable: true, shareable: true })}`,
+      html`<style>setlist-row, setlist-song { display: block }</style>${setlistTemplate({ editable: true, shareable: true })}`,
       rig.root
     )
     rig.errors = []

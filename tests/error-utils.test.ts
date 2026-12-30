@@ -8,7 +8,6 @@ import {
   whatToSay,
 } from '../src/js/utils/errors.ts'
 import { transactionError } from '../src/js/utils/idb.ts'
-import { showStatusMessage } from '../src/js/utils/status-message.ts'
 
 const { describe, it } = window
 
@@ -35,31 +34,6 @@ describe('transactionError', () => {
     expect(
       transactionError({ target: { error: null } } as unknown as Event, failure(own))
     ).to.equal(own)
-  })
-})
-
-describe('showStatusMessage', () => {
-  it('replaces what is in the container with the message', () => {
-    const container = document.createElement('div')
-    container.textContent = 'old'
-    const shown = showStatusMessage(container, { message: 'Nothing here', detail: 'Add one' })
-    expect(container.children).to.have.length(1)
-    expect(container.firstElementChild).to.equal(shown)
-    expect(shown?.message).to.equal('Nothing here')
-    expect(shown?.detail).to.equal('Add one')
-    expect(shown?.state).to.equal('info')
-  })
-
-  it('leaves the message and detail alone when none are given', () => {
-    const container = document.createElement('div')
-    const shown = showStatusMessage(container, { state: 'loading' })
-    expect(shown?.state).to.equal('loading')
-    expect(shown?.message).to.not.be.ok
-    expect(shown?.detail).to.not.be.ok
-  })
-
-  it('shows nothing, and says so, with no container', () => {
-    expect(showStatusMessage(null, { message: 'x' })).to.equal(null)
   })
 })
 
