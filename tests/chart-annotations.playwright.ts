@@ -44,7 +44,7 @@ test.describe('Annotations on a chart', () => {
     // Past the end of the words, level with the chords (it is placed a frame after it is drawn), and not in the setlist that is shared
     await expect(async () => {
       const words = must(await line(page, 'grace').locator('.lyrics').last().boundingBox())
-      const chord = must(await line(page, 'grace').locator('chord-display').last().boundingBox())
+      const chord = must(await line(page, 'grace').locator('.chord-text').last().boundingBox())
       const annotation = must(await shownAnnotations(page).first().boundingBox())
       expect(annotation.x).toBeGreaterThanOrEqual(words.x + words.width)
       expect(

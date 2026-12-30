@@ -2,7 +2,7 @@ import { css, html, LitElement } from 'lit'
 import { classMap } from 'lit/directives/class-map.js'
 import { DEFAULT_NASHVILLE_MINOR, type NashvilleMinor } from '../js/chart/transpose.ts'
 import { isBarMarker } from '../js/utils/chord-utils.ts'
-import './chord-display.ts'
+import { renderChord } from './chord-text.ts'
 
 /** One bar of a chord line: its chords and the bar line that ends it */
 export interface Measure {
@@ -97,7 +97,7 @@ export class BarGroup extends LitElement {
 
     /* A tint behind the chords (Preferences: Chord highlight); the bleed is a shadow, so no chord
        moves or measures wider */
-    .chord chord-display {
+    .chord .chord-text {
       background: var(--chord-tint-bg, transparent);
       border-radius: 0.2em;
       box-shadow: 0.12em 0 0 var(--chord-tint-bg, transparent), -0.12em 0 0 var(--chord-tint-bg, transparent);
@@ -108,7 +108,7 @@ export class BarGroup extends LitElement {
       font-weight: normal;
     }
 
-    .chord.bar chord-display {
+    .chord.bar .chord-text {
       background: none;
       box-shadow: none;
     }
@@ -196,16 +196,7 @@ export class BarGroup extends LitElement {
     })
     return html`
       <span class=${classes}>
-        <chord-display
-          .chord=${chordText}
-          .displayKey=${this.displayKey}
-          .displayAsNashville=${this.displayAsNashville}
-          .nashvilleMinor=${this.nashvilleMinor}
-          .unicodeAccidentals=${this.unicodeAccidentals}
-          .plainNames=${this.plainNames}
-          .capo=${this.capo}
-          .capoKey=${this.capoKey}
-        ></chord-display>
+        ${renderChord(chordText, this)}
       </span>
     `
   }

@@ -88,7 +88,7 @@ async function write(page: Page, about: string, text: string) {
 }
 /** A chord: as wide as its text, and as tall as its row (a font is taller than that, by as much as the browser likes) */
 const boxOfChord = async (chord: Locator) => {
-  const [text, row] = [await boxOf(chord.locator('chord-display')), await boxOf(chord)]
+  const [text, row] = [await boxOf(chord.locator('.chord-text')), await boxOf(chord)]
   return { x: text.x, width: text.width, y: row.y, height: row.height }
 }
 const boxOf = async (locator: Locator) =>
@@ -190,6 +190,6 @@ for (const width of [320, 375, 1100])
     await expect(editor(page).getByRole('textbox')).toHaveValue('drums in')
     await editor(page).getByRole('button', { name: 'Delete' }).click()
     await expect(lines.nth(1).locator('.annotation')).toHaveText(['stop'])
-    await hold(lines.nth(1).locator('chord-display').first(), editor(page))
+    await hold(lines.nth(1).locator('.chord-text').first(), editor(page))
     await expect(editor(page)).toContainText('New annotation')
   })

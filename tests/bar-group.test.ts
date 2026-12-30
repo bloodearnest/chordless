@@ -41,7 +41,7 @@ describe('bar-group', () => {
     expect(lines[1].querySelectorAll('.measure')[1].classList.contains('last-measure')).to.equal(
       true
     )
-    expect(lines[0].querySelectorAll('chord-display')).to.have.length(3)
+    expect(lines[0].querySelectorAll('.chord-text')).to.have.length(3)
     expect(lines[0].querySelectorAll('.bar-marker')).to.have.length(2)
     expect(
       el.shadowRoot?.querySelector<HTMLElement>('.bar-group')?.style.gridTemplateColumns
@@ -51,7 +51,7 @@ describe('bar-group', () => {
   it('has at least one column, and takes a bar with no chords', async () => {
     const el = await show({ measuresPerLine: [[{ bar: '|' }]] })
     expect(el.shadowRoot?.querySelectorAll('.measure')).to.have.length(1)
-    expect(el.shadowRoot?.querySelectorAll('chord-display')).to.have.length(0)
+    expect(el.shadowRoot?.querySelectorAll('.chord-text')).to.have.length(0)
   })
 
   it('marks a bar line given as a chord, and leaves out an empty one', async () => {

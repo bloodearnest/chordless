@@ -143,7 +143,7 @@ Mode off; `chordless.speedtest.shadow_roots` and `.components`):
 | 16 | 80 | 3371 ms | 3028 ms |
 | 32 | 160 | 12637 ms | 12003 ms |
 
-`chord-display` is a Lit component with no shadow root (it renders into its section's), so real has
+`chord-display` was a Lit component with no shadow root (it rendered into its section's), so real has
 twenty times the components of lyrics and the same shadow roots: the 1,536 chords cost about 340 ms
 between them. The time follows the shadow roots (one a song and one a section), and grows as their
 square (twice the roots, four times the time); nearly all of it is before the first paint (the build
@@ -152,6 +152,10 @@ at 16 and 32). **That it is the sections' shadow roots is a hypothesis**: the `l
 it, has one root a song; compare it with `real` on the iPad. WebKit shares a style resolver between
 shadow trees with the same styles (since 2021, bug 225187), so what costs is not known: a Web
 Inspector timeline would say whether it is style recalculation.
+
+(Since 30 December 2026 a chord is part of its section's template, `renderChord` in `src/components/chord-text.ts`, and not a component. In a
+production build in Chromium, at a quarter of the processor's speed, eight songs on a phone's width took 562 ms to draw in place of 651, the
+median of 21 runs. It was not run on the iPad.)
 
 **It was not the shadow roots.** The `light` way ran on the iPad on 1 December (Low Power Mode off): 16 songs took
 3,165 ms with 16 shadow roots, against `real`'s 3,162 ms with 80; 32 songs 11,277 ms with 32, against 11,538 ms with 160.

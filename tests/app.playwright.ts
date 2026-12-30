@@ -127,7 +127,7 @@ test.describe('Display preferences', () => {
     await openApp(page, '/songs/info-test-song')
     await expect(page.locator('#library-app-header')).toContainText('Info Test Song')
     // Info Test Song is in G: [G]Amazing [C]grace
-    const chords = page.locator('#library-song-content song-section chord-display')
+    const chords = page.locator('#library-song-content song-section .chord-text')
     await expect(chords.nth(1)).toHaveText('C')
 
     const set = (name, value) =>
@@ -166,7 +166,7 @@ test.describe('Chord highlight and fonts', () => {
     await seedSong(page)
     await openApp(page, '/songs/info-test-song')
     await expect(page.locator('#library-app-header')).toContainText('Info Test Song')
-    const chord = page.locator('#library-song-content song-section chord-display').nth(1)
+    const chord = page.locator('#library-song-content song-section .chord-text').nth(1)
     const lyrics = page.locator('#library-song-content song-section .lyrics').first()
     await expect(chord).toHaveText('C')
     const look = locator =>

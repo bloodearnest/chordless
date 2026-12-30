@@ -15,7 +15,7 @@ test.describe('Song library', () => {
       .click()
 
     const keySelector = page.locator('#library-key-selector')
-    const firstChord = page.locator('#library-song-content song-section chord-display').first()
+    const firstChord = page.locator('#library-song-content song-section .chord-text').first()
     await expect(firstChord).toHaveText('G')
     await page.locator('#library-musical-metadata').click()
     for (const key of ['A', 'Bb']) {
@@ -65,9 +65,9 @@ test.describe('Song library', () => {
     await keySelector.getByRole('option', { name: /^A\s/ }).click()
     await expect(button).toHaveAccessibleName('Key: A')
     await expect(button.locator('.range-badge')).toHaveCount(0)
-    await expect(
-      page.locator('#library-song-content song-section chord-display').first()
-    ).toHaveText('A')
+    await expect(page.locator('#library-song-content song-section .chord-text').first()).toHaveText(
+      'A'
+    )
   })
 
   test('its settings open in edit mode only, as a setlist’s song has them, and put it back in its key', {

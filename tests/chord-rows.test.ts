@@ -94,7 +94,7 @@ describe('a line of chords with its lyrics hidden', () => {
     await frames()
     const chords = [
       ...(section.shadowRoot as ShadowRoot).querySelectorAll<HTMLElement>(
-        '.chord:not(.chord-empty) chord-display'
+        '.chord:not(.chord-empty) .chord-text'
       ),
     ].map(chord => chord.getBoundingClientRect())
     expect(chords.length).to.equal(3)

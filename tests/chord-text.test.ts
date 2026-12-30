@@ -1,18 +1,30 @@
-import { expect, fixture, html } from '@open-wc/testing'
-import '../src/components/chord-display.ts'
-import type { ChordDisplay } from '../src/components/chord-display.ts'
+import { expect, fixture } from '@open-wc/testing'
+import {
+  type ChordTextView,
+  nashvilleSegments,
+  renderChord,
+  segmentsOf,
+} from '../src/components/chord-text.ts'
+import { DEFAULT_NASHVILLE_MINOR } from '../src/js/chart/transpose.ts'
 
 const { describe, it } = window
 
-describe('chord-display', () => {
-  async function show(set: Partial<ChordDisplay>) {
-    const chord = await fixture<ChordDisplay>(html`<chord-display></chord-display>`)
-    Object.assign(chord, set)
-    await chord.updateComplete
-    return chord
-  }
-  const text = (chord: ChordDisplay) => chord.textContent?.trim()
-  const extensions = (chord: ChordDisplay) =>
+describe('a chord as it is shown', () => {
+  const show = ({ chord = '', ...view }: Partial<ChordTextView> & { chord?: string }) =>
+    fixture<HTMLElement>(
+      renderChord(chord, {
+        displayAsNashville: false,
+        nashvilleMinor: DEFAULT_NASHVILLE_MINOR,
+        displayKey: '',
+        unicodeAccidentals: false,
+        plainNames: false,
+        capo: 0,
+        capoKey: '',
+        ...view,
+      })
+    )
+  const text = (chord: HTMLElement) => chord.textContent?.trim()
+  const extensions = (chord: HTMLElement) =>
     Array.from(chord.querySelectorAll('sup.chord-extension'), sup => sup.textContent)
 
   it('shows nothing for no chord', async () => {
@@ -103,12 +115,10 @@ describe('chord-display', () => {
       expect(text(await show({ chord: 'C', displayAsNashville: true }))).to.equal('C')
     })
 
-    it('reads a part that is not a number as it is, and brackets that are not a pair as text', async () => {
-      const chord = await show({})
-      expect(chord._buildNashvilleCore('x')).to.deep.equal([{ type: 'base', value: 'x' }])
-      expect(chord._buildNashvilleSegments('(5').map(segment => segment.value)).to.deep.equal([
-        '(5',
-      ])
+    it('reads a part that is not a number as it is, and brackets that are not a pair as text', () => {
+      expect(segmentsOf('x')).to.deep.equal([{ type: 'base', value: 'x' }])
+      expect(nashvilleSegments('5/x').at(-1)).to.deep.equal({ type: 'base', value: 'x' })
+      expect(nashvilleSegments('(5').map(segment => segment.value)).to.deep.equal(['(5'])
     })
   })
 })

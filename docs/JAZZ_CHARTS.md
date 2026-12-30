@@ -258,9 +258,9 @@ grid and to the lead sheet alike. It is not part of the grid, and it is not the 
 "Real Book style" (`docs/LEAD_SHEETS.md`), which also sets the handwritten music font and staff; that preference would
 keep the look and give up the symbols to the new one. A later step, not part of the grid.
 
-What the grid does now so that step is small: every chord it draws goes through `<chord-display>`, the one place that
+What the grid does now so that step is small: every chord it draws goes through `renderChord` (`src/components/chord-text.ts`), the one place that
 formats a chord, so the preference is read in one place and the grid never writes a symbol itself. Today the Real Book
-rules (`realBookQuality`, `realBookRun`) work on the lead sheet's SVG text only; the step moves them to a form `chord-display`
+rules (`realBookQuality`, `realBookRun`) work on the lead sheet's SVG text only; the step moves them to a form `renderChord`
 can use too, and the lead sheet then reads the same preference.
 
 The grid's own look (section letters in a box, the time signature at the start of a section, repeat brackets and endings

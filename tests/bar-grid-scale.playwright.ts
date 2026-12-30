@@ -55,10 +55,10 @@ for (const media of ['screen', 'print'] as const) {
         const root = grid.shadowRoot as ShadowRoot
         const first = root.querySelector('.bar') as HTMLElement
         const line = root.querySelector('.bl') as HTMLElement
-        const chord = first.querySelector('chord-display') as HTMLElement
+        const chord = first.querySelector('.chord-text') as HTMLElement
         const overflow = [...root.querySelectorAll('.bar')].flatMap(each => {
           const box = each.getBoundingClientRect()
-          return [...each.querySelectorAll('chord-display')]
+          return [...each.querySelectorAll('.chord-text')]
             .filter(c => {
               const at = c.getBoundingClientRect()
               return at.right > box.right + 0.5 || at.left < box.left - 0.5

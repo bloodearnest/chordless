@@ -158,7 +158,7 @@ async function edits(page: Page, setlist: string) {
   await page.keyboard.press('ArrowRight')
   await page.waitForURL('**/song/0')
   const verse = page.locator('#song-0 song-section[data-label="Verse 1"]')
-  const chord = verse.locator('chord-display').first()
+  const chord = verse.locator('.chord-text').first()
   await chord.filter({ hasText: /^D$/ }).waitFor()
   const editor = await page.context().newPage()
   const editMode = (p: Page) =>
@@ -180,7 +180,7 @@ async function edits(page: Page, setlist: string) {
       if (change.remote && change.kind === 'setlist') {
         afterChange(
           'transpose',
-          () => verseRoot()?.querySelector('chord-display')?.textContent?.trim() === 'A'
+          () => verseRoot()?.querySelector('.chord-text')?.textContent?.trim() === 'A'
         )
       }
     })
@@ -192,7 +192,7 @@ async function edits(page: Page, setlist: string) {
         const clicked = (selector: string) =>
           event.composedPath().some(node => node instanceof Element && node.matches(selector))
         if (clicked('[data-action="show-lyrics"]')) {
-          afterChange('lyrics', () => !root.querySelector('chord-display')?.getClientRects().length)
+          afterChange('lyrics', () => !root.querySelector('.chord-text')?.getClientRects().length)
         } else if (clicked('summary.section-label')) {
           const details = root.querySelector('details')
           const content = root.querySelector('.section-content')

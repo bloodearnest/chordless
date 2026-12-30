@@ -362,7 +362,7 @@ test.describe('Printing a setlist', () => {
       const found: { bar: number; chord: number }[] = []
       const walk = (root: ParentNode) => {
         for (const el of root.querySelectorAll('*')) {
-          const chord = el.classList.contains('bar') ? el.querySelector('chord-display') : null
+          const chord = el.classList.contains('bar') ? el.querySelector('.chord-text') : null
           if (chord)
             found.push({
               bar: el.getBoundingClientRect().height,

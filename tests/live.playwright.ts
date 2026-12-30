@@ -194,7 +194,7 @@ test.describe('Sections', () => {
     const check = async when => {
       await expect(chorus, `chorus hidden ${when}`).toBeHidden()
       await expect(verse.getByText('Alpha').first(), `verse lyrics ${when}`).toBeVisible()
-      await expect(verse.locator('chord-display').first(), `verse chords ${when}`).toBeHidden()
+      await expect(verse.locator('.chord-text').first(), `verse chords ${when}`).toBeHidden()
     }
     await check('before reloading')
     // The states are saved asynchronously: reload once the chorus's is stored
@@ -507,7 +507,7 @@ test.describe('Editing a setlist', () => {
 
     // Its chords are a tone up: [G]Alpha [C]verse becomes [A]Alpha [D]verse
     await page.goto(`${url}/song/0`)
-    const chords = page.locator('#song-0 song-section[data-label="Verse 1"] chord-display')
+    const chords = page.locator('#song-0 song-section[data-label="Verse 1"] .chord-text')
     await expect(chords.nth(0)).toHaveText('A')
     await expect(chords.nth(1)).toHaveText('D')
   })
