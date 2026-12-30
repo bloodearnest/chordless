@@ -16,7 +16,8 @@ const NEEDED: Record<string, Record<string, string>> = {
   infra: terraform('read', 'read'),
   'infra-apply': {
     ...terraform('read and write', 'edit'),
-    HONEYCOMB_API_KEY: 'Production configuration key for Lighthouse alerts (docs/OBSERVABILITY.md)',
+    HONEYCOMB_API_KEY:
+      'Production configuration key for the sync dashboard and Lighthouse alerts (docs/OBSERVABILITY.md)',
     HONEYCOMB_ALERT_EMAIL: 'Recipient for Lighthouse alerts (docs/OBSERVABILITY.md)',
   },
   production: {

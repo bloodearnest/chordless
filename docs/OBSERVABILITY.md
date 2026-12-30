@@ -57,11 +57,21 @@ exports drop reports. Only the worker spans omit the normal page identity fields
 a fresh random trace ID per wake, fixed labels and counts. Never include a registration tag,
 request URL, error text or user content. The page's registration span uses the usual page SDK.
 
-The board is defined in `infra/honeycomb-alerts/background.tf`. After the first reports
-create the columns, review the `honeycomb` stack plan for the configuration key's
-`manage_public_boards` permission, then the `honeycomb-alerts` plan with the updated key.
-Follow [the infrastructure instructions](../infra/README.md) for each stack. The
-`background_sync_board` output gives the URL after apply. The board sends no alerts.
+Merging changes to `infra/honeycomb-alerts/background.tf` or its workflow into `main`
+starts **Actions → Background sync dashboard**. Approve `infra-apply` to let the job
+access the production configuration key, plan and apply. The job allows only creates and
+updates of this board, its queries and their annotations. The run summary links to the
+board. The board sends no alerts.
+
+Before the first approval, wait for reports to create the columns. Check that the
+`chordless-prod` configuration key in `infra-apply` (`HONEYCOMB_API_KEY`) can manage
+queries and public boards. If needed, [review and apply the honeycomb stack](../infra/README.md)
+to grant `manage_public_boards` to the existing alerts key. Keep its Lighthouse permissions.
+The workflow cannot grant itself permissions.
+
+For a preview or retry, choose **Run workflow** on `main`. Leave **Apply** unchecked to
+review a plan in the job log. Check it to create and apply a fresh plan. Both runs need
+approval because the key is only available in `infra-apply`.
 
 ## Production Lighthouse
 

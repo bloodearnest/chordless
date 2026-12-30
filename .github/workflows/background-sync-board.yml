@@ -1,0 +1,68 @@
+name: Background sync dashboard
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - infra/honeycomb-alerts/background.tf
+      - .github/workflows/background-sync-board.yml
+  workflow_dispatch:
+    inputs:
+      apply:
+        description: Apply the background sync dashboard after approval
+        type: boolean
+        default: false
+
+permissions: {}
+
+# Keep the approval separate from Deploy, which plans unrelated stacks on the same push.
+concurrency:
+  group: honeycomb-background-board
+  cancel-in-progress: false
+
+jobs:
+  dashboard:
+    name: Configure Honeycomb background sync dashboard
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: infra-apply
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: scripts/ci/setup-tools.sh terraform just
+        env:
+          MISE_GITHUB_TOKEN: ${{ github.token }}
+      - name: Plan only the background sync dashboard and optionally apply the saved plan
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          HONEYCOMB_API_KEY: ${{ secrets.HONEYCOMB_API_KEY }}
+          TF_VAR_alert_email: ${{ secrets.HONEYCOMB_ALERT_EMAIL }}
+          APPLY: ${{ github.event_name == 'push' || inputs.apply }}
+        run: |
+          set -euo pipefail
+          trap 'rm -f "$RUNNER_TEMP/background.tfplan"' EXIT
+          : "${HONEYCOMB_API_KEY:?Set HONEYCOMB_API_KEY in infra-apply}"
+          : "${TF_VAR_alert_email:?Set HONEYCOMB_ALERT_EMAIL in infra-apply}"
+          just tf honeycomb-alerts init -input=false -lockfile=readonly
+          # Terraform includes the queries and annotations referenced by the board.
+          plan="$RUNNER_TEMP/background.tfplan"
+          just tf honeycomb-alerts plan -input=false -lock-timeout=2m -target=honeycombio_flexible_board.background -out="$plan"
+          just tf honeycomb-alerts show -json "$plan" | jq -e '
+            all(.resource_changes[];
+              .change.actions == ["no-op"] or .change.actions == ["read"] or
+              ((.address == "honeycombio_flexible_board.background" or
+                (.address | startswith("honeycombio_query.background[")) or
+                (.address | startswith("honeycombio_query_annotation.background["))) and
+                (.change.actions == ["create"] or .change.actions == ["update"]))
+            ) or error("Unexpected changes in background sync dashboard plan")
+          '
+          if [ "$APPLY" = true ]; then
+            just tf honeycomb-alerts apply -input=false -lock-timeout=2m "$plan"
+            url=$(just tf honeycomb-alerts output -raw background_sync_board)
+            echo "[Open the background sync dashboard]($url)" >> "$GITHUB_STEP_SUMMARY"
+          fi
