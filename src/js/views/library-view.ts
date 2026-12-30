@@ -592,9 +592,10 @@ export class LibraryView extends PageView {
 
   async #findMayEdit(song: SongWithContent): Promise<void> {
     const space = await getSpaceById((await this.#dbFor(song)).spaceId)
-    if (this.#song !== song) return
-    this._mayEdit = mayEditCharts(space)
-    this._isTeams = Boolean(space?.team)
+    if (this.#song === song) {
+      this._mayEdit = mayEditCharts(space)
+      this._isTeams = Boolean(space?.team)
+    }
   }
 
   /** Change the open song itself (docs/CHART_EDITOR.md, "The song editor"), in the key it is being tried in */
