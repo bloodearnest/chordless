@@ -85,6 +85,10 @@ export class SetlistHeader {
   host: HeaderHost
   /** The song the info button is for: null on the overview */
   songForInfo: RuntimeSong | null = null
+  /** What the header was last asked to show, though it may still be fading to it: a song, or null for the overview */
+  #showing: RuntimeSong | null | undefined = undefined
+  /** Counts what the header was asked to show: a fade to what is no longer wanted changes nothing */
+  #turn = 0
   /** The key the capo picker last worked from, for a song with none of its own */
   #capoKey = ''
   /** What the line above the overview's songs says (the leader and the type) */
@@ -127,8 +131,9 @@ export class SetlistHeader {
     appHeader.showEditToggle = true
     void this.showScore(song)
     void this.#showSubheader(onOverview ? currentSetlist : null)
-    // (nothing to change)
+    // (nothing to change. By the song and not only its title: a setlist can have one twice in a row, in two keys)
     if (
+      this.#showing === song &&
       appHeader.heading === title &&
       appHeader.phoneHeading === phoneHeading &&
       appHeader.subheading === subheading &&
@@ -137,16 +142,20 @@ export class SetlistHeader {
       return
     }
 
+    this.#showing = song
+    const turn = ++this.#turn
     if (instant) {
       appHeader.phoneHeading = phoneHeading
       appHeader.subheading = subheading
       appHeader.setTitleInstant(title)
       this.#showContent(song)
+      // (a fade that was under way has left them out of sight, and does no more)
+      this.#setControlsOpacity('1')
     } else {
       appHeader.phoneHeading = phoneHeading
       appHeader.subheading = subheading
       appHeader.heading = title
-      await this.#fadeControls(() => this.#showContent(song))
+      await this.#fadeControls(turn, () => this.#showContent(song))
     }
   }
 
@@ -323,15 +332,20 @@ export class SetlistHeader {
     }
   }
 
-  /** Fade the header's controls out, change them while they cannot be seen, and fade them in */
-  async #fadeControls(change: () => void) {
+  #setControlsOpacity(opacity: '0' | '1') {
     const controls = this.#find('.header-controls-slot')
-    if (controls) controls.style.opacity = '0'
+    if (controls) controls.style.opacity = opacity
+  }
+
+  /** Fade the header's controls out, change them while they cannot be seen, and fade them in: unless something else is to be shown by then */
+  async #fadeControls(turn: number, change: () => void) {
+    this.#setControlsOpacity('0')
     await sleep(FADE_MS)
+    if (turn !== this.#turn) return
     change()
     // (a moment for the DOM to take the change)
     await sleep(10)
-    if (controls) controls.style.opacity = '1'
+    if (turn === this.#turn) this.#setControlsOpacity('1')
   }
 
   /** Show new values in the song's metadata display (after a change to its key, capo or tempo) */

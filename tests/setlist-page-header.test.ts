@@ -10,6 +10,7 @@ import type { AppHeader } from '../src/components/app-header.ts'
 import { EditModeToggleEvent, HeaderInfoClickEvent } from '../src/components/app-header.ts'
 import type { AppModal } from '../src/components/app-modal.ts'
 import type { KeySelector } from '../src/components/key-selector.ts'
+import type { MusicalMetadataDisplay } from '../src/components/musical-metadata-display.ts'
 import {
   MenuOverviewClickEvent,
   MenuSongClickEvent,
@@ -45,6 +46,7 @@ import {
 } from '../src/js/settings/preferences.ts'
 import { createSpace, deleteSpace, setSpaceReadOnly, updateSpace } from '../src/js/spaces/space.ts'
 import { t } from '../src/js/text.ts'
+import { makeEntry } from './builders.ts'
 import { installFakeAuthWorker } from './fake-auth-worker.ts'
 import { measure, melodyOf } from './score-build.ts'
 import { sampleRecord } from './score-sample.ts'
@@ -715,6 +717,93 @@ describe('the setlist page: header, menu and keys', () => {
       rig.root.querySelector('#app-header')?.remove()
       await rig.page.header.show(null, true)
       rig.page.header.showKey('G')
+    })
+  })
+
+  describe('the song the header is of', () => {
+    const FADED_MS = 400
+    const opacity = () => must($('.header-controls-slot')).style.opacity
+    const keyShown = () => must($<MusicalMetadataDisplay>('#musical-metadata')).keyValue
+    const songShown = () => rig.page.songs.indexOf(must(rig.page.header.songForInfo))
+
+    it('is the one in view where a song is twice in a row, in two keys', async () => {
+      const [song] = rig.songs
+      const twice = ['G', 'A'].map((key, order) =>
+        makeEntry({ order, songId: must(song).id, songUuid: must(song).uuid, key, tempo: 90 })
+      )
+      await rig.open(2, { songs: twice }, { songIndex: 0 })
+      expect(keyShown()).to.equal('G')
+      rig.page.showSong(1)
+      await waitUntil(() => keyShown() === 'A')
+      expect(songShown()).to.equal(1)
+    })
+
+    it('stays when a fade to another was under way, and its controls are in sight', async () => {
+      await rig.open(3, {}, { songIndex: 0 })
+      rig.page.showSong(1)
+      expect(opacity()).to.equal('0')
+      // (as a sync draws the setlist again, without a fade)
+      rig.page.currentSongIndex = 2
+      await rig.page.header.show(must(rig.page.songs[2]), true)
+      expect([songShown(), opacity()]).to.deep.equal([2, '1'])
+      await nothingFor(FADED_MS)
+      expect([songShown(), opacity()]).to.deep.equal([2, '1'])
+    })
+
+    it('leaves the controls out of sight for the next, where that comes as they were to be shown', async () => {
+      await rig.open(3, {}, { songIndex: 0 })
+      const { header } = rig.page
+      const showButtons = header.showButtons.bind(header)
+      header.showButtons = () => {
+        header.showButtons = showButtons
+        showButtons()
+        rig.page.showSong(2)
+      }
+      rig.page.showSong(1)
+      await waitUntil(() => songShown() === 1)
+      await nothingFor(50)
+      expect([songShown(), opacity()]).to.deep.equal([1, '0'])
+      await waitUntil(() => opacity() === '1')
+      expect(songShown()).to.equal(2)
+    })
+
+    it('is the one the version button is of, though the versions of the one before are read later', async () => {
+      await rig.open(2, {}, { songIndex: 1 })
+      const [first, second] = rig.page.songs.map(song => must(song))
+      const bar = must($<SongBar>('#song-bar'))
+      const real = rig.db.getSongVariants
+      let isRead = () => {}
+      const read = new Promise<void>(resolve => {
+        isRead = resolve
+      })
+      const other = { ...must(first)._canonicalSong, uuid: 'another-version' }
+      rig.db.getSongVariants = async (id: string) => {
+        if (id !== first?.songId) return []
+        await read
+        return [must(first)._canonicalSong, other] as unknown as Awaited<ReturnType<typeof real>>
+      }
+      try {
+        await rig.page.header.show(must(first), true)
+        await rig.page.header.show(must(second), true)
+        // (its own are read by then, and leave the button as it is)
+        await nothingFor(20)
+        isRead()
+        await nothingFor(20)
+        expect(bar.hasVersions).to.equal(false)
+        // (it has another to offer, when it is the one shown)
+        await rig.page.header.show(must(first), true)
+        await waitUntil(() => bar.hasVersions)
+      } finally {
+        rig.db.getSongVariants = real
+      }
+    })
+
+    it('is the last of two that were faded to, one before the other was there', async () => {
+      await rig.open(3, {}, { songIndex: 0 })
+      rig.page.showSong(1)
+      rig.page.showSong(2)
+      await waitUntil(() => opacity() === '1')
+      expect(songShown()).to.equal(2)
     })
   })
 
