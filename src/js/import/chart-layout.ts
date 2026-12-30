@@ -55,9 +55,10 @@ const STUCK_ON = /MarkerFelt/i
 const PLAYED = /^(?:[|:‖/%.\-–—~]+|\(?[x×]\s?\d+\)?|\(?\d+[x×]\)?|\(?N\.?C\.?\)?)$/i
 const BAR = /^[|:‖]+$/
 
-/** A chord as charts write them. (`parseChord` takes any word that begins as one, `Gas`, which is right only where the chart says that it is one) */
+/** A chord as charts write them. (`parseChord` takes any word that begins as one, `Gas`, which is right only where the chart says that it is one.
+ * A number is taken a figure at a time: a PDF is anybody's, and `\d+` within the repeat takes for ever on a long one) */
 const CHORD =
-  /^[A-G][#b]?(?:maj|min|dim|aug|sus|add|omit|no|alt|m|M|\+|°|ø|[#b]?\d+|\((?:maj|sus|add|omit|no|[#b])?\d+\))*(?:\/[A-G][#b]?)?$/
+  /^[A-G][#b]?(?:maj|min|dim|aug|sus|add|omit|no|alt|m|M|\+|°|ø|[#b]?\d|\((?:maj|sus|add|omit|no|[#b])?\d+\))*(?:\/[A-G][#b]?)?$/
 
 /** What is printed around a song on every page, and is not in it */
 const AROUND =

@@ -198,6 +198,12 @@ test('a chord in bold is no name, and a bass note in lower case is put right', (
   assert.equal(song(column(['*B', 'one', '*Words', 'D/f#', 'two'])), '[B]one\nWords\n[D/F#]two')
 })
 
+test('a long run of figures after a letter is read at once', () => {
+  const start = performance.now()
+  assert.equal(song(column(['G', 'one', `A${'0'.repeat(60)}!`])), `[G]one\nA${'0'.repeat(60)}!`)
+  assert.ok(performance.now() - start < 1000)
+})
+
 test('rows of marks alone, and words drawn with no space between them', () => {
   assert.equal(song(column(['G - D', '', '|  |', '- -'])), '[G] - [D]\n[|] [|]\n- -')
   assert.equal(
