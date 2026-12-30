@@ -78,7 +78,7 @@ No PDF from any other program has been tried.
 - **A chart that prints no title or key** is given those of its file's name (`Living Hope-chords-Bb.pdf`).
 - **It is SongSelect's if SongSelect printed it** ("For use solely with the SongSelect® Terms of Use"). A church's licence number at the foot is no sign of that: OnSong prints it on any chart.
 - **SongSelect's needs its lead sheet**, as its ChordPro does, unless the library has the song with it already. Its own ChordPro takes the PDF's place if it comes, and the PDF never takes the ChordPro's.
-- **The library's song is looked for by its words too** (`closestByWords`): a leader's PDF is often named by its first line. It is the song where half its lines are in it. Of 454 real PDFs none came near that for another song.
+- **The library's song is looked for by its words too** (`closestByWords`): a leader's PDF is often named by its first line. It is the song where half the lines of either are in the other. Of 454 real PDFs none came near that for another song. (Any other import is looked for so too: SONG_VERSIONS.md, "A song the library has under another name".)
 
 ### How different
 

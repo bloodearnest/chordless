@@ -66,6 +66,7 @@ Only those that apply are shown. A new song from the bookmarklet has two: how it
    The last step says the key a SongSelect song is saved in, and to get both files again if that is not its original one, since two that match can both be in a key somebody picked.
    A chart that names no section has them named next, before any other step ("A chart with no sections", below).
 2. **You already have this song.** Shown where the library has it with other words or chords (`compareCharts`). The two side by side, and three choices: **keep both** (which is the default, and a name for the other), **replace yours**, or **don't import it**. These do what the four choices of today do.
+   One that was found by its words alone, under another title, is asked about too, whatever its chords (SONG_VERSIONS.md, "A song the library has under another name").
    One with another CCLI number has a fourth, **it's a different song** (SONG_VERSIONS.md, "Two songs of one title"), though keeping both is still what is suggested.
    A song it has with the same words and chords is not asked about, and is brought up to date. The next step says so first: that they have it already, whether it lacked its lead
    sheet, and which key its chart goes to. Without that it looked as if the app had not known it (the owner, 2026-12-26, "Holy Forever (Christmas)").

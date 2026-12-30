@@ -30,6 +30,7 @@ import { createSong } from '../src/js/library/song-add.ts'
 import { getDefaultSpaceId, setDefaultSpaceId } from '../src/js/spaces/default-space.ts'
 import { createSpace, deleteSpace, getSpaceById } from '../src/js/spaces/space.ts'
 import { UserError } from '../src/js/utils/errors.ts'
+import { makeEntry, makeSetlist } from './builders.ts'
 import { installFakeAuthWorker } from './fake-auth-worker.ts'
 import { must } from './must.ts'
 import { clearToasts, shownToast, suppressConsoleLogs, waitUntil } from './test-helpers.ts'
@@ -245,6 +246,70 @@ describe('import-steps', () => {
     expect(failed.$('a.btn').getAttribute('href')).to.equal('/import-setlist/01ONE')
   })
 
+  // ---- a song the library has under another name ----
+
+  /** The library's own of the words, as a leader calls it, in a setlist */
+  const underAnotherName = async (text = chartText('How Great The Chasm')) => {
+    const mine = await createSong(text, { importSource: 'file' }, db)
+    await db.saveSetlist(
+      makeSetlist({ id: 'one', songs: [makeEntry({ songId: mine.id, songUuid: mine.uuid })] })
+    )
+    return mine
+  }
+  const songSelects = () => {
+    const chordpro = chartText('Living Hope', { head: '{ccli: 7106807}' })
+    return waiting('Living Hope', { chordpro }, { ccli: '7106807' })
+  }
+
+  it('finds a song by its words, and suggests bringing it up to date where the chords are the same', async () => {
+    const mine = await underAnotherName()
+    const { step, text, element, press, save, has } = await steps(songSelects())
+    expect(step()).to.equal('known')
+    expect(text()).to.contain('You already have How Great The Chasm')
+    expect(text()).to.contain('This one is called “Living Hope”. It was found by its words.')
+    expect(element._known).to.equal('update')
+    expect(has('input[value="separate"]')).to.equal(true)
+    expect(text()).to.contain('They only share some words.')
+    await press('.next')
+    await save('.skip')
+    // It is the same song, with SongSelect's name and number, where it was in the setlist
+    const all = await db.getAllSongs()
+    expect([...new Set(all.map(({ title }) => title))]).to.deep.equal(['Living Hope'])
+    expect([...new Set(all.map(({ ccliNumber }) => ccliNumber))]).to.deep.equal(['7106807'])
+    expect(new Set(all.map(({ id }) => id)).size).to.equal(1)
+    expect(all.map(({ uuid }) => uuid)).to.include(mine.uuid)
+    const [entry] = must(await db.getSetlist('one')).songs
+    expect(all.map(({ uuid }) => uuid)).to.include(must(entry).songUuid)
+  })
+
+  it('suggests keeping both where the chords are others', async () => {
+    const mine = await underAnotherName(chartText('How Great The Chasm', { chord: 'F#' }))
+    const { element, press, save } = await steps(songSelects())
+    expect(element._known).to.equal('both')
+    await press('.next')
+    await save('.skip')
+    const all = await songs()
+    expect(must(all[0]).uuid, 'the default is not changed').to.equal(mine.uuid)
+    expect(new Set(all.map(({ id }) => id)).size, 'they are one song').to.equal(1)
+  })
+
+  it('saves it as another song when they say that it is', async () => {
+    const mine = await underAnotherName()
+    const { choose, press, save } = await steps(songSelects())
+    await choose('separate')
+    await press('.next')
+    await save('.skip')
+    const all = await db.getAllSongs()
+    expect(must(all.find(({ uuid }) => uuid === mine.uuid)).title).to.equal('How Great The Chasm')
+    expect(new Set(all.map(({ id }) => id)).size).to.equal(2)
+  })
+
+  it('does not take a song with another CCLI number for it, though the words are the same', async () => {
+    await createSong(chartText('Holy'), { importSource: 'songselect', ccliNumber: '1111' }, db)
+    const { step } = await steps(songSelects())
+    expect(step()).to.equal('song')
+  })
+
   it('leaves a PDF to be looked at when all are saved at once', async () => {
     const look = async (whole: WaitingImport) =>
       lookAt(await previewImport(whole as WaitingImport & { chordpro: string }, db))
@@ -446,20 +511,25 @@ describe('import-steps', () => {
   })
 
   it('asks which is the default where the two differ, with the lead sheet chosen', async () => {
-    const differ = (title: string) =>
-      waiting(title, {
-        chordpro: chartText(title)
-          .replace(VERSE, 'Holy is the [B]Lord our God')
-          .replace('[C]Holy', '[F#]Holy'),
-      })
-    const first = await steps(differ('Differs'))
+    // (two songs of the same words are two by their numbers)
+    const differ = (title: string, ccli: string) =>
+      waiting(
+        title,
+        {
+          chordpro: chartText(title)
+            .replace(VERSE, 'Holy is the [B]Lord our God')
+            .replace('[C]Holy', '[F#]Holy'),
+        },
+        { ccli }
+      )
+    const first = await steps(differ('Differs', '1111'))
     expect(first.text()).to.contain('The lead sheet and the ChordPro differ in')
     expect(first.text()).to.contain('Which should be the default?')
     expect((first.$('input[value="sheet"]') as HTMLInputElement).checked).to.equal(true)
     await first.save('.skip')
     expect(must((await songs())[0]).importSource).to.equal('songselect-lead-sheet')
 
-    const second = await steps(differ('Differs too'))
+    const second = await steps(differ('Differs too', '2222'))
     await second.choose('chart')
     expect(second.$('#tab-chart').getAttribute('aria-selected')).to.equal('true')
     await second.save('.skip')
@@ -894,16 +964,20 @@ describe('import-steps', () => {
   })
 
   it('notes the church’s licence number from a chart of SongSelect’s, where the library has none', async () => {
-    const licensed = (title: string, licence: string) =>
-      waiting(title, { chordpro: chartText(title, { head: `{ccli_license: ${licence}}` }) })
+    const licensed = (title: string, licence: string, ccli: string) =>
+      waiting(
+        title,
+        { chordpro: chartText(title, { head: `{ccli_license: ${licence}}` }) },
+        { ccli }
+      )
     const save = async (whole: WaitingImport) => {
       const { save } = await steps(whole)
       await save('.skip')
       return (await getSpaceById(db.spaceId))?.ccliLicence
     }
-    expect(await save(waiting('Unlicensed'))).to.equal(undefined)
-    expect(await save(licensed('First', '471102'))).to.equal('471102')
-    expect(await save(licensed('Second', '999'))).to.equal('471102')
+    expect(await save(waiting('Unlicensed', {}, { ccli: '1111' }))).to.equal(undefined)
+    expect(await save(licensed('First', '471102', '2222'))).to.equal('471102')
+    expect(await save(licensed('Second', '999', '3333'))).to.equal('471102')
   })
 
   it('starts again for another library', async () => {

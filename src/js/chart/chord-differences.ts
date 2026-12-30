@@ -138,25 +138,38 @@ function wordAt({ text, from }: SungLine, { at }: Placed): string {
 }
 
 /** The lines of a chart that say something, by their letters: one that is sung again is there once */
-function linesOf(chordpro: string): Map<string, SungLine[]> {
+function linesOf(chart: ReturnType<typeof sung>): Map<string, SungLine[]> {
   const lines = new Map<string, SungLine[]>()
-  for (const line of sung(chordpro).lines)
+  for (const line of chart.lines)
     if (line.letters.length >= FEWEST_LETTERS)
       lines.set(line.letters, [...(lines.get(line.letters) ?? []), line])
   return lines
 }
 
-/** Of some charts, the one that has the words of most lines of a chart, and what share of them: null where none has any */
+/** The fewest lines a chart can be known by in a longer one: a line or two ("Hallelujah, hallelujah") is in many songs */
+const FEWEST_LINES = 4
+
+/**
+ * Of some charts, the one that is of the same song as a chart by its words, and what share of the lines are in both: null where none has any.
+ * Either can be the shorter of the two, as many charts leave out sections, so it is the share of the one that has more of its lines in the other
+ */
 export function closestByWords<T>(
   chart: string,
   others: { text: string; of: T }[]
 ): { of: T; share: number } | null {
-  const lines = [...linesOf(chart).keys()]
+  const mine = sung(chart)
+  const share = (lines: string[], letters: string) =>
+    lines.filter(line => letters.includes(line)).length / (lines.length || 1)
+  const lines = [...linesOf(mine).keys()]
   let closest: { of: T; share: number } | null = null
   for (const { text, of } of others) {
-    const { letters } = sung(text)
-    const share = lines.filter(line => letters.includes(line)).length / lines.length
-    if (share > (closest?.share ?? 0)) closest = { of, share }
+    const other = sung(text)
+    const theirs = [...linesOf(other).keys()]
+    const both = Math.max(
+      share(lines, other.letters),
+      theirs.length < FEWEST_LINES ? 0 : share(theirs, mine.letters)
+    )
+    if (both > (closest?.share ?? 0)) closest = { of, share: both }
   }
   return closest
 }
@@ -164,7 +177,7 @@ export function closestByWords<T>(
 /** How a chart's chords differ from those of `other`, a chart of the same song */
 export function chordDifferences(other: string, chart: string): ChordDifferences {
   const theirs = sung(other)
-  const lines = linesOf(chart)
+  const lines = linesOf(sung(chart))
   const same = [...lines].flatMap(([letters, own]) => {
     const places = placesOf(letters, theirs.letters)
     const there = places.map(at =>

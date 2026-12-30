@@ -80,3 +80,12 @@ test('the chart that has the words of most of the lines is the closest', () => {
   assert.equal(closestByWords('Not one of these words', texts), null)
   assert.equal(closestByWords('[G] [C]', texts), null)
 })
+
+test('either chart can be the one that leaves out sections, but not down to a line or two', () => {
+  const long = Array.from({ length: 12 }, (_, i) => `The ${'abcdefghijkl'[i]} line of a long song`)
+  const [some, few] = [long.slice(3, 7).join('\n'), long.slice(3, 5).join('\n')]
+  const whole = long.join('\n')
+  assert.deepEqual(closestByWords(whole, [{ text: some, of: 'some' }]), { of: 'some', share: 1 })
+  assert.equal(closestByWords(some, [{ text: whole, of: 'whole' }])?.share, 1)
+  assert.equal(closestByWords(whole, [{ text: few, of: 'few' }])?.share, 2 / 12)
+})

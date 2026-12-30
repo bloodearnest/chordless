@@ -1458,6 +1458,8 @@ check-sections-choose = What is this?
 check-sections-same = More of the one above
 # The library has the song, with another chart. { $title } is the song.
 check-known = You already have { $title }
+# The one in the library has another title, and was found by its words. { $title } is the title of the one being imported.
+check-known-by-words = This one is called “{ $title }”. It was found by its words.
 # For a chart that was read from a PDF, how it differs from the library's. { $n } is how many of its chords are others, and { $list } is them: "Am7 on covered".
 check-pdf-same = Its chords are the same as yours.
 check-pdf-differences =
@@ -1499,6 +1501,8 @@ check-known-replace-help = Setlists that use it get the new chart, and keep thei
 # Only for one with another CCLI number: two songs can have one title.
 check-known-separate = It's a different song
 check-known-separate-help = Only the title is the same. It is saved as a song of its own.
+# The same, for one that was found by its words.
+check-known-separate-words = They only share some words. It is saved as a song of its own.
 check-discard = Remove from the list
 # How the song looks. { $title } is the song.
 check-song = Does { $title } look right?

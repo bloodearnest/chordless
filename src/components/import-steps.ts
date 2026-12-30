@@ -805,7 +805,7 @@ export class ImportSteps extends LitElement {
     const { existing, chordproText, title, origin, ccliNumber, fromPdf } = (
       this._preview as ImportPreview
     ).read
-    const { text, chart, comparison, song } = existing as NonNullable<typeof existing>
+    const { text, chart, comparison, song, byWords } = existing as NonNullable<typeof existing>
     const pick = (value: Known, name: string, help: string, more: unknown = nothing) =>
       html`<label class="pick">
         <input
@@ -819,7 +819,8 @@ export class ImportSteps extends LitElement {
       </label>`
     const isOther = otherNumber(chart.ccliNumber, ccliNumber)
     return html`
-      <h2>${t('check-known', { title: fromPdf ? song.title : title })}</h2>
+      <h2>${t('check-known', { title: fromPdf || byWords ? song.title : title })}</h2>
+      ${byWords ? html`<p class="have by-words">${t('check-known-by-words', { title })}</p>` : nothing}
       ${fromPdf ? this.#renderDifferences() : nothing}
       <p class="quiet">
         ${
@@ -867,7 +868,7 @@ export class ImportSteps extends LitElement {
             : nothing
         )}
         ${pick('update', t('check-known-replace'), t('check-known-replace-help'))}
-        ${isOther || fromPdf ? pick('separate', t('check-known-separate'), t('check-known-separate-help')) : nothing}
+        ${isOther || fromPdf || byWords ? pick('separate', t('check-known-separate'), byWords ? t('check-known-separate-words') : t('check-known-separate-help')) : nothing}
         ${fromPdf ? nothing : pick('skip', t('import-pick-skip'), t('import-pick-skip-help'))}
       </fieldset>
       <chart-diff

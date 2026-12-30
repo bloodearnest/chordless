@@ -20,9 +20,11 @@ const { describe, it, beforeEach, afterEach } = window
 
 suppressConsoleLogs()
 
+const ccliOf = (id: number) => String(1_000_000 + id)
+/** A waiting song with an id and a CCLI number of its own: these all have the same words, and without a number would be the same song */
 const numbered = (whole: WaitingImport, id: number): WaitingImport => ({
   ...whole,
-  import: { ...whole.import, id: `01SONG${id}` },
+  import: { ...whole.import, id: `01SONG${id}`, ccli: ccliOf(id) },
 })
 
 describe('saving all the waiting songs', () => {
@@ -101,13 +103,12 @@ describe('saving all the waiting songs', () => {
   }
 
   it('saves those with nothing to be asked, and says of the others why they are to be looked at', async () => {
-    await createSong(chartText('Known', { chord: 'G' }), { importSource: 'file' }, db)
-    await createSong(chartText('Same'), { importSource: 'file' }, db)
-    await createSong(
-      '{title: Moved}\n{key: D}\n\n{comment: Verse}\n[D]Hello [G]there',
-      { importSource: 'file' },
-      db
-    )
+    // (each the one with its number below)
+    const has = (id: number, text: string) =>
+      createSong(text, { importSource: 'file', ccliNumber: ccliOf(id) }, db)
+    await has(2, chartText('Known', { chord: 'G' }))
+    await has(3, chartText('Same'))
+    await has(4, '{title: Moved}\n{key: D}\n\n{comment: Verse}\n[D]Hello [G]there')
     const clash = chartText('Differs').replace('[C]Holy is the Lord', '[F#]Holy is the [B]Lord')
     // (a 1st ending marked on its first bar alone, with another before its repeat sign: it may be read wrong)
     const sung = (number: number, words: string, over: object = {}) =>
@@ -168,11 +169,26 @@ describe('saving all the waiting songs', () => {
     expect(Boolean(back.$('.all'))).to.equal(false)
   })
 
+  it('leaves a song that the library may have under another name', async () => {
+    await createSong(chartText('How Great The Chasm'), { importSource: 'file' }, db)
+    const { saveAll, left, text } = await list([
+      numbered(waiting('Living Hope'), 1),
+      numbered(own('Else', '{title: Else}\n{comment: Verse}\n[C]Another song altogether'), 2),
+    ])
+    await saveAll()
+    expect([...left.values()].map(({ import: { title } }) => title)).to.deep.equal(['Living Hope'])
+    expect(await text()).to.contain('You already have it, with another chart')
+  })
+
   it('has no such button for one song, and says when none could be saved', async () => {
     const one = await list([numbered(own('Alone'), 1)])
     expect(Boolean(one.$('.all'))).to.equal(false)
-    for (const title of ['A', 'B'])
-      await createSong(chartText(title, { chord: 'G' }), { importSource: 'file' }, db)
+    for (const [i, title] of ['A', 'B'].entries())
+      await createSong(
+        chartText(title, { chord: 'G' }),
+        { importSource: 'file', ccliNumber: ccliOf(i + 1) },
+        db
+      )
     const two = await list([numbered(own('A'), 1), numbered(own('B'), 2)])
     await two.saveAll()
     expect(two.sent).to.deep.equal([])

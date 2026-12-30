@@ -125,7 +125,7 @@ A SongSelect song now needs its lead sheet to be imported, but songs from before
 
 ### A chart the library already has (built)
 
-A song is found by its CCLI number, then by its title. `compareCharts` says how the two charts differ, by the same fingerprint as above, so that another key does not mark every line:
+A song is found by its CCLI number, then by its title, then by its words (below). `compareCharts` says how the two charts differ, by the same fingerprint as above, so that another key does not mark every line:
 
 | The two charts | What happens |
 |---|---|
@@ -136,6 +136,19 @@ A song is found by its CCLI number, then by its title. `compareCharts` says how 
 
 Asking shows the two side by side (`<chart-diff>`), with who added each and when, and three choices (`src/components/import-steps.ts`): **keep both**, the library's as the default or the new one (the other is then a variant of it); **replace yours** (`replaceSong`); or
 do not import it. With the first, setlists go on with the chart they had. A chart a person made has no CCLI number, so SongSelect's chart of it is found by title.
+
+### A song the library has under another name (built, 2026-12-30)
+
+A leader's chart is often named by its first line, and has no CCLI number ("You Give Life (Great Are You Lord)"). SongSelect's own of that song has neither its number nor its title, and was saved as a second song. So a chart that is found by neither
+is looked for **by its words** (`songOfWords`, `src/js/import/read-import.ts`; `closestByWords`), whatever it is: a ChordPro, SongSelect's two files, or a PDF.
+
+- **It is the same song where half the lines of either are in the other.** Either, as many charts leave out sections; and four lines at least, as a line or two can be in many songs.
+- **A song with another CCLI number is never taken for it**, as each number is a song of its own. (For a PDF it can be, as its number may have been typed by anyone.)
+- **It is always asked about**, even where the same chart under the same title would be brought up to date with nothing said. "Save them all" leaves it on the list. The step says that it was found by its words, and offers "It's a different song" too.
+- What is chosen to begin with is as for a song of the same title: to replace the library's where the words and chords are the same, both where the chords differ, and nothing where the words do.
+
+Measured on 2026-12-30 with 137 of SongSelect's songs against the 111 different OnSong charts in the emails: of 76 songs in both, all are found (73 of them by the lines of SongSelect's alone), and none is taken for another. Of SongSelect's songs against each other the closest
+two have 43% of their lines in common.
 
 ### Two songs of one title (built, 2026-12-26)
 

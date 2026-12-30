@@ -18,7 +18,7 @@ import {
   compareCharts,
   originOfChart,
 } from '../library/library-repair.ts'
-import { findSongsLike } from '../library/song-identity.ts'
+import { findSongsLike, otherNumber } from '../library/song-identity.ts'
 import type { Score } from '../score/score.ts'
 import { SAME_SONG } from './chart-differs.ts'
 import { chartWithLeadSheet, type KeptMelody } from './lead-sheet.ts'
@@ -48,6 +48,8 @@ export interface ExistingSong {
   comparison: ChartComparison
   /** Whether it has its lead sheet: one that has none is given the one that comes */
   hasSheet: boolean
+  /** It has neither the number nor the title of the one that has arrived, and was found by its words: whether it is the same song is for a person to say */
+  byWords?: true
   /** For a chart that was read from a PDF: how its chords and words differ */
   differences?: ChordDifferences
 }
@@ -86,7 +88,7 @@ const CLOSEST: ChartVerdict[] = [
 ]
 
 /**
- * The library's copy of a song, by CCLI number or else title, and how its ChordPro chart compares with the one that has arrived. Where the
+ * The library's copy of a song, by CCLI number, or else title, or else its words, and how its ChordPro chart compares with the one that has arrived. Where the
  * library has several songs of the title, it is the one whose chart is closest
  */
 async function findInLibrary(
@@ -97,19 +99,32 @@ async function findInLibrary(
   fromPdf: boolean
 ): Promise<ExistingSong | undefined> {
   const songs = await findSongsLike(ccliNumber, title, db)
-  if (fromPdf && !songs.length) songs.push(...(await songOfWords(db, chordproText)))
+  const byWords = !songs.length
+  // (a PDF's own number may have been typed by anyone)
+  if (byWords) songs.push(...(await songOfWords(db, chordproText, fromPdf ? null : ccliNumber)))
   const found = await Promise.all(songs.map(song => existingSong(db, song, chordproText)))
   const place = ({ comparison }: ExistingSong) => CLOSEST.indexOf(comparison.verdict)
   const [closest] = found.sort((a, b) => place(a) - place(b))
-  return (
-    closest &&
-    (fromPdf ? { ...closest, differences: chordDifferences(closest.text, chordproText) } : closest)
-  )
+  if (!closest) return undefined
+  return {
+    ...closest,
+    ...(byWords && { byWords }),
+    ...(fromPdf && { differences: chordDifferences(closest.text, chordproText) }),
+  }
 }
 
-/** The library's song that has the words of a chart, whatever either is called: a leader's PDF is often named by its first line. None, or one */
-async function songOfWords(db: ChordlessDB, chordproText: string): Promise<SongRecord[]> {
-  const songs = (await db.getAllSongs()).filter(song => song.isDefault)
+/**
+ * The library's song that has the words of a chart, whatever either is called: a leader's chart is often named by its first line. None, or one.
+ * One with another CCLI number is another song, though they share words: a hymn, and a song made from it
+ */
+async function songOfWords(
+  db: ChordlessDB,
+  chordproText: string,
+  ccliNumber: string | null
+): Promise<SongRecord[]> {
+  const songs = (await db.getAllSongs()).filter(
+    song => song.isDefault && !otherNumber(song.ccliNumber, ccliNumber)
+  )
   const texts = await Promise.all(
     songs.map(async of => ({ of, text: (await db.getChordPro(of.chordproFileId))?.content ?? '' }))
   )
