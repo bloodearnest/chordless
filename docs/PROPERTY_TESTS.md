@@ -141,7 +141,7 @@ Almost none of it was writing properties. It was these.
 1. State the rule in words first (a doc, or the head of the test), as a thing that is true of every input.
 2. Find an oracle that is not the code: a round trip, a count, an order, a model, or the real server.
 3. Write the generators so that every kind of step can happen, including putting a thing back as it was; add a small world.
-4. Keep what a bug is as a plain test as well, and log it (`docs/test-catches.jsonl`, kept locally).
+4. Keep what a bug is as a plain test as well, and log it (`just test-catch`).
 5. Break the code on purpose, a few ways, and check a property fails; or run Stryker on the module once.
 6. Look at what survived.
 

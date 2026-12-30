@@ -2,7 +2,7 @@
 # iOS/iPadOS 17 is a free update on every iPhone and iPad from 2021 on (and much older).
 # It is what the code needs with room to spare: the first thing below 16.2 that the CSS
 # uses is color-mix(). Chrome and Edge update themselves.
-# vite.config.js TARGET must say the same (Vite does not read this file).
+# vite.config.ts TARGET must say the same (Vite does not read this file).
 Safari >= 17.4
 iOS >= 17.4
 Chrome >= 120

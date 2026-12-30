@@ -1,14 +1,15 @@
 #!/usr/bin/env bash
-# End-of-session tidy-up (CLAUDE.md, "Branches and pull requests"): bring the primary checkout's
+# A tidy-up for the user to run now and then (CLAUDE.md, "Branches and pull requests"), not at the end of every session: bring the primary checkout's
 # main up to date with origin, and find the worktrees and branches whose pull request has merged.
 #
 #   scripts/wrap-up.sh            report only, besides fetching and fast-forwarding main (around what is not committed there)
-#   scripts/wrap-up.sh --prune    also remove the merged ones that have nothing uncommitted
+#   scripts/wrap-up.sh --prune    also remove the merged ones that have nothing uncommitted (even if an agent is still
+#                                 working in one: check first)
 #
 # Run it from anywhere in the repository, in the user's own shell: a session confined to its
 # worktree cannot touch the primary checkout. It also installs the packages (npm ci) if the lock file is
-# newer than what is installed, which a pull that adds a dependency leaves behind. "Rebase and merge" gives a PR's commits new shas, so
-# a merged branch is found by its PR (gh), not by git's ancestry, and is only removed when nothing
+# newer than what is installed, which a pull that adds a dependency leaves behind. A pull request merged before merge commits
+# were enabled ("Rebase and merge") has new shas on main, so a merged branch is found by its PR (gh), not by git's ancestry, and is only removed when nothing
 # has been added since: its tip is the commit the PR merged, or every commit on it has a patch-equal
 # twin on origin/main (git cherry). Nothing is ever force-removed.
 set -euo pipefail

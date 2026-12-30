@@ -49,7 +49,7 @@ name = "TELEMETRY"
 namespace_id = "7303"
 simple = { limit = 600, period = 60 }
 
-# Looking an invite up before signing in (worker/src/team-admin.ts), by sender address: a person opens the
+# Looking an invite up before signing in (worker/src/church.ts), by sender address: a person opens the
 # link a few times, and a band on one wifi shares an address, so this stops guessing, not use.
 [[ratelimits]]
 name = "INVITE_LOOKUP"

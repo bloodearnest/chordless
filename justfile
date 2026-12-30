@@ -21,7 +21,11 @@ test: && coverage-check stats
 stats:
     node scripts/stats.ts
 
-# End of a session: fast-forward the primary checkout's main to origin, and list the worktrees
+# Add a line to the log of what the tests catch, one file for every worktree (docs/TESTING.md); with nothing, say where it is
+test-catch entry="":
+    @node scripts/test-catch.ts {{quote(entry)}}
+
+# A tidy-up for now and then: fast-forward the primary checkout's main to origin, and list the worktrees
 # and branches whose PR has merged (`just wrap-up --prune` removes them). Run it in your own shell
 wrap-up *args:
     scripts/wrap-up.sh {{args}}

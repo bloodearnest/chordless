@@ -11,6 +11,8 @@ test('a worker sends and refreshes setlists after the last Chordless tab closes'
   baseURL,
 }) => {
   test.skip(browserName !== 'chromium', 'One-off Background Sync requires Chromium')
+  // A second browser and three loads of the app: 4 seconds on Linux, but 12 to 30 on CI's Windows runners
+  test.slow()
   const context = await chromium.launchPersistentContext('', {
     baseURL,
     channel: channel ?? 'chromium',
