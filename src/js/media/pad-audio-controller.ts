@@ -240,6 +240,8 @@ export class PadAudioController {
     const fadeSteps = 50
     const fadeInterval = fadeDuration / fadeSteps
 
+    // (one that was fading out already goes on from there, not from full)
+    const oldVolume = oldPadGain?.gain.value ?? 0
     let step = 0
     this._fadeInterval = setInterval(() => {
       step++
@@ -247,7 +249,7 @@ export class PadAudioController {
 
       // Fade out old
       if (oldPadGain) {
-        oldPadGain.gain.value = this._volume * (1 - progress)
+        oldPadGain.gain.value = oldVolume * (1 - progress)
       }
 
       // Fade in new (whichever gain is current, as it always was)
@@ -303,6 +305,11 @@ export class PadAudioController {
    */
   get currentKey(): string | null {
     return this._currentKey
+  }
+
+  /** The pad set of the pad that was last loaded */
+  get padSet(): PadSet | null {
+    return this._activePadSet
   }
 
   /**

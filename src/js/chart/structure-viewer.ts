@@ -4,6 +4,7 @@
  */
 import type { ChartSection } from '../data-types.ts'
 import { t } from '../text.ts'
+import { type KeyedChart, stepBetween } from './key-changes.ts'
 import { copyOfStructure, type SetlistStructure } from './setlist-structure.ts'
 import type { ChartPart } from './song-form-document.ts'
 import { codeOf, formOf, runsFor, songStructures } from './song-structures.ts'
@@ -17,11 +18,25 @@ export interface ViewerEntry {
   times: number
   /** The section of the chart it is, by its index in the chart; null where the chart has none to go to */
   index: number | null
+  /** The key the song changes to here, and whether that is up or down (docs/KEY_CHANGES.md) */
+  change?: { key: string; up: boolean }
+}
+
+/** A key change, as it is in the order: "↑D" */
+export function changeCode({ key, up }: { key: string; up: boolean }): string {
+  return t(up ? 'structure-key-up' : 'structure-key-down', { key })
 }
 
 /** An entry's code with how many times it is sung: "C×2" */
 export function codeWithTimes({ code, times }: ViewerEntry): string {
   return times > 1 ? `${code}${t('structure-times', { times })}` : code
+}
+
+/** The order in one line, for paper: "V1 C ↑D C×2" */
+export function orderLine(entries: ViewerEntry[]): string {
+  return entries
+    .flatMap(entry => [...(entry.change ? [changeCode(entry.change)] : []), codeWithTimes(entry)])
+    .join(' ')
 }
 
 /**
@@ -44,12 +59,13 @@ export function placeOf({ at, label }: ChartPart, sections: ChartSection[]): num
 /**
  * The order a song is sung in, with the section of its chart for each: a part of the lead sheet by the name of the chart's section it is
  * the same as, for that is what is on the screen. None where the song has no structure, or its form has not all of it: an order with a
- * section left out would be a wrong one
+ * section left out would be a wrong one. A section in another key than the one before it says so; one that is on the lead sheet only is
+ * in the key of the one before
  */
 export function viewerEntries(
   structure: SetlistStructure | null | undefined,
   form: unknown,
-  sections: ChartSection[]
+  { sections, metadata }: KeyedChart
 ): ViewerEntry[] {
   const kept = formOf(form)
   if (!structure || !kept) return []
@@ -58,13 +74,19 @@ export function viewerEntries(
   const steps = structure.steps.map(id => bound.get(id) ?? id)
   const runs = runsFor(steps, form)
   if (runs.reduce((sum, { times }) => sum + times, 0) !== steps.length) return []
+  let current = metadata.key
   return runs.map(({ section, times }) => {
     const part = chart.get(section.id)
+    const index = part ? placeOf(part, sections) : null
+    const key = index === null ? current : (sections[index]?.key ?? metadata.key)
+    const step = stepBetween(current, key)
+    current = key
     return {
       code: codeOf(section),
       name: section.name,
       times,
-      index: part ? placeOf(part, sections) : null,
+      index,
+      ...(step && key ? { change: { key, up: step > 0 } } : {}),
     }
   })
 }

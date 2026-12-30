@@ -1,4 +1,5 @@
 import { expect } from '@open-wc/testing'
+import type { ParsedChart } from '../src/js/data-types.ts'
 import { PadAudioController } from '../src/js/media/pad-audio-controller.ts'
 import { PAD_FILE_KEYS } from '../src/js/media/pad-keys.ts'
 import {
@@ -12,7 +13,6 @@ import {
   type PadSet,
   PadSetChangedEvent,
   PadSetListUpdatedEvent,
-  preloadPadKey,
   preloadPadKeys,
   preloadPadKeysForSongs,
   selectPadSet,
@@ -684,9 +684,17 @@ describe('pad sets', () => {
         [{ currentKey: 'C' }, { metadata: { key: 'D' } }, { originalKey: 'E' }, {}],
         padSet
       )
-      preloadPadKey('', padSet)
       await waitUntil(() => downloads().length >= 3)
       expect(downloads()).to.have.length(3)
+    })
+
+    it('fetches none for a song that changes key, which has no pads', async () => {
+      const padSet = await makeDrivePadSet()
+      const sections = [{ type: 'section' as const, label: 'Chorus', key: 'D', lines: [] }]
+      const parsed = { metadata: { key: 'C' }, sections } as unknown as ParsedChart
+      preloadPadKeysForSongs([{ currentKey: 'C', parsed }, { currentKey: 'E' }], padSet)
+      await waitUntil(() => downloads().length >= 1)
+      expect(downloads()).to.have.length(1)
     })
   })
 

@@ -173,6 +173,10 @@ export const mediaPlayerStyles = css`
     text-shadow: 0 0 5px rgba(255, 107, 107, 0.6);
   }
 
+  .led-value.pad-none {
+    color: #ffd479;
+  }
+
   .led-status.status-downloading {
     color: #ffd479;
     opacity: 1;

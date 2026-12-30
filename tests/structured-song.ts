@@ -48,14 +48,20 @@ const SHEET = melodyOf(
   ].map((measure, i) => ({ ...measure, number: i + 1 }))
 )
 
+/** The same, up a tone for its chorus */
+export const CHANGES_KEY = CHART.replace(
+  '{comment: Chorus}\n[F]',
+  '{comment: Chorus} {keychange: D}\n[G]'
+)
+
 /** Save it to the library as a new song, titled "Echo" */
-export async function saveStructuredSong(db: ChordlessDB) {
+export async function saveStructuredSong(db: ChordlessDB, chart = CHART) {
   const xml = writeMusicXml(SHEET)
-  const form = await formDocument(CHART, { score: SHEET, musicxml: xml })
+  const form = await formDocument(chart, { score: SHEET, musicxml: xml })
   const uuid = `song-${crypto.randomUUID()}`
   await db.saveChordPro({
     id: `chordpro-${uuid}`,
-    content: CHART,
+    content: chart,
     contentHash: uuid,
     lastModified: Date.now(),
   })

@@ -49,6 +49,18 @@ describe('structure-viewer', () => {
     expect(buttons.map(button => button.disabled)).to.deep.equal([false, false, true])
   })
 
+  it('says where the key changes, which goes to the section that is first in it', async () => {
+    const [verse, chorus] = ENTRIES as [ViewerEntry, ViewerEntry]
+    const { element } = await show([verse, { ...chorus, change: { key: 'D', up: true } }])
+    const buttons = [...must(element.shadowRoot).querySelectorAll<HTMLButtonElement>('li button')]
+    expect(buttons.map(button => button.textContent?.trim())).to.deep.equal(['V1', '↑D', 'C×2'])
+    expect(buttons[1]?.getAttribute('aria-label')).to.equal('Key change: D')
+    const asked: number[] = []
+    element.addEventListener(StructureJumpEvent.type, event => asked.push(event.sectionIndex))
+    buttons[1]?.click()
+    expect(asked).to.deep.equal([1])
+  })
+
   it('is nothing with no sections', async () => {
     const { element } = await show([])
     expect(element.shadowRoot?.querySelector('nav')).to.equal(null)

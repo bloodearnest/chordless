@@ -625,6 +625,8 @@ leadsheet-none = No lead sheet for this song
 
 pad-error-load = Could not load pad sound for this key
 pad-error-none = No pad set yet: upload one in Storage
+# On the key of a song that changes key, in the player.
+pad-none-key-change = No pads: this song changes key
 
 ## About
 
@@ -2505,6 +2507,11 @@ structure-move-down = Move { $section } down
 structure-take-out = Take { $section } out
 # How many times a section is sung in a row, beside it.
 structure-times = ×{ $times }
+# Where the song changes key in the order its sections are sung in: up, or down, to this key. As short as it can be.
+structure-key-up = ↑{ $key }
+structure-key-down = ↓{ $key }
+# The same, for a screen reader.
+structure-key-change = Key change: { $key }
 # The count beside a section being edited, for a screen reader.
 structure-times-label = { $section }, { $times ->
     [one] once

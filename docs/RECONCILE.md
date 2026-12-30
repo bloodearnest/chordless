@@ -229,6 +229,8 @@ own, not synced), turns it off.
   words and chords under it can be read, with no blur (the owner, 2026-12-24).
   Its text is small, light and grey, so that it does not draw the eye from the words and chords (the owner), and its rows are close together (28px; 24px was a little too close), so that a long order is
   seen whole and covers less of the song: less exact to tap than 44px, but one section off is near the place (the owner, 2026-12-24).
+- **Where the song changes key** (`{keychange}` in its chart) the list says so, before the section that is first in the new key: "↑D" ("↓D" where that is the nearer way), also in the line of codes
+  on paper; and a setlist's card says "Key: C → D". It is read from the key each section of the chart is in (`viewerEntries`), and not stored. A part that is on the lead sheet only is taken to be in the key of the one before. What is planned is in KEY_CHANGES.md.
 - **The lead sheet is always offered**, whatever the order. It is shown as printed, and says its own order, so over it the list is there only where the leader set one, to be read and not tapped.
 - It is not shown in edit mode.
 - **Print** has the order as a line of codes under the title, by the same rules (docs/PRINTING.md).

@@ -79,7 +79,7 @@ import { type ChordlessDB, NO_CHANGE, openSpace } from '../db.ts'
 import { ChartEditedEvent } from '../library/chart-edited.ts'
 import { goToSection } from '../library/go-to-section.ts'
 import { getSongUserPrefs, setSongUserPref } from '../library/song-user-prefs.ts'
-import { preloadPadKey, preloadPadKeysForSongs } from '../media/pad-set-service.ts'
+import { preloadPadKeysForSongs } from '../media/pad-set-service.ts'
 import type { Score } from '../score/score.ts'
 import { scoreWithKey } from '../score/score-shown.ts'
 import {
@@ -803,7 +803,7 @@ export class SetlistPage {
   structureOf(song: RuntimeSong, asSheet: boolean): ViewerEntry[] {
     if (!getStructureViewer()) return []
     const structure = song._setlistEntry.structure ?? (asSheet ? null : libraryStructure(song.form))
-    return viewerEntries(structure, song.form, song.parsed.sections)
+    return viewerEntries(structure, song.form, song.parsed)
   }
 
   #goToSection({ songIndex, sectionIndex }: StructureJumpEvent): void {
@@ -1551,7 +1551,7 @@ export class SetlistPage {
     this._tellMediaPlayer()
 
     // Ensure the pad for this key is cached for upcoming playback
-    preloadPadKey(newKey)
+    preloadPadKeysForSongs([song])
   }
 
   async resetCurrentSong() {
@@ -1992,11 +1992,6 @@ export class SetlistPage {
       // on this device until the library backend can give it a server version.
       const localSong = await notInChurchYet(space, song.uuid, this._database())
 
-      // Preload pads for the song's current key in the background
-      if (songCurrentKey) {
-        preloadPadKey(songCurrentKey)
-      }
-
       // Add to the setlist as it is stored (nothing is changed if this cannot be saved)
       const saved = await this.editSetlist(stored => {
         appendSong(stored, song, {
@@ -2010,7 +2005,7 @@ export class SetlistPage {
 
       this._addSongModal?.close()
 
-      // Reload the setlist to show the new song
+      // Reload the setlist to show the new song (which fetches its pads)
       await this.renderSetlist(id)
     } catch (error) {
       console.error('Error adding song to setlist:', error)

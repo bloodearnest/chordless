@@ -79,6 +79,20 @@ describe('song-card', () => {
       expect(text(card, '.meta')).to.equal('Key: A BPM: 120 Time: 3/4')
     })
 
+    it('says each key of a setlist song that changes key', async () => {
+      const parsed = {
+        metadata: { key: 'C' },
+        sections: [
+          { type: 'section' as const, label: 'Verse', lines: [] },
+          { type: 'section' as const, label: 'Chorus', key: 'D', lines: [] },
+        ],
+      }
+      const card = await show({
+        song: song({ currentKey: 'C', parsed, _setlistEntry: { songUuid: 'x' } }),
+      })
+      expect(text(card, '.meta')).to.equal('Key: C → D BPM: 90 Time: 3/4')
+    })
+
     it('leaves the artist out in a setlist, and for a song with none', async () => {
       const inSetlist = await show({ song: song(), variant: 'setlist' })
       expect(part(inSetlist, 'artist')).to.equal(null)
