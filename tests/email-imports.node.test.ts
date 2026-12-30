@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import fc from 'fast-check'
 import type { ImportedSetlist } from '../src/js/import/email-setlist.ts'
-import { holdImport, KEPT_FOR_MS } from '../worker/src/email-imports.ts'
+import { chartsToHold, holdImport, KEPT_FOR_MS } from '../worker/src/email-imports.ts'
 import type { Env } from '../worker/src/env.ts'
 import { handleRequest } from '../worker/src/router.ts'
 import { signAccessToken } from '../worker/src/session-tokens.ts'
@@ -132,10 +132,10 @@ test('an address that signs up later finds what it sent', async () => {
 test('after a week it is not shown, and the next one held sweeps it away', async () => {
   const { db, sql, list } = setUp()
   const then = new Date(Date.now() - KEPT_FOR_MS - 1000)
-  await holdImport(db, 'me@example.com', setlist('Old'), then)
+  await holdImport(db, 'me@example.com', setlist('Old'), { now: then })
   const later = new Date(then.getTime() + KEPT_FOR_MS + 1)
   assert.equal((await list('me')).length, 0)
-  await holdImport(db, 'me@example.com', setlist('New'), later)
+  await holdImport(db, 'me@example.com', setlist('New'), { now: later })
   assert.deepEqual(
     (sql.prepare('SELECT body FROM email_imports').all() as { body: string }[]).map(
       row => (JSON.parse(row.body) as ImportedSetlist).name
@@ -148,7 +148,9 @@ test('an address keeps only its newest twenty', async () => {
   const { db, list } = setUp()
   const start = Date.now() - 1000
   for (let n = 0; n < 22; n++)
-    await holdImport(db, 'me@example.com', setlist(`${n}`), new Date(start + n))
+    await holdImport(db, 'me@example.com', setlist(`${n}`), {
+      now: new Date(start + n),
+    })
   const names = (await list('me')).map(each => each.name)
   assert.equal(names.length, 20)
   assert.equal(names.at(-1), '2', 'the two oldest went')
@@ -201,6 +203,73 @@ test('a row that is not a whole setlist is listed with what it has', async () =>
       date: '',
       songs: 0,
     },
+  ])
+})
+
+const CHART = { filename: 'Alpha.pdf', chordpro: '{title: Alpha}\n[G]Alpha' }
+
+test('the charts of a setlist are asked for by themselves, by whoever sent it', async () => {
+  const { db, send, list } = setUp()
+  const chartsOf = async (who: string, id: string) => {
+    const response = await send(who, 'GET', `/api/email-imports/${id}/charts`)
+    return response.status === 200 ? await response.json() : response.status
+  }
+  const id = await holdImport(db, 'me@example.com', setlist('Sunday'), {
+    key: 'k',
+    charts: [CHART],
+  })
+  assert.deepEqual(await chartsOf('me', id), { charts: [CHART] })
+  assert.equal(await chartsOf('you', id), 404)
+  // (neither the list nor the setlist has them: an app from before them takes no answer it does not know)
+  assert.equal((await list('me'))[0]?.songs, 1)
+  const read = (await (await send('me', 'GET', `/api/email-imports/${id}`)).json()) as {
+    setlist: object
+  }
+  assert.deepEqual(read.setlist, { ...setlist('Sunday'), messageKey: 'k' })
+  // One from before charts were kept, or with none
+  const none = await holdImport(db, 'me@example.com', setlist('Christmas'))
+  assert.deepEqual(await chartsOf('me', none), { charts: [] })
+  // They go with it
+  assert.equal((await send('me', 'DELETE', `/api/email-imports/${id}`)).status, 200)
+  assert.equal(await chartsOf('me', id), 404)
+})
+
+test('a setlist whose charts are too much to keep is held without them', async () => {
+  const { db, sql } = setUp()
+  const charts = [{ filename: 'a.pdf', chordpro: 'x'.repeat(300 * 1024) }]
+  await holdImport(db, 'me@example.com', setlist('Sunday'), { charts })
+  const { body } = sql.prepare('SELECT body FROM email_imports').get() as { body: string }
+  assert.deepEqual(JSON.parse(body), setlist('Sunday'))
+})
+
+test('only the charts of the setlist’s songs are held, and none where two have one name', () => {
+  const [song] = setlist('Sunday').songs
+  assert.ok(song)
+  const named = (chartFilename: string) => ({ ...song, chartFilename })
+  const chart = (filename: string, chordpro?: string) => ({
+    filename,
+    title: '',
+    key: null,
+    tempo: null,
+    time: null,
+    ccli: null,
+    ...(chordpro && { chordpro }),
+  })
+  const held = chartsToHold(
+    { ...setlist('Sunday'), songs: [named('a.pdf'), named('b.pdf')], unlisted: [named('c.pdf')] },
+    [
+      chart('a.pdf', 'A'),
+      chart('a.pdf', 'A'),
+      chart('b.pdf', 'B'),
+      chart('b.pdf', 'other B'),
+      chart('c.pdf', 'C'),
+      chart('d.pdf', 'D'),
+      chart('a.pdf'),
+    ]
+  )
+  assert.deepEqual(held, [
+    { filename: 'a.pdf', chordpro: 'A' },
+    { filename: 'c.pdf', chordpro: 'C' },
   ])
 })
 
@@ -328,7 +397,7 @@ test('only unexpired imports from an account’s addresses can be read or remove
           const owner = sender === 'you@example.com' ? 'you' : 'me'
           const at = new Date(Date.now() - (expired ? KEPT_FOR_MS + 1000 : 0))
           const value = setlist(name)
-          const id = await holdImport(db, sender, value, at, 'key')
+          const id = await holdImport(db, sender, value, { now: at, key: 'key' })
           const path = `/api/email-imports/${id}`
           let waiting = !expired
           for (const [who, remove] of actions) {

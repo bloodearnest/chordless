@@ -9,7 +9,18 @@ test('a chart says that it was read from a PDF, and which lines are not sure, an
   assert.deepEqual(readMarks(marked), {
     chordpro: chart,
     fromPdf: true,
+    songSelect: false,
     unsure: ['G C hold D', '[C]a�b'],
+  })
+})
+
+test('it says when SongSelect printed the PDF', () => {
+  const marked = markedFromPdf('[G]one', [], { songSelect: true })
+  assert.deepEqual(readMarks(marked), {
+    chordpro: '[G]one',
+    fromPdf: true,
+    songSelect: true,
+    unsure: [],
   })
 })
 
@@ -17,6 +28,7 @@ test('a chart that did not come from a PDF is as it was', () => {
   assert.deepEqual(readMarks('{title: A}\n'), {
     chordpro: '{title: A}\n',
     fromPdf: false,
+    songSelect: false,
     unsure: [],
   })
 })

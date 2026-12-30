@@ -7,7 +7,7 @@ import { makePdf } from './make-pdf.ts'
 export function email(
   subject: string,
   list: string[],
-  pdfs: { name: string; lines: string[] }[] = []
+  pdfs: ({ name: string; lines: string[] } | { name: string; pdf: ArrayBuffer })[] = []
 ) {
   const parts = [
     'From: Leader One <One@Example.com>',
@@ -31,7 +31,7 @@ export function email(
       `Content-Disposition: attachment; filename="${pdf.name}"`,
       'Content-Transfer-Encoding: base64',
       '',
-      makePdf(pdf.lines).toString('base64'),
+      ('pdf' in pdf ? Buffer.from(pdf.pdf) : makePdf(pdf.lines)).toString('base64'),
       ''
     )
   }

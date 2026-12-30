@@ -4,16 +4,24 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { ImportedSetlist } from '../src/js/import/email-setlist.ts'
+import { readMarks } from '../src/js/import/pdf-chart.ts'
+import { writeMusicXml } from '../src/js/score/score-musicxml.ts'
+import { renderScoreHere } from '../src/js/score/score-render-engine.ts'
 import {
   answerFor,
   handleEmail,
   type IncomingEmail,
   type Keeper,
+  keeperFor,
   referencesFor,
   replyMessage,
 } from '../worker/src/email.ts'
+import { chartToKeep } from '../worker/src/read-pdf.ts'
 import { d1Db } from './d1-db.ts'
 import { email } from './make-email.ts'
+import { measure as m, melodyOf } from './score-build.ts'
+import { svgToPdf } from './score-svg-pdf.ts'
+import { chartPdf } from './text-pdf.ts'
 
 /** A Keeper that remembers what it was given */
 const keeper = (account = true): Keeper & { held: ImportedSetlist[] } => ({
@@ -96,6 +104,49 @@ test('an email with a list of songs is held for its sender, and answered with wh
   }
   assert.match(html, /<a href="https:\/\/chordless\.test\/import-setlist"[^>]*>Review and create/)
   assert.match(html, />chordless\.test\/import-setlist<\/a>/)
+})
+
+const CHART = ['Verse 1', 'D         G', 'The river runs away']
+
+test('the charts of the songs are held as the ChordPro read from them, and not their PDFs', async () => {
+  const { db, sql } = d1Db()
+  const raw = email(
+    'Sunday 25th October',
+    ['1. Alpha Song in G', '2. Brand New Song in D'],
+    [
+      { name: 'Alpha Song-chords-G.pdf', lines: ['Alpha Song', 'Key of G'] },
+      { name: 'Brand New Song-chords-D.pdf', pdf: chartPdf(CHART) },
+    ]
+  )
+  const kept = keeperFor(db, bytes(Buffer.from(`${PASSED}${raw.toString('latin1')}`, 'latin1')))
+  assert.ok(kept)
+  const { text } = await answerFor(bytes(raw), 'https://chordless.test', kept)
+  assert.match(text, /words and chords it read from the charts/)
+  assert.ok(!text.includes('river'), 'no chart in the reply')
+  const { body } = sql.prepare('SELECT body FROM email_imports').get() as { body: string }
+  assert.ok(!body.includes('%PDF'))
+  // (one with no chords in it is known by its name alone)
+  const { charts } = JSON.parse(body) as { charts: { filename: string; chordpro: string }[] }
+  assert.deepEqual(
+    charts.map(({ filename }) => filename),
+    ['Brand New Song-chords-D.pdf']
+  )
+  const { chordpro, fromPdf, songSelect } = readMarks(charts[0]?.chordpro ?? '')
+  assert.ok(fromPdf)
+  assert.equal(songSelect, false)
+  assert.match(chordpro, /\{comment: Verse 1\}\n\[D\]The river/)
+})
+
+test('a lead sheet, and a file too large to be a chart, are not kept as charts', async () => {
+  const measures = [
+    m(1, ['C4:1:Ho-', 'D4:1:ly', 'E4:2:one'], { section: 'VERSE 1', chords: [[0, 'C']] }),
+    m(2, ['G4:2:ho-', 'E4:2:ly'], { barline: 'final' }),
+  ]
+  const out = await renderScoreHere(writeMusicXml(melodyOf('Holy', measures)))
+  assert.ok(out)
+  assert.equal(await chartToKeep(await svgToPdf(out.pages as string[])), null)
+  assert.equal(await chartToKeep(new ArrayBuffer(1024 * 1024 + 1)), null)
+  assert.equal(readMarks((await chartToKeep(chartPdf(CHART))) ?? '').fromPdf, true)
 })
 
 test('an address with no account yet is told to sign in with it', async () => {

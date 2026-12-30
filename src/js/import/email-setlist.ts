@@ -35,6 +35,8 @@ export interface ChartInfo {
   tempo: number | null
   time: string | null
   ccli: string | null
+  /** The chart itself, as the ChordPro read from it (pdf-chart.ts): only where it was asked for, and could be read */
+  chordpro?: string
 }
 
 /** An email, as text */

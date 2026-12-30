@@ -12,14 +12,16 @@
  */
 import { readEmail } from '../../src/js/import/email-mime.ts'
 import {
+  type ChartInfo,
   cleanSubject,
   type ImportedSetlist,
   importFromEmail,
 } from '../../src/js/import/email-setlist.ts'
 import { readPdfText } from '../../src/js/import/pdf-text.ts'
 import type { D1Db } from './d1.ts'
-import { holdImport, isHeld, messageKey } from './email-imports.ts'
+import { chartsToHold, holdImport, isHeld, messageKey } from './email-imports.ts'
 import { trustedSender } from './email-sender.ts'
+import { chartToKeep } from './read-pdf.ts'
 import { ownerOfAddress } from './team-state.ts'
 import { annotateRequest, markFailed, recordError } from './trace.ts'
 
@@ -116,7 +118,7 @@ ${paragraphs.join('\n')}
 const paragraph = (html: string, extra = '') => `<p style="margin:0 0 .75rem;${extra}">${html}</p>`
 
 const FOOTNOTE =
-  'The charts are not kept: Chordless keeps only the titles, keys and CCLI numbers, for a week or until you make the setlist.'
+  'The email and its PDFs are not kept. Chordless keeps the titles, keys and CCLI numbers, and the words and chords it read from the charts, for a week or until you make the setlist.'
 
 /** Where a setlist read from an email is kept until its sender makes it */
 export interface Keeper {
@@ -124,8 +126,8 @@ export interface Keeper {
   sender: string
   /** Is this email's setlist held already? (The same email delivered again: see handleEmail) */
   seen(): Promise<boolean>
-  /** Keep it for that address; says whether an account has the address yet */
-  hold(setlist: ImportedSetlist): Promise<{ account: boolean }>
+  /** Keep it for that address, with the charts of its songs; says whether an account has the address yet */
+  hold(setlist: ImportedSetlist, charts: ChartInfo[]): Promise<{ account: boolean }>
 }
 
 /** A Keeper in D1, for an email whose sender can be trusted, or null. The email is known by its Message-ID, if it has one. */
@@ -143,8 +145,11 @@ export function keeperFor(
       const known = await key
       return known !== null && (await isHeld(db, sender, known))
     },
-    async hold(setlist) {
-      await holdImport(db, sender, setlist, new Date(), await key)
+    async hold(setlist, charts) {
+      await holdImport(db, sender, setlist, {
+        key: await key,
+        charts: chartsToHold(setlist, charts),
+      })
       return { account: (await ownerOfAddress(db, sender)) !== null }
     },
   }
@@ -157,7 +162,9 @@ export async function answerFor(
   keeper: Keeper | null
 ): Promise<Answer> {
   try {
-    const setlist = importFromEmail(await readEmail(raw, readPdfText))
+    // (a chart is read as one only where it can be kept)
+    const email = await readEmail(raw, readPdfText, keeper ? chartToKeep : undefined)
+    const setlist = importFromEmail(email)
     if (!setlist.songs.length && !setlist.unlisted.length) {
       const words = 'Chordless could not find a list of songs in that email.'
       const advice =
@@ -177,7 +184,7 @@ export async function answerFor(
         html: page('Could not confirm who sent this', [paragraph(words), paragraph(advice)]),
       }
     }
-    const { account } = await keeper.hold(setlist)
+    const { account } = await keeper.hold(setlist, email.charts)
     const link = `${origin}/import-setlist`
     const shown = link.replace(/^https?:\/\//, '')
     const waiting = account

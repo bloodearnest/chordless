@@ -10,6 +10,7 @@ import { handleEmailImports } from './email-imports.ts'
 const collection = '/api/email-imports'
 const item = `${collection}/{importId}`
 const leader = `${item}/leader`
+const charts = `${item}/charts`
 const pattern = /^[0-9A-Z]{26}$/
 const id = z.string().regex(pattern)
 const text = z.string()
@@ -100,6 +101,23 @@ export function registerEmailImports(api: Hono<Api>, routes: RouteConfig[]) {
     {
       ...authenticated,
       method: 'get',
+      path: charts,
+      operationId: 'readEmailImportCharts',
+      responses: {
+        ...errors,
+        200: answer(
+          'The ChordPro read from each chart of its songs, by the name of the file it came as',
+          z.strictObject({ charts: z.array(z.strictObject({ filename: text, chordpro: text })) })
+        ),
+        404: { description: 'No such waiting import for this account', content: errorBody },
+      },
+    },
+    'charts'
+  )
+  route(
+    {
+      ...authenticated,
+      method: 'get',
       path: leader,
       operationId: 'findEmailImportLeader',
       request: { query: z.object({ team: text.optional() }) },
@@ -121,5 +139,6 @@ export function registerEmailImports(api: Hono<Api>, routes: RouteConfig[]) {
     { ...remove, path: leader, operationId: 'deleteEmailImportViaLeader', deprecated: true },
     'delete'
   )
-  for (const path of [collection, item, leader]) api.all(runtime(path), handle('unsupported'))
+  for (const path of [collection, item, charts, leader])
+    api.all(runtime(path), handle('unsupported'))
 }

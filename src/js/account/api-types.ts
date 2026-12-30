@@ -1019,6 +1019,12 @@ export interface Api {
     body: undefined
     answer: { ok: true }
   }
+  'GET /api/email-imports/{importId}/charts': {
+    params: { importId: string }
+    query: Record<string, never>
+    body: undefined
+    answer: { charts: { filename: string; chordpro: string }[] }
+  }
   'GET /api/email-imports/{importId}/leader': {
     params: { importId: string }
     query: { team?: string }
