@@ -88,6 +88,8 @@ export class ChurchActivity extends LitElement {
   /** How far the person had read when the page opened: what is newer than it, and not theirs, is new, and stays marked for this visit */
   #since: string | null = null
   #sinceKnown = false
+  /** Counts the lists asked for: what is answered for one before, with other filters or of another church, is not shown */
+  #asked = 0
   #dialog = createRef<SongInfoDialog>()
 
   constructor() {
@@ -174,12 +176,13 @@ export class ChurchActivity extends LitElement {
   }
 
   async _start(): Promise<void> {
+    const { churchId } = this
     this.#sinceKnown = false
     // (the people to filter by: names only, as any member sees them; the feed itself is there without them)
     churchClient
-      .members(this.churchId)
+      .members(churchId)
       .then(people => {
-        this._people = people
+        if (churchId === this.churchId) this._people = people
       })
       .catch(() => undefined)
     await this._load()
@@ -187,8 +190,10 @@ export class ChurchActivity extends LitElement {
 
   /** The first page, for the filters as they are now; with none, what this device has now shown is marked seen */
   async _load(): Promise<void> {
+    const asked = ++this.#asked
     this._opened = null
     this._batchSongs = null
+    this._busy = false
     if (!navigator.onLine) {
       this._phase = 'offline'
       return
@@ -196,6 +201,7 @@ export class ChurchActivity extends LitElement {
     this._phase = 'loading'
     try {
       const page = await churchActivity.list(this.churchId, this._query())
+      if (asked !== this.#asked) return
       this._items = page.items
       this._more = page.more
       this._phase = 'ready'
@@ -207,6 +213,7 @@ export class ChurchActivity extends LitElement {
       if (this._unfiltered() && page.items[0])
         void churchActivity.markSeen(this.churchId, page.items[0].id).catch(() => undefined)
     } catch (error) {
+      if (asked !== this.#asked) return
       console.error('[ChurchActivity] Could not load the activity:', error)
       this._phase = 'failed'
     }
@@ -223,15 +230,18 @@ export class ChurchActivity extends LitElement {
   async _older(): Promise<void> {
     // (there is an older page only after a page with items)
     const last = this._items.at(-1) as ActivityItem
+    const asked = this.#asked
     this._busy = true
     try {
       const page = await churchActivity.list(this.churchId, this._query(last.id))
+      if (asked !== this.#asked) return
       this._items = [...this._items, ...page.items]
       this._more = page.more
     } catch (error) {
-      toast(t('activity-failed'), { kind: 'error', details: errorMessage(error) })
+      if (asked === this.#asked)
+        toast(t('activity-failed'), { kind: 'error', details: errorMessage(error) })
     } finally {
-      this._busy = false
+      if (asked === this.#asked) this._busy = false
     }
   }
 
@@ -243,8 +253,11 @@ export class ChurchActivity extends LitElement {
     this._opened = item.batch
     this._batchSongs = null
     try {
-      this._batchSongs = await churchActivity.batch(this.churchId, item.batch as string)
+      const songs = await churchActivity.batch(this.churchId, item.batch as string)
+      // (another may have been opened while this was asked)
+      if (this._opened === item.batch) this._batchSongs = songs
     } catch (error) {
+      if (this._opened !== item.batch) return
       this._opened = null
       toast(t('activity-failed'), { kind: 'error', details: errorMessage(error) })
     }
