@@ -10,7 +10,8 @@ brought to Import Songs; emailed PDFs come next ("Slices", below).
    - **The library does not have the song**: its chart is offered, and is imported as a ChordPro alone.
    - **The library has it, and the PDF is significantly different**: it is offered as a variant.
 2. **It never takes the place of a song's default** when it is imported.
-3. **Of an emailed PDF only the ChordPro read from it is kept**, never the PDF. (`src/privacy.html` and EMAIL_IMPORT.md, "Privacy", change with the slice that does so.)
+3. **Only the ChordPro read from a PDF is kept**, never the PDF, whichever way it came. A lead sheet's PDF is kept, as reading its music is hard and the reader has been put right many times since: songs are read again
+   from their PDFs. A chart is much simpler to read, and is not the usual way in. If one was read wrong, its ChordPro can be edited, or the PDF brought again. (`src/privacy.html` and EMAIL_IMPORT.md, "Privacy", change with the slice that does so.)
 4. **It is best effort.** A PDF with no text to read (a scan, or letters drawn as shapes) is refused, and so is one with no chords.
 
 SongSelect's own chord sheet PDFs count as the song's ChordPro, as decided before (IMPORT_WIZARD.md, "The chord sheet's PDF").

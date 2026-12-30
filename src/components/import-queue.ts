@@ -2,12 +2,11 @@ import { css, html, LitElement, nothing, type PropertyValues } from 'lit'
 import { createRef, type Ref, ref } from 'lit/directives/ref.js'
 import { isAuthenticated } from '../js/account/google-auth.ts'
 import { TeamError } from '../js/account/worker-call.ts'
-import { workerConnection } from '../js/account/worker-connection.ts'
 import { goTo } from '../js/app/navigation.ts'
 import { type SongDetails, songDetailsToChordpro } from '../js/chart/lyrics-chordpro.ts'
 import type { Space } from '../js/data-types.ts'
 import { type ChordlessDB, openSpace } from '../js/db.ts'
-import { type ChartInfo, parseChartText, songOfChart } from '../js/import/email-setlist.ts'
+import { parseChartText, songOfChart } from '../js/import/email-setlist.ts'
 import { matchLibrary } from '../js/import/import-plan.ts'
 import { libraryForMatching } from '../js/import/import-setlist.ts'
 import { IncomingSongsEvent, keepIncoming, takeIncoming } from '../js/import/incoming-songs.ts'
@@ -16,7 +15,7 @@ import { saveReady } from '../js/import/save-ready.ts'
 import type { Look } from '../js/import/save-waiting.ts'
 import { type SavedSong, savedSongsUrl } from '../js/import/saved-songs.ts'
 import { type SongFileToAdd, songImports } from '../js/import/song-imports.ts'
-import { keepOnServer, NoStagingError, stagePdf } from '../js/import/stage-pdf.ts'
+import { keepOnServer } from '../js/import/stage-pdf.ts'
 import { WaitingImportsEvent, waitingImports } from '../js/import/waiting-imports.ts'
 import {
   isPdfChart,
@@ -154,8 +153,6 @@ export class ImportQueue extends LitElement {
   signedIn: () => Promise<boolean> = isAuthenticated
   /** What sends the songs that are saved to the server (a test gives its own) */
   keep = keepOnServer
-  /** Has the Worker read a PDF chart (a test gives its own) */
-  stage: typeof stagePdf = stagePdf
 
   #paste: Ref<HTMLTextAreaElement> = createRef()
   /** How many times this page has changed the list */
@@ -629,10 +626,9 @@ export class ImportQueue extends LitElement {
         taken = await this.api.add(sent)
         this.#put(taken)
       } catch (error) {
-        // (a PDF that is no lead sheet may be a chart that somebody sent: the library may have its song)
+        // (a PDF that cannot be read may be a chart that somebody sent, as a scan: the library may have its song)
         const isChart = error instanceof TeamError && error.status === 422 && sent?.part === 'sheet'
-        if (isChart && !sent?.into && (await this.#matchChart(name, sent?.content as ArrayBuffer)))
-          return this.#oneDone()
+        if (isChart && !sent?.into && (await this.#matchChart(name))) return this.#oneDone()
         console.error('[Import] A file was not taken:', error)
         const reason = failedWith(error, errorMessage(error), t('queue-add-failed-plain'))
         this._refused = [...this._refused, { name, reason }]
@@ -650,22 +646,11 @@ export class ImportQueue extends LitElement {
     this._adding = done + 1 < total ? { done: done + 1, total } : null
   }
 
-  /** What a PDF chart says of itself: read by the Worker, or from its file's name for a library that is on this device alone */
-  async #readChart(space: Space | undefined, pdf: ArrayBuffer, name: string): Promise<ChartInfo> {
-    try {
-      return (await this.stage(space, pdf, name, workerConnection())).chart
-    } catch (error) {
-      if (error instanceof NoStagingError) return parseChartText('', name)
-      throw error
-    }
-  }
-
-  /** Find the library's song for a PDF chart: whether it could be read and looked for */
-  async #matchChart(name: string, pdf: ArrayBuffer): Promise<boolean> {
+  /** Find the library's song for a PDF that could not be read, by its file's name: whether it could be looked for */
+  async #matchChart(name: string): Promise<boolean> {
     try {
       this._db = await this.#target()
-      const space = this._spaces.find(({ id }) => id === this._spaceId)
-      const song = songOfChart(await this.#readChart(space, pdf, name))
+      const song = songOfChart(parseChartText('', name))
       const match = matchLibrary(song, await libraryForMatching(this._db))
       this._charts = [...this._charts, { song, match }]
       return true
