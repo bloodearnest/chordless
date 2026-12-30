@@ -300,7 +300,8 @@ describe('the setlist page', () => {
         went.push(index)
       }
       void page.addSong()
-      await waitUntil(() => root.querySelector('song-list'))
+      // (its list is there before the window is, and before its songs are)
+      await waitUntil(() => root.querySelector('app-modal#add-song-modal')?.hasAttribute('open'))
       const picked = page.addPicked(asLibrarySong(songs[1]))
       await waitUntil(isAsked)
       return { setlist, picked }
