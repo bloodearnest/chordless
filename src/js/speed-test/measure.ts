@@ -41,7 +41,7 @@ const SETTLE_ROUNDS = 12
 
 /**
  * Wait for every component under `root` to have rendered. Rendering makes more of them (a song its
- * sections, a section its chords), so look again until a look finds none that were not already waited for.
+ * sections, a section its bars), so look again until a look finds none that were not already waited for.
  */
 export async function settle(root: ParentNode): Promise<void> {
   const waited = new WeakSet<Element>()
