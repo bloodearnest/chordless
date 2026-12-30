@@ -6,7 +6,7 @@
 import type { Route } from '../account/api-answer.ts'
 import { callApi } from '../account/call-api.ts'
 import { workerConnection } from '../account/worker-connection.ts'
-import { checkImport } from './check-import.ts'
+import { checkCharts, checkImport } from './check-import.ts'
 import type { ImportedSetlist } from './email-setlist.ts'
 
 /** Where a leader's email is forwarded to (see worker/src/email.ts, docs/EMAIL_IMPORT.md) */
@@ -34,6 +34,11 @@ export const emailImports = {
   async get(importId: string): Promise<ImportedSetlist> {
     const { setlist } = await call('GET /api/email-imports/{importId}', { params: { importId } })
     return checkImport(setlist)
+  },
+  /** The charts of its songs, by the name of the file each came as */
+  async charts(importId: string): Promise<Map<string, string>> {
+    const route = 'GET /api/email-imports/{importId}/charts'
+    return checkCharts((await call(route, { params: { importId } })).charts)
   },
   /**
    * Which of a church team's worship leaders the email's leader is, found by their address on the Worker (a device is not

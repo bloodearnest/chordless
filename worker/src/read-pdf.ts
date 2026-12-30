@@ -19,20 +19,43 @@ export async function readLeadSheet(
   return score ? { score, musicxml: writeMusicXml(score) } : null
 }
 
-/** The chart in a PDF, with its chords over the words, as ChordPro (docs/PDF_CHARTS.md), or null when it has none that can be read */
-export async function readPdfChart(pdf: ArrayBuffer) {
-  const { readChartPdf } = await import('../../src/js/import/chart-pdf.ts')
-  return readChartPdf(pdf)
+/** The chart of a PDF as it is kept: its ChordPro, and what it says of itself */
+interface KeptChart {
+  /** It says that it was read from a PDF (pdf-chart.ts) */
+  chordpro: string
+  title: string
+  key: string | null
+  ccli: string | null
+  songSelect: boolean
 }
 
 /**
- * The chart of a PDF attached to an email, as it is kept until the setlist is made: its ChordPro, which says that it was read from a PDF.
- * Null for one with none: a lead sheet, a scan, or a file too large to be a song's
+ * The chart in a PDF, with its chords over the words, as ChordPro (docs/PDF_CHARTS.md), or null when it has none that can be read. One that
+ * prints no title or key is given those of its file's name
  */
-export async function chartToKeep(pdf: ArrayBuffer): Promise<string | null> {
+export async function readPdfChart(pdf: ArrayBuffer, name: string): Promise<KeptChart | null> {
+  const { readChartPdf } = await import('../../src/js/import/chart-pdf.ts')
+  const chart = await readChartPdf(pdf.slice(0))
+  if (!chart) return null
+  const { ccli, songSelect } = chart
+  const named = chart.title && chart.key ? chart : await textOfPdf(pdf, name)
+  const title = chart.title || named.title.replace(/[{}]/g, '')
+  const key = chart.key ?? named.key
+  const added = [
+    ...(title && !chart.title ? [`{title: ${title}}\n`] : []),
+    ...(key && !chart.key ? [`{key: ${key}}\n`] : []),
+  ]
+  const chordpro = markedFromPdf(`${added.join('')}${chart.chordpro}`, chart.unsure, chart)
+  return { chordpro, title, key, ccli, songSelect }
+}
+
+/**
+ * The chart of a PDF attached to an email, as it is kept until the setlist is made. Null for one with none: a lead sheet, a scan, or a file
+ * too large to be a song's
+ */
+export async function chartToKeep(pdf: ArrayBuffer, name: string): Promise<string | null> {
   if (pdf.byteLength > MAX_PDF_BYTES || (await readLeadSheet(pdf.slice(0)))) return null
-  const chart = await readPdfChart(pdf.slice(0))
-  return chart && markedFromPdf(chart.chordpro, chart.unsure, chart)
+  return (await readPdfChart(pdf, name))?.chordpro ?? null
 }
 
 /** The PDF's own text, as the import pairs it with a ChordPro: the title, the key and the CCLI number printed on it, and whether it is SongSelect's */

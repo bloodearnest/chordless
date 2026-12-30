@@ -300,20 +300,28 @@ export class SetlistDetailsForm extends LitElement {
     this.shadowRoot?.querySelector('form')?.requestSubmit()
   }
 
-  _submit(event: Event): void {
-    event.preventDefault()
-    const data = new FormData(event.target as HTMLFormElement)
+  /** What the form says now, checked or not: for a page that is left and come back to */
+  get details(): SetlistDetails | null {
+    const form = this.shadowRoot?.querySelector('form')
+    return form ? this._read(form) : null
+  }
+
+  _read(form: HTMLFormElement): SetlistDetails {
+    const data = new FormData(form)
     // (every field of the form is text)
     const field = (name: string) => data.get(name) as string
-    this.dispatchEvent(
-      new SetlistDetailsSaveEvent({
-        date: field('date'),
-        time: field('time'),
-        type: field('type'),
-        name: field('name').trim(),
-        ...this._leader(data),
-      })
-    )
+    return {
+      date: field('date'),
+      time: field('time'),
+      type: field('type'),
+      name: field('name').trim(),
+      ...this._leader(data),
+    }
+  }
+
+  _submit(event: Event): void {
+    event.preventDefault()
+    this.dispatchEvent(new SetlistDetailsSaveEvent(this._read(event.target as HTMLFormElement)))
   }
 
   _cancel(): void {

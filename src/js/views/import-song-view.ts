@@ -24,10 +24,14 @@ export class ImportSongView extends PageView {
         <app-header heading=${t('import-add-to-setlist')}></app-header>
         <saved-songs space-id=${route.spaceId} .saved=${route.songs}></saved-songs>
       `
-    if (route && 'importId' in route)
+    if (route?.name === 'import-song' && 'importId' in route)
       return html`
         <app-header heading=${t('check-heading')}></app-header>
-        <import-steps import-id=${route.importId}></import-steps>
+        <import-steps
+          import-id=${route.importId}
+          email-id=${route.emailId ?? ''}
+          space-id=${route.into ?? ''}
+        ></import-steps>
       `
     return html`
       <app-header heading=${t('menu-import')}></app-header>

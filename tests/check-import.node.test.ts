@@ -7,8 +7,9 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import fc from 'fast-check'
-import { checkImport } from '../src/js/import/check-import.ts'
+import { checkCharts, checkImport } from '../src/js/import/check-import.ts'
 import type { ImportedSetlist, ImportedSong } from '../src/js/import/email-setlist.ts'
+import { markedFromPdf } from '../src/js/import/pdf-chart.ts'
 import { makeImportedSong } from './builders.ts'
 
 const song = (title: string, over: Partial<ImportedSong> = {}) =>
@@ -209,4 +210,25 @@ test('whatever an email held is refused, or read within the limits and the same 
     }),
     params
   )
+})
+
+test('of the charts that came with an email, only what was read from a PDF is taken, up to a size', () => {
+  const chart = markedFromPdf('[G]one', [])
+  assert.deepEqual(
+    [
+      ...checkCharts([
+        { filename: 'a.pdf', chordpro: chart },
+        { filename: 'typed.pdf', chordpro: '[G]one' },
+        { filename: 'long.pdf', chordpro: `${chart}${'x'.repeat(64 * 1024)}` },
+        { filename: '', chordpro: chart },
+        { filename: 'none.pdf' },
+        null,
+        7,
+      ]),
+    ],
+    [['a.pdf', chart]]
+  )
+  for (const wild of [undefined, null, {}, 'a']) assert.equal(checkCharts(wild).size, 0)
+  const many = Array.from({ length: 101 }, (_, i) => ({ filename: `${i}.pdf`, chordpro: chart }))
+  assert.equal(checkCharts(many).size, 100)
 })

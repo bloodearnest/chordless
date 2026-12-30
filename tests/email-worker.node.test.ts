@@ -134,7 +134,11 @@ test('the charts of the songs are held as the ChordPro read from them, and not t
   const { chordpro, fromPdf, songSelect } = readMarks(charts[0]?.chordpro ?? '')
   assert.ok(fromPdf)
   assert.equal(songSelect, false)
-  assert.match(chordpro, /\{comment: Verse 1\}\n\[D\]The river/)
+  // (it prints neither its title nor its key: they are in its file's name)
+  assert.match(
+    chordpro,
+    /^\{title: Brand New Song\}\n\{key: D\}\n\{comment: Verse 1\}\n\[D\]The river/
+  )
 })
 
 test('a lead sheet, and a file too large to be a chart, are not kept as charts', async () => {
@@ -144,9 +148,9 @@ test('a lead sheet, and a file too large to be a chart, are not kept as charts',
   ]
   const out = await renderScoreHere(writeMusicXml(melodyOf('Holy', measures)))
   assert.ok(out)
-  assert.equal(await chartToKeep(await svgToPdf(out.pages as string[])), null)
-  assert.equal(await chartToKeep(new ArrayBuffer(1024 * 1024 + 1)), null)
-  assert.equal(readMarks((await chartToKeep(chartPdf(CHART))) ?? '').fromPdf, true)
+  assert.equal(await chartToKeep(await svgToPdf(out.pages as string[]), 'a.pdf'), null)
+  assert.equal(await chartToKeep(new ArrayBuffer(1024 * 1024 + 1), 'a.pdf'), null)
+  assert.equal(readMarks((await chartToKeep(chartPdf(CHART), 'a.pdf')) ?? '').fromPdf, true)
 })
 
 test('an address with no account yet is told to sign in with it', async () => {

@@ -79,6 +79,10 @@ describe('matchRoute', () => {
     // A lead sheet for a song of the library
     ['/import-song', { name: 'import-song' }],
     ['/import-song/a%20b', { name: 'import-song', importId: 'a b' }],
+    [
+      '/import-song/a?email=e%201&in=s',
+      { name: 'import-song', importId: 'a', emailId: 'e 1', into: 's' },
+    ],
     // (where it was tried)
     ['/import-queue', { name: 'import-song' }],
     ['/import-queue/a%20b', { name: 'import-song', importId: 'a b' }],
@@ -183,6 +187,10 @@ describe('buildUrl', () => {
       '/import-song?in=s1&saved=a&saved=b%3AF%23m',
     ],
     [{ name: 'import-song', importId: 'a b' }, '/import-song/a%20b'],
+    [
+      { name: 'import-song', importId: 'a', emailId: 'e 1', into: 's' },
+      '/import-song/a?email=e+1&in=s',
+    ],
     [{ name: 'join' }, '/join'],
     [{ name: 'join', code: 'KXR7M2QD' }, '/join/KXR7M2QD'],
     [{ name: 'church', churchId: 'c 1' }, '/account/church/c%201'],

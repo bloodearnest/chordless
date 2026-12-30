@@ -5,9 +5,12 @@
 
 import { LONGEST_SETLIST_NOTE, LONGEST_SONG_NOTE } from '../setlist/setlist-note.ts'
 import type { EmailPerson, ImportedSetlist, ImportedSong } from './email-setlist.ts'
+import { readMarks } from './pdf-chart.ts'
 
 const MAX_SONGS = 100
 const MAX_TEXT = 500
+/** The longest chart of 454 real ones was 5 KB */
+const MAX_CHART = 64 * 1024
 
 const text = (value: unknown): string =>
   typeof value === 'string' ? value.slice(0, MAX_TEXT).replace(/\p{Cc}/gu, ' ') : ''
@@ -50,6 +53,22 @@ function song(value: unknown): ImportedSong {
     notes: note(have.notes, LONGEST_SONG_NOTE),
     ...(have.pairedBy === 'elimination' ? { pairedBy: 'elimination' as const } : {}),
   }
+}
+
+/**
+ * The charts that came with an emailed setlist, by the name of the file each was: what the Worker read from a PDF says so, and anything
+ * else is left out. The chart itself is text that anyone wrote, and is only ever read as ChordPro
+ */
+export function checkCharts(value: unknown): Map<string, string> {
+  const charts = Array.isArray(value) ? value.slice(0, MAX_SONGS) : []
+  return new Map(
+    charts.flatMap((each): [string, string][] => {
+      const { filename, chordpro } = (each ?? {}) as Record<string, unknown>
+      const name = text(filename)
+      if (!name || typeof chordpro !== 'string' || chordpro.length > MAX_CHART) return []
+      return readMarks(chordpro).fromPdf ? [[name, chordpro]] : []
+    })
+  )
 }
 
 /**

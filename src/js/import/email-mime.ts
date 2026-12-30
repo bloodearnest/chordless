@@ -11,8 +11,8 @@ import { type ChartInfo, type EmailText, parseChartText } from './email-setlist.
 /** The text of a PDF's pages in reading order, or '' if it has none to read */
 export type PdfReader = (pdf: ArrayBuffer) => Promise<string>
 
-/** The chart in a PDF as ChordPro, or null if it has none that can be read. Passed in too, by the Worker, which keeps it (email-imports.ts) */
-export type ChartReader = (pdf: ArrayBuffer) => Promise<string | null>
+/** The chart in a PDF as ChordPro, given its file's name, or null if it has none that can be read. Passed in too, by the Worker, which keeps it (email-imports.ts) */
+export type ChartReader = (pdf: ArrayBuffer, filename: string) => Promise<string | null>
 
 const isPdf = (attachment: { mimeType: string; filename: string | null }) =>
   attachment.mimeType === 'application/pdf' || /\.pdf$/i.test(attachment.filename ?? '')
@@ -45,8 +45,9 @@ async function chartsOf(
     // (PostalMime gives an attachment's bytes as an ArrayBuffer unless asked for text)
     const buffer = attachment.content as ArrayBuffer
     // (a copy, as a reader may take the bytes it is given)
-    const chordpro = await readChart(buffer.slice(0))
-    const info = parseChartText(await readPdf(buffer), attachment.filename ?? 'chart.pdf')
+    const filename = attachment.filename ?? 'chart.pdf'
+    const chordpro = await readChart(buffer.slice(0), filename)
+    const info = parseChartText(await readPdf(buffer), filename)
     charts.push(chordpro ? { ...info, chordpro } : info)
   }
   return charts

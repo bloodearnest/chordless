@@ -19,7 +19,8 @@
  *                                             /account is Account and Teams (/storage still opens it);
  *                                             /join is a team space's invite link
  *   { name: 'import-song', songUuid }        /import-song?song=<song uuid>: a lead sheet for a song of the library
- *   { name: 'import-song', importId }        /import-song/<id>: the steps of a song that waits to be imported
+ *   { name: 'import-song', importId }        /import-song/<id>: the steps of a song that waits to be imported. One that came with an
+ *                                             emailed setlist, with ?email=<id>&in=<space id>, goes back to that
  *   { name: 'import-song', spaceId, songs }  /import-song?in=<space id>&saved=<song uuid>:<key>…: songs that were just
  *                                             imported, and whether to add them to a setlist (saved-songs.ts)
  *   { name: 'church', churchId }             /account/church/<id>: one church (its details, teams, people, invites)
@@ -68,7 +69,7 @@ export type Route =
   | { name: 'church-activity'; churchId: string }
   | { name: 'space'; spaceId: string }
   | { name: 'import-song'; songUuid?: string }
-  | { name: 'import-song'; importId: string }
+  | { name: 'import-song'; importId: string; emailId?: string; into?: string }
   | ({ name: 'import-song' } & SavedSongs)
   | {
       name: 'songs'
@@ -254,11 +255,18 @@ export function matchRoute(location: string | { pathname: string; search?: strin
   if (signIn) return { name: 'sign-in', linkId: decode(signIn[1]) }
 
   const imported = path.match(IMPORT_PATH)
-  if (imported)
+  if (imported) {
+    const importId = decode(imported[2])
+    if (imported[1] === 'setlist') return { name: 'import-setlist', importId }
+    const params = new URLSearchParams(search)
+    const [emailId, into] = [params.get('email'), params.get('in')]
     return {
-      name: imported[1] === 'setlist' ? 'import-setlist' : 'import-song',
-      importId: decode(imported[2]),
+      name: 'import-song',
+      importId,
+      ...(emailId ? { emailId } : {}),
+      ...(into ? { into } : {}),
     }
+  }
 
   const shareSong = path.match(SHARE_SONG_PATH)
   if (shareSong) {
@@ -290,7 +298,13 @@ export function buildUrl(route: Route): string {
       }
       return listUrl(route)
     case 'import-song':
-      if ('importId' in route) return `/import-song/${encodeURIComponent(route.importId)}`
+      if ('importId' in route) {
+        const query = new URLSearchParams({
+          ...(route.emailId ? { email: route.emailId } : {}),
+          ...(route.into ? { in: route.into } : {}),
+        }).toString()
+        return `/import-song/${encodeURIComponent(route.importId)}${query && `?${query}`}`
+      }
       if ('songs' in route) return savedSongsUrl(route)
       return 'songUuid' in route && route.songUuid
         ? `/import-song?song=${encodeURIComponent(route.songUuid)}`
