@@ -2,7 +2,7 @@
 # A Claude Code PreToolUse hook (.claude/settings.json): refuses `git push` and `gh pr create` until `just ci` has passed on the commit
 # being sent (docs/CI.md). `just ci` leaves the commit's SHA in `ci-passed` in the checkout's git directory when it passes with nothing
 # uncommitted; a new commit makes the stamp stale. A change that is only notes or settings of the repository (docs/, Markdown at the
-# root, TODO, .github/) is not checked by CI either, and goes without it. Exit 2 refuses, and what is on stderr is what Claude is told.
+# root, TODO, .github/) goes without it, though CI checks some of those (docs/CI.md). Exit 2 refuses, and what is on stderr is what Claude is told.
 set -uo pipefail
 
 command=$(jq -r '.tool_input.command // empty' 2>/dev/null)

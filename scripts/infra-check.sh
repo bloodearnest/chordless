@@ -2,7 +2,7 @@
 # Checks on the Terraform stacks in infra/ (infra/README.md). Terraform is pinned in mise.toml.
 #   lint   formatting and validity: needs no credentials (`just lint` runs it)
 #   drift  the plan of each stack must say "No changes": needs credentials (`just deploy` runs it,
-#          and CI's drift.yml nightly): the state's, in R2 (AWS_ACCESS_KEY_ID and
+#          and CI's terraform.yml nightly): the state's, in R2 (AWS_ACCESS_KEY_ID and
 #          AWS_SECRET_ACCESS_KEY, the git-ignored .r2-tfstate.env, or made from CLOUDFLARE_API_TOKEN),
 #          and each stack's own
 # Usage: scripts/infra-check.sh lint|drift

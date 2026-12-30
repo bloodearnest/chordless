@@ -10,7 +10,7 @@
 # pull request, 10 Dec 2026). That says nothing of the packages, so it is tried again, a few times: only that error, and a
 # signature or provenance that is wrong is a failure at once, and so is a registry that never answers.
 # Known advisories are not here: a new one fails with no change of ours, so they are their own check
-# (`just advisories`, scripts/advisories.sh, the Advisories workflow)
+# (`just advisories`, scripts/audit-deps.ts, the Advisories workflow)
 #
 # A pass is remembered for the lockfile it was for (a stamp holding the hash of package-lock.json, in `$AUDIT_SIGNATURES_STAMP`,
 # by default ~/.cache/chordless/npm-signatures-verified; CI keeps that directory in a cache, docs/CI.md). The signatures of a
