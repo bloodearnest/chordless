@@ -18,6 +18,7 @@ import {
 } from '@opentelemetry/semantic-conventions'
 import { appUpdate } from '../app/app-update.ts'
 import { getTelemetryPreference, TelemetryPreferenceEvent } from '../settings/preferences.ts'
+import { mirrorReports } from './background.ts'
 import { resetDeviceId } from './ids.ts'
 import { reportError } from './telemetry.ts'
 
@@ -112,6 +113,7 @@ export function initTelemetry(): void {
       console.warn('[telemetry] could not start', error)
     })
   }
+  void mirrorReports(getTelemetryPreference())
   if (getTelemetryPreference()) begin()
   window.addEventListener(TelemetryPreferenceEvent.type, event => {
     if (event.enabled) begin()

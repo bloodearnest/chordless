@@ -1,6 +1,7 @@
 import { answerOf } from '../account/api-answer.ts'
 import { announceDataChange } from '../data-changes.ts'
 import type { Setlist, SongRecord } from '../data-types.ts'
+import { BackgroundStats } from '../telemetry/background.ts'
 import { requestResult, transactionDone } from '../utils/idb.ts'
 import { toLocalDateString } from '../utils/local-date.ts'
 import { refreshCharts } from './background-charts.ts'
@@ -15,12 +16,13 @@ export async function refreshUpcoming(
   db: IDBDatabase,
   delivery: Delivery,
   send: typeof fetch,
-  today = toLocalDateString(new Date())
+  today = toLocalDateString(new Date()),
+  stats = new BackgroundStats()
 ) {
   const { spaceId, account } = delivery
   const teamId = delivery.teamId ?? undefined
   const state = await new SpaceDataStore({ db, spaceId, teamId }).state()
-  if (state.probing) return
+  if (state.probing) return stats.skip('initial_sync')
   const response = await send(
     teamId ? `/api/teams/${encodeURIComponent(teamId)}/data` : '/api/account/setlists',
     {
@@ -34,9 +36,10 @@ export async function refreshUpcoming(
       signal: AbortSignal.timeout(15000),
     }
   )
-  if (response.headers.get('X-Chordless-Account') !== account) return
-  if (response.status === 304) return refreshCharts(db, delivery, send, today)
-  if (response.status !== 200) return
+  stats.status = response.status
+  if (response.headers.get('X-Chordless-Account') !== account) return stats.skip('account')
+  if (response.status === 304) return refreshCharts(db, delivery, send, today, stats)
+  if (response.status !== 200) return stats.skip('http')
   const answer = await answerOf(
     teamId ? 'GET /api/teams/{teamId}/data' : 'GET /api/account/setlists',
     response
@@ -49,9 +52,9 @@ export async function refreshUpcoming(
     !Array.isArray(setlists) ||
     setlists.some(row => !validRecord('setlist', row) || row.songs.some(song => !song.extra))
   )
-    return
+    return stats.skip('snapshot')
   const incoming = new Map(setlists.map(row => [row.setlistId, row]))
-  if (incoming.size !== setlists.length) return
+  if (incoming.size !== setlists.length) return stats.skip('snapshot')
 
   // Keep the same 50-write budget across the initial pass and chart arrivals.
   // A waiting setlist is indexed just by its first missing song. Recheck all its
@@ -62,11 +65,12 @@ export async function refreshUpcoming(
   const waiting = new Map<string, string[]>()
   if (state.enabled && state.complete) await apply()
   try {
-    await refreshCharts(db, delivery, send, today, setlists, async id => {
+    await refreshCharts(db, delivery, send, today, stats, setlists, async id => {
       const ids = waiting.get(id)
       if (ids) await apply(ids)
     })
   } catch {
+    stats.skip('index')
     // A failed library read leaves the playable changes committed.
   }
 
@@ -155,6 +159,7 @@ export async function refreshUpcoming(
     // Never advance the foreground validator past omitted history, people or missing charts.
     states.put({ ...current, etag: null })
     await transactionDone(tx)
+    stats.setlists += changes.size
     remaining -= changes.size
     etag = null
     announceDataChange({ spaceId, kind: 'setlist', ids: [...changes.keys()], origin: 'sync' })

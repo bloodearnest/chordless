@@ -3,6 +3,7 @@ import { announceDataChange } from '../data-changes.ts'
 import type { ChordProRecord, ScoreRecord, Setlist, SongRecord } from '../data-types.ts'
 import { commitLibraryBundle } from '../db-song-index.ts'
 import { libraryRoot, librarySyncKey } from '../library/library-root.ts'
+import type { BackgroundStats } from '../telemetry/background.ts'
 import { requestResult } from '../utils/idb.ts'
 import { type Delivery, libraryName } from './background-setlists.ts'
 import { trackDownloads } from './chart-progress.ts'
@@ -17,6 +18,7 @@ export async function refreshCharts(
   delivery: Delivery,
   send: typeof fetch,
   today: string,
+  stats: BackgroundStats,
   lists?: SpaceSetlist[],
   saved?: (id: string) => Promise<void>
 ) {
@@ -28,7 +30,7 @@ export async function refreshCharts(
     `chordless-library-songs-${key}`,
     { ifAvailable: true },
     async lock => {
-      if (!lock) return
+      if (!lock) return stats.skip('library_busy')
       const signal = AbortSignal.timeout(15000)
       async function read(path: string) {
         const response = await send(path, {
@@ -44,10 +46,10 @@ export async function refreshCharts(
       }
       const response = await read(root.name)
       const index = response && (await answerOf(`GET ${root.at}/songs`, response))
-      if (!Array.isArray(index?.songs)) return
+      if (!Array.isArray(index?.songs)) return stats.skip('index')
       const pending = new Map<string, SpaceSong>()
       for (const song of index.songs) {
-        if (!validRecord('song', song) || pending.has(song.songUuid)) return
+        if (!validRecord('song', song) || pending.has(song.songUuid)) return stats.skip('index')
         if (!song.deletedAt && song.contentHash) pending.set(song.songUuid, song)
       }
 
@@ -151,9 +153,11 @@ export async function refreshCharts(
             ids: [kind === 'chart' ? next.chart.id : id],
             origin: 'sync',
           })
+        stats.charts++
         await saved?.(id)
       }
       // A missing or corrupt bundle must not hold up the other songs or the setlist refresh.
+      stats.candidates = batch.length
       await trackDownloads(
         db,
         delivery.authUpdatedAt,
@@ -163,6 +167,7 @@ export async function refreshCharts(
           for (let i = 0; i < batch.length; i += 4) {
             await Promise.allSettled(batch.slice(i, i + 4).map(download))
           }
+          if (stats.candidates > stats.charts) stats.skip('charts')
           return false
         },
         batchSize

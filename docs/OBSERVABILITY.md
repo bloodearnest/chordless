@@ -16,7 +16,7 @@ environments and keys are Terraform (`infra/honeycomb/`); the Worker's secret is
   Worker secret; a browser cannot keep one. No OTel Collector: the route does the parts of a
   collector we need (below).
 - **Offline is supported, not primary.** Telemetry lost offline is fine. The exporter drops a batch
-  that fails; no persistent queue, nothing in the service worker. A bounded in-memory queue covers
+  that fails. The service worker sends each report once. Neither keeps a persistent queue. A bounded in-memory queue covers
   short drops. A telemetry failure never reaches the UI and is never a `toast()`.
 - **On by default, with a preference to turn it off** (changes without a reload).
 - **Sampling** keeps one in ten timer syncs. See "What started a sync" and "If volume grows".
@@ -27,6 +27,41 @@ environments and keys are Terraform (`infra/honeycomb/`); the Worker's secret is
   only content rule it enforces. Not a reason to send whole charts or lyrics: spans are for what the
   app did, and each attribute is sized (2 KB at most).
 - The route keeps nothing: it parses a small body in memory and forwards it.
+
+## Watching background sync
+
+Use the **Chordless background sync** board in Honeycomb EU production, or query
+`chordless-web` directly. Start with a week because browsers can leave long gaps between
+periodic wakes. Filter on `chordless.background.android = 1` for browsers reporting Android.
+Group by `chordless.background.mode` (`upload` or `refresh`) and `chordless.background.space_kind`
+(`team` or `personal`). The remaining column names below also start with `chordless.background.`.
+
+| Filter on span name | What to watch |
+| --- | --- |
+| `chordless.background.registration` | Group by `outcome` for `registered`, `existing`, `unsupported`, `denied` or `failed`. The page suppresses repeated identical periodic results per space. A registration can outlive many visits. |
+| `chordless.background.wake` | Count valid events reaching the service worker. Open the trace for its run. A missing run can mean termination, opt-out or a lost report. |
+| `chordless.background.run` | Compare p50 and p95 of `duration_ms` and group by `outcome` and `reason`. A visible page, busy session, stale sign-in or missing library can prevent work. A run may also be partial. |
+
+For uploads, sum `sent`, `accepted`, `conflicts` and `refused`. An already absent deletion
+counts as accepted once settled locally. A lost reply can count another attempt on retry.
+`retry_requested = 1` means a one-off event rejected with another attempt allowed.
+`last_chance = 1` means the browser flagged its final attempt. Neither predicts delivery.
+For refreshes, sum `setlists` (committed changes including removals), `candidates` (charts
+selected for this batch) and `charts` (committed downloads). `status` is the HTTP status
+of the setlist request, zero without a reply. A 304 can still lead to chart downloads.
+
+The service worker checks for an empty marker in the existing runtime cache before each
+report. The page mirrors the anonymous reports preference there on startup and when it
+changes, since workers cannot read localStorage. Missing permission, offline and failed
+exports drop reports. Only the worker spans omit the normal page identity fields. They use
+a fresh random trace ID per wake, fixed labels and counts. Never include a registration tag,
+request URL, error text or user content. The page's registration span uses the usual page SDK.
+
+The board is defined in `infra/honeycomb-alerts/background.tf`. After the first reports
+create the columns, review the `honeycomb` stack plan for the configuration key's
+`manage_public_boards` permission, then the `honeycomb-alerts` plan with the updated key.
+Follow [the infrastructure instructions](../infra/README.md) for each stack. The
+`background_sync_board` output gives the URL after apply. The board sends no alerts.
 
 ## Production Lighthouse
 

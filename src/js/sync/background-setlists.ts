@@ -48,17 +48,16 @@ export function readDelivery(tag: string): Delivery | undefined {
 }
 
 /** Support can be advertised but disabled by browser settings or a private profile. */
-export async function requestDelivery(
-  delivery: Delivery,
-  registration: () => Promise<unknown>
-): Promise<void> {
+export async function requestDelivery(delivery: Delivery, registration: () => Promise<unknown>) {
   try {
     const worker = (await registration()) as
       | { sync?: { register(tag: string): Promise<void> } }
       | undefined
-    await worker?.sync?.register(prefix + JSON.stringify(delivery))
+    if (!worker?.sync) return 'unsupported'
+    await worker.sync.register(prefix + JSON.stringify(delivery))
+    return 'registered'
   } catch {
-    // A foreground sync is already scheduled and retains the same queue.
+    return 'failed'
   }
 }
 
@@ -77,15 +76,18 @@ export async function requestRefresh(
   try {
     const worker = (await registration()) as { periodicSync?: PeriodicManager } | undefined
     const manager = worker?.periodicSync
-    if (!manager || (await permission()) !== 'granted') return
+    if (!manager) return 'unsupported'
+    if ((await permission()) !== 'granted') return 'denied'
     const tag = prefix + JSON.stringify(delivery)
     const tags = await manager.getTags()
     for (const old of tags) {
       if (old !== tag && readDelivery(old)?.spaceId === delivery.spaceId)
         await manager.unregister(old)
     }
-    if (!tags.includes(tag)) await manager.register(tag, { minInterval: 12 * 60 * 60 * 1000 })
+    if (tags.includes(tag)) return 'existing'
+    await manager.register(tag, { minInterval: 12 * 60 * 60 * 1000 })
+    return 'registered'
   } catch {
-    // Browser policy can disable periodic sync even when the API is present.
+    return 'failed'
   }
 }

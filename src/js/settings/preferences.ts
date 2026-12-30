@@ -1,6 +1,7 @@
 import { normalizePitch, type PitchId, pitchSemitones } from '../chart/instrument-pitch.ts'
 import { DEFAULT_NASHVILLE_MINOR, type NashvilleMinor, type NoteNames } from '../chart/transpose.ts'
 import { normalizeTuning, type Tuning } from '../chart/tuning.ts'
+import { mirrorReports } from '../telemetry/background.ts'
 import {
   type ChartColours,
   type ChartTheme,
@@ -566,7 +567,10 @@ export const setKeepAwakePreference = (value: boolean) => keepAwake.set(!!value)
 
 /** Whether anonymous usage and error reports are sent (docs/OBSERVABILITY.md): on unless the user turned it off */
 export const getTelemetryPreference = (): boolean => telemetry.get()
-export const setTelemetryPreference = (value: boolean) => telemetry.set(!!value)
+export const setTelemetryPreference = (value: boolean) => {
+  telemetry.set(!!value)
+  void mirrorReports(getTelemetryPreference())
+}
 
 export const getKeepAwakeMinutes = (): number => keepAwakeMinutes.get()
 export function setKeepAwakeMinutes(minutes: number) {

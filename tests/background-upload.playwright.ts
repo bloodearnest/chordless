@@ -17,6 +17,25 @@ test('a worker sends and refreshes setlists after the last Chordless tab closes'
     ignoreDefaultArgs: ['--disable-background-networking'],
   })
   try {
+    const runs: Record<string, unknown>[] = []
+    await context.route('**/api/otlp/v1/traces', async route => {
+      const request = route.request()
+      if (request.serviceWorker()) {
+        const span = request.postDataJSON().resourceSpans[0].scopeSpans[0].spans[0]
+        if (span.name === 'chordless.background.run')
+          runs.push(
+            Object.fromEntries(
+              span.attributes.map(
+                ({ key, value }: { key: string; value: Record<string, unknown> }) => [
+                  key,
+                  Object.values(value)[0],
+                ]
+              )
+            )
+          )
+      }
+      await route.fulfill({ status: 204 })
+    })
     const page = await context.newPage()
     await context.addInitScript(() => localStorage.setItem('setup-done', '1'))
     await openApp(page, '/')
@@ -39,6 +58,9 @@ test('a worker sends and refreshes setlists after the last Chordless tab closes'
       await closed
       await route.fulfill({ json: { results: [{ status: 'ok', version: 1 }] } })
     })
+    await page.waitForFunction(async () =>
+      Boolean(await caches.match('/__chordless_background_reports__'))
+    )
     const refreshTag = await page.evaluate(
       async list => {
         // Simulate installed-app permission and capture what the foreground schedules.
@@ -178,6 +200,24 @@ test('a worker sends and refreshes setlists after the last Chordless tab closes'
       finish()
       await refresh
     }
+    await expect
+      .poll(() => runs)
+      .toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            'chordless.background.mode': 'upload',
+            'chordless.background.accepted': 1,
+            'chordless.background.outcome': 'ok',
+          }),
+          expect.objectContaining({
+            'chordless.background.mode': 'refresh',
+            'chordless.background.setlists': 1,
+            'chordless.background.charts': 1,
+            'chordless.background.outcome': 'partial',
+          }),
+        ])
+      )
+    expect(JSON.stringify(runs)).not.toMatch(/After close|On the way|uuid-a|owner|setlist-1/)
     // The page can recover counts without a new manifest or another worker event.
     await context.route('**/api/**', route => route.abort('internetdisconnected'))
     const reopened = await context.newPage()

@@ -14,7 +14,7 @@ import { spaceTitle } from '../spaces/space-label.ts'
 import { moveToServer, serverSteps } from '../spaces/space-move.ts'
 import { TeamSpacesAddedEvent } from '../spaces/team-memberships.ts'
 import type { SyncTrigger } from '../telemetry/sync-trace.ts'
-import { phase, reportError, tally, traced } from '../telemetry/telemetry.ts'
+import { phase, recordSpan, reportError, tally, traced } from '../telemetry/telemetry.ts'
 import { t } from '../text.ts'
 import { toast } from '../toast.ts'
 import { errorMessage, UserError } from '../utils/errors.ts'
@@ -493,6 +493,20 @@ export async function moveSpaceToServerNow(
 /* v8 ignore start -- the browser's own background sync, which there is none of in a unit test: tests/background-upload.playwright.ts */
 /** Confirmed by this page's last successful read. A cold offline launch leaves uploads to foreground sync. */
 const confirmed = new Map<string, Delivery>()
+const lastRefresh = new Map<string, string>()
+function registered(delivery: Delivery, mode: 'upload' | 'refresh', outcome: string) {
+  // A foreground tick checks the periodic registration every minute.
+  if (mode === 'refresh') {
+    if (lastRefresh.get(delivery.spaceId) === outcome) return
+    lastRefresh.set(delivery.spaceId, outcome)
+  }
+  recordSpan('chordless.background.registration', {
+    'chordless.background.mode': mode,
+    'chordless.background.android': Number(/Android/i.test(navigator.userAgent)),
+    'chordless.background.space_kind': delivery.teamId ? 'team' : 'personal',
+    'chordless.background.outcome': outcome,
+  })
+}
 
 /** A space was synced: the browser may refresh it, and send what is made in it, with the app closed (background-setlists.ts) */
 function allowBackground(
@@ -521,7 +535,7 @@ function allowBackground(
             name: 'periodic-background-sync' as PermissionName,
           })
         ).state
-    )
+    ).then(result => registered(delivery, 'refresh', result))
   if (mode === 'refresh') return
   if (deliveryFor(space, account, signedInAt)) confirmed.set(space.id, delivery)
   else confirmed.delete(space.id)
@@ -530,7 +544,9 @@ function allowBackground(
 function scheduleUpload(id: string) {
   const delivery = confirmed.get(id)
   if (delivery && !apiCompatibility.retired)
-    void requestDelivery(delivery, () => navigator.serviceWorker.getRegistration())
+    void requestDelivery(delivery, () => navigator.serviceWorker.getRegistration()).then(result =>
+      registered(delivery, 'upload', result)
+    )
 }
 /* v8 ignore stop */
 

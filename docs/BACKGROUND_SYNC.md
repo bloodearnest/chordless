@@ -18,6 +18,18 @@ the browser can still send a request. It waits for a real service worker upload,
 Chordless tab, replies from a simulated server and checks the saved revision and empty queue.
 Cold restart, real reconnection and Android battery restrictions still need phone testing.
 
+## Checking this device
+
+The **Background sync** row on **This device** checks browser permissions and reads existing
+registrations for the current sign-in and spaces. **Enabled** means at least one upload or
+periodic refresh is registered. **Available** means the browser allows one-off uploads and
+none is scheduled. The detail distinguishes uploads from periodic refreshes. The row does
+not request permission or schedule work. It refreshes on sync, on returning to the page and
+every 15 seconds. Browser scheduling still determines when the worker runs.
+
+[Watching background sync](OBSERVABILITY.md#watching-background-sync) explains how to see
+registration checks, wake-ups and completed work across devices with reports enabled.
+
 ## Delivery order
 
 1. **Send queued setlist edits.** Extract one bounded batch from the page's push loop. Share its selection,

@@ -882,6 +882,19 @@ setlist-sync-mine-detail = Your changes to this setlist are for you alone. Its l
 
 # The Sync row: its status is "Synced { $when }" (space-synced), or one of these.
 device-sync-heading = Sync
+device-background-heading = Background sync
+device-background-enabled = Enabled
+device-background-off = Not enabled
+device-background-available = Available
+device-background-unknown = Can't tell
+device-background-unknown-detail = Open Chordless with a connection to sync.
+device-background-signed-out = Sign in to sync when Chordless is closed.
+device-background-unsupported = This browser syncs only while Chordless is open.
+device-background-uploads = This browser can send queued setlist edits.
+device-background-queued = A background upload is scheduled.
+device-background-no-uploads = Keep Chordless open to send edits.
+device-background-refresh = Your browser chooses when to check for new setlists and charts.
+device-background-no-refresh = Open Chordless to get new setlists and charts.
 device-sync-detail = This device had the latest setlists then.
 device-sync-stale-detail = There may be newer setlists. It syncs by itself when Chordless is open with a connection.
 device-sync-never-detail = It syncs by itself when Chordless is open with a connection.
