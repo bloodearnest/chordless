@@ -37,6 +37,20 @@ describe('church-activity', () => {
   let failing = false
   let seenFails = false
   let digest = false
+  /** The requests that wait to be let go, by what their address has in it: each is answered as things were when it was made */
+  let held: { match: string; until: Promise<void> }[]
+  const hold = (match: string) => {
+    let release = () => {}
+    const until = new Promise<void>(resolve => {
+      release = resolve
+    })
+    held.push({ match, until })
+    return async (el: ChurchActivity) => {
+      release()
+      await new Promise(resolve => setTimeout(resolve, 50))
+      await el.updateComplete
+    }
+  }
   /** Church `slow` answers once this is resolved: 9 new, and the daily email on */
   let slow: Promise<void>
   let answerSlow: () => void
@@ -64,6 +78,7 @@ describe('church-activity', () => {
     failing = false
     seenFails = false
     digest = false
+    held = []
     slow = new Promise(resolve => {
       answerSlow = resolve
     })
@@ -86,6 +101,16 @@ describe('church-activity', () => {
     window.fetch = async (input, init) => {
       const url = new URL(String(input))
       calls.push({ path: url.pathname, query: url.searchParams })
+      const now = { failing, items, more }
+      const waits = held.find(({ match }) => url.href.includes(match))
+      if (waits) {
+        await waits.until
+        if (now.failing) return new Response('{"error":"down"}', { status: 503 })
+        if (url.pathname.endsWith('/activity'))
+          return new Response(JSON.stringify({ items: now.items, more: now.more, seen }), {
+            headers: { 'Content-Type': 'application/json' },
+          })
+      }
       if (url.pathname.endsWith('/seen')) {
         marked.push((JSON.parse(String(init?.body)) as { entry: string }).entry)
         return new Response(JSON.stringify({ seen: marked.at(-1) }), {
@@ -302,6 +327,96 @@ describe('church-activity', () => {
     ;($(again, '.more') as HTMLElement).click()
     await waitUntil(() => shownToast(), 'the toast')
     expect(shownToast()?.kind).to.equal('error')
+  })
+
+  describe('what is answered late', () => {
+    const choose = (el: ChurchActivity, value: string) => {
+      const kind = $(el, 'select[name=kind]') as HTMLSelectElement
+      kind.value = value
+      kind.dispatchEvent(new Event('change'))
+    }
+    const settled = async (el: ChurchActivity) => {
+      await waitUntil(() => el._phase === 'ready', 'the feed')
+      await el.updateComplete
+    }
+
+    it('for the filters before is not shown, nor that it failed', async () => {
+      for (const fails of [false, true]) {
+        const el = await show()
+        const release = hold('kinds=delete')
+        failing = fails
+        items = [item('D1', 'delete')]
+        choose(el, 'deletions')
+        await waitUntil(() => calls.at(-1)?.query.get('kinds') === 'delete,restore', 'the request')
+        failing = false
+        items = [item('P1', 'joined', { song: null, summary: { role: 'reader' } })]
+        choose(el, 'people')
+        await settled(el)
+        const shown = words(el)
+        await release(el)
+        expect(words(el)).to.deep.equal(shown)
+        expect(el._phase).to.equal('ready')
+        held = []
+      }
+    })
+
+    it('as older items of the filters before is not put under the ones there are', async () => {
+      for (const fails of [false, true]) {
+        more = true
+        items = [item('E1', 'edit')]
+        const el = await show()
+        const release = hold('before=')
+        failing = fails
+        ;($(el, '.more') as HTMLElement).click()
+        await waitUntil(() => calls.at(-1)?.query.has('before'), 'the request')
+        failing = false
+        items = [item('D1', 'delete')]
+        choose(el, 'deletions')
+        await settled(el)
+        // (and there are older ones of these to ask for)
+        expect(($(el, '.more') as HTMLButtonElement).disabled).to.equal(false)
+        await release(el)
+        expect(words(el)).to.deep.equal(['Sam deleted Song D1'])
+        expect(Boolean(shownToast())).to.equal(false)
+        held = []
+      }
+    })
+
+    it('as the songs of an import is not listed under another that was opened since', async () => {
+      for (const fails of [false, true]) {
+        items = [
+          item('I2', 'import', { batch: 'B2', count: 2 }),
+          item('I1', 'import', { batch: 'B1', count: 2 }),
+        ]
+        const el = await show()
+        const release = hold('/batch/B2')
+        const other = hold('/batch/B1')
+        failing = fails
+        const [second, first] = all(el, '.open-batch') as HTMLElement[]
+        second.click()
+        await waitUntil(() => calls.at(-1)?.path.endsWith('/B2'), 'the request')
+        failing = false
+        first.click()
+        await release(el)
+        expect(all(el, '.batch').length).to.equal(0)
+        expect(Boolean(shownToast())).to.equal(false)
+        await other(el)
+        expect(all(el, '.batch').length).to.equal(1)
+        held = []
+      }
+    })
+
+    it('as the people of another church is not what there is to filter by', async () => {
+      const release = hold('/churches/other/members')
+      const el = await fixture<ChurchActivity>(
+        html`<church-activity .churchId=${'other'}></church-activity>`
+      )
+      el.churchId = 'c1'
+      await waitUntil(() => el._people.length > 0, 'the people')
+      const people = el._people
+      await release(el)
+      expect(el._people === people).to.equal(true)
+    })
   })
 
   it('says when it cannot be had, or the device is offline', async () => {
