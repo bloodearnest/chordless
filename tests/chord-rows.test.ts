@@ -72,6 +72,29 @@ describe('a long line of words and chords, set over several lines', () => {
   })
 })
 
+describe('a section that is moved in the page', () => {
+  it('still looks at its lines when they are at another width: a song is put in another order, and then the screen is turned', async () => {
+    const column = await fixture<HTMLElement>(
+      html`<div style="width: 1500px; --font-lyrics: 14px; --font-chords: 14px"><song-section style="display: block"></song-section><p></p></div>`
+    )
+    const section = column.querySelector('song-section') as SongSection
+    section.label = 'Verse'
+    const words = 'You give life You are love You bring light to the darkness'.split(' ')
+    section.lines = [
+      { segments: words.map((word, i) => ({ chord: i === 0 ? 'A' : '', lyrics: `${word} ` })) },
+    ]
+    await section.updateComplete
+    await frames()
+    const collapsed = () => section.shadowRoot?.querySelectorAll(`.${NO_CHORDS}`).length
+    expect(collapsed()).to.equal(0)
+    column.append(section)
+    await frames()
+    column.style.width = '190px'
+    await frames()
+    expect(collapsed()).to.be.greaterThan(0)
+  })
+})
+
 describe('a line of chords with its lyrics hidden', () => {
   it('keeps each chord clear of the next, as wide as the chord is', async () => {
     const section = await fixture<SongSection>(
