@@ -158,8 +158,7 @@ test('a PDF chart whose song is not in the library links to SongSelect', { tag: 
   await sharePdf(page, 'Unheard Of Anthem - D.pdf', ['Unheard Of Anthem', 'Key of D'])
   const unmatched = page.locator('chart-match')
   await expect(unmatched).toContainText('Unheard Of Anthem')
-  await expect(unmatched.getByRole('link', { name: /Find it on SongSelect/ })).toHaveAttribute(
-    'href',
-    /songselect\.ccli\.com\/search/
-  )
+  await expect(
+    unmatched.getByRole('link', { name: /Download it from SongSelect/ })
+  ).toHaveAttribute('href', /songselect\.ccli\.com\/search/)
 })

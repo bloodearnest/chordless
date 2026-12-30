@@ -1287,7 +1287,7 @@ import-name-pasted = Pasted text
 import-unmatched = Not in your library: <strong>{ $title }</strong>
 # The button that takes a song of the library in its place. { $title } is the song.
 import-use = Use { $title }
-import-find = Find it on SongSelect ↗
+import-find = Download it from SongSelect ↗
 # A link to SongSelect itself, on the import page and where a song is added to a setlist: for a song Chordless does not have.
 songselect-open = Open SongSelect ↗
 # The same link once something is typed in the search there. { $title } is what was typed.
@@ -1401,7 +1401,11 @@ queue-none-saved = No songs were saved: look at each of these first.
 # Why a song was not saved with the others: open it to look at it.
 # Its chart does not say which part is a verse, and which a chorus.
 queue-look-sections = Its sections have no names
+# A chord sheet's PDF from SongSelect, which would need its lead sheet if the library did not have the song.
+queue-have = You already have this song
 queue-look-known = You already have it, with another chart
+# A chart read from a PDF, with lines the reader was not sure of.
+queue-look-unsure = Some of its lines may have been misread
 queue-look-differ = Its lead sheet and its ChordPro differ
 queue-look-order = Its order may be wrong
 queue-add-heading = Add songs
@@ -1409,10 +1413,10 @@ queue-add-more = Add more songs
 # The two ways to add songs: each a heading with a line under it, which opens.
 queue-way-songselect = From SongSelect
 queue-way-songselect-text = Its ChordPro and its lead sheet
-queue-way-other = Other ChordPro
+queue-way-other = Other ChordPro or PDF
 queue-way-other-text = Files, or text you paste
 queue-files = Choose files
-queue-files-text = Choose ChordPro files, as many as you like.
+queue-files-text = Choose ChordPro files or PDF charts, as many as you like. A PDF has to have text in it: a scan or a photo can’t be read.
 # The same, for songs from SongSelect.
 queue-files-both = Choose both files
 queue-files-songselect = Or choose the ChordPro and the lead sheet PDF of a song, in the same key. You can choose many songs at once.
@@ -1449,6 +1453,30 @@ check-sections-choose = What is this?
 check-sections-same = More of the one above
 # The library has the song, with another chart. { $title } is the song.
 check-known = You already have { $title }
+# For a chart that was read from a PDF, how it differs from the library's. { $n } is how many of its chords are others, and { $list } is them: "Am7 on covered".
+check-pdf-same = Its chords are the same as yours.
+check-pdf-differences =
+    { $n ->
+        [one] One chord is not the same as yours: { $list }.
+       *[other] { $n } chords are not the same as yours: { $list }.
+    }
+# { $chord } is a chord, and { $word } is the word it is on.
+check-pdf-place = { $chord } on “{ $word }”
+# The same, where there are more than are listed: the last of the list.
+check-pdf-more = { $n } more
+# { $n } of { $total } lines of the PDF have other words than the library's chart.
+check-pdf-words =
+    { $n ->
+        [one] One of its { $total } lines has words that yours does not.
+       *[other] { $n } of its { $total } lines have words that yours does not.
+    }
+# What is chosen to begin with, and can be changed.
+check-pdf-suggest-skip = We suggest using the one you have.
+check-pdf-suggest-both = It looks like another arrangement, so we suggest keeping both.
+check-pdf-use = Use the one you have
+check-pdf-use-help = The PDF’s chart is not imported. Next, you can add your song to a setlist.
+# Over some lines of a chart that was read from a PDF, each of which could be chords or words.
+check-pdf-unsure = These lines were hard to read in the PDF. Check them against it:
 check-known-both = Keep both
 check-known-both-help = The new one is a variant of the song.
 check-known-mine = Default: the one you have

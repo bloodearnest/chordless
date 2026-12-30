@@ -5,15 +5,21 @@ import type { ImportQueue } from '../src/components/import-queue.ts'
 import '../src/components/import-queue.ts'
 import { TeamError } from '../src/js/account/worker-call.ts'
 import { setRouter } from '../src/js/app/navigation.ts'
+import { openSpace } from '../src/js/db.ts'
 import { parseChartText } from '../src/js/import/email-setlist.ts'
 import { offerIncoming } from '../src/js/import/incoming-songs.ts'
-import type { SongFileToAdd } from '../src/js/import/song-imports.ts'
+import { previewImport } from '../src/js/import/preview-import.ts'
+import { nothingAsked, saveWaiting } from '../src/js/import/save-waiting.ts'
+import type { SongFileToAdd, WaitingImport } from '../src/js/import/song-imports.ts'
 import { NoStagingError } from '../src/js/import/stage-pdf.ts'
 import { WaitingImportsEvent } from '../src/js/import/waiting-imports.ts'
 import type { WaitingSong } from '../src/js/import/waiting-song.ts'
+import { getDefaultSpaceId, setDefaultSpaceId } from '../src/js/spaces/default-space.ts'
+import { createSpace, deleteSpace } from '../src/js/spaces/space.ts'
 import { UserError } from '../src/js/utils/errors.ts'
 import { must } from './must.ts'
 import { clearToasts, shownToast, suppressConsoleLogs, waitUntil } from './test-helpers.ts'
+import { waiting } from './waiting-songs.ts'
 
 const { describe, it, beforeEach, afterEach } = window
 
@@ -559,5 +565,28 @@ describe('import-queue', () => {
     }
     await element.addText('[G]x', 'x')
     expect(shown).to.equal('Newest')
+  })
+
+  it('has nothing to ask for of SongSelect’s chord sheet PDF when the library has the song with its lead sheet', async () => {
+    const before = getDefaultSpaceId()
+    const space = await createSpace(`Queue ${crypto.randomUUID().slice(0, 8)}`)
+    setDefaultSpaceId(space.id)
+    try {
+      const db = await openSpace(space.id)
+      const read = await previewImport(waiting('Holy') as WaitingImport & { chordpro: string }, db)
+      await saveWaiting(db, read, nothingAsked(read), undefined)
+      const chart = { key: 'C', name: 'Holy.pdf' }
+      const { element, all, text } = await queue([
+        song('have', { title: 'Holy', ccli: null, songSelect: true, chart, sheet: null }),
+        song('lack', { title: 'Other', ccli: null, songSelect: true, chart, sheet: null }),
+      ])
+      await waitUntil(() => element._have.size, 'It was not looked for')
+      expect(await text()).to.contain('You already have this song')
+      expect(all('.needing li').map(li => li.dataset.id)).to.deep.equal(['lack'])
+      expect(all('.ready li').map(li => li.dataset.id)).to.deep.equal(['have'])
+    } finally {
+      await deleteSpace(space.id)
+      setDefaultSpaceId(before)
+    }
   })
 })

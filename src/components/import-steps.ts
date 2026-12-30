@@ -1,6 +1,7 @@
 import { css, html, LitElement, nothing, type PropertyValues } from 'lit'
 import { goTo } from '../js/app/navigation.ts'
 import { keyOfChart } from '../js/chart/chart-details.ts'
+import type { ChordDifferences } from '../js/chart/chord-differences.ts'
 import { ownOf } from '../js/chart/credits.ts'
 import { markSections, nameStanzas } from '../js/chart/mark-sections.ts'
 import { type ShownStructure, songStructures, stepsOf } from '../js/chart/song-structures.ts'
@@ -8,6 +9,7 @@ import { getAvailableKeys } from '../js/chart/transpose.ts'
 import type { Space } from '../js/data-types.ts'
 import { type ChordlessDB, openSpace } from '../js/db.ts'
 import { type ImportPreview, previewImport } from '../js/import/preview-import.ts'
+import type { ExistingSong } from '../js/import/read-import.ts'
 import { sendSaved } from '../js/import/save-ready.ts'
 import {
   addsSheet,
@@ -16,6 +18,7 @@ import {
   isSameSong,
   nothingAsked,
   saveWaiting,
+  suggestedFor,
   takesDefault,
   type VersionName,
 } from '../js/import/save-waiting.ts'
@@ -23,7 +26,7 @@ import { savedSongsUrl } from '../js/import/saved-songs.ts'
 import { songImports, type WaitingImport } from '../js/import/song-imports.ts'
 import { keepOnServer } from '../js/import/stage-pdf.ts'
 import { startingKey } from '../js/import/starting-key.ts'
-import { needOf } from '../js/import/waiting-song.ts'
+import { isPdfChart, needOf } from '../js/import/waiting-song.ts'
 import { otherNumber } from '../js/library/song-identity.ts'
 import { describeOrigin } from '../js/library/song-source.ts'
 import {
@@ -64,6 +67,9 @@ type Known = 'both' | 'update' | 'separate' | 'skip'
 type Tab = 'sheet' | 'music' | 'chart'
 
 const LIST = '/import-song'
+
+/** How many of the chords that differ are listed */
+const MOST_SAID = 6
 
 /**
  * The steps of importing a song that waits (docs/IMPORT_WIZARD.md, "The steps"): what to do if the library has it, whether it looks right,
@@ -398,7 +404,10 @@ export class ImportSteps extends LitElement {
     this._failed = ''
     try {
       const whole = await this.api.get(id)
-      if (!whole.chordpro || needOf(whole.import)) {
+      const need = needOf(whole.import)
+      // (a chord sheet's PDF of a song that may be in the library with its lead sheet: that is known once it is looked for)
+      const mayHave = need === 'sheet' && isPdfChart(whole.import)
+      if (!whole.chordpro || (need && !mayHave)) {
         this._failed = t('check-not-ready')
         return
       }
@@ -421,6 +430,10 @@ export class ImportSteps extends LitElement {
     this._spaceId = spaceId
     const db = await openSpace(spaceId)
     const preview = await previewImport(this.#whole as WaitingImport & { chordpro: string }, db)
+    if (needOf((this.#whole as WaitingImport).import) && !preview.read.existing?.hasSheet) {
+      this._failed = t('check-not-ready')
+      return
+    }
     this.#db = db
     this.#start()
     // (a chart of somebody's own is what the song is, though it has a lead sheet: docs/SONG_VERSIONS.md, "Import")
@@ -428,10 +441,11 @@ export class ImportSteps extends LitElement {
     this._tab = this._byDefault
     const { existing, ccliNumber } = preview.read
     this._known =
-      existing?.comparison.verdict === 'different-chords' ||
+      suggestedFor(preview) ??
+      (existing?.comparison.verdict === 'different-chords' ||
       otherNumber(existing?.chart.ccliNumber, ccliNumber)
         ? 'both'
-        : null
+        : null)
     const { sheet } = preview
     this._name = this.#suggested(preview, false)
     // (a chart of somebody's own is of one of the song's, and is reported as that: the library's own number, unless they say another)
@@ -579,12 +593,20 @@ export class ImportSteps extends LitElement {
     }
   }
 
+  /** The library's song is the one they want, in the key of the PDF they were sent: whether it is to go in a setlist is asked next */
+  #useMine(): void {
+    const { existing, chordproText } = (this._preview as ImportPreview).read
+    const { song } = existing as NonNullable<typeof existing>
+    const key = startingKey(song.key, keyOfChart(chordproText))
+    void this.#discard(savedSongsUrl({ spaceId: this._spaceId, songs: [{ uuid: song.uuid, key }] }))
+  }
+
   /** The person does not want it: it is taken off the list */
-  async #discard(): Promise<void> {
+  async #discard(then = LIST): Promise<void> {
     this._saving = true
     try {
       await this.api.remove(this.importId)
-      void goTo(LIST)
+      void goTo(then)
     } catch (error) {
       console.error('[Import] Could not remove a waiting song:', error)
       toast(
@@ -592,7 +614,7 @@ export class ImportSteps extends LitElement {
         {
           kind: 'error',
           details: errorMessage(error),
-          action: { label: t('action-try-again'), run: () => void this.#discard() },
+          action: { label: t('action-try-again'), run: () => void this.#discard(then) },
         }
       )
     } finally {
@@ -667,9 +689,11 @@ export class ImportSteps extends LitElement {
       sections: () =>
         html`<button class="btn primary next" ?disabled=${!this._named} @click=${this.#nameSections}>${t('check-next')}</button>`,
       known: () =>
-        this._known === 'skip'
-          ? html`<button class="btn danger next" ?disabled=${this._saving} @click=${this.#discard}>${t('check-discard')}</button>`
-          : html`<button class="btn primary next" ?disabled=${!this._known} @click=${this.#next}>${t('check-next')}</button>`,
+        this._known === 'skip' && this._preview?.read.fromPdf
+          ? html`<button class="btn primary next" ?disabled=${this._saving} @click=${this.#useMine}>${t('check-next')}</button>`
+          : this._known === 'skip'
+            ? html`<button class="btn danger next" ?disabled=${this._saving} @click=${() => this.#discard()}>${t('check-discard')}</button>`
+            : html`<button class="btn primary next" ?disabled=${!this._known} @click=${this.#next}>${t('check-next')}</button>`,
       song: () => right(() => this.#goOn('song')),
       structure: () => right(() => this.#confirmStructure(), this._structure?.length === 0),
       save: () =>
@@ -739,10 +763,31 @@ export class ImportSteps extends LitElement {
     </span>`
   }
 
+  /** How a chart from a PDF differs from the library's, and what is suggested for that */
+  #renderDifferences() {
+    const preview = this._preview as ImportPreview
+    const existing = preview.read.existing as ExistingSong
+    const { places, lines } = existing.differences as ChordDifferences
+    const said = places
+      .slice(0, MOST_SAID)
+      .map(({ chord, word }) => (word ? t('check-pdf-place', { chord, word }) : chord))
+    const more = places.length - said.length
+    if (more) said.push(t('check-pdf-more', { n: more }))
+    const list = new Intl.ListFormat('en').format(said)
+    const other = lines.all - lines.same
+    const suggested = suggestedFor(preview)
+    return html`<p class="have differences">
+      ${places.length ? t('check-pdf-differences', { n: places.length, list }) : lines.same ? t('check-pdf-same') : nothing}
+      ${other ? t('check-pdf-words', { n: other, total: lines.all }) : nothing}
+      ${suggested === 'skip' ? t('check-pdf-suggest-skip') : suggested === 'both' ? t('check-pdf-suggest-both') : nothing}
+    </p>`
+  }
+
   #renderKnown() {
-    const { existing, chordproText, title, origin, ccliNumber } = (this._preview as ImportPreview)
-      .read
-    const { text, chart, comparison } = existing as NonNullable<typeof existing>
+    const { existing, chordproText, title, origin, ccliNumber, fromPdf } = (
+      this._preview as ImportPreview
+    ).read
+    const { text, chart, comparison, song } = existing as NonNullable<typeof existing>
     const pick = (value: Known, name: string, help: string, more: unknown = nothing) =>
       html`<label class="pick">
         <input
@@ -756,14 +801,17 @@ export class ImportSteps extends LitElement {
       </label>`
     const isOther = otherNumber(chart.ccliNumber, ccliNumber)
     return html`
-      <h2>${t('check-known', { title })}</h2>
+      <h2>${t('check-known', { title: fromPdf ? song.title : title })}</h2>
+      ${fromPdf ? this.#renderDifferences() : nothing}
       <p class="quiet">
         ${
-          comparison.verdict === 'different-chords'
-            ? t('import-verdict-different-chords')
-            : comparison.verdict === 'different-words'
-              ? t('import-verdict-different-words')
-              : t('import-verdict-same-chart')
+          fromPdf
+            ? nothing
+            : comparison.verdict === 'different-chords'
+              ? t('import-verdict-different-chords')
+              : comparison.verdict === 'different-words'
+                ? t('import-verdict-different-words')
+                : t('import-verdict-same-chart')
         }
         ${describeOrigin(chart)}
       </p>
@@ -774,6 +822,7 @@ export class ImportSteps extends LitElement {
       }
       <fieldset>
         <legend>${t('import-pick-legend')}</legend>
+        ${fromPdf ? pick('skip', t('check-pdf-use'), t('check-pdf-use-help')) : nothing}
         ${pick(
           'both',
           t('check-known-both'),
@@ -800,8 +849,8 @@ export class ImportSteps extends LitElement {
             : nothing
         )}
         ${pick('update', t('check-known-replace'), t('check-known-replace-help'))}
-        ${isOther ? pick('separate', t('check-known-separate'), t('check-known-separate-help')) : nothing}
-        ${pick('skip', t('import-pick-skip'), t('import-pick-skip-help'))}
+        ${isOther || fromPdf ? pick('separate', t('check-known-separate'), t('check-known-separate-help')) : nothing}
+        ${fromPdf ? nothing : pick('skip', t('import-pick-skip'), t('import-pick-skip-help'))}
       </fieldset>
       <chart-diff
         .charts=${[text, chordproText]}
@@ -829,7 +878,7 @@ export class ImportSteps extends LitElement {
     const tabs: Tab[] = sheet ? ['sheet', 'music', 'chart'] : ['chart']
     return html`
       <h2>${t('check-song', { title: read.title })}</h2>
-      ${this.#renderHave()} ${this.#renderNoKey()}
+      ${this.#renderHave()} ${this.#renderUnsure()} ${this.#renderNoKey()}
       ${
         differ
           ? html`<p class="note">${t('check-differ', { sections: new Intl.ListFormat('en').format(differing) })}</p>
@@ -865,6 +914,16 @@ export class ImportSteps extends LitElement {
         }
       </div>
     `
+  }
+
+  /** The lines of a PDF's chart that could be chords or words: the person has the PDF, which is not kept */
+  #renderUnsure() {
+    const { unsure } = this._preview as ImportPreview
+    if (!unsure.length) return nothing
+    return html`<div class="note unsure">
+      ${t('check-pdf-unsure')}
+      <ul>${unsure.map(line => html`<li>${line}</li>`)}</ul>
+    </div>`
   }
 
   /** The library has the song, and there is nothing to choose: what saving this one does to it */

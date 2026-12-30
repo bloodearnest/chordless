@@ -4,7 +4,7 @@
  * for the signed-in account's, whichever device it is from, and another account's is as good as none.
  *
  *   GET    /api/song-imports                 those waiting, newest first
- *   POST   /api/song-imports/files?…         a file that has come: a ChordPro, or a lead sheet's PDF. It joins the song that waits for it, or starts one
+ *   POST   /api/song-imports/files?…         a file that has come: a ChordPro, or a PDF of a lead sheet or a chart. It joins the song that waits for it, or starts one
  *   GET    /api/song-imports/<id>            one of them, with its ChordPro, and its lead sheet read from the PDF
  *   PATCH  /api/song-imports/<id>            { own }: whether it is somebody's own arrangement, and so not SongSelect's
  *   DELETE /api/song-imports/<id>            saved, or not wanted
@@ -13,12 +13,13 @@
  */
 import { hasCcliBumph } from '../../src/js/chart/ccli-licence.ts'
 import { majorKeyOf } from '../../src/js/chart/pitch.ts'
+import { markedFromPdf } from '../../src/js/import/pdf-chart.ts'
 import { ulid } from '../../src/js/ulid.ts'
 import { toHex } from '../../src/js/utils/bytes.ts'
 import type { D1Db } from './d1.ts'
 import type { SongBucket } from './env.ts'
 import { jsonResponse, mediaType, Refusal, readCapped } from './http.ts'
-import { MAX_PDF_BYTES, readLeadSheet, textOfPdf } from './read-pdf.ts'
+import { MAX_PDF_BYTES, readLeadSheet, readPdfChart, textOfPdf } from './read-pdf.ts'
 import { insertInto, query, setting, sql } from './sql.ts'
 import { annotateRequest } from './trace.ts'
 
@@ -44,6 +45,8 @@ interface WaitingFile {
   /** Its name, as it was chosen */
   name: string | null
   sha256: string
+  /** A chart that was read from a PDF, which is not kept (absent for not): SongSelect's own ChordPro is better */
+  fromPdf?: true
 }
 
 /** `account_song_imports.body` */
@@ -241,13 +244,35 @@ async function readChart(bytes: ArrayBuffer, said: Said): Promise<Arrival> {
   }
 }
 
+/** A PDF that is no lead sheet, as the ChordPro that is read from it: that is what is kept, and not the PDF (the owner, 2026-12-30) */
+async function readChartOfPdf(pdf: ArrayBuffer, said: Said): Promise<Arrival> {
+  const chart = await readPdfChart(pdf.slice(0))
+  if (!chart) throw new Refusal(422, 'That PDF has no lead sheet or chart in it that can be read')
+  const { title, key } = await textOfPdf(pdf, said.name ?? '')
+  const bytes = new TextEncoder().encode(markedFromPdf(chart.chordpro, chart.unsure))
+  return {
+    part: 'chart',
+    bytes: bytes.buffer as ArrayBuffer,
+    file: {
+      key: chart.key ?? key,
+      name: said.name,
+      sha256: await hashOf(bytes.buffer as ArrayBuffer),
+      fromPdf: true,
+    },
+    title: titleOf(chart.title || title, said),
+    ccli: chart.ccli ?? said.ccli,
+    // (by who printed it: any chart can have a church's CCLI licence number at its foot)
+    songSelect: said.songSelect || chart.songSelect,
+  }
+}
+
 async function readSheet(bytes: ArrayBuffer, said: Said): Promise<Arrival> {
   if (new TextDecoder().decode(bytes.slice(0, 5)) !== '%PDF-')
     throw new Refusal(400, 'That is not a PDF')
   // (copies: the readers may take the bytes they are given)
   const lead = await readLeadSheet(bytes.slice(0))
   const first = lead?.score.measures[0]
-  if (!lead || !first) throw new Refusal(422, 'That PDF has no lead sheet in it that can be read')
+  if (!lead || !first) return readChartOfPdf(bytes, said)
   // (its title and key are read as music is: the first words of its text are the first ones sung, and it does not write its key.
   // Of 137 of SongSelect's, both were right in all, and the CCLI number in the text was too)
   const { ccli, songSelect } = await textOfPdf(bytes, said.name ?? '')
@@ -318,6 +343,14 @@ export async function addFile(
 
     const now = Date.now()
     const before = found ? bodyOf(found) : null
+    if (found && before?.chart && file.fromPdf) {
+      // (it was chosen for the lead sheet the song needs, and would have taken the place of its ChordPro)
+      if (into && !before.sheet)
+        throw new Refusal(422, 'That PDF is a chord sheet, and not the lead sheet')
+      // (the song has the ChordPro itself, which this is only a reading of)
+      if (!into && !before.chart.fromPdf)
+        return jsonResponse({ import: shown(found), joined: true })
+    }
     const row: Row = {
       import_id: found?.import_id ?? ulid(now),
       body: JSON.stringify(withFile(before, arrival, said)),

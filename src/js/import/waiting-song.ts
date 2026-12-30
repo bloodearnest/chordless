@@ -34,6 +34,9 @@ export interface WaitingSong {
 /** What stops a song being saved: a file it needs, or two that are in different keys */
 export type Need = SongPart | 'one-key'
 
+/** Whether a song's chart was read from a PDF: it has the PDF's name */
+export const isPdfChart = ({ chart }: WaitingSong): boolean => /\.pdf$/i.test(chart?.name ?? '')
+
 /** What a song needs before it can be saved, or null for nothing */
 export function needOf({ chart, sheet, songSelect, lacks }: WaitingSong): Need | null {
   // (the bookmarklet makes one from the lyrics for a song SongSelect has no ChordPro of, so there is always one to be had)

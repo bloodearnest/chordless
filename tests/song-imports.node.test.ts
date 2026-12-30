@@ -4,6 +4,7 @@
  */
 import assert from 'node:assert/strict'
 import { before, test } from 'node:test'
+import { readMarks } from '../src/js/import/pdf-chart.ts'
 import { writeMusicXml } from '../src/js/score/score-musicxml.ts'
 import { renderScoreHere } from '../src/js/score/score-render-engine.ts'
 import type { D1Db } from '../worker/src/d1.ts'
@@ -14,6 +15,7 @@ import { contractRequest } from './contract-request.ts'
 import { d1Db } from './d1-db.ts'
 import { measure as m, melodyOf } from './score-build.ts'
 import { svgToPdf } from './score-svg-pdf.ts'
+import { chartPdf } from './text-pdf.ts'
 
 const DAY = 24 * 60 * 60 * 1000
 const FILES = '/api/song-imports/files'
@@ -331,6 +333,72 @@ test('one that is saved or removed goes, with its files', async () => {
   assert.equal(objects.size, 1)
   // (again, from another tab, is no failure)
   assert.equal((await send('me', 'DELETE', `/api/song-imports/${song.id}`)).status, 200)
+})
+
+const PRINTED = ['Verse 1', 'G         D', 'The river runs away', 'G C hold D', 'and on']
+const AT_THE_FOOT = [
+  'CCLI Song # 7777',
+  'For use solely with the SongSelect Terms of Use',
+  'CCLI License # 5',
+]
+
+test('a PDF of a chart is kept as the ChordPro that is read from it, and not as a PDF', async () => {
+  const { send, add, objects } = setUp()
+  const { import: song } = await add('name=Runs%20Away.pdf', chartPdf(PRINTED))
+  assert.equal(song.title, 'Runs Away')
+  assert.equal(song.songSelect, false)
+  assert.equal(song.sheet, null)
+  assert.deepEqual(song.chart, { key: null, name: 'Runs Away.pdf' })
+  assert.deepEqual(
+    [...objects.keys()].map(key => key.split('.').at(-1)),
+    ['cho']
+  )
+  const { chordpro } = (await (await send('me', 'GET', `/api/song-imports/${song.id}`)).json()) as {
+    chordpro: string
+  }
+  const { chordpro: read, fromPdf, unsure } = readMarks(chordpro)
+  assert.match(read, /\{comment: Verse 1\}\n\[G\]The river/)
+  assert.ok(fromPdf)
+  assert.deepEqual(unsure, ['G C hold D'])
+})
+
+test('a chart with a CCLI licence number at its foot is not SongSelect’s for that', async () => {
+  const { add } = setUp()
+  const { import: song } = await add('', chartPdf([...PRINTED, 'CCLI License # 5']))
+  assert.equal(song.songSelect, false)
+})
+
+test('SongSelect’s chord sheet PDF is its ChordPro until that comes, and never takes its place', async () => {
+  const { send, add } = setUp()
+  const pdf = chartPdf([...PRINTED, ...AT_THE_FOOT])
+  const { import: song } = await add('name=Runs.pdf', pdf)
+  assert.equal(song.songSelect, true)
+  assert.equal(song.ccli, '7777')
+  const textOf = async () =>
+    (
+      (await (await send('me', 'GET', `/api/song-imports/${song.id}`)).json()) as {
+        chordpro: string
+      }
+    ).chordpro
+  const own = await add('source=songselect', chart('Runs', '{ccli: 7777}'))
+  assert.equal(own.import.id, song.id)
+  assert.equal(readMarks(await textOf()).fromPdf, false)
+  const again = await add('name=Runs.pdf', pdf)
+  assert.ok(again.joined)
+  assert.equal(again.import.version, own.import.version)
+  assert.equal(readMarks(await textOf()).fromPdf, false)
+})
+
+test('a chord sheet is not taken for the lead sheet a song needs', async () => {
+  const { send, add } = setUp()
+  const { import: song } = await add('source=songselect', chart('Runs', '{ccli: 7777}'))
+  const put = () => send('me', 'POST', `${FILES}?import=${song.id}`, chartPdf(PRINTED), PDF)
+  const refused = await put()
+  assert.equal(refused.status, 422)
+  assert.match(await refused.text(), /chord sheet/)
+  // (with its lead sheet, it is a chart chosen in place of the one it has)
+  await add(`import=${song.id}`, sheetPdf)
+  assert.equal((await put()).status, 200)
 })
 
 test('what is not a song is refused, and nothing is kept of it', async () => {

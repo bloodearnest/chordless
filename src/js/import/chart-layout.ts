@@ -25,6 +25,8 @@ export interface LaidOutChart {
   title: string
   key: string | null
   ccli: string | null
+  /** SongSelect made the PDF: it says so at its foot */
+  songSelect: boolean
   /** The lines of the page that could be read in more than one way, as they are printed: chords and words in one row */
   unsure: string[]
 }
@@ -64,6 +66,7 @@ const CHORD =
 const AROUND =
   /^(?:page \d+(?: of \d+)?|CCLI® Licen[cs]e.*|CCLI Licen[cs]e.*|for use solely with.*|note: reproduction of.*)$/i
 const NUMBER = /\bCCLI\s*(?:Song\s*)?#?\s*(\d{4,9})\b/i
+const OF_SONGSELECT = /solely with(?:in)? the SongSelect/i
 const COPYRIGHT = /^(?:©|\(c\)|copyright\b)/i
 
 /** Names cut short that a bold line can have (`V1:`, `Ch`): never read so in a line that is not, as `B` and `C` are chords */
@@ -459,6 +462,7 @@ export function readChartLayout(pages: Glyph[][]): LaidOutChart | null {
   let ccli: string | null = null
   let copyright = ''
   let chordRows = 0
+  let songSelect = false
   for (const page of pages) {
     const glyphs = lowered(
       measured(page)
@@ -468,6 +472,7 @@ export function readChartLayout(pages: Glyph[][]): LaidOutChart | null {
     const rows = rowsOf(glyphs)
     if (!rows.length) continue
     head ??= headOf(rows)
+    songSelect ||= rows.some(({ text }) => OF_SONGSELECT.test(text))
     const { title, rows: over } = head
     const footer = rows.findIndex(
       row => !over.has(row) && NUMBER.test(row.text) && !/licen[cs]e/i.test(row.text)
@@ -514,6 +519,7 @@ export function readChartLayout(pages: Glyph[][]): LaidOutChart | null {
     title: head.title,
     key: head.key,
     ccli,
+    songSelect,
     unsure,
   }
 }

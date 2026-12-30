@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { type Glyph, readChartLayout } from '../src/js/import/chart-layout.ts'
 import { readChartPdf } from '../src/js/import/chart-pdf.ts'
+import { pdfOf } from './text-pdf.ts'
 
 interface Style {
   size?: number
@@ -63,6 +64,7 @@ test('a chord is put before the letter it stands over', () => {
     title: 'A Made Up Song',
     key: 'G',
     ccli: null,
+    songSelect: false,
     unsure: [],
   })
 })
@@ -233,23 +235,6 @@ test('a page with no chords, or no text, has no chart', () => {
   assert.equal(readChartLayout([[]]), null)
   assert.equal(readChartLayout([column(['only words', 'and more'])]), null)
 })
-
-/** A PDF of one page with text at places on it (y is up the page, as a PDF has it) */
-function pdfOf(texts: [string, number, number][]): ArrayBuffer {
-  const content = texts
-    .map(([text, x, y]) => `BT /F1 10 Tf ${x} ${y} Td (${text}) Tj ET`)
-    .join('\n')
-  const objects = [
-    '<< /Type /Catalog /Pages 2 0 R >>',
-    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
-    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 600 800] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>',
-    `<< /Length ${content.length} >>\nstream\n${content}\nendstream`,
-    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>',
-  ]
-  const body = objects.map((object, i) => `${i + 1} 0 obj\n${object}\nendobj\n`).join('')
-  const file = `%PDF-1.4\n${body}trailer\n<< /Root 1 0 R /Size 6 >>\n%%EOF`
-  return new TextEncoder().encode(file).buffer as ArrayBuffer
-}
 
 test('a PDF is read by where its text is', async () => {
   const pdf = pdfOf([

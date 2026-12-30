@@ -115,7 +115,7 @@ export function registerSongImports(api: Hono<Api>, routes: RouteConfig[]) {
         415: { description: 'Neither a ChordPro nor a PDF', content: errorBody },
         422: {
           description:
-            'A PDF with no readable lead sheet, or a file that says there is no ChordPro',
+            'A PDF with no readable lead sheet or chart, a chord sheet in place of a lead sheet, or a file that says there is no ChordPro',
           content: errorBody,
         },
       },
