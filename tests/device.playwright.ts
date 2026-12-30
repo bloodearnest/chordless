@@ -48,7 +48,13 @@ test('the This device page has a row for each thing it says of the app, and the 
 }) => {
   await openApp(page, '/device')
   const about = page.locator('device-status')
-  for (const heading of ['Version', 'Offline', 'Install', 'Storage on this device']) {
+  for (const heading of [
+    'Version',
+    'Background sync',
+    'Offline',
+    'Install',
+    'Storage on this device',
+  ]) {
     await expect(about.getByRole('heading', { name: heading })).toBeVisible()
   }
   await expect(about.locator('#app-version')).toContainText(/Version [0-9a-z]+/)

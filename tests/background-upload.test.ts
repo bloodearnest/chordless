@@ -17,6 +17,7 @@ import {
   spaceDataTransport,
 } from '../src/js/sync/space-data.ts'
 import { SpaceDataStore } from '../src/js/sync/space-data-store.ts'
+import { BackgroundStats } from '../src/js/telemetry/background.ts'
 import { requestResult, transactionDone } from '../src/js/utils/idb.ts'
 import { makeEntry, makeSetlist, makeSong } from './builders.ts'
 import { modelParams } from './model-params.ts'
@@ -467,14 +468,21 @@ describe('background setlist delivery', () => {
       )
       expect(failed).to.equal([408, 429, 503, 200].includes(status))
     }
-    await sendBackgroundBatch(must(db.db), personal, async () =>
-      Response.json({
-        results: [
-          { status: 'conflict', current: initialSetlist('L1') },
-          { status: 'forbidden', error: 'read only' },
-        ],
-      })
+    const stats = new BackgroundStats()
+    await sendBackgroundBatch(
+      must(db.db),
+      personal,
+      async () =>
+        Response.json({
+          results: [
+            { status: 'conflict', current: initialSetlist('L1') },
+            { status: 'forbidden', error: 'read only' },
+          ],
+        }),
+      stats
     )
+    expect(stats).to.include({ sent: 2, conflicts: 1, refused: 1, accepted: 0, status: 200 })
+    expect(stats.outcome()).to.equal('partial')
     expect((await store.pending())[0].refusal).to.equal(undefined)
   })
 
@@ -495,18 +503,25 @@ describe('background setlist delivery', () => {
               row.songs[0].key = value
             })
           await key(first)
-          const result = sendBackgroundBatch(must(db.db), personal, async (_, init) => {
-            const results = server.write(JSON.parse(String(init?.body)).ops)
-            await key(latest)
-            if (lost) throw Error('lost')
-            return Response.json({ results })
-          })
+          const stats = new BackgroundStats()
+          const result = sendBackgroundBatch(
+            must(db.db),
+            personal,
+            async (_, init) => {
+              const results = server.write(JSON.parse(String(init?.body)).ops)
+              await key(latest)
+              if (lost) throw Error('lost')
+              return Response.json({ results })
+            },
+            stats
+          )
           expect(
             await result.then(
               () => false,
               () => true
             )
           ).to.equal(lost)
+          expect(stats).to.include({ sent: 1, accepted: lost ? 0 : 1, status: lost ? 0 : 200 })
           expect(server.setlists.get('L1')?.songs[0].key).to.equal(first)
           expect((await db.getSetlist('L1'))?.songs[0].key).to.equal(latest)
           expect((await store.pending()).length).to.equal(1)

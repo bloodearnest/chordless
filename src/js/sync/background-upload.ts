@@ -1,6 +1,7 @@
 import { answerOf } from '../account/api-answer.ts'
 import type { Person, SongRecord, Space, SpaceOutboxRecord } from '../data-types.ts'
 import { DB_VERSION } from '../release-versions.ts'
+import { BackgroundStats } from '../telemetry/background.ts'
 import { requestResult } from '../utils/idb.ts'
 import { refreshUpcoming } from './background-refresh.ts'
 import { type Delivery, deliveryFor, libraryName } from './background-setlists.ts'
@@ -52,30 +53,47 @@ async function wireChanges(db: IDBDatabase, ops: SpaceOp[], team: boolean) {
 
 /** A rejection is a transient failure for the browser to retry. Other replies that need a
  * decision stay queued for the foreground, which can show conflicts and refusals. */
-export async function sendBackgroundBatch(db: IDBDatabase, delivery: Delivery, send: typeof fetch) {
+export async function sendBackgroundBatch(
+  db: IDBDatabase,
+  delivery: Delivery,
+  send: typeof fetch,
+  stats = new BackgroundStats()
+) {
   const { spaceId, teamId, account } = delivery
   const store = new SpaceDataStore(
     { db, spaceId, teamId: teamId ?? undefined },
     { writeKinds: ['setlist'] }
   )
   const state = await store.state()
-  if (!state.enabled || !state.complete || state.probing) return
+  if (!state.enabled || !state.complete || state.probing) return stats.skip('initial_sync')
   const path = teamId ? `/api/teams/${encodeURIComponent(teamId)}` : '/api/account/setlists'
   await pushSpaceBatch(
     {
       pending: async () => {
         const entries = (await store.pending()).filter(entry => !entry.refusal).slice(0, 100)
         const eligible = await Promise.all(entries.map(entry => ready(db, entry)))
+        if (!entries.length) stats.skip('empty')
+        else if (eligible.includes(false)) stats.skip('dependency')
         return entries.filter((_, i) => eligible[i])
       },
       markSent: entries => store.markSent(entries),
-      settle: async (entry, result) =>
-        result.status === 'ok' || (entry.change.op === 'delete' && result.status === 'missing')
-          ? store.settle(entry, result)
-          : { conflict: false },
+      settle: async (entry, result) => {
+        if (
+          result.status === 'ok' ||
+          (entry.change.op === 'delete' && result.status === 'missing')
+        ) {
+          const settled = await store.settle(entry, result)
+          stats.accepted++
+          return settled
+        }
+        if (result.status === 'conflict') stats.conflicts++
+        else stats.refused++
+        return { conflict: false }
+      },
     },
     {
       async write(ops) {
+        stats.sent = ops.length
         const response = await send(`${path}/background-batch`, {
           method: 'POST',
           credentials: 'same-origin',
@@ -88,9 +106,13 @@ export async function sendBackgroundBatch(db: IDBDatabase, delivery: Delivery, s
           body: JSON.stringify({ ops: await wireChanges(db, ops, Boolean(teamId)) }),
           signal: AbortSignal.timeout(15000),
         })
+        stats.status = response.status
         if (response.status >= 500 || response.status === 429 || response.status === 408)
           throw new Error('Background upload unavailable')
-        if (!response.ok) return null
+        if (!response.ok) {
+          stats.skip('http')
+          return null
+        }
         const { results } = await answerOf('POST /api/teams/{teamId}/background-batch', response)
         if (
           !Array.isArray(results) ||
@@ -112,7 +134,8 @@ export async function deliverSetlists(
   delivery: Delivery,
   send: typeof fetch,
   open: Open,
-  mode: 'upload' | 'refresh' = 'upload'
+  mode: 'upload' | 'refresh' = 'upload',
+  stats = new BackgroundStats()
 ) {
   const { spaceId, account, authUpdatedAt } = delivery
   await navigator.locks.request(`chordless-space-data-${spaceId}`, () =>
@@ -121,9 +144,9 @@ export async function deliverSetlists(
       'chordless-session',
       { mode: 'shared', ifAvailable: true },
       async lock => {
-        if (!lock) return
+        if (!lock) return stats.skip('session_busy')
         const auth = await readExisting(open, 'auth', 'auth-blob', 'current')
-        if (auth?.updated_at !== authUpdatedAt) return
+        if (auth?.updated_at !== authUpdatedAt) return stats.skip('sign_in_changed')
         const space: Space | undefined = await readExisting(open, 'spaces', 'spaces', spaceId)
         const current = space && deliveryFor(space, account, authUpdatedAt, mode)
         if (
@@ -131,12 +154,12 @@ export async function deliverSetlists(
           current.teamId !== delivery.teamId ||
           current.libraryId !== delivery.libraryId
         )
-          return
+          return stats.skip('space_changed')
         const db = await existing(open, libraryName(current), DB_VERSION)
-        if (!db) return
+        if (!db) return stats.skip('library_missing')
         try {
-          if (mode === 'refresh') await refreshUpcoming(db, current, send)
-          else await sendBackgroundBatch(db, current, send)
+          if (mode === 'refresh') await refreshUpcoming(db, current, send, undefined, stats)
+          else await sendBackgroundBatch(db, current, send, stats)
         } finally {
           db.close()
         }

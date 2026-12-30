@@ -11,6 +11,7 @@ import { type LaunchReport, launchReport } from '../js/app/storage-survival.ts'
 import { versionLine } from '../js/app/version-line.ts'
 import { CLIENT_API_VERSION, DB_VERSION } from '../js/release-versions.ts'
 import { apiCompatibility } from '../js/sync/api-compatibility.ts'
+import { backgroundStatus } from '../js/sync/background-status.ts'
 import { type DeviceSync, deviceSync, syncStatus } from '../js/sync/device-sync.ts'
 import { SpaceOutboxChangedEvent } from '../js/sync/space-data-store.ts'
 import { SyncStatusEvent } from '../js/sync/sync-status.ts'
@@ -46,6 +47,7 @@ export class DeviceStatus extends LitElement {
     _launch: { state: true },
     _now: { state: true },
     _sync: { state: true },
+    _background: { state: true },
     _loaded: { state: true },
   }
 
@@ -57,6 +59,7 @@ export class DeviceStatus extends LitElement {
   declare _now: number
   /** Whether this device has what the others have; null if it cannot be read */
   declare _sync: DeviceSync | null
+  declare _background?: RowStatus
   /** Whether everything has been asked: until then the rows are not shown, as each answer would move the ones under it */
   declare _loaded: boolean
 
@@ -147,6 +150,7 @@ export class DeviceStatus extends LitElement {
   override connectedCallback() {
     super.connectedCallback()
     // A sync that ends, a change that waits, and the time going by all change what the Sync row says
+    document.addEventListener('visibilitychange', this._loadBackground)
     window.addEventListener(SyncStatusEvent.type, this._loadSync)
     window.addEventListener(SpaceOutboxChangedEvent.type, this._loadSync)
     this.#tick = setInterval(this._loadSync, 15_000)
@@ -160,6 +164,7 @@ export class DeviceStatus extends LitElement {
   }
 
   override disconnectedCallback() {
+    document.removeEventListener('visibilitychange', this._loadBackground)
     window.removeEventListener(SyncStatusEvent.type, this._loadSync)
     window.removeEventListener(SpaceOutboxChangedEvent.type, this._loadSync)
     clearInterval(this.#tick)
@@ -203,7 +208,15 @@ export class DeviceStatus extends LitElement {
     this._loaded = true
   }
 
+  #reading = 0
+  _loadBackground = async () => {
+    const run = ++this.#reading
+    const status = await backgroundStatus()
+    if (run === this.#reading) this._background = status
+  }
+
   _loadSync = async (): Promise<void> => {
+    void this._loadBackground()
     try {
       this._sync = await this.readSync()
     } catch (error) {
@@ -557,6 +570,7 @@ export class DeviceStatus extends LitElement {
                   ? nothing
                   : html`<a class="btn" href="/account">${t('menu-account')}</a>`,
             })}
+            ${this._background ? renderStatusRow(t('device-background-heading'), this._background, { id: 'background-status' }) : nothing}
             ${renderStatusRow(t('about-offline-heading'), offline, { id: 'offline-status' })}
             ${renderStatusRow(t('about-install-heading'), this._installStatus(), {
               id: 'install-status',

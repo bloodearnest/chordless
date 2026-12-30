@@ -130,7 +130,13 @@ test('the privacy page has the switch for the reports, and it forgets the id', {
   const toggle = page.getByLabel('Send anonymous usage reports from this device')
   await expect(toggle).toBeChecked()
   await expect(page.locator('usage-reports-setting #support-id')).toHaveText(/^[0-9a-f]{8}$/)
+  const reportsEnabled = () =>
+    page.evaluate(async () => Boolean(await caches.match('/__chordless_background_reports__')))
   await toggle.uncheck()
+  await toggle.check()
+  await expect.poll(reportsEnabled).toBe(true)
+  await toggle.uncheck()
+  await expect.poll(reportsEnabled).toBe(false)
   await expect(page.locator('usage-reports-setting #support-id')).toHaveCount(0)
   expect(await page.evaluate(() => localStorage.getItem('telemetry'))).toBe('false')
   expect(await page.evaluate(() => localStorage.getItem('telemetry-device-id'))).toBeNull()

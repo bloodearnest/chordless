@@ -8,12 +8,19 @@ import { startServiceWorker, type WorkerScope } from './js/app/service-worker-co
 import { readDelivery } from './js/sync/background-setlists.ts'
 import { deliverSetlists } from './js/sync/background-upload.ts'
 
+import { observeBackground } from './js/telemetry/background.ts'
+
 declare const self: ServiceWorkerGlobalScope
 
 self.addEventListener('sync', event => {
-  const sync = event as ExtendableEvent & { tag: string }
+  const sync = event as ExtendableEvent & { tag: string; lastChance: boolean }
   const delivery = readDelivery(sync.tag)
-  if (delivery) sync.waitUntil(deliverSetlists(delivery, fetch, name => indexedDB.open(name)))
+  if (delivery)
+    sync.waitUntil(
+      observeBackground('upload', !!delivery.teamId, sync.lastChance === true, stats =>
+        deliverSetlists(delivery, fetch, name => indexedDB.open(name), 'upload', stats)
+      )
+    )
 })
 
 self.addEventListener('periodicsync', event => {
@@ -21,10 +28,13 @@ self.addEventListener('periodicsync', event => {
   const delivery = readDelivery(sync.tag)
   if (!delivery) return
   sync.waitUntil(
-    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(windows => {
-      if (windows.some(client => client.visibilityState === 'visible')) return
-      return deliverSetlists(delivery, fetch, name => indexedDB.open(name), 'refresh')
-    })
+    observeBackground('refresh', !!delivery.teamId, false, stats =>
+      self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(windows => {
+        if (windows.some(client => client.visibilityState === 'visible'))
+          return stats.skip('visible')
+        return deliverSetlists(delivery, fetch, name => indexedDB.open(name), 'refresh', stats)
+      })
+    )
   )
 })
 
