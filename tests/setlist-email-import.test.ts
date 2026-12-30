@@ -486,6 +486,31 @@ describe('setlist-email-import', () => {
       expect(field('leader').value).to.equal('')
     })
 
+    it('is as the email came when it is reset while the library is being looked at', async () => {
+      await withChart(song('Alpha Song', 'G C D'))
+      const name = () =>
+        must(
+          $('setlist-details-form')?.shadowRoot?.querySelector<HTMLInputElement>('[name="name"]')
+        )
+      name().value = 'Harvest'
+      let give: (setlist: ImportedSetlist) => void = () => {}
+      importer.imports = {
+        ...fakeImports,
+        get: () =>
+          new Promise(resolve => {
+            give = resolve
+          }),
+      }
+      const looking = importer._refresh()
+      must(button(/Reset to the email/)).click()
+      await looking
+      expect($('setlist-details-form'), 'there is no form while it is read').to.equal(null)
+      give(imported())
+      await waitUntil(() => importer._state === 'review', 'the review')
+      await importer.updateComplete
+      expect(name().value).to.equal('')
+    })
+
     it('keeps a leader who was typed in, who is made with the setlist', async () => {
       const form = () => must($('setlist-details-form')) as SetlistDetailsForm
       const field = (name: string) =>
