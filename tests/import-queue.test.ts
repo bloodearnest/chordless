@@ -5,13 +5,11 @@ import type { ImportQueue } from '../src/components/import-queue.ts'
 import '../src/components/import-queue.ts'
 import { TeamError } from '../src/js/account/worker-call.ts'
 import { setRouter } from '../src/js/app/navigation.ts'
-import { openSpace } from '../src/js/db.ts'
-import { parseChartText } from '../src/js/import/email-setlist.ts'
+import { ChordlessDB, openSpace } from '../src/js/db.ts'
 import { offerIncoming } from '../src/js/import/incoming-songs.ts'
 import { previewImport } from '../src/js/import/preview-import.ts'
 import { nothingAsked, saveWaiting } from '../src/js/import/save-waiting.ts'
 import type { SongFileToAdd, WaitingImport } from '../src/js/import/song-imports.ts'
-import { NoStagingError } from '../src/js/import/stage-pdf.ts'
 import { WaitingImportsEvent } from '../src/js/import/waiting-imports.ts'
 import type { WaitingSong } from '../src/js/import/waiting-song.ts'
 import { getDefaultSpaceId, setDefaultSpaceId } from '../src/js/spaces/default-space.ts'
@@ -333,14 +331,9 @@ describe('import-queue', () => {
     expect(must(api.added[1]).songSelect?.lacks).to.deep.equal(['sheet'])
   })
 
-  it('looks in the library for the song of a PDF that is a chart and no lead sheet', async () => {
+  it('looks in the library for the song of a PDF that cannot be read, by its file’s name', async () => {
     const { element, api, $, all, text } = await queue([song('1', { sheet: null })])
     api.failing = new TeamError('That PDF has no lead sheet in it that can be read', 422)
-    element.stage = async (_space, _pdf, name) => ({
-      stageId: 's',
-      score: null,
-      chart: parseChartText('Nobody Has This One\nKey - D', name),
-    })
     await element.addFiles([pdf('Nobody Has This One-chords-D.pdf')])
     await element.updateComplete
     const match = $('chart-match') as ChartMatch
@@ -352,20 +345,17 @@ describe('import-queue', () => {
     // One that was to be a song's lead sheet is refused, with why; and so is one that cannot be read
     await element.addFiles([pdf('chords.pdf')], { into: '1' })
     expect(await text()).to.contain('chords.pdf: That PDF has no lead sheet in it that can be read')
-    // (a library that is on this device alone has no one to read it: it goes by its file's name)
-    element.stage = async () => {
-      throw new NoStagingError()
-    }
-    await element.addFiles([pdf('By Its Name-chords-D.pdf')])
-    await element.updateComplete
-    const [, byName] = all('chart-match') as ChartMatch[]
-    expect(must(byName).chart?.song.title).to.equal('By Its Name')
-    element.stage = async () => {
+    const { getAllSongs } = ChordlessDB.prototype
+    ChordlessDB.prototype.getAllSongs = async () => {
       throw new Error('down')
     }
-    await element.addFiles([pdf('other.pdf')])
+    try {
+      await element.addFiles([pdf('other.pdf')])
+    } finally {
+      ChordlessDB.prototype.getAllSongs = getAllSongs
+    }
     expect(await text()).to.contain('other.pdf: That PDF has no lead sheet')
-    expect(all('chart-match')).to.have.length(2)
+    expect(all('chart-match')).to.have.length(1)
   })
 
   it('tells the bookmarklet’s page that it is ready, if there is one still', async () => {

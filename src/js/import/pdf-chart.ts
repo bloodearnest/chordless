@@ -5,29 +5,39 @@
  */
 
 const FROM_PDF = '{x_chordless_from_pdf: yes}'
+/** The same, of a PDF that SongSelect printed: nothing else in the chart says so */
+const FROM_SONGSELECT = '{x_chordless_from_pdf: songselect}'
 const UNSURE = '{x_chordless_unsure: yes}'
 
-/** The chart, saying that it was read from a PDF, with each line that is one of `unsure` marked */
-export function markedFromPdf(chordpro: string, unsure: string[]): string {
+/** The chart, saying that it was read from a PDF, and whether SongSelect printed that, with each line that is one of `unsure` marked */
+export function markedFromPdf(
+  chordpro: string,
+  unsure: string[],
+  { songSelect = false } = {}
+): string {
   const lines = chordpro.split('\n').map(line => {
     // (a line's words are listed without the chords put in them)
     const isUnsure = unsure.includes(line) || unsure.includes(line.replace(/\[[^\]]*\]/g, ''))
     return isUnsure ? `${UNSURE}\n${line}` : line
   })
-  return [FROM_PDF, ...lines].join('\n')
+  return [songSelect ? FROM_SONGSELECT : FROM_PDF, ...lines].join('\n')
 }
 
 /** A waiting chart without those marks, and what they said. A chart that did not come from a PDF is as it was */
 export function readMarks(chordpro: string): {
   chordpro: string
   fromPdf: boolean
+  songSelect: boolean
   unsure: string[]
 } {
   const lines = chordpro.split('\n')
-  if (lines[0] !== FROM_PDF) return { chordpro, fromPdf: false, unsure: [] }
+  const [mark] = lines
+  if (mark !== FROM_PDF && mark !== FROM_SONGSELECT)
+    return { chordpro, fromPdf: false, songSelect: false, unsure: [] }
   return {
-    chordpro: lines.filter(line => line !== FROM_PDF && line !== UNSURE).join('\n'),
+    chordpro: lines.filter((line, i) => i && line !== UNSURE).join('\n'),
     fromPdf: true,
+    songSelect: mark === FROM_SONGSELECT,
     unsure: lines.filter((_, i) => lines[i - 1] === UNSURE),
   }
 }

@@ -8,6 +8,7 @@ import { type ShownStructure, songStructures, stepsOf } from '../js/chart/song-s
 import { getAvailableKeys } from '../js/chart/transpose.ts'
 import type { Space } from '../js/data-types.ts'
 import { type ChordlessDB, openSpace } from '../js/db.ts'
+import { sayDifferences } from '../js/import/chart-differs.ts'
 import { type ImportPreview, previewImport } from '../js/import/preview-import.ts'
 import type { ExistingSong } from '../js/import/read-import.ts'
 import { sendSaved } from '../js/import/save-ready.ts'
@@ -68,9 +69,6 @@ type Tab = 'sheet' | 'music' | 'chart'
 
 const LIST = '/import-song'
 
-/** How many of the chords that differ are listed */
-const MOST_SAID = 6
-
 /**
  * The steps of importing a song that waits (docs/IMPORT_WIZARD.md, "The steps"): what to do if the library has it, whether it looks right,
  * whether it is sung in the right order, and saving it. Only those that apply are shown, and nothing is saved until the last. Then it goes on to
@@ -78,10 +76,14 @@ const MOST_SAID = 6
  *
  * Usage:
  *   <import-steps import-id="01…"></import-steps>
+ *   <import-steps import-id="01…" email-id="01…" space-id="…"></import-steps> for a chart that came with an emailed setlist: into
+ *     the library that is for, and then back to it
  */
 export class ImportSteps extends LitElement {
   static override properties = {
     importId: { attribute: 'import-id' },
+    emailId: { attribute: 'email-id' },
+    spaceId: { attribute: 'space-id' },
     _preview: { state: true },
     _failed: { state: true },
     _spaces: { state: true },
@@ -100,6 +102,10 @@ export class ImportSteps extends LitElement {
   }
 
   declare importId: string
+  /** The emailed setlist its chart came with, which is gone back to in place of the list */
+  declare emailId: string
+  /** The library that is for, to begin with */
+  declare spaceId: string
   declare _preview: ImportPreview | null
   /** Why the song cannot be shown */
   declare _failed: string
@@ -373,6 +379,8 @@ export class ImportSteps extends LitElement {
   constructor() {
     super()
     this.importId = ''
+    this.emailId = ''
+    this.spaceId = ''
     this._preview = null
     this._failed = ''
     this._spaces = []
@@ -413,8 +421,10 @@ export class ImportSteps extends LitElement {
       }
       this.#whole = { ...whole, chordpro: whole.chordpro }
       this._spaces = (await listSpaces()).filter(isOneOfMine)
+      const into =
+        this._spaces.find(({ id }) => id === this.spaceId) ?? importTargetOf(this._spaces)
       /* v8 ignore next -- a device that is signed in has its Personal space */
-      await this.#preview((importTargetOf(this._spaces) ?? (await ensureDefaultSpace())).id)
+      await this.#preview((into ?? (await ensureDefaultSpace())).id)
     } catch (error) {
       console.error('[Import] Could not open a waiting song:', error)
       this._failed = failedWith(
@@ -457,6 +467,20 @@ export class ImportSteps extends LitElement {
     this._reportedAs = (existing && own.get(existing.song.uuid)?.ccliNumber) ?? null
     this.#cues = sheet && songCues({ melody: sheet.score, key: sheet.key }, sheet.parsed)
     this._preview = preview
+  }
+
+  /** The emailed setlist to go back to, if its chart came with one */
+  get #setlist(): string | null {
+    return this.emailId ? `/import-setlist/${encodeURIComponent(this.emailId)}` : null
+  }
+
+  /** Where the person came from */
+  get #from(): string {
+    return this.#setlist ?? LIST
+  }
+
+  get #sayFrom(): string {
+    return this.#setlist ? t('check-to-setlist') : t('check-to-list')
   }
 
   /** Whether the library has the song with this very chart, and its lead sheet if this has one: there is nothing to look at */
@@ -544,7 +568,8 @@ export class ImportSteps extends LitElement {
       if (!this.isConnected) return
       const key = startingKey(song.key, (this.#whole as WaitingImport).import.pickedKey)
       const songs = [{ uuid: song.uuid, key }]
-      void goTo(savedSongsUrl({ spaceId: this._spaceId, songs }), { replace: true })
+      const next = this.#setlist ?? savedSongsUrl({ spaceId: this._spaceId, songs })
+      void goTo(next, { replace: true })
     } catch (error) {
       console.error('[Import] Could not save a waiting song:', error)
       toast(t('toast-import-save-failed', { title: preview.read.title }), {
@@ -598,11 +623,13 @@ export class ImportSteps extends LitElement {
     const { existing, chordproText } = (this._preview as ImportPreview).read
     const { song } = existing as NonNullable<typeof existing>
     const key = startingKey(song.key, keyOfChart(chordproText))
-    void this.#discard(savedSongsUrl({ spaceId: this._spaceId, songs: [{ uuid: song.uuid, key }] }))
+    void this.#discard(
+      this.#setlist ?? savedSongsUrl({ spaceId: this._spaceId, songs: [{ uuid: song.uuid, key }] })
+    )
   }
 
   /** The person does not want it: it is taken off the list */
-  async #discard(then = LIST): Promise<void> {
+  async #discard(then = this.#from): Promise<void> {
     this._saving = true
     try {
       await this.api.remove(this.importId)
@@ -628,7 +655,7 @@ export class ImportSteps extends LitElement {
     if (this._failed)
       return html`<div class="body">
         <status-message state="error" message=${this._failed}>
-          <a class="btn" href=${LIST}>${t('check-to-list')}</a>
+          <a class="btn" href=${this.#from}>${this.#sayFrom}</a>
         </status-message>
       </div>`
     if (!this._preview)
@@ -679,7 +706,7 @@ export class ImportSteps extends LitElement {
   #renderFooter(step: Step, at: number) {
     const back =
       at === 0
-        ? html`<a class="btn back" href=${LIST}>${t('check-to-list')}</a>`
+        ? html`<a class="btn back" href=${this.#from}>${this.#sayFrom}</a>`
         : html`<button class="btn back" @click=${this.#back}>${t('check-back')}</button>`
     const right = (goOn: () => void, isOff = false) =>
       html`<button class="btn primary next" ?disabled=${isOff || this._saving} @click=${goOn}>
@@ -766,19 +793,10 @@ export class ImportSteps extends LitElement {
   /** How a chart from a PDF differs from the library's, and what is suggested for that */
   #renderDifferences() {
     const preview = this._preview as ImportPreview
-    const existing = preview.read.existing as ExistingSong
-    const { places, lines } = existing.differences as ChordDifferences
-    const said = places
-      .slice(0, MOST_SAID)
-      .map(({ chord, word }) => (word ? t('check-pdf-place', { chord, word }) : chord))
-    const more = places.length - said.length
-    if (more) said.push(t('check-pdf-more', { n: more }))
-    const list = new Intl.ListFormat('en').format(said)
-    const other = lines.all - lines.same
+    const { differences } = preview.read.existing as ExistingSong
     const suggested = suggestedFor(preview)
     return html`<p class="have differences">
-      ${places.length ? t('check-pdf-differences', { n: places.length, list }) : lines.same ? t('check-pdf-same') : nothing}
-      ${other ? t('check-pdf-words', { n: other, total: lines.all }) : nothing}
+      ${sayDifferences(differences as ChordDifferences)}
       ${suggested === 'skip' ? t('check-pdf-suggest-skip') : suggested === 'both' ? t('check-pdf-suggest-both') : nothing}
     </p>`
   }

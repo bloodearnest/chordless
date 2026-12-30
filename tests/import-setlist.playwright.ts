@@ -8,6 +8,8 @@
 import { expect, seedSetlist, test } from './fixtures.ts'
 import { openHeldImport } from './held-import.ts'
 import { email } from './make-email.ts'
+import { MOBILE_VIEWPORTS } from './mobile-pages.ts'
+import { chartPdf } from './text-pdf.ts'
 
 const LIST = [
   '1. Alpha Song in G',
@@ -123,6 +125,65 @@ test('the setlist’s details come first, then the songs, with Create below them
   const made = await createButton(page).boundingBox()
   expect(leave?.height).toBeLessThan((made?.height ?? 0) * 0.7)
 })
+
+for (const { width, height } of MOBILE_VIEWPORTS) {
+  test(`a chart from the email is imported on the way to its setlist, on a phone of ${width} x ${height}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height })
+    await seedSetlist(page)
+    const list = ['1. Bravo Song in D', '2. A Song Nobody Else Has in G']
+    const line = 'Nobody has this one but the leader'
+    await openHeldImport(
+      page,
+      email('Sunday 25th October', list, [
+        // (Bravo's own words, with other chords)
+        {
+          name: 'Bravo Song.pdf',
+          pdf: chartPdf([
+            'Verse 1',
+            'Bb    F#m7',
+            'Bravo verse',
+            'Chorus',
+            'Eb/G  G#m',
+            'Bravo chorus',
+          ]),
+        },
+        {
+          name: 'A Song Nobody Else Has.pdf',
+          pdf: chartPdf(['Verse 1', 'G      C', line, 'Chorus', 'D', 'Sing it again and again']),
+        },
+      ])
+    )
+    const songs = songsList(page)
+    await expect(songs.nth(0)).toContainText('The emailed chart:')
+    await expect(songs.nth(0).getByRole('button', { name: 'Import it as a variant' })).toBeVisible()
+    await expect(songs.nth(1)).toContainText('Not in your library')
+    const fits = async () =>
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)
+      ).toBeLessThanOrEqual(0)
+    await fits()
+    // What was typed in the setlist's form is there when it is come back to
+    await page.locator('setlist-details-form input[name="name"]').fill('Harvest')
+    await expect(createButton(page)).toBeDisabled()
+
+    await songs.nth(1).getByRole('button', { name: 'Import the emailed chart' }).click()
+    await expect(page).toHaveURL(/\/import-song\/01SONG/)
+    const steps = page.locator('import-steps')
+    await expect(steps.getByText('Sing it again and again')).toBeVisible()
+    await expect(steps.getByRole('link', { name: 'Back to setlist' })).toBeVisible()
+    await fits()
+    await steps.getByRole('button', { name: 'Save without checking' }).click()
+
+    await expect(page).toHaveURL(/\/import-setlist\//)
+    await expect(songs.nth(1)).toContainText('✓ In your library')
+    await expect(songs.nth(1)).toContainText('The emailed chart is the same.')
+    await expect(page.locator('setlist-details-form input[name="name"]')).toHaveValue('Harvest')
+    await createButton(page).click()
+    await expect(page).toHaveURL(/\/setlist\/[0-9A-Za-z-]+$/)
+  })
+}
 
 test.describe('what the leader wrote beside the songs', () => {
   test.use({ viewport: { width: 320, height: 568 } })

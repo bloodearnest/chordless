@@ -13,7 +13,7 @@
  */
 import { hasCcliBumph } from '../../src/js/chart/ccli-licence.ts'
 import { majorKeyOf } from '../../src/js/chart/pitch.ts'
-import { markedFromPdf } from '../../src/js/import/pdf-chart.ts'
+import { readMarks } from '../../src/js/import/pdf-chart.ts'
 import { ulid } from '../../src/js/ulid.ts'
 import { toHex } from '../../src/js/utils/bytes.ts'
 import type { D1Db } from './d1.ts'
@@ -46,7 +46,7 @@ interface WaitingFile {
   name: string | null
   sha256: string
   /** A chart that was read from a PDF, which is not kept (absent for not): SongSelect's own ChordPro is better */
-  fromPdf?: true
+  fromPdf?: boolean
 }
 
 /** `account_song_imports.body` */
@@ -226,6 +226,8 @@ async function readChart(bytes: ArrayBuffer, said: Said): Promise<Arrival> {
   // (loaded only now, as the reader of PDFs is: most of what the Worker does needs neither)
   const { ChordProParser } = await import('../../src/js/chart/parser.ts')
   const { metadata, sections } = new ChordProParser().parse(text)
+  // (a chart that came with an email was read from its PDF before it is brought here)
+  const { fromPdf, songSelect } = readMarks(text)
   // (a title and no song. One whose sections have no names is taken: they are named in the steps)
   if (!sections.some(section => section.lines.length))
     throw new Refusal(422, 'That chart has no words or chords in it')
@@ -237,29 +239,24 @@ async function readChart(bytes: ArrayBuffer, said: Said): Promise<Arrival> {
       key: metadata.key?.slice(0, 12) || null,
       name: said.name,
       sha256: await hashOf(bytes),
+      ...(fromPdf && { fromPdf }),
     },
     title: titleOf(metadata.title, said),
     ccli: ccliOf(metadata.ccliSongNumber || metadata.ccli) ?? said.ccli,
-    songSelect: said.songSelect || hasCcliBumph(text),
+    songSelect: said.songSelect || songSelect || hasCcliBumph(text),
   }
 }
 
 /** A PDF that is no lead sheet, as the ChordPro that is read from it: that is what is kept, and not the PDF (the owner, 2026-12-30) */
 async function readChartOfPdf(pdf: ArrayBuffer, said: Said): Promise<Arrival> {
-  const chart = await readPdfChart(pdf.slice(0))
+  const chart = await readPdfChart(pdf, said.name ?? '')
   if (!chart) throw new Refusal(422, 'That PDF has no lead sheet or chart in it that can be read')
-  const { title, key } = await textOfPdf(pdf, said.name ?? '')
-  const bytes = new TextEncoder().encode(markedFromPdf(chart.chordpro, chart.unsure))
+  const bytes = new TextEncoder().encode(chart.chordpro).buffer as ArrayBuffer
   return {
     part: 'chart',
-    bytes: bytes.buffer as ArrayBuffer,
-    file: {
-      key: chart.key ?? key,
-      name: said.name,
-      sha256: await hashOf(bytes.buffer as ArrayBuffer),
-      fromPdf: true,
-    },
-    title: titleOf(chart.title || title, said),
+    bytes,
+    file: { key: chart.key, name: said.name, sha256: await hashOf(bytes), fromPdf: true },
+    title: titleOf(chart.title, said),
     ccli: chart.ccli ?? said.ccli,
     // (by who printed it: any chart can have a church's CCLI licence number at its foot)
     songSelect: said.songSelect || chart.songSelect,

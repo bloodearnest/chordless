@@ -4,9 +4,12 @@
  */
 import { expect } from '@open-wc/testing'
 import { emailImports } from '../src/js/import/email-imports.ts'
+import { markedFromPdf } from '../src/js/import/pdf-chart.ts'
 import { installFakeAuthWorker, sessionFor } from './fake-auth-worker.ts'
 
 const { it } = window
+
+const CHART = markedFromPdf('[G]one', [])
 
 it('lists, reads and removes the setlists waiting, with the signed-in session', async () => {
   const { worker, uninstall } = installFakeAuthWorker()
@@ -29,14 +32,16 @@ it('lists, reads and removes the setlists waiting, with the signed-in session', 
         ? { imports: [{ id: '01ONE', receivedAt: '', name: 'Sunday', date: '', songs: 1 }] }
         : init?.method === 'DELETE'
           ? { ok: true }
-          : {
-              id: '01ONE',
-              setlist: {
-                name: 'Sunday\u0000',
-                date: 'not a date',
-                songs: [{ title: 'Alpha Song', key: 'G', ccli: 'x' }],
-              },
-            }
+          : path.endsWith('/charts')
+            ? { charts: [{ filename: 'a.pdf', chordpro: CHART }, { filename: 'b.pdf' }] }
+            : {
+                id: '01ONE',
+                setlist: {
+                  name: 'Sunday\u0000',
+                  date: 'not a date',
+                  songs: [{ title: 'Alpha Song', key: 'G', ccli: 'x' }],
+                },
+              }
     return Response.json(body)
   }
   try {
@@ -45,10 +50,12 @@ it('lists, reads and removes the setlists waiting, with the signed-in session', 
     expect(setlist.name).to.equal('Sunday ')
     expect(setlist.date).to.equal('')
     expect(setlist.songs[0]).to.include({ title: 'Alpha Song', key: 'G', ccli: null })
+    expect([...(await emailImports.charts('01ONE'))]).to.deep.equal([['a.pdf', CHART]])
     await emailImports.remove('01ONE')
     expect(calls.map(call => `${call.method} ${call.path}`)).to.deep.equal([
       'GET /api/email-imports',
       'GET /api/email-imports/01ONE',
+      'GET /api/email-imports/01ONE/charts',
       'DELETE /api/email-imports/01ONE',
     ])
     expect(calls.every(call => call.auth === null)).to.equal(true)

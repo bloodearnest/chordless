@@ -11,6 +11,9 @@ import { type ChartInfo, type EmailText, parseChartText } from './email-setlist.
 /** The text of a PDF's pages in reading order, or '' if it has none to read */
 export type PdfReader = (pdf: ArrayBuffer) => Promise<string>
 
+/** The chart in a PDF as ChordPro, given its file's name, or null if it has none that can be read. Passed in too, by the Worker, which keeps it (email-imports.ts) */
+export type ChartReader = (pdf: ArrayBuffer, filename: string) => Promise<string | null>
+
 const isPdf = (attachment: { mimeType: string; filename: string | null }) =>
   attachment.mimeType === 'application/pdf' || /\.pdf$/i.test(attachment.filename ?? '')
 
@@ -31,13 +34,21 @@ export function textOfHtml(html: string): string {
     .trim()
 }
 
-async function chartsOf(email: Email, readPdf: PdfReader): Promise<ChartInfo[]> {
+async function chartsOf(
+  email: Email,
+  readPdf: PdfReader,
+  readChart: ChartReader
+): Promise<ChartInfo[]> {
   const charts: ChartInfo[] = []
   for (const attachment of email.attachments) {
     if (!isPdf(attachment)) continue
     // (PostalMime gives an attachment's bytes as an ArrayBuffer unless asked for text)
     const buffer = attachment.content as ArrayBuffer
-    charts.push(parseChartText(await readPdf(buffer), attachment.filename ?? 'chart.pdf'))
+    // (a copy, as a reader may take the bytes it is given)
+    const filename = attachment.filename ?? 'chart.pdf'
+    const chordpro = await readChart(buffer.slice(0), filename)
+    const info = parseChartText(await readPdf(buffer), filename)
+    charts.push(chordpro ? { ...info, chordpro } : info)
   }
   return charts
 }
@@ -49,13 +60,14 @@ async function chartsOf(email: Email, readPdf: PdfReader): Promise<ChartInfo[]> 
  */
 export async function readEmail(
   raw: ArrayBuffer | Uint8Array | string,
-  readPdf: PdfReader = async () => ''
+  readPdf: PdfReader = async () => '',
+  readChart: ChartReader = async () => null
 ): Promise<EmailText> {
   const email = await PostalMime.parse(raw)
-  const charts = await chartsOf(email, readPdf)
+  const charts = await chartsOf(email, readPdf, readChart)
   const attached = email.attachments.find(a => a.mimeType === 'message/rfc822')
   if (attached) {
-    const inner = await readEmail(attached.content as ArrayBuffer, readPdf)
+    const inner = await readEmail(attached.content as ArrayBuffer, readPdf, readChart)
     return { ...inner, charts: [...charts, ...inner.charts] }
   }
   const dateHeader = email.headers.find(header => header.key === 'date')?.value

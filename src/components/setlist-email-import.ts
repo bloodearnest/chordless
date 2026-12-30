@@ -5,6 +5,8 @@ import { type GoOptions, goTo } from '../js/app/navigation.ts'
 import type { Route } from '../js/app/router.ts'
 import type { Person, Setlist, SongWithContent, Space } from '../js/data-types.ts'
 import { type ChordlessDB, openSpace } from '../js/db.ts'
+import { isAnotherArrangement, isDifferent, sayDifferences } from '../js/import/chart-differs.ts'
+import { type ComparedVariant, songOfWords, variantsLike } from '../js/import/email-chart.ts'
 import { emailImports, IMPORT_ADDRESS, type WaitingImport } from '../js/import/email-imports.ts'
 import {
   type ImportedSetlist,
@@ -22,7 +24,9 @@ import {
   type ReviewedSong,
   updateImportedSetlist,
 } from '../js/import/import-setlist.ts'
+import { songImports } from '../js/import/song-imports.ts'
 import { waitingImports } from '../js/import/waiting-imports.ts'
+import { needOf } from '../js/import/waiting-song.ts'
 import { getSongsElsewhere } from '../js/library/other-songs.ts'
 import { isCcliNumber, songSelectLink } from '../js/library/songselect-link.ts'
 import { rich } from '../js/rich-text.ts'
@@ -47,9 +51,14 @@ import {
 } from '../js/spaces/people.ts'
 import { isOneOfMine, listSpaces } from '../js/spaces/space.ts'
 import { t } from '../js/text.ts'
+import { toast } from '../js/toast.ts'
 import { formatSetlistDate } from '../js/utils/date-utils.ts'
 import { errorMessage, failedWith } from '../js/utils/errors.ts'
-import type { SetlistDetailsSaveEvent } from './setlist-details-form.ts'
+import type {
+  SetlistDetails,
+  SetlistDetailsForm,
+  SetlistDetailsSaveEvent,
+} from './setlist-details-form.ts'
 import './setlist-details-form.ts'
 import { renderImportTarget } from './import-target.ts'
 import { buttonStyles } from './shared-styles.ts'
@@ -83,14 +92,25 @@ interface Decisions {
   pick: string
   key: string
   notes: string
+  /** The variant they chose, of those the library has: empty for the one the emailed chart is closest to */
+  variant?: string
 }
 
-const decisionsOf = ({ include, pick, key, notes }: Decisions): Decisions => ({
+const decisionsOf = ({ include, pick, key, notes, variant }: Decisions): Decisions => ({
   include,
   pick,
   key,
   notes,
+  variant,
 })
+
+/** The rest of what they decided: of the setlist itself, and of the one it updates */
+interface Place {
+  details: SetlistDetails | null
+  target: string
+  useNote: boolean | null
+  keepIds: string[]
+}
 
 /** What was kept of a review, for a reload or a trip to SongSelect */
 interface Kept {
@@ -103,6 +123,7 @@ interface Kept {
   email: ImportedSetlist
   rows: Decisions[]
   unlisted: Decisions[]
+  place?: Place
 }
 
 /** A song of the email, and what the person has decided about it */
@@ -114,6 +135,9 @@ interface Row {
   pick: string
   key: string
   notes: string
+  variant?: string
+  /** The library's variants of the song, the closest to the emailed chart first: none where it had none, or the song is not the library's own */
+  variants: ComparedVariant[]
 }
 
 /**
@@ -121,7 +145,8 @@ interface Row {
  *
  * Makes a setlist from a leader's email. The email is forwarded to the import address, and the
  * Worker keeps the songs it read from the text and the PDFs for the address it came from
- * (worker/src/email-imports.ts): no chart is imported from them. At /import-setlist the page lists
+ * (worker/src/email-imports.ts), with the chart of each as ChordPro: that is compared with the library's, and is imported only if the
+ * person says so, in the steps any song is (import-steps.ts), which come back here. At /import-setlist the page lists
  * the ones waiting for the signed-in account, and opens the only one at once; /import-setlist/<id>
  * is one of them. In a browser whose installed app keeps data of its own (an iPhone's Home Screen,
  * Safari's Dock), where the reply's link opens, it first says the setlist is waiting in the app.
@@ -189,7 +214,9 @@ export class SetlistEmailImport extends LitElement {
   device: JoinDevice = joinDevice()
   standalone: boolean = window.matchMedia('(display-mode: standalone)').matches
   /** The Worker's setlists from email (a test gives its own) */
-  imports: Pick<typeof emailImports, 'list' | 'get' | 'remove' | 'leader'> = emailImports
+  imports: Pick<typeof emailImports, 'list' | 'get' | 'charts' | 'remove' | 'leader'> = emailImports
+  /** Where an emailed chart is put to be imported (a test gives its own) */
+  songs: Pick<typeof songImports, 'add'> = songImports
   signedInUser: () => Promise<{ email: string } | null> = getSignedInUser
   go: (url: string, options?: GoOptions) => Promise<unknown> = goTo
 
@@ -205,6 +232,10 @@ export class SetlistEmailImport extends LitElement {
   /** People the email's leader needs that are not stored yet: saved with the setlist, if they lead it */
   _pendingPeople: Person[] = []
   _library: LibrarySong[] = []
+  /** The charts that came with the email, by the name of the file each was */
+  _charts: ReadonlyMap<string, string> = new Map()
+  /** A leader who was typed in before the page was left, and is no person yet */
+  _typedLeader = ''
   /** The songs of the other databases, which a setlist may use (copied in when it is made) */
   _elsewhere: SongWithContent[] = []
   _lyrics: LyricsCache = new Map()
@@ -283,6 +314,10 @@ export class SetlistEmailImport extends LitElement {
     .song .note { flex: 1; min-width: 10rem; }
     .match.ok { color: var(--color-success, #27ae60); }
     .match.none { color: var(--text-secondary, #5f6b6d); }
+    .chart { margin: 0.25rem 0; font-size: 0.9em; overflow-wrap: anywhere; }
+    .chart label { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-bottom: 0.25rem; }
+    .chart select { flex: 1 1 8rem; min-width: 0; }
+    .song > div { min-width: 0; }
     .candidates { display: flex; flex-direction: column; gap: 0.15rem; margin: 0.25rem 0; }
     .hint { color: var(--text-secondary, #5f6b6d); font-size: 0.9em; }
     .waiting { list-style: none; margin: 0 0 1rem; padding: 0; display: flex; flex-direction: column; gap: 0.5rem; }
@@ -411,9 +446,10 @@ export class SetlistEmailImport extends LitElement {
     this._error = ''
     try {
       const email = await this.imports.get(id)
+      this._charts = await this._chartsOf(id)
       const kept = this._readKept(id)
       this._spaceId = kept?.spaceId ?? ''
-      await this._review(email, kept?.rows, kept?.unlisted, kept?.note)
+      await this._review(email, kept?.rows, kept?.unlisted, kept?.note, kept?.place)
     } catch (error) {
       console.error('[EmailImport] Could not open a setlist from email:', error)
       this._shownId = null
@@ -428,6 +464,16 @@ export class SetlistEmailImport extends LitElement {
               t('email-import-list-failed-plain')
             )
       await this._lookForWaiting(false)
+    }
+  }
+
+  /** The charts of a waiting setlist: it can be made without them */
+  async _chartsOf(id: string): Promise<ReadonlyMap<string, string>> {
+    try {
+      return await this.imports.charts(id)
+    } catch (error) {
+      console.warn('[EmailImport] Could not read the charts of a setlist from email:', error)
+      return new Map()
     }
   }
 
@@ -507,11 +553,56 @@ export class SetlistEmailImport extends LitElement {
           email: this._email,
           rows: this._rows.map(decisionsOf),
           unlisted: this._unlisted.map(decisionsOf),
+          place: {
+            details: this._details(),
+            target: this._target,
+            useNote: this._useNote,
+            keepIds: [...this._keepIds],
+          },
         } satisfies Kept)
       )
     } catch {
       // Storage may be full or off: the review just won't survive a reload
     }
+  }
+
+  _form(): SetlistDetailsForm | null | undefined {
+    return this.shadowRoot?.querySelector('setlist-details-form')
+  }
+
+  /** The setlist's details as the form has them, with a leader who is no person yet as NEW_PERSON: they are made again when it is opened again */
+  _details(): SetlistDetails | null {
+    const form = this._form()
+    if (!form) return null
+    const { details } = form
+    return details.leaderId === this._newLeader?.id
+      ? { ...details, leaderId: NEW_PERSON }
+      : this._leaderTyped(details)
+  }
+
+  /** A leader typed in before the page was left is shown by name when it is come back to, and is still a person to find or make */
+  _leaderTyped(details: SetlistDetails): SetlistDetails {
+    const { leaderName, ...rest } = details
+    return leaderName && leaderName === this._typedLeader
+      ? { ...rest, newLeader: leaderName }
+      : details
+  }
+
+  /** Put back what was decided of the setlist, where it still stands */
+  _putBack({ details, target, useNote, keepIds }: Place): void {
+    if (details) {
+      const { leaderId, newLeader = '', ...rest } = details
+      if (
+        leaderId === NEW_PERSON ? this._newLeader : this._stored.some(({ id }) => id === leaderId)
+      )
+        this._chooseLeader(leaderId)
+      else if (!leaderId) this._chooseLeader('')
+      this._typedLeader = newLeader
+      this._setlist = { ...this._setlist, ...rest, ...(newLeader ? { leaderName: newLeader } : {}) }
+    }
+    if (this._sameDate.some(({ id }) => id === target) || target === 'new') this._target = target
+    this._useNote = useNote
+    this._keepIds = new Set(keepIds)
   }
 
   _forget(): void {
@@ -572,7 +663,8 @@ export class SetlistEmailImport extends LitElement {
     email: ImportedSetlist,
     rows?: Decisions[],
     unlisted?: Decisions[],
-    note = email.note ?? ''
+    note = email.note ?? '',
+    place?: Place
   ): Promise<void> {
     const db = await this._openTarget()
     this._db = db
@@ -590,6 +682,7 @@ export class SetlistEmailImport extends LitElement {
       })
     this._rows = make(email.songs, true, rows)
     this._unlisted = make(email.unlisted, false, unlisted)
+    await this._compareAll()
     this._inChurch = Boolean(this._spaces.find(space => space.id === this._spaceId)?.team?.churchId)
     const spacePeople = await getSpacePeople(db)
     // (a church team's setlist may be led only by one of its worship leaders, or by a name)
@@ -626,7 +719,12 @@ export class SetlistEmailImport extends LitElement {
     // The same leader's setlist for that day is most likely the one this email is about
     const mine = this._sameDate.filter(have => have.leaderId === this._setlist.leaderId)
     this._target = mine.length === 1 ? mine[0].id : 'new'
+    this._typedLeader = ''
+    if (place) this._putBack(place)
     this._state = 'review'
+    // (what the form says is kept too, once it is drawn with what was put back)
+    await this.updateComplete
+    await this._form()?.updateComplete
     this._keep()
   }
 
@@ -710,12 +808,50 @@ export class SetlistEmailImport extends LitElement {
     }
     for (const row of [...this._rows, ...this._unlisted]) {
       const was = row.match.kind
-      row.match = matchLibrary(row.song, this._library)
+      row.match = this._matchOf(row.song)
       row.pick = this._pickFor(row.match, was === 'possible' ? row.pick : undefined)
     }
+    await this._compareAll()
     this._rows = [...this._rows]
     this._unlisted = [...this._unlisted]
     this._keep()
+  }
+
+  /** The library's song: as an email's songs are matched, or else the one that has the words of the emailed chart, to be confirmed */
+  _matchOf(song: ImportedSong): SongMatch {
+    const match = matchLibrary(song, this._library)
+    if (match.kind === 'ccli' || match.kind === 'title') return match
+    const chart = this._chartOf(song)
+    const found = chart && songOfWords(chart, this._library)
+    if (!found) return match
+    const others = match.kind === 'possible' ? match.candidates : []
+    return { kind: 'possible', candidates: [found, ...others.filter(each => each !== found)] }
+  }
+
+  /** The chart the email had for a song */
+  _chartOf(song: ImportedSong): string | undefined {
+    return song.chartFilename ? this._charts.get(song.chartFilename) : undefined
+  }
+
+  async _compareAll(): Promise<void> {
+    await Promise.all([...this._rows, ...this._unlisted].map(row => this._compare(row)))
+  }
+
+  /** Compare the emailed chart with the library's variants of the song */
+  async _compare(row: Row): Promise<void> {
+    const song = this._songOf(row)
+    const chart = this._chartOf(row.song)
+    const variants =
+      song && chart && !song.source
+        ? await variantsLike(this._db as ChordlessDB, song.id, chart)
+        : []
+    // (another may have been picked meanwhile)
+    if (this._songOf(row) === song) row.variants = variants
+  }
+
+  /** The variant to go in the setlist: the one the person chose, or the closest to the emailed chart */
+  _variantOf(row: Row): ComparedVariant | undefined {
+    return row.variants.find(({ song }) => song.uuid === row.variant) ?? row.variants[0]
   }
 
   /** Which candidate is picked: the person's choice if it still stands, else the best */
@@ -727,7 +863,7 @@ export class SetlistEmailImport extends LitElement {
   }
 
   _rowFor(song: ImportedSong, include: boolean): Row {
-    const match = matchLibrary(song, this._library)
+    const match = this._matchOf(song)
     return {
       song,
       match,
@@ -735,11 +871,13 @@ export class SetlistEmailImport extends LitElement {
       pick: this._pickFor(match),
       key: song.key ?? '',
       notes: song.notes,
+      variants: [],
     }
   }
 
   _change(row: Row, changes: Partial<Row>): void {
     Object.assign(row, changes)
+    if ('pick' in changes) void this._compare(row).then(() => this.requestUpdate())
     this.requestUpdate()
     this._keep()
   }
@@ -756,15 +894,44 @@ export class SetlistEmailImport extends LitElement {
 
   /** What the person has settled on for a row that is in the library */
   _reviewed(row: Row): ReviewedSong {
-    const { match } = row
-    const library =
-      match.kind === 'ccli' || match.kind === 'title'
-        ? match.song
-        : match.kind === 'possible'
-          ? (match.candidates.find(c => c.uuid === row.pick) ?? match.candidates[0])
-          : null
-    if (!library) throw new Error(`${row.song.title} is not in the library`)
+    const found = this._songOf(row)
+    if (!found) throw new Error(`${row.song.title} is not in the library`)
+    const uuid = this._variantOf(row)?.song.uuid
+    const library = uuid ? { ...found, uuid } : found
     return { song: row.song, key: row.key.trim() || null, notes: row.notes.trim(), library }
+  }
+
+  /** The library's song that a row is, as it is matched or picked: null for one it lacks */
+  _songOf({ match, pick }: Row): LibrarySong | null {
+    if (match.kind === 'ccli' || match.kind === 'title') return match.song
+    if (match.kind !== 'possible' || pick === 'new') return null
+    return match.candidates.find(c => c.uuid === pick) ?? match.candidates[0]
+  }
+
+  /**
+   * Take the emailed chart of a song through the steps of importing one, which come back here: the song is then in the library, or has another variant.
+   * One that needs its lead sheet first waits on the list with the others
+   */
+  async _importChart(row: Row): Promise<void> {
+    const { song } = row
+    this._keep()
+    try {
+      const taken = await this.songs.add({
+        part: 'chart',
+        content: this._chartOf(song) as string,
+        name: song.chartFilename as string,
+      })
+      const steps = new URLSearchParams({ email: this._shownId as string, in: this._spaceId })
+      const waits = needOf(taken) && !this._songOf(row)
+      await this.go(waits ? '/import-song' : `/import-song/${taken.id}?${steps}`)
+    } catch (error) {
+      console.error('[EmailImport] Could not import an emailed chart:', error)
+      toast(t('toast-email-chart-failed', { title: song.title }), {
+        kind: 'error',
+        details: errorMessage(error),
+        action: { label: t('action-try-again'), run: () => void this._importChart(row) },
+      })
+    }
   }
 
   async _create(event: SetlistDetailsSaveEvent): Promise<void> {
@@ -792,7 +959,7 @@ export class SetlistEmailImport extends LitElement {
         )
       } else {
         const fields = await settleLeader(this._db, {
-          ...(details ?? this._setlist),
+          ...(details ? this._leaderTyped(details) : this._setlist),
           leaderId: (details ?? this._setlist).leaderId ?? '',
         })
         const byName = this._inChurch && fields.leaderId === this._newLeader?.id
@@ -1136,7 +1303,7 @@ export class SetlistEmailImport extends LitElement {
     const { match, song } = row
     if (match.kind === 'ccli' || match.kind === 'title') {
       const there = match.song.source
-      return html`<div class="match ok">${there ? t('email-import-in-space', { space: there.label }) : t('email-import-in-library')}${match.song.title === song.title ? '' : html`: ${match.song.title}`}</div>`
+      return html`<div class="match ok">${there ? t('email-import-in-space', { space: there.label }) : t('email-import-in-library')}${match.song.title === song.title ? '' : html`: ${match.song.title}`}</div>${this._renderChart(row)}`
     }
     if (match.kind === 'possible') {
       const name = `pick-${song.title}-${song.ccli ?? ''}`
@@ -1149,13 +1316,46 @@ export class SetlistEmailImport extends LitElement {
           )}
           <label><input type="radio" name=${name} .checked=${row.pick === 'new'} @change=${() => this._change(row, { pick: 'new' })} /> ${t('email-import-none-of-these')}</label>
         </div>
-        ${row.pick === 'new' ? this._renderImport(row) : nothing}
+        ${row.pick === 'new' ? this._renderImport(row) : this._renderChart(row)}
       `
     }
     return this._renderImport(row)
   }
 
-  /** For a song that has to be imported: where to get it, or leaving it out */
+  /** The emailed chart beside the library's: which variant it is closest to, how it differs, and importing it as one */
+  _renderChart(row: Row) {
+    const variant = this._variantOf(row)
+    if (!variant || !row.include) return nothing
+    const { song, differences } = variant
+    // (a song the setlist has already keeps the variant it has)
+    const keeps = this._updating()?.songs.some(({ songId }) => songId === song.id)
+    return html`
+      <div class="chart">
+        ${
+          row.variants.length > 1 && !keeps
+            ? html`<label>${t('email-import-variant')}
+                <select class="variant" @change=${(e: Event) => this._change(row, { variant: (e.target as HTMLSelectElement).value })}>
+                  ${row.variants.map(({ song: { uuid }, name }) => html`<option value=${uuid} ?selected=${uuid === song.uuid}>${name}</option>`)}
+                </select>
+              </label>`
+            : nothing
+        }
+        ${isDifferent(differences) ? t('email-import-chart-differs', { said: sayDifferences(differences, 3) }) : t('email-import-chart-same')}
+        ${isAnotherArrangement(differences) ? t('email-import-chart-another') : nothing}
+        ${isDifferent(differences) ? this._renderImportChart(row, t('email-import-chart-variant')) : nothing}
+      </div>
+    `
+  }
+
+  _renderImportChart(row: Row, action: string) {
+    return html`<button
+      class="small import-chart"
+      aria-label=${t('email-import-chart-of', { action, title: row.song.title })}
+      @click=${() => this._importChart(row)}
+    >${action}</button>`
+  }
+
+  /** For a song that has to be imported: where to get it, the chart that came with the email, or leaving it out */
   _renderImport(row: Row) {
     if (!row.include) return html`<div class="match none">${t('email-import-not-in-library')}</div>`
     const { song } = row
@@ -1163,6 +1363,7 @@ export class SetlistEmailImport extends LitElement {
       <div class="match none">
         ${t('email-import-not-in-library')}
         <a href=${songSelectLink(song)} target="_blank" rel="noopener">${t(isCcliNumber(song.ccli) ? 'email-import-open' : 'email-import-search')}</a>
+        ${this._chartOf(song) ? this._renderImportChart(row, t('email-import-chart-import')) : nothing}
         <button class="small" @click=${() => this._change(row, { include: false })}>${t('email-import-leave-out')}</button>
       </div>
     `

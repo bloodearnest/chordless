@@ -20,6 +20,7 @@ import {
 } from '../library/library-repair.ts'
 import { findSongsLike } from '../library/song-identity.ts'
 import type { Score } from '../score/score.ts'
+import { SAME_SONG } from './chart-differs.ts'
 import { chartWithLeadSheet, type KeptMelody } from './lead-sheet.ts'
 
 const parser = new ChordProParser()
@@ -105,9 +106,6 @@ async function findInLibrary(
     (fromPdf ? { ...closest, differences: chordDifferences(closest.text, chordproText) } : closest)
   )
 }
-
-/** The least of a chart's lines a song has the words of, to be the same song: of 454 real PDFs none came near it for another song */
-const SAME_SONG = 0.5
 
 /** The library's song that has the words of a chart, whatever either is called: a leader's PDF is often named by its first line. None, or one */
 async function songOfWords(db: ChordlessDB, chordproText: string): Promise<SongRecord[]> {

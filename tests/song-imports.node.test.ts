@@ -4,7 +4,7 @@
  */
 import assert from 'node:assert/strict'
 import { before, test } from 'node:test'
-import { readMarks } from '../src/js/import/pdf-chart.ts'
+import { markedFromPdf, readMarks } from '../src/js/import/pdf-chart.ts'
 import { writeMusicXml } from '../src/js/score/score-musicxml.ts'
 import { renderScoreHere } from '../src/js/score/score-render-engine.ts'
 import type { D1Db } from '../worker/src/d1.ts'
@@ -387,6 +387,16 @@ test('SongSelect’s chord sheet PDF is its ChordPro until that comes, and never
   assert.ok(again.joined)
   assert.equal(again.import.version, own.import.version)
   assert.equal(readMarks(await textOf()).fromPdf, false)
+})
+
+test('a chart that was read from a PDF in an email is as if its PDF had come', async () => {
+  const { add } = setUp()
+  const text = markedFromPdf('{title: Runs}\n{ccli: 7777}\n[G]The river', [], { songSelect: true })
+  const { import: song } = await add('name=Runs.pdf', text)
+  assert.equal(song.songSelect, true)
+  const own = await add('source=songselect', chart('Runs', '{ccli: 7777}'))
+  assert.equal(own.import.id, song.id)
+  assert.equal((await add('name=Runs.pdf', text)).import.version, own.import.version)
 })
 
 test('a chord sheet is not taken for the lead sheet a song needs', async () => {

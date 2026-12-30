@@ -68,7 +68,7 @@ describe('import-steps', () => {
   })
 
   /** The steps of a song, once it is read */
-  async function steps(whole: WaitingImport) {
+  async function steps(whole: WaitingImport, from: { emailId?: string; spaceId?: string } = {}) {
     const element = document.createElement('import-steps') as ImportSteps
     const removed: string[] = []
     const kept: [string, unknown][][] = []
@@ -82,6 +82,7 @@ describe('import-steps', () => {
       kept.push([...pdfs])
     }
     element.importId = whole.import.id
+    Object.assign(element, from)
     await fixture(html`<div style="height: 600px; display: flex">${element}</div>`)
     await waitUntil(() => element._preview || element._failed, 'The song was not read')
     await element.updateComplete
@@ -218,6 +219,30 @@ describe('import-steps', () => {
     const { step, element } = await steps(whole)
     expect(step()).to.equal('known')
     expect(element._known).to.equal('skip')
+  })
+
+  it('goes back to the emailed setlist a chart came with, whatever is done with it, and into its library', async () => {
+    const other = await createSpace(`Other ${crypto.randomUUID().slice(0, 8)}`)
+    spaces.push(other.id)
+    const from = { emailId: '01ONE', spaceId: other.id }
+    const saving = await steps(fromPdf('New One'), from)
+    expect(saving.element._spaceId).to.equal(other.id)
+    expect(saving.$('.back').textContent).to.contain('Back to setlist')
+    expect(saving.$('.back').getAttribute('href')).to.equal('/import-setlist/01ONE')
+    await saving.press('.next')
+    await saving.press('.next')
+    await saving.save()
+    expect(visited.at(-1)).to.equal('/import-setlist/01ONE')
+    expect(await (await openSpace(other.id)).getAllSongs()).to.have.length(1)
+    // The library's own is the one wanted
+    await have('Holy')
+    const using = await steps(fromPdf('Holy is the Lord (Holy)'), { emailId: '01ONE' })
+    await using.press('.next')
+    await waitUntil(() => visited.length === 2, 'It did not go back')
+    expect(visited.at(-1)).to.equal('/import-setlist/01ONE')
+    // One that cannot be opened
+    const failed = await steps(waiting('Holy', { chordpro: null }), { emailId: '01ONE' })
+    expect(failed.$('a.btn').getAttribute('href')).to.equal('/import-setlist/01ONE')
   })
 
   it('leaves a PDF to be looked at when all are saved at once', async () => {

@@ -1437,6 +1437,8 @@ check-failed-plain = Could not open this song.
 # A song opened from an old link or another tab, which lacks a file.
 check-not-ready = This song still needs something before it can be imported.
 check-to-list = All songs
+# The way back, for a chart that came with an emailed setlist.
+check-to-setlist = Back to setlist
 check-back = Back
 check-next = Next
 # The answer to "Does this look right?" and "Is it sung in this order?"
@@ -1618,7 +1620,7 @@ email-import-text =
     Forward the email a worship leader sent, with the songs attached as PDFs, to <mail>{ $address }</mail>. Chordless will read the email and PDFs, attempt to determine the songs.
 
     It will reply to say what it found, and the setlist waits here for you to check and import, on any device you are signed in to with the address you forwarded it from.
-email-import-privacy = Chordless doesn't import the PDFs from the email, just uses them to identify the songs. If you do not have the song imported, you will need to import it properly. The email and its charts are not kept: only the titles, keys, date and leader, and what the leader wrote beside the songs, for a week or until you make the setlist.
+email-import-privacy = The email and its PDFs are not kept. Chordless reads the songs from them, and keeps the titles, keys, date and leader, the words and chords of the charts, and what the leader wrote beside the songs, for a week or until you make the setlist. No chart goes in your library unless you import it.
 # Asked first when the page opens in a browser on an iPhone, an iPad, or Safari on a Mac, where an app installed from the Home Screen or Dock keeps its own data apart from the browser's.
 email-import-choose = If you use Chordless as an app from your Home Screen or Dock, open the app and go to Import a Setlist: the setlist is waiting for you there. The app keeps its own sign-in and setlists, apart from this browser's.
 email-import-here = Carry on in this browser
@@ -1657,8 +1659,8 @@ email-import-replace-note = Put this in place of the setlist’s own note: “{ 
 email-import-no-list = The email had no list of songs, so they are in the order the charts were attached. Check the order.
 
 # Songs the email has that the library does not. <bookmarklet> is a link to the SongSelect bookmarklet. { $count } is how many.
-email-import-missing-one = 1 song is not in your library yet. Open it on SongSelect and import it with the <bookmarklet>SongSelect bookmarklet</bookmarklet> (when asked where to put it, keep it in the library), then come back here: this page looks again when you return. Or leave it out.
-email-import-missing-many = { $count } songs are not in your library yet. Open each on SongSelect and import it with the <bookmarklet>SongSelect bookmarklet</bookmarklet> (when asked where to put it, keep it in the library), then come back here: this page looks again when you return. Or leave a song out.
+email-import-missing-one = 1 song is not in your library yet. Open it on SongSelect and import it with the <bookmarklet>SongSelect bookmarklet</bookmarklet> (when asked where to put it, keep it in the library), then come back here: this page looks again when you return. Or import its chart from the email, if it has one, or leave it out.
+email-import-missing-many = { $count } songs are not in your library yet. Open each on SongSelect and import it with the <bookmarklet>SongSelect bookmarklet</bookmarklet> (when asked where to put it, keep it in the library), then come back here: this page looks again when you return. Or import a song’s chart from the email, if it has one, or leave the song out.
 
 email-import-saving = Saving…
 email-import-update = Update setlist
@@ -1717,6 +1719,18 @@ email-import-not-in-library = Not in your library.
 email-import-open = Open it on SongSelect ↗
 email-import-search = Search SongSelect for it ↗
 email-import-leave-out = Leave it out
+# The chart the email had for a song, as a PDF, beside the library's own.
+email-import-chart-same = The emailed chart is the same.
+# { $said } is one or more sentences: "2 chords are not the same as yours: Am7 on “covered”, and G on “sky”."
+email-import-chart-differs = The emailed chart: { $said }
+email-import-chart-another = It looks like another arrangement.
+email-import-chart-variant = Import it as a variant
+email-import-chart-import = Import the emailed chart
+# The same two buttons for a screen reader. { $action } is what the button says.
+email-import-chart-of = { $action }: { $title }
+# The label of a list of the song's variants, where the library has more than one.
+email-import-variant = Variant
+toast-email-chart-failed = Could not import the emailed chart of { $title }.
 
 email-import-unlisted = Charts attached but not in the list
 email-import-unlisted-label = Songs attached but not listed

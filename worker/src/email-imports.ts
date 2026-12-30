@@ -6,15 +6,18 @@
  *
  *   GET    /api/email-imports        the signed-in account's: [{ id, receivedAt, name, date, songs }], newest first
  *   GET    /api/email-imports/<id>   one of them: { id, receivedAt, setlist }
+ *   GET    /api/email-imports/<id>/charts
+ *                                    the charts of its songs: { charts: [{ filename, chordpro }] }
  *   DELETE /api/email-imports/<id>   made, or not wanted
  *   GET    /api/email-imports/<id>/leader?team=<space id>
  *                                    which of the team's worship leaders the email's leader is, by their address:
  *                                    { leaderId } (an account id), or { leaderId: null } for none of them
  *
  * What is held is what the reply says (titles, keys, CCLI numbers, the date, the leader's name and address) and what the leader wrote
- * beside the songs, for the setlist's note; never a chart, a PDF or the rest of the email. The page checks it as untrusted (checkImport, src/js/import/check-import.ts).
+ * beside the songs, for the setlist's note; and the ChordPro read from each chart, never its PDF or the rest of the email. A chart is kept in R2
+ * and never in D1 (docs/CENTRAL_STORAGE.md) but for these, which are here for a week at most and go with their row (the owner, 2026-12-30). The page checks it as untrusted (checkImport, src/js/import/check-import.ts).
  */
-import type { ImportedSetlist } from '../../src/js/import/email-setlist.ts'
+import type { ChartInfo, ImportedSetlist } from '../../src/js/import/email-setlist.ts'
 import { ulid } from '../../src/js/ulid.ts'
 import type { D1Db } from './d1.ts'
 import type { Env } from './env.ts'
@@ -61,18 +64,42 @@ export async function isHeld(
   return row !== null
 }
 
+/** A chart that came with an email: the ChordPro read from it, by its file's name, which is how a song of the setlist names it */
+export interface HeldChart {
+  filename: string
+  chordpro: string
+}
+
+/** The charts of the songs of a setlist, as they are held. Two different ones of one name are neither, as it is not known which song each is of */
+export function chartsToHold(setlist: ImportedSetlist, charts: ChartInfo[]): HeldChart[] {
+  const wanted = new Set([...setlist.songs, ...setlist.unlisted].map(song => song.chartFilename))
+  const found = new Map<string, Set<string>>()
+  for (const { filename, chordpro } of charts)
+    if (chordpro && wanted.has(filename))
+      found.set(filename, (found.get(filename) ?? new Set()).add(chordpro))
+  return [...found].flatMap(([filename, texts]) => {
+    const [chordpro] = texts
+    return chordpro && texts.size === 1 ? [{ filename, chordpro }] : []
+  })
+}
+
 /**
  * Keep a setlist read from an email from this address; returns its id. The email's `messageKey`, if it had a Message-ID, is
- * kept in the body with it (`isHeld`): the page's `checkImport` leaves it out.
+ * kept in the body with it (`isHeld`), and so are its charts: the setlist is held without them if they are too much to keep.
  */
 export async function holdImport(
   db: D1Db,
   sender: string,
   setlist: ImportedSetlist,
-  now = new Date(),
-  key: string | null = null
+  {
+    now = new Date(),
+    key = null,
+    charts = [],
+  }: { now?: Date; key?: string | null; charts?: HeldChart[] } = {}
 ): Promise<string> {
-  const body = JSON.stringify(key ? { ...setlist, messageKey: key } : setlist)
+  const known = key ? { ...setlist, messageKey: key } : setlist
+  const whole = JSON.stringify(charts.length ? { ...known, charts } : known)
+  const body = whole.length > MOST_BYTES ? JSON.stringify(known) : whole
   if (body.length > MOST_BYTES) throw new Error('That setlist is too big to keep')
   await sweep(db, now)
   const id = ulid(now.getTime())
@@ -104,6 +131,9 @@ interface Row {
   created_at: string
 }
 
+/** What is held but its charts, which are asked for by themselves: the list of those waiting is asked for often */
+const WITHOUT_CHARTS = sql`json_remove(body, '$.charts')`
+
 /** The imports from every address of this account that are still waiting */
 const waitingFor = (account: string, at: string) =>
   sql`sender_email IN (SELECT email FROM account_emails WHERE account_id = ${account}) AND expires_at > ${at}`
@@ -122,7 +152,7 @@ function summary(row: Row) {
 export function handleEmailImports(
   request: Request,
   env: Env,
-  action: 'list' | 'read' | 'leader' | 'delete' | 'unsupported',
+  action: 'list' | 'read' | 'charts' | 'leader' | 'delete' | 'unsupported',
   id: string
 ): Promise<Response> {
   const answer = refusing(async () => {
@@ -155,14 +185,14 @@ export function handleEmailImports(
     if (action === 'list') {
       const { results } = await query(
         db,
-        sql`SELECT import_id, body, created_at FROM email_imports WHERE ${own} ORDER BY import_id DESC`
+        sql`SELECT import_id, ${WITHOUT_CHARTS} AS body, created_at FROM email_imports WHERE ${own} ORDER BY import_id DESC`
       ).all<Row>()
       return jsonResponse({ imports: results.map(summary) })
     }
     if (action === 'read') {
       const row = await query(
         db,
-        sql`SELECT import_id, body, created_at FROM email_imports WHERE import_id = ${id} AND ${own}`
+        sql`SELECT import_id, ${WITHOUT_CHARTS} AS body, created_at FROM email_imports WHERE import_id = ${id} AND ${own}`
       ).first<Row>()
       if (!row) throw new Refusal(404, 'That setlist is not waiting any more')
       return jsonResponse({
@@ -170,6 +200,14 @@ export function handleEmailImports(
         receivedAt: row.created_at,
         setlist: JSON.parse(row.body),
       })
+    }
+    if (action === 'charts') {
+      const row = await query(
+        db,
+        sql`SELECT json_extract(body, '$.charts') AS charts FROM email_imports WHERE import_id = ${id} AND ${own}`
+      ).first<{ charts: string | null }>()
+      if (!row) throw new Refusal(404, 'That setlist is not waiting any more')
+      return jsonResponse({ charts: row.charts ? JSON.parse(row.charts) : [] })
     }
     if (action === 'delete') {
       await query(db, sql`DELETE FROM email_imports WHERE import_id = ${id} AND ${own}`).run()

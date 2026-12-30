@@ -5,6 +5,7 @@
  */
 
 import { expect, fixture, html } from '@open-wc/testing'
+import type { SetlistDetailsForm } from '../src/components/setlist-details-form.ts'
 import {
   type SetlistEmailImport,
   SetlistEmailImportedEvent,
@@ -14,6 +15,9 @@ import { setRouter } from '../src/js/app/navigation.ts'
 import { matchRoute, type Route } from '../src/js/app/router.ts'
 import { type ChordlessDB, openSpace } from '../src/js/db.ts'
 import type { ImportedSetlist } from '../src/js/import/email-setlist.ts'
+import { markedFromPdf } from '../src/js/import/pdf-chart.ts'
+import type { SongFileToAdd } from '../src/js/import/song-imports.ts'
+import type { WaitingSong } from '../src/js/import/waiting-song.ts'
 import { addChart, createSong } from '../src/js/library/song-add.ts'
 import { openDefaultSpace } from '../src/js/spaces/all-spaces.ts'
 import { getDefaultSpaceId, setDefaultSpaceId } from '../src/js/spaces/default-space.ts'
@@ -26,7 +30,14 @@ import { makeEntry, makeImportedSong, makeSetlist } from './builders.ts'
 import { addSong } from './device-harness.ts'
 import { FakeAuthWorker, installFakeAuthWorker } from './fake-auth-worker.ts'
 import { must } from './must.ts'
-import { deleteDatabase, nothingFor, suppressConsoleLogs, waitUntil } from './test-helpers.ts'
+import {
+  clearToasts,
+  deleteDatabase,
+  nothingFor,
+  shownToast,
+  suppressConsoleLogs,
+  waitUntil,
+} from './test-helpers.ts'
 import '../src/components/setlist-email-import.ts'
 
 const { describe, it, beforeEach, afterEach } = window
@@ -58,6 +69,10 @@ describe('setlist-email-import', () => {
   /** What the Worker holds for the account, by id, and what the page removed */
   let held: Map<string, ImportedSetlist>
   let removed: string[]
+  /** The charts of a held import, and what the page put to be imported */
+  let charts: Map<string, string> | Error
+  let added: SongFileToAdd[]
+  let taken: Partial<WaitingSong> | Error
   let user: { email: string } | null
   /** Who the Worker says leads each held import, by team ("<id> <team>"), and what it was asked */
   let leaders: Map<string, string | null | Error>
@@ -76,6 +91,10 @@ describe('setlist-email-import', () => {
       if (!setlist) throw new TeamError('That setlist is not waiting any more', 404)
       return setlist
     },
+    charts: async () => {
+      if (charts instanceof Error) throw charts
+      return charts
+    },
     remove: async (id: string) => {
       removed.push(id)
       held.delete(id)
@@ -87,12 +106,29 @@ describe('setlist-email-import', () => {
       return found
     },
   }
+  const fakeSongs = {
+    add: async (file: SongFileToAdd) => {
+      if (taken instanceof Error) throw taken
+      added.push(file)
+      return {
+        id: '01SONG',
+        chart: { key: 'G', name: null },
+        sheet: null,
+        songSelect: false,
+        lacks: [],
+        ...taken,
+      } as unknown as WaitingSong
+    },
+  }
   const startUrl = window.location.pathname + window.location.search
 
   beforeEach(async () => {
     visited = []
     held = new Map()
     removed = []
+    charts = new Map()
+    added = []
+    taken = {}
     leaders = new Map()
     askedLeader = []
     user = null
@@ -143,6 +179,7 @@ describe('setlist-email-import', () => {
       html`<setlist-email-import
         .route=${matchRoute(path) as Route}
         .imports=${fakeImports}
+        .songs=${fakeSongs}
         .signedInUser=${async () => user}
         .go=${go}
         .device=${{ os: inSafari ? 'ios' : 'other', inAppBrowser: null, separateApp: inSafari }}
@@ -214,6 +251,292 @@ describe('setlist-email-import', () => {
         expect(importer._rows.map(row => row.song.title)).to.deep.equal(['Alpha Song'])
         importer.remove()
       }
+    })
+  })
+
+  describe('the charts that came with it', () => {
+    const PDF = 'Alpha Song.pdf'
+    const LINES = ['The river runs away today', 'Over the mountain and under the sky']
+    /** A chart of those lines, a chord to each word of the first */
+    const song = (title: string, chords: string, head = '') => {
+      const [first = '', second = ''] = LINES
+      const words = first.split(' ').map((word, i) => {
+        const chord = chords.split(' ')[i]
+        return chord ? `[${chord}]${word}` : word
+      })
+      return `{title: ${title}}\n{key: G}\n${head}\n{comment: Verse}\n${words.join(' ')}\n[G]${second}\n`
+    }
+    const imported = (title = 'Alpha Song', over = {}) =>
+      email({ songs: [makeImportedSong(title, { chartFilename: PDF, key: 'A', ...over })] })
+    /** The review of an email with this chart of its one song */
+    const withChart = async (chordpro: string, setlist = imported()) => {
+      charts = new Map([[PDF, markedFromPdf(chordpro, [])]])
+      held.set('01ONE', setlist)
+      await open('/import-setlist/01ONE')
+      await waitUntil(() => importer._state === 'review', 'the review')
+      await importer.updateComplete
+    }
+    const said = () => must($('.chart')).textContent?.replace(/\s+/g, ' ').trim()
+
+    it('says when a chart is the same as the library’s', async () => {
+      await createSong(song('Alpha Song', 'G C D'), {})
+      await withChart(song('Alpha Song', 'G C D'))
+      expect(said()).to.equal('The emailed chart is the same.')
+      expect($('.import-chart')).to.equal(null)
+    })
+
+    it('says which chords differ, and takes the chart through the steps of importing it', async () => {
+      await createSong(song('Alpha Song', 'G C D'), {})
+      await withChart(song('Alpha Song', 'G F D'))
+      expect(said()).to.contain(
+        'The emailed chart: One chord is not the same as yours: F on “river”.'
+      )
+      expect(said()).not.to.contain('another arrangement')
+      must($('.import-chart')).click()
+      await waitUntil(() => visited.at(-1)?.startsWith('/import-song'), 'the steps')
+      expect(visited.at(-1)).to.equal(`/import-song/01SONG?email=01ONE&in=${spaceId}`)
+      expect(added).to.deep.equal([
+        { part: 'chart', content: markedFromPdf(song('Alpha Song', 'G F D'), []), name: PDF },
+      ])
+    })
+
+    it('says when a chart looks like another arrangement', async () => {
+      await createSong(song('Alpha Song', 'G C D'), {})
+      await withChart(song('Alpha Song', 'G F# Bb Eb G#'))
+      expect(said()).to.contain('and 1 more')
+      expect(said()).to.contain('It looks like another arrangement.')
+      expect(must($('.import-chart')).getAttribute('aria-label')).to.equal(
+        'Import it as a variant: Alpha Song'
+      )
+    })
+
+    it('starts from the variant the chart is closest to, and any other can be chosen', async () => {
+      const main = await createSong(song('Alpha Song', 'G C D'), {})
+      const other = await addChart(db, song('Alpha Song', 'G F Bb Eb'), {
+        id: main.id,
+        variantLabel: 'Sad',
+        importSource: 'file',
+        makeDefault: 'first',
+      })
+      await withChart(song('Alpha Song', 'G F Bb Eb'))
+      const select = () => must($('select.variant')) as HTMLSelectElement
+      expect(select().value).to.equal(other.uuid)
+      expect(must(select().selectedOptions[0]).textContent).to.equal('Sad')
+      expect(importer._chosen()[0]?.library.uuid).to.equal(other.uuid)
+      select().value = main.uuid
+      select().dispatchEvent(new Event('change'))
+      await importer.updateComplete
+      expect(said()).to.contain('chords are not the same as yours')
+      expect(importer._chosen()[0]?.library.uuid).to.equal(main.uuid)
+      // It is what the setlist has
+      button(/Create setlist/)?.click()
+      await waitUntil(() => visited.at(-1)?.startsWith('/setlist/'), 'the setlist')
+      const [made] = await db.getAllSetlists()
+      expect(made?.songs[0]).to.include({ songUuid: main.uuid, key: 'A' })
+    })
+
+    it('leaves a song that the setlist it updates has already the variant it has', async () => {
+      const main = await createSong(song('Alpha Song', 'G C D'), {})
+      await addChart(db, song('Alpha Song', 'G F Bb Eb'), {
+        id: main.id,
+        variantLabel: '',
+        importSource: 'file',
+        makeDefault: 'first',
+      })
+      await db.saveSetlist(
+        makeSetlist({
+          id: 'there',
+          date: '2099-10-25',
+          songs: [makeEntry({ songId: main.id, songUuid: main.uuid })],
+        })
+      )
+      await withChart(song('Alpha Song', 'G F Bb Eb'))
+      importer._chooseTarget('there')
+      await importer.updateComplete
+      expect($('select.variant')).to.equal(null)
+      expect(said()).to.contain('The emailed chart is the same.')
+    })
+
+    it('finds a song by the words of its chart, for the person to confirm', async () => {
+      const mine = await createSong(song('Quite Another Name', 'G C D'), {})
+      await withChart(song('Alpha Song', 'G C D'))
+      expect(text()).to.contain('Is it one of these?')
+      expect(importer._rows[0]?.pick).to.equal(mine.uuid)
+      expect(said()).to.equal('The emailed chart is the same.')
+      // None of these: then it is one the library lacks
+      await change($$('.candidates input').at(-1), input => {
+        input.checked = true
+      })
+      await waitUntil(() => importer._rows[0]?.variants.length === 0, 'compared again')
+      expect($('.chart')).to.equal(null)
+      expect(must($('.match.none')).textContent).to.contain('Import the emailed chart')
+    })
+
+    it('puts the song that has the words before those of a close title', async () => {
+      await createSong(chart('Alpha Song Again'), {})
+      const mine = await createSong(song('Quite Another Name', 'G C D'), {})
+      await withChart(song('Alpha Song', 'G C D'))
+      const { match, pick } = must(importer._rows[0])
+      expect(match.kind === 'possible' && match.candidates.map(({ title }) => title)).to.deep.equal(
+        ['Quite Another Name', 'Alpha Song Again']
+      )
+      expect(pick).to.equal(mine.uuid)
+    })
+
+    it('compares with nothing for a song whose words are not on this device', async () => {
+      const mine = await addChart(db, song('Alpha Song', 'G C D'), {
+        variantLabel: '',
+        importSource: 'songselect-lead-sheet',
+        makeDefault: 'first',
+      })
+      await db.updateSong(mine.uuid, row => {
+        row.chordproFileId = 'gone'
+      })
+      await withChart(song('Alpha Song', 'G C D'))
+      expect(said()).to.contain('2 of its 2 lines have words that yours does not.')
+      expect(importer._chosen()[0]?.library.uuid).to.equal(mine.uuid)
+    })
+
+    it('offers the chart of a song the library lacks, and has it when the page is come back to', async () => {
+      await withChart(song('Alpha Song', 'G C D'))
+      expect(must($('.match.none')).textContent).to.contain('Search SongSelect')
+      must($('.import-chart')).click()
+      await waitUntil(() => added.length, 'the chart to be added')
+      await createSong(song('Alpha Song', 'G C D'), {})
+      importer.remove()
+      await open('/import-setlist/01ONE')
+      await waitUntil(() => importer._state === 'review', 'the review')
+      await importer.updateComplete
+      expect(text()).to.contain('✓ In your library')
+      expect(said()).to.equal('The emailed chart is the same.')
+    })
+
+    it('goes to the list for a chart that needs its lead sheet first', async () => {
+      taken = { songSelect: true }
+      await withChart(song('Alpha Song', 'G C D'))
+      must($('.import-chart')).click()
+      await waitUntil(() => visited.includes('/import-song'), 'the list')
+    })
+
+    it('says when a chart could not be brought, and tries again', async () => {
+      taken = new Error('down')
+      await withChart(song('Alpha Song', 'G C D'))
+      must($('.import-chart')).click()
+      await waitUntil(() => shownToast(), 'the message')
+      expect(must(shownToast()).message).to.contain(
+        'Could not import the emailed chart of Alpha Song'
+      )
+      taken = {}
+      must(must(shownToast()).action).run()
+      await waitUntil(() => added.length, 'the chart to be added')
+      await clearToasts()
+    })
+
+    it('makes the setlist without the charts when they cannot be read', async () => {
+      await createSong(song('Alpha Song', 'G C D'), {})
+      charts = new Error('down')
+      held.set('01ONE', imported())
+      await open('/import-setlist/01ONE')
+      await waitUntil(() => importer._state === 'review', 'the review')
+      expect(text()).to.contain('✓ In your library')
+      expect($('.chart')).to.equal(null)
+    })
+
+    it('keeps the date, the leader and what it updates while a chart is imported', async () => {
+      const ann = await addPerson('Ann Example')
+      await db.saveSetlist(makeSetlist({ id: 'there', date: '2099-10-25' }))
+      const form = () => must($('setlist-details-form')) as SetlistDetailsForm
+      const field = (name: string) =>
+        must(form().shadowRoot?.querySelector<HTMLInputElement>(`[name="${name}"]`))
+      const leave = async () => {
+        must($('.import-chart')).click()
+        await waitUntil(() => added.length, 'the chart to be added')
+        added = []
+        importer.remove()
+        await open('/import-setlist/01ONE')
+        await waitUntil(() => importer._state === 'review', 'the review')
+        await importer.updateComplete
+        await form().updateComplete
+      }
+      await withChart(song('Alpha Song', 'G C D'))
+      expect(field('leader').value, 'the email’s leader is a new person').to.equal(
+        importer._newLeader?.id
+      )
+      field('name').value = 'Harvest'
+      field('date').value = '2099-11-01'
+      await leave()
+      expect(field('name').value).to.equal('Harvest')
+      expect(field('date').value).to.equal('2099-11-01')
+      expect(field('leader').value).to.equal(importer._newLeader?.id)
+      // One of the people, and the setlist to update
+      importer._chooseLeader(ann.id)
+      importer._chooseTarget('there')
+      importer._keepSong('title-x', true)
+      await importer.updateComplete
+      await form().updateComplete
+      await leave()
+      expect(field('leader').value).to.equal(ann.id)
+      expect(importer._target).to.equal('there')
+      expect([...importer._keepIds]).to.deep.equal(['title-x'])
+      // Nobody
+      importer._chooseLeader('')
+      await importer.updateComplete
+      await form().updateComplete
+      await leave()
+      expect(field('leader').value).to.equal('')
+    })
+
+    it('is as the email came when it is reset while the library is being looked at', async () => {
+      await withChart(song('Alpha Song', 'G C D'))
+      const name = () =>
+        must(
+          $('setlist-details-form')?.shadowRoot?.querySelector<HTMLInputElement>('[name="name"]')
+        )
+      name().value = 'Harvest'
+      let give: (setlist: ImportedSetlist) => void = () => {}
+      importer.imports = {
+        ...fakeImports,
+        get: () =>
+          new Promise(resolve => {
+            give = resolve
+          }),
+      }
+      const looking = importer._refresh()
+      must(button(/Reset to the email/)).click()
+      await looking
+      expect($('setlist-details-form'), 'there is no form while it is read').to.equal(null)
+      give(imported())
+      await waitUntil(() => importer._state === 'review', 'the review')
+      await importer.updateComplete
+      expect(name().value).to.equal('')
+    })
+
+    it('keeps a leader who was typed in, who is made with the setlist', async () => {
+      const form = () => must($('setlist-details-form')) as SetlistDetailsForm
+      const field = (name: string) =>
+        must(form().shadowRoot?.querySelector<HTMLInputElement>(`[name="${name}"]`))
+      await withChart(song('Alpha Song', 'G C D'))
+      field('leader').value = 'other'
+      field('leader').dispatchEvent(new Event('change'))
+      await form().updateComplete
+      field('leaderOther').value = 'Zoe New'
+      // (twice: it is still a person to be made the second time)
+      for (let i = 0; i < 2; i++) {
+        must($('.import-chart')).click()
+        await waitUntil(() => added.length > i, 'the chart to be added')
+        importer.remove()
+        await open('/import-setlist/01ONE')
+        await waitUntil(() => importer._state === 'review', 'the review')
+        await form().updateComplete
+      }
+      await createSong(song('Alpha Song', 'G C D'), {})
+      await importer._refresh()
+      await importer.updateComplete
+      button(/Create setlist/)?.click()
+      await waitUntil(() => visited.at(-1)?.startsWith('/setlist/'), 'the setlist')
+      const [made] = await db.getAllSetlists()
+      const zoe = (await db.getAllPeople()).find(({ name }) => name === 'Zoe New')
+      expect(made?.leaderId).to.equal(must(zoe).id)
     })
   })
 

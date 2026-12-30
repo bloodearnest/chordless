@@ -12,6 +12,7 @@ import { readMusicXml } from '../score/score-musicxml-read.ts'
 import { appendSong } from '../setlist/setlist-entry.ts'
 import { getSpaceById } from '../spaces/space.ts'
 import { noteLicence } from '../spaces/space-licence.ts'
+import { isAnotherArrangement } from './chart-differs.ts'
 import type { ImportPreview } from './preview-import.ts'
 import {
   type DuplicateChoice,
@@ -63,9 +64,6 @@ export function asksKnown(preview: ImportPreview): boolean {
   return !updatesWithoutAsking({ ...existing, source: origin, ccliNumber: preview.read.ccliNumber })
 }
 
-/** How many other chords make a chart another arrangement, more likely than not: one is nothing, and two or three may be (the owner, 2026-12-30) */
-const ANOTHER = 4
-
 /**
  * What to suggest for a chart from a PDF of a song the library has: keep it as a variant where it is likely to be another arrangement, and else the library's.
  * Only what is chosen to begin with: a person can choose any other. Null for one that did not come from a PDF
@@ -74,8 +72,7 @@ export function suggestedFor({ read, sheet }: ImportPreview): 'both' | 'skip' | 
   const differences = read.existing?.differences
   // (its lead sheet is worth having, whatever its chart is: SongSelect's own two PDFs)
   if (!differences || (sheet && !read.existing?.hasSheet)) return null
-  const { count, lines } = differences
-  return count >= ANOTHER || lines.same < lines.all / 2 ? 'both' : 'skip'
+  return isAnotherArrangement(differences) ? 'both' : 'skip'
 }
 
 /** Why a song is for a person to look at before it is saved: a chart from a PDF with lines that may be wrong, or one with no sections, the library's own copy, a lead sheet that differs, or an order that may be wrong */

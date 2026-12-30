@@ -59,13 +59,27 @@ When the page opens in such a browser (`joinDevice().separateApp`, not standalon
 setlist is waiting in the app, or to carry on in the browser (remembered for that browser, as a
 convenience). No code to copy is needed, unlike sign-in and invites.
 
-**PDFs are never imported as charts**, and no placeholder songs are made. They are read for
-metadata only, and the Worker keeps only what the reply lists. (Decided 2026-12-30, not built: a chart read from one is to be offered where the library lacks the song, or has
-one that is significantly different: PDF_CHARTS.md.)
+No placeholder songs are made: a song is in the library, is imported first, or is left out.
+
+## The chart of a song
+
+Each chart attached to the email is read as ChordPro (`chartToKeep`, `worker/src/read-pdf.ts`; PDF_CHARTS.md) and held with the setlist. Its PDF is not. The page asks for them by themselves
+(`GET /api/email-imports/<id>/charts`), and makes the setlist without them if it cannot have them.
+
+- **A song the library has**: the chart is compared with each variant the song lists (`variantsLike`, `src/js/import/email-chart.ts`). The one it is closest to is chosen to begin with, and any other can be. The page says which chords
+  differ, and has a button to import the chart as a variant. A song that a setlist being updated has already keeps the variant it has there.
+- **A song the library lacks**: SongSelect is offered first, and then "Import the emailed chart".
+- **A song under another name** is found by the words of its chart (`songOfWords`), and is the person's to confirm.
+
+Importing puts the chart in the import queue, and opens its steps (IMPORT_WIZARD.md) at `/import-song/<id>?email=<id>&in=<space>`: so everything is asked there as it is of any chart, and the steps come back to the setlist, whatever was done.
+There is nothing to tell the setlist of what was imported, as it looks again: the new song or variant is the closest to the chart. What was decided of the setlist (its date, leader and name, the songs, and what it updates) is kept in the session meanwhile.
+A chord sheet that SongSelect printed, of a song the library lacks, needs its lead sheet as well, so it goes to the list to wait for that.
+
+In the 61 real emails, 502 of 504 songs have a chart that can be read. Tried from start to finish with two of them on 2026-12-30.
 
 ## The Worker (`worker/src/email.ts`, `email()` in `worker/src/index.ts`)
 
-Reads the raw email in memory, holds the setlist for its sender, and answers them (or says why there is
+Reads the raw email in memory, holds the setlist and its charts for its sender, and answers them (or says why there is
 none). The reply goes only to the envelope sender, threaded on their `Message-ID`. Emails over
 25 MB are ignored. The link's origin is `APP_ORIGIN`, `https://chordless.app` when unset.
 
@@ -136,7 +150,10 @@ untick it.
 ## Privacy
 
 What is held (for a week, or until made or dismissed) is titles, keys, CCLI numbers, the date, the
-leader's name and email, the address it came from, and the note above (decided 2026-12-27): never a PDF, the rest of the body, or the `To:`/`Cc:` lists.
+leader's name and email, the address it came from, the note above (decided 2026-12-27), and the ChordPro read from the chart of each song (decided 2026-12-30): never a PDF, the rest of the body, or the `To:`/`Cc:` lists.
+
+**The charts are in the row, in the Cloudflare D1 database**, though charts are otherwise kept in R2 alone (CENTRAL_STORAGE.md). It is a deliberate exception (the owner, 2026-12-30): they are there for a week at most, and go with the row, with nothing else
+to sweep. They are about 14 KB for an email, and 24 KB at most in the real ones. Where they would be too much to keep (256 KB), the setlist is held without them. Neither the list nor the setlist's own answer has them.
 `src/privacy.html` says so.
 
 ## A PDF shared to the app
