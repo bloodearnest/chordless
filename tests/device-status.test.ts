@@ -48,6 +48,16 @@ describe('device-status', () => {
     el.shadowRoot?.querySelector(`#${id}`)?.getAttribute('data-state')
   const text = (el: DeviceStatus) => el.shadowRoot?.textContent?.replace(/\s+/g, ' ') ?? ''
 
+  it('has no row for background sync until what it is doing has been read', async () => {
+    const el = await show()
+    await waitUntil(() => el._background, 'the background status to be read')
+    await el.updateComplete
+    expect(el.shadowRoot?.querySelector('#background-status')).to.exist
+    el._background = undefined
+    await el.updateComplete
+    expect(el.shadowRoot?.querySelector('#background-status')).to.equal(null)
+  })
+
   describe('the update panel', () => {
     const statusWith = async (flags: Record<string, unknown>) => {
       for (const [name, value] of Object.entries(flags)) pretend(appUpdate, name, value)
