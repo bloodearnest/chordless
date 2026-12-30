@@ -37,6 +37,15 @@ describe('church-activity', () => {
   let failing = false
   let seenFails = false
   let digest = false
+  /** Church `slow` answers once this is resolved: 9 new, and the daily email on */
+  let slow: Promise<void>
+  let answerSlow: () => void
+  /** Give what asked the slow church its answer, after what is shown is another church's */
+  const answerLate = async (el: { updateComplete: Promise<unknown> }) => {
+    answerSlow()
+    await new Promise(resolve => setTimeout(resolve, 50))
+    await el.updateComplete
+  }
   let digestFails = false
   let newCount = 0
   /** How far the person had read, as the Worker says; and what the page told it they had read */
@@ -55,6 +64,9 @@ describe('church-activity', () => {
     failing = false
     seenFails = false
     digest = false
+    slow = new Promise(resolve => {
+      answerSlow = resolve
+    })
     digestFails = false
     more = false
     newCount = 0
@@ -93,6 +105,10 @@ describe('church-activity', () => {
           { id: 'p2', name: null, email: 'ann@example.com', role: 'reader', joinedAt: 'x' },
           { id: 'p3', name: null, role: 'reader', joinedAt: 'x' },
         ])
+      if (url.pathname.startsWith('/api/churches/slow/')) {
+        await slow
+        return json(url.pathname.endsWith('/new') ? { count: 9 } : { enabled: true })
+      }
       if (url.pathname.endsWith('/digest')) {
         if (init?.method === 'PUT') {
           if (digestFails) return json({ error: 'down' }, 503)
@@ -368,6 +384,17 @@ describe('church-activity', () => {
       expect(none.shadowRoot?.querySelector('a')).to.equal(null)
     })
 
+    it('has the count of the church that is shown, not of the one before that answered late', async () => {
+      newCount = 4
+      const el = await fixture<ChurchActivityLink>(
+        html`<church-activity-link .churchId=${'slow'}></church-activity-link>`
+      )
+      el.churchId = 'c1'
+      await waitUntil(() => $(el, '.new'), 'the count')
+      await answerLate(el)
+      expect($(el, '.new')?.textContent).to.contain('4 new')
+    })
+
     it('has no count while the device is offline', async () => {
       newCount = 3
       const online = Object.getOwnPropertyDescriptor(Navigator.prototype, 'onLine')
@@ -418,6 +445,28 @@ describe('church-activity', () => {
       expect((await toggle(false)).shadowRoot?.querySelector('input')).to.equal(null)
       failing = true
       expect((await toggle()).shadowRoot?.querySelector('input')).to.equal(null)
+    })
+
+    it('shows the choice of the church that is shown, not of the one before that answered or was saved late', async () => {
+      const el = await fixture<ChurchActivityDigest>(
+        html`<church-activity-digest .churchId=${'slow'} admin></church-activity-digest>`
+      )
+      el.churchId = 'c1'
+      await waitUntil(() => box(el), 'the choice')
+      await answerLate(el)
+      expect(box(el).checked).to.equal(false)
+
+      slow = new Promise(resolve => {
+        answerSlow = resolve
+      })
+      el._known = true
+      el.churchId = 'slow'
+      const saved = el._change({ target: { checked: true } } as unknown as Event)
+      el.churchId = 'c1'
+      await waitUntil(() => box(el), 'the choice again')
+      await answerLate(el)
+      await saved
+      expect(box(el).checked).to.equal(false)
     })
 
     it('tells when the choice cannot be saved, and leaves it as it was', async () => {

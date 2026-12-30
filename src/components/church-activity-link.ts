@@ -50,10 +50,13 @@ export class ChurchActivityLink extends LitElement {
   }
 
   async _load(): Promise<void> {
+    const { churchId } = this
     this._count = 0
-    if (!this.churchId || !navigator.onLine) return
+    if (!churchId || !navigator.onLine) return
     try {
-      this._count = await churchActivity.newCount(this.churchId)
+      const count = await churchActivity.newCount(churchId)
+      // (another church may have been shown while this was asked)
+      if (churchId === this.churchId) this._count = count
     } catch {
       // (the feed is one tap away: it says what is wrong itself)
     }

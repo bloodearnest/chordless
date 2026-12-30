@@ -291,7 +291,10 @@ export class SetlistShare extends LitElement {
 
   /** Whether the setlist's space is stored on Chordless: the dialog says nothing of how to share until it is known */
   async _askSpace() {
-    const space = await getSpaceById(this.db?.spaceId ?? null)
+    const { db } = this
+    const space = await getSpaceById(db?.spaceId ?? null)
+    // (it may have been given another while this was asked)
+    if (db !== this.db) return
     // (a reader's setlist is not linked from: the link would send changes back that are not sent)
     if (space) this.linkable = syncsBack(space)
     this._moved = onChordless(space)

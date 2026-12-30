@@ -405,6 +405,21 @@ describe('setlist-share', () => {
       }
     })
 
+    it('goes by the database it has, not by the one before that answered late', async () => {
+      await updateSpace(spaceId, {
+        server: { libraryId: 'library', movedAt: '2026-11-25T00:00:00.000Z' },
+      })
+      const el = document.createElement('setlist-share') as SetlistShare
+      el.db = db
+      const asked = el._askSpace()
+      el.db = null
+      await asked
+      expect(el._knowsSpace).to.equal(false)
+      await el._askSpace()
+      expect(el._knowsSpace).to.equal(true)
+      expect(el._moved).to.equal(false)
+    })
+
     it('does nothing with no setlist or database, or while it is busy', async () => {
       const el = await fixture<SetlistShare>(html`<setlist-share></setlist-share>`)
       let ran = 0

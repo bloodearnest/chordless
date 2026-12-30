@@ -67,20 +67,27 @@ export class ChurchActivityDigest extends LitElement {
   }
 
   async _load(): Promise<void> {
+    const { churchId } = this
+    // (not shown until it is this church's)
+    this._known = false
     try {
-      this._enabled = (await churchActivity.digest(this.churchId)).enabled
+      const { enabled } = await churchActivity.digest(churchId)
+      // (another church may have been shown while this was asked)
+      if (churchId !== this.churchId) return
+      this._enabled = enabled
       this._known = true
     } catch {
-      // (the choice is not shown where it cannot be had; the church page says what is wrong itself)
-      this._known = false
+      // (nor where it cannot be had: the church page says what is wrong itself)
     }
   }
 
   async _change(event: Event): Promise<void> {
     const box = event.target as HTMLInputElement
+    const { churchId } = this
     this._busy = true
     try {
-      this._enabled = (await churchActivity.setDigest(this.churchId, box.checked)).enabled
+      const { enabled } = await churchActivity.setDigest(churchId, box.checked)
+      if (churchId === this.churchId) this._enabled = enabled
     } catch (error) {
       box.checked = this._enabled
       toast(t('toast-activity-digest-failed'), { kind: 'error', details: errorMessage(error) })
