@@ -575,6 +575,7 @@ export class AppHeader extends LitElement {
 
     // Fade out the old title (Lit keeps the same element across renders)
     const titleEls = this.renderRoot.querySelectorAll('.title, .subtitle')
+    // biome-ignore lint/plugin: an animation of the elements that are there, in this component
     for (const el of titleEls) el.classList.add('fade-out')
 
     // Wait for fade-out to complete
@@ -589,6 +590,7 @@ export class AppHeader extends LitElement {
 
     // Fade in the new one
     requestAnimationFrame(() => {
+      // biome-ignore lint/plugin: the same animation
       for (const el of titleEls) el.classList.remove('fade-out')
     })
 

@@ -73,9 +73,8 @@ help
 - check the help at phone width on a real device: the pictures are shown at half their pixels
   and wrapped in a 90% wide modal
 
-ui (Lit components: CLAUDE.md, "UI is Lit components"; each hand-built place is marked "not yet a Lit component")
-- the setlist page (SetlistPage and its helpers in src/js/setlist/) changes its page by hand: moving it into Lit, in steps, is docs/SETLIST_PAGE_LIT.md
-  (steps 1 to 5 are done). The last step is a second lint rule, for a component's parts being changed from outside, which the one there is cannot see
+ui (Lit components: CLAUDE.md, "UI is Lit components")
+- a sync draws the whole row of a setlist again: draw only what changed (docs/SETLIST_PAGE_LIT.md, "Decided")
 - the installed Android app has a navy strip behind the system's bar at the bottom: Chrome paints it in the
   manifest's theme_color. The page is only drawn there with viewport-fit=cover and Chrome's
   WebAppShortEdgesCutoutMode, with its enable_standalone parameter, which is off by default (read in Chrome's

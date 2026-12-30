@@ -1,0 +1,46 @@
+language js
+
+// What is on the page is changed through a component's properties and state, and drawn by its template (CLAUDE.md, "UI is Lit components"): not by
+// finding an element and setting its text, whether it is hidden, its class or what is in it. The next draw knows nothing of that, and two places
+// come to say different things. A component may say these of itself (`this.hidden`), and <body> and <html> have classes for the stylesheet.
+// A component that is made and put on the page (`document.body.append(toast)`) is fine.
+// What has to be done by hand (an animation, what is placed by measuring it) says why, with a biome-ignore; a file that is all of that is left
+// out in biome.json: add none without a reason.
+or {
+  `$el.$name = $_` as $change where {
+    $name <: or {
+      `textContent`,
+      `innerText`,
+      `className`,
+      `hidden`
+    },
+    ! $el <: `this`,
+    register_diagnostic(span=$change, message="The page changed by hand: give a component a property, and draw it in its template: see CLAUDE.md, UI is Lit components", severity="error")
+  },
+  `$list.$change($...)` as $call where {
+    $change <: or {
+      `add`,
+      `remove`,
+      `toggle`,
+      `replace`
+    },
+    $list <: or {
+      `$el.classList`,
+      `$el?.classList`
+    },
+    ! $el <: or {
+      `this`,
+      `document.body`,
+      `document.documentElement`
+    },
+    register_diagnostic(span=$call, message="A class set by hand: have the component's template set it: see CLAUDE.md, UI is Lit components", severity="error")
+  },
+  or {
+    `$el.insertBefore($...)`,
+    `$el?.insertBefore($...)`,
+    `$el.replaceChildren($...)`,
+    `$el?.replaceChildren($...)`
+  } as $call where {
+    register_diagnostic(span=$call, message="Elements moved by hand: have a component's template draw them: see CLAUDE.md, UI is Lit components", severity="error")
+  }
+}

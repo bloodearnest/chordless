@@ -103,6 +103,7 @@ export class AppHelp extends LitElement {
   }
 
   _hide(event: Event) {
+    // biome-ignore lint/plugin: a picture of this component's own that did not load, which has nothing to draw again
     ;(event.target as HTMLElement).hidden = true
   }
 
