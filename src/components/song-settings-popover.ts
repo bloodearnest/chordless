@@ -1,4 +1,4 @@
-import { css, html, LitElement } from 'lit'
+import { css, html, LitElement, nothing } from 'lit'
 import { ref } from 'lit/directives/ref.js'
 import { DialogPopup } from '../js/dialog-popup.ts'
 import { t } from '../js/text.ts'
@@ -57,6 +57,7 @@ export class SongSettingsPopover extends LitElement {
     popoverId: { type: String, attribute: 'popover-id' },
     bpmValue: { type: Number, attribute: 'bpm-value' },
     bpmLocked: { type: Boolean, attribute: 'bpm-locked' },
+    hasTempo: { attribute: false },
     bpmMin: { type: Number, attribute: 'bpm-min' },
     bpmMax: { type: Number, attribute: 'bpm-max' },
   }
@@ -65,6 +66,8 @@ export class SongSettingsPopover extends LitElement {
   declare bpmValue: number
   /** The tempo is the setlist's, and not this person's to change */
   declare bpmLocked: boolean
+  /** The tempo is offered: it is not where there is nothing to change it for (the library) */
+  declare hasTempo: boolean
   declare bpmMin: number
   declare bpmMax: number
 
@@ -222,6 +225,7 @@ export class SongSettingsPopover extends LitElement {
     this.triggerButton = null
     this.bpmValue = 120
     this.bpmLocked = false
+    this.hasTempo = true
     this.bpmMin = 40
     this.bpmMax = 240
   }
@@ -278,10 +282,35 @@ export class SongSettingsPopover extends LitElement {
     this.dispatchEvent(new SongResetClickEvent())
   }
 
-  override render() {
+  /** Row 2: the tempo */
+  #renderTempo() {
     const canDecrementBPM = this.bpmValue > this.bpmMin
     const canIncrementBPM = this.bpmValue < this.bpmMax
+    return html`
+      <label class="meta-label bpm-label">${t('settings-bpm')}</label>
+      <button
+        class="control-button"
+        @click=${this._handleBPMDecrement}
+        ?disabled=${!canDecrementBPM || this.bpmLocked}
+        aria-label=${t('settings-bpm-down')}
+        type="button"
+      >
+        −
+      </button>
+      <span class="bpm-value">${this.bpmValue || '—'}</span>
+      <button
+        class="control-button"
+        @click=${this._handleBPMIncrement}
+        ?disabled=${!canIncrementBPM || this.bpmLocked}
+        aria-label=${t('settings-bpm-up')}
+        type="button"
+      >
+        +
+      </button>
+    `
+  }
 
+  override render() {
     return html`
       <dialog
         id="${this.popoverId}"
@@ -295,27 +324,7 @@ export class SongSettingsPopover extends LitElement {
           <!-- Row 1: Key selector and Capo selector -->
           <slot name="key-selector"></slot>
 
-          <!-- Row 2: BPM controls -->
-          <label class="meta-label bpm-label">${t('settings-bpm')}</label>
-          <button
-            class="control-button"
-            @click=${this._handleBPMDecrement}
-            ?disabled=${!canDecrementBPM || this.bpmLocked}
-            aria-label=${t('settings-bpm-down')}
-            type="button"
-          >
-            −
-          </button>
-          <span class="bpm-value">${this.bpmValue || '—'}</span>
-          <button
-            class="control-button"
-            @click=${this._handleBPMIncrement}
-            ?disabled=${!canIncrementBPM || this.bpmLocked}
-            aria-label=${t('settings-bpm-up')}
-            type="button"
-          >
-            +
-          </button>
+          ${this.hasTempo ? this.#renderTempo() : nothing}
 
           <!-- Last row: Reset -->
           <button class="reset-button" @click=${this._handleReset} type="button">

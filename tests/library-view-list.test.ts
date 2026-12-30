@@ -8,6 +8,7 @@ import { expect } from '@open-wc/testing'
 import type { LitElement } from 'lit'
 import { type AppHeader, EditModeToggleEvent } from '../src/components/app-header.ts'
 import { KeyChangeEvent } from '../src/components/key-selector.ts'
+import type { MusicalMetadataDisplay } from '../src/components/musical-metadata-display.ts'
 import type { SongEditor } from '../src/components/song-editor.ts'
 import { SongSelectEvent } from '../src/components/song-list.ts'
 import { SongVersionOpenEvent, SongVersionsChangedEvent } from '../src/components/song-versions.ts'
@@ -105,6 +106,11 @@ describe('the library view', () => {
       card => card.shadowRoot?.textContent?.replace(/\s+/g, ' ').trim() ?? ''
     )
   const sheetless = () => view.querySelector('sheetless-songs')?.shadowRoot
+  /** What the header says the song is played in */
+  const said = () => {
+    const { keyValue, bpm, timeSignature } = must(view.querySelector('#library-musical-metadata')) as MusicalMetadataDisplay // biome-ignore format: one line
+    return [keyValue, bpm, timeSignature]
+  }
   const heading = () => must(view.querySelector<AppHeader>('#library-app-header')).heading
 
   describe('changing the open song itself', () => {
@@ -421,7 +427,7 @@ describe('the library view', () => {
       const song = await addChart(db, ALPHA, ADD)
       await open({ name: 'songs', songUuid: song.uuid })
       expect(heading()).to.equal('Alpha Song')
-      expect(view.querySelector('#library-song-meta-header')?.textContent).to.equal('80 BPM • 4/4')
+      expect(said()).to.deep.equal(['G', 80, '4/4'])
       view.route = { name: 'songs' }
       await view.updateComplete
       await waitUntil(() => heading() === 'Song Library', 'the song is closed')
@@ -519,7 +525,7 @@ describe('the library view', () => {
       const song = await addChart(db, '{title: Bare Song}\n\n{comment: Verse}\n[G]Bare words', ADD)
       await open({ name: 'songs', songUuid: song.uuid })
       expect(heading()).to.equal('Bare Song')
-      expect(view.querySelector('#library-song-meta-header')?.textContent).to.equal('')
+      expect(said()).to.deep.equal(['', null, ''])
     })
 
     it('is shown as Untitled when it has no title', async () => {

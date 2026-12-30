@@ -340,12 +340,12 @@ body:not([data-view='setlist']) media-player:not([active]) {
   box-sizing: border-box;
 }
 
+/* (with the margins a setlist's songs have, `.section`: the order beside it is over the one at its side, structure-viewer.ts) */
 .library-song-content {
   flex: 1;
   overflow-y: auto;
-  padding: 0;
-  /* (the song goes to its edges, and so does the order beside it: structure-viewer.ts) */
-  --song-margin: 0px;
+  overflow-x: hidden;
+  padding: 0 var(--song-margin);
 }
 
 /* (its first section's margin is inside it, so that the order beside it starts at its top) */
@@ -357,7 +357,8 @@ song-content {
    to edge (in a dark theme, a dimmed light page: theme-manager.ts). Each song is its own slide, so
    the colour moves in and out with the song as it is swiped, with no flash */
 .section:has(score-view:not([hidden])),
-.library-song-content:has(score-view:not([hidden])) {
+.library-song-content:has(score-view:not([hidden])),
+.library-song-view:has(score-view:not([hidden])) {
   background-color: var(--sheet-background);
 }
 
@@ -376,75 +377,12 @@ song-content {
   color: var(--text-secondary, #5f6b6d);
 }
 
-.song-meta-compact {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  font-size: var(--font-ui-small);
-  white-space: nowrap;
-}
-
-/* Controls hidden in normal mode, visible in edit mode */
-.edit-mode-control {
-  display: none;
-  opacity: 0;
-}
-
-/* When entering edit mode, show controls but keep opacity 0 initially */
-body.edit-mode .edit-mode-control {
-  opacity: 0;
-  transition: opacity 0.25s ease-in-out;
-}
-
-/* For flex containers (divs, buttons with flex layout) */
-body.edit-mode .reset-button {
-  display: flex;
-}
-
-/* Fade in when class is added */
-body.edit-mode .edit-mode-control.fade-in {
-  opacity: 1;
-}
-
-/* When exiting edit mode - keep visible during fade out */
-.edit-mode-control:not(.fade-in) {
-  transition: opacity 0.25s ease-in-out;
-}
-
-/* For flex containers during fade out */
-.reset-button:not(.fade-in) {
-  display: flex;
-}
-
 /* Header controls slot - add transition for animations */
 .header-controls-slot {
   display: flex;
   align-items: center;
   gap: 0.5rem;
   transition: opacity 0.3s ease-in-out;
-}
-
-.reset-button {
-  background: none;
-  border: 2px solid var(--header-text);
-  color: var(--header-text);
-  width: 2.5rem;
-  height: 2.5rem;
-  border-radius: 50%;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  font-size: var(--font-ui);
-  font-weight: bold;
-  transition:
-    opacity 0.25s ease-in-out,
-    background-color 0.2s,
-    transform 0.2s;
-}
-
-.reset-button:hover {
-  background-color: rgba(255, 255, 255, 0.2);
-  transform: scale(1.05);
 }
 
 #main-content {
@@ -612,6 +550,10 @@ body.edit-mode .edit-mode-control.fade-in {
   #main-content {
     padding-block: var(--song-margin);
     transition: background-color 0.3s;
+  }
+
+  .library-song-view {
+    padding-block: var(--song-margin);
   }
 
   /* (those margins are the page's, not the song's: while the song is shown as its lead sheet,

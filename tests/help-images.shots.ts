@@ -146,7 +146,7 @@ test('the pictures of the setlist pages and the library', async ({ page }, testI
     }
     await expect(libraryHeader).toHaveAttribute('edit-mode', '', { timeout: 1000 })
   }).toPass()
-  await shot(page.locator('#library-key-selector button').first(), 'library-key')
+  await shot(page.locator('#library-musical-metadata'), 'library-key')
 
   // ---- The setlists, on a day before the seeded one, so that it is coming up (and its date has no year, whatever year it is)
   await page.clock.setFixedTime(new Date('2026-10-08T12:00:00'))

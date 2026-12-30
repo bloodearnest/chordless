@@ -7,12 +7,16 @@
  *
  * Seeded; `?runs=` and `?seed=` on the test page look further (docs/TESTING.md, "Property tests").
  */
+
 import { expect } from '@open-wc/testing'
 import fc from 'fast-check'
 import type { AppHeader } from '../src/components/app-header.ts'
 import { KeyChangeEvent, type KeySelector } from '../src/components/key-selector.ts'
 import { SectionActionEvent, type SongSection } from '../src/components/song-section.ts'
-import { SongDisplayChangeEvent } from '../src/components/song-settings-popover.ts'
+import {
+  SongDisplayChangeEvent,
+  SongResetClickEvent,
+} from '../src/components/song-settings-popover.ts'
 import type { ChordlessDB } from '../src/js/db.ts'
 import { openDefaultSpace } from '../src/js/spaces/all-spaces.ts'
 import { afterPaint } from '../src/js/telemetry/frames.ts'
@@ -163,7 +167,9 @@ describe('a song looked at in the library', () => {
           } else if (action.do === 'reset') {
             key = 'G'
             wanted = opened
-            must(view.querySelector<HTMLElement>('#library-reset-button')).click()
+            must(view.querySelector('#library-song-settings')).dispatchEvent(
+              new SongResetClickEvent()
+            )
           } else toggleEditMode()
           // (a person taps no sooner than what they tap has been painted)
           await afterPaint()

@@ -416,7 +416,9 @@ help-library-edit-mode-edit-label = Edit
 help-library-edit-mode-edit-text = Turns edit mode on and off.
 help-library-edit-mode-the-song-heading = Edit mode: the whole song
 help-library-edit-mode-the-key-key-label = Key
-help-library-edit-mode-the-key-key-text = Change the key the song is shown in.
+help-library-edit-mode-the-key-key-text = What is said of the song at the top of the page becomes a button. Tap it to change the key the song is shown in.
+help-library-edit-mode-the-key-reset-label = Reset to Defaults
+help-library-edit-mode-the-key-reset-text = In the same place. It puts the song back as it was: its key, and which sections are shown.
 help-library-edit-mode-the-song-show-label = Show
 help-library-edit-mode-the-song-show-text = Show the whole song as lyrics, chords, both, or its lead sheet if it has one. Sections with no words are folded up when you choose lyrics.
 help-library-edit-mode-each-section-of-the-heading = Edit mode: each section of the song
@@ -1726,7 +1728,6 @@ settings-display-lyrics = Lyrics
 settings-display-chords = Chords
 settings-display-sheet = Lead sheet
 settings-reset = Reset to Defaults
-settings-reset-label = Reset song
 
 ## The media player
 
