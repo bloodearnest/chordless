@@ -53,76 +53,110 @@ export async function refreshUpcoming(
   const incoming = new Map(setlists.map(row => [row.setlistId, row]))
   if (incoming.size !== setlists.length) return
 
-  // The first sync can be interrupted before setlists have ever been applied.
+  // Keep the same 50-write budget across the initial pass and chart arrivals.
+  // A waiting setlist is indexed just by its first missing song. Recheck all its
+  // dependencies and any intervening edits in the transaction that saves it.
+  let remaining = 50
+  let later: string[] = []
+  let etag = state.etag
+  const waiting = new Map<string, string[]>()
+  if (state.enabled && state.complete) await apply()
   try {
-    await refreshCharts(db, delivery, send, today, setlists)
+    await refreshCharts(db, delivery, send, today, setlists, async id => {
+      const ids = waiting.get(id)
+      if (ids) await apply(ids)
+    })
   } catch {
-    // An unavailable library must not prevent a setlist using charts already here.
+    // A failed library read leaves the playable changes committed.
   }
-  if (!state.enabled || !state.complete) return
-  const tx = db.transaction(
-    ['space_data', 'space_outbox', 'setlists', 'songs', 'chordpro'],
-    'readwrite'
-  )
-  const states = tx.objectStore('space_data')
-  const current = await requestResult<SpaceDataState | undefined>(states.get(state.id))
-  if (!current?.enabled || !current.complete || current.probing || current.etag !== state.etag)
-    return
-  const lists = tx.objectStore('setlists')
-  const pending = tx.objectStore('space_outbox').index('record')
-  const upcoming: Setlist[] = await requestResult(
-    lists.index('date').getAll(IDBKeyRange.lowerBound(today))
-  )
-  // Include moves in both directions, sorting by the earlier of the two service dates.
-  const existing = new Map(upcoming.map(row => [row.id, row]))
-  const dates = new Map<string, string>()
-  for (const row of upcoming) if (row.teamId === teamId) dates.set(row.id, row.date)
-  for (const row of setlists) {
-    const old = dates.get(row.setlistId)
-    if (row.date >= today && (!old || row.date < old)) dates.set(row.setlistId, row.date)
-  }
-  const charts = new Map<string, boolean>()
-  async function playable(row: SpaceSetlist) {
-    for (const { songUuid } of row.songs) {
-      if (!charts.has(songUuid)) {
-        const song = await requestResult<SongRecord | undefined>(
-          tx.objectStore('songs').get(songUuid)
-        )
-        charts.set(
-          songUuid,
-          Boolean(
-            song &&
-              !song.deletedAt &&
-              (await requestResult(tx.objectStore('chordpro').getKey(song.chordproFileId)))
-          )
-        )
+
+  // A missing chart may never arrive. Fill any unused places with later playable sets.
+  if (remaining && later.length) await apply(later)
+
+  async function apply(retry?: string[]) {
+    const tx = db.transaction(
+      ['space_data', 'space_outbox', 'setlists', 'songs', 'chordpro'],
+      'readwrite'
+    )
+    const states = tx.objectStore('space_data')
+    const current = await requestResult<SpaceDataState | undefined>(states.get(state.id))
+    if (!current?.enabled || !current.complete || current.probing || current.etag !== etag) return
+    const lists = tx.objectStore('setlists')
+    const pending = tx.objectStore('space_outbox').index('record')
+    const existing = new Map<string, Setlist>()
+    let ids = retry
+    if (!ids) {
+      const dates = new Map<string, string>()
+      const upcoming: Setlist[] = await requestResult(
+        lists.index('date').getAll(IDBKeyRange.lowerBound(today))
+      )
+      // Include moves in both directions, sorting by the earlier of the two service dates.
+      for (const row of upcoming) {
+        existing.set(row.id, row)
+        if (row.teamId === teamId) dates.set(row.id, row.date)
       }
-      if (!charts.get(songUuid)) return false
+      for (const row of setlists) {
+        const old = dates.get(row.setlistId)
+        if (row.date >= today && (!old || row.date < old)) dates.set(row.setlistId, row.date)
+      }
+      ids = [...dates].sort((a, b) => a[1].localeCompare(b[1])).map(([id]) => id)
     }
-    return true
-  }
-  const changes = new Map<string, Setlist | null>()
-  for (const [id] of [...dates].sort((a, b) => a[1].localeCompare(b[1]))) {
-    const old = existing.get(id) ?? (await requestResult<Setlist | undefined>(lists.get(id)))
-    if (old && (old.teamId !== teamId || !old.version || old.received)) continue
-    const row = incoming.get(id)
-    if (row && old?.version === row.version && old.modifiedDate === row.modifiedAt) continue
-    if (await requestResult(pending.getKey(['setlist', id]))) continue
-    if (!row) changes.set(id, null)
-    else if (await playable(row)) {
-      const next = localRecord('setlist', row, old) as Setlist
-      if (teamId) next.teamId = teamId
-      changes.set(id, next)
+    const charts = new Map<string, boolean>()
+    async function playable(row: SpaceSetlist) {
+      for (const { songUuid } of row.songs) {
+        if (!charts.has(songUuid)) {
+          const song = await requestResult<SongRecord | undefined>(
+            tx.objectStore('songs').get(songUuid)
+          )
+          charts.set(
+            songUuid,
+            Boolean(
+              song &&
+                !song.deletedAt &&
+                (await requestResult(tx.objectStore('chordpro').getKey(song.chordproFileId)))
+            )
+          )
+        }
+        if (!charts.get(songUuid)) {
+          const blocked = waiting.get(songUuid) ?? []
+          blocked.push(row.setlistId)
+          waiting.set(songUuid, blocked)
+          return false
+        }
+      }
+      return true
     }
-    if (changes.size === 50) break
+    const changes = new Map<string, Setlist | null>()
+    let reserved = 0
+    for (const [index, id] of ids.entries()) {
+      const old = existing.get(id) ?? (await requestResult<Setlist | undefined>(lists.get(id)))
+      if (old && (old.teamId !== teamId || !old.version || old.received)) continue
+      const row = incoming.get(id)
+      if (row && old?.version === row.version && old.modifiedDate === row.modifiedAt) continue
+      if (await requestResult(pending.getKey(['setlist', id]))) continue
+      if (!row) changes.set(id, null)
+      else if (await playable(row)) {
+        const next = localRecord('setlist', row, old) as Setlist
+        if (teamId) next.teamId = teamId
+        changes.set(id, next)
+      }
+      // Reserve a place for each earlier service while its charts download.
+      else if (!retry) reserved++
+      if (changes.size + reserved === remaining) {
+        if (reserved) later = ids.slice(index + 1)
+        break
+      }
+    }
+    if (!changes.size) return
+    for (const [id, row] of changes) {
+      if (row) lists.put(row)
+      else lists.delete(id)
+    }
+    // Never advance the foreground validator past omitted history, people or missing charts.
+    states.put({ ...current, etag: null })
+    await transactionDone(tx)
+    remaining -= changes.size
+    etag = null
+    announceDataChange({ spaceId, kind: 'setlist', ids: [...changes.keys()], origin: 'sync' })
   }
-  if (!changes.size) return
-  for (const [id, row] of changes) {
-    if (row) lists.put(row)
-    else lists.delete(id)
-  }
-  // Never advance the foreground validator past omitted history, people or missing charts.
-  states.put({ ...current, etag: null })
-  await transactionDone(tx)
-  announceDataChange({ spaceId, kind: 'setlist', ids: [...changes.keys()], origin: 'sync' })
 }

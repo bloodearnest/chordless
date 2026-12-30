@@ -78,9 +78,15 @@ snapshot. The worker looks at today in local time and later dates, earliest firs
 complete snapshot can remove a synced upcoming set. A pending edit, even one queued during the
 request, protects its setlist. Past-only changes, people and private overlays wait for the page.
 
-The worker checks song and chart availability in the local IndexedDB database before replacing a
-setlist. If anything is missing, the last playable copy stays in place until song sync catches up.
-After any writes it clears the foreground ETag so the page can reconcile everything left out.
+The worker commits playable changes before asking for the song index. A key change, reorder
+or shared annotation can arrive even if a large chart download stalls. For each setlist that
+needs a missing chart, the worker keeps the last playable copy and remembers the first missing
+song for this wake. As each verified chart commits, it rechecks the affected setlists, including
+any newly queued edits, in the local IndexedDB database. An unrelated slow download can carry on.
+
+Within the 50 changes, earlier services waiting on charts keep their places. After downloads
+finish, later playable services can use any places left over. After any writes the worker clears
+the foreground ETag so the page can reconcile everything left out.
 The Chromium test simulates periodic permission and dispatch after the last tab closes. The actual
 schedule and power restrictions still need verification on Android.
 
