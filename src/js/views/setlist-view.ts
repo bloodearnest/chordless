@@ -1,10 +1,11 @@
 import { html, nothing, type PropertyValues } from 'lit'
 import { t } from '../text.ts'
+import '../../components/add-song-modal.ts'
 import '../../components/app-header.ts'
 import '../../components/app-modal.ts'
 import '../../components/capo-selector.ts'
 import '../../components/key-selector.ts'
-import '../../components/open-songselect.ts'
+import '../../components/live-status.ts'
 import '../../components/pitch-selector.ts'
 import '../../components/musical-metadata-display.ts'
 import '../../components/setlist-bar.ts'
@@ -59,16 +60,7 @@ export function setlistTemplate({
         show-info-button
       >
         <setlist-sync-mark slot="live" id="setlist-sync"></setlist-sync-mark>
-        <button
-          slot="live"
-          class="live-status"
-          id="live-status"
-          aria-label=${t('live-status-connecting')}
-          aria-disabled="true"
-          hidden
-        >
-          <app-icon name="radio" size="24"></app-icon>
-        </button>
+        <live-status slot="live"></live-status>
         <div slot="controls" class="header-controls-slot">
           <!-- Musical metadata display / settings trigger -->
           <musical-metadata-display
@@ -120,22 +112,7 @@ export function setlistTemplate({
       >
       </app-modal>
 
-      <app-modal id="add-song-modal" size="fullscreen">
-        <div slot="header" class="song-library-header">
-          <input
-            type="text"
-            id="add-song-search-input"
-            class="song-search-input"
-            placeholder=${t('songs-search')}
-            autocomplete="off"
-          />
-        </div>
-        <open-songselect id="add-song-songselect"></open-songselect>
-        <div id="add-song-results" class="song-library-list">
-          <p style="text-align: center; color: #95a5a6">${t('songs-search-start')}</p>
-        </div>
-      </app-modal>
-      <song-version-dialog id="add-song-version-dialog"></song-version-dialog>
+      <add-song-modal></add-song-modal>
       <song-twice-dialog id="song-twice-dialog"></song-twice-dialog>
 
       <app-modal
@@ -143,27 +120,21 @@ export function setlistTemplate({
         type="confirm"
         heading=${t('confirm-setlist-delete-heading')}
         confirm-label=${t('confirm-setlist-delete-button')}
-      >
-        <p id="delete-setlist-text"></p>
-      </app-modal>
+      ></app-modal>
 
       <app-modal
         id="move-setlist-modal"
         type="confirm"
         heading=${t('confirm-setlist-move-heading')}
         confirm-label=${t('confirm-setlist-move-button')}
-      >
-        <p id="move-setlist-text"></p>
-      </app-modal>
+      ></app-modal>
 
       <app-modal
         id="delete-song-modal"
         type="confirm"
         heading=${t('confirm-song-remove-heading')}
         confirm-label=${t('confirm-song-remove-button')}
-      >
-        <p id="delete-song-text"></p>
-      </app-modal>
+      ></app-modal>
     `
 }
 

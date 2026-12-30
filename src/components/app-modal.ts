@@ -429,9 +429,11 @@ export class AppModal extends LitElement {
 
   /**
    * Show the modal and wait for an answer (type='confirm').
+   * @param message What it asks, where that is not the same each time
    * @returns true if confirmed, false if cancelled or closed
    */
-  ask(): Promise<boolean> {
+  ask(message = this.message): Promise<boolean> {
+    this.message = message
     return new Promise<boolean>(resolve => {
       let confirmed = false
       const onConfirm = () => {

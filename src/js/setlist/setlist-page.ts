@@ -1,3 +1,4 @@
+import { type AddSongModal, AddSongPickEvent } from '../../components/add-song-modal.ts'
 import {
   type AppHeader,
   EditModeToggleEvent,
@@ -11,6 +12,7 @@ import {
   ReplaceDeletedSongEvent,
 } from '../../components/deleted-song-note.ts'
 import { KeyChangeEvent, type KeySelector } from '../../components/key-selector.ts'
+import { LiveLeadEvent } from '../../components/live-status.ts'
 import {
   type MusicalMetadataDisplay,
   SongSettingsClickEvent,
@@ -90,11 +92,7 @@ import { findSetlistSpace, openDefaultSpace } from '../spaces/all-spaces.ts'
 import { leaderName } from '../spaces/leaders.ts'
 import { ensureDefaultSpace, getSpaceById } from '../spaces/space.ts'
 import { goLive, leaveLive } from '../sync/live.ts'
-import {
-  getLiveSyncCanLead,
-  LiveFollowEvent,
-  LiveSyncStatusEvent,
-} from '../sync/live-sync-status.ts'
+import { LiveFollowEvent, LiveSyncStatusEvent } from '../sync/live-sync-status.ts'
 import { describeSetlistChange } from '../sync/setlist-diff.ts'
 import { setlistContentHash } from '../sync/setlist-hash.ts'
 import { hasUnsentChanges, syncSpaceDataFor } from '../sync/space-data-runtime.ts'
@@ -115,7 +113,6 @@ import { errorMessage } from '../utils/errors.ts'
 import { showStatusMessage } from '../utils/status-message.ts'
 import type { ViewState } from '../views/page-view.ts'
 import { AccessController } from './access-controller.ts'
-import { AddSongModal } from './add-song-modal.ts'
 import { AnnotationsController } from './annotations-controller.ts'
 import { onlyKeysChanged, placeOfViewed } from './changed-setlist.ts'
 import { DetailsController } from './details-controller.ts'
@@ -235,7 +232,6 @@ export class SetlistPage {
   _programmaticScrollTimeout?: ReturnType<typeof setTimeout>
   _onSectionDefaultsChanged: () => void
   _onLiveChange: () => void
-  _addSongModal: AddSongModal
 
   /**
    * @param options.root the view this page is in: it looks for its elements there
@@ -303,12 +299,6 @@ export class SetlistPage {
     this._onSectionDefaultsChanged = this._handleSectionDefaultsChanged.bind(this)
 
     this._onLiveChange = () => this.header.refreshLive()
-
-    this._addSongModal = new AddSongModal({
-      root: this.root,
-      getDb: () => this._database(),
-      onPick: song => void this.addPicked(song),
-    })
   }
 
   /** The space the setlist is in (a section's song may have preferences of the user's) */
@@ -1063,10 +1053,17 @@ export class SetlistPage {
       { signal }
     )
 
-    $('#live-status')?.addEventListener(
-      'click',
+    $('add-song-modal')?.addEventListener(
+      AddSongPickEvent.type,
+      ({ song }) => void this.addPicked(song),
+      { signal }
+    )
+
+    $('live-status')?.addEventListener(
+      LiveLeadEvent.type,
       () => {
-        if (getLiveSyncCanLead() && this.currentSongIndex >= 0 && !this.header.leadToSong())
+        // (the header shows the song a moment longer, as it fades to the overview)
+        if (this.currentSongIndex >= 0 && !this.header.leadToSong())
           toast(t('live-lead-failed'), { kind: 'error' })
       },
       { signal }
@@ -2066,6 +2063,10 @@ export class SetlistPage {
     navMenu.showOverviewLink = this.currentSongIndex >= 0
   }
 
+  get _addSongModal(): AddSongModal | null {
+    return this.root.querySelector('add-song-modal')
+  }
+
   /** A song was chosen to be added: one that the setlist has already can be gone to in place of that */
   async addPicked(song: SongWithContent): Promise<void> {
     const there = this.currentSetlist && songAlreadyIn(this.currentSetlist, song)
@@ -2074,7 +2075,7 @@ export class SetlistPage {
     const answer = await dialog?.ask(there.message)
     if (answer === 'add') return this.addSongToSetlist(song)
     if (answer !== 'go') return
-    this._addSongModal.close()
+    this._addSongModal?.close()
     // (a sync can have moved it while this was asked)
     const place = this.access.placeOf(there.entry)
     if (place >= 0) void this.navigateTo(place)
@@ -2114,7 +2115,7 @@ export class SetlistPage {
       })
       if (!saved) return
 
-      this._addSongModal.close()
+      this._addSongModal?.close()
 
       // Reload the setlist to show the new song
       await this.renderSetlist(id)
@@ -2131,17 +2132,16 @@ export class SetlistPage {
   /** Offer songs to add to the setlist (someone else's: once they have said who the song is for) */
   async addSong() {
     if (this.access.isFor === 'ask' && !(await this.access.ask())) return
-    void this._addSongModal.open()
+    void this._addSongModal?.open(this._database())
   }
 
   async showDeleteSongConfirmation(shownAt: number, song: RuntimeSong) {
     const index = await this.access.agreeToChange(shownAt)
     if (index < 0) return
-    const text = this.root.querySelector<HTMLElement>('#delete-song-text')
-    if (text) text.textContent = t('confirm-song-remove-message', { title: song.title })
     // ask() settles on confirm, cancel or close, leaving no listener behind: a
     // confirm handler left by a cancelled ask would delete a second song later
-    if (await this.root.querySelector<AppModal>('#delete-song-modal')?.ask()) {
+    const words = t('confirm-song-remove-message', { title: song.title })
+    if (await this.root.querySelector<AppModal>('#delete-song-modal')?.ask(words)) {
       await this.deleteSongFromSetlist(index)
     }
   }

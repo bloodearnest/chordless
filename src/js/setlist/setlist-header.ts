@@ -9,6 +9,7 @@
 import type { AppHeader } from '../../components/app-header.ts'
 import type { CapoSelector } from '../../components/capo-selector.ts'
 import type { KeySelector } from '../../components/key-selector.ts'
+import type { LiveStatusIcon } from '../../components/live-status.ts'
 import type { MusicalMetadataDisplay } from '../../components/musical-metadata-display.ts'
 import type { PitchSelector } from '../../components/pitch-selector.ts'
 import type { SetlistOverview } from '../../components/setlist-overview.ts'
@@ -35,7 +36,6 @@ import {
   getLiveSyncStatus,
   leadFollowers,
 } from '../sync/live-sync-status.ts'
-import { t } from '../text.ts'
 import { normalizeCapo } from '../utils/capo.ts'
 import { formatSetlistDate, setlistTitle } from '../utils/date-utils.ts'
 import { sleep } from '../utils/sleep.ts'
@@ -400,45 +400,14 @@ export class SetlistHeader {
     return buildUrl(route) + (route.name === 'share' ? location.hash : '')
   }
 
-  /**
-   * The live icon: grey while the channel is down, a blue radio symbol once it is up and this device can only
-   * receive, a blue circle with a white symbol for a leader (a writer on a team's setlist), who also sees how many
-   * other devices have the setlist open. A leader can press it on a song to move everyone to that song. It is not
-   * there when there is no room to join.
-   */
+  /** What the live icon goes by: the channel, whether the person can move everyone and how many there are, and whether there is a song to move them to */
   refreshLive() {
-    const icon = this.#find('#live-status')
+    const icon = this.#find<LiveStatusIcon>('live-status')
     if (!icon) return
-    const sync = getLiveSyncStatus()
-    icon.hidden = !sync
-    delete icon.dataset.sync
-    delete icon.dataset.role
-    delete icon.dataset.lead
-    delete icon.dataset.others
-    if (!sync) return
-    icon.dataset.sync = sync
-    const leader = getLiveSyncCanLead()
-    const others = getLiveSyncOthers()
-    if (sync === 'connected') icon.dataset.role = leader ? 'leader' : 'follower'
-    const lead = leader && this.#song !== null
-    if (lead) icon.dataset.lead = 'true'
-    // (the count is the leader's, and "9+" is as much as the badge has room for)
-    if (leader && others > 0) icon.dataset.others = others > 9 ? '9+' : String(others)
-    const label =
-      leader && others > 0
-        ? t(lead ? 'live-status-lead-others' : 'live-status-others', { count: others })
-        : lead
-          ? t('live-status-lead')
-          : t(
-              sync === 'connected'
-                ? 'live-status-connected'
-                : sync === 'connecting'
-                  ? 'live-status-connecting'
-                  : 'live-status-offline'
-            )
-    icon.setAttribute('aria-label', label)
-    icon.title = label
-    icon.setAttribute('aria-disabled', String(!lead))
+    icon.sync = getLiveSyncStatus()
+    icon.leader = getLiveSyncCanLead()
+    icon.others = getLiveSyncOthers()
+    icon.onSong = this.#song !== null
   }
 
   /** The mark that says whether what was changed here is on the server: not of a share that was received, which is nobody's to send */

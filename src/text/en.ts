@@ -2121,7 +2121,6 @@ print-ccli-licence = CCLI License # { $number }
 # At the top of every printed page, large: where the song is in the setlist. { $number } is its place and { $total } how many songs.
 print-song-of = Song { $number } of { $total }
 songs-search = Search songs by title, artist, or lyrics...
-songs-search-start = Start typing to search songs...
 
 # A song of another space, shown in the library. { $source } is that space.
 library-select = Select a song to view

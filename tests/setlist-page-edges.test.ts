@@ -8,9 +8,11 @@ import { SongSettingsClickEvent } from '../src/components/musical-metadata-displ
 import { SongSelectEvent } from '../src/components/song-list.ts'
 import type { SongSettingsPopover } from '../src/components/song-settings-popover.ts'
 import { getSongWithContent } from '../src/js/library/song-read.ts'
+import type { RuntimeSong } from '../src/js/setlist/runtime-songs.ts'
 import { SetlistPage } from '../src/js/setlist/setlist-page.ts'
 import { setCapoPreference } from '../src/js/settings/preferences.ts'
 import { getLive, goLive, leaveLive } from '../src/js/sync/live.ts'
+import type { LiveStatus } from '../src/js/sync/live-channel.ts'
 import {
   announceLiveSyncStatus,
   LiveFollowEvent,
@@ -91,13 +93,13 @@ describe('the setlist page: corners', () => {
 
   it('adds the song picked in the add-song dialog', async () => {
     await rig.open(2)
-    await rig.page._addSongModal.open()
+    await must(rig.page._addSongModal).open(rig.db)
     const list = must($$<HTMLElement>('#add-song-results song-list')[0])
     const song = await getSongWithContent(rig.songs[2].uuid, rig.db)
     list.dispatchEvent(new SongSelectEvent(song, 0, new Event('click')))
     await waitUntil(() => rig.page.songs.map(entry => entry.title).includes('Charlie'))
     expect(rig.page.songs.map(entry => entry.title)).to.include('Charlie')
-    rig.page._addSongModal.close()
+    rig.page._addSongModal?.close()
   })
 
   it('lets the observer watch again once a smooth scroll is done', async () => {
@@ -254,7 +256,7 @@ describe('the setlist page: corners', () => {
     rig.page.showSong(0, true)
     for (const selector of [
       '#setlist-print-dialog',
-      '#live-status',
+      'live-status',
       '#setlist-share',
       '#app-header',
       '#key-selector',
@@ -326,6 +328,16 @@ describe('the setlist page: corners', () => {
       announceLiveSyncStatus(window, null)
     })
     const dot = () => must($<HTMLElement>('#live-status'))
+    const drawn = () => $<HTMLElementTagNameMap['live-status']>('live-status')?.updateComplete
+    /** The channel says how it is, and the icon has it */
+    const announce = async (sync: LiveStatus | null, canLead?: boolean, others?: number) => {
+      announceLiveSyncStatus(window, sync, canLead, others)
+      await drawn()
+    }
+    const showHeader = async (song: RuntimeSong | null) => {
+      await rig.page.header.show(song, true)
+      await drawn()
+    }
 
     it("joins the setlist's room when it is opened, and leaves it when the page is", async () => {
       const setlist = await rig.open()
@@ -341,41 +353,41 @@ describe('the setlist page: corners', () => {
         sent.push(place)
         return true
       })
-      announceLiveSyncStatus(window, 'connected', true)
+      await announce('connected', true)
       rig.page.showSong(1, true)
-      await rig.page.header.show(rig.page.songs[1], true)
+      await showHeader(rig.page.songs[1])
       expect(dot().dataset.lead).to.equal('true')
       expect(dot().getAttribute('aria-label')).to.equal('Move everyone to this song')
       dot().click()
       expect(sent).to.deep.equal([{ setlist: rig.page.currentSetlist?.id, song: 1 }])
       rig.page.currentSongIndex = -1
-      await rig.page.header.show(null, true)
+      await showHeader(null)
       expect(dot().dataset.lead, 'nothing to lead from on the overview').to.equal(undefined)
       setLeadSender(null)
     })
 
     it('shows a leader how many other devices have the setlist open, up to 9+', async () => {
       await rig.open()
-      announceLiveSyncStatus(window, 'connected', true, 0)
+      await announce('connected', true, 0)
       expect(dot().dataset.role).to.equal('leader')
       expect(dot().dataset.others, 'nobody else: no badge').to.equal(undefined)
-      announceLiveSyncStatus(window, 'connected', true, 2)
+      await announce('connected', true, 2)
       expect(dot().dataset.others).to.equal('2')
       expect(dot().title).to.equal('2 other devices have this setlist open')
-      announceLiveSyncStatus(window, 'connected', true, 1)
+      await announce('connected', true, 1)
       expect(dot().title).to.equal('1 other device has this setlist open')
-      announceLiveSyncStatus(window, 'connected', true, 12)
+      await announce('connected', true, 12)
       expect(dot().dataset.others).to.equal('9+')
       rig.page.showSong(0, true)
-      await rig.page.header.show(rig.page.songs[0], true)
+      await showHeader(rig.page.songs[0])
       expect(dot().title, 'on a song it is the button').to.equal(
         'Move everyone to this song (12 other devices)'
       )
       rig.page.currentSongIndex = -1
-      await rig.page.header.show(null, true)
-      announceLiveSyncStatus(window, 'connected', false, 5)
+      await showHeader(null)
+      await announce('connected', false, 5)
       expect(dot().dataset.others, 'only a leader sees the count').to.equal(undefined)
-      announceLiveSyncStatus(window, 'offline', true, 5)
+      await announce('offline', true, 5)
       expect(dot().dataset.role, 'grey').to.equal(undefined)
       expect(dot().dataset.others).to.equal(undefined)
     })
@@ -398,25 +410,25 @@ describe('the setlist page: corners', () => {
     it('shows whether the channel is up, on the overview and a song, and nothing when there is none', async () => {
       await rig.open()
       expect(dot().hidden, 'no channel (not a team space)').to.equal(true)
-      announceLiveSyncStatus(window, 'connected')
+      await announce('connected')
       expect(dot().hidden).to.equal(false)
       expect(dot().dataset.sync).to.equal('connected')
       expect(dot().dataset.role, 'receives only').to.equal('follower')
       expect(dot().getAttribute('aria-label')).to.equal('Changes from other devices arrive at once')
-      announceLiveSyncStatus(window, 'connecting')
+      await announce('connecting')
       expect(dot().getAttribute('aria-label')).to.equal('Reaching the other devices')
-      announceLiveSyncStatus(window, 'offline')
+      await announce('offline')
       expect(dot().dataset.sync).to.equal('offline')
       expect(dot().title).to.equal('Changes from other devices arrive within a minute')
 
       rig.page.showSong(0, true)
-      await rig.page.header.show(rig.page.songs[0], true)
+      await showHeader(rig.page.songs[0])
       expect(dot().hidden).to.equal(false)
       expect(dot().dataset.lead, 'a reader has nothing to press').to.equal(undefined)
-      await rig.page.header.show(null, true)
+      await showHeader(null)
       expect(dot().hidden).to.equal(false)
 
-      announceLiveSyncStatus(window, null)
+      await announce(null)
       expect(dot().hidden).to.equal(true)
     })
 
@@ -434,7 +446,7 @@ describe('the setlist page: corners', () => {
 
     it('has nothing to update when the page has no dot', async () => {
       await rig.open()
-      dot().remove()
+      $('live-status')?.remove()
       expect(() => rig.page.header.refreshLive()).to.not.throw()
     })
   })

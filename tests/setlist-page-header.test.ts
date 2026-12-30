@@ -79,23 +79,20 @@ describe('the setlist page: header, menu and keys', () => {
       overview.dispatchEvent(new OverviewSongClickEvent(1))
       expect(urls().at(-1)).to.match(/\/song\/1$/)
 
-      let asked = 0
+      const asked: (string | undefined)[] = []
       const modal = must($<AppModal>('#delete-song-modal'))
-      modal.ask = async () => {
-        asked++
+      modal.ask = async words => {
+        asked.push(words)
         return false
       }
       overview.dispatchEvent(new OverviewSongDeleteEvent(0))
-      await waitUntil(() => asked === 1)
-      expect(asked).to.equal(1)
-      expect($('#delete-song-text')?.textContent).to.equal(
-        t('confirm-song-remove-message', { title: 'Alpha' })
-      )
+      await waitUntil(() => asked.length === 1)
+      expect(asked).to.deep.equal([t('confirm-song-remove-message', { title: 'Alpha' })])
       overview.dispatchEvent(new OverviewSongDeleteEvent(99))
-      expect(asked).to.equal(1)
+      expect(asked).to.have.length(1)
 
       let opened = 0
-      rig.page._addSongModal.open = async () => {
+      must(rig.page._addSongModal).open = async () => {
         opened++
       }
       overview.dispatchEvent(new OverviewAddSongEvent())
@@ -1433,8 +1430,8 @@ describe('the setlist page: header, menu and keys', () => {
       const { setlist } = await ready()
       const asked = async () => {
         let seen = ''
-        must($<AppModal>('#delete-setlist-modal')).ask = async () => {
-          seen = $('#delete-setlist-text')?.textContent ?? ''
+        must($<AppModal>('#delete-setlist-modal')).ask = async words => {
+          seen = words ?? ''
           return false
         }
         await rig.page.details.delete()
@@ -1595,8 +1592,8 @@ describe('the setlist page: header, menu and keys', () => {
         await rig.db.saveSetlist(led)
         rig.page.currentSetlist = led
         let seen = ''
-        must($<AppModal>('#move-setlist-modal')).ask = async () => {
-          seen = $('#move-setlist-text')?.textContent ?? ''
+        must($<AppModal>('#move-setlist-modal')).ask = async words => {
+          seen = words ?? ''
           return true
         }
 

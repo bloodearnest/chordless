@@ -14,7 +14,7 @@ tests find `.song-container`, `.section`, `#overview` and `#song-N`.
 Each is of use alone, and the work can stop after any of them.
 
 1. **Two faults of the header** (done): a song twice in a row in two keys, and a fade that ended after the page had moved on.
-2. **Small parts**: the live button (`#live-status`), the words of the confirmation dialogs, and the Add Song window.
+2. **Small parts** (done): the live button (`<live-status>`), the words of the confirmation dialogs (`modal.ask(words)`), and the Add Song window (`<add-song-modal>`).
 3. **The header**, drawn from one description of what it shows. Edit mode is in it: it is now set by hand on six parts, by `enterEditMode`, `leaveEditMode` (there are two) and the methods that
    show a key, a capo and a pitch.
 4. **One song's place in the row**: its chart, the note for a song that is missing, and the one for a song that was deleted. A place is told by itself when to draw, so that one song a frame

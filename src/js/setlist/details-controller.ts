@@ -188,14 +188,6 @@ export class DetailsController {
 
   // ==================== Taking it away ====================
 
-  /** Ask in one of the page's questions, with what it is about in words */
-  async #ask(name: 'delete' | 'move', words: string): Promise<boolean> {
-    const modal = this.#find<AppModal>(`#${name}-setlist-modal`)
-    const text = modal?.querySelector(`#${name}-setlist-text`)
-    if (text) text.textContent = words
-    return Boolean(await modal?.ask())
-  }
-
   /** Delete this setlist, after asking, and go home. A toast offers Undo for a while */
   async delete(): Promise<void> {
     const { currentSetlist: setlist } = this.#host
@@ -204,7 +196,7 @@ export class DetailsController {
     const words = onChordless(space)
       ? t('confirm-setlist-delete-shared', { space: spaceTitle(space) })
       : t('confirm-setlist-delete-local')
-    if (!(await this.#ask('delete', words))) return
+    if (!(await this.#find<AppModal>('#delete-setlist-modal')?.ask(words))) return
     const database = this.#host._database()
     const { spaceId } = database
     let removed: RemovedSetlist | undefined
@@ -244,7 +236,7 @@ export class DetailsController {
     if (!target || here.team?.churchId || target.team?.churchId) return
     const title = setlistTitle(setlist, 'short')
     const words = t('confirm-setlist-move-message', { title, from: here.name, to: target.name })
-    if (!(await this.#ask('move', words))) return
+    if (!(await this.#find<AppModal>('#move-setlist-modal')?.ask(words))) return
     try {
       const destination = await openSpace(target.id)
       try {
