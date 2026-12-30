@@ -1,7 +1,8 @@
 /** Add a chart to a library as a song, or as a variant of one it has */
 
+import { chartFields } from '../chart/chart-fields.ts'
 import { ChordProParser } from '../chart/parser.ts'
-import type { ChartEdit, ChartMetadata, SongInput, SongRecord } from '../data-types.ts'
+import type { ChartEdit, ChartMetadata, SongRecord } from '../data-types.ts'
 import type { ChordlessDB } from '../db.ts'
 import { t } from '../text.ts'
 import { ulid } from '../ulid.ts'
@@ -10,6 +11,8 @@ import { hashText } from '../utils/hash.ts'
 import { type ChartIdentity, chartIdentity, findExistingSong } from './song-identity.ts'
 import { defaultDB } from './song-read.ts'
 import { songSource } from './song-source.ts'
+
+export { chartFields } from '../chart/chart-fields.ts'
 
 /** Store a chart's text as a new chordpro file; its id */
 async function saveNewChordPro(
@@ -244,24 +247,6 @@ export async function addChart(
   )
   known.add(added)
   return added
-}
-
-/** The song fields that come from its chart's metadata */
-export function chartFields(
-  metadata: ChartMetadata
-): Pick<
-  SongInput,
-  'author' | 'copyright' | 'key' | 'originalKey' | 'tempo' | 'originalTempo' | 'time'
-> {
-  return {
-    author: metadata.artist || metadata.author || null,
-    copyright: metadata.copyright || null,
-    key: metadata.key || null,
-    originalKey: metadata.key || null, // Preserve imported key for reset
-    tempo: metadata.tempo || null,
-    originalTempo: metadata.tempo || null, // Preserve imported tempo for reset
-    time: metadata.time || null,
-  }
 }
 
 /**

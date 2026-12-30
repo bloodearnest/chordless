@@ -12,7 +12,7 @@ import type {
   SpaceOutboxRecord,
 } from './data-types.ts'
 import { upgradeSchema } from './db-schema.ts'
-import { fillEntryMetadata, writeSongIndex } from './db-song-index.ts'
+import { commitLibraryBundle, fillEntryMetadata, writeSongIndex } from './db-song-index.ts'
 import {
   DatabaseNewerError,
   DatabaseTooOldError,
@@ -674,32 +674,9 @@ export class ChordlessDB {
     score: ScoreRecord | null,
     expected?: { song?: SongRecord; chart?: ChordProRecord; score?: ScoreRecord }
   ): Promise<boolean> {
-    if (chart.id !== song.chordproFileId)
-      throw new Error('A library chart must use the song’s chordproFileId')
     const tx = this.#transaction(['songs', 'song_index', 'chordpro', 'scores'], 'readwrite')
-    const previous = (await requestResult(tx.objectStore('songs').get(song.uuid))) as
-      | SongRecord
-      | undefined
-    if (expected) {
-      const currentChart = previous
-        ? await requestResult(tx.objectStore('chordpro').get(previous.chordproFileId))
-        : undefined
-      const currentScore = await requestResult(tx.objectStore('scores').get(song.uuid))
-      if (
-        JSON.stringify(previous) !== JSON.stringify(expected.song) ||
-        JSON.stringify(currentChart) !== JSON.stringify(expected.chart) ||
-        JSON.stringify(currentScore) !== JSON.stringify(expected.score)
-      )
-        return false
-    }
-    if (previous && previous.chordproFileId !== song.chordproFileId)
-      tx.objectStore('chordpro').delete(previous.chordproFileId)
-    tx.objectStore('chordpro').put(chart)
-    tx.objectStore('songs').put(withNumericSongTempos(song))
-    if (score) tx.objectStore('scores').put(score)
-    else tx.objectStore('scores').delete(song.uuid)
-    await writeSongIndex(tx, song)
-    await transactionDone(tx)
+    if (!(await commitLibraryBundle(tx, withNumericSongTempos(song), chart, score, expected)))
+      return false
     this.#changed('song', [song.uuid])
     this.#changed('chart', [chart.id])
     this.#changed('score', [song.uuid])
