@@ -43,7 +43,7 @@ for (const { width, height } of MOBILE_VIEWPORTS) {
     await bravo.getByRole('link', { name: 'Add lead sheet' }).click()
     await expect(page).toHaveURL(/\/import-song\?song=song-bravosong$/)
     const add = page.locator('add-lead-sheet')
-    await expect(add.getByRole('link', { name: 'Find it on SongSelect' })).toBeVisible()
+    await expect(add.getByRole('link', { name: 'Download it from SongSelect' })).toBeVisible()
 
     /** Choose a PDF, which the Worker reads as a lead sheet of so many sharps, and says is of another song: it is added all the same */
     const addSheet = async (fifths: number) => {
