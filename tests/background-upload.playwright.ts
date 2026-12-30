@@ -129,7 +129,11 @@ test('a worker sends and refreshes setlists after the last Chordless tab closes'
       contentHash: await sha256Hex(JSON.stringify(bundle)),
     }
     await context.route('**/api/libraries/mine/songs', async route => {
-      await route.fulfill({ headers, json: { songs: [song] } })
+      const missing = { ...song, songUuid: 'uuid-b', songId: 'b' }
+      await route.fulfill({ headers, json: { songs: [song, missing] } })
+    })
+    await context.route('**/api/libraries/mine/songs/uuid-b/bundle', async route => {
+      await route.fulfill({ status: 503, headers })
     })
     await context.route('**/api/libraries/mine/songs/uuid-a/bundle', async route => {
       await route.fulfill({ headers, json: { song, bundle } })
@@ -163,6 +167,14 @@ test('a worker sends and refreshes setlists after the last Chordless tab closes'
       await work
     }, refreshTag)
     expect(await readSaved()).toEqual({ count: 0, version: 2 })
+    // The page can recover counts without a new manifest or another worker event.
+    await context.route('**/api/**', route => route.abort('internetdisconnected'))
+    const reopened = await context.newPage()
+    await reopened.addInitScript(() => Object.defineProperty(navigator, 'onLine', { value: false }))
+    await openApp(reopened, '/')
+    await expect(reopened.locator('song-sync-progress')).toContainText(
+      'Chart downloads paused (1 of 2)'
+    )
   } finally {
     await context.close()
   }

@@ -22,6 +22,7 @@ import {
 } from './db-version.ts'
 import { DB_VERSION, OLDEST_UPGRADABLE } from './release-versions.ts'
 import { leaderName } from './spaces/leaders.ts'
+import { setChartProgress } from './sync/chart-progress.ts'
 import { queueSpaceChange, SpaceDataStore } from './sync/space-data-store.ts'
 import type { SpaceRecordKind } from './sync/space-data-types.ts'
 import { CHURCH_TEAM } from './sync/space-sync-rules.ts'
@@ -932,6 +933,7 @@ export class ChordlessDB {
     tx.objectStore('song_index').clear()
     tx.objectStore('space_outbox').clear()
     tx.objectStore('pad_sets').clear()
+    await setChartProgress(tx)
 
     await transactionDone(tx)
     this.#changedAll()

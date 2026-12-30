@@ -85,7 +85,7 @@ export class EmptySpace extends LitElement {
             message=${t('status-space-getting', { space: spaceTitle(space) })}
             detail=${progress?.message ?? ''}
           >
-            <song-sync-progress>
+            <song-sync-progress restore>
               <progress-bar
                 label=${t('status-space-getting-label', { space: spaceTitle(space) })}
                 .current=${progress?.current}

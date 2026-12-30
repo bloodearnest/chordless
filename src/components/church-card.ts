@@ -199,7 +199,7 @@ export class ChurchCard extends LitElement {
         <p class="line">${
           this._summaries.size ? t('church-card-songs', { songs, size: formatBytes(bytes) }) : '…'
         }</p>
-        <song-sync-progress .spaceIds=${spaces.map(
+        <song-sync-progress restore .spaceIds=${spaces.map(
           space => space.id
         )}><p class="line ${this._error ? 'error' : ''}" role=${this._error ? 'alert' : nothing}>
             ${this._syncing ? html`<span class="spinner"></span>` : this._error || this._syncLine()}

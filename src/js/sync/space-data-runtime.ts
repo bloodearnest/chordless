@@ -368,11 +368,18 @@ export async function syncSpaceDataFor(
                 syncPersonalLibrarySongs(space.server?.libraryId as string, db, connection, {
                   report,
                   onAccount,
+                  authUpdatedAt: signIn.updated_at,
                   progress: options.progress,
                 })
               )
             } else if (church) {
-              await songs(report => syncLibrarySongs(teamId, db, connection, { report, onAccount }))
+              await songs(report =>
+                syncLibrarySongs(teamId, db, connection, {
+                  report,
+                  onAccount,
+                  authUpdatedAt: signIn.updated_at,
+                })
+              )
             }
           },
           () => sync.sync(options)

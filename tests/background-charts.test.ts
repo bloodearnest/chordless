@@ -2,9 +2,11 @@ import { expect } from '@open-wc/testing'
 import fc from 'fast-check'
 import { ChordlessDB } from '../src/js/db.ts'
 import { refreshUpcoming } from '../src/js/sync/background-refresh.ts'
+import { trackDownloads } from '../src/js/sync/chart-progress.ts'
 import { DATA_VERSION, DATA_VERSION_HEADER } from '../src/js/sync/data-version.ts'
 import { type BundleResponse, bundleHash, bundleOf } from '../src/js/sync/library-bundle.ts'
 import { SpaceDataStore } from '../src/js/sync/space-data-store.ts'
+import { requestResult } from '../src/js/utils/idb.ts'
 import { makeSong } from './builders.ts'
 import { modelParams } from './model-params.ts'
 import { must } from './must.ts'
@@ -111,6 +113,12 @@ describe('resuming background chart downloads', () => {
     await refresh(read)
     expect(calls.slice(0, 4).sort()).to.deep.equal(['0', '17', '18', '19'])
     expect(calls.length).to.equal(16)
+    expect((await store.state()).chartProgress).to.deep.equal({
+      done: 16,
+      total: 20,
+      authUpdatedAt: 'current',
+      runId: null,
+    })
     expect((await store.state()).complete).to.equal(false)
     expect(await db.getAllSetlists()).to.deep.equal([])
     expect((await db.getScore('19'))?.xml).to.equal('<score-partwise/>')
@@ -118,6 +126,7 @@ describe('resuming background chart downloads', () => {
     await store.apply({ from: null, setlists: [], people: [], songs: [], padSets: [] }, 'tag')
     await refresh(read)
     expect(calls.length).to.equal(20)
+    expect((await store.state()).chartProgress).to.be.undefined
     expect(new Set(calls).size).to.equal(20)
     expect((await db.getSetlist('2026-12-26'))?.songs[0].songUuid).to.equal('18')
     expect(await store.pending()).to.deep.equal([])
@@ -147,8 +156,22 @@ describe('resuming background chart downloads', () => {
               if (resume) requests.push(current[i].song.songUuid)
               return json(current[i])
             })
+          const checkpoint = async () =>
+            (
+              await requestResult(
+                must(db.db).transaction('space_data').objectStore('space_data').get('state')
+              )
+            )?.chartProgress
           await run(false)
+          const saved = await checkpoint()
+          const done = cases.filter(item => !item.lost).length
+          if (done === rows.length) expect(saved).to.be.undefined
+          else {
+            expect(saved).to.include({ done, total: rows.length, authUpdatedAt: 'current' })
+            expect(saved.runId).to.be.a('string')
+          }
           await run(true)
+          expect(await checkpoint()).to.be.undefined
           expect(requests.sort()).to.deep.equal(
             rows.filter((_, i) => cases[i].lost || cases[i].changed).map(row => row.song.songUuid)
           )
@@ -160,6 +183,41 @@ describe('resuming background chart downloads', () => {
       ),
       modelParams(20261226, 20)
     )
+  })
+  it('clears stale counts on reconciliation, including a removed chart or a local upload', async () => {
+    const { db, store } = await library()
+    const { song } = await entry('a')
+    const run = (work: () => Promise<boolean>) =>
+      trackDownloads(must(db.db), 'current', [song], new Map(), work)
+    await run(async () => false)
+    expect((await store.state()).chartProgress).to.include({ done: 0, total: 1 })
+    await trackDownloads(
+      must(db.db),
+      'current',
+      [{ ...song, deletedAt: today }],
+      new Map(),
+      async () => true
+    )
+    expect((await store.state()).chartProgress).to.be.undefined
+    await run(async () => true)
+    expect((await store.state()).chartProgress).to.be.undefined
+    await run(async () => {
+      await db.clearAll()
+      return true
+    })
+    expect((await store.state()).chartProgress).to.be.undefined
+  })
+  it('does not revive a discarded count when a bundle was already in flight', async () => {
+    const { db, store, refresh } = await library()
+    const rows = await Promise.all([entry('a'), entry('b')])
+    await refresh(async path => {
+      if (path === '/api/account/setlists') return same()
+      if (path === root) return json({ songs: rows.map(row => row.song) })
+      if (String(path).endsWith('/b/bundle')) throw Error('offline')
+      await db.clearAll()
+      return json(rows[0])
+    })
+    expect((await store.state()).chartProgress).to.be.undefined
   })
   it('rejects stale, corrupt and cross-account bundles, leaving other work playable', async () => {
     const { db, store, refresh } = await library()

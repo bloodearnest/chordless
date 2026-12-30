@@ -267,7 +267,7 @@ export class SpaceCard extends LitElement {
             : nothing
         }
         ${space.ccliLicence ? html`<p class="line">${t('space-ccli', { licence: space.ccliLicence })}</p>` : nothing}
-        <song-sync-progress .spaceIds=${[this.space.id]}>
+        <song-sync-progress restore .spaceIds=${[this.space.id]}>
           <p class="line ${this._error ? 'error' : ''}" role=${this._error ? 'alert' : nothing}>
             ${
               this._syncing

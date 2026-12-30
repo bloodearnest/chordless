@@ -10,6 +10,7 @@ import type {
 import { t } from '../text.ts'
 import { ulid } from '../ulid.ts'
 import { requestResult, transactionDone } from '../utils/idb.ts'
+import type { ChartProgress } from './chart-progress.ts'
 import { DATA_VERSION } from './data-version.ts'
 import { baseAfterAttempts, mergeSpaceRecord } from './space-data-merge.ts'
 import {
@@ -42,6 +43,7 @@ export class SpaceOutboxChangedEvent extends Event {
 }
 
 export interface SpaceDataState {
+  chartProgress?: ChartProgress
   /** `state`, or `team:<id>` for one team's setlists in a church's library: each stream of a library is its own row */
   id: string
   enabled: boolean
@@ -56,7 +58,7 @@ export interface SpaceDataState {
 }
 /** The row of `space_data` that holds where a stream stands: the space's, or one team's in a church's library */
 export const stateKey = (teamId?: string): string => (teamId ? `team:${teamId}` : 'state')
-const emptyState = (teamId?: string): SpaceDataState => ({
+export const emptyState = (teamId?: string): SpaceDataState => ({
   id: stateKey(teamId),
   enabled: false,
   etag: null,

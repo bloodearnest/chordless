@@ -5,25 +5,12 @@ import { requestResult } from '../utils/idb.ts'
 import { refreshUpcoming } from './background-refresh.ts'
 import { type Delivery, deliveryFor, libraryName } from './background-setlists.ts'
 import { DATA_VERSION, DATA_VERSION_HEADER } from './data-version.ts'
+import { existing } from './existing-library.ts'
 import { SpaceDataStore } from './space-data-store.ts'
 import type { SpaceOp, SpaceSetlist } from './space-data-types.ts'
 import { pushSpaceBatch } from './space-push.ts'
 
 type Open = (name: string) => IDBOpenDBRequest
-
-/** A stale wake-up must never recreate an erased library or upgrade one behind the page. */
-async function existing(open: Open, name: string, version: number) {
-  const request = open(name)
-  request.onupgradeneeded = () => request.transaction?.abort()
-  const db = await requestResult(request).catch(() => undefined)
-  if (db?.version !== version) {
-    db?.close()
-    return
-  }
-  /* v8 ignore next -- a newer build upgrading while a worker has this handle */
-  db.onversionchange = () => db.close()
-  return db
-}
 
 async function readExisting(open: Open, name: string, store: string, key: string) {
   const db = await existing(open, name, 1)
