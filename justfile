@@ -103,6 +103,8 @@ lint-infra:
     scripts/infra-check.sh lint
 
 # Check the GitHub workflows: arbitre (with shellcheck), and zizmor's security audits, which
+    @# (for scripts/require-ci.sh, which asks for it when only .github/ changed; not with uncommitted changes, as `ci`)
+    @[ -n "$(git status --porcelain)" ] || git rev-parse HEAD > "$(git rev-parse --git-path lint-actions-passed)"
 # include that every pinned action's SHA is on a branch or tag of its repository (docs/CI.md)
 lint-actions:
     @echo "Checking the GitHub workflows (arbitre, zizmor)..."

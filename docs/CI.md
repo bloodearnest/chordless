@@ -12,8 +12,9 @@ so what CI runs can be run, and fixed, locally.
    For an agent this is enforced: `just ci` leaves the commit's SHA in `ci-passed` in the checkout's git directory when it passes
    with nothing uncommitted, and a Claude Code hook (`.claude/settings.json`, `scripts/require-ci.sh`) refuses `git push` and
    `gh pr create` while the stamp is not this commit's (a new commit needs a new run). A change that touches only `docs/`,
-   `.github/`, `TODO` or Markdown at the root goes without. (CI does check `.github/`, root Markdown and `docs/openapi.json`, below:
-   run `just lint-actions` for a workflow and `just check` for the API contract before pushing.) The hook is a guard against
+   `.github/`, `TODO` or Markdown at the root goes without. But one that touches `.github/` (other than its
+   Markdown) needs `just lint-actions` to have passed on the commit, which leaves its own stamp, `lint-actions-passed`. (CI does check root
+   Markdown and `docs/openapi.json`, below: run `just check` for the API contract before pushing.) The hook is a guard against
    skipping the run, not a substitute for reading its result.
 3. The pull request needs `ci-ok` to pass, CodeQL's findings below the ruleset's thresholds, and the
    approvals the ruleset asks for. It need not be up to date with `main` (that would cost another run of
