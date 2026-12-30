@@ -60,7 +60,8 @@ setlist is waiting in the app, or to carry on in the browser (remembered for tha
 convenience). No code to copy is needed, unlike sign-in and invites.
 
 **PDFs are never imported as charts**, and no placeholder songs are made. They are read for
-metadata only, and the Worker keeps only what the reply lists.
+metadata only, and the Worker keeps only what the reply lists. (Decided 2026-12-30, not built: a chart read from one is to be offered where the library lacks the song, or has
+one that is significantly different: PDF_CHARTS.md.)
 
 ## The Worker (`worker/src/email.ts`, `email()` in `worker/src/index.ts`)
 

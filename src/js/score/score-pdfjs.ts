@@ -36,7 +36,7 @@ function pathData(path: ArrayLike<number>): string {
 }
 
 /** A character as it is drawn: where it starts and ends along the line, the baseline, the size, and its font */
-interface Char {
+export interface Char {
   ch: string
   x0: number
   x1: number
@@ -44,6 +44,8 @@ interface Char {
   size: number
   font: string
   space: boolean
+  /** Which character of its font it is, for one the PDF does not say the letters of */
+  code?: number
   /** The text object it is in: each text of the SVG is one, and so is each syllable and chord */
   block: number
 }
@@ -60,7 +62,7 @@ function readOperators(
   ops: Record<string, number>,
   height: number,
   fontNames: Map<string, string>
-): { items: DrawItem[]; runs: TextRun[] } {
+): { items: DrawItem[]; chars: Char[] } {
   const items: DrawItem[] = []
   const chars: Char[] = []
   const saved: { m: Matrix; w: number }[] = []
@@ -118,7 +120,12 @@ function readOperators(
       text = line
     } else if (op === ops.showText) {
       for (const g of (
-        args as [({ unicode?: string; width: number; isSpace?: boolean } | number)[]]
+        args as [
+          (
+            | { unicode?: string; width: number; isSpace?: boolean; originalCharCode?: number }
+            | number
+          )[],
+        ]
       )[0]) {
         if (typeof g === 'number') {
           text = [
@@ -142,6 +149,7 @@ function readOperators(
           size: fontSize * Math.hypot(page[2], page[3]),
           font: fontNames.get(font) ?? '',
           block,
+          code: g.originalCharCode,
           space: !!g.isSpace || g.unicode === ' ' || g.unicode === '\u00a0',
         })
         text = [
@@ -165,7 +173,7 @@ function readOperators(
       })
     }
   }
-  return { items, runs: wordsOf(chars) }
+  return { items, chars }
 }
 
 /** Characters into words: a word ends at a space, a new line, or a gap the size of a letter or so (the music font's flat joins its letter) */
@@ -209,34 +217,39 @@ function wordsOf(chars: Char[]): TextRun[] {
   return runs
 }
 
+/** Each page of a PDF: the shapes it paints, and every character where it is drawn */
+export async function readPages(
+  pdf: ArrayBuffer
+): Promise<{ items: DrawItem[]; chars: Char[]; height: number }[]> {
+  const pdfjs = await getResolvedPDFJS()
+  // (with the extra font properties the fonts keep their names, which say which words are bold)
+  const document = await getDocumentProxy(new Uint8Array(pdf), { fontExtraProperties: true })
+  const pages: { items: DrawItem[]; chars: Char[]; height: number }[] = []
+  for (let number = 1; number <= document.numPages; number++) {
+    const page = await document.getPage(number)
+    const height = (page.view[3] as number) - (page.view[1] as number)
+    const { fnArray, argsArray } = await page.getOperatorList()
+    // (the fonts are loaded by now, and say by name which words are bold)
+    const fontNames = new Map<string, string>()
+    for (const [i, op] of fnArray.entries()) {
+      if (op !== pdfjs.OPS.setFont) continue
+      const id = (argsArray[i] as [string])[0]
+      if (!fontNames.has(id) && page.commonObjs.has(id))
+        fontNames.set(id, (page.commonObjs.get(id) as { name?: string }).name ?? '')
+    }
+    const ops = pdfjs.OPS as Record<string, number>
+    pages.push({ ...readOperators(fnArray, argsArray, ops, height, fontNames), height })
+  }
+  return pages
+}
+
 /** The melody of a lead sheet PDF, or null if it has none to read (not a lead sheet, or not one of SongSelect's) */
 export async function readScorePdf(pdf: ArrayBuffer, stats?: ReadStats): Promise<Score | null> {
   try {
-    const pdfjs = await getResolvedPDFJS()
-    // (with the extra font properties the fonts keep their names, which say which words are bold)
-    const document = await getDocumentProxy(new Uint8Array(pdf), { fontExtraProperties: true })
     const warnings = stats?.warnings ?? []
     const trees: El[] = []
-    for (let number = 1; number <= document.numPages; number++) {
-      const page = await document.getPage(number)
-      const height = (page.view[3] as number) - (page.view[1] as number)
-      const { fnArray, argsArray } = await page.getOperatorList()
-      // (the fonts are loaded by now, and say by name which words are bold)
-      const fontNames = new Map<string, string>()
-      for (const [i, op] of fnArray.entries()) {
-        if (op !== pdfjs.OPS.setFont) continue
-        const id = (argsArray[i] as [string])[0]
-        if (!fontNames.has(id) && page.commonObjs.has(id))
-          fontNames.set(id, (page.commonObjs.get(id) as { name?: string }).name ?? '')
-      }
-      const { items, runs } = readOperators(
-        fnArray,
-        argsArray,
-        pdfjs.OPS as Record<string, number>,
-        height,
-        fontNames
-      )
-      const tree = pdfPageToTree(items, warnings, runs)
+    for (const { items, chars } of await readPages(pdf)) {
+      const tree = pdfPageToTree(items, warnings, wordsOf(chars))
       if (tree) trees.push(tree)
     }
     if (!trees.length) return null
