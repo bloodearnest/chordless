@@ -15,7 +15,15 @@ import { setRouter } from '../src/js/app/navigation.ts'
 import { formDocument } from '../src/js/chart/song-form-document.ts'
 import { formOf, songStructures, summaryOf } from '../src/js/chart/song-structures.ts'
 import { type ChordlessDB, openSpace } from '../src/js/db.ts'
-import { nothingAsked, saveWaiting, stepsIn } from '../src/js/import/save-waiting.ts'
+import { markedFromPdf } from '../src/js/import/pdf-chart.ts'
+import { previewImport } from '../src/js/import/preview-import.ts'
+import {
+  lookAt,
+  nothingAsked,
+  saveWaiting,
+  stepsIn,
+  suggestedFor,
+} from '../src/js/import/save-waiting.ts'
 import { savedSongsUrl } from '../src/js/import/saved-songs.ts'
 import type { WaitingImport } from '../src/js/import/song-imports.ts'
 import { createSong } from '../src/js/library/song-add.ts'
@@ -116,6 +124,105 @@ describe('import-steps', () => {
     const shown = songStructures(song.form)?.structures.find(({ isDefault }) => isDefault)
     return shown && `${shown.name}: ${summaryOf(shown.runs)}`
   }
+
+  // ---- a chart from a PDF ----
+
+  const fromPdf = (title: string, text = chartText(title), unsure: string[] = []) =>
+    own(title, markedFromPdf(text, unsure))
+  /** A song of the library, by its chart */
+  const have = (title: string, text = chartText(title)) =>
+    createSong(text, { title, importSource: 'songselect' }, db)
+
+  it('suggests the library’s song for a PDF with the same chords, and goes on to a setlist', async () => {
+    const mine = await have('Holy')
+    // (it is called by its first line, and is found by its words)
+    const { step, text, element, removed, press } = await steps(fromPdf('Holy is the Lord (Holy)'))
+    expect(step()).to.equal('known')
+    expect(text()).to.contain('You already have Holy ')
+    expect(text()).to.contain(
+      'Its chords are the same as yours. We suggest using the one you have.'
+    )
+    expect(element._known).to.equal('skip')
+    await press('.next')
+    await waitUntil(() => visited.length, 'It did not go on')
+    expect(visited).to.deep.equal([askedOf(mine.uuid)])
+    expect(removed).to.have.length(1)
+    expect(await songs()).to.have.length(1)
+  })
+
+  it('says which chords differ, and any choice can be made', async () => {
+    const mine = await have('Holy')
+    const { text, element, choose, press, save } = await steps(
+      fromPdf('Holy', chartText('Holy', { chord: 'Bb' }))
+    )
+    expect(text()).to.contain('One chord is not the same as yours: Bb on “Holy”.')
+    expect(element._known).to.equal('skip')
+    await choose('both')
+    await press('.next')
+    expect(text()).to.contain('Does Holy look right?')
+    await save('.skip')
+    const [first, second] = await songs()
+    expect(first?.uuid, 'the default is not changed').to.equal(mine.uuid)
+    expect(first?.isDefault).to.equal(true)
+    expect(second?.id).to.equal(first?.id)
+    expect((await db.getChordPro(second?.chordproFileId as string))?.content).not.to.contain(
+      'x_chordless'
+    )
+  })
+
+  it('suggests a variant for a PDF with four other chords, and lists the first few', async () => {
+    await have('Holy')
+    const words = VERSE.split(' ')
+    const other = ['Bb', 'F#', 'Eb', 'G#', 'C#m', 'Bbm', 'F#m'].map(
+      (c, i) => `[${c}]${words[i] ?? ''}`
+    )
+    const { text, element } = await steps(
+      fromPdf('Holy', chartText('Holy').replace(`[C]${VERSE}`, other.join(' ')))
+    )
+    expect(element._known).to.equal('both')
+    expect(text()).to.contain('7 chords are not the same as yours')
+    expect(text()).to.contain('and 1 more.')
+    expect(text()).to.contain('we suggest keeping both')
+  })
+
+  it('suggests a variant for a PDF with mostly other words, and says how many', async () => {
+    await have('Holy')
+    const verses =
+      '{title: Holy}\n{comment: Verse 1}\n[C]Nothing like the other\n[C]Not in any line'
+    const { text, element, has } = await steps(fromPdf('Holy', verses))
+    expect(element._known).to.equal('both')
+    expect(text()).to.contain('2 of its 2 lines have words that yours does not.')
+    expect(text()).not.to.contain('Its chords are the same')
+    expect(has('input[value="separate"]'), 'it may be another song').to.equal(true)
+  })
+
+  it('shows the lines of a PDF that were hard to read', async () => {
+    const { step, $ } = await steps(
+      fromPdf('New One', `${chartText('New One')}G C hold D\n`, ['G C hold D'])
+    )
+    expect(step()).to.equal('song')
+    expect($('.unsure').textContent).to.contain('G C hold D')
+  })
+
+  it('leaves a PDF to be looked at when all are saved at once', async () => {
+    const look = async (whole: WaitingImport) =>
+      lookAt(await previewImport(whole as WaitingImport & { chordpro: string }, db))
+    expect(await look(fromPdf('New One'))).to.equal(null)
+    expect(
+      await look(fromPdf('New One', `${chartText('New One')}G C hold D\n`, ['G C hold D']))
+    ).to.equal('unsure')
+    await have('Holy')
+    expect(await look(fromPdf('Holy', chartText('Holy', { chord: 'F' })))).to.equal('known')
+  })
+
+  it('suggests nothing for SongSelect’s PDF with the lead sheet the song lacks', async () => {
+    await have('Holy')
+    const whole = waiting('Holy', {
+      chordpro: markedFromPdf(chartText('Holy', { chord: 'F' }), []),
+    })
+    const { element } = await steps(whole)
+    expect(suggestedFor(must(element._preview))).to.equal(null)
+  })
 
   it('shows a new song and its order, and saves nothing until it is told to', async () => {
     const { step, press, $, text, save, removed, kept, has } = await steps(waiting('Holy'))

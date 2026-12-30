@@ -3,6 +3,11 @@
  * with the library's. Nothing is written here, so that what an import would do can be looked at before it is done: `save-import.ts` does it.
  */
 
+import {
+  type ChordDifferences,
+  chordDifferences,
+  closestByWords,
+} from '../chart/chord-differences.ts'
 import { ChordProParser } from '../chart/parser.ts'
 import type { SongRecord } from '../data-types.ts'
 import type { ChordlessDB } from '../db.ts'
@@ -28,6 +33,8 @@ interface SongToRead {
   source: string
   /** Its lead sheet's music, as the Worker read it: null for none */
   score: Score | null
+  /** It was read from a PDF, whose title may not be the library's: the song is looked for by its words too */
+  fromPdf?: boolean
 }
 
 /** The library's own copy of a song that has arrived */
@@ -40,6 +47,8 @@ export interface ExistingSong {
   comparison: ChartComparison
   /** Whether it has its lead sheet: one that has none is given the one that comes */
   hasSheet: boolean
+  /** For a chart that was read from a PDF: how its chords and words differ */
+  differences?: ChordDifferences
 }
 
 /** All that is known of a song that has arrived, before any of it is saved */
@@ -50,6 +59,8 @@ export interface ReadSong {
   chordproText: string
   /** Where it is from: SongSelect for a download of its own, though it came as a file or as text */
   origin?: string
+  /** It was read from a PDF, and how it differs from the library's chart is counted (`differences`) */
+  fromPdf: boolean
   /** The library's, where it has the song */
   existing?: ExistingSong
   /** What was read from the lead sheet (`LeadSheetRead`) */
@@ -81,13 +92,31 @@ async function findInLibrary(
   db: ChordlessDB,
   ccliNumber: string | null,
   title: string,
-  chordproText: string
+  chordproText: string,
+  fromPdf: boolean
 ): Promise<ExistingSong | undefined> {
-  const found = await Promise.all(
-    (await findSongsLike(ccliNumber, title, db)).map(song => existingSong(db, song, chordproText))
-  )
+  const songs = await findSongsLike(ccliNumber, title, db)
+  if (fromPdf && !songs.length) songs.push(...(await songOfWords(db, chordproText)))
+  const found = await Promise.all(songs.map(song => existingSong(db, song, chordproText)))
   const place = ({ comparison }: ExistingSong) => CLOSEST.indexOf(comparison.verdict)
-  return found.sort((a, b) => place(a) - place(b))[0]
+  const [closest] = found.sort((a, b) => place(a) - place(b))
+  return (
+    closest &&
+    (fromPdf ? { ...closest, differences: chordDifferences(closest.text, chordproText) } : closest)
+  )
+}
+
+/** The least of a chart's lines a song has the words of, to be the same song: of 454 real PDFs none came near it for another song */
+const SAME_SONG = 0.5
+
+/** The library's song that has the words of a chart, whatever either is called: a leader's PDF is often named by its first line. None, or one */
+async function songOfWords(db: ChordlessDB, chordproText: string): Promise<SongRecord[]> {
+  const songs = (await db.getAllSongs()).filter(song => song.isDefault)
+  const texts = await Promise.all(
+    songs.map(async of => ({ of, text: (await db.getChordPro(of.chordproFileId))?.content ?? '' }))
+  )
+  const closest = closestByWords(chordproText, texts)
+  return closest && closest.share >= SAME_SONG ? [closest.of] : []
 }
 
 /** A song of the library, beside the chart that has arrived */
@@ -111,6 +140,7 @@ async function existingSong(
 
 /** Read a song, and look for it in the library */
 export async function readSong(incoming: SongToRead, db: ChordlessDB): Promise<ReadSong> {
+  const { fromPdf = false } = incoming
   const { chordproText, ...sheet } = await readSheet(incoming)
   // As createSong does: the chart's own title and CCLI number win
   const said = parser.parse(chordproText).metadata
@@ -121,7 +151,8 @@ export async function readSong(incoming: SongToRead, db: ChordlessDB): Promise<R
     title,
     ccliNumber,
     chordproText,
+    fromPdf,
     origin: originOfChart(incoming.source, chordproText),
-    existing: await findInLibrary(db, ccliNumber, title, chordproText),
+    existing: await findInLibrary(db, ccliNumber, title, chordproText, fromPdf),
   }
 }

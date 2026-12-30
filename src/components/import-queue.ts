@@ -780,6 +780,7 @@ export class ImportQueue extends LitElement {
 
   #sayLook(look: Look): string {
     return {
+      unsure: t('queue-look-unsure'),
       sections: t('queue-look-sections'),
       known: t('queue-look-known'),
       differ: t('queue-look-differ'),

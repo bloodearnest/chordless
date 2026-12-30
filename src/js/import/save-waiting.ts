@@ -58,17 +58,35 @@ export function takesDefault({ read }: ImportPreview, known: ImportChoices['know
 export function asksKnown(preview: ImportPreview): boolean {
   const { existing, origin } = preview.read
   if (!existing || isSameSong(preview)) return false
+  // (what was read from a PDF never takes the place of a chart by itself: docs/PDF_CHARTS.md)
+  if (preview.read.fromPdf) return true
   return !updatesWithoutAsking({ ...existing, source: origin, ccliNumber: preview.read.ccliNumber })
 }
 
-/** Why a song is for a person to look at before it is saved: a chart with no sections, the library's own copy, a lead sheet that differs, or an order that may be wrong */
-export type Look = 'sections' | 'known' | 'differ' | 'order'
+/** How many other chords make a chart another arrangement, more likely than not: one is nothing, and two or three may be (the owner, 2026-12-30) */
+const ANOTHER = 4
+
+/**
+ * What to suggest for a chart from a PDF of a song the library has: keep it as a variant where it is likely to be another arrangement, and else the library's.
+ * Only what is chosen to begin with: a person can choose any other. Null for one that did not come from a PDF
+ */
+export function suggestedFor({ read, sheet }: ImportPreview): 'both' | 'skip' | null {
+  const differences = read.existing?.differences
+  // (its lead sheet is worth having, whatever its chart is: SongSelect's own two PDFs)
+  if (!differences || (sheet && !read.existing?.hasSheet)) return null
+  const { count, lines } = differences
+  return count >= ANOTHER || lines.same < lines.all / 2 ? 'both' : 'skip'
+}
+
+/** Why a song is for a person to look at before it is saved: a chart from a PDF with lines that may be wrong, or one with no sections, the library's own copy, a lead sheet that differs, or an order that may be wrong */
+export type Look = 'unsure' | 'sections' | 'known' | 'differ' | 'order'
 
 /** Why a song should be looked at, or null for one that can be saved as it is */
 export function lookAt(preview: ImportPreview): Look | null {
   if (preview.unnamed) return 'sections'
   if (isSameSong(preview)) return null
   if (asksKnown(preview)) return 'known'
+  if (preview.unsure.length) return 'unsure'
   if (preview.differ) return 'differ'
   // (an order guessed from a chart alone is saved as the guess it is, and is shown to nobody until someone has checked it)
   const structures = songStructures(preview.sheet?.form)?.structures ?? []

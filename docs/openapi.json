@@ -13509,7 +13509,7 @@
             }
           },
           "422": {
-            "description": "A PDF with no readable lead sheet, or a file that says there is no ChordPro",
+            "description": "A PDF with no readable lead sheet or chart, a chord sheet in place of a lead sheet, or a file that says there is no ChordPro",
             "content": {
               "application/json": {
                 "schema": {

@@ -15,6 +15,7 @@ import type { Score } from '../score/score.ts'
 import { writeMusicXml } from '../score/score-musicxml.ts'
 import { readMusicXml } from '../score/score-musicxml-read.ts'
 import { readOfMelody } from './lead-sheet.ts'
+import { readMarks } from './pdf-chart.ts'
 import { type ReadSong, readSong } from './read-import.ts'
 import type { WaitingImport } from './song-imports.ts'
 
@@ -40,6 +41,8 @@ export interface ImportPreview {
   chart: PreviewVersion
   /** The stanzas of a chart that names no section, for a person to name before it is saved: null for one that has sections */
   unnamed: string[][] | null
+  /** The lines of a chart from a PDF that could be read in more than one way, for a person to look at */
+  unsure: string[]
   /** Null for a song with no lead sheet that can be sung from */
   sheet: PreviewSheet | null
   /** Whether the two say different things, so that both are listed and one has to be the default */
@@ -50,9 +53,10 @@ export interface ImportPreview {
 
 /** Work out what a song will be in a library */
 export async function previewImport(
-  { import: song, chordpro, musicxml }: WaitingImport & { chordpro: string },
+  { import: song, chordpro: waiting, musicxml }: WaitingImport & { chordpro: string },
   db: ChordlessDB
 ): Promise<ImportPreview> {
+  const { chordpro, fromPdf, unsure } = readMarks(waiting)
   const score = musicxml === null ? null : readMusicXml(musicxml)
   const read = await readSong(
     {
@@ -64,6 +68,7 @@ export async function previewImport(
       // taken for SongSelect's again, `originOfChart`)
       source: song.songSelect ? SONGSELECT : hasCcliBumph(chordpro) ? 'manual' : 'file',
       score,
+      fromPdf,
     },
     db
   )
@@ -76,7 +81,8 @@ export async function previewImport(
   // (a chart with nothing in it, which the Worker does not take now, has nothing to name)
   const stanzas = hasSections(text) ? [] : stanzasOf(text)
   const unnamed = stanzas.length ? stanzas : null
-  if (!read.sheet) return { read, chart, unnamed, sheet: null, differ: false, differing: [] }
+  if (!read.sheet)
+    return { read, chart, unnamed, unsure, sheet: null, differ: false, differing: [] }
 
   const xml = writeMusicXml(read.sheet)
   const derived = await deriveFromLeadSheet(read.sheet, xml, text)
@@ -93,6 +99,7 @@ export async function previewImport(
     read,
     chart,
     unnamed,
+    unsure,
     sheet: {
       text: made,
       parsed: parser.parse(made),

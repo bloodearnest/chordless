@@ -1,4 +1,4 @@
-/** What the Worker reads from a song's PDF: its lead sheet, and its own text */
+/** What the Worker reads from a song's PDF: its lead sheet or its chart, and its own text */
 import { hasCcliBumph } from '../../src/js/chart/ccli-licence.ts'
 import type { Score } from '../../src/js/score/score.ts'
 
@@ -16,6 +16,12 @@ export async function readLeadSheet(
   ])
   const score = await readScorePdf(pdf)
   return score ? { score, musicxml: writeMusicXml(score) } : null
+}
+
+/** The chart in a PDF, with its chords over the words, as ChordPro (docs/PDF_CHARTS.md), or null when it has none that can be read */
+export async function readPdfChart(pdf: ArrayBuffer) {
+  const { readChartPdf } = await import('../../src/js/import/chart-pdf.ts')
+  return readChartPdf(pdf)
 }
 
 /** The PDF's own text, as the import pairs it with a ChordPro: the title, the key and the CCLI number printed on it, and whether it is SongSelect's */
