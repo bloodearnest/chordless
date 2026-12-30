@@ -17,7 +17,8 @@ export async function refreshCharts(
   delivery: Delivery,
   send: typeof fetch,
   today: string,
-  lists?: SpaceSetlist[]
+  lists?: SpaceSetlist[],
+  saved?: (id: string) => Promise<void>
 ) {
   const batchSize = 16
   const { teamId, libraryId, spaceId, account } = delivery
@@ -150,6 +151,7 @@ export async function refreshCharts(
             ids: [kind === 'chart' ? next.chart.id : id],
             origin: 'sync',
           })
+        await saved?.(id)
       }
       // A missing or corrupt bundle must not hold up the other songs or the setlist refresh.
       await trackDownloads(

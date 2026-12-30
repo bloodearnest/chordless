@@ -11,7 +11,7 @@ import { makeSong } from './builders.ts'
 import { modelParams } from './model-params.ts'
 import { must } from './must.ts'
 import { initialSetlist } from './space-server-fake.ts'
-import { deleteDatabase } from './test-helpers.ts'
+import { deleteDatabase, waitUntil } from './test-helpers.ts'
 
 const { describe, it, afterEach } = window
 const today = '2026-12-25'
@@ -65,7 +65,7 @@ describe('resuming background chart downloads', () => {
     }
   })
   async function library(teamId?: string) {
-    const db = new ChordlessDB('own', 'sync', { library: crypto.randomUUID(), teamId })
+    const db = new ChordlessDB('own', 'local', { library: crypto.randomUUID(), teamId })
     handles.push(db)
     await db.init()
     const store = new SpaceDataStore(db, { readKinds: ['setlist'], writeKinds: ['setlist'] })
@@ -131,6 +131,95 @@ describe('resuming background chart downloads', () => {
     expect((await db.getSetlist('2026-12-26'))?.songs[0].songUuid).to.equal('18')
     expect(await store.pending()).to.deep.equal([])
   })
+  it('publishes playable edits before the index and newly playable sets before a slow sibling finishes', async () => {
+    const { db, store, refresh } = await library()
+    const ready = set(today, ['a', 'b'])
+    const later = set('2026-12-26', ['c', 'd'])
+    const local = set('2026-12-27', ['c'])
+    const rows = await Promise.all(['a', 'b', 'c', 'd', 'slow'].map(id => entry(id)))
+    const snapshot = {
+      from: null,
+      setlists: [ready, { ...later, songs: [] }, { ...local, songs: [] }],
+      people: [],
+      songs: [],
+      padSets: [],
+    }
+    await store.apply(snapshot, 'tag')
+    await refresh(async path => {
+      if (path === '/api/account/setlists') return same()
+      if (path === root) return json({ songs: rows.slice(0, 2).map(row => row.song) })
+      return json(rows.find(row => String(path).endsWith(`/${row.song.songUuid}/bundle`)))
+    })
+    const songs = [...ready.songs]
+      .reverse()
+      .map(song => ({ ...song, key: 'G', annotations: [{ text: 'repeat' }] }))
+    let release!: () => void
+    const slow = new Promise<void>(resolve => {
+      release = resolve
+    })
+    let atIndex: Awaited<ReturnType<typeof db.getSetlist>>
+    let held = false
+    const run = refresh(async path => {
+      if (path === '/api/account/setlists')
+        return json({
+          setlists: [
+            { ...ready, songs, version: 2 },
+            { ...later, version: 2 },
+            { ...local, version: 2 },
+          ],
+        })
+      if (path === root) {
+        atIndex = await db.getSetlist(today)
+        await db.updateSetlist(local.setlistId, row => {
+          row.name = 'Mine'
+        })
+        return json({ songs: rows.map(row => row.song) })
+      }
+      if (String(path).endsWith('/slow/bundle')) {
+        held = true
+        await slow
+      }
+      return json(rows.find(row => String(path).endsWith(`/${row.song.songUuid}/bundle`)))
+    })
+    try {
+      await waitUntil(async () => held && (await db.getSetlist(later.setlistId))?.version === 2)
+      expect(atIndex?.songs.map(song => song.songUuid)).to.deep.equal(['b', 'a'])
+      expect(atIndex?.songs[0])
+        .to.include({ key: 'G' })
+        .and.have.deep.property('annotations', [{ text: 'repeat' }])
+      expect((await db.getSetlist(local.setlistId))?.name).to.equal('Mine')
+      expect((await store.pending()).length).to.equal(1)
+      expect((await store.state()).etag).to.equal(null)
+    } finally {
+      release()
+      await run
+    }
+  })
+  it('reserves places for today and uses only the spare ones if downloads fail', async () => {
+    const { db, store, refresh } = await library()
+    await store.apply({ from: null, setlists: [], people: [], songs: [], padSets: [] }, 'tag')
+    const chart = await entry('a')
+    const later = Array.from({ length: 50 }, (_, i) => ({
+      ...set('2026-12-26', []),
+      setlistId: String(i),
+    }))
+    const sets = [...later, set(today, ['a']), { ...set(today, ['b']), setlistId: 'missing' }]
+    let before = 0
+    await refresh(async path => {
+      if (path === '/api/account/setlists') return json({ setlists: sets })
+      if (path === root) {
+        before = (await db.getAllSetlists()).length
+        return json({ songs: [chart.song] })
+      }
+      return json(chart)
+    })
+    expect(before).to.equal(48)
+    expect(await db.getSetlist(today)).to.exist
+    expect(await db.getSetlist('missing')).to.be.undefined
+    expect(await db.getSetlist('48')).to.exist
+    expect(await db.getSetlist('49')).to.be.undefined
+    expect(await db.getAllSetlists()).to.have.length(50)
+  })
   it('models interruption, manifest changes and exactly which bundles need another request', async () => {
     const rows = await Promise.all(['a', 'b', 'c', 'd', 'e'].map(id => entry(id)))
     const newer = await Promise.all(rows.map(row => entry(row.song.songUuid, 2)))
@@ -141,11 +230,16 @@ describe('resuming background chart downloads', () => {
           maxLength: 5,
         }),
         async cases => {
-          const { db, refresh } = await library('team')
+          const { db, store, refresh } = await library('team')
+          await store.apply({ from: null, setlists: [], people: [], songs: [], padSets: [] }, 'tag')
+          const sets = rows.map((row, i) => ({
+            ...set(today, [row.song.songUuid, rows[(i + 1) % rows.length].song.songUuid]),
+            setlistId: String(i),
+          }))
           const requests: string[] = []
           const run = (resume: boolean) =>
             refresh(async path => {
-              if (path === '/api/teams/team/data') return same()
+              if (path === '/api/teams/team/data') return json({ from: null, setlists: sets })
               const current = rows.map((row, i) => (resume && cases[i].changed ? newer[i] : row))
               if (path === '/api/teams/team/library/songs')
                 return json({ songs: current.map(row => row.song) })
@@ -163,6 +257,10 @@ describe('resuming background chart downloads', () => {
               )
             )?.chartProgress
           await run(false)
+          for (const [i, item] of cases.entries()) {
+            const playable = !item.lost && !cases[(i + 1) % cases.length].lost
+            expect(Boolean(await db.getSetlist(String(i)))).to.equal(playable)
+          }
           const saved = await checkpoint()
           const done = cases.filter(item => !item.lost).length
           if (done === rows.length) expect(saved).to.be.undefined
@@ -171,6 +269,7 @@ describe('resuming background chart downloads', () => {
             expect(saved.runId).to.be.a('string')
           }
           await run(true)
+          expect(await db.getAllSetlists()).to.have.length(sets.length)
           expect(await checkpoint()).to.be.undefined
           expect(requests.sort()).to.deep.equal(
             rows.filter((_, i) => cases[i].lost || cases[i].changed).map(row => row.song.songUuid)

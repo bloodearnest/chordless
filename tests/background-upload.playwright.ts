@@ -132,7 +132,12 @@ test('a worker sends and refreshes setlists after the last Chordless tab closes'
       const missing = { ...song, songUuid: 'uuid-b', songId: 'b' }
       await route.fulfill({ headers, json: { songs: [song, missing] } })
     })
+    let finish!: () => void
+    const slowChart = new Promise<void>(resolve => {
+      finish = resolve
+    })
     await context.route('**/api/libraries/mine/songs/uuid-b/bundle', async route => {
+      await slowChart
       await route.fulfill({ status: 503, headers })
     })
     await context.route('**/api/libraries/mine/songs/uuid-a/bundle', async route => {
@@ -154,7 +159,7 @@ test('a worker sends and refreshes setlists after the last Chordless tab closes'
       })
     })
     // Exercise the built worker without waiting for the browser's periodic schedule.
-    await worker.evaluate(async tag => {
+    const refresh = worker.evaluate(async tag => {
       let work: Promise<unknown> | undefined
       self.dispatchEvent(
         Object.assign(new Event('periodicsync'), {
@@ -166,7 +171,13 @@ test('a worker sends and refreshes setlists after the last Chordless tab closes'
       )
       await work
     }, refreshTag)
-    expect(await readSaved()).toEqual({ count: 0, version: 2 })
+    // The setlist only needs A. It must become playable while B is still downloading.
+    try {
+      await expect.poll(readSaved, { timeout: 8000 }).toEqual({ count: 0, version: 2 })
+    } finally {
+      finish()
+      await refresh
+    }
     // The page can recover counts without a new manifest or another worker event.
     await context.route('**/api/**', route => route.abort('internetdisconnected'))
     const reopened = await context.newPage()
