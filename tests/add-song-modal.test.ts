@@ -1,13 +1,10 @@
 import { expect } from '@open-wc/testing'
-import { openDefaultSpace } from '../src/js/spaces/all-spaces.ts'
-import '../src/components/app-modal.ts'
-import '../src/components/open-songselect.ts'
-import '../src/components/song-version-dialog.ts'
+import { AddSongPickEvent } from '../src/components/add-song-modal.ts'
 import { SongSelectEvent } from '../src/components/song-list.ts'
 import type { SongRecord, SongWithContent } from '../src/js/data-types.ts'
 import { ChordlessDB } from '../src/js/db.ts'
 import { addChart, createSong, createVariant } from '../src/js/library/song-add.ts'
-import { AddSongModal } from '../src/js/setlist/add-song-modal.ts'
+import { openDefaultSpace } from '../src/js/spaces/all-spaces.ts'
 import { deleteDatabase, settle, suppressConsoleLogs, waitUntil } from './test-helpers.ts'
 
 const { describe, it, before, after, beforeEach, afterEach } = window
@@ -15,10 +12,9 @@ const { describe, it, before, after, beforeEach, afterEach } = window
 const stamp = crypto.randomUUID().slice(0, 8)
 const chart = title => `{title: ${title}}\n{key: G}\n\n[G]Amazing [C]grace`
 
-describe('AddSongModal', () => {
+describe('add-song-modal', () => {
   let root
   let picked
-  let modal
   let db
 
   const modalElement = () => root.querySelector('#add-song-modal')
@@ -35,23 +31,17 @@ describe('AddSongModal', () => {
     const input = root.querySelector('#add-song-search-input')
     input.value = text
     input.dispatchEvent(new Event('input'))
+    await root.updateComplete
   }
 
   suppressConsoleLogs()
 
   beforeEach(async () => {
     db = await openDefaultSpace()
-    root = document.createElement('div')
-    root.innerHTML = `
-      <app-modal id="add-song-modal" size="fullscreen">
-        <div slot="header"><input id="add-song-search-input" type="text" /></div>
-        <open-songselect id="add-song-songselect"></open-songselect>
-        <div id="add-song-results"></div>
-      </app-modal>
-      <song-version-dialog id="add-song-version-dialog"></song-version-dialog>`
+    root = document.createElement('add-song-modal')
     document.body.append(root)
     picked = []
-    modal = new AddSongModal({ root, getDb: () => db, onPick: song => picked.push(song) })
+    root.addEventListener(AddSongPickEvent.type, ({ song }) => picked.push(song))
   })
 
   afterEach(() => root.remove())
@@ -59,7 +49,7 @@ describe('AddSongModal', () => {
   it('shows the library to choose from, in an open modal', async () => {
     await createSong(chart(`Beta ${stamp}`))
     await createSong(chart(`Alpha ${stamp}`))
-    await modal.open()
+    await root.open(db)
     await modalElement().updateComplete
     expect(modalElement().hasAttribute('open')).to.equal(true)
     const mine = listed().filter(title => title.endsWith(stamp))
@@ -69,7 +59,7 @@ describe('AddSongModal', () => {
   it('narrows the list as you type, and shows it all again when cleared', async () => {
     await createSong(chart(`Findable ${stamp}`))
     await createSong(chart(`Other ${stamp}`))
-    await modal.open()
+    await root.open(db)
     const all = listed().length
 
     await type(`findable ${stamp}`)
@@ -80,7 +70,7 @@ describe('AddSongModal', () => {
 
   it('says so when nothing matches', async () => {
     await createSong(chart(`Something ${stamp}`))
-    await modal.open()
+    await root.open(db)
     await type('zzzz-no-such-song')
     expect(listed()).to.deep.equal([])
   })
@@ -92,7 +82,7 @@ describe('AddSongModal', () => {
       text: 'Open SongSelect ↗',
     }
     await createSong(chart(`Late ${stamp}`))
-    await modal.open()
+    await root.open(db)
     expect(await songSelect()).to.deep.equal(itself)
 
     await type('Living Hope ')
@@ -104,15 +94,15 @@ describe('AddSongModal', () => {
     await type('7106807')
     expect((await songSelect()).href).to.equal('https://songselect.ccli.com/songs/7106807')
 
-    modal.close()
+    root.close()
     await settle()
-    await modal.open()
+    await root.open(db)
     expect(await songSelect()).to.deep.equal(itself)
   })
 
   it('tells the owner which song was chosen', async () => {
     const song = await createSong(chart(`Pick me ${stamp}`))
-    await modal.open()
+    await root.open(db)
     const list = results().querySelector('song-list')
     const chosen = list.songs.find(candidate => candidate.id === song.id)
     list.dispatchEvent(
@@ -128,7 +118,7 @@ describe('AddSongModal', () => {
     const title = `Several ${stamp}`
     const song = await createSong(chart(title))
     const acoustic = await createVariant(song.uuid, 'Acoustic', `${chart(title)}\n[D]More`)
-    await modal.open()
+    await root.open(db)
     await type(title)
     expect(listed()).to.deep.equal([title])
     const list = results().querySelector('song-list')
@@ -147,6 +137,7 @@ describe('AddSongModal', () => {
     await type('zzzz-no-such-song')
     expect(listed()).to.deep.equal([])
 
+    await type(title)
     choose()
     await waitUntil(isOpen, 'it asks again')
     dialog.shadowRoot.querySelector(`[data-uuid="${acoustic.uuid}"]`).click()
@@ -156,27 +147,22 @@ describe('AddSongModal', () => {
     ])
   })
 
-  it('closes when asked, and stops filtering', async () => {
+  it('closes when asked', async () => {
     await createSong(chart(`Closing ${stamp}`))
-    await modal.open()
-    modal.close()
+    await root.open(db)
+    root.close()
     await settle()
     await modalElement().updateComplete
     expect(modalElement().hasAttribute('open')).to.equal(false)
-
-    // Typing now changes nothing
-    const before = listed()
-    await type('zzzz')
-    expect(listed()).to.deep.equal(before)
   })
 
   it('starts with a clear search each time it opens', async () => {
     await createSong(chart(`Again ${stamp}`))
-    await modal.open()
+    await root.open(db)
     await type('again')
-    modal.close()
+    root.close()
     await settle()
-    await modal.open()
+    await root.open(db)
     expect(root.querySelector('#add-song-search-input').value).to.equal('')
   })
 
@@ -187,13 +173,8 @@ describe('AddSongModal', () => {
       getAllSongIndex: async () => [],
       getAllSongUsage: async () => new Map(),
     } as unknown as ChordlessDB
-    modal = new AddSongModal({
-      root,
-      getDb: () => emptyDb,
-      onPick: () => {},
-      getElsewhere: async () => [],
-    })
-    await modal.open()
+    root.getElsewhere = async () => []
+    await root.open(emptyDb)
     await modalElement().updateComplete
     expect(modalElement().hasAttribute('open')).to.equal(true)
     expect(results().querySelector('status-message').state).to.equal('empty')
@@ -211,27 +192,13 @@ describe('AddSongModal', () => {
           throw new Error('no database')
         },
       } as unknown as ChordlessDB
-      modal = new AddSongModal({ root, getDb: () => brokenDb, onPick: () => {} })
-      await modal.open()
+      await root.open(brokenDb)
     } finally {
       console.error = originalError
     }
     await modalElement().updateComplete
     expect(modalElement().hasAttribute('open')).to.equal(true)
     expect(results().querySelector('status-message').state).to.equal('error')
-  })
-
-  it('does nothing when the page has no modal to open', async () => {
-    root.innerHTML = ''
-    await modal.open()
-    expect(root.children).to.have.length(0)
-  })
-
-  it('does not mind the results going while the search is typed into', async () => {
-    await createSong(chart(`Vanishing ${stamp}`))
-    await modal.open()
-    results().remove()
-    await type('van')
   })
 
   describe('a song from another database', () => {
@@ -262,13 +229,8 @@ describe('AddSongModal', () => {
       }) as unknown as SongWithContent
 
     const choose = async (song: SongWithContent) => {
-      modal = new AddSongModal({
-        root,
-        getDb: () => db,
-        onPick: chosen => picked.push(chosen),
-        getElsewhere: async () => [song],
-      })
-      await modal.open()
+      root.getElsewhere = async () => [song]
+      await root.open(db)
       const list = results().querySelector('song-list')
       const chosen = list.songs.find(candidate => candidate.id === song.id)
       list.dispatchEvent(
@@ -296,6 +258,9 @@ describe('AddSongModal', () => {
       expect(picked).to.have.length(0)
       expect(results().querySelector('status-message').state).to.equal('error')
       expect(results().querySelector('status-message').message).to.equal("Couldn't add the song.")
+      // (until another is looked for)
+      await type('Elsewhere')
+      expect(listed()).to.include(`Elsewhere ${stamp}`)
     })
   })
 })

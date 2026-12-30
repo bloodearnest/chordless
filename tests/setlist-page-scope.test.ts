@@ -200,7 +200,7 @@ describe('the setlist page: a setlist someone else leads', () => {
   it('asks before a song is added, which is then for whoever they said', async () => {
     const setlist = await open()
     let opened = 0
-    rig.page._addSongModal.open = async () => {
+    must(rig.page._addSongModal).open = async () => {
       opened++
     }
     let adding = rig.page.addSong()

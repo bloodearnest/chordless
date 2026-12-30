@@ -702,6 +702,11 @@ body.edit-mode structure-viewer {
    reached). Once reached at once: a blue radio symbol for someone who only receives, and for a leader (a writer) a
    blue circle with a white symbol and, when others have the setlist open, their number (9+ at most). On a song, the
    leader's is a button: it moves everyone to that song. Nothing is lost when it is grey. */
+/* (the component is only its button, to the header's layout) */
+live-status {
+  display: contents;
+}
+
 .live-status {
   position: relative;
   display: flex;
@@ -726,7 +731,7 @@ body.edit-mode structure-viewer {
 /* The narrowest phones have room for one of the two beside the date: that something is not synced comes before how it would be. (On a song a
    leader's is a button, and stays: a song's title may be cut short, and a date may not) */
 @media (max-width: 370px) {
-  #setlist-sync:not([hidden]) + .live-status:not([data-lead]) {
+  #setlist-sync:not([hidden]) + live-status > .live-status:not([data-lead]) {
     display: none;
   }
 }
