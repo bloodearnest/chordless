@@ -166,6 +166,9 @@ Changes reach `main` only through pull requests (`docs/CI.md`): never commit to 
   a lower PR landed. Rebase only when changes or conflicts require it, then rerun checks.
   **Never merge `main` into a branch: rebase the branch onto `origin/main`** (`git rebase --onto origin/main <old base>` for one that was stacked).
   Open the pull request with `gh pr create`, ready for review (a draft only for a spike).
+  **Its description opens with one to three sentences for a person** (what changes for them and why, and what to look at or decide), in plain
+  words and the shortest that will do. All the rest goes in the `<details>` of the template, folded away. A check that failed, was
+  not run, or a decision that is needed is said in the opening, never only in the fold.
 - **Read the result of every check; never throw it away.** Do not send a check's output to `/dev/null`
   or run it and look only at the next one: a suite's failure then goes unseen and reaches CI (a removed
   component left two unused messages, which the node tests catch, and the node tests had been run with
