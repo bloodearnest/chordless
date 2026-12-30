@@ -4,7 +4,7 @@
  * inside a describe; read `rig.page`, `rig.root`, `rig.visited` and the rest as properties of it.
  */
 
-import { render } from 'lit'
+import { html, render } from 'lit'
 import { openDefaultSpace } from '../src/js/spaces/all-spaces.ts'
 import '../src/components/app-modal.ts'
 import '../src/components/nav-menu.ts'
@@ -180,7 +180,11 @@ export function useSetlistPage() {
     localStorage.removeItem('section_defaults')
     rig.root = document.createElement('div')
     document.body.append(rig.root)
-    render(setlistTemplate({ editable: true, shareable: true }), rig.root)
+    // (a song's place is a block, as style.css has it, so that it can be scrolled)
+    render(
+      html`<style>setlist-song { display: block }</style>${setlistTemplate({ editable: true, shareable: true })}`,
+      rig.root
+    )
     rig.errors = []
     realError = console.error
     console.error = (...args: unknown[]) => {

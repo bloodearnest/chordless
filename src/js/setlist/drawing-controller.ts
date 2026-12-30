@@ -1,17 +1,15 @@
 /**
  * Which songs have their chart in the page (docs/LAZY_SONGS.md): the one in view, drawn before it is seen, and those near it, one a frame;
  * the ones far from it are taken away. How far is near is tuned to the device, and none of it is done while the page is being scrolled.
- * What a song is shown with is the page's to say (`giveSong`): this is only when.
+ * What a song is shown with is the page's to say (`songInPlace`): this is only when.
  */
-import type { SongContent } from '../../components/song-content.ts'
-import { songSelectLink } from '../library/songselect-link.ts'
+import type { SetlistSongPlace, SongInPlace } from '../../components/setlist-song.ts'
 import {
   getLearnedWindowLevel,
   getScrollToTopOnSwipe,
   getWindowSetting,
   setLearnedWindowLevel,
 } from '../settings/preferences.ts'
-import { t } from '../text.ts'
 import type { RuntimeSong } from './runtime-songs.ts'
 import {
   NEAR_RADIUS,
@@ -30,8 +28,8 @@ export interface DrawingHost {
   readonly _melodyOn: ReadonlySet<number>
   /** The page has been left */
   readonly _disposed: boolean
-  /** Give a song everything it is shown with, as the page has it now */
-  giveSong(content: SongContent, song: RuntimeSong, index: number): void
+  /** Everything a song is shown with, as the page has it now */
+  songInPlace(song: RuntimeSong, index: number): SongInPlace
   /** Look for a song's lead sheet, and have the song shown as what its mode says */
   applyMelodyMode(index: number): Promise<void>
 }
@@ -78,14 +76,14 @@ export class DrawingController {
     this.#dropQueue = []
   }
 
-  /** A song that is drawn, in its place in the row; null for one that is not */
-  contentOf(index: number): SongContent | null {
-    return this.#host.root.querySelector<SongContent>(`#song-${index} song-content`)
+  /** A song's place in the row */
+  place(index: number): SetlistSongPlace | null {
+    return this.#host.root.querySelector<SetlistSongPlace>(`#song-${index}`)
   }
 
   /** Whether a song has its chart in the page yet */
   isDrawn(index: number): boolean {
-    return this.contentOf(index) !== null
+    return this.place(index)?.isDrawn ?? false
   }
 
   /** How many songs are drawn now */
@@ -159,31 +157,15 @@ export class DrawingController {
    */
   async draw(index: number): Promise<void> {
     const song = this.#host.songs[index]
-    const section = this.#host.root.querySelector<HTMLElement>(`#song-${index}`)
-    const place = section?.querySelector<HTMLElement>('.song-place')
-    if (!song?.parsed || !section || !place || this.isDrawn(index)) return
+    const place = this.place(index)
+    if (!song?.parsed || !place || place.isDrawn) return
     console.timeStamp(`draw ${index + 1}`)
-    const content = document.createElement('song-content')
-    this.#host.giveSong(content, song, index)
-    place.appendChild(content)
-    if (song.missing) {
-      // biome-ignore lint/plugin: built by hand, not yet a Lit component (TODO, "ui")
-      const note = document.createElement('p')
-      note.textContent = t('space-data-missing-song')
-      // biome-ignore lint/plugin: built by hand, not yet a Lit component (TODO, "ui")
-      const link = document.createElement('a')
-      link.href = songSelectLink({ title: song.title, ccli: song.ccliNumber ?? null })
-      link.target = '_blank'
-      link.rel = 'noopener'
-      link.textContent = t('space-data-get-song')
-      place.append(note, link)
-    }
-    await content.updateComplete
+    await place.show(this.#host.songInPlace(song, index))
     if (this.#host._disposed) return
-    const top = this.keptScrolls.get(section.id)
+    const top = this.keptScrolls.get(place.id)
     if (top !== undefined) {
-      this.keptScrolls.delete(section.id)
-      section.scrollTop = top
+      this.keptScrolls.delete(place.id)
+      place.scrollTop = top
     }
     // (its bars are its lead sheet's, however it comes to be seen: it is swiped to as often as it is opened)
     await this.#host.applyMelodyMode(index)
@@ -195,14 +177,13 @@ export class DrawingController {
    * was slow to scroll, and slower to the end of a long setlist.)
    */
   takeAway(index: number): void {
-    const section = this.#host.root.querySelector<HTMLElement>(`#song-${index}`)
-    const place = section?.querySelector<HTMLElement>('.song-place')
-    if (!section || !place || !this.isDrawn(index)) return
-    if (section.scrollTop > 0 && !getScrollToTopOnSwipe()) {
-      this.keptScrolls.set(section.id, section.scrollTop)
+    const place = this.place(index)
+    if (!place?.isDrawn) return
+    if (place.scrollTop > 0 && !getScrollToTopOnSwipe()) {
+      this.keptScrolls.set(place.id, place.scrollTop)
     }
     console.timeStamp(`drop ${index + 1}`)
-    place.replaceChildren()
+    place.takeAway()
   }
 
   /** Draw a song that has another text now, from its top */
@@ -220,12 +201,11 @@ export class DrawingController {
    * scroll, so the song being swiped to is never hidden.
    */
   #showNear(index: number): void {
-    const { root, songs } = this.#host
+    const { songs } = this.#host
     const near = new Set(songsToDraw(index, songs.length, NEAR_RADIUS))
-    for (const [place] of songs.entries()) {
-      root
-        .querySelector<HTMLElement>(`#song-${place}`)
-        ?.toggleAttribute('data-near', near.has(place))
+    for (const at of songs.keys()) {
+      const place = this.place(at)
+      if (place) place.near = near.has(at)
     }
   }
 

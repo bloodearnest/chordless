@@ -573,6 +573,11 @@ song-content {
   display: none; /* Chrome, Safari, Opera */
 }
 
+/* (the row makes a block of it, and what scrolls has to be one wherever it is) */
+setlist-song {
+  display: block;
+}
+
 .section .song-place {
   flex-shrink: 0;
 }
