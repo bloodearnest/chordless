@@ -5,7 +5,7 @@ import { defaultReporter } from '@web/test-runner'
 import { playwrightLauncher } from '@web/test-runner-playwright'
 import { testWorkers } from './scripts/test-workers.ts'
 import { d1Plugin } from './scripts/wtr-d1-plugin.js'
-import { statsReporter } from './scripts/wtr-stats-reporter.js'
+import { fileTimesReporter } from './scripts/wtr-file-times-reporter.js'
 
 // What Vite gives the page from .env.development (npm run dev), which the unit tests run with too
 const devEnv = Object.fromEntries(
@@ -61,11 +61,11 @@ export default {
     include: ['src/**/*.{js,ts}'],
     exclude: ['node_modules/**'],
     reportDir: 'coverage',
-    // json-summary is read by `just stats`, lcov by scripts/coverage.ts
-    reporters: ['html', 'text-summary', 'json-summary', 'lcov'],
+    // lcov is read by scripts/coverage.ts
+    reporters: ['html', 'text-summary', 'lcov'],
   },
-  // A full run for `just stats` (STATS=1) also writes its counts to .stats/unit.json
-  ...(process.env.STATS && { reporters: [defaultReporter(), statsReporter()] }),
+  // A full run (FILE_TIMES=1) also writes how long each file took, for the order of the next one
+  ...(process.env.FILE_TIMES && { reporters: [defaultReporter(), fileTimesReporter()] }),
   browsers: [
     playwrightLauncher({
       product: 'chromium',

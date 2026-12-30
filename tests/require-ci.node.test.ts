@@ -24,7 +24,7 @@ describe('require-ci hook', () => {
       encoding: 'utf8',
       input: JSON.stringify({ tool_input: { command } }),
     })
-  const stamp = () => join(git('rev-parse', '--absolute-git-dir'), 'ci-passed')
+  const stamp = (check = 'ci') => join(git('rev-parse', '--absolute-git-dir'), `${check}-passed`)
 
   beforeEach(() => {
     repo = mkdtempSync(join(tmpdir(), 'require-ci-'))
@@ -79,13 +79,32 @@ describe('require-ci hook', () => {
     commit('docs/a.md')
     commit('NOTES.md')
     commit('TODO')
-    commit('.github/workflows/x.yml')
+    commit('.github/pull_request_template.md')
     assert.equal(ask('git push origin work').status, 0)
     commit('docs/sub/b.ts')
     assert.equal(ask('git push origin work').status, 0)
     // (but a Markdown file in a folder may be shipped)
     commit('src/readme.md')
     assert.equal(ask('git push origin work').status, 2)
+  })
+
+  it('asks for the check of the workflows when they are all that changed', () => {
+    commit('docs/a.md')
+    commit('.github/workflows/x.yml')
+    const answer = ask('git push origin work')
+    assert.equal(answer.status, 2)
+    assert.match(answer.stderr, /just lint-actions/)
+    writeFileSync(stamp('lint-actions'), git('rev-parse', 'HEAD'))
+    assert.equal(ask('git push origin work').status, 0)
+    // (a new commit needs a new run, and `just ci` has it in it)
+    commit('.github/workflows/y.yml')
+    assert.equal(ask('git push origin work').status, 2)
+    writeFileSync(stamp(), git('rev-parse', 'HEAD'))
+    assert.equal(ask('git push origin work').status, 0)
+    // (it is not enough for code)
+    commit('src/a.ts')
+    writeFileSync(stamp('lint-actions'), git('rev-parse', 'HEAD'))
+    assert.match(ask('git push origin work').stderr, /just ci/)
   })
 
   it('does not stand in the way where there is no repository', () => {
