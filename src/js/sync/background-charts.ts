@@ -5,6 +5,7 @@ import { commitLibraryBundle } from '../db-song-index.ts'
 import { libraryRoot, librarySyncKey } from '../library/library-root.ts'
 import { requestResult } from '../utils/idb.ts'
 import { type Delivery, libraryName } from './background-setlists.ts'
+import { DATA_VERSION, DATA_VERSION_HEADER } from './data-version.ts'
 import { bundleHash, bundleOf, metadata, metadataHash, prepareBundle } from './library-bundle.ts'
 import { validRecord } from './space-data-store.ts'
 import type { SpaceSetlist, SpaceSong } from './space-data-types.ts'
@@ -31,6 +32,7 @@ export async function refreshCharts(
           credentials: 'same-origin',
           redirect: 'error',
           cache: 'no-store',
+          headers: { [DATA_VERSION_HEADER]: String(DATA_VERSION) },
           signal,
         })
         if (response.status !== 200 || response.headers.get('X-Chordless-Account') !== account)

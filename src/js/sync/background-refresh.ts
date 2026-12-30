@@ -5,6 +5,7 @@ import { requestResult, transactionDone } from '../utils/idb.ts'
 import { toLocalDateString } from '../utils/local-date.ts'
 import { refreshCharts } from './background-charts.ts'
 import type { Delivery } from './background-setlists.ts'
+import { DATA_VERSION, DATA_VERSION_HEADER } from './data-version.ts'
 import { localRecord } from './space-data-records.ts'
 import { type SpaceDataState, SpaceDataStore, validRecord } from './space-data-store.ts'
 import type { SpaceSetlist } from './space-data-types.ts'
@@ -26,7 +27,10 @@ export async function refreshUpcoming(
       credentials: 'same-origin',
       redirect: 'error',
       cache: 'no-store',
-      headers: state.etag ? { 'If-None-Match': state.etag } : {},
+      headers: {
+        [DATA_VERSION_HEADER]: String(DATA_VERSION),
+        ...(state.etag ? { 'If-None-Match': state.etag } : {}),
+      },
       signal: AbortSignal.timeout(15000),
     }
   )

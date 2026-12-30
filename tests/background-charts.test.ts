@@ -2,7 +2,8 @@ import { expect } from '@open-wc/testing'
 import fc from 'fast-check'
 import { ChordlessDB } from '../src/js/db.ts'
 import { refreshUpcoming } from '../src/js/sync/background-refresh.ts'
-import { type BundleResponse, bundleHash } from '../src/js/sync/library-bundle.ts'
+import { DATA_VERSION, DATA_VERSION_HEADER } from '../src/js/sync/data-version.ts'
+import { type BundleResponse, bundleHash, bundleOf } from '../src/js/sync/library-bundle.ts'
 import { SpaceDataStore } from '../src/js/sync/space-data-store.ts'
 import { makeSong } from './builders.ts'
 import { modelParams } from './model-params.ts'
@@ -70,6 +71,26 @@ describe('resuming background chart downloads', () => {
       refreshUpcoming(must(db.db), { ...job, teamId: teamId ?? null }, send, today)
     return { db, store, refresh }
   }
+  it('sends the data version on every read and preserves newer fields for the next foreground sync', async () => {
+    const { db, refresh } = await library()
+    const original = await entry('edited')
+    const bundle = { ...original.bundle, baseMusicxml: '<original/>', future: { nested: [1, 2] } }
+    const song = { ...original.song, contentHash: await bundleHash(bundle) }
+    const versions: (string | null)[] = []
+    await refresh(async (path, init) => {
+      versions.push(new Headers(init?.headers).get(DATA_VERSION_HEADER))
+      if (path === '/api/account/setlists') return same()
+      if (path === root) return json({ songs: [song] })
+      return json({ song, bundle })
+    })
+    expect(versions).to.deep.equal(Array(3).fill(String(DATA_VERSION)))
+    const saved = must(await db.getSong('edited'))
+    const score = must(await db.getScore('edited'))
+    expect(score.base).to.equal(bundle.baseMusicxml)
+    const restored = must(bundleOf(await db.getChordPro(saved.chordproFileId), score))
+    expect(restored).to.deep.equal(bundle)
+    expect(await bundleHash(restored)).to.equal(saved.libraryHash)
+  })
   it('uses upcoming services before library order even before initial setlist sync completes', async () => {
     const { db, store, refresh } = await library()
     const rows = await Promise.all(Array.from({ length: 20 }, (_, i) => entry(String(i))))
