@@ -26,7 +26,7 @@ import { savedSongsUrl } from '../js/import/saved-songs.ts'
 import { songImports, type WaitingImport } from '../js/import/song-imports.ts'
 import { keepOnServer } from '../js/import/stage-pdf.ts'
 import { startingKey } from '../js/import/starting-key.ts'
-import { needOf } from '../js/import/waiting-song.ts'
+import { isPdfChart, needOf } from '../js/import/waiting-song.ts'
 import { otherNumber } from '../js/library/song-identity.ts'
 import { describeOrigin } from '../js/library/song-source.ts'
 import {
@@ -404,7 +404,10 @@ export class ImportSteps extends LitElement {
     this._failed = ''
     try {
       const whole = await this.api.get(id)
-      if (!whole.chordpro || needOf(whole.import)) {
+      const need = needOf(whole.import)
+      // (a chord sheet's PDF of a song that may be in the library with its lead sheet: that is known once it is looked for)
+      const mayHave = need === 'sheet' && isPdfChart(whole.import)
+      if (!whole.chordpro || (need && !mayHave)) {
         this._failed = t('check-not-ready')
         return
       }
@@ -427,6 +430,10 @@ export class ImportSteps extends LitElement {
     this._spaceId = spaceId
     const db = await openSpace(spaceId)
     const preview = await previewImport(this.#whole as WaitingImport & { chordpro: string }, db)
+    if (needOf((this.#whole as WaitingImport).import) && !preview.read.existing?.hasSheet) {
+      this._failed = t('check-not-ready')
+      return
+    }
     this.#db = db
     this.#start()
     // (a chart of somebody's own is what the song is, though it has a lead sheet: docs/SONG_VERSIONS.md, "Import")
@@ -815,6 +822,7 @@ export class ImportSteps extends LitElement {
       }
       <fieldset>
         <legend>${t('import-pick-legend')}</legend>
+        ${fromPdf ? pick('skip', t('check-pdf-use'), t('check-pdf-use-help')) : nothing}
         ${pick(
           'both',
           t('check-known-both'),
@@ -842,7 +850,7 @@ export class ImportSteps extends LitElement {
         )}
         ${pick('update', t('check-known-replace'), t('check-known-replace-help'))}
         ${isOther || fromPdf ? pick('separate', t('check-known-separate'), t('check-known-separate-help')) : nothing}
-        ${fromPdf ? pick('skip', t('check-pdf-use'), t('check-pdf-use-help')) : pick('skip', t('import-pick-skip'), t('import-pick-skip-help'))}
+        ${fromPdf ? nothing : pick('skip', t('import-pick-skip'), t('import-pick-skip-help'))}
       </fieldset>
       <chart-diff
         .charts=${[text, chordproText]}

@@ -1399,6 +1399,8 @@ queue-none-saved = No songs were saved: look at each of these first.
 # Why a song was not saved with the others: open it to look at it.
 # Its chart does not say which part is a verse, and which a chorus.
 queue-look-sections = Its sections have no names
+# A chord sheet's PDF from SongSelect, which would need its lead sheet if the library did not have the song.
+queue-have = You already have this song
 queue-look-known = You already have it, with another chart
 # A chart read from a PDF, with lines the reader was not sure of.
 queue-look-unsure = Some of its lines may have been misread
@@ -1461,7 +1463,11 @@ check-pdf-place = { $chord } on “{ $word }”
 # The same, where there are more than are listed: the last of the list.
 check-pdf-more = { $n } more
 # { $n } of { $total } lines of the PDF have other words than the library's chart.
-check-pdf-words = { $n } of its { $total } lines have words that yours does not.
+check-pdf-words =
+    { $n ->
+        [one] One of its { $total } lines has words that yours does not.
+       *[other] { $n } of its { $total } lines have words that yours does not.
+    }
 # What is chosen to begin with, and can be changed.
 check-pdf-suggest-skip = We suggest using the one you have.
 check-pdf-suggest-both = It looks like another arrangement, so we suggest keeping both.

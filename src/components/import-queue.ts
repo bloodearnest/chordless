@@ -1,4 +1,4 @@
-import { css, html, LitElement, nothing } from 'lit'
+import { css, html, LitElement, nothing, type PropertyValues } from 'lit'
 import { createRef, type Ref, ref } from 'lit/directives/ref.js'
 import { isAuthenticated } from '../js/account/google-auth.ts'
 import { TeamError } from '../js/account/worker-call.ts'
@@ -11,13 +11,20 @@ import { type ChartInfo, parseChartText, songOfChart } from '../js/import/email-
 import { matchLibrary } from '../js/import/import-plan.ts'
 import { libraryForMatching } from '../js/import/import-setlist.ts'
 import { IncomingSongsEvent, keepIncoming, takeIncoming } from '../js/import/incoming-songs.ts'
+import { hasWithSheet } from '../js/import/read-import.ts'
 import { saveReady } from '../js/import/save-ready.ts'
 import type { Look } from '../js/import/save-waiting.ts'
 import { type SavedSong, savedSongsUrl } from '../js/import/saved-songs.ts'
 import { type SongFileToAdd, songImports } from '../js/import/song-imports.ts'
 import { keepOnServer, NoStagingError, stagePdf } from '../js/import/stage-pdf.ts'
 import { WaitingImportsEvent, waitingImports } from '../js/import/waiting-imports.ts'
-import { type Need, needOf, type SongPart, type WaitingSong } from '../js/import/waiting-song.ts'
+import {
+  isPdfChart,
+  type Need,
+  needOf,
+  type SongPart,
+  type WaitingSong,
+} from '../js/import/waiting-song.ts'
 import { SONGSELECT_ORIGIN, songSelectLink } from '../js/library/songselect-link.ts'
 import { rich } from '../js/rich-text.ts'
 import { importTargetOf } from '../js/spaces/default-space.ts'
@@ -107,6 +114,7 @@ export class ImportQueue extends LitElement {
     _fromBookmarklet: { state: true },
     _charts: { state: true },
     _emails: { state: true },
+    _have: { state: true },
   }
 
   /** Those waiting, newest first: null until they are known */
@@ -120,6 +128,8 @@ export class ImportQueue extends LitElement {
   declare _refused: Refused[]
   /** The id of the song × was pressed on: it is asked about before it goes */
   declare _removing: string | null
+  /** The chord sheets' PDFs of songs the library has with their lead sheet, by id: they need nothing */
+  declare _have: ReadonlySet<string>
   /** The songs that were not saved with the others, and why each is to be looked at */
   declare _look: ReadonlyMap<string, Look>
   /** How many songs are being saved, and how many have been */
@@ -397,6 +407,20 @@ export class ImportQueue extends LitElement {
     this._fromBookmarklet = false
     this._charts = []
     this._emails = waitingImports.waiting.length
+    this._have = new Set()
+  }
+
+  override willUpdate(changed: PropertyValues<this>): void {
+    if (changed.has('_songs') || changed.has('_spaceId')) void this.#lookForHave()
+  }
+
+  /** Which of the PDFs that wait for a lead sheet are of songs the library has with theirs */
+  async #lookForHave(): Promise<void> {
+    const songs = (this._songs ?? []).filter(song => needOf(song) === 'sheet' && isPdfChart(song))
+    if (!songs.length) return
+    const db = await this.#target()
+    const has = await Promise.all(songs.map(song => hasWithSheet(song, db)))
+    this._have = new Set(songs.filter((_, i) => has[i]).map(({ id }) => id))
   }
 
   override connectedCallback(): void {
@@ -850,8 +874,8 @@ export class ImportQueue extends LitElement {
       ? html`<p class="saved" role="status">${t('queue-none-saved')}</p>`
       : nothing
     if (!songs.length) return done
-    const needing = songs.filter(song => needOf(song))
-    const ready = songs.filter(song => !needOf(song))
+    const needing = songs.filter(song => needOf(song) && !this._have.has(song.id))
+    const ready = songs.filter(song => !needing.includes(song))
     return html`
       ${done}
       <p class="quiet">${t('queue-intro')}</p>
@@ -869,7 +893,8 @@ export class ImportQueue extends LitElement {
   }
 
   #renderSong(song: WaitingSong) {
-    const need = needOf(song)
+    const has = this._have.has(song.id)
+    const need = has ? null : needOf(song)
     const look = this._look.get(song.id)
     const removing = this._removing === song.id
     const file = (label: string, key: string | null) =>
@@ -892,6 +917,7 @@ export class ImportQueue extends LitElement {
       </div>
       <div class="quiet">${files.join(' · ')}</div>
       ${need ? html`<div class="need quiet">${this.#sayNeed(need, song)}</div>` : nothing}
+      ${has ? html`<div class="need quiet">${t('queue-have')}</div>` : nothing}
       ${!need && look ? html`<div class="need quiet">${this.#sayLook(look)}</div>` : nothing}
       ${
         removing || need

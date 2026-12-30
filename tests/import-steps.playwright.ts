@@ -125,6 +125,50 @@ for (const { width, height } of MOBILE_VIEWPORTS) {
 }
 
 for (const { width, height } of MOBILE_VIEWPORTS) {
+  test(`what to do with a PDF of a song the library has fits a phone of ${width} x ${height}`, async ({
+    page,
+  }) => {
+    const chords = ['Bb', 'F#m7', 'Eb/G', 'G#dim', 'C#m', 'F#sus4', 'Ebm'].map(c => `[${c}]la`)
+    const whole = {
+      ...WHOLE,
+      import: {
+        ...WHOLE.import,
+        title: 'Bravo chorus (Bravo Song)',
+        ccli: null,
+        songSelect: false,
+        chart: { key: 'D', name: 'Bravo.pdf' },
+        sheet: null,
+      },
+      chordpro: `{x_chordless_from_pdf: yes}\n{title: Bravo Song}\n{key: D}\n\n{comment: Verse 1}\n[Bb]Bra[F#m7]vo [Eb/G]ve[G#dim]rse\n\n{comment: Chorus}\n${chords.join(' ')}\n`,
+      musicxml: null,
+    } as unknown as typeof WHOLE
+    await page.setViewportSize({ width, height })
+    await seedSetlist(page)
+    await openApp(page)
+    await page.evaluate(answers, whole)
+    await page.addInitScript(answers, whole)
+    await keepSignIn(page)
+    await page.goto(`/import-song/${ID}`)
+    const steps = page.locator('import-steps')
+    await expect(steps.getByText('You already have Bravo Song')).toBeVisible()
+    await expect(steps.getByText('2 chords are not the same as yours')).toBeVisible()
+    expect(
+      await steps.evaluate(host => {
+        const body = host.shadowRoot?.querySelector('.body') as HTMLElement
+        return body.scrollWidth - body.clientWidth
+      })
+    ).toBeLessThanOrEqual(0)
+    await steps.getByText('Use the one you have').click()
+    const next = steps.locator('footer .next')
+    await expect(next).toBeInViewport({ ratio: 1 })
+    await next.click()
+    await expect(
+      page.locator('saved-songs').getByText('Do you want to add it to a setlist?')
+    ).toBeVisible()
+  })
+}
+
+for (const { width, height } of MOBILE_VIEWPORTS) {
   test(`naming the sections of a chart that has none fits a phone of ${width} x ${height}`, async ({
     page,
   }) => {

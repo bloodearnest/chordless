@@ -138,6 +138,15 @@ async function existingSong(
   }
 }
 
+/** Whether the library has a song with its lead sheet, by its CCLI number or title: a chart of it that came as a PDF needs none then */
+export async function hasWithSheet(
+  { ccli, title }: { ccli: string | null; title: string },
+  db: ChordlessDB
+): Promise<boolean> {
+  const [song] = await findSongsLike(ccli, title, db)
+  return Boolean(song && (await pairOf(db, song)).sheet)
+}
+
 /** Read a song, and look for it in the library */
 export async function readSong(incoming: SongToRead, db: ChordlessDB): Promise<ReadSong> {
   const { fromPdf = false } = incoming

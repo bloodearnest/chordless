@@ -1,7 +1,7 @@
 # Charts from PDFs
 
-Reading the chart in a PDF as ChordPro, for songs that are not on SongSelect and for a leader's own chart of one that is. **The reader is built and not used yet**
-("Slices", below).
+Reading the chart in a PDF as ChordPro, for songs that are not on SongSelect and for a leader's own chart of one that is. **Built** for what is
+brought to Import Songs; emailed PDFs come next ("Slices", below).
 
 ## What was decided (the owner, 2026-12-30)
 
@@ -67,10 +67,34 @@ No PDF from any other program has been tried.
 | # | Slice | State |
 |---|---|---|
 | 1 | The reader, and its measurement | built |
-| 2 | A chord sheet's PDF in the import queue: SongSelect's as the ChordPro of its song (IMPORT_WIZARD.md, slice 5), any other as a chart of its own. The lines it was unsure of are marked where the song is checked | |
-| 3 | An emailed PDF's ChordPro is held with the setlist, and compared with the variants of the song it is matched with: the closest is suggested | |
+| 2 | **PDFs in the import queue (built).** "In the import queue", below | built |
+| 3 | An emailed PDF's ChordPro is held with the setlist, and compared with the variants of the song it is matched with (`chordDifferences`): the closest is suggested | |
 | 4 | From an email: import the song the library lacks, or a chart that is significantly different as a variant, through the same steps | |
 
-**To be settled in slice 3**: how different "significantly" is. `compareCharts` (`library-repair.ts`) says whether the words or the chords differ, but an OnSong chart often has a section fewer, or a chord
-simplified, and is not another arrangement for that. It is to be measured on the emails' charts of songs the library has. To begin from: of the 287 of those charts with 8 chords
-or more to compare, 225 agree with SongSelect's on 90% of them, 48 on 70 to 90%, and 14 (7 songs) on fewer.
+## In the import queue (built)
+
+- **A PDF that is no lead sheet is read as a chart by the Worker**, and from then on it is a ChordPro that waits like any other (`readChartOfPdf`, `worker/src/song-imports.ts`). The PDF is not kept, from here either. That it came from
+  one, and which lines are not sure, are written in the waiting chart as directives of our own (`src/js/import/pdf-chart.ts`), and taken out before it is saved.
+- **It is SongSelect's if SongSelect printed it** ("For use solely with the SongSelect® Terms of Use"). A church's licence number at the foot is no sign of that: OnSong prints it on any chart.
+- **SongSelect's needs its lead sheet**, as its ChordPro does, unless the library has the song with it already. Its own ChordPro takes the PDF's place if it comes, and the PDF never takes the ChordPro's.
+- **The library's song is looked for by its words too** (`closestByWords`): a leader's PDF is often named by its first line. It is the song where half its lines are in it. Of 454 real PDFs none came near that for another song.
+
+### How different
+
+**The person always decides, and is only given a suggestion** (the owner, 2026-12-30). A PDF of a song the library has is always asked about, with every choice open. What is chosen to begin with
+goes by how many of its chords are others (`chordDifferences`, `src/js/chart/chord-differences.ts`; `suggestedFor`, `save-waiting.ts`), which the page lists. It is a count and not a share: one is fine, two or three may be, and four is
+probably another arrangement, however long the song.
+
+| | suggested |
+|---|---|
+| fewer than 4 others | use the library's song. The PDF is dropped, and the next page offers to put the song in a setlist, in the PDF's key |
+| 4 or more, or fewer than half its lines are the library's | keep both, as a variant |
+
+- Only lines with the same words are compared, in whatever key each is, and a line that is sung again counts once.
+- Chords are compared by their order in the line, so one that is typed a syllable or two late is no difference, over the end of the line either.
+- A chord on the same bass is no difference (F#m for D/F#), and a relative minor or major is half of one. What the PDF leaves out is none.
+
+Of the 295 OnSong charts in the emails whose song is in the church's export, 261 have at most one other chord, 26 have two or three, and 8 (4 songs) have more. All 83 of SongSelect's have at most one.
+Under half the lines were found for 76 of the 454, which are songs the export does not have.
+
+Tried from start to finish on 2026-12-30 with six real PDFs, against the Worker on a computer.

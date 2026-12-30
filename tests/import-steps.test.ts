@@ -204,6 +204,22 @@ describe('import-steps', () => {
     expect($('.unsure').textContent).to.contain('G C hold D')
   })
 
+  it('needs no lead sheet for SongSelect’s PDF of a song the library has with it', async () => {
+    const whole = waiting(
+      'Holy',
+      { chordpro: markedFromPdf(chartText('Holy'), []), musicxml: null },
+      { sheet: null, chart: { key: 'C', name: 'Holy.pdf' } }
+    )
+    await have('Holy')
+    const without = await steps(whole)
+    expect(without.element._failed).to.contain('still needs something')
+    const both = await previewImport(waiting('Holy') as WaitingImport & { chordpro: string }, db)
+    await saveWaiting(db, both, nothingAsked(both), undefined)
+    const { step, element } = await steps(whole)
+    expect(step()).to.equal('known')
+    expect(element._known).to.equal('skip')
+  })
+
   it('leaves a PDF to be looked at when all are saved at once', async () => {
     const look = async (whole: WaitingImport) =>
       lookAt(await previewImport(whole as WaitingImport & { chordpro: string }, db))

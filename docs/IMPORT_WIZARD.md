@@ -132,7 +132,7 @@ The three lines missed have no words (an intro's or an instrumental's chords). U
 - **Joined letters ("fi", "ff", "fl") come out as one unknown character**, 9 of them in 12 songs, and the comparison took them all as the same. The reader built since looks them up by their number in the font (PDF_CHARTS.md).
 - **The heading may say "original key"**. It is not always the key SongSelect's ChordPro is in (Holy Forever: Db, and Bb), so it is something to show in step 1, not to act on.
 
-**Decided**: such a PDF counts as the song's ChordPro, whichever way it came. The PDF is kept, and the chart says it was read from one, so that it can be read again. SongSelect's own ChordPro takes its place, with nothing asked, if it comes later.
+**Decided**: such a PDF counts as the song's ChordPro, whichever way it came. Only the ChordPro read from it is kept (the owner, 2026-12-30; the PDF was to be kept before that). SongSelect's own ChordPro takes its place, with nothing asked, if it comes later.
 
 ## Seeing what was downloaded: a trial
 
@@ -168,7 +168,7 @@ The daily job (`runDaily`) removes the rows that have expired, and files with no
 - A file is of a waiting song with **the same CCLI number**, or, where either has none, **the same title**.
 - It **replaces** one the song has already only if it is the same file, or both are SongSelect's own of one CCLI number. Otherwise it is a song of its own: two people's charts of one
   song are two charts, and neither is lost. A person can put a file in a song themselves (`?import=<id>`), which replaces what is there.
-- A PDF in which no lead sheet can be read is refused, until slice 5 reads a chord sheet's.
+- A PDF in which no lead sheet can be read is read as a chart (PDF_CHARTS.md), and is refused if it has none.
 
 **"Save them all"** (built, `src/js/import/save-ready.ts`) saves every ready song that nothing has to be asked of, in one press: new, or the same song as the library's, its two files agreeing and its order sure (`lookAt`). The others stay, and say
 why: the library has another chart, the two differ, or the order may be wrong. A song with no lead sheet is saved with its order as the guess it is. They are sent twenty at a time, so what is sent is done with if the page is closed.
@@ -205,7 +205,7 @@ Each is its own branch and pull request.
 | 3 | **What you have, check, structure, save (built).** Steps 2 to 5, at `/import-song/<id>` (`src/components/import-steps.ts`): what the song will be is worked out by `src/js/import/preview-import.ts`, with the functions that save it, and saved by `src/js/import/save-waiting.ts` | a new song goes through them on a 320px screen, and nothing is written before the last |
 | 4a | **The rest of what the import page does (built).** Saving every song that is ready at once; a new setlist from the last step (`<new-setlist-dialog>`); the key of a chart that names none; "This is our own arrangement"; the church's licence number noted from a chart; a word about an old bookmark; and the song of a PDF chart somebody sent, found in the library (`<chart-match>`, EMAIL_IMPORT.md) | the new page does all that the old one does |
 | 4b | **Taking the import page's place (built).** The menu, the bookmarklet, what is shared to the app and the help all come here, and the page before it is taken out. An account is needed | nobody meets the old page |
-| 5 | **The chord sheet's PDF.** Its reader is built and measured (PDF_CHARTS.md); the queue does not take such a PDF yet | a PDF of each kind makes a song |
+| 5 | **The chord sheet's PDF (built).** PDF_CHARTS.md, which also takes any other chart's | a PDF of each kind makes a song |
 | 6 | **Tidying.** "Add lead sheet" goes through the same steps, and the staging under a library is taken away | one way to read a PDF |
 
 Songs already in the library are not affected: "Add lead sheet" completes one with none (SONG_VERSIONS.md, "Songs with no lead sheet").
