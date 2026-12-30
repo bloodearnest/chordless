@@ -76,7 +76,7 @@ resource "honeycombio_api_key" "dev_ingest" {
 }
 
 # What infra/honeycomb-alerts authenticates with (as HONEYCOMB_API_KEY): it makes triggers, and the
-# recipients and queries they need, in production, and does nothing else. Its value is in this state, as the
+# recipients and queries they need, and the background sync board in production. Its value is in this state, as the
 # ingest keys' are.
 resource "honeycombio_api_key" "prod_alerts" {
   name           = "chordless-prod alerts"
@@ -84,10 +84,11 @@ resource "honeycombio_api_key" "prod_alerts" {
   environment_id = honeycombio_environment.prod.id
 
   permissions {
-    manage_triggers   = true
-    manage_recipients = true
-    manage_queries    = true
-    run_queries       = true
+    manage_public_boards = true
+    manage_triggers      = true
+    manage_recipients    = true
+    manage_queries       = true
+    run_queries          = true
   }
 }
 

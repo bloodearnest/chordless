@@ -45,3 +45,12 @@ run "only_measured_low_scores_alert" {
     error_message = "An empty window and 80 must pass. A real zero or any other low median must alert."
   }
 }
+
+run "background_sync_board" {
+  command = plan
+
+  assert {
+    condition     = length(honeycombio_flexible_board.background.panel) == 6 && alltrue([for query in honeycombio_query.background : query.dataset == "chordless-web" && length(jsondecode(query.query_json).calculations) > 0])
+    error_message = "Every background sync panel needs a browser query."
+  }
+}
