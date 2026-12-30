@@ -12,8 +12,10 @@ import {
   OverviewSongKeyChangeEvent,
   type SetlistOverview,
 } from '../../components/setlist-overview.ts'
+import type { OverviewShown, SetlistRow } from '../../components/setlist-row.ts'
 import type { AccessController } from './access-controller.ts'
 import type { DetailsController } from './details-controller.ts'
+import type { InstrumentController } from './instrument-controller.ts'
 import { OverviewReorder } from './overview-reorder.ts'
 import type { RuntimeSong } from './runtime-songs.ts'
 
@@ -26,7 +28,9 @@ export interface OverviewHost {
   /** The space the setlist is in */
   spaceId(): string
   readonly sections: { applyAll(): void }
-  readonly header: { refresh(): void }
+  readonly header: { readonly subheader: string; refresh(): void }
+  /** How the person plays the setlist: its tuning and pitch */
+  readonly instrument: Pick<InstrumentController, 'onSetlist'>
   /** Show a song (or the overview, -1) */
   navigateTo(index: number): void
   /** Ask whether to take a song out of the setlist, and do */
@@ -41,13 +45,11 @@ export interface OverviewHost {
 
 export class OverviewController {
   host: OverviewHost
-  /** The overview being shown, once the setlist has been */
-  component: SetlistOverview | null = null
   /** Whether the overview is in edit mode */
   editMode = false
   reorder: OverviewReorder
-  /** Ends the listening to the overview being shown */
-  #listening: AbortController | null = null
+  /** Its songs, a copy of each (`refreshSongs`) */
+  #songs: RuntimeSong[] = []
 
   constructor(host: OverviewHost) {
     this.host = host
@@ -58,36 +60,22 @@ export class OverviewController {
     })
   }
 
-  /** A new overview for these songs, listened to (in place of the one before) */
-  create(songs: RuntimeSong[]): SetlistOverview {
-    const component = document.createElement('setlist-overview')
-    component.songs = songs
-    component.note = this.host.details.note
-    component.editMode = this.editMode
-    component.controls = this.host.access.mayControl
-    component.spaceId = this.host.spaceId()
-    this.attach(component)
-    return component
+  /** The overview being shown, once the setlist has been */
+  get component(): SetlistOverview | null {
+    return this.host.root.querySelector('setlist-overview')
   }
 
-  /** Listen to this overview, and no longer to the one before; null when there is none */
-  attach(component: SetlistOverview | null) {
-    this.#listening?.abort()
-    this.#listening = null
-    this.component = component
-    if (!component) return
-
-    this.#listening = new AbortController()
-    const { signal } = this.#listening
+  /** Hear what is pressed in it, for as long as the page is open: from the row, as each setlist that is shown has a new one */
+  listen(row: HTMLElement, signal: AbortSignal): void {
     const { host } = this
-    component.addEventListener(
+    row.addEventListener(
       OverviewSongClickEvent.type,
       ({ index }) => {
         if (typeof index === 'number') host.navigateTo(index)
       },
       { signal }
     )
-    component.addEventListener(
+    row.addEventListener(
       OverviewSongDeleteEvent.type,
       ({ index }) => {
         if (typeof index === 'number' && host.songs[index]) {
@@ -96,11 +84,9 @@ export class OverviewController {
       },
       { signal }
     )
-    component.addEventListener(OverviewAddSongEvent.type, () => void host.addSong(), { signal })
-    component.addEventListener(OverviewNoteEvent.type, () => void host.details.editNote(), {
-      signal,
-    })
-    component.addEventListener(
+    row.addEventListener(OverviewAddSongEvent.type, () => void host.addSong(), { signal })
+    row.addEventListener(OverviewNoteEvent.type, () => void host.details.editNote(), { signal })
+    row.addEventListener(
       OverviewSongKeyChangeEvent.type,
       ({ index, key }) => {
         if (typeof index === 'number' && key) void host.changeSongKeyInSetlist(index, key)
@@ -109,18 +95,39 @@ export class OverviewController {
     )
   }
 
+  /** Everything it shows, as the page has it now */
+  shown(): OverviewShown {
+    const { access, details, header, instrument } = this.host
+    return {
+      songs: this.#songs,
+      note: details.note,
+      subheader: header.subheader,
+      editMode: this.editMode,
+      controls: access.mayControl,
+      spaceId: this.host.spaceId(),
+      ...instrument.onSetlist(),
+    }
+  }
+
+  /** Something it shows has changed: what has not draws nothing again */
+  refresh(): void {
+    if (this.component)
+      this.host.root.querySelector<SetlistRow>('setlist-row')?.showOverview(this.shown())
+  }
+
   /**
    * The songs changed (moved, re-rendered, a key or tempo changed): show them. The page changes its
    * songs in place, and a <song-card> is drawn again only when it is given another object than the
    * one it has (Lit compares by identity), so each card is given a copy of its song.
    */
-  refreshSongs() {
-    if (this.component) this.component.songs = this.host.songs.map(song => ({ ...song }))
+  refreshSongs(): void {
+    this.takeSongs()
+    this.refresh()
   }
 
-  /** The note on the setlist changed: show it */
-  refreshNote() {
-    if (this.component) this.component.note = this.host.details.note
+  /** Have the page's songs, to be shown with the next thing that is */
+  takeSongs(): void {
+    this.#songs = this.host.songs.map(song => ({ ...song }))
   }
 
   toggleEditMode() {
@@ -133,7 +140,7 @@ export class OverviewController {
     this.editMode = enabled
 
     this.host.header.refresh()
-    if (this.component) this.component.editMode = enabled
+    this.refresh()
     // (songs are dragged only in edit mode)
     if (enabled) this.reorder.enable()
     else this.reorder.disable()
@@ -146,9 +153,8 @@ export class OverviewController {
     if (this.editMode) this.reorder.enable()
   }
 
-  /** The page is left: stop listening, and any drag in progress */
+  /** The page is left: no drag goes on */
   dispose() {
     this.reorder.disable()
-    this.attach(null)
   }
 }

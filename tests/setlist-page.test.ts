@@ -1006,7 +1006,7 @@ describe('the setlist page', () => {
 
       it('carries on when there is no overview to show it in', async () => {
         await open()
-        page.overview.attach(null)
+        root.querySelector('setlist-overview')?.remove()
         expect(() => page.instrument.changeTuning(1)).to.not.throw()
         expect(page.instrument.tuning()).to.equal(1)
       })
@@ -1204,7 +1204,7 @@ describe('the setlist page', () => {
 
       it('carries on when there is no overview to show it in', async () => {
         await open()
-        page.overview.attach(null)
+        root.querySelector('setlist-overview')?.remove()
         expect(() => page.instrument.changePitch('bb')).to.not.throw()
         expect(page.instrument.pitchOf(page.songs[0]).shown).to.equal('bb')
       })

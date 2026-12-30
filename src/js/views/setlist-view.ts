@@ -5,8 +5,8 @@ import '../../components/app-header.ts'
 import '../../components/app-modal.ts'
 import '../../components/setlist-header.ts'
 import '../../components/setlist-info-dialog.ts'
-import '../../components/setlist-overview.ts'
 import '../../components/setlist-print-dialog.ts'
+import '../../components/setlist-row.ts'
 import '../../components/setlist-share.ts'
 import '../../components/sign-in-form.ts'
 import '../../components/song-card.ts'
@@ -50,9 +50,7 @@ export function setlistTemplate({
       ${belowHeader}
 
       <main id="main-content">
-        <div class="song-container">
-          <p>${t('status-setlist-loading')}</p>
-        </div>
+        <setlist-row class="song-container"></setlist-row>
       </main>
 
       <song-info-dialog id="song-info-dialog"></song-info-dialog>
