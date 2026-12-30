@@ -179,7 +179,7 @@ tests
   leaders send, so the email importer's PDF reading is tested on every machine and in CI, and
   tests/emails-private.node.test.ts (real emails, newest 5 by default) is no longer the only test of it
 - coverage of the end-to-end tests: `just coverage` merges the node and browser unit suites only,
-  and neither the floor nor docs/stats.jsonl has any for e2e. Playwright can collect V8 coverage
+  and the floor has none for e2e. Playwright can collect V8 coverage
   from Chromium-based browsers (page.coverage; not WebKit), to be turned into
   lcov (v8-to-istanbul, a new dependency, or a script of our own) and merged by scripts/coverage.ts
   like the other two, from CI's Linux e2e job as an artifact. Mind that e2e coverage varies with

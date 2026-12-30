@@ -13,13 +13,9 @@ default:
     @just --list
 
 # Run all tests: node and browser unit (Web Test Runner) in the background, while the Help pictures
-# are retaken and then Playwright runs (scripts/test-all.sh); then record the results
-test: && coverage-check stats
+# are retaken and then Playwright runs (scripts/test-all.sh); then check the coverage
+test: && coverage-check
     scripts/test-all.sh
-
-# Record the last full run's counts, times and coverage in docs/stats.jsonl (`just test` does it)
-stats:
-    node scripts/stats.ts
 
 # Add a line to the log of what the tests catch, one file for every worktree (docs/TESTING.md); with nothing, say where it is
 test-catch entry="":
@@ -31,10 +27,10 @@ wrap-up *args:
     scripts/wrap-up.sh {{args}}
 
 # Run browser unit tests, optionally just some files: just test-unit tests/db.test.ts
-# (a full run also measures coverage and leaves its results for `just stats`)
+# (a full run also measures coverage, and how long each file takes)
 test-unit *args:
     @echo "Running browser unit tests with Web Test Runner..."
-    @{{ if args == "" { "STATS=1 npm run test:web -- --coverage" } else { "npm run test:web -- " + args } }}
+    @{{ if args == "" { "FILE_TIMES=1 npm run test:web -- --coverage" } else { "npm run test:web -- " + args } }}
 
 # Regenerate the internal Worker API description
 openapi:
@@ -103,12 +99,12 @@ lint-infra:
     scripts/infra-check.sh lint
 
 # Check the GitHub workflows: arbitre (with shellcheck), and zizmor's security audits, which
-    @# (for scripts/require-ci.sh, which asks for it when only .github/ changed; not with uncommitted changes, as `ci`)
-    @[ -n "$(git status --porcelain)" ] || git rev-parse HEAD > "$(git rev-parse --git-path lint-actions-passed)"
 # include that every pinned action's SHA is on a branch or tag of its repository (docs/CI.md)
 lint-actions:
     @echo "Checking the GitHub workflows (arbitre, zizmor)..."
     scripts/lint-actions.sh
+    @# (for scripts/require-ci.sh, which asks for it when only .github/ changed; not with uncommitted changes, as `ci`)
+    @[ -n "$(git status --porcelain)" ] || git rev-parse HEAD > "$(git rev-parse --git-path lint-actions-passed)"
 
 # Check the npm packages: the lockfile's sources and hashes, and the registry's signatures and provenance
 # (scripts/audit-deps.sh)
@@ -197,7 +193,7 @@ test-fuzz seed:
 # Run the node tests (the workers, email and share code), or only the files given with no coverage: just test-node tests/trace.node.test.ts
 test-node *args:
     @mkdir -p .stats
-    if [ -n "{{args}}" ]; then node --test --test-concurrency="$(node scripts/test-workers.ts)" {{args}}; else node --test --test-concurrency="$(node scripts/test-workers.ts)" --experimental-test-coverage --test-coverage-include='worker/src/**' --test-coverage-include='src/**' --test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination=.stats/node.junit.xml --test-reporter=lcov --test-reporter-destination=.stats/node.lcov "tests/*.node.test.{js,ts}"; fi
+    if [ -n "{{args}}" ]; then node --test --test-concurrency="$(node scripts/test-workers.ts)" {{args}}; else node --test --test-concurrency="$(node scripts/test-workers.ts)" --experimental-test-coverage --test-coverage-include='worker/src/**' --test-coverage-include='src/**' --test-reporter=spec --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=.stats/node.lcov "tests/*.node.test.{js,ts}"; fi
 
 serve:
     npm run dev
@@ -310,7 +306,7 @@ help-images:
 test-browser-headless *args:
     @echo "Running browser tests with Playwright..."
     @if [ ! -d "node_modules" ]; then echo "Installing dependencies..."; npm install; fi
-    {{ if args == "" { "PLAYWRIGHT_JSON_OUTPUT_NAME=.stats/e2e.json npx playwright test --reporter=list,json" } else { "npx playwright test " + args } }}
+    npx playwright test {{args}}
 
 # Run the Playwright tests in one browser, chromium, webkit (Safari's engine), or chrome or msedge
 # (Google's or Microsoft's own, as installed), as CI does (the local D1 database is made first, so that

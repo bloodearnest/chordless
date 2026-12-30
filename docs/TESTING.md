@@ -36,14 +36,6 @@ on a machine nothing else is using: a machine already busy kills the web server,
 
 New test files are picked up by their name; there's no list to add them to.
 
-`just test` ends with `just stats`, which records each suite's test count, failures, run time and
-coverage (lines, branches, functions; the end-to-end suite has none, and the node suite's is of
-`worker/src` only, with the files it cannot see, such as `worker/src/index.ts` which runs under
-wrangler, listed as `notMeasured`) with the commit, as a
-line in `docs/stats.jsonl`: one line per commit, the latest run on it. The suites leave what it
-reads in `.stats/` and `coverage/` when they run in full, so a run of some files does not
-record anything.
-
 ### The log of what the tests catch
 
 When a test fails, and the cause is known, add a line for it:
@@ -176,7 +168,7 @@ Run one file with `just test-unit tests/db.test.ts`. It serves on a port that is
 two worktrees do not meet, nor do their smoke tests (`just smoke`). `CHORDLESS_WTR_PORT=<port> just test-unit` serves on one that is known.
 
 A full run starts the slowest files first, by the times of the last full run
-(`.stats/unit-files.json`, written by `scripts/wtr-stats-reporter.js`): one page holds one file,
+(`.stats/unit-files.json`, written by `scripts/wtr-file-times-reporter.js`): one page holds one file,
 so a slow file that started last would hold up the end of the run on its own. A file that takes
 much longer than the rest is better split (as the random histories are, a file to a mode), and a
 component's own pauses (a message shown for two seconds) shortened in its tests, as

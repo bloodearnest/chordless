@@ -197,6 +197,3 @@ When the user wants to try a branch on a phone or tablet, serve it (`docs/PREVIE
   the user keeps it up to date): never commit it, upload it, or put it anywhere but that disk.
 - Leave it running when you finish (the user is testing on it); stop it only if asked. A branch that raises
   `DB_VERSION` can break an older branch's data on that origin: say so if yours does.
-
-`just test` also records counts, run times and coverage in `docs/stats.jsonl` (one line per commit,
-by `scripts/stats.ts`), so the history of both is in the repo.
