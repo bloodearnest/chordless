@@ -18,8 +18,9 @@ Each is of use alone, and the work can stop after any of them.
 3. **The header** (done): `<setlist-header>` draws it from one description, which `SetlistHeader` works out from the page (`#shown`). Whatever has changed, the page says `header.refresh()`.
    Edit mode is read there, and no part has a copy to be set. It draws at once and not in a microtask, so a song's key is never beside another's chart. While the controls fade to another
    song they stay the one before's; the lead sheet's colour does not wait for that.
-4. **One song's place in the row**: its chart, the note for a song that is missing, and the one for a song that was deleted. A place is told by itself when to draw, so that one song a frame
-   does not draw the row again.
+4. **One song's place in the row** (done): `<setlist-song>` is the `.section` itself, `#song-N`, and not something in it. It draws the chart, the note over a song that was deleted and the one
+   for a song that is missing, from what the page works out (`songInPlace`). `DrawingController` tells each by itself when to draw (`show`, `takeAway`), which it does at once. Measured in a
+   production build, with 16 and 32 songs: as before.
 5. **The row**: the overview, the places, and moving a song (`repeat`, keyed by the song). The riskiest.
 6. **A lint rule** against changing a component's parts from outside (`querySelector`, then `hidden`, `textContent` or `classList`), and the docs.
 

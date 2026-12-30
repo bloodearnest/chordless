@@ -37,13 +37,14 @@ import {
   SetlistShareChangeEvent,
   SetlistSharePrintEvent,
 } from '../../components/setlist-share.ts'
+import type { SheetShown, SongInPlace } from '../../components/setlist-song.ts'
 import {
   type SongBar,
   SongBarEditEvent,
   SongBarStructureEvent,
   SongBarVersionEvent,
 } from '../../components/song-bar.ts'
-import type { SongContent } from '../../components/song-content.ts'
+import '../../components/setlist-song.ts'
 import type { SongDisplay } from '../../components/song-display.ts'
 import type { SongEditor } from '../../components/song-editor.ts'
 import { type SongInfoDialog, SongRangeChangedEvent } from '../../components/song-info-dialog.ts'
@@ -745,44 +746,55 @@ export class SetlistPage {
     void this.navigateTo(-1, { replace: true })
   }
 
-  /** Give a song everything it is shown with, as the page has it now: what has not changed draws nothing again */
-  giveSong(content: SongContent, song: RuntimeSong, index: number): void {
-    content.songIndex = index
-    content.parsed = song.parsed
-    content.order = sungOrderOf(song)
-    content.states = this.sections.statesOf(index)
-    content.editMode = isEditMode()
-    content.annotatable = true
-    content.annotations = this.annotations.chartAnnotations(index, song.parsed)
-    Object.assign(content, this.instrument.chordsFor(song))
-    content.parsed = song.parsed
-    this.#giveSheet(content, song, index)
-    this.#showDeleted(song, index)
+  /** Everything a song is shown with, as the page has it now: what has not changed draws nothing again */
+  songInPlace(song: RuntimeSong, index: number): SongInPlace {
+    const stored = song._canonicalSong
+    return {
+      content: {
+        songIndex: index,
+        parsed: song.parsed,
+        order: sungOrderOf(song),
+        states: this.sections.statesOf(index),
+        editMode: isEditMode(),
+        annotations: this.annotations.chartAnnotations(index, song.parsed),
+        ...this.instrument.chordsFor(song),
+        ...this.#sheetOf(song, index),
+      },
+      // (what can be played instead, for whoever may change it)
+      deleted: stored.deletedAt
+        ? {
+            song: stored,
+            db: this._database(),
+            editable: this.access.mayChangeSong(song),
+            playsIn: song.currentKey,
+          }
+        : null,
+      missing: song.missing ? { title: song.title, ccli: song.ccliNumber ?? null } : null,
+    }
   }
 
   /** Its lead sheet, whether it is shown as it, and the order beside it, which is another then */
-  #giveSheet(content: SongContent, song: RuntimeSong, index: number): void {
-    const kept = this.#scores.get(song)
-    const score = kept ?? null
+  #sheetOf(song: RuntimeSong, index: number): SheetShown {
+    const score = this.#scores.get(song) ?? null
     const asSheet = this._melodyOn.has(index)
-    content.score = score
-    content.asSheet = asSheet
-    // (a horn player reads the notes at their pitch too: docs/PERSONAL_LAYER.md)
-    content.sheetKey = score
-      ? transposeKeyName(song.currentKey ?? score.key, this.instrument.pitchUpFor(song))
-      : ''
-    // (over a lead sheet there is nothing in it to go to)
     const entries = this.structureOf(song, asSheet)
-    content.entries = asSheet ? entries.map(entry => ({ ...entry, index: null })) : entries
+    return {
+      score,
+      asSheet,
+      // (a horn player reads the notes at their pitch too: docs/PERSONAL_LAYER.md)
+      sheetKey: score
+        ? transposeKeyName(song.currentKey ?? score.key, this.instrument.pitchUpFor(song))
+        : '',
+      // (over a lead sheet there is nothing in it to go to)
+      entries: asSheet ? entries.map(entry => ({ ...entry, index: null })) : entries,
+    }
   }
 
   /** Have a song shown as everything is for it now, if it is drawn: resolves once it is */
   async refreshSong(index: number): Promise<void> {
     const song = this.songs[index]
-    const content = this.drawing.contentOf(index)
-    if (!song || !content) return
-    this.giveSong(content, song, index)
-    await content.updateComplete
+    if (song && this._songDrawn(index))
+      await this.drawing.place(index)?.show(this.songInPlace(song, index))
   }
 
   /** The same, of every song that is drawn */
@@ -798,24 +810,6 @@ export class SetlistPage {
     if (!getStructureViewer()) return []
     const structure = song._setlistEntry.structure ?? (asSheet ? null : libraryStructure(song.form))
     return viewerEntries(structure, song.form, song.parsed.sections)
-  }
-
-  /** Over a song that was deleted from the library: what can be played instead, for whoever may change it */
-  #showDeleted(song: RuntimeSong, index: number): void {
-    const section = this.root.querySelector(`#song-${index}`) as HTMLElement
-    const shown = section.querySelector('deleted-song-note')
-    const stored = song._canonicalSong
-    if (!stored.deletedAt) {
-      shown?.remove()
-      return
-    }
-    const note = shown ?? document.createElement('deleted-song-note')
-    note.song = stored
-    note.db = this._database()
-    note.songIndex = index
-    note.editable = this.access.mayChangeSong(song)
-    note.playsIn = song.currentKey
-    if (!shown) section.prepend(note)
   }
 
   #goToSection({ songIndex, sectionIndex }: StructureJumpEvent): void {
@@ -853,19 +847,12 @@ export class SetlistPage {
     fragment.appendChild(overview)
 
     // A place in the row for every song, with the chart of those near the one in view
-    songs.forEach((song, index) => {
-      // biome-ignore lint/plugin: built by hand, not yet a Lit component (TODO, "ui")
-      const songElement = document.createElement('div')
-      songElement.classList.add('section')
-      songElement.id = `song-${index}`
+    songs.forEach((_, index) => {
+      const place = document.createElement('setlist-song')
+      place.id = `song-${index}`
+      place.className = 'section'
       // (its chart is put in when it is near the one in view: DrawingController)
-      if (song.parsed) {
-        // biome-ignore lint/plugin: built by hand, not yet a Lit component (TODO, "ui")
-        const place = document.createElement('div')
-        place.className = 'song-place'
-        songElement.appendChild(place)
-      }
-      fragment.appendChild(songElement)
+      fragment.appendChild(place)
     })
 
     return fragment
@@ -1855,10 +1842,7 @@ export class SetlistPage {
     const place = this.songs.indexOf(song)
     // (a song with no melody stays in its lyrics)
     if (!score) this._setMelodyOn(place, false)
-    const content = this.drawing.contentOf(place)
-    if (!content) return
-    this.#giveSheet(content, song, place)
-    await content.updateComplete
+    await this.drawing.place(place)?.showSheet(this.#sheetOf(song, place))
   }
 
   /** A write to this page's setlist that it did not make (a sync's, or another tab's) is followed (see applyChangedSetlist) */

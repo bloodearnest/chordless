@@ -9,9 +9,9 @@ place in the row, and only the songs near the one in view have their chart in it
 ## What it does
 
 When songs are drawn and taken away is `src/js/setlist/drawing-controller.ts` (`page.drawing`); what a song is shown with is the page's
-(`giveSong` in `src/js/setlist/setlist-page.ts`).
+(`songInPlace` in `src/js/setlist/setlist-page.ts`).
 
-- **A place for every song.** `renderFullSetlist` makes a `div.section#song-N` for every song, with an
+- **A place for every song.** `renderFullSetlist` makes a `<setlist-song>` (`.section#song-N`) for every song, with an
   empty `.song-place` in it. The row, the snap points, the section observer, the addresses and the
   overview are the same whatever is drawn.
 - **The window.** The song in view, and some either side (`js/setlist/song-window.ts`:
@@ -28,7 +28,7 @@ When songs are drawn and taken away is `src/js/setlist/drawing-controller.ts` (`
   - moving a song in the setlist, which makes other songs the near ones.
   The ones that are not the song in view are drawn one a frame, nearest first, so that no frame draws
   more than a song; a new call drops what the last left to do, as the person has gone elsewhere.
-- **One way to draw a song.** `draw(index)` puts a `<song-content>` in the song's place and gives it everything it is shown with, as
+- **One way to draw a song.** `draw(index)` has the song's place show it (`<setlist-song>`, which puts a `<song-content>` in the page) with everything it is shown with, as
   the page has it now: its chart, sections, capo, tuning, pitch, annotations, lead sheet and the order beside it. It then puts back how far
   the song was scrolled if the page was restored with that (`keptScrolls`), and looks for its lead sheet. The page's `refreshSong(index)` gives a
   drawn song the same again after any change to one of them (an edit, a key, edit mode, a preference), and does nothing for one that is not
