@@ -47,6 +47,7 @@ export class SetlistBar extends LitElement {
     showPitch: { attribute: false },
     pitch: { attribute: false },
     devicePitch: { attribute: false },
+    team: { attribute: false },
   }
 
   declare editMode: boolean
@@ -60,6 +61,8 @@ export class SetlistBar extends LitElement {
   /** The setlist's own instrument pitch, or null for the device's */
   declare pitch: PitchId | null
   declare devicePitch: PitchId
+  /** Other people have the setlist too: the lists say that a choice is the person's own */
+  declare team: boolean
 
   constructor() {
     super()
@@ -70,6 +73,7 @@ export class SetlistBar extends LitElement {
     this.showPitch = false
     this.pitch = null
     this.devicePitch = 'concert'
+    this.team = false
   }
 
   static override styles = [
@@ -89,6 +93,7 @@ export class SetlistBar extends LitElement {
       .label=${t('setlist-bar-tuning', { value: said })}
       .value=${said}
       .heading=${t('selector-tuning')}
+      .justYou=${this.team}
       .current=${this.tuning === null ? '' : String(this.tuning)}
       .options=${[
         { value: '', label: t('selector-same-as-device'), hint: tuningLabel(this.deviceTuning) },
@@ -107,6 +112,7 @@ export class SetlistBar extends LitElement {
       .label=${t('song-bar-pitch', { value: said })}
       .value=${said}
       .heading=${t('selector-instrument')}
+      .justYou=${this.team}
       .current=${this.pitch ?? ''}
       .options=${pitchChoices(this.devicePitch, t('selector-follows-device'))}
       @bar-menu:choose=${({ value }: BarMenuChooseEvent) =>

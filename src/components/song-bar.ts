@@ -64,10 +64,10 @@ interface Menu {
 type Picker = OptionPicker<string | number>
 
 /**
- * The bar under a song's header, in edit mode: what is about the whole song and is not its key. On the left, an annotation on the
- * whole song (for everyone, by one who may share one, else for the person alone: the editor says), and for a leader (one who controls
- * the setlist) the song's structure in the setlist (docs/RECONCILE.md, "Structures"). On the right, each person's own: how the song
- * is shown, and their capo, instrument pitch and pads where those are turned on. Each is a <bar-button>,
+ * The bar under a song's header, in edit mode: what is about the whole song and is not its key. On the left, what
+ * everyone has: for a leader (one who controls the setlist) the song's structure in the setlist (docs/RECONCILE.md, "Structures") and
+ * its variant, and the song itself. On the right, each person's own: an annotation on the whole song (theirs alone unless its editor is
+ * told otherwise), how the song is shown, and their capo, instrument pitch and pads where those are turned on. Each is a <bar-button>,
  * and each person's own a <bar-menu>, which opens a list of its choices.
  *
  * The capo and pitch are the page's own selectors, slotted in (and not shown): their choices are offered here, and a choice is made
@@ -96,6 +96,9 @@ export class SongBar extends LitElement {
     annotated: { attribute: false },
     annotatable: { attribute: false },
     leader: { attribute: false },
+    team: { attribute: false },
+    forEveryone: { attribute: false },
+    editForEveryone: { attribute: false },
     capo: { attribute: false },
     pitch: { attribute: false },
     pads: { attribute: false },
@@ -124,6 +127,12 @@ export class SongBar extends LitElement {
   declare annotatable: boolean
   /** The person controls the setlist: its structure is theirs to set */
   declare leader: boolean
+  /** Other people have the setlist too: the lists of what is each person's own say so */
+  declare team: boolean
+  /** What is changed of the song in the setlist (its structure, its variant), others have too */
+  declare forEveryone: boolean
+  /** What is changed of the song itself, others with the library have too */
+  declare editForEveryone: boolean
   /** Each shown only where turned on (preferences; the media player and its pads) */
   declare capo: boolean
   declare pitch: boolean
@@ -144,6 +153,9 @@ export class SongBar extends LitElement {
     this.hasVersions = false
     this.editable = false
     this.leader = false
+    this.team = false
+    this.forEveryone = false
+    this.editForEveryone = false
     this.capo = false
     this.pitch = false
     this.pads = false
@@ -259,6 +271,7 @@ export class SongBar extends LitElement {
       .value=${menu.shown ?? ''}
       .words=${menu.shown === undefined ? said : ''}
       .heading=${menu.heading}
+      .justYou=${this.team}
       .current=${menu.current}
       .options=${menu.options}
       @bar-menu:choose=${(event: BarMenuChooseEvent) => {
@@ -278,7 +291,7 @@ export class SongBar extends LitElement {
               ? html`<bar-button
                 data-menu="structure"
                 icon="structure"
-                ?lit=${Boolean(structure)}
+                ?everyone=${this.forEveryone}
                 .label=${structure ? t('song-structure-label', { summary: summaryOf(structure) }) : t('song-structure')}
                 .words=${structure ? shortSummaryOf(structure) : t('song-bar-structure')}
                 @click=${() => this.dispatchEvent(new SongBarStructureEvent())}
@@ -290,12 +303,27 @@ export class SongBar extends LitElement {
               ? html`<bar-button
                 data-menu="version"
                 icon="versions"
+                ?everyone=${this.forEveryone}
                 .label=${t('song-bar-version-label')}
                 .words=${t('song-bar-version')}
                 @click=${() => this.dispatchEvent(new SongBarVersionEvent())}
               ></bar-button>`
               : nothing
           }
+          ${
+            this.editable
+              ? html`<bar-button
+                data-menu="edit"
+                icon="edit"
+                ?everyone=${this.editForEveryone}
+                .label=${t('song-bar-edit-label')}
+                .words=${t('song-bar-edit')}
+                @click=${() => this.dispatchEvent(new SongBarEditEvent())}
+              ></bar-button>`
+              : nothing
+          }
+        </div>
+        <div class="group mine">
           ${
             this.annotated || !this.annotatable
               ? nothing
@@ -314,19 +342,8 @@ export class SongBar extends LitElement {
                   )}
               ></bar-button>`
           }
-          ${
-            this.editable
-              ? html`<bar-button
-                data-menu="edit"
-                icon="edit"
-                .label=${t('song-bar-edit-label')}
-                .words=${t('song-bar-edit')}
-                @click=${() => this.dispatchEvent(new SongBarEditEvent())}
-              ></bar-button>`
-              : nothing
-          }
+          ${this._menus().map(menu => this._renderMenu(menu))}
         </div>
-        <div class="group mine">${this._menus().map(menu => this._renderMenu(menu))}</div>
       </div>
       <div class="slots" @option-picker:value=${() => this.requestUpdate()}>
         <slot name="capo" @slotchange=${() => this.requestUpdate()}></slot>

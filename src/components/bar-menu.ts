@@ -1,5 +1,6 @@
 import { css, html, LitElement, nothing } from 'lit'
 import type { IconName } from '../js/icons.ts'
+import { t } from '../js/text.ts'
 import './bar-button.ts'
 import './icon.ts'
 
@@ -35,6 +36,7 @@ export class BarMenu extends LitElement {
     value: { type: String },
     words: { type: String },
     heading: { type: String },
+    justYou: { type: Boolean, attribute: 'just-you' },
     current: { type: String },
     options: { attribute: false },
   }
@@ -46,6 +48,8 @@ export class BarMenu extends LitElement {
   declare words: string
   /** What the list is called */
   declare heading: string
+  /** The list says that its choice is for the person alone (it is not said where there is nobody else) */
+  declare justYou: boolean
   /** The choice that is made now, by its value */
   declare current: string
   declare options: BarOption[]
@@ -57,6 +61,7 @@ export class BarMenu extends LitElement {
     this.value = ''
     this.words = ''
     this.heading = ''
+    this.justYou = false
     this.current = ''
     this.options = []
   }
@@ -84,6 +89,9 @@ export class BarMenu extends LitElement {
       font-size: var(--font-ui-small);
     }
     .heading {
+      display: flex;
+      justify-content: space-between;
+      gap: 1rem;
       padding: 0.25rem 0.6rem 0.4rem;
       opacity: 0.7;
       font-size: 0.85em;
@@ -184,7 +192,9 @@ export class BarMenu extends LitElement {
         @click=${this._open}
       ></bar-button>
       <div popover role="listbox" aria-label=${this.heading} @keydown=${this._key}>
-        <div class="heading">${this.heading}</div>
+        <div class="heading">
+          <span>${this.heading}</span>${this.justYou ? html`<span class="who">${t('for-just-you')}</span>` : nothing}
+        </div>
         ${this.options.map(
           option => html`<button
             type="button"

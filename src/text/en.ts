@@ -347,11 +347,11 @@ help-song-edit-mode-each-section-of-the-show-text = Choose what that section sho
 help-song-edit-mode-each-section-of-the-collapse-label = Collapse
 help-song-edit-mode-each-section-of-the-collapse-text = Fold the section up to a single line, and open it again.
 help-song-edit-mode-the-bar-heading = Edit mode: the bar under the header
-help-song-edit-mode-the-bar-intro = Buttons for the song as a whole. You see the ones that apply to you and to this song. On a larger screen each has its name, or what is chosen, beside its icon.
+help-song-edit-mode-the-bar-intro = Buttons for the song as a whole. You see the ones that apply to you and to this song. On a larger screen each has its name, or what is chosen, beside its icon. In a team’s setlist, a button with an orange edge under it changes the song for everyone. The others change it just for you.
 help-song-edit-mode-the-bar-show-label = Show
 help-song-edit-mode-the-bar-show-text = Show the whole song as lyrics, chords, both, or its lead sheet if it has one. Sections with no words are folded up when you choose lyrics.
 help-song-edit-mode-the-bar-annotation-label = Annotation
-help-song-edit-mode-the-bar-annotation-text = Write an annotation on the whole song. Annotations are described below.
+help-song-edit-mode-the-bar-annotation-text = Write an annotation on the whole song, for yourself or for everyone. Annotations are described below.
 help-song-edit-mode-the-bar-structure-label = Structure
 help-song-edit-mode-the-bar-structure-text = For whoever leads the setlist: the order the song’s sections are sung in, in this setlist only. The song is shown in that order, and a section you leave out is hidden. Anyone can show it again for themselves in edit mode.
 help-song-edit-mode-the-bar-version-label = Variant
@@ -2395,7 +2395,7 @@ chord-add-not = Don’t add one
 # --- Changing a song itself (docs/CHART_EDITOR.md, "The song editor") ---
 
 song-bar-edit = Edit song
-song-bar-edit-label = Edit the song’s words and chords
+song-bar-edit-label = Edit the song’s words and chords in the library
 song-editor-what = What are you doing?
 song-editor-fix = Fixing a mistake
 song-editor-fix-is = A wrong word or chord. It’s put right in the song itself, in every setlist that has it.
@@ -2502,7 +2502,18 @@ structure-save = Save
 structure-save-library = Save to library
 structure-needs-a-section = A structure needs at least one section.
 
-## The bar under a song's header, in edit mode: the leader's (the song's structure) on the left, each person's own on the right
+## Who has what a control changes: only said of a team's setlists and songs, where there is somebody else
+
+# Over the key and the tempo, where a change of them is for everyone who has the setlist.
+for-everyone = For everyone
+# Beside the name of a list (Capo, Show) whose choice is the person's own.
+for-just-you = Just you
+# For a screen reader, and as a tooltip: a button ({ $label }) that changes something for everyone. The button has a coloured edge.
+label-for-everyone = { $label }, for everyone
+# For a screen reader: the song's key and tempo in the header, a button in edit mode.
+song-settings-open = Open song settings
+
+## The bar under a song's header, in edit mode: what everyone has (the song's structure) on the left, each person's own on the right
 
 # For a screen reader: the bar as a whole.
 song-bar-label = This song

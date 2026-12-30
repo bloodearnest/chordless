@@ -75,6 +75,7 @@ app-modal:not(:defined) {
   --chord-color: #1d6a9c;
   --annotation-private-color: #4f5b66;
   --annotation-shared-color: #b8431f;
+  --header-everyone: #ff9f7a;
   --sheet-background: #ffffff;
   --sheet-text: #1a1a1a;
   --sheet-notice: #444444;

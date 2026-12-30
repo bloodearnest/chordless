@@ -41,6 +41,23 @@ The variables (the full list, with both themes' values, is `ThemeManager.themes`
 - **Tints:** `--chord-tint-bg` and `--chord-tint-ink`; `--annotation-tint-bg`, `--annotation-tint-ink` (private) and
   `--annotation-shared-tint-ink`, set only while a tint is chosen (below).
 
+## Who a change is for, and what is active
+
+Two things a control in the header says, in two ways that are never mixed (decided 2026-12-30):
+
+- **Who has the change** is its *edge*. A warm edge under a button (`--header-everyone`, `forEveryoneStyles` in `shared-styles.ts`) means that what it
+  changes is changed for everyone; it is the colour and the underline of a shared annotation. What is the person's own has no mark. It is never by
+  colour alone: the button's name ends "for everyone", the key's settings say "For everyone" over them, and a list of the person's own says "Just you". It is a
+  token of its own, as the colours of annotations are the reader's to choose.
+- **Active** (a filled button) is for a *mode* that is on: edit mode (white) and the live icon (blue), and on the page the one chosen of several (blue). A value
+  that is set is not active: a capo or a structure is read on its button.
+
+It is marked only where there is somebody else: not in a Personal space, a setlist received by link, or on a song added for oneself, nor for someone who cannot
+change the setlist (`AccessController.changesForEveryone`). In a library, only what is saved is marked ("Edit song"): a key there is only tried.
+
+**Still to do:** the setlist's cards (key, order, removing), its details and note, and "Everyone" in the annotation editor. They are on the page and
+not the navy header, so they need a value for each theme.
+
 ## Text size
 
 `--font-base-auto` is the device's choice: fluid between 16pt on a phone and 24pt on a tablet or desktop frame

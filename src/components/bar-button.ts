@@ -1,6 +1,8 @@
 import { css, html, LitElement, nothing } from 'lit'
 import type { IconName } from '../js/icons.ts'
+import { t } from '../js/text.ts'
 import './icon.ts'
+import { forEveryoneStyles } from './shared-styles.ts'
 
 /**
  * A button of the bar under the header (<song-bar>): an icon in a box, as the header's "Key: G" is in edit mode, with a value on it
@@ -19,7 +21,7 @@ export class BarButton extends LitElement {
     label: { type: String },
     value: { type: String },
     words: { type: String },
-    lit: { type: Boolean },
+    everyone: { type: Boolean },
     list: { type: Boolean },
   }
 
@@ -30,8 +32,8 @@ export class BarButton extends LitElement {
   declare value: string
   /** What it is, or what is chosen, shown only where there is room */
   declare words: string
-  /** It has something set (a song's structure): the box stands out */
-  declare lit: boolean
+  /** What it changes is changed for everyone: the box has the edge that says so, and its name the words */
+  declare everyone: boolean
   /** It opens a list */
   declare list: boolean
 
@@ -41,11 +43,13 @@ export class BarButton extends LitElement {
     this.label = ''
     this.value = ''
     this.words = ''
-    this.lit = false
+    this.everyone = false
     this.list = false
   }
 
-  static override styles = css`
+  static override styles = [
+    forEveryoneStyles,
+    css`
     :host {
       display: inline-flex;
       max-width: 100%;
@@ -76,10 +80,6 @@ export class BarButton extends LitElement {
       outline: none;
       border-color: currentColor;
     }
-    button.lit {
-      border-color: currentColor;
-      background: color-mix(in srgb, currentColor 32%, transparent);
-    }
     app-icon {
       flex: none;
     }
@@ -97,15 +97,17 @@ export class BarButton extends LitElement {
         padding: 0.2rem 0.6rem;
       }
     }
-  `
+  `,
+  ]
 
   override render() {
+    const label = this.everyone ? t('label-for-everyone', { label: this.label }) : this.label
     return html`<button
       type="button"
-      class=${this.lit ? 'lit' : ''}
+      class=${this.everyone ? 'for-everyone' : ''}
       aria-haspopup=${this.list ? 'listbox' : nothing}
-      aria-label=${this.label}
-      title=${this.label}
+      aria-label=${label}
+      title=${label}
     ><app-icon name=${this.icon} size="20"></app-icon>${this.value ? html`<span>${this.value}</span>` : nothing}${this.words ? html`<span class="words">${this.words}</span>` : nothing}</button>`
   }
 }

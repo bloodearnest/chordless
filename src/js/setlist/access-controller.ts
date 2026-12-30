@@ -32,6 +32,8 @@ export class AccessController {
   #host: AccessHost
   /** Who a change is for: everyone, everyone once the person has been asked, or, where they may not change it for everyone, themselves */
   isFor: ChangeIsFor = 'everyone'
+  /** Whether the setlist is a team's, which others have too: not one's own (Personal), nor one received by link */
+  isTeams = false
   /** The setlist, someone else's, that they said they mean to change for everyone: asked once, while the page is open */
   #agreedFor: string | null = null
 
@@ -50,6 +52,7 @@ export class AccessController {
     const space = await this.#host._space()
     const people = await this.#host._database().getAllPeople()
     const isFor = readOnly ? 'me' : changeIsFor(setlist, space, people, await this._me())
+    this.isTeams = !readOnly && Boolean(space.team)
     this.isFor = isFor === 'ask' && this.#agreedFor === setlist.id ? 'everyone' : isFor
   }
 
@@ -117,6 +120,11 @@ export class AccessController {
   /** Whether the person may change this song's key, tempo and the rest: they may change the setlist, or added the song for themselves */
   mayChangeSong(song: RuntimeSong | null | undefined): boolean {
     return this.mayControl || Boolean(song?._setlistEntry.local)
+  }
+
+  /** Whether a change of this song's key, tempo, structure or variant is one that other people have too: its controls are marked so */
+  changesForEveryone(song: RuntimeSong): boolean {
+    return this.isTeams && this.mayControl && !song._setlistEntry.local
   }
 
   /**

@@ -134,6 +134,7 @@ export class LibraryView extends PageView {
     _states: { state: true },
     _score: { state: true },
     _mayEdit: { state: true },
+    _isTeams: { state: true },
     _asSheet: { state: true },
     _clash: { state: true },
   }
@@ -156,6 +157,8 @@ export class LibraryView extends PageView {
   declare _score: { melody: Score; key: string } | null
   /** The open song's words and chords are the person's to change */
   declare _mayEdit: boolean
+  /** The open song is of a team's library: a change of it is for everyone who has that */
+  declare _isTeams: boolean
   /** The open song is shown as its lead sheet and not its chart, if it has one: `?melody` in the URL */
   declare _asSheet: boolean
   /** The open song is changed in two places and waits for a choice: its uuid, for the banner over it (docs/SONG_CLASH.md) */
@@ -190,6 +193,7 @@ export class LibraryView extends PageView {
     this._states = []
     this._score = null
     this._mayEdit = false
+    this._isTeams = false
     this._asSheet = false
     this._clash = null
     // Songs, their charts and lead sheets, or the setlists using them were written (by the page, a sync, another
@@ -587,8 +591,10 @@ export class LibraryView extends PageView {
   // ==================== Its words and chords ====================
 
   async #findMayEdit(song: SongWithContent): Promise<void> {
-    const mayEdit = mayEditCharts(await getSpaceById((await this.#dbFor(song)).spaceId))
-    if (this.#song === song) this._mayEdit = mayEdit
+    const space = await getSpaceById((await this.#dbFor(song)).spaceId)
+    if (this.#song !== song) return
+    this._mayEdit = mayEditCharts(space)
+    this._isTeams = Boolean(space?.team)
   }
 
   /** Change the open song itself (docs/CHART_EDITOR.md, "The song editor"), in the key it is being tried in */
@@ -824,6 +830,7 @@ export class LibraryView extends PageView {
           .editMode=${this._editing}
           .annotatable=${false}
           .editable=${this._mayEdit}
+          .editForEveryone=${this._isTeams}
           .display=${asSheet ? 'sheet' : songShownAs(parsed?.sections ?? [], states)}
           .sheetUnavailable=${!this._score}
           @song-settings:display-change=${(event: SongDisplayChangeEvent) => this.#showAs(event)}

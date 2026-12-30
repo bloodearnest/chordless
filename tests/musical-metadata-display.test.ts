@@ -28,6 +28,21 @@ describe('musical-metadata-display', () => {
     expect(items(display)).to.deep.equal(['Key: G', 'Capo: 2', 'BPM: 90', 'Time: 3/4'])
   })
 
+  it('is marked in edit mode, by an edge and in words, when its settings are changed for everyone', async () => {
+    const display = await show({ keyValue: 'G', everyone: true })
+    expect(box(display).classList.contains('for-everyone')).to.equal(false)
+    const height = box(display).offsetHeight
+    display.editMode = true
+    await display.updateComplete
+    expect(box(display).classList.contains('for-everyone')).to.equal(true)
+    expect(box(display).getAttribute('aria-label')).to.equal('Open song settings, for everyone')
+    expect(box(display).offsetHeight).to.equal(height)
+    display.everyone = false
+    await display.updateComplete
+    expect(box(display).classList.contains('for-everyone')).to.equal(false)
+    expect(box(display).getAttribute('aria-label')).to.equal('Open song settings')
+  })
+
   it('says the instrument pitch when it is not concert pitch', async () => {
     expect(items(await show({ keyValue: 'G', instrument: 'E♭' }))).to.deep.equal([
       'Key: G',

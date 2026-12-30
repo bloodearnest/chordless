@@ -379,6 +379,24 @@ export const edgeTabStyles = css`
 `
 
 /**
+ * A control in the header whose change everyone has (docs/THEME_SYSTEM.md, "Who a change is for"): class="… for-everyone" on its box,
+ * which has a 2px border. A warm edge under it, as a shared annotation is underlined; one for the person alone has no mark. The edge
+ * takes no room, and is not a state: hovering and focus change the rest of the box, not this.
+ */
+export const forEveryoneStyles = css`
+  .for-everyone {
+    border-bottom-color: var(--header-everyone, #ff9f7a) !important;
+    box-shadow: inset 0 -2px 0 var(--header-everyone, #ff9f7a);
+  }
+
+  /* The same in words, over a list or a panel */
+  .said-for-everyone {
+    border-bottom: 2px solid var(--header-everyone, #ff9f7a);
+    color: var(--header-everyone, #ff9f7a);
+  }
+`
+
+/**
  * The bar under the header, in edit mode (<song-bar>, <setlist-bar>): <div class="bar"> with a <div class="group"> of <bar-button>s
  * and <bar-menu>s for what is everyone's, and a <div class="group mine"> at the far end for each person's own. Its ends are in line
  * with the header's: app-header says where.

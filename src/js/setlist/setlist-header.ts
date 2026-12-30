@@ -44,7 +44,10 @@ export interface HeaderHost {
   readonly currentSongIndex: number
   readonly currentSetlist: Setlist | undefined
   /** Whether the person may change the setlist for everyone (its songs' structures are theirs to set), and a song's key and tempo */
-  readonly access: Pick<AccessController, 'mayControl' | 'mayChangeSong'>
+  readonly access: Pick<
+    AccessController,
+    'mayControl' | 'mayChangeSong' | 'isTeams' | 'changesForEveryone'
+  >
   /** How the person plays it: the capo, tuning and instrument pitch */
   readonly instrument: Pick<
     InstrumentController,
@@ -87,6 +90,8 @@ export class SetlistHeader {
   #hasVersions = false
   /** Whether the person may change the library's songs */
   #mayEditCharts = false
+  /** Whether others have the library too: a change of its song is for them as well */
+  #libraryIsTeams = false
   /** The pad sets there are, once they are asked for */
   #padSets: { id: string; name: string }[] | null = null
   /** The chart whose range the key picker was given */
@@ -196,6 +201,7 @@ export class SetlistHeader {
         others: getLiveSyncOthers(),
       },
       controls: access.mayControl,
+      team: access.isTeams,
       capoEnabled: instrument.capoEnabled,
       pitchEnabled: instrument.pitchEnabled,
       tuning: instrument.tuning(),
@@ -218,6 +224,7 @@ export class SetlistHeader {
       keys: key ? getAvailableKeys(key) : [],
       originalKey: song.originalKey ?? '',
       mayChange: access.mayChangeSong(song),
+      forEveryone: access.changesForEveryone(song),
       capo: normalizeCapo(song.currentCapo),
       // (the key the shapes are in at each capo starts from the tuning: a guitar tuned down plays higher)
       capoKey: key && tuning ? transposeKeyName(key, tuning) : key,
@@ -230,6 +237,7 @@ export class SetlistHeader {
       hasVersions: this.#hasVersions,
       // (a received share has no editor, and a song that is not there nothing to edit)
       editable: this.#mayEditCharts && !song.missing && this.#find('#song-editor') !== null,
+      editForEveryone: this.#libraryIsTeams,
       annotated: annotations.hasForSong(index),
       padSetId: getSongUserPrefs(song.songId, this.host._database().spaceId)?.padSetId,
     }
@@ -273,7 +281,9 @@ export class SetlistHeader {
 
   /** The edit button: for whoever may change the library's songs */
   async #lookForRole(): Promise<void> {
-    this.#mayEditCharts = mayEditCharts(await this.host._space())
+    const space = await this.host._space()
+    this.#mayEditCharts = mayEditCharts(space)
+    this.#libraryIsTeams = Boolean(space.team)
     this.refresh()
   }
 
