@@ -1029,7 +1029,7 @@ describe('the setlist page', () => {
         await open()
         page.sectionObserver?.disconnect()
         page.currentSongIndex = 0
-        page.header.showCurrentCapo()
+        await page.header.show(must(page.songs[0]), true)
         const selector = must(
           root.querySelector<HTMLElement & { referenceKey: string }>('#capo-selector')
         )
@@ -1144,7 +1144,7 @@ describe('the setlist page', () => {
         page.sectionObserver?.disconnect()
         page.currentSongIndex = 0
         const metadata = must(root.querySelector<MusicalMetadataDisplay>('#musical-metadata'))
-        page.header.showPitch()
+        await page.header.show(must(page.songs[0]), true)
         expect(metadata.instrument).to.equal('')
         setPitchPreference('eb')
         window.dispatchEvent(new PitchPreferenceEvent('eb'))
@@ -1165,7 +1165,7 @@ describe('the setlist page', () => {
         page.sectionObserver?.disconnect()
         page.currentSongIndex = 0
         const bar = must(root.querySelector<SongBar>('#song-bar'))
-        page.header.showPitch()
+        page.header.refresh()
         expect(bar.pitch).to.equal(true)
         setPitchControlsPreference(false)
         window.dispatchEvent(new PitchControlsEvent(false))

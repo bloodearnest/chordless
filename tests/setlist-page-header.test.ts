@@ -467,7 +467,7 @@ describe('the setlist page: header, menu and keys', () => {
 
     it('is a song’s own, entered and left, saving the setlist when it is left', async () => {
       const setlist = await rig.open()
-      rig.page.showSong(0, true)
+      await rig.view(0)
       header().dispatchEvent(new EditModeToggleEvent())
       expect(document.body.classList.contains('edit-mode')).to.equal(true)
       expect(
@@ -511,7 +511,7 @@ describe('the setlist page: header, menu and keys', () => {
         header().dispatchEvent(new EditModeToggleEvent())
         expect(selector.editMode).to.equal(true)
         // (the header's own leaving, with no fade, as when the page is left in edit mode)
-        rig.page.header.leaveEditMode()
+        await rig.page.exitEditMode()
         expect(selector.editMode).to.equal(false)
       } finally {
         setPitchControlsPreference(false)
@@ -525,7 +525,7 @@ describe('the setlist page: header, menu and keys', () => {
         await rig.open()
         $('#pitch-selector')?.remove()
         const metadata = $('#musical-metadata') as unknown as { instrument: string }
-        rig.page.header.showPitch()
+        rig.page.header.refresh()
         expect(metadata.instrument).to.equal('E♭')
       } finally {
         setPitchControlsPreference(false)
@@ -545,18 +545,18 @@ describe('the setlist page: header, menu and keys', () => {
         const metadata = $('#musical-metadata') as unknown as { instrument: string }
         // (on the overview there is no song: the picker is there, with nothing to say yet)
         rig.page.currentSongIndex = -1
-        rig.page.header.showPitch()
+        rig.page.header.refresh()
         // (offered in the bar under the header)
         const bar = must($<SongBar>('#song-bar'))
         expect(bar.pitch).to.equal(true)
         expect(rig.page.header.instrumentSaid(null)).to.equal('E♭')
         // (on a song, its own pitch, or the one it follows)
-        rig.page.showSong(0, true)
-        rig.page.header.showPitch()
+        await rig.view(0)
+        rig.page.header.refresh()
         expect(selector.followed).to.equal('eb')
         expect(metadata.instrument).to.equal('E♭')
         rig.page.songs[0].currentPitch = 'concert'
-        rig.page.header.showPitch()
+        rig.page.header.refresh()
         expect(selector.value).to.equal('concert')
         expect(metadata.instrument).to.equal('')
         // (with the controls off it is hidden, and says nothing)
@@ -713,7 +713,7 @@ describe('the setlist page: header, menu and keys', () => {
       await rig.open()
       rig.root.querySelector('#app-header')?.remove()
       await rig.page.header.show(null, true)
-      rig.page.header.showKey('G')
+      rig.page.header.refresh()
     })
   })
 
@@ -750,10 +750,11 @@ describe('the setlist page: header, menu and keys', () => {
     it('leaves the controls out of sight for the next, where that comes as they were to be shown', async () => {
       await rig.open(3, {}, { songIndex: 0 })
       const { header } = rig.page
-      const showButtons = header.showButtons.bind(header)
-      header.showButtons = () => {
-        header.showButtons = showButtons
-        showButtons()
+      const refreshSubheader = header.refreshSubheader.bind(header)
+      header.refreshSubheader = () => {
+        // (it is called as another song is asked for, too: the one that is wanted here is with the controls)
+        if (songShown() !== 1) return
+        header.refreshSubheader = refreshSubheader
         rig.page.showSong(2)
       }
       rig.page.showSong(1)
@@ -840,19 +841,16 @@ describe('the setlist page: header, menu and keys', () => {
     it('is on the overview only', async () => {
       await rig.open()
       expect(header().shareAction).to.equal('share')
-      await rig.page.header.show(rig.page.songs[0], true)
-      rig.page.currentSongIndex = 0
-      rig.page.header.showButtons()
+      await rig.view(0)
       expect(header().shareAction).to.equal('')
-      rig.page.currentSongIndex = -1
-      rig.page.header.showButtons()
+      await rig.page.header.show(null, true)
       expect(header().shareAction).to.equal('share')
     })
 
     it('is a printer for a setlist that cannot be shared from here (one received by link)', async () => {
       await rig.open()
       $('#setlist-share')?.remove()
-      rig.page.header.showButtons()
+      rig.page.header.refresh()
       expect(header().shareAction).to.equal('print')
       await header().updateComplete
       const button = shareButton()
@@ -1121,11 +1119,11 @@ describe('the setlist page: header, menu and keys', () => {
         expect(modes()?.every(mode => mode === 'none')).to.equal(true)
         // (a part changed on its own is seen)
         await rig.page.sections.act(0, 0, 'show-lyrics')
-        rig.page.header.showDisplay()
+        rig.page.header.refresh()
         expect(settings.display).to.not.equal('both')
         // (a part with its notes shown in place of its chords is none of the three)
         for (const state of Object.values(rig.page.sections.states[0])) state.hideMode = 'melody'
-        rig.page.header.showDisplay()
+        rig.page.header.refresh()
         expect(settings.display).to.equal('')
       })
 

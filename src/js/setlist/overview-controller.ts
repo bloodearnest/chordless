@@ -4,8 +4,6 @@
  * and removed. What a change does to the setlist is the page's (OverviewHost); this is where the
  * overview's events are heard, and its edit mode kept.
  */
-import type { AppHeader } from '../../components/app-header.ts'
-import type { SetlistBar } from '../../components/setlist-bar.ts'
 import {
   OverviewAddSongEvent,
   OverviewNoteEvent,
@@ -28,6 +26,7 @@ export interface OverviewHost {
   /** The space the setlist is in */
   spaceId(): string
   readonly sections: { applyAll(): void }
+  readonly header: { refresh(): void }
   /** Show a song (or the overview, -1) */
   navigateTo(index: number): void
   /** Ask whether to take a song out of the setlist, and do */
@@ -133,12 +132,8 @@ export class OverviewController {
     if (this.editMode === enabled) return
     this.editMode = enabled
 
-    const appHeader = this.host.root.querySelector<AppHeader>('#app-header')
-    if (appHeader) appHeader.editMode = enabled
+    this.host.header.refresh()
     if (this.component) this.component.editMode = enabled
-    // (the bar under the header: this setlist's tuning and pitch)
-    const bar = this.host.root.querySelector<SetlistBar>('#setlist-bar')
-    if (bar) bar.editMode = enabled
     // (songs are dragged only in edit mode)
     if (enabled) this.reorder.enable()
     else this.reorder.disable()

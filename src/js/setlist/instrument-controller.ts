@@ -3,7 +3,6 @@
  * song can have its own of, and whether capos are shown. All of it is theirs, kept on this device. It says what each song's chords are written
  * for, and shows it on the overview, in its bar and in the header.
  */
-import type { SetlistBar } from '../../components/setlist-bar.ts'
 import type { SetlistOverview } from '../../components/setlist-overview.ts'
 import { type PitchId, pitchSemitones } from '../chart/instrument-pitch.ts'
 import type { Tuning } from '../chart/tuning.ts'
@@ -31,14 +30,13 @@ import type { RuntimeSong } from './runtime-songs.ts'
 
 /** What the controller asks of the page it is in */
 export interface InstrumentHost {
-  readonly root: HTMLElement
   readonly songs: RuntimeSong[]
   /** The song being viewed, -1 for the overview */
   readonly currentSongIndex: number
   readonly currentSetlistId: string | null
   /** The overview, once it is made */
   readonly overview: { readonly component: SetlistOverview | null }
-  readonly header: { showTuning(): void; showPitch(): void; showCapoPreference(): void }
+  readonly header: { refresh(): void }
   /** Have every song that is drawn shown as everything is for it now */
   refreshSongs(): void
 }
@@ -127,14 +125,14 @@ export class InstrumentController {
   changeTuning(tuning: Tuning | null): void {
     this.#tuning = tuning
     saveSetlistTuning(this.#host.currentSetlistId, tuning, this.#entries)
-    this.#applyTuning()
+    this.#apply()
   }
 
   /** An instrument pitch was chosen for this setlist (null: the device's again) */
   changePitch(pitch: PitchId | null): void {
     this.#pitch = pitch
     saveSetlistPitch(this.#host.currentSetlistId, pitch, this.#entries)
-    this.#applyPitch()
+    this.#apply()
   }
 
   /** An instrument pitch was chosen for the song being viewed (null: its setlist's again) */
@@ -144,7 +142,7 @@ export class InstrumentController {
     if (!this.pitchEnabled || !song || song.currentPitch === pitch) return
     song.currentPitch = pitch
     saveSongPitch(currentSetlistId, song._setlistEntry, pitch, this.#entries)
-    this.#applyPitch()
+    this.#apply()
   }
 
   /** Follow the device's preferences, for as long as the page is open */
@@ -152,13 +150,13 @@ export class InstrumentController {
     const capo = () => this.#capoPreferenceChanged()
     window.addEventListener('storage', capo, { signal })
     window.addEventListener(CapoPreferenceEvent.type, capo, { signal })
-    window.addEventListener(TuningPreferenceEvent.type, () => this.#applyTuning(), { signal })
-    window.addEventListener(PitchPreferenceEvent.type, () => this.#applyPitch(), { signal })
+    window.addEventListener(TuningPreferenceEvent.type, () => this.#apply(), { signal })
+    window.addEventListener(PitchPreferenceEvent.type, () => this.#apply(), { signal })
     window.addEventListener(
       PitchControlsEvent.type,
       () => {
         this.pitchEnabled = getPitchControlsPreference()
-        this.#applyPitch()
+        this.#apply()
       },
       { signal }
     )
@@ -168,15 +166,14 @@ export class InstrumentController {
     const enabled = getCapoPreference()
     if (enabled === this.capoEnabled) return
     this.capoEnabled = enabled
-    this.#host.header.showCapoPreference()
-    this.#applyTuning()
+    this.#apply()
   }
 
   // ==================== Showing it ====================
 
-  /** On the overview, which says what is not the usual, and in its bar, where it is changed */
-  showOnOverview(): void {
-    const shown = {
+  /** How the setlist is played, for its overview, which says what is not the usual, and its bar, where it is changed */
+  onSetlist() {
+    return {
       showTuning: this.capoEnabled,
       tuning: this.#tuning,
       deviceTuning: getTuningPreference(),
@@ -184,22 +181,17 @@ export class InstrumentController {
       pitch: this.#pitch,
       devicePitch: getPitchPreference(),
     }
-    const { overview, root } = this.#host
-    for (const place of [overview.component, root.querySelector<SetlistBar>('#setlist-bar')])
-      if (place) Object.assign(place, shown)
   }
 
-  /** There, in each song's chords, and in the song's header */
-  #applyTuning(): void {
-    this.showOnOverview()
-    this.#host.refreshSongs()
-    this.#host.header.showTuning()
+  showOnOverview(): void {
+    const { component } = this.#host.overview
+    if (component) Object.assign(component, this.onSetlist())
   }
 
-  /** The same. (A song shown as its lead sheet is engraved again at the new pitch; one that is not drawn, when it is) */
-  #applyPitch(): void {
+  /** There, in the songs' chords, and in the header. (A song shown as its lead sheet is engraved again at a new pitch; one that is not drawn, when it is) */
+  #apply(): void {
     this.showOnOverview()
     this.#host.refreshSongs()
-    this.#host.header.showPitch()
+    this.#host.header.refresh()
   }
 }

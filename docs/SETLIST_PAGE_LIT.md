@@ -15,8 +15,9 @@ Each is of use alone, and the work can stop after any of them.
 
 1. **Two faults of the header** (done): a song twice in a row in two keys, and a fade that ended after the page had moved on.
 2. **Small parts** (done): the live button (`<live-status>`), the words of the confirmation dialogs (`modal.ask(words)`), and the Add Song window (`<add-song-modal>`).
-3. **The header**, drawn from one description of what it shows. Edit mode is in it: it is now set by hand on six parts, by `enterEditMode`, `leaveEditMode` (there are two) and the methods that
-   show a key, a capo and a pitch.
+3. **The header** (done): `<setlist-header>` draws it from one description, which `SetlistHeader` works out from the page (`#shown`). Whatever has changed, the page says `header.refresh()`.
+   Edit mode is read there, and no part has a copy to be set. It draws at once and not in a microtask, so a song's key is never beside another's chart. While the controls fade to another
+   song they stay the one before's; the lead sheet's colour does not wait for that.
 4. **One song's place in the row**: its chart, the note for a song that is missing, and the one for a song that was deleted. A place is told by itself when to draw, so that one song a frame
    does not draw the row again.
 5. **The row**: the overview, the places, and moving a song (`repeat`, keyed by the song). The riskiest.
@@ -29,6 +30,9 @@ Each is of use alone, and the work can stop after any of them.
 - The setlist page's tests pass with few edits. A test that has to be rewritten is said in the pull request, with why.
 
 Before and after 4 and 5: the speed of 16 and 32 songs, and a preview on a real iPad or iPhone with `/speed-test`, by the owner. No test here makes a real finger swipe on iOS.
+
+- **The library's song page has the same parts** (`<app-header>`, the key picker, `<song-bar>`), with a template of its own (`library-view.ts`). The two are kept alike (the owner, 2026-12-30): a change to
+  how a part looks or works is made in the part, and one to what the header offers is looked at in both. Pictures of both are compared before and after.
 
 ## Decided
 

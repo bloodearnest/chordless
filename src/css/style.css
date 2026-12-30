@@ -616,7 +616,8 @@ body.edit-mode .edit-mode-control.fade-in {
 
   /* (those margins are the page's, not the song's: while the song is shown as its lead sheet,
      they take its colour too, fading as a swipe goes between a sheet and lyrics) */
-  app-header[melody-mode] ~ #main-content {
+  app-header[melody-mode] ~ #main-content,
+  setlist-header:has(> app-header[melody-mode]) ~ #main-content {
     background-color: var(--sheet-background);
   }
 
@@ -702,7 +703,8 @@ body.edit-mode structure-viewer {
    reached). Once reached at once: a blue radio symbol for someone who only receives, and for a leader (a writer) a
    blue circle with a white symbol and, when others have the setlist open, their number (9+ at most). On a song, the
    leader's is a button: it moves everyone to that song. Nothing is lost when it is grey. */
-/* (the component is only its button, to the header's layout) */
+/* (each is only what is in it, to the layout round it) */
+setlist-header,
 live-status {
   display: contents;
 }

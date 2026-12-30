@@ -492,42 +492,42 @@ describe('the setlist page: sections, key, tempo and capo', () => {
 
     it('is the setlist’s to change: someone who does not control it cannot, nor see the picker editable, except on a song they added', async () => {
       const setlist = await rig.open()
-      rig.page.showSong(0, true)
+      await rig.view(0)
       rig.page.access.isFor = 'me'
       await rig.page.handleKeyChange('B')
       expect(rig.page.songs[0].currentKey).to.not.equal('B')
       expect(must(await rig.db.getSetlist(setlist.id)).songs[0].key).to.not.equal('B')
       // (out of edit mode it is not editable for anyone)
       document.body.classList.remove('edit-mode')
-      rig.page.header.showKey('D')
+      rig.page.header.refresh()
       expect(($('#key-selector') as unknown as { editMode: boolean }).editMode).to.equal(false)
       document.body.classList.add('edit-mode')
-      rig.page.header.showKey('D')
+      rig.page.header.refresh()
       expect(($('#key-selector') as unknown as { editMode: boolean }).editMode).to.equal(false)
 
       // (their own song is theirs to change)
       await rig.addedForOneself(0)
       await rig.page.handleKeyChange('B')
       expect(rig.page.songs[0].currentKey).to.equal('B')
-      rig.page.header.showKey('D')
+      rig.page.header.refresh()
       expect(($('#key-selector') as unknown as { editMode: boolean }).editMode).to.equal(true)
       document.body.classList.remove('edit-mode')
     })
 
     it('is shown on the selector, editable in edit mode, for a reader too', async () => {
       await rig.open()
-      rig.page.showSong(0, true)
+      await rig.view(0)
       document.body.classList.add('edit-mode')
-      rig.page.header.showKey('D')
+      rig.page.header.refresh()
       expect(($('#key-selector') as unknown as { editMode: boolean }).editMode).to.equal(true)
       await setReadOnly()
-      rig.page.header.showKey('D')
+      rig.page.header.refresh()
       expect(($('#key-selector') as unknown as { editMode: boolean }).editMode).to.equal(true)
     })
 
     it('has the selector set up once', async () => {
       await rig.open()
-      rig.page.header.showCurrentKey()
+      rig.page.header.refresh()
       const changed: string[] = []
       rig.page.handleKeyChange = async key => {
         changed.push(key)
@@ -549,7 +549,7 @@ describe('the setlist page: sections, key, tempo and capo', () => {
 
     it('is changed from the settings, saved, and shown', async () => {
       const setlist = await rig.open()
-      rig.page.showSong(0, true)
+      await rig.view(0)
       popover().dispatchEvent(new BpmChangeEvent(100))
       await waitUntil(async () => must(await rig.db.getSetlist(setlist.id)).songs[0].tempo === 100)
       expect(must(await rig.db.getSetlist(setlist.id)).songs[0].tempo).to.equal(100)
@@ -560,11 +560,11 @@ describe('the setlist page: sections, key, tempo and capo', () => {
 
     it('is the setlist’s to change: locked in the settings, and not changed, for someone who does not control it', async () => {
       await rig.open()
-      rig.page.showSong(0, true)
+      await rig.view(0)
       rig.page.access.isFor = 'me'
       await rig.page.handleBPMChange(80)
       expect(rig.page.songs[0].currentBPM).to.equal(90)
-      rig.page.header.showSongSettings()
+      rig.page.header.refresh()
       expect(popover().bpmLocked).to.equal(true)
       await rig.page.resetCurrentSong()
       expect(rig.page.songs[0].currentBPM).to.equal(90)
@@ -613,8 +613,7 @@ describe('the setlist page: sections, key, tempo and capo', () => {
       setCapoPreference(true)
       window.dispatchEvent(new CapoPreferenceEvent(true))
       expect(bar.capo).to.equal(true)
-      rig.page.header.showCurrentCapo()
-      rig.page.header.showCurrentCapo()
+      rig.page.header.refresh()
       const changed: unknown[] = []
       const real = rig.page.handleCapoChange
       rig.page.handleCapoChange = async value => {
@@ -653,7 +652,7 @@ describe('the setlist page: sections, key, tempo and capo', () => {
 
     it('is shown on the song being viewed when the preference is turned on', async () => {
       await rig.open()
-      rig.page.showSong(1, true)
+      await rig.view(1)
       rig.page.songs[1].currentCapo = 2
       setCapoPreference(true)
       window.dispatchEvent(new CapoPreferenceEvent(true))
@@ -664,8 +663,7 @@ describe('the setlist page: sections, key, tempo and capo', () => {
       setCapoPreference(true)
       await rig.open()
       rig.root.querySelector('#capo-selector')?.remove()
-      rig.page.header.showCapo(2)
-      rig.page.header.showCurrentCapo()
+      rig.page.header.refresh()
       setCapoPreference(false)
       setCapoPreference(true)
       expect(rig.errors).to.deep.equal([])
@@ -696,17 +694,17 @@ describe('the setlist page: sections, key, tempo and capo', () => {
     it('are those of the song being viewed only', async () => {
       await rig.open()
       popover().bpmValue = 7
-      rig.page.header.showSongSettings()
+      rig.page.header.refresh()
       expect(popover().bpmValue).to.equal(7)
       rig.root.querySelector('#song-settings-popover')?.remove()
-      rig.page.header.showSongSettings()
+      rig.page.header.refresh()
     })
 
     it('offer the pad sets in the bar where the media player and its pads are on, and say so when they cannot be listed', async () => {
       await rig.open()
       rig.page.showSong(0, true)
       localStorage.removeItem('media-settings')
-      rig.page.header.showSongSettings()
+      rig.page.header.refresh()
       const bar = must(rig.root.querySelector<SongBar>('#song-bar'))
       await waitUntil(() => typeof bar.pads === 'boolean', 'the media player looked for')
       expect(bar.pads).to.be.a('boolean')
@@ -762,7 +760,7 @@ describe('the setlist page: sections, key, tempo and capo', () => {
 
     it('shows the key again when it was right already', async () => {
       await rig.open()
-      rig.page.showSong(0, true)
+      await rig.view(0)
       await rig.page.resetCurrentSong()
       expect(($('#musical-metadata') as unknown as { keyValue: string }).keyValue).to.equal('G')
     })
@@ -1332,8 +1330,7 @@ describe('the setlist page: sections, key, tempo and capo', () => {
       await rig.open()
       rig.page.showSong(0, true)
       rig.root.querySelector('#song-bar')?.remove()
-      rig.page.header.showSongSettings()
-      rig.page.header.showBar(must(rig.page.songs[0]))
+      rig.page.header.refresh()
     })
 
     it('are not added to no setlist, and are not deleted from none', async () => {
