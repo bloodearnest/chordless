@@ -1,6 +1,6 @@
 # Key changes in a song
 
-**A design, not built. For the owner to approve.** A leader says that a song goes up a tone for its last chorus, this Sunday; and the key changes that are written in a chart are seen in the
+**A design, approved by the owner on 2026-12-30. Not built yet.** A leader says that a song goes up a tone for its last chorus, this Sunday; and the key changes that are written in a chart are seen in the
 order the song is sung in.
 
 What the owner has decided (2026-12-30): a key change belongs in the song's structure for the setlist (RECONCILE.md, "Structures"), and not in a second copy of the song; a section that is written once
@@ -64,26 +64,23 @@ thought. A setlist gets `keys` of its own when a leader changes them.
 | **Capo** | Stays on its fret, and the shapes for the new key are shown, as for a written change now |
 | **Printing** | The same order, the section again in its new key, and "↑D" in the line of codes |
 | **Lead sheet** | As it is printed, with the change in the order beside it. Drawing it in two keys is not in this |
-| **Pads** | See the question below: a pad in the old key clashes with the new one |
+| **Pads** | None for a song that changes key, whether that is written in its chart or set for the setlist (the owner, 2026-12-30: anything else is too complex, as the app does not know which section is being sung). The player says why; the click plays as ever, and the pads chosen for the song are kept for when it has no change |
 | **Range** | The key picker's colours are for the song's key. "Add a key change" says where the melody goes too high (RANGE.md) |
 | **Share links** | A received song has a chart and no structure, so whoever plays from a link would be **in the wrong key**. The Worker sends the structure and the form with a shared song, before a change can be set |
 | **Another variant** | Its structure is taken off, as now, and the change with it. The person is told |
 | **Reports** | A song once, in the key it starts in |
 
-## To be decided by the owner
+## Only at the start of a section
 
-1. **Pads.** The app does not know which section is being sung, so it cannot change the pad by itself. Recommended: while a pad plays in a song that changes key, the player has a button with the
-   next key ("D"), which fades across to that pad (it can do that already, between two songs). The other choice is to leave pads out at first: whoever plays one stops it.
-2. **Only at the start of a section.** Recommended: every key change in the library is, and one in the middle of a section would need the place in its words. A section can be split in the chart where it is needed.
+Every key change in the library is (the owner agreed, 2026-12-30). One in the middle of a section would need the place in its words: the section can be split in the chart where that is needed.
 
 ## In what order
 
 Each is a pull request of its own, and is of use alone.
 
-1. **Written changes in the order**: "↑D" in the list, on paper and on the overview's card. Nothing is stored.
+1. **Written changes in the order**: "↑D" in the list, on paper and on the overview's card, and no pads for those songs. Nothing is stored.
 2. **`keys` is read and drawn**: a section again in its new key, going to it from the list, printing. Nothing writes it yet, so every app out can read it first (FORWARD_COMPATIBILITY.md).
 3. **Share links** carry it.
 4. **Setting one**: "Add a key change", and the structure's editor.
-5. **The pad's button**, if that is wanted.
 
 Property tests hold these through random orders, keys and edits: every step is on the page in the key it is sung in, once for each key; moving the song moves all of it; and a change is never at a step it was not put on.
