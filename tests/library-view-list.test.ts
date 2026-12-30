@@ -106,6 +106,11 @@ describe('the library view', () => {
       card => card.shadowRoot?.textContent?.replace(/\s+/g, ' ').trim() ?? ''
     )
   const sheetless = () => view.querySelector('sheetless-songs')?.shadowRoot
+  /** What the cards are given: each is drawn again for another object, though it says the same */
+  const listed = () =>
+    [...(view.querySelector('song-list')?.shadowRoot?.querySelectorAll('song-card') ?? [])].map(
+      card => card.song
+    )
   /** What the header says the song is played in */
   const said = () => {
     const { keyValue, bpm, timeSignature } = must(view.querySelector('#library-musical-metadata')) as MusicalMetadataDisplay // biome-ignore format: one line
@@ -262,6 +267,20 @@ describe('the library view', () => {
       view.route = { name: 'songs', search: 'beta' }
       await view.updateComplete
       expect(searchBox().value).to.equal('beta')
+    })
+
+    it('is not drawn again under a song that is opened, or with edit mode, while there is a search', async () => {
+      const { uuid } = await addChart(db, ALPHA, ADD)
+      await addChart(db, BETA, ADD)
+      await open({ name: 'songs', search: 'song' })
+      const before = listed()
+      expect(before).to.have.length(2)
+
+      view.route = { name: 'songs', songUuid: uuid }
+      await waitUntil(() => view.querySelector('song-content'), 'the song is shown')
+      must(view.querySelector('app-header')).dispatchEvent(new EditModeToggleEvent())
+      await view.updateComplete
+      expect(listed().map((song, i) => song === before[i])).to.deep.equal([true, true])
     })
 
     it('lists a card for the song, not for each version, finds it by the name of one, and asks which to open', async () => {
@@ -609,6 +628,18 @@ describe('the library view', () => {
       await waitUntil(() => titles().length === 2)
       expect(titles()).to.have.length(2)
       expect(localStorage.getItem(KEY)).to.equal(null)
+    })
+
+    it('does not draw the rest again for something else that changes', async () => {
+      await addChart(db, ALPHA, ADD)
+      await addChart(shared, BETA, ADD)
+      await open()
+      chip(otherId).click()
+      await waitUntil(() => titles().length === 1)
+      const [before] = listed()
+      must(view.querySelector('app-header')).dispatchEvent(new EditModeToggleEvent())
+      await view.updateComplete
+      expect(listed()[0] === before).to.equal(true)
     })
 
     it('is remembered for the next time the library is opened', async () => {

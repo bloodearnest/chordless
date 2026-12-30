@@ -728,6 +728,21 @@ export class LibraryView extends PageView {
     saveLeftOut(event.leftOut)
   }
 
+  /** The last list that was worked out, and what from */
+  #list: { from: unknown[]; placed: SongWithContent[]; found: SongWithContent[] } | null = null
+
+  /**
+   * The songs of the places that are not left out, and those of them the search finds. They are new objects each time they are worked out, which
+   * draws every card again, so they are kept until something they come from changes: the view is drawn for much else, as a song is open over the list
+   */
+  #listed(songs: SongWithContent[]) {
+    const from = [songs, this._leftOut, this.#spaceNames, this._search]
+    if (this.#list?.from.every((each, i) => each === from[i])) return this.#list
+    const placed = filterByPlace(songs, this._leftOut, this.#spaceNames)
+    this.#list = { from, placed, found: findSongs(placed, this._search) }
+    return this.#list
+  }
+
   #renderList(songs: SongWithContent[]) {
     if (songs.length === 0) {
       return html`<status-message
@@ -737,12 +752,11 @@ export class LibraryView extends PageView {
       ></status-message>`
     }
     const names = this.#spaceNames
-    const placed = filterByPlace(songs, this._leftOut, names)
+    const { placed, found } = this.#listed(songs)
     const lacks = (song: SongWithContent) =>
       this.#administered.has(song.spaceId) && lacksLeadSheet(song, this.#scored)
     // (a link to them opened by someone who is no admin is the library as it is)
     const onlySheetless = this._noLeadSheet && this.#administered.size > 0
-    const found = findSongs(placed, this._search)
     const select = (event: SongSelectEvent) => event.song && void this.#openSong(event.song)
     return html`<library-space-filter
         .places=${placesOf(songs, names)}
