@@ -66,6 +66,11 @@ ID returns HTTP 412 before applying any operation. The usual permissions and ver
 apply. The original batch routes stay compatible with released clients. An older Worker cannot
 handle the new paths. Never retry a background write on an original route, even after rollback.
 
+Library song index reads (200 and 304) and bundle reads (200) also return this header.
+It lets the page schedule a refresh before the first library download completes. A background
+download checks the account on the index and each bundle. A missing header after rollback
+leaves song downloads to the page. Existing clients ignore the additional header.
+
 ## What runs today
 
 Hono handles the following internal operations.
