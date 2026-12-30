@@ -5,6 +5,7 @@ import { commitLibraryBundle } from '../db-song-index.ts'
 import { libraryRoot, librarySyncKey } from '../library/library-root.ts'
 import { requestResult } from '../utils/idb.ts'
 import { type Delivery, libraryName } from './background-setlists.ts'
+import { trackDownloads } from './chart-progress.ts'
 import { DATA_VERSION, DATA_VERSION_HEADER } from './data-version.ts'
 import { bundleHash, bundleOf, metadata, metadataHash, prepareBundle } from './library-bundle.ts'
 import { validRecord } from './space-data-store.ts'
@@ -18,6 +19,7 @@ export async function refreshCharts(
   today: string,
   lists?: SpaceSetlist[]
 ) {
+  const batchSize = 16
   const { teamId, libraryId, spaceId, account } = delivery
   const root = teamId ? libraryRoot.team(teamId) : libraryRoot.personal(libraryId)
   const key = librarySyncKey(root, libraryName(delivery), Boolean(teamId))
@@ -95,7 +97,7 @@ export async function refreshCharts(
         )
           continue
         batch.push(row)
-        if (batch.length === 16) break
+        if (batch.length === batchSize) break
       }
 
       async function download(row: SpaceSong) {
@@ -129,7 +131,10 @@ export async function refreshCharts(
         )
           return
         const next = await prepareBundle({ song: row, bundle: data.bundle }, score, song)
-        const write = db.transaction(['songs', 'song_index', 'chordpro', 'scores'], 'readwrite')
+        const write = db.transaction(
+          ['songs', 'song_index', 'chordpro', 'scores', 'space_data'],
+          'readwrite'
+        )
         if (
           !(await commitLibraryBundle(write, next.record, next.chart, next.score, {
             song,
@@ -147,9 +152,19 @@ export async function refreshCharts(
           })
       }
       // A missing or corrupt bundle must not hold up the other songs or the setlist refresh.
-      for (let i = 0; i < batch.length; i += 4) {
-        await Promise.allSettled(batch.slice(i, i + 4).map(download))
-      }
+      await trackDownloads(
+        db,
+        delivery.authUpdatedAt,
+        pending.values(),
+        byId,
+        async () => {
+          for (let i = 0; i < batch.length; i += 4) {
+            await Promise.allSettled(batch.slice(i, i + 4).map(download))
+          }
+          return false
+        },
+        batchSize
+      )
     }
   )
 }

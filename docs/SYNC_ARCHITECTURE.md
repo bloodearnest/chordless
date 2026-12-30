@@ -122,6 +122,8 @@ that can be skipped. A song counts when its check, download or upload finishes. 
 the song list, so a conflict can still need attention and setlists can still be syncing afterwards.
 The indicator listens separately from the pages that reload setlists on sync status changes. A new count
 does not make them read all the setlists. A live chart stays clear of progress messages.
+On return, [saved chart counts](BACKGROUND_SYNC.md#progress-on-return) show how many charts
+match the last manifest, even offline. This count excludes uploads and setlist work.
 
 **An upload whose answer was lost** is the same fault as the setlists' (above), and has the same remedy. The library applied the
 upload, the device never heard, so it did not know the version it had uploaded; after another edit it found the library's chart

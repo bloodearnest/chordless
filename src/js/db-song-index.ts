@@ -7,6 +7,7 @@ import type {
   SongIndexRecord,
   SongRecord,
 } from './data-types.ts'
+import { chartSaved } from './sync/chart-progress.ts'
 import { queueSpaceChange } from './sync/space-data-store.ts'
 import { requestResult, transactionDone } from './utils/idb.ts'
 
@@ -103,6 +104,7 @@ export async function commitLibraryBundle(
   if (score) tx.objectStore('scores').put(score)
   else tx.objectStore('scores').delete(song.uuid)
   await writeSongIndex(tx, song)
+  await chartSaved(tx, song.uuid)
   await transactionDone(tx)
   return true
 }

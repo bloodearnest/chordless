@@ -105,6 +105,27 @@ for the page. The worker verifies the previous agreed content and metadata for a
 then compares again inside the write transaction to protect an edit made during the fetch.
 No source PDFs are requested. Initial setlist reconciliation still needs the foreground.
 
+## Progress on return
+
+Home, the library and account cards read the last chart count on opening, including offline.
+Each library has one optional `chartProgress` on the `state` row of the `space_data` store in
+the local IndexedDB database. Teams using the same library share it. The row holds counts, a
+run ID and the sign-in timestamp. A different sign-in ignores it. Older versions can ignore
+or drop the field. There is no version bump or change to the Cloudflare D1 database.
+
+The page and worker start with the number of current chart hashes already saved out of the
+non-deleted charts in the manifest. Each verified download updates that count in its own
+chart transaction. The final commit removes the field and the usual status returns. A new
+manifest replaces the estimate, so a song changed in the meantime can need downloading again.
+Only the song hashes drive retries. A count cannot skip a download or advance a setlist ETag.
+
+A full worker batch with work remaining leaves a null run ID (queued). Otherwise the page
+checks for the run's Web Lock. While the lock is held the download shows as running. If the
+worker or tab stopped, the last committed count shows as paused. A broadcast after commit asks
+visible indicators to read again. They share reads, recheck on return and poll only while a run
+appears active, since a terminated worker cannot announce that it has stopped. The foreground
+song counter takes precedence during a long sync in the same tab.
+
 ## Release checks
 
 Test two tabs and a worker racing, an edit during a write, a lost acknowledgement, a conflict, a refusal,

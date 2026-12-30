@@ -453,7 +453,7 @@ export class HomeView extends PageView {
         entry => !filter || (filter === SHARED_ID ? !entry.spaceId : entry.spaceId === filter)
       )
       .map(entry => (chips.length < 2 ? { ...entry.row, space: undefined } : entry.row))
-    const progress = html`<song-sync-progress></song-sync-progress>`
+    const progress = html`<song-sync-progress restore></song-sync-progress>`
     if (shown.length === 0) {
       // A team's, or one being fetched, says what it is; an empty Personal space has the welcome card
       const space =

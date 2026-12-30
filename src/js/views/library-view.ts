@@ -854,7 +854,7 @@ export class LibraryView extends PageView {
                   })
                 : ''
             }
-            <song-sync-progress></song-sync-progress>
+            <song-sync-progress restore></song-sync-progress>
             <div id="song-library-list" class="song-library-list">
               ${this.#songs.render({
                 pending: () =>

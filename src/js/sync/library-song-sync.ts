@@ -14,6 +14,7 @@ import { normalizeTitle } from '../library/song-title.ts'
 import { recordSpan, tally } from '../telemetry/telemetry.ts'
 import { t } from '../text.ts'
 import { sha256Hex } from '../utils/bytes.ts'
+import { trackDownloads } from './chart-progress.ts'
 import {
   type BundleResponse,
   bundleHash,
@@ -219,6 +220,7 @@ export async function syncPersonalLibrarySongs(
 }
 
 export interface SongSyncOptions {
+  authUpdatedAt?: string
   onAccount?: (account: string) => void
   /** Songs processed in this pass, including downloads, updates and new uploads. */
   report?: ReportSongs
@@ -386,7 +388,7 @@ async function syncLibrarySongsNow(
   key: string,
   db: ChordlessDB,
   connection: WorkerConnection,
-  { progress, report, onAccount }: SongSyncOptions,
+  { progress, report, onAccount, authUpdatedAt }: SongSyncOptions,
   second = false
 ): Promise<void> {
   const changesBefore = changes
@@ -448,12 +450,18 @@ async function syncLibrarySongsNow(
   if (total) report?.(0, total)
 
   // Each UUID occurs once. Finish reconciling these songs before sending any new local ones.
-  await inParallel(
-    pending,
-    SONGS_AT_ONCE,
-    song => aloneIfItFails(pass, song[0], () => reconcileSong(pass, song)),
-    completed
-  )
+  const reconcile = async () => {
+    await inParallel(
+      pending,
+      SONGS_AT_ONCE,
+      song => aloneIfItFails(pass, song[0], () => reconcileSong(pass, song)),
+      completed
+    )
+    return !pass.notSynced.size && !pass.unfinished && !pass.conflicts.length
+  }
+  if (authUpdatedAt && db.db)
+    await trackDownloads(db.db, authUpdatedAt, remote.values(), local, reconcile)
+  else await reconcile()
   const { sent, merged } = await sendNewSongs(pass, additions, completed, progress)
   await recordClashes(db, pass.found, pass.racing, local, remote)
   // (a library with no songs has nobody to name)
@@ -464,7 +472,8 @@ async function syncLibrarySongsNow(
     throw new LibrarySongSyncConflict(pass.conflicts)
   }
   // (songs that were the church's already are downloaded in place of this device's own, once more through)
-  if (merged && !second) return syncLibrarySongsNow(root, key, db, connection, { report }, true)
+  if (merged && !second)
+    return syncLibrarySongsNow(root, key, db, connection, { report, authUpdatedAt }, true)
   if (pass.notSynced.size) {
     for (const [id, reason] of pass.notSynced)
       recordSpan('chordless.sync.song_not_synced', {
