@@ -937,6 +937,8 @@ export class SongSection extends LitElement {
     if (!this.label?.trim() && this.dataset?.label) {
       this.label = this.dataset.label
     }
+    // (it was moved in the page, which ended the looking at its lines: it is not drawn again for that)
+    if (this.hasUpdated) this.#watchLines()
   }
 
   override cloneNode(deep = true): Node {
