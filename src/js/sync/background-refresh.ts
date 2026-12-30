@@ -3,7 +3,9 @@ import { announceDataChange } from '../data-changes.ts'
 import type { Setlist, SongRecord } from '../data-types.ts'
 import { requestResult, transactionDone } from '../utils/idb.ts'
 import { toLocalDateString } from '../utils/local-date.ts'
+import { refreshCharts } from './background-charts.ts'
 import type { Delivery } from './background-setlists.ts'
+import { DATA_VERSION, DATA_VERSION_HEADER } from './data-version.ts'
 import { localRecord } from './space-data-records.ts'
 import { type SpaceDataState, SpaceDataStore, validRecord } from './space-data-store.ts'
 import type { SpaceSetlist } from './space-data-types.ts'
@@ -18,18 +20,23 @@ export async function refreshUpcoming(
   const { spaceId, account } = delivery
   const teamId = delivery.teamId ?? undefined
   const state = await new SpaceDataStore({ db, spaceId, teamId }).state()
-  if (!state.enabled || !state.complete || state.probing) return
+  if (state.probing) return
   const response = await send(
     teamId ? `/api/teams/${encodeURIComponent(teamId)}/data` : '/api/account/setlists',
     {
       credentials: 'same-origin',
       redirect: 'error',
       cache: 'no-store',
-      headers: state.etag ? { 'If-None-Match': state.etag } : {},
+      headers: {
+        [DATA_VERSION_HEADER]: String(DATA_VERSION),
+        ...(state.etag ? { 'If-None-Match': state.etag } : {}),
+      },
       signal: AbortSignal.timeout(15000),
     }
   )
-  if (response.status !== 200 || response.headers.get('X-Chordless-Account') !== account) return
+  if (response.headers.get('X-Chordless-Account') !== account) return
+  if (response.status === 304) return refreshCharts(db, delivery, send, today)
+  if (response.status !== 200) return
   const answer = await answerOf(
     teamId ? 'GET /api/teams/{teamId}/data' : 'GET /api/account/setlists',
     response
@@ -46,6 +53,13 @@ export async function refreshUpcoming(
   const incoming = new Map(setlists.map(row => [row.setlistId, row]))
   if (incoming.size !== setlists.length) return
 
+  // The first sync can be interrupted before setlists have ever been applied.
+  try {
+    await refreshCharts(db, delivery, send, today, setlists)
+  } catch {
+    // An unavailable library must not prevent a setlist using charts already here.
+  }
+  if (!state.enabled || !state.complete) return
   const tx = db.transaction(
     ['space_data', 'space_outbox', 'setlists', 'songs', 'chordpro'],
     'readwrite'

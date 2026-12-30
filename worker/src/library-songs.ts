@@ -153,7 +153,7 @@ export async function authorizeLibrary(
 
 export type Authorized = Awaited<ReturnType<typeof authorizeLibrary>>
 
-export async function listSongs({ db, libraryId }: Authorized, request: Request) {
+export async function listSongs({ db, libraryId, accountId }: Authorized, request: Request) {
   const rows = await query(
     db,
     sql`SELECT * FROM library_songs WHERE library_id = ${libraryId} ORDER BY title, song_uuid`
@@ -161,7 +161,9 @@ export async function listSongs({ db, libraryId }: Authorized, request: Request)
   // The app asks for this every minute: with its ETag, a library that has not changed is a 304 (and the app has
   // nothing to compare: library-song-sync.ts)
   const data = { songs: rows.results.map(song) }
-  return conditionalJson(request, data, 'private, no-store')
+  const response = await conditionalJson(request, data, 'private, no-store')
+  response.headers.set('X-Chordless-Account', accountId)
+  return response
 }
 
 /**
@@ -222,7 +224,10 @@ async function withLeftOut(
   return whole === sent ? parsed : asKept(whole)
 }
 
-export async function readSongBundle({ db, bucket, libraryId }: Authorized, songId: string) {
+export async function readSongBundle(
+  { db, bucket, libraryId, accountId }: Authorized,
+  songId: string
+) {
   const row = await librarySong(db, libraryId, songId)
   if (!row?.bundle_ref) throw new Refusal(404, 'Song content is not available')
   const object = await bucket.get(row.bundle_ref)
@@ -236,7 +241,9 @@ export async function readSongBundle({ db, bucket, libraryId }: Authorized, song
   } catch {
     throw new Refusal(503, 'Song content is temporarily unavailable')
   }
-  return jsonResponse({ song: song(row), bundle })
+  const response = jsonResponse({ song: song(row), bundle })
+  response.headers.set('X-Chordless-Account', accountId)
+  return response
 }
 
 /** A song of a library, deleted ones too */

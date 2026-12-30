@@ -1,8 +1,14 @@
 /** The library's index of its songs in the local IndexedDB database (`song_index`), and what a setlist's entries say of their songs from it */
 import { licenceOfChart } from './chart/ccli-licence.ts'
-import type { ChordProRecord, Setlist, SongIndexRecord, SongRecord } from './data-types.ts'
+import type {
+  ChordProRecord,
+  ScoreRecord,
+  Setlist,
+  SongIndexRecord,
+  SongRecord,
+} from './data-types.ts'
 import { queueSpaceChange } from './sync/space-data-store.ts'
-import { requestResult } from './utils/idb.ts'
+import { requestResult, transactionDone } from './utils/idb.ts'
 
 /** Metadata only: never copy a parsed chart, lyrics, author or copyright into the index. */
 function songIndex(
@@ -36,7 +42,9 @@ export async function writeSongIndex(tx: IDBTransaction, song: SongRecord): Prom
   const previous = await requestResult(store.get(song.uuid))
   const chart = await requestResult(tx.objectStore('chordpro').get(song.chordproFileId))
   const next = songIndex(song, previous, chart)
-  await queueSpaceChange(tx, 'song', song.uuid, next)
+  // A service worker download never queues a local edit.
+  if (tx.objectStoreNames.contains('space_outbox'))
+    await queueSpaceChange(tx, 'song', song.uuid, next)
   store.put(next)
 }
 
@@ -60,4 +68,41 @@ export async function fillEntryMetadata(tx: IDBTransaction, setlist: Setlist): P
     entry.title = song.title
     entry.ccli = song.ccli
   }
+}
+
+/** Compare and commit together so a download cannot replace a concurrent local edit. */
+export async function commitLibraryBundle(
+  tx: IDBTransaction,
+  song: SongRecord,
+  chart: ChordProRecord,
+  score: ScoreRecord | null,
+  expected?: { song?: SongRecord; chart?: ChordProRecord; score?: ScoreRecord }
+) {
+  if (chart.id !== song.chordproFileId)
+    throw new Error('A library chart must use the song’s chordproFileId')
+
+  const previous = (await requestResult(tx.objectStore('songs').get(song.uuid))) as
+    | SongRecord
+    | undefined
+  if (expected) {
+    const currentChart = previous
+      ? await requestResult(tx.objectStore('chordpro').get(previous.chordproFileId))
+      : undefined
+    const currentScore = await requestResult(tx.objectStore('scores').get(song.uuid))
+    if (
+      JSON.stringify(previous) !== JSON.stringify(expected.song) ||
+      JSON.stringify(currentChart) !== JSON.stringify(expected.chart) ||
+      JSON.stringify(currentScore) !== JSON.stringify(expected.score)
+    )
+      return false
+  }
+  if (previous && previous.chordproFileId !== song.chordproFileId)
+    tx.objectStore('chordpro').delete(previous.chordproFileId)
+  tx.objectStore('chordpro').put(chart)
+  tx.objectStore('songs').put(song)
+  if (score) tx.objectStore('scores').put(score)
+  else tx.objectStore('scores').delete(song.uuid)
+  await writeSongIndex(tx, song)
+  await transactionDone(tx)
+  return true
 }

@@ -67,7 +67,7 @@ also picks up any remaining batches. Live notifications and full refreshes still
 
 ## Periodic refresh
 
-After a confirmed foreground read, an installed app with periodic sync permission requests a
+After the first confirmed song index or setlist read, an installed app with periodic sync permission requests a
 12-hour minimum interval per space, including followed teams where the musician is a reader.
 Chrome decides when to run it and may skip it entirely. A visible window leaves sync to the page.
 The worker uses the same locks and sign-in checks as uploads, then checks the account on the reply.
@@ -83,6 +83,27 @@ setlist. If anything is missing, the last playable copy stays in place until son
 After any writes it clears the foreground ETag so the page can reconcile everything left out.
 The Chromium test simulates periodic permission and dispatch after the last tab closes. The actual
 schedule and power restrictions still need verification on Android.
+
+## Resuming song downloads
+
+The page can schedule a refresh as soon as it receives the library index, including during
+a first sync. A periodic wake checks the song index even on a setlist 304. It uses the current
+snapshot to order songs by upcoming service date, or the local upcoming sets on a 304. It
+then considers the rest in library order. The same library lock covers every team in a church.
+A busy library leaves downloads to the active sync.
+
+One wake considers up to 16 missing or changed songs, four at once, with a shared 15-second
+network timeout. It checks the signed-in account on the index and every bundle, verifies the
+song ID, revision and SHA-256, then uses the same parser and atomic save as the page. Each
+commit in the local IndexedDB database includes ChordPro, optional MusicXML, song details
+and the index entry. The existing library hash is the checkpoint. A later wake reads a fresh
+manifest and skips completed content without opening every chart. No worker job record or
+cursor is needed. A failed download leaves that song eligible on the next wake.
+
+Local imports, edits, conflicts, deletions, shared chart files and metadata-only changes wait
+for the page. The worker verifies the previous agreed content and metadata for a replacement,
+then compares again inside the write transaction to protect an edit made during the fetch.
+No source PDFs are requested. Initial setlist reconciliation still needs the foreground.
 
 ## Release checks
 

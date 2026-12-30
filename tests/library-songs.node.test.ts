@@ -202,6 +202,7 @@ test('library song bundles are private, versioned and stored under their library
     env
   )
   assert.equal(index.status, 200)
+  assert.equal(index.headers.get('X-Chordless-Account'), 'reader')
   assert.equal(index.headers.get('cache-control'), 'private, no-store')
   // An unchanged library is a 304 for the ETag the app has, weak or strong (Cloudflare makes it weak)
   const etag = index.headers.get('ETag') as string
@@ -213,6 +214,7 @@ test('library song bundles are private, versioned and stored under their library
   }
   const notModified = await asking(`W/${etag}`)
   assert.equal(notModified.status, 304)
+  assert.equal(notModified.headers.get('X-Chordless-Account'), 'reader')
   assert.equal(notModified.headers.get('ETag'), etag)
   assert.equal(notModified.headers.get('cache-control'), 'private, no-store')
   assert.equal((await asking('"something else"')).status, 200)
@@ -229,6 +231,7 @@ test('library song bundles are private, versioned and stored under their library
   )
   const read = await libraryRequest(await request('reader', 'GET', `${path}/bundle`), env)
   assert.deepEqual(await read.json(), { song: first, bundle })
+  assert.equal(read.headers.get('X-Chordless-Account'), 'reader')
   assert.equal(read.headers.get('cache-control'), 'private, no-store')
   missingObjects = true
   assert.equal(

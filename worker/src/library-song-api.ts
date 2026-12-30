@@ -30,6 +30,7 @@ const creator = z
   .strictObject({ songUuid: id, at: z.string().nullable(), by: z.string().nullable() })
   .meta({ id: 'SongCreator' })
 const saved = z.strictObject({ song, mergedInto: id.optional() }).meta({ id: 'SavedSong' })
+const accountHeader = { 'X-Chordless-Account': { schema: { type: 'string' as const } } }
 export const songOperations: LibraryOperation[] = [
   {
     method: 'get',
@@ -40,10 +41,10 @@ export const songOperations: LibraryOperation[] = [
     responses: {
       200: {
         description: 'Songs ordered by title and UUID',
-        headers: etagHeaders,
+        headers: { ...etagHeaders, ...accountHeader },
         content: json(z.strictObject({ songs: z.array(song) })),
       },
-      304: { description: 'Index unchanged', headers: etagHeaders },
+      304: { description: 'Index unchanged', headers: { ...etagHeaders, ...accountHeader } },
     },
   },
   {
@@ -66,6 +67,7 @@ export const songOperations: LibraryOperation[] = [
     responses: {
       200: {
         description: 'Metadata and song content',
+        headers: accountHeader,
         content: json(z.strictObject({ song, bundle })),
       },
     },

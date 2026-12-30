@@ -2470,6 +2470,11 @@
                 "schema": {
                   "type": "string"
                 }
+              },
+              "X-Chordless-Account": {
+                "schema": {
+                  "type": "string"
+                }
               }
             },
             "content": {
@@ -2494,6 +2499,11 @@
             "description": "Index unchanged",
             "headers": {
               "ETag": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Chordless-Account": {
                 "schema": {
                   "type": "string"
                 }
@@ -2685,6 +2695,13 @@
         "responses": {
           "200": {
             "description": "Metadata and song content",
+            "headers": {
+              "X-Chordless-Account": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {
@@ -4875,6 +4892,11 @@
                 "schema": {
                   "type": "string"
                 }
+              },
+              "X-Chordless-Account": {
+                "schema": {
+                  "type": "string"
+                }
               }
             },
             "content": {
@@ -4899,6 +4921,11 @@
             "description": "Index unchanged",
             "headers": {
               "ETag": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Chordless-Account": {
                 "schema": {
                   "type": "string"
                 }
@@ -5090,6 +5117,13 @@
         "responses": {
           "200": {
             "description": "Metadata and song content",
+            "headers": {
+              "X-Chordless-Account": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {

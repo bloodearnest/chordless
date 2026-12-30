@@ -302,6 +302,12 @@ export async function syncSpaceDataFor(
   const personal = syncs.as === 'personal'
   const church = syncs.as === 'church'
   const db = await openSpace(spaceId, 'sync')
+  let scheduledFor = ''
+  const onAccount = (id: string) => {
+    if (!id) return
+    scheduledFor = id
+    allowBackground(space, db, id, signIn.updated_at, 'refresh')
+  }
   const latestAtStart = unsent.latest(spaceId)
   /**
    * What could not be synced: songs changed in two places, which wait for a choice, or what a newer app wrote. All else of the space is synced
@@ -361,11 +367,12 @@ export async function syncSpaceDataFor(
               await songs(report =>
                 syncPersonalLibrarySongs(space.server?.libraryId as string, db, connection, {
                   report,
+                  onAccount,
                   progress: options.progress,
                 })
               )
             } else if (church) {
-              await songs(report => syncLibrarySongs(teamId, db, connection, { report }))
+              await songs(report => syncLibrarySongs(teamId, db, connection, { report, onAccount }))
             }
           },
           () => sync.sync(options)
@@ -375,7 +382,13 @@ export async function syncSpaceDataFor(
       if (!(error instanceof PartlySynced)) throw error
       left = error
     })
-    allowBackground(space, db, account, signIn.updated_at)
+    allowBackground(
+      space,
+      db,
+      account,
+      signIn.updated_at,
+      scheduledFor === account ? 'upload' : 'both'
+    )
     unsent.synced(spaceId, latestAtStart, (await store.pending()).length > 0)
   } catch (error) {
     // The Personal space was moved as another account, and this device is signed in as this one (lost-library.ts)
@@ -475,7 +488,13 @@ export async function moveSpaceToServerNow(
 const confirmed = new Map<string, Delivery>()
 
 /** A space was synced: the browser may refresh it, and send what is made in it, with the app closed (background-setlists.ts) */
-function allowBackground(space: Space, db: ChordlessDB, account: string, signedInAt: string): void {
+function allowBackground(
+  space: Space,
+  db: ChordlessDB,
+  account: string,
+  signedInAt: string,
+  mode: 'refresh' | 'upload' | 'both'
+): void {
   const delivery = deliveryFor(space, account, signedInAt, 'refresh')
   if (
     !delivery ||
@@ -485,16 +504,18 @@ function allowBackground(space: Space, db: ChordlessDB, account: string, signedI
     confirmed.delete(space.id)
     return
   }
-  void requestRefresh(
-    delivery,
-    () => navigator.serviceWorker.getRegistration(),
-    async () =>
-      (
-        await navigator.permissions.query({
-          name: 'periodic-background-sync' as PermissionName,
-        })
-      ).state
-  )
+  if (mode !== 'upload')
+    void requestRefresh(
+      delivery,
+      () => navigator.serviceWorker.getRegistration(),
+      async () =>
+        (
+          await navigator.permissions.query({
+            name: 'periodic-background-sync' as PermissionName,
+          })
+        ).state
+    )
+  if (mode === 'refresh') return
   if (deliveryFor(space, account, signedInAt)) confirmed.set(space.id, delivery)
   else confirmed.delete(space.id)
 }

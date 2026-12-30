@@ -3,35 +3,29 @@
 import { answerOf } from '../account/api-answer.ts'
 import { callApi, requestApi } from '../account/call-api.ts'
 import { TeamError, type WorkerConnection } from '../account/worker-call.ts'
-import { ChordProParser } from '../chart/parser.ts'
-import { tempoBpm } from '../chart/tempo.ts'
 import type { DataChange } from '../data-changes.ts'
-import type {
-  ChordProRecord,
-  LibraryClash,
-  LibraryClashKind,
-  ScoreRecord,
-  SongRecord,
-} from '../data-types.ts'
+import type { LibraryClash, LibraryClashKind, SongRecord } from '../data-types.ts'
 import type { ChordlessDB } from '../db.ts'
 import { NO_CHANGE } from '../db.ts'
 import { copyAsVariant } from '../library/chart-edit.ts'
-import { type LibraryRoot, libraryRoot } from '../library/library-root.ts'
-import { chartFields } from '../library/song-add.ts'
-import {
-  detailsHere,
-  detailsThere,
-  firstDetails,
-  recordFrom,
-  sentAsTheyAre,
-} from '../library/song-fields.ts'
-import { FROM_LIBRARY, songSource } from '../library/song-source.ts'
+import { type LibraryRoot, libraryRoot, librarySyncKey } from '../library/library-root.ts'
+import { firstDetails, recordFrom, sentAsTheyAre } from '../library/song-fields.ts'
 import { normalizeTitle } from '../library/song-title.ts'
 import { recordSpan, tally } from '../telemetry/telemetry.ts'
 import { t } from '../text.ts'
-import { ulid } from '../ulid.ts'
 import { sha256Hex } from '../utils/bytes.ts'
-import { hashText } from '../utils/hash.ts'
+import {
+  type BundleResponse,
+  bundleHash,
+  bundleOf,
+  isFromBefore,
+  metadata,
+  metadataHash,
+  prepareBundle,
+  remoteMetadata,
+  type SongBundle,
+  UnreadableBundle,
+} from './library-bundle.ts'
 import { eachThenTell, PartlySynced } from './partly-synced.ts'
 import {
   agreedByUpload,
@@ -42,32 +36,8 @@ import {
 } from './song-sync-decision.ts'
 import type { ReportSongs } from './song-sync-progress.ts'
 import type { SpaceSong } from './space-data-types.ts'
-import { unknownIn, withUnknown } from './unknown-fields.ts'
 
-export interface SongBundle {
-  format: 1
-  chordpro: string
-  musicxml: string | null
-  /** The text before an edit, and its hash then: only on an edited chart */
-  base?: string
-  editedFrom?: string
-  /** The score before an edit: only of an edited one */
-  baseMusicxml?: string
-}
-
-/** The fields of a bundle that this version of the app knows. The hash goes by their order, so a new one goes last (docs/CENTRAL_STORAGE.md) */
-const BUNDLE_FIELDS = {
-  format: true,
-  chordpro: true,
-  musicxml: true,
-  base: true,
-  editedFrom: true,
-  baseMusicxml: true,
-} as const satisfies Record<keyof SongBundle, true>
-
-/** Whether a chart was taken by a version of the app that did not know a field of its bundle that this one does: it is taken again, to be read */
-const isFromBefore = (chart: ChordProRecord | undefined) =>
-  Object.keys(chart?.unknown ?? {}).some(field => Object.hasOwn(BUNDLE_FIELDS, field))
+export { metadata, metadataHash, remoteMetadata, type SongBundle } from './library-bundle.ts'
 
 /** Who added a song to the library (null: no name given, or gone) and when (null: not known) */
 interface SongCreator {
@@ -75,19 +45,11 @@ interface SongCreator {
   at: string | null
   by: string | null
 }
-interface BundleResponse {
-  song: SpaceSong
-  bundle: SongBundle
-}
-
 /** The most songs of one pass given a span of their own: the rest are in the list on the pass's span */
 const MAX_CLASH_SPANS = 25
 
 /** A fact for a span, which has no null: nothing is an empty string */
 const fact = (value: string | number | null | undefined): string | number => value ?? ''
-
-/** A song's bundle that this version of the app cannot read: the song stays as it is here, and in the library */
-class UnreadableBundle extends Error {}
 
 /** Songs that could not be taken or sent, each for a reason of its own: all the others were synced */
 export class LibrarySongsNotSynced extends PartlySynced {
@@ -124,26 +86,6 @@ async function chartAndBundle(db: ChordlessDB, song: SongRecord) {
 const localBundle = async (db: ChordlessDB, song: SongRecord): Promise<SongBundle | null> =>
   (await chartAndBundle(db, song)).bundle
 
-function bundleOf(
-  chart: ChordProRecord | undefined,
-  score: ScoreRecord | undefined
-): SongBundle | null {
-  if (!chart) return null
-  const known: SongBundle = {
-    format: 1,
-    chordpro: chart.content,
-    musicxml: score?.xml ?? null,
-    // (only an edited chart has them, so the bundle of every other is what it was, and so is its hash)
-    ...(chart.base !== undefined && chart.editedFrom !== undefined
-      ? { base: chart.base, editedFrom: chart.editedFrom }
-      : {}),
-    ...(score?.base !== undefined ? { baseMusicxml: score.base } : {}),
-  }
-  return withUnknown(known, chart.unknown)
-}
-
-const bundleHash = (bundle: SongBundle) => sha256Hex(JSON.stringify(bundle))
-
 /** Whether this device uploaded this chart (or these details) to its library with no answer */
 function sentBefore(song: SongRecord, field: 'hash' | 'metadata', value: string | null): boolean {
   for (const attempt of song.libraryAttempts ?? []) if (attempt[field] === value) return true
@@ -152,19 +94,6 @@ function sentBefore(song: SongRecord, field: 'hash' | 'metadata', value: string 
 
 /** How many uploads sent with no answer a song remembers */
 const MAX_ATTEMPTS = 5
-
-/** What a song says it came from, not how it reached this device */
-function originOf(song: SongRecord): string | null {
-  const source = songSource(song.importSource)
-  return /^[a-z][a-z0-9-]{0,31}$/.test(source) ? source : null
-}
-
-/** The details of a song that are compared with the library's, and hashed: a stored format (see `docs/SYNC_ARCHITECTURE.md`) */
-export const metadata = (song: SongRecord) => detailsHere(song, originOf(song))
-
-export const remoteMetadata = detailsThere
-
-export const metadataHash = (value: ReturnType<typeof metadata>) => sha256Hex(JSON.stringify(value))
 
 /**
  * The hash the details had before they said where a chart came from, how it was made and what was found of it: the same
@@ -236,80 +165,14 @@ async function download(
   expectedLocalMetadataHash?: string
 ) {
   tally('chordless.sync.songs_down')
-  const { song: remote, bundle } = response
-  if (
-    bundle.format !== 1 ||
-    typeof bundle.chordpro !== 'string' ||
-    !(bundle.musicxml === null || typeof bundle.musicxml === 'string') ||
-    !(bundle.base === undefined || typeof bundle.base === 'string') ||
-    !(bundle.editedFrom === undefined || typeof bundle.editedFrom === 'string') ||
-    !(bundle.baseMusicxml === undefined || typeof bundle.baseMusicxml === 'string')
-  )
-    throw new UnreadableBundle('The library returned an invalid song bundle')
-  if ((await bundleHash(bundle)) !== remote.contentHash)
-    throw new UnreadableBundle('The library song bundle failed its integrity check')
-  const parser = new ChordProParser()
-  const parsed = parser.parse(bundle.chordpro)
-  const now = remote.modifiedAt
-  const chordproFileId = previous?.chordproFileId ?? `chordpro-${ulid()}`
-  const chartHash = hashText(bundle.chordpro)
-  const unknown = unknownIn(bundle, BUNDLE_FIELDS)
-  const fields = chartFields(parsed.metadata)
-  const sharedMetadataHash = await metadataHash(remoteMetadata(remote))
-  // (the library's details, unless this device's own are being kept)
-  const theirs = recordFrom(remote)
-  const details =
-    preserveMetadata && previous ? previous : { ...theirs, key: theirs.key ?? fields.key ?? null }
-  const record: SongRecord = {
-    ...previous,
-    ...details,
-    uuid: remote.songUuid,
-    chordproFileId,
-    titleNormalized: normalizeTitle(details.title),
-    author: fields.author ?? null,
-    copyright: fields.copyright ?? null,
-    originalKey: fields.originalKey ?? null,
-    tempo: previous?.tempo ?? tempoBpm(fields.tempo),
-    originalTempo: previous?.originalTempo ?? tempoBpm(fields.originalTempo),
-    time: fields.time ?? null,
-    importDate: previous?.importDate ?? now,
-    importUser: previous?.importUser ?? null,
-    importSource: details.importSource ?? previous?.importSource ?? FROM_LIBRARY,
-    sourceUrl: previous?.sourceUrl ?? null,
-    modifiedDate: now,
-    contentHash: chartHash,
-    version: remote.version,
-    ...(remote.deletedAt ? { deletedAt: remote.deletedAt } : {}),
-    libraryHash: remote.contentHash,
-    libraryMetadataHash: sharedMetadataHash,
-  }
-  delete record.libraryAttempts
-  // (the library's version is what this device has now: nothing clashes)
-  delete record.libraryClash
-  const chart: ChordProRecord = {
-    id: chordproFileId,
-    content: bundle.chordpro,
-    contentHash: chartHash,
-    ...(bundle.base !== undefined && bundle.editedFrom !== undefined
-      ? { base: bundle.base, editedFrom: bundle.editedFrom }
-      : {}),
-    ...(unknown ? { unknown } : {}),
-    ...(previous ? {} : { createdDate: now }),
-    modifiedDate: now,
-  }
+  const remote = response.song
   const oldScore = await db.getScore(remote.songUuid)
-  const score: ScoreRecord | null =
-    bundle.musicxml === null
-      ? null
-      : {
-          uuid: remote.songUuid,
-          xml: bundle.musicxml,
-          ...(bundle.baseMusicxml !== undefined ? { base: bundle.baseMusicxml } : {}),
-          key: fields.key ?? null,
-          createdDate: oldScore?.createdDate ?? now,
-          modifiedDate: now,
-          contentHash: hashText(bundle.musicxml),
-        }
+  const { record, chart, score, hash } = await prepareBundle(
+    response,
+    oldScore,
+    previous,
+    preserveMetadata
+  )
   const current = await db.getSong(remote.songUuid)
   const currentChart = current ? await db.getChordPro(current.chordproFileId) : undefined
   if (previous) {
@@ -332,7 +195,7 @@ async function download(
     score: oldScore,
   })
   if (saved === false) throw new LibrarySongSyncConflict()
-  return { chart: chordproFileId, hash: remote.contentHash }
+  return { chart: chart.id, hash }
 }
 
 /** Pull remote updates and push local additions/edits. D1 versions prevent either side overwriting unseen work. */
@@ -356,6 +219,7 @@ export async function syncPersonalLibrarySongs(
 }
 
 export interface SongSyncOptions {
+  onAccount?: (account: string) => void
   /** Songs processed in this pass, including downloads, updates and new uploads. */
   report?: ReportSongs
   /** Told how many of the songs to send have been sent, as they go (a move shows it) */
@@ -463,7 +327,7 @@ async function syncLibrarySongsAt(
   connection: WorkerConnection,
   options: SongSyncOptions = {}
 ): Promise<void> {
-  const key = db.teamId ? db.dbName : `${root.name}:${db.dbName ?? ''}`
+  const key = librarySyncKey(root, db.dbName ?? '', Boolean(db.teamId))
   const active = running.get(key)
   // Two team routes can reach the same church library on this device. Its setlists still
   // sync independently. An edit during the pass always gets another comparison.
@@ -522,7 +386,7 @@ async function syncLibrarySongsNow(
   key: string,
   db: ChordlessDB,
   connection: WorkerConnection,
-  { progress, report }: SongSyncOptions,
+  { progress, report, onAccount }: SongSyncOptions,
   second = false
 ): Promise<void> {
   const changesBefore = changes
@@ -538,6 +402,7 @@ async function syncLibrarySongsNow(
     },
     connection
   )
+  onAccount?.(response.headers.get('X-Chordless-Account') ?? '')
   if (response.status === 304) {
     // (nothing new: no song is read, which is what a sync with nothing to do should cost)
     tally('chordless.sync.songs_index_ms', Math.round(performance.now() - indexStarted))
