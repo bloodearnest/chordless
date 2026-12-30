@@ -161,6 +161,9 @@ Changes reach `main` only through pull requests (`docs/CI.md`): never commit to 
   tools then quietly use the primary checkout's, which can be a different version (the browser tests
   looked for a Chromium build that was not installed). It runs `npm ci`, installs Chromium and writes a `.dev.vars` of made-up values (`just smoke` needs one; a real one is left alone).
 - Commit as you go, one logical step per commit; keep other people's uncommitted work out of them.
+- **A commit message is short, and for a person.** The subject says what is different now, in plain words, for whoever uses what
+  changed (the app; or, for tests and tooling, whoever works on it). Then a blank line and a sentence or two on why: what was wrong
+  or missing. Not how: the diff shows that, and the rest (tests run, alternatives, file by file) goes in the pull request. No body if the subject says it all.
 - Before asking for review: run `just ci` (the checks CI runs, on Linux), and push the branch. A hook refuses `git push` and `gh pr create` until `just ci` has passed on the commit (`just lint-actions`, if only `.github/` changed: `docs/CI.md`): fix what fails, never work around it.
   Stacked PRs target the branch below them; merge from the bottom up without rebasing merely because
   a lower PR landed. Rebase only when changes or conflicts require it, then rerun checks.
