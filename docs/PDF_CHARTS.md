@@ -1,7 +1,7 @@
 # Charts from PDFs
 
-Reading the chart in a PDF as ChordPro, for songs that are not on SongSelect and for a leader's own chart of one that is. **Built** for what is
-brought to Import Songs; emailed PDFs come next ("Slices", below).
+Reading the chart in a PDF as ChordPro, for songs that are not on SongSelect and for a leader's own chart of one that is. **Built**, for what is
+brought to Import Songs and for the charts of an emailed setlist.
 
 ## What was decided (the owner, 2026-12-30)
 
@@ -11,7 +11,7 @@ brought to Import Songs; emailed PDFs come next ("Slices", below).
    - **The library has it, and the PDF is significantly different**: it is offered as a variant.
 2. **It never takes the place of a song's default** when it is imported.
 3. **Only the ChordPro read from a PDF is kept**, never the PDF, whichever way it came. A lead sheet's PDF is kept, as reading its music is hard and the reader has been put right many times since: songs are read again
-   from their PDFs. A chart is much simpler to read, and is not the usual way in. If one was read wrong, its ChordPro can be edited, or the PDF brought again. (`src/privacy.html` and EMAIL_IMPORT.md, "Privacy", change with the slice that does so.)
+   from their PDFs. A chart is much simpler to read, and is not the usual way in. If one was read wrong, its ChordPro can be edited, or the PDF brought again. (EMAIL_IMPORT.md, "Privacy", says where an emailed one's is.)
 4. **It is best effort.** A PDF with no text to read (a scan, or letters drawn as shapes) is refused, and so is one with no chords.
 
 SongSelect's own chord sheet PDFs count as the song's ChordPro, as decided before (IMPORT_WIZARD.md, "The chord sheet's PDF").
@@ -59,7 +59,7 @@ people's transcriptions, so only the lines with the very same words were compare
 | on the very same letter | 6132 (77%) |
 
 Of those on the word but not the letter, most are one letter late (531) or two (244), as they were typed. In the charts that agree least, the differences looked at were other arrangements and not misread. So these are the least
-the reader gets right, not its faults. It does not say how many chords the reader missed, as OnSong charts often leave out the chords of later verses. The comparison was a throwaway script: slice 3 needs it again, and is to keep it.
+the reader gets right, not its faults. It does not say how many chords the reader missed, as OnSong charts often leave out the chords of later verses. The comparison was a throwaway script. The app's own is `chordDifferences`, below.
 
 No PDF from any other program has been tried.
 
@@ -69,13 +69,13 @@ No PDF from any other program has been tried.
 |---|---|---|
 | 1 | The reader, and its measurement | built |
 | 2 | **PDFs in the import queue (built).** "In the import queue", below | built |
-| 3 | An emailed PDF's ChordPro is held with the setlist, and compared with the variants of the song it is matched with (`chordDifferences`): the closest is suggested | |
-| 4 | From an email: import the song the library lacks, or a chart that is significantly different as a variant, through the same steps | |
+| 3 | **Emailed charts (built).** Held with the setlist, compared with the variants of each song, and imported from there as a song or a variant: EMAIL_IMPORT.md, "The chart of a song" | built |
 
 ## In the import queue (built)
 
 - **A PDF that is no lead sheet is read as a chart by the Worker**, and from then on it is a ChordPro that waits like any other (`readChartOfPdf`, `worker/src/song-imports.ts`). The PDF is not kept, from here either. That it came from
   one, and which lines are not sure, are written in the waiting chart as directives of our own (`src/js/import/pdf-chart.ts`), and taken out before it is saved.
+- **A chart that prints no title or key** is given those of its file's name (`Living Hope-chords-Bb.pdf`).
 - **It is SongSelect's if SongSelect printed it** ("For use solely with the SongSelect® Terms of Use"). A church's licence number at the foot is no sign of that: OnSong prints it on any chart.
 - **SongSelect's needs its lead sheet**, as its ChordPro does, unless the library has the song with it already. Its own ChordPro takes the PDF's place if it comes, and the PDF never takes the ChordPro's.
 - **The library's song is looked for by its words too** (`closestByWords`): a leader's PDF is often named by its first line. It is the song where half its lines are in it. Of 454 real PDFs none came near that for another song.

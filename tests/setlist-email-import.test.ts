@@ -372,6 +372,31 @@ describe('setlist-email-import', () => {
       expect(must($('.match.none')).textContent).to.contain('Import the emailed chart')
     })
 
+    it('puts the song that has the words before those of a close title', async () => {
+      await createSong(chart('Alpha Song Again'), {})
+      const mine = await createSong(song('Quite Another Name', 'G C D'), {})
+      await withChart(song('Alpha Song', 'G C D'))
+      const { match, pick } = must(importer._rows[0])
+      expect(match.kind === 'possible' && match.candidates.map(({ title }) => title)).to.deep.equal(
+        ['Quite Another Name', 'Alpha Song Again']
+      )
+      expect(pick).to.equal(mine.uuid)
+    })
+
+    it('compares with nothing for a song whose words are not on this device', async () => {
+      const mine = await addChart(db, song('Alpha Song', 'G C D'), {
+        variantLabel: '',
+        importSource: 'songselect-lead-sheet',
+        makeDefault: 'first',
+      })
+      await db.updateSong(mine.uuid, row => {
+        row.chordproFileId = 'gone'
+      })
+      await withChart(song('Alpha Song', 'G C D'))
+      expect(said()).to.contain('2 of its 2 lines have words that yours does not.')
+      expect(importer._chosen()[0]?.library.uuid).to.equal(mine.uuid)
+    })
+
     it('offers the chart of a song the library lacks, and has it when the page is come back to', async () => {
       await withChart(song('Alpha Song', 'G C D'))
       expect(must($('.match.none')).textContent).to.contain('Search SongSelect')

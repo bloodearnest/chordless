@@ -21,7 +21,7 @@ import { d1Db } from './d1-db.ts'
 import { email } from './make-email.ts'
 import { measure as m, melodyOf } from './score-build.ts'
 import { svgToPdf } from './score-svg-pdf.ts'
-import { chartPdf } from './text-pdf.ts'
+import { chartPdf, pdfOf } from './text-pdf.ts'
 
 /** A Keeper that remembers what it was given */
 const keeper = (account = true): Keeper & { held: ImportedSetlist[] } => ({
@@ -151,6 +151,21 @@ test('a lead sheet, and a file too large to be a chart, are not kept as charts',
   assert.equal(await chartToKeep(await svgToPdf(out.pages as string[]), 'a.pdf'), null)
   assert.equal(await chartToKeep(new ArrayBuffer(1024 * 1024 + 1), 'a.pdf'), null)
   assert.equal(readMarks((await chartToKeep(chartPdf(CHART), 'a.pdf')) ?? '').fromPdf, true)
+})
+
+test('a chart keeps the title and key it prints, and is given by its file’s name only what it lacks', async () => {
+  const song: [string, number, number][] = [
+    ['G', 40, 660],
+    ['The river runs', 40, 646],
+  ]
+  const headOf = async (texts: Parameters<typeof pdfOf>[0]) =>
+    readMarks((await chartToKeep(pdfOf([...texts, ...song]), 'By Name-chords-D.pdf')) ?? '')
+      .chordpro.split('\n')
+      .slice(0, 2)
+  const title: [string, number, number, number] = ['Printed', 40, 740, 20]
+  assert.deepEqual(await headOf([title, ['Key of G', 400, 744]]), ['{title: Printed}', '{key: G}'])
+  assert.deepEqual(await headOf([title]), ['{key: D}', '{title: Printed}'])
+  assert.deepEqual(await headOf([['Key of G', 400, 744]]), ['{title: By Name}', '{key: G}'])
 })
 
 test('an address with no account yet is told to sign in with it', async () => {

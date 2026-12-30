@@ -54,7 +54,11 @@ import { t } from '../js/text.ts'
 import { toast } from '../js/toast.ts'
 import { formatSetlistDate } from '../js/utils/date-utils.ts'
 import { errorMessage, failedWith } from '../js/utils/errors.ts'
-import type { SetlistDetails, SetlistDetailsSaveEvent } from './setlist-details-form.ts'
+import type {
+  SetlistDetails,
+  SetlistDetailsForm,
+  SetlistDetailsSaveEvent,
+} from './setlist-details-form.ts'
 import './setlist-details-form.ts'
 import { renderImportTarget } from './import-target.ts'
 import { buttonStyles } from './shared-styles.ts'
@@ -562,10 +566,15 @@ export class SetlistEmailImport extends LitElement {
     }
   }
 
+  _form(): SetlistDetailsForm | null | undefined {
+    return this.shadowRoot?.querySelector('setlist-details-form')
+  }
+
   /** The setlist's details as the form has them, with a leader who is no person yet as NEW_PERSON: they are made again when it is opened again */
   _details(): SetlistDetails | null {
-    const details = this.shadowRoot?.querySelector('setlist-details-form')?.details
-    if (!details) return null
+    const form = this._form()
+    if (!form) return null
+    const { details } = form
     return details.leaderId === this._newLeader?.id
       ? { ...details, leaderId: NEW_PERSON }
       : this._leaderTyped(details)
@@ -713,8 +722,9 @@ export class SetlistEmailImport extends LitElement {
     this._typedLeader = ''
     if (place) this._putBack(place)
     this._state = 'review'
-    // (the form is there to be read once it is drawn)
+    // (what the form says is kept too, once it is drawn with what was put back)
     await this.updateComplete
+    await this._form()?.updateComplete
     this._keep()
   }
 

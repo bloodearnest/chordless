@@ -300,10 +300,9 @@ export class SetlistDetailsForm extends LitElement {
     this.shadowRoot?.querySelector('form')?.requestSubmit()
   }
 
-  /** What the form says now, checked or not: for a page that is left and come back to */
-  get details(): SetlistDetails | null {
-    const form = this.shadowRoot?.querySelector('form')
-    return form ? this._read(form) : null
+  /** What the form says now, checked or not, once it is drawn: for a page that is left and come back to */
+  get details(): SetlistDetails {
+    return this._read(this.shadowRoot?.querySelector('form') as HTMLFormElement)
   }
 
   _read(form: HTMLFormElement): SetlistDetails {

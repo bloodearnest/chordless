@@ -1,9 +1,9 @@
 /** A made-up PDF with words on it, for the tests of reading charts from PDFs */
 
 /** A PDF of one page with text at places on it (y is up the page, as a PDF has it) */
-export function pdfOf(texts: [string, number, number][]): ArrayBuffer {
+export function pdfOf(texts: [string, number, number, size?: number][]): ArrayBuffer {
   const content = texts
-    .map(([text, x, y]) => `BT /F1 10 Tf ${x} ${y} Td (${text}) Tj ET`)
+    .map(([text, x, y, size = 10]) => `BT /F1 ${size} Tf ${x} ${y} Td (${text}) Tj ET`)
     .join('\n')
   const objects = [
     '<< /Type /Catalog /Pages 2 0 R >>',

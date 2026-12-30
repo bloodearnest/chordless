@@ -109,7 +109,7 @@ an object key is not authorization. Anonymous shares are deliberately public to 
 unguessable, expiring link, served through the Worker. Never send whole charts or PDFs to telemetry.
 
 D1 keeps accounts, membership, roles, invites, the retained church register, library and setlist
-metadata, checksums and references to stored content. Source PDFs remain immutable and outside routine
+metadata, checksums and references to stored content (and, for a week at most, the charts read from an emailed setlist: `docs/EMAIL_IMPORT.md`). Source PDFs remain immutable and outside routine
 device sync. The live channel carries only "changed", which may name a setlist's opaque id and its version number (`rev`), a leader's "go to song N" and, so that devices can be counted, which setlist's opaque id a device has open: never a setlist, chart or key. Honeycomb may keep
 fragments of titles or lyrics for its 60-day retention (`docs/OBSERVABILITY.md`). Update privacy copy
 when behavior changes. The current implementation calls its personal and Team workspaces **spaces**;
