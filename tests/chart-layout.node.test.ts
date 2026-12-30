@@ -194,6 +194,34 @@ test('a CCLI number among the writers, a copyright within the song, and a stuck-
   assert.doesNotMatch(alone.chordpro, /artist/)
 })
 
+test('a chord in bold is no name, and a bass note in lower case is put right', () => {
+  assert.equal(song(column(['*B', 'one', '*Words', 'D/f#', 'two'])), '[B]one\nWords\n[D/F#]two')
+})
+
+test('rows of marks alone, and words drawn with no space between them', () => {
+  assert.equal(song(column(['G - D', '', '|  |', '- -'])), '[G] - [D]\n[|] [|]\n- -')
+  assert.equal(
+    song([...draw('G', 40, 100), ...draw('one', 40, 114), ...draw('two', 60, 114)]),
+    '[G]one two'
+  )
+})
+
+test('a line over the title is not in it, and a page of only what is around a song has none of it', () => {
+  const page = [
+    ...draw('Printed today', 40, 20),
+    ...heading,
+    ...column(['G', 'one', 'more', 'words']),
+  ]
+  const chart = read(page, draw('Page 2', 40, 700), [...draw('G', 40, 100)])
+  assert.equal(chart.title, 'A Made Up Song')
+  assert.match(chart.chordpro, /one\nmore\nwords\n\[G\]\n$/)
+})
+
+test('a line of words alone with a letter that is not known is said', () => {
+  const page = [...column(['G', 'one']), ...draw('a\0b', 40, 128)]
+  assert.deepEqual(read(page).unsure, ['a\uFFFDb'])
+})
+
 test('a page with no chords, or no text, has no chart', () => {
   assert.equal(readChartLayout([]), null)
   assert.equal(readChartLayout([[]]), null)

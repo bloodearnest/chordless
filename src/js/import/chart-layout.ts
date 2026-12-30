@@ -79,7 +79,7 @@ const JOINED: Record<number, string> = { 236: 'ff', 237: 'fi', 238: 'fl', 239: '
 const UNKNOWN = '\uFFFD'
 
 const cleaned = ({ ch, font, code }: Glyph) =>
-  (ch === '\0' ? (/Open-?Sans/i.test(font) && JOINED[code ?? 0]) || UNKNOWN : ch)
+  (ch === '\0' ? (/Open-?Sans/i.test(font) && JOINED[code as number]) || UNKNOWN : ch)
     .replace(/[ﬀ-ﬆ]/g, joined => joined.normalize('NFKC'))
     .replace(/♯/g, '#')
     .replace(/♭/g, 'b')
@@ -258,13 +258,9 @@ function kindOf(row: Row): Kind {
 
 /** Whether a word of a row is within brackets: a direction beside the chords ("(To Chorus)") */
 function isAside(token: Token, { tokens }: Row): boolean {
-  let depth = 0
-  for (const other of tokens) {
-    depth += other.text.split('(').length - 1
-    if (other === token) return depth > 0
-    depth -= other.text.split(')').length - 1
-  }
-  return false
+  const before = tokens.slice(0, tokens.indexOf(token)).map(({ text }) => text)
+  const count = (texts: string[], mark: string) => texts.join('').split(mark).length
+  return count([...before, token.text], '(') > count(before, ')')
 }
 
 /** Where the columns of a page's rows start: one that has no rows across it, and at which several begin */
@@ -351,7 +347,7 @@ function headOf(rows: Row[]): Head {
     else if (row.y - last.y > 1.05 * size || kindOf(row) !== 'words') break
     else if (NUMBER.test(row.text) && !/licen[cs]e/i.test(row.text)) {
       // (OnSong has the number where the writers are, alone or after them)
-      head.ccli = NUMBER.exec(row.text)?.[1] ?? null
+      head.ccli = (NUMBER.exec(row.text) as RegExpExecArray)[1] as string
       const writers = row.text.replace(NUMBER, '').replace(/[\s,|]+$/, '')
       if (writers) head.writers.push(writers)
     } else if (/^\(/.test(row.text)) head.notes.push(row.text)
@@ -479,7 +475,7 @@ export function readChartLayout(pages: Glyph[][]): LaidOutChart | null {
     rows.forEach((row, i) => {
       if (over.has(row)) return
       if (footer >= 0 && i >= footer) {
-        ccli ??= NUMBER.exec(row.text)?.[1] ?? null
+        ccli ??= (NUMBER.exec(row.text) as RegExpExecArray)[1] as string
         if (COPYRIGHT.test(row.text)) copyright ||= row.text.replace(COPYRIGHT, '').trim()
         return
       }
