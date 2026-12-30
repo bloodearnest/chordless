@@ -718,8 +718,13 @@ const library = (): HelpPage => ({
       items: [
         {
           image: 'library-key',
+          wide: true,
           label: t('help-library-edit-mode-the-key-key-label'),
           text: t('help-library-edit-mode-the-key-key-text'),
+        },
+        {
+          label: t('help-library-edit-mode-the-key-reset-label'),
+          text: t('help-library-edit-mode-the-key-reset-text'),
         },
         {
           image: 'song-bar-show',

@@ -149,6 +149,7 @@ test.describe('Display preferences', () => {
       .locator('#library-app-header')
       .getByRole('button', { name: 'Toggle edit mode' })
       .click()
+    await page.locator('#library-musical-metadata').click()
     const keySelector = page.locator('#library-key-selector')
     await keySelector.getByRole('button', { name: /^Key/ }).click()
     await keySelector.getByRole('option', { name: /^F\s/ }).click()

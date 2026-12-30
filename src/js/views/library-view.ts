@@ -11,7 +11,6 @@
 import { Task } from '@lit/task'
 import type { PropertyValues } from 'lit'
 import { html, nothing } from 'lit'
-import { classMap } from 'lit/directives/class-map.js'
 import { keyed } from 'lit/directives/keyed.js'
 import { createRef, ref } from 'lit/directives/ref.js'
 import { styleMap } from 'lit/directives/style-map.js'
@@ -46,7 +45,12 @@ import '../../components/song-info-dialog.ts'
 import type { SongSelectEvent } from '../../components/song-list.ts'
 import '../../components/song-list.ts'
 import type { SectionActionEvent } from '../../components/song-section.ts'
-import type { SongDisplayChangeEvent } from '../../components/song-settings-popover.ts'
+import type {
+  SongDisplayChangeEvent,
+  SongSettingsPopover,
+} from '../../components/song-settings-popover.ts'
+import '../../components/musical-metadata-display.ts'
+import '../../components/song-settings-popover.ts'
 import type { StructureJumpEvent } from '../../components/structure-viewer.ts'
 import '../../components/status-message.ts'
 import { goTo } from '../app/navigation.ts'
@@ -83,6 +87,7 @@ import { givenName, kindOf } from '../library/variant-name.ts'
 import type { Score } from '../score/score.ts'
 import { scoreWithKey } from '../score/score-shown.ts'
 import { isEditMode, setBodyEditMode } from '../setlist/edit-mode-ui.ts'
+import { parseTempoMetadata } from '../setlist/runtime-songs.ts'
 import { startsAs } from '../setlist/section-defaults.ts'
 import {
   getDevicePitchUp,
@@ -124,7 +129,6 @@ export class LibraryView extends PageView {
     _heading: { state: true },
     _leftOut: { state: true },
     _songOpen: { state: true },
-    _meta: { state: true },
     _editing: { state: true },
     _parsed: { state: true },
     _states: { state: true },
@@ -142,8 +146,6 @@ export class LibraryView extends PageView {
   declare _leftOut: string[]
   /** A song is open: the header shows its controls */
   declare _songOpen: boolean
-  /** The open song's tempo and time, for the header */
-  declare _meta: string
   /** Edit mode is on */
   declare _editing: boolean
   /** The open song's chart, in the key it is shown in; still the last one's while the list is come back to */
@@ -167,6 +169,7 @@ export class LibraryView extends PageView {
   #versionDialog = createRef<SongVersionDialog>()
   #addDialog = createRef<AddToSetlistDialog>()
   #keySelector = createRef<KeySelector>()
+  #settings = createRef<SongSettingsPopover>()
 
   // The open song
   #openUuid: string | null = null
@@ -182,7 +185,6 @@ export class LibraryView extends PageView {
     this._heading = t('menu-library')
     this._leftOut = loadLeftOut()
     this._songOpen = false
-    this._meta = ''
     this._editing = isEditMode()
     this._parsed = null
     this._states = []
@@ -543,11 +545,7 @@ export class LibraryView extends PageView {
     this._heading = parsed.metadata.title || 'Untitled'
 
     this._songOpen = true
-    const meta: string[] = []
-    if (parsed.metadata.tempo) meta.push(`${parsed.metadata.tempo} BPM`)
-    if (parsed.metadata.time) meta.push(parsed.metadata.time)
-    this._meta = meta.join(' • ')
-    if (parsed.metadata.key) this.#updateKeySelector(parsed.metadata.key)
+    if (parsed.metadata.key) this.#showRange()
 
     await this.updateComplete
     await this.#content.value?.querySelector('song-content')?.updateComplete
@@ -603,16 +601,11 @@ export class LibraryView extends PageView {
 
   // ==================== Key ====================
 
-  #updateKeySelector(selectedKey: string): void {
-    const keySelector = this.#keySelector.value as KeySelector
-    keySelector.value = selectedKey
-    keySelector.keys = getAvailableKeys(selectedKey)
-    keySelector.originalKey = (this.#song?.originalKey || this.#stored?.metadata?.key) as string
-    // (the chart's range, in its own key, or the melody's when it has none)
-    // (a key is only shown for the song that is open)
+  /** Give the key picker the chart's range, in its own key, or the melody's when it has none (a key is only shown for the song that is open) */
+  #showRange(): void {
     const song = this.#song as SongWithContent
     const metadata = this.#stored?.metadata
-    keySelector.showRangeOf(metadata, metadata?.key as string, async () =>
+    this.#keySelector.value?.showRangeOf(metadata, metadata?.key as string, async () =>
       (await this.#dbFor(song)).getScore(song.uuid)
     )
   }
@@ -620,7 +613,6 @@ export class LibraryView extends PageView {
   #changeKey(newKey: string): void {
     if (!newKey) return
     this.#showInKey(newKey)
-    this.#updateKeySelector(newKey)
   }
 
   #showInKey(targetKey: string | undefined): void {
@@ -689,13 +681,19 @@ export class LibraryView extends PageView {
 
   // ==================== Reset, and info ====================
 
+  /** The song's settings open under what the header says of it */
+  #toggleSettings(event: Event): void {
+    const settings = this.#settings.value as SongSettingsPopover
+    settings.setTriggerButton(event.currentTarget as HTMLElement)
+    settings.toggle()
+  }
+
   /** Back to how the song opened: its own key, and its sections as they start (nothing to ask: nothing is lost) */
   #reset(): void {
+    this.#settings.value?.close()
     if (!this.#stored) return
-    const { key } = this.#stored.metadata
     this._states = []
-    this.#showInKey(key)
-    if (key) this.#updateKeySelector(key)
+    this.#showInKey(this.#stored.metadata.key)
   }
 
   /** The versions of a song changed (the list follows the writes): and the song may be gone, so back to the list */
@@ -709,8 +707,7 @@ export class LibraryView extends PageView {
     if (!metadata || this.#song?.id !== event.songId) return
     if (event.value) metadata.x_chordless_range = event.value
     else delete metadata.x_chordless_range
-    const keySelector = this.#keySelector.value
-    if (keySelector?.value && keySelector.value !== '-') this.#updateKeySelector(keySelector.value)
+    if (metadata.key) this.#showRange()
   }
 
   async #showInfo({ versions = false } = {}): Promise<void> {
@@ -774,8 +771,8 @@ export class LibraryView extends PageView {
   }
 
   override render() {
-    const resetShown = this._songOpen && this._editing
     const parsed = this._parsed
+    const key = this._songOpen ? parsed?.metadata.key : undefined
     const states = parsed ? this.#statesOf(parsed) : []
     const asSheet = this._asSheet && Boolean(this._score)
     return html`
@@ -791,28 +788,33 @@ export class LibraryView extends PageView {
         @app-header:add-click=${() => this.#addToSetlist()}
       >
         <div slot="controls" class="header-controls-slot">
-          <button
-            class=${classMap({ 'reset-button': true, 'edit-mode-control': true, 'fade-in': resetShown })}
-            id="library-reset-button"
-            aria-label=${t('settings-reset-label')}
-            style=${styleMap({ display: resetShown ? null : 'none' })}
-            @click=${() => this.#reset()}
-          >
-            ↺
-          </button>
-          <key-selector
-            ${ref(this.#keySelector)}
-            id="library-key-selector"
-            label=${t('selector-key')}
+          <!-- The same as a setlist's song has (setlist-header.ts): what it is played in, which is a button in edit mode, for its key and to reset it -->
+          <musical-metadata-display
+            id="library-musical-metadata"
             style=${styleMap({ display: this._songOpen ? null : 'none' })}
             .editMode=${this._editing}
-            @key-selector:change=${(event: KeyChangeEvent) => this.#changeKey(event.value)}
-          ></key-selector>
-          <div
-            class="song-meta-compact"
-            id="library-song-meta-header"
-            style=${styleMap({ display: this._songOpen ? 'flex' : 'none' })}
-          >${this._meta}</div>
+            .keyValue=${key ?? ''}
+            .bpm=${parseTempoMetadata(parsed?.metadata.tempo).bpm}
+            .timeSignature=${parsed?.metadata.time ?? ''}
+            @musical-metadata:settings-click=${(event: Event) => this.#toggleSettings(event)}
+          ></musical-metadata-display>
+          <song-settings-popover
+            ${ref(this.#settings)}
+            id="library-song-settings"
+            .hasTempo=${false}
+            @song-settings:reset-click=${() => this.#reset()}
+          >
+            <key-selector
+              ${ref(this.#keySelector)}
+              id="library-key-selector"
+              slot="key-selector"
+              .value=${key || '-'}
+              .keys=${key ? getAvailableKeys(key) : []}
+              .originalKey=${this.#song?.originalKey || this.#stored?.metadata.key || ''}
+              .editMode=${this._editing}
+              @key-selector:change=${(event: KeyChangeEvent) => this.#changeKey(event.value)}
+            ></key-selector>
+          </song-settings-popover>
         </div>
         <!-- The bar under the header, in edit mode, as a setlist's song has: how the whole song is shown -->
         <song-bar

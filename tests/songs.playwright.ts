@@ -17,6 +17,7 @@ test.describe('Song library', () => {
     const keySelector = page.locator('#library-key-selector')
     const firstChord = page.locator('#library-song-content song-section chord-display').first()
     await expect(firstChord).toHaveText('G')
+    await page.locator('#library-musical-metadata').click()
     for (const key of ['A', 'Bb']) {
       await keySelector.getByRole('button', { name: /^Key/ }).click()
       await keySelector.getByRole('option', { name: new RegExp(`^${key}\\s`) }).click()
@@ -36,6 +37,7 @@ test.describe('Song library', () => {
     await header.getByRole('button', { name: 'Toggle edit mode' }).click()
 
     const keySelector = page.locator('#library-key-selector')
+    await page.locator('#library-musical-metadata').click()
     // (the key in use is plain on the button: the fit is for choosing a key, then out of the way)
     const button = keySelector.getByRole('button', { name: /^Key/ })
     await expect(button).toHaveAccessibleName('Key: G')
@@ -68,38 +70,41 @@ test.describe('Song library', () => {
     ).toHaveText('A')
   })
 
-  test('the reset button is there in edit mode only, and puts the song back in its key', {
+  test('its settings open in edit mode only, as a setlist’s song has them, and put it back in its key', {
     tag: '@logic',
   }, async ({ page }) => {
     await seedSong(page)
     await openApp(page, '/songs/info-test-song')
     const header = page.locator('#library-app-header')
     await expect(header).toContainText('Info Test Song')
-    const reset = page.locator('#library-reset-button')
-    const key = page.locator('#library-key-selector').getByRole('button', { name: /^Key/ })
+    const shown = page.locator('#library-musical-metadata')
+    const settings = page.locator('#library-song-settings')
+    const reset = settings.getByRole('button', { name: 'Reset' })
+    const choose = async (key: RegExp) => {
+      await shown.click()
+      await settings.getByRole('button', { name: /^Key/ }).click()
+      await settings.getByRole('option', { name: key }).click()
+    }
+    await shown.click()
     await expect(reset).toBeHidden()
 
     await header.getByRole('button', { name: 'Toggle edit mode' }).click()
-    await expect(reset).toBeVisible()
-    await expect(reset).toHaveCSS('opacity', '1')
-
-    await key.click()
-    await page.locator('#library-key-selector').getByRole('option', { name: /^A\s/ }).click()
-    await expect(key).toHaveText('A')
+    await choose(/^A\s/)
+    await expect(shown).toContainText('Key: A')
+    // (a tempo is not tried here)
+    await expect(settings.getByText('BPM')).toHaveCount(0)
+    await page.keyboard.press('Escape')
     // (a song is only tried here: leaving edit mode keeps the key for now, and opening it again does not)
     await header.getByRole('button', { name: 'Toggle edit mode' }).click()
-    await expect(key).toHaveText('A')
+    await expect(shown).toContainText('Key: A')
     await page.reload()
-    await expect(key).toHaveText('G')
+    await expect(shown).toContainText('Key: G')
 
     await header.getByRole('button', { name: 'Toggle edit mode' }).click()
-    await key.click()
-    await page.locator('#library-key-selector').getByRole('option', { name: /^A\s/ }).click()
-    await expect(key).toHaveText('A')
+    await choose(/^A\s/)
+    await expect(shown).toContainText('Key: A')
     await reset.click()
-    await expect(key).toHaveText('G')
-
-    await header.getByRole('button', { name: 'Toggle edit mode' }).click()
+    await expect(shown).toContainText('Key: G')
     await expect(reset).toBeHidden()
   })
 })
@@ -309,6 +314,7 @@ test.describe('Song info', () => {
     // (the key picker has it, without a reload)
     await page.keyboard.press('Escape')
     await header.getByRole('button', { name: 'Toggle edit mode' }).click()
+    await page.locator('#library-musical-metadata').click()
     const keySelector = page.locator('#library-key-selector')
     await keySelector.getByRole('button', { name: /^Key/ }).click()
     await expect(keySelector.getByRole('option', { name: /^A\s/ })).toHaveAccessibleName(

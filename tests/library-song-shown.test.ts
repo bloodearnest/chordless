@@ -3,13 +3,17 @@
  * whole of it another way from the bar, and the order it is sung in beside it. (Its sections one by one, its key and the lead sheet's
  * button are in library-view.test.ts, and that nothing is saved in library-tries-model.test.ts.)
  */
+
 import { expect } from '@open-wc/testing'
 import { KeyChangeEvent, type KeySelector } from '../src/components/key-selector.ts'
 import type { ScoreView } from '../src/components/score-view.ts'
 import type { SongBar } from '../src/components/song-bar.ts'
 import type { SongDisplay } from '../src/components/song-display.ts'
 import type { SongSection } from '../src/components/song-section.ts'
-import { SongDisplayChangeEvent } from '../src/components/song-settings-popover.ts'
+import {
+  SongDisplayChangeEvent,
+  SongResetClickEvent,
+} from '../src/components/song-settings-popover.ts'
 import { StructureJumpEvent, type StructureViewer } from '../src/components/structure-viewer.ts'
 import { setRouter } from '../src/js/app/navigation.ts'
 import type { ChordlessDB } from '../src/js/db.ts'
@@ -149,7 +153,7 @@ describe('how the library shows a song', function () {
       show('chords')
       await until(() => modes()[1] === 'lyrics', 'the chords')
       expect(folded()).to.deep.equal([false, false, false])
-      must(view.querySelector<HTMLElement>('#library-reset-button')).click()
+      must(view.querySelector('#library-song-settings')).dispatchEvent(new SongResetClickEvent())
       await until(() => modes()[1] === 'none', 'both')
       expect(bar().display).to.equal('both')
       expect(visited).to.deep.equal([])

@@ -7,11 +7,16 @@
 import { expect } from '@open-wc/testing'
 import type { AppHeader } from '../src/components/app-header.ts'
 import { KeyChangeEvent, type KeySelector } from '../src/components/key-selector.ts'
+import { SongSettingsClickEvent } from '../src/components/musical-metadata-display.ts'
 import type { ScoreView } from '../src/components/score-view.ts'
 import type { SongBar } from '../src/components/song-bar.ts'
 import { type SongInfoDialog, SongRangeChangedEvent } from '../src/components/song-info-dialog.ts'
 import { SectionActionEvent, type SongSection } from '../src/components/song-section.ts'
-import { SongDisplayChangeEvent } from '../src/components/song-settings-popover.ts'
+import {
+  SongDisplayChangeEvent,
+  SongResetClickEvent,
+  type SongSettingsPopover,
+} from '../src/components/song-settings-popover.ts'
 import { setRouter } from '../src/js/app/navigation.ts'
 import type { ChordlessDB } from '../src/js/db.ts'
 import { getSongUserPrefs } from '../src/js/library/song-user-prefs.ts'
@@ -592,6 +597,24 @@ describe('the library view, with a song open', function () {
     })
   })
 
+  describe('the settings', () => {
+    it('open under what the header says of the song, with no tempo to try, and close with a reset', async () => {
+      await open()
+      toggleEditMode()
+      const settings = control<SongSettingsPopover>('library-song-settings')
+      const said = control('library-musical-metadata')
+      said.dispatchEvent(new SongSettingsClickEvent())
+      expect([settings.isOpen(), settings.triggerButton === said]).to.deep.equal([true, true])
+      expect(settings.shadowRoot?.querySelector('.bpm-value')).to.equal(null)
+      settings.dispatchEvent(new SongResetClickEvent())
+      expect(settings.isOpen()).to.equal(false)
+      said.dispatchEvent(new SongSettingsClickEvent())
+      expect(settings.isOpen()).to.equal(true)
+      said.dispatchEvent(new SongSettingsClickEvent())
+      expect(settings.isOpen()).to.equal(false)
+    })
+  })
+
   describe('reset', () => {
     it('puts the key and the sections back to how the song opened, with nothing to ask', async () => {
       await open()
@@ -600,7 +623,7 @@ describe('the library view, with a song open', function () {
       control<KeySelector>('library-key-selector').dispatchEvent(new KeyChangeEvent('A'))
       await until(() => keyShown() === 'A' && sections()[1]?.hideMode === 'chords', 'the song in A')
 
-      control('library-reset-button').click()
+      control('library-song-settings').dispatchEvent(new SongResetClickEvent())
 
       await until(() => keyShown() === 'G', 'the song to be shown in G again')
       await until(() => sections()[1]?.hideMode === 'none', 'the section to be shown as it starts')
@@ -678,7 +701,7 @@ describe('the library view, with a song open', function () {
       outlet.append(view)
       await view.updateComplete
       toggleEditMode()
-      control('library-reset-button').click()
+      control('library-song-settings').dispatchEvent(new SongResetClickEvent())
       await nothingFor()
       expect(view.querySelector('song-display')).to.equal(null)
       toggleEditMode()
@@ -690,7 +713,7 @@ describe('the library view, with a song open', function () {
       toggleEditMode()
       section(1).dispatchEvent(new SectionActionEvent(0, 1, 'show-none'))
       await until(() => section(1).isHidden, 'the section to be hidden')
-      control('library-reset-button').click()
+      control('library-song-settings').dispatchEvent(new SongResetClickEvent())
       await until(() => !section(1).isHidden, 'the section to be back')
       expect(keyShown()).to.equal(undefined)
     })
@@ -702,7 +725,7 @@ describe('the library view, with a song open', function () {
       toggleEditMode()
       selector.dispatchEvent(new KeyChangeEvent('A'))
       await until(() => selector.value === 'A', 'the song in A')
-      control('library-reset-button').click()
+      control('library-song-settings').dispatchEvent(new SongResetClickEvent())
       await until(() => selector.value === 'D', 'the key to be the original')
     })
   })
