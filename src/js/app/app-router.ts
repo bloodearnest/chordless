@@ -135,6 +135,7 @@ function defaultErrorView(): ShownView {
   // biome-ignore lint/plugin: the last resort when a view's own code did not load: a plain element that needs no component
   const view = document.createElement('div')
   view.setAttribute('role', 'alert')
+  // biome-ignore lint/plugin: the same element, which no template draws
   view.textContent = t('page-load-failed')
   return view
 }
@@ -373,6 +374,7 @@ export class AppRouter {
       view.restoredState = fresh ? undefined : this.#viewStates.get(window.history.state?.key)
       // (not if a newer navigation took over while the transition was starting)
       await this.#swap(() => {
+        // biome-ignore lint/plugin: the router puts one page in the place of another
         if (navigation === this.#navigation) this.#outlet.replaceChildren(view)
       })
       if (navigation !== this.#navigation) return
@@ -468,6 +470,7 @@ export class AppRouter {
     // Not for the first view: the page has just loaded, which the browser announces
     // itself, and focus is where it put it
     if (!previous) return
+    // biome-ignore lint/plugin: said to a screen reader, from an element of index.html that is there before any component
     if (this.#announcer) this.#announcer.textContent = document.title
     if (view.hasAttribute('tabindex')) view.focus({ preventScroll: true })
   }

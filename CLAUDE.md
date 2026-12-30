@@ -43,10 +43,9 @@ Everything the app shows is a Lit component (`src/components/`, and the views in
   `outerHTML` or `insertAdjacentHTML`. A dialog, a note or a message is a component, or part of one's
   template. Making a component and putting it on the page (`document.createElement('app-toast')`) is
   fine.
-- `lint/no-hand-built-ui.grit` enforces the second rule (`just lint`). A plain element that is not UI
-  (a `<script>` to load, a link clicked to download) says why with a `// biome-ignore lint/plugin:`.
-  The places still built by hand are marked "not yet a Lit component" and listed in the TODO under
-  "ui": move them, do not add to them.
+- `lint/no-hand-changed-ui.grit` enforces the first rule and `lint/no-hand-built-ui.grit` the second (`just lint`). What has to be done by
+  hand (a `<script>` to load, a link clicked to download, an animation, what is placed by measuring it) says why with a
+  `// biome-ignore lint/plugin:`.
 
 ### UI is fluid: never a fixed layout
 

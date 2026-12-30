@@ -1,6 +1,6 @@
 # Moving the setlist page into Lit
 
-Agreed with the owner on 2026-12-30. The songs of a setlist are Lit components already (`<song-content>` and what is in it). What is round them is not: `SetlistPage`
+Agreed with the owner on 2026-12-30, and **done** the same day. The songs of a setlist are Lit components already (`<song-content>` and what is in it). What is round them is not: `SetlistPage`
 (`src/js/setlist/setlist-page.ts`) and its helpers find and change about 150 parts of the page by hand.
 
 ## The approach
@@ -24,7 +24,8 @@ Each is of use alone, and the work can stop after any of them.
 5. **The row** (done): `<setlist-row>` is the scroller itself, `.song-container`, with the overview and a `<setlist-song>` for each song. `show` has new places for a setlist, and `move` takes one to
    another place with all that is drawn of it, and no other out of the page. A place has a key of its own and not its song's, as another version of a song is put in the place of the one there.
    What the overview shows is worked out in one place (`OverviewController.shown`).
-6. **A lint rule** against changing a component's parts from outside (`querySelector`, then `hidden`, `textContent` or `classList`), and the docs.
+6. **A lint rule** (done): `lint/no-hand-changed-ui.grit` refuses an element's text, class or `hidden` set from outside it, and elements moved by hand. A component may say these of itself. Seven places
+   say why they are left, and three files are left out in `biome.json`: dragging a song in the overview, placing the annotations of a line by measuring it, and the editor of the app's words, which is for developers.
 
 ## What must not change
 

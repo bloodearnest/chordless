@@ -21,6 +21,7 @@ export function collapseEmptyChordRows(line: HTMLElement): void {
   }
   for (const units of rows.values()) {
     const chorded = units.some(unit => unit.querySelector('.chord:not(.chord-empty)'))
+    // biome-ignore lint/plugin: which words are on one line is known once they are laid out
     for (const unit of units) unit.classList.toggle(NO_CHORDS, !chorded)
   }
 }
