@@ -1,6 +1,7 @@
 import { css, html, LitElement, nothing } from 'lit'
 import { rangeOfMetadata } from '../js/chart/chart-range.ts'
 import { formatArtistNames } from '../js/chart/credits.ts'
+import { changesKey, keysOf } from '../js/chart/key-changes.ts'
 import type { Badge, ParsedChart } from '../js/data-types.ts'
 import { songSelectLink } from '../js/library/songselect-link.ts'
 import { givenName } from '../js/library/variant-name.ts'
@@ -595,8 +596,11 @@ export class SongCard extends LitElement {
 
     // (a setlist's song is shown in the key and at the tempo it is played in)
     const key = this.song?.currentKey || metadata.key
+    const parsed = this.song?._setlistEntry && this.song.parsed
     if (key) {
-      items.push(`Key: ${key}`)
+      // (and one that changes key says so: "C → D")
+      const keys = parsed && changesKey(parsed) ? keysOf(parsed).join(' → ') : key
+      items.push(`Key: ${keys}`)
     }
 
     const tempo = this._tempo()

@@ -1,6 +1,6 @@
 import { css, html, LitElement, nothing, type PropertyValues } from 'lit'
 import { classMap } from 'lit/directives/class-map.js'
-import { codeWithTimes, type ViewerEntry } from '../js/chart/structure-viewer.ts'
+import { changeCode, codeWithTimes, type ViewerEntry } from '../js/chart/structure-viewer.ts'
 import {
   getStructureOpen,
   StructureOpenEvent,
@@ -144,6 +144,12 @@ export class StructureViewer extends LitElement {
         white-space: nowrap;
       }
 
+      /* Where the key changes: not a section, so it is said more quietly */
+      li .change {
+        font-weight: normal;
+        font-style: italic;
+      }
+
       /* A tablet or desktop: there is room for the list itself */
       @media (min-width: 48rem) {
         .open {
@@ -225,8 +231,19 @@ export class StructureViewer extends LitElement {
       <ol class=${classMap({ above: this._above, below: this._below })} @scroll=${(event: Event) => this.#look(event.currentTarget as HTMLElement)}>
         ${this.entries.map(entry => {
           // (one the song has no section to go to for is only read: it cannot be tapped)
-          const { name, times, index } = entry
-          return html`<li><button
+          const { name, times, index, change } = entry
+          return html`${
+            // (a tap on where the key changes goes to the section that is first in it)
+            change
+              ? html`<li><button
+                  class="change"
+                  type="button"
+                  ?disabled=${index === null}
+                  aria-label=${t('structure-key-change', { key: change.key })}
+                  @click=${() => this.#jump(index as number)}
+                >${changeCode(change)}</button></li>`
+              : nothing
+          }<li><button
             type="button"
             ?disabled=${index === null}
             aria-label=${times > 1 ? t('structure-times-label', { section: name, times }) : name}

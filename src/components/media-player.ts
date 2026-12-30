@@ -1,5 +1,6 @@
 import type { PropertyValues } from 'lit'
 import { html, LitElement } from 'lit'
+import { changesKey } from '../js/chart/key-changes.ts'
 import { t } from '../js/text.ts'
 import './help-tooltip.ts'
 import './app-modal.ts'
@@ -68,10 +69,12 @@ export class MediaPlayer extends LitElement {
     _currentTempoNote: { state: true },
     _currentTimeSignature: { state: true },
     _currentDoubleClick: { state: true }, // This user's choice for the song: true, false or undefined (by tempo)
+    _currentChangesKey: { state: true }, // It changes key, so it has no pads (docs/KEY_CHANGES.md)
     _currentPadSetId: { state: true }, // This user's pad set for the song, if not the default
     // Active song metadata (loaded in player, only updated when play is pressed)
     _activeSongId: { state: true }, // The song ID currently loaded in media player
     _activeSongKey: { state: true }, // The song key currently loaded in media player
+    _activeChangesKey: { state: true },
     _activeSongBpm: { state: true },
     _activeSongTempoNote: { state: true },
     _activeSongTimeSignature: { state: true },
@@ -108,8 +111,10 @@ export class MediaPlayer extends LitElement {
   declare _currentTimeSignature: string | null | undefined
   declare _currentDoubleClick: boolean | undefined
   declare _currentPadSetId: string | undefined
+  declare _currentChangesKey: boolean
   declare _activeSongId: string | null | undefined
   declare _activeSongKey: string | null
+  declare _activeChangesKey: boolean
   declare _activeSongBpm: number | null | undefined
   declare _activeSongTempoNote: string | null | undefined
   declare _activeSongTimeSignature: string | null | undefined
@@ -118,6 +123,8 @@ export class MediaPlayer extends LitElement {
   _activeDoubleClickChoice?: boolean
   /** The pad set the pads were last started or crossfaded with */
   _loadedPadSetId?: string
+  /** How many times a song was started */
+  #starts = 0
   _autoDoubleClick = true
   _doubleClickBelowBpm = DEFAULT_DOUBLE_CLICK_BELOW_BPM
   declare _emphasiseDownbeat: boolean
@@ -168,9 +175,11 @@ export class MediaPlayer extends LitElement {
     this._padsOn = saved.padsOn
     this._clickOn = saved.clickOn
 
+    this._currentChangesKey = false
     // Active song state (what's currently loaded in the player)
     this._activeSongId = null
     this._activeSongKey = null
+    this._activeChangesKey = false
     this._activeSongBpm = null
     this._activeSongTempoNote = null
     this._activeSongTimeSignature = null
@@ -314,6 +323,7 @@ export class MediaPlayer extends LitElement {
     this._currentSongTitle = song?.title || null
     this._currentDoubleClick = event.mediaPrefs.doubleClick
     this._currentPadSetId = event.mediaPrefs.padSetId
+    this._currentChangesKey = changesKey(song?.parsed)
     if (song?.metadata?.key) {
       this.currentKey = song.metadata.key
     } else {
@@ -421,7 +431,7 @@ export class MediaPlayer extends LitElement {
       this._updateStereoMode()
 
       // Load pad if we have a key
-      if (this.currentKey) {
+      if (this.currentKey && !this._currentChangesKey) {
         this._padController.loadPad(this.currentKey, this._activePadSet).catch(error => {
           console.error('[MediaPlayer] Failed to load pad during init:', error)
         })
@@ -430,7 +440,7 @@ export class MediaPlayer extends LitElement {
   }
 
   async _updateAudioSource(): Promise<boolean> {
-    if (!this.currentKey) return false
+    if (!this.currentKey || this._currentChangesKey) return false
 
     // Ensure audio is initialized
     this._initAudio()
@@ -484,6 +494,7 @@ export class MediaPlayer extends LitElement {
   }
 
   async _stop(): Promise<void> {
+    const starts = this.#starts
     // Check what's actually playing (panic button semantics: treat existing audio as playing)
     const padsAvailable = !!this._padController
     const clickPlaying = this._metronomeRunning
@@ -499,9 +510,13 @@ export class MediaPlayer extends LitElement {
       await this._fadeOut()
     }
 
+    // (a song started while the pads faded out is playing now, and stays the active one)
+    if (starts !== this.#starts) return
+
     // Clear active song properties so play button is no longer disabled
     this._activeSongId = null
     this._activeSongKey = null
+    this._activeChangesKey = false
     this._activeSongBpm = null
     this._activeSongTempoNote = null
     this._activeSongTimeSignature = null
@@ -626,6 +641,7 @@ export class MediaPlayer extends LitElement {
       return
     }
 
+    this.#starts++
     // Store old active song values to check if we need to change
     const oldActiveKey = this._activeSongKey
     const oldActiveBpm = this._activeSongBpm
@@ -653,6 +669,7 @@ export class MediaPlayer extends LitElement {
     // This ensures the metronome has access to the tempo/time signature
     this._activeSongId = this._currentSongId
     this._activeSongKey = this.currentKey
+    this._activeChangesKey = this._currentChangesKey
     this._activeSongBpm = this._currentBpm
     this._activeSongTempoNote = this._currentTempoNote
     this._activeSongTimeSignature = this._currentTimeSignature
@@ -669,12 +686,25 @@ export class MediaPlayer extends LitElement {
       this._startMetronome()
     }
 
+    // A song that changes key has no pads: those of the song before go out, if they are not on their way already
+    if (this._activeChangesKey) {
+      if (!this._fadingOut) await this._fadeOut()
+      return
+    }
+
     // If we're currently fading out, cancel it and fade back in
     if (this._fadingOut) {
       this._fadingOut = false
 
-      // Restart pads if they're toggled on
-      if (this._padsOn) {
+      // Restart pads if they're toggled on: the pad that is going out, where it is this song's too (it can be of a song before the last one)
+      const goingOut = this._padController
+      if (
+        this._padsOn &&
+        (goingOut?.currentKey !== this.currentKey ||
+          goingOut?.padSet?.id !== this._activePadSet?.id)
+      ) {
+        await this._crossfadeToNewSong()
+      } else if (this._padsOn) {
         // Fade in (controller will handle playback)
         await this._fadeIn()
       }
@@ -755,6 +785,7 @@ export class MediaPlayer extends LitElement {
   _isCurrentSongActive(): boolean {
     return (
       this._activeSongKey === this.currentKey &&
+      this._activeChangesKey === this._currentChangesKey &&
       this._activeSongBpm === this._currentBpm &&
       this._activeSongTempoNote === this._currentTempoNote &&
       this._activeSongTimeSignature === this._currentTimeSignature &&
@@ -814,8 +845,10 @@ export class MediaPlayer extends LitElement {
       return
     }
 
-    this._fadingIn = true
+    // (the pads are switched on, for the songs that have them: this one has none)
     this._padsOn = true
+    if (this._activeChangesKey) return
+    this._fadingIn = true
     try {
       await this._padController.play()
       // (a browser may refuse to start it: the display says so, and not that it plays)
@@ -970,6 +1003,12 @@ export class MediaPlayer extends LitElement {
     const showNext = this._currentSongId && (!this._activeSongId || viewingDifferentSong)
 
     const showPadError = this._padLoadFailed && !!this._activeSongKey
+    // (said of the next song too, before it is started; nobody waits for pads that are off, or have no set)
+    const wantsPads = this._padsEnabled && this._padsOn && this._activePadSet
+    const noPads = (key: string | null) =>
+      html`<help-tooltip message=${t('pad-none-key-change')}>${key}!</help-tooltip>`
+    const activeHasNone = wantsPads && this._activeChangesKey
+    const nextHasNone = wantsPads && this._currentChangesKey
     const activeKey = showPadError
       ? html`
           <help-tooltip
@@ -978,7 +1017,9 @@ export class MediaPlayer extends LitElement {
             ${this._activeSongKey}!
           </help-tooltip>
         `
-      : this._activeSongKey
+      : activeHasNone
+        ? noPads(this._activeSongKey)
+        : this._activeSongKey
 
     return html`
       <div class="led-display">
@@ -991,16 +1032,17 @@ export class MediaPlayer extends LitElement {
           activeKey,
           this._activeSongBpm,
           this._activeSongTimeSignature,
-          showPadError ? 'pad-error' : ''
+          showPadError ? 'pad-error' : activeHasNone ? 'pad-none' : ''
         )}
         <div class="led-label led-next">${t('player-next')}</div>
         ${
           showNext
             ? this._renderDisplaySong(
                 this._currentSongTitle,
-                this.currentKey,
+                nextHasNone ? noPads(this.currentKey) : this.currentKey,
                 this._currentBpm,
-                this._currentTimeSignature
+                this._currentTimeSignature,
+                nextHasNone ? 'pad-none' : ''
               )
             : this._renderDisplaySong(null, null, null, null)
         }

@@ -9,6 +9,7 @@ import type { HeaderShown, SetlistHeaderView, SongShown } from '../../components
 import type { SetlistShare } from '../../components/setlist-share.ts'
 import { buildUrl, type Route } from '../app/router.ts'
 import { pitchShort } from '../chart/instrument-pitch.ts'
+import { changesKey } from '../chart/key-changes.ts'
 import { runsFor, songStructures } from '../chart/song-structures.ts'
 import { getAvailableKeys, transposeKeyName } from '../chart/transpose.ts'
 import type { Setlist, Space } from '../data-types.ts'
@@ -207,7 +208,8 @@ export class SetlistHeader {
       instrument: this.instrumentSaid(this.#song),
       followedPitch: instrument.pitchOf(this.#song).followed,
       setlist: instrument.onSetlist(),
-      pads: { enabled: wantsPads(), sets: this.#padSets ?? [] },
+      // (a song that changes key has none)
+      pads: { enabled: wantsPads() && !changesKey(this.#song?.parsed), sets: this.#padSets ?? [] },
     }
   }
 

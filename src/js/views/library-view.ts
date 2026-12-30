@@ -680,10 +680,10 @@ export class LibraryView extends PageView {
   }
 
   /** The order the open song is sung in, to list beside it: the library's, which is of its chart and not its lead sheet */
-  #entries({ sections }: ParsedChart): ViewerEntry[] {
+  #entries(chart: ParsedChart): ViewerEntry[] {
     const form = this.#song?.form
     if (!getStructureViewer() || (this._asSheet && this._score)) return []
-    return viewerEntries(libraryStructure(form), form, sections)
+    return viewerEntries(libraryStructure(form), form, chart)
   }
 
   // ==================== Reset, and info ====================

@@ -432,6 +432,28 @@ describe('PadAudioController', () => {
       expect(controller.isPlaying).to.equal(true)
     })
 
+    it('only brings the new pad in, when there was none before it', async () => {
+      const controller = make()
+      await controller.crossfadeTo('G', PADS)
+      await clock.tick(2000)
+      expect(audios).to.have.length(1)
+      expect(context.gains[0].gain.value).to.equal(VOLUME)
+      expect(controller.isPlaying).to.equal(true)
+    })
+
+    it('goes on from where the old pad was, when that was fading out already', async () => {
+      const controller = await playing()
+      const [oldGain] = context.gains
+      void controller.stop()
+      await clock.tick(FADE / 2)
+      const left = oldGain.gain.value
+      expect(left).to.be.lessThan(VOLUME)
+      await controller.crossfadeTo('G', PADS)
+      expect(controller.padSet).to.equal(PADS)
+      await clock.tick(1000)
+      expect(oldGain.gain.value).to.be.closeTo(left * 0.5, 0.001)
+    })
+
     it('fades the old pad out, and says so, when the new key has no pad', async () => {
       const controller = await playing()
       const [oldGain] = context.gains

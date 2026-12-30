@@ -10,7 +10,7 @@ import type { ChartAnnotations } from '../annotations/shown.ts'
 import { licenceOfChart } from '../chart/ccli-licence.ts'
 import { currentDisplayPreferences } from '../chart/display-preferences.ts'
 import type { PitchId } from '../chart/instrument-pitch.ts'
-import { codeWithTimes, type ViewerEntry } from '../chart/structure-viewer.ts'
+import { orderLine, type ViewerEntry } from '../chart/structure-viewer.ts'
 import { sungOrderOf } from '../chart/sung-order.ts'
 import type { Tuning } from '../chart/tuning.ts'
 import type { SectionState } from '../data-types.ts'
@@ -126,10 +126,7 @@ export async function buildPrintSongs(
         parsed: song.parsed,
         order: sungOrderOf(song),
         notSung,
-        structure: host
-          .structureOf(song, Boolean(asSheet && found))
-          .map(codeWithTimes)
-          .join(' '),
+        structure: orderLine(host.structureOf(song, Boolean(asSheet && found))),
         capo,
         tuning: host.tuning(),
         pitch: host.pitch(song),

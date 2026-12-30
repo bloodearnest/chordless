@@ -1,7 +1,12 @@
 /** What the structure viewer shows (src/js/chart/structure-viewer.ts; docs/RECONCILE.md, "The structure viewer") */
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { codeWithTimes, libraryStructure, viewerEntries } from '../src/js/chart/structure-viewer.ts'
+import {
+  codeWithTimes,
+  libraryStructure,
+  orderLine,
+  viewerEntries,
+} from '../src/js/chart/structure-viewer.ts'
 import type { ChartSection } from '../src/js/data-types.ts'
 import { makeFormSection } from './builders.ts'
 
@@ -31,8 +36,12 @@ describe('the structure viewer', () => {
     assert.equal(libraryStructure(null), undefined)
   })
 
-  /** The sections of a chart with these labels */
-  const chart = (...labels: string[]) => labels.map(label => ({ label })) as ChartSection[]
+  const keyed = (sections: object[], key?: string) => ({
+    sections: sections as ChartSection[],
+    metadata: { key },
+  })
+  /** A chart with sections of these labels */
+  const chart = (...labels: string[]) => keyed(labels.map(label => ({ label })))
   const sung = (steps: string[]) => ({ steps, from: 'sheet' as const, edited: false })
 
   it('lists what is sung, in order, with the section of the chart for each', () => {
@@ -74,7 +83,7 @@ describe('the structure viewer', () => {
       viewerEntries(sung(['v', 'c']), form(), chart(...labels)).map(each => each.index)
     assert.deepEqual(places('Verse 1', 'Bridge'), [0, null])
     assert.deepEqual(places('Verse 1'), [0, null])
-    const unnamed = [{}, { label: 'Chorus' }] as ChartSection[]
+    const unnamed = keyed([{}, { label: 'Chorus' }])
     assert.deepEqual(
       viewerEntries(sung(['v', 'c']), form(), unnamed).map(each => each.index),
       [null, 1]
@@ -92,6 +101,30 @@ describe('the structure viewer', () => {
     assert.deepEqual(viewerEntries(undefined, form(), sections), [])
     assert.deepEqual(viewerEntries(sung(['v']), null, sections), [])
     assert.deepEqual(viewerEntries(sung(['v', 'gone', 'c']), form(), sections), [])
+  })
+
+  it('says where the key changes, up or down, and a part on the lead sheet only is in the key before it', () => {
+    const sections = [
+      makeFormSection('v', 'Verse 1', 0),
+      makeFormSection('c', 'Chorus', 1),
+      makeFormSection('t', 'Tag', 2),
+    ]
+    const line = (key: string, steps: string[], ...keys: (string | undefined)[]) =>
+      orderLine(
+        viewerEntries(
+          sung(steps),
+          { ...form(), sections },
+          keyed(
+            ['Verse 1', 'Chorus', 'Gone'].map((label, i) => ({ label, key: keys[i] })),
+            key
+          )
+        )
+      )
+    assert.equal(line('C', ['v', 'c', 'c', 'v'], undefined, 'D'), 'V1 ↑D C×2 ↓C V1')
+    assert.equal(line('C', ['v', 'c', 't'], undefined, 'D'), 'V1 ↑D C Tag')
+    assert.equal(line('C', ['v', 'c'], 'Bb', 'Bb'), '↓Bb V1 C')
+    // (one key by two names is no change)
+    assert.equal(line('F#', ['v', 'c'], undefined, 'Gb'), 'V1 C')
   })
 
   it('writes an entry as its code, with its times', () => {

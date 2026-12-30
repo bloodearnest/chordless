@@ -1,6 +1,6 @@
 # Key changes in a song
 
-**A design, approved by the owner on 2026-12-30. Not built yet.** A leader says that a song goes up a tone for its last chorus, this Sunday; and the key changes that are written in a chart are seen in the
+**A design, approved by the owner on 2026-12-30. The first of its four parts is built ("In what order", below).** A leader says that a song goes up a tone for its last chorus, this Sunday; and the key changes that are written in a chart are seen in the
 order the song is sung in.
 
 What the owner has decided (2026-12-30): a key change belongs in the song's structure for the setlist (RECONCILE.md, "Structures"), and not in a second copy of the song; a section that is written once
@@ -10,7 +10,7 @@ is **shown again in its new key** where the key changes; and those written in ch
 
 - **A key change written in a chart works** (`{keychange: D}`): the section says its new key, and its chords, its numbers and the shapes for a capo are in it, whatever key the song is moved to
   (`ChartSection.key`, `transposeSong`). The chart made from a lead sheet has it where the sheet changes key.
-- **The order says nothing of it**, and nobody can add one but by editing the chart.
+- **The order says so** (since 2026-12-30, `src/js/chart/key-changes.ts`), but nobody can add one but by editing the chart.
 - In the library (backup of 2026-12-29) four songs change key, each once and at the start of a section, and none goes back: All Glory Be To Christ (E, F♯), Holy Holy Holy (B, D), Joy To The World (G, A)
   and More Precious Than Silver (C, D).
 - **No leader has set a structure for a song yet**: none of the 817 songs in the church's setlists has one. So a key change must not be something found only by who knows that editor.
@@ -78,7 +78,7 @@ Every key change in the library is (the owner agreed, 2026-12-30). One in the mi
 
 Each is a pull request of its own, and is of use alone.
 
-1. **Written changes in the order**: "↑D" in the list, on paper and on the overview's card, and no pads for those songs. Nothing is stored.
+1. **Written changes in the order (built)**: "↑D" in the list, on paper and on the overview's card, and no pads for those songs. Nothing is stored.
 2. **`keys` is read and drawn**: a section again in its new key, going to it from the list, printing. Nothing writes it yet, so every app out can read it first (FORWARD_COMPATIBILITY.md).
 3. **Share links** carry it.
 4. **Setting one**: "Add a key change", and the structure's editor.

@@ -1,4 +1,5 @@
-import type { Space } from '../data-types.ts'
+import { changesKey } from '../chart/key-changes.ts'
+import type { ParsedChart, Space } from '../data-types.ts'
 import { listSpaces, onChordless } from '../spaces/space.ts'
 import { spaceTitle } from '../spaces/space-label.ts'
 import { serverPadsFor } from '../storage/space-storage.ts'
@@ -409,15 +410,18 @@ export function preloadPadKeys(
   return normalizedKeys.length
 }
 
-export function preloadPadKey(key: string, padSet: PadSet | null = getActivePadSet()): void {
-  preloadPadKeys([key], padSet)
-}
-
+/** The same, for the keys of these songs. One that changes key has no pads */
 export function preloadPadKeysForSongs(
-  songs: { currentKey?: string; metadata?: { key?: string }; originalKey?: string | null }[] = [],
+  songs: {
+    parsed?: ParsedChart | null
+    currentKey?: string
+    metadata?: { key?: string | null }
+    originalKey?: string | null
+  }[] = [],
   padSet: PadSet | null = getActivePadSet()
 ): void {
   const keys = songs
+    .filter(song => !changesKey(song?.parsed))
     .map(song => song?.currentKey || song?.metadata?.key || song?.originalKey)
     .filter((key): key is string => !!key)
   preloadPadKeys(keys, padSet)

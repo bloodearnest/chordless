@@ -9,6 +9,8 @@ const { describe, it, beforeEach, afterEach } = window
 class FakePads {
   log: string[] = []
   isPlaying = false
+  currentKey: string | null = null
+  padSet: { id: string } | null = null
   loadFailed = false
   isLoading = false
   /** What loading a pad or crossfading to one finds */
@@ -17,6 +19,8 @@ class FakePads {
   async loadPad(key: string, padSet: { id: string } | null) {
     this.log.push(`load ${key} (${padSet?.id})`)
     this.loadFailed = !this.padAvailable
+    this.currentKey = key
+    this.padSet = padSet
     return this.padAvailable
   }
   async play() {
@@ -30,7 +34,10 @@ class FakePads {
   async crossfadeTo(key: string, padSet: { id: string } | null) {
     this.log.push(`crossfade ${key} (${padSet?.id})`)
     this.loadFailed = !this.padAvailable
-    if (this.padAvailable) this.isPlaying = true
+    if (!this.padAvailable) return
+    this.isPlaying = true
+    this.currentKey = key
+    this.padSet = padSet
   }
   setVolume() {}
   setStereoMode() {}
@@ -238,12 +245,111 @@ describe('the media player starting a song', () => {
       expect(player._padsOn).to.equal(false)
     })
 
-    it('fades back in, rather than crossfading, when it was fading out', async () => {
+    it('goes over to the pad of the next song when the last one was fading out, and never plays that in the wrong key', async () => {
       player._fadingOut = true
       await view('b', 'D', 100)
       await player._startSong()
+      expect(pads.log).to.deep.equal(['crossfade D (pads)'])
+      expect(player._fadingOut).to.equal(false)
+    })
+
+    it('stays the song that plays when it was started while the last one was stopping', async () => {
+      let faded = () => {}
+      pads.stop = () =>
+        new Promise(resolve => {
+          faded = resolve
+        })
+      const stopping = player._stop()
+      await view('b', 'D', 100)
+      await player._startSong()
+      faded()
+      await stopping
+      expect(player._activeSongId).to.equal('b')
+    })
+
+    it('fades back in, rather than crossfading, when it was fading out and is in the same key', async () => {
+      player._fadingOut = true
+      await view('b', 'G', 120)
+      await player._startSong()
       expect(pads.log).to.deep.equal(['play'])
       expect(player._fadingOut).to.equal(false)
+    })
+  })
+
+  describe('a song that changes key', () => {
+    /** Show a song that goes up to E for its chorus */
+    const viewChanging = (songId: string, key: string, tempo?: number) => {
+      const sections = [{ label: 'Chorus', key: 'E', lines: [] }]
+      const changing = {
+        ...(song(songId, key, tempo) as object),
+        parsed: { metadata: { key }, sections },
+      }
+      return player._handleSongChange(new SongChangeEvent(changing as never))
+    }
+    const said = async () => {
+      await player.updateComplete
+      return [...player.shadowRoot.querySelectorAll('.pad-none')].map(each => [
+        each.textContent.trim(),
+        each.querySelector('help-tooltip').message,
+      ])
+    }
+    const WHY = 'No pads: this song changes key'
+
+    it('has the click and no pads, and says why before it is started and after', async () => {
+      await viewChanging('a', 'D', 90)
+      expect(await said()).to.deep.equal([['D!', WHY]])
+      await player._startSong()
+      expect(pads.log).to.not.include('play')
+      expect(pads.log.filter(each => each.startsWith('load'))).to.deep.equal([])
+      expect(click.log).to.deep.equal(['start 90 4/4 1/4'])
+      expect(player._padsOn).to.equal(true)
+      expect(player._padLoadFailed).to.equal(false)
+      expect(await said()).to.deep.equal([['D!', WHY]])
+    })
+
+    it('says nothing of pads that are switched off, and switching them on plays none', async () => {
+      player._padsOn = false
+      await viewChanging('a', 'D')
+      await player._startSong()
+      expect(await said()).to.deep.equal([])
+      player._togglePads()
+      await Promise.resolve()
+      expect(player._padsOn).to.equal(true)
+      expect(pads.log).to.deep.equal(['stop'])
+    })
+
+    it('fades out the pads of the song before it, in the same key and tempo too', async () => {
+      await view('a', 'D')
+      await player._startSong()
+      pads.log.length = 0
+      await viewChanging('b', 'D')
+      await player._startSong()
+      expect(pads.log).to.deep.equal(['stop'])
+      expect(click.log).to.have.length(1)
+      expect(player._activeSongId).to.equal('b')
+    })
+
+    it('leaves the next song its pads, and not those that were still fading out', async () => {
+      await view('a', 'G')
+      await player._startSong()
+      await viewChanging('b', 'D')
+      await player._startSong()
+      pads.log.length = 0
+      // (the pads of the first song are going out yet, and this one is in the key of the second)
+      player._fadingOut = true
+      await view('c', 'D')
+      await player._startSong()
+      expect(pads.log).to.deep.equal(['crossfade D (pads)'])
+    })
+
+    it('does not start pads again that are on their way out', async () => {
+      await view('a', 'G')
+      await player._startSong()
+      pads.log.length = 0
+      player._fadingOut = true
+      await viewChanging('b', 'D')
+      await player._startSong()
+      expect(pads.log).to.deep.equal([])
     })
   })
 
