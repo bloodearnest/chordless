@@ -11,6 +11,7 @@
 import { marksOf } from '../score/syllable-marks.ts'
 import type { DerivedSection, DerivedWord } from './derive-chordpro.ts'
 import { ChordProParser } from './parser.ts'
+import { boxLabel, INSTRUMENTAL } from './section-label.ts'
 
 /** A word as the generator wrote it: its pieces (syllables), each with the chord on it */
 interface Word {
@@ -336,6 +337,8 @@ interface ReadSection {
   leadsBack: number
   /** Whether it is the sheet's coda, which is come to by a jump: its words are no end of what is printed before it */
   isCoda: boolean
+  /** Whether it is played and not sung, by its name (a turnaround, an instrumental) */
+  isPlayed: boolean
   /** The chords of the words it ended with that are another section's (`placeOpenings`): they are played with no words */
   played: string[]
 }
@@ -356,6 +359,7 @@ function readSection(section: DerivedSection, chart: ChartIndex): ReadSection {
     matched: share >= 0.5 ? match : null,
     leadsBack: section.leadsBack ?? 0,
     isCoda: section.name === 'CODA',
+    isPlayed: boxLabel(section.name).parts.every(({ kind }) => INSTRUMENTAL.has(kind)),
     played: [],
   }
 }
@@ -590,6 +594,155 @@ function placeOpenings(sections: ReadSection[], chart: ChartIndex) {
   }
 }
 
+/** How many words of a section the ChordPro has to have, one after the other, to say what comes before or after them */
+const EDGE_WORDS = 3
+
+/** Take the words from a place in a section to another out of it. Their chords are still played there, with no words */
+function takeOut({ words }: ReadSection, from: number, to: number) {
+  for (const word of words.slice(from, to)) {
+    word.raw = ''
+    word.pieces = word.pieces.filter(({ chord }) => chord).map(piece => ({ ...piece, text: '' }))
+  }
+}
+
+/** Of the chords before the first of some words, the last is the word's: the others are played where the words were */
+function lastChordOnly(words: Word[]) {
+  const first = words[0]?.pieces[0] as DerivedWord
+  first.chord = first.chord.split(' ').pop() as string
+}
+
+/** Words that a section lacks at its end, and where the sheet has them */
+interface Rest {
+  to: ReadSection
+  from: ReadSection
+  /** Where they are in `from`, and how many */
+  place: number
+  count: number
+  /** Whether the last word of `to` is only the start of the first of them */
+  cut: boolean
+}
+
+/** What a section stops short of, by the ChordPro: its last words are the ChordPro's, and up to eight more come after them */
+function restOf(to: ReadSection, sections: ReadSection[]): Rest | null {
+  const theirs = chartKeysOf(to)
+  const all = keysOf(to)
+  if (to.isPlayed || to.isCoda) return null
+  // (a word the sheet cuts at the end of a box: "be", for "belongs")
+  for (const cut of [false, true]) {
+    const own = cut ? all.slice(0, -1) : all
+    const end = own.slice(-EDGE_WORDS)
+    const at = theirs.findLastIndex((_, i) => runsFrom(theirs, i, end))
+    const rest = theirs.slice(at + end.length)
+    if (at < 0 || end.length < EDGE_WORDS || !rest.length || rest.length > MOST_CUT_WORDS) continue
+    const part = all.at(-1) as string
+    if (cut && !(rest[0] !== part && rest[0]?.startsWith(part))) continue
+    for (const from of sections) {
+      // (a section that is sung has its own words: only what is over the chords between two is another's, or what the coda has to finish a word)
+      if (from === to || !(from.isPlayed || (cut && from.isCoda))) continue
+      const keys = keysOf(from)
+      const places = [0, keys.length - rest.length]
+      const place = from.isPlayed
+        ? places.find(at => runsFrom(keys, at, rest))
+        : keys.findIndex((_, at) => runsFrom(keys, at, rest))
+      if (place !== undefined && place >= 0) return { to, from, place, count: rest.length, cut }
+    }
+  }
+  return null
+}
+
+/**
+ * The ChordPro says which words a section ends with, and the sheet has them, though it can have them over the chords that come next: the last word of a
+ * verse in the first bar of a turnaround (Here Is Love's "blood"). They go back to their section. So do the first words of the next verse, in the turnaround's last
+ * bar, which that verse has already. Words that the ChordPro says neither of are the sheet's own (a singer's, on the recording), and stay. No chord is lost
+ */
+function settleEdges(sections: ReadSection[], chart: ChartIndex) {
+  // (nothing leads into a coda, which is come to by a jump)
+  const openings = sections
+    .filter(({ isPlayed, isCoda }) => !isPlayed && !isCoda)
+    .map(each => keysOf(each).join(''))
+  /** Whether words are only the start of another section, which has them */
+  const isOpening = (run: string[]) =>
+    run.length > 0 && openings.some(letters => letters.startsWith(run.join('')))
+  const found = sections.flatMap(section => restOf(section, sections) ?? [])
+  /** Whether all the words over some chords are the ends of the sections before, and the start of one: with others, they are a singer's */
+  const isOthers = (from: ReadSection) => {
+    const all = keysOf(from)
+    const runs = found
+      .filter(rest => rest.from === from)
+      .map(({ place, count }) => all.slice(place, place + count))
+    // (but for chords with no words)
+    let left = all.filter(key => key)
+    for (let was = -1; was !== left.length; ) {
+      was = left.length
+      for (const run of runs) {
+        if (runsFrom(left, 0, run)) left = left.slice(run.length)
+        if (endsWith(left, run)) left = left.slice(0, -run.length)
+      }
+    }
+    return !left.length || isOpening(left)
+  }
+  const emptied = new Set(
+    found.map(({ from }) => from).filter(from => from.isPlayed && isOthers(from))
+  )
+  // (all are copied before any is taken out: two verses can have the same last word in one turnaround)
+  const moves = found
+    .filter(({ from }) => !from.isPlayed || emptied.has(from))
+    .map(({ to, from, place, count, cut }) => ({
+      to,
+      cut,
+      words: from.words.slice(place, place + count).map(copyOf),
+    }))
+  for (const { to, cut, words } of moves) {
+    const at = keysOf(to).length
+    lastChordOnly(words)
+    if (cut) takeOut(to, at - 1, at)
+    to.words.splice(at, 0, ...words)
+    to.ends.splice(at - 1, 0, ...words.map(() => false))
+  }
+  // (and a section that starts part of the way into its first line has the rest of it, where that is all there is over the chords of another: "You've been")
+  for (const section of sections) {
+    const theirs = chartKeysOf(section)
+    const start = keysOf(section).slice(0, EDGE_WORDS)
+    const at = theirs.findIndex((_, i) => runsFrom(theirs, i, start))
+    const lacks = theirs.slice(0, Math.max(0, at))
+    const from = sections.find(
+      each => each.isPlayed && lacks.length && keysOf(each).join(' ') === lacks.join(' ')
+    )
+    if (!from || section.isPlayed || start.length < EDGE_WORDS || at > EDGE_WORDS) continue
+    const words = from.words.slice(0, at).map(copyOf)
+    lastChordOnly(words)
+    section.words.unshift(...words)
+    section.ends.unshift(...words.map(() => false))
+    openings.push(lacks.join(''))
+  }
+  for (const section of sections) {
+    const own = keysOf(section)
+    if (emptied.has(section)) {
+      takeOut(section, 0, own.length)
+      continue
+    }
+    if (section.isPlayed) {
+      // (all that is there is the first few words of a section: "You are ev", into "You are ev’rything")
+      if (own.length <= EDGE_WORDS && isOpening(own)) takeOut(section, 0, own.length)
+      continue
+    }
+    // (a few words after all of its own, that are no line of it by their chords or are cut: "I will pro", into "I will proclaim", or the end of the last of them again: "thanksgiving", "ing")
+    const end = chartKeysOf(section).slice(-EDGE_WORDS)
+    const at = own.findLastIndex((_, i) => runsFrom(own, i, end)) + end.length
+    const after = own.slice(at)
+    if (
+      end.length === EDGE_WORDS &&
+      at >= EDGE_WORDS &&
+      after.length <= EDGE_WORDS &&
+      (!isLine(section.words.slice(at, own.length)) ||
+        !chart.vocabulary.has(after.at(-1) as string)) &&
+      (isOpening(after) ||
+        (!chart.vocabulary.has(after[0] as string) && own[at - 1]?.endsWith(after.join(''))))
+    )
+      takeOut(section, at, own.length)
+  }
+}
+
 /** The first letter of a word, as a capital or not */
 function setCapital(word: Word, capital: boolean) {
   const piece = word.pieces.find(p => /\p{L}/u.test(p.text))
@@ -665,7 +818,8 @@ function reconcileSection(
   const [next = [], ...later] = section.after ?? []
   return {
     ...section,
-    lines,
+    // (a line whose words were another section's, with no chord on them, is none)
+    lines: lines.filter(({ length }) => length),
     ...(played.length ? { after: [[...played, ...next], ...later] } : {}),
     chartLabel: matched ? matched.label : null,
   }
@@ -681,6 +835,7 @@ export function reconcileChordPro(sections: DerivedSection[], chordpro: string):
   const lyrical = read.filter(each => each !== null)
   returnClosings(lyrical)
   placeOpenings(lyrical, chart)
+  settleEdges(lyrical, chart)
   return sections.map((section, i) => {
     const words = read[i]
     return words ? reconcileSection(section, words, chart) : section

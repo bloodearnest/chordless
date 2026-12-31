@@ -451,12 +451,29 @@ function tokensOf(
   const first = tokens[0]
   if (first?.text.includes(')') && !first.text.includes('('))
     first.text = first.text.replace(/\)/g, '')
-  // (or on a later word, "(2. You are) beautiful": the number and its "(" are not among the words, so nothing opens it)
+  // (or on a later word, or in it, "(2. You are) beautiful", "(I will pro)claim": the number and its "(" are not among the words, so nothing opens it)
   const closing = tokens.findIndex(t => t.text.includes(')'))
   const closed = tokens[closing]
-  if (closed && !closed.join && !tokens.slice(0, closing + 1).some(t => t.text.includes('(')))
+  if (closed && !tokens.slice(0, closing + 1).some(t => t.text.includes('(')))
     closed.text = closed.text.replace(')', '')
   return tokens
+}
+
+/**
+ * The measures with each ending as far as the repeat sign it goes back at: a sheet can mark a 1st ending over its first bar only, and leave its bracket
+ * open, with more bars before the sign and the 2nd (Forever (We Sing Hallelujah): its second verse ended "for curse upon Him", for "forever broken")
+ */
+function withWholeEndings(measures: ScoreMeasure[]): ScoreMeasure[] {
+  const whole = [...measures]
+  measures.forEach((next, i) => {
+    if (!next.ending?.start || measures[i - 1]?.barline !== 'repeat-end') return
+    const marked = measures.findLastIndex((m, at) => at < i && (m.ending || m.repeatStart))
+    const ending = measures[marked]?.ending
+    if (!ending || ending.closed || ending.label === next.ending.label) return
+    for (let at = marked + 1; at < i; at++)
+      whole[at] = { ...(measures[at] as ScoreMeasure), ending: { ...ending, start: false } }
+  })
+  return whole
 }
 
 /** The sections of the sheet to read: a pickup before the first named section belongs to that section */
@@ -597,7 +614,7 @@ export function deriveSections(
   options: { lastRowLastPass?: boolean; forDrawing?: SheetRow[] } = {}
 ): DerivedSection[] {
   const out: DerivedSection[] = []
-  const ms = score.measures
+  const ms = withWholeEndings(score.measures)
   const secs = sectionsOf(score)
   const drawing = options.forDrawing
   const order = playOrder(score)

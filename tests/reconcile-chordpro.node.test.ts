@@ -316,6 +316,139 @@ describe('reconcileChordPro', () => {
     assert.deepEqual(made('TAG'), [11, 0])
   })
 
+  describe('the words at the edges of a section', () => {
+    const chart = [
+      '{comment: Verse 1}\nShed for us His precious blood',
+      '{comment: Turnaround}\n[C] [D]',
+      '{comment: Verse 2}\nHere on the hill of crucifixion You reign and heal the broken',
+      '{comment: Chorus}\nI will proclaim Your name with thanksgiving',
+    ].join('\n\n')
+    const read = (...made: [string, string[]][]) =>
+      reconcileChordPro(
+        made.map(([name, words]) => section(name, [words.map(word => word.replace('_', ' '))])),
+        chart
+      ).map(({ lines, after }) =>
+        [
+          ...lines.flat().map(({ chord, text }) => `${chord ? `[${chord}]` : ''}${text}`),
+          ...(after ?? []).flat().map(chord => `[${chord}]`),
+        ]
+          .join('')
+          .trim()
+      )
+    const verse1 = ['Shed_', 'for_', 'us_', 'His_', 'precious_']
+    const verse2 = ['Here_', 'on_', 'the_', 'hill_', 'of_', 'crucifixion_', 'You_', 'reign_']
+    const chorus = ['I_', 'will_', 'pro', 'claim_', 'Your_', 'name_', 'with_', 'thanks', 'giving_']
+
+    it('go back to a verse from the turnaround after it, with the words that lead into the next', () => {
+      // (Here Is Love: "blood", and "Here is" of the next verse)
+      assert.deepEqual(
+        read(
+          ['VERSE 1', verse1],
+          ['TURNAROUND', ['blood_', 'Here_', 'on_']],
+          ['VERSE 2', [...verse2, 'and_', 'heal_', 'the_', 'broken_']]
+        ),
+        [
+          'Shed for us His precious blood',
+          '',
+          'Here on the hill of crucifixion You reign and heal the broken',
+        ]
+      )
+    })
+
+    it('are both verses’, where one turnaround has the ends of both', () => {
+      const [first, turnaround, second] = read(
+        ['VERSE 1', verse1],
+        ['TURNAROUND', ['blood_', 'and_', 'heal_', 'the_', 'broken_']],
+        ['VERSE 2', verse2]
+      )
+      assert.deepEqual(
+        [first, turnaround, second],
+        [
+          'Shed for us His precious blood',
+          '',
+          'Here on the hill of crucifixion You reign and heal the broken',
+        ]
+      )
+    })
+
+    it('go back to the first of two verses that are printed before the turnaround', () => {
+      // (Here Is Love: the rows of one box, and the instrumental after it)
+      assert.deepEqual(
+        read(
+          ['VERSE 1', verse1],
+          ['VERSE 2', [...verse2, 'and_', 'heal_', 'the_', 'broken_']],
+          ['TURNAROUND', ['C|blood_', 'Here_', 'on_', 'G|blood_']]
+        ),
+        [
+          'Shed for us His precious [C]blood',
+          'Here on the hill of crucifixion You reign and heal the broken',
+          '[C][G]',
+        ]
+      )
+    })
+
+    it('are found on both sides of the words that lead into the next, and their chords are still played there', () => {
+      // (All I Have Is Christ: "still", then "But as I", and "grace" the 2nd time)
+      assert.deepEqual(
+        read(
+          ['VERSE 1', verse1],
+          ['TURNAROUND', ['C|blood_', 'D|Here_', 'on_', 'G|and_', 'heal_', 'the_', 'broken_']],
+          ['VERSE 2', verse2]
+        ),
+        [
+          'Shed for us His precious [C]blood',
+          '[C][D][G]',
+          'Here on the hill of crucifixion You reign [G]and heal the broken',
+        ]
+      )
+    })
+
+    it('leave a singer’s own words over the chords', () => {
+      const [first, turnaround] = read(
+        ['VERSE 1', verse1],
+        ['TURNAROUND', ['blood_', 'oh_', 'yeah_']]
+      )
+      assert.deepEqual([first, turnaround], ['Shed for us His precious blood', 'Oh yeah'])
+    })
+
+    it('finish a word that is cut, from the coda', () => {
+      // (You Alone Can Rescue: "be", for "belongs")
+      const [cut] = read(
+        ['CHORUS', ['I_', 'will_', 'proclaim_', 'Your_', 'name_', 'with_', 'thanks_']],
+        ['CODA', ['with_', 'thanks', 'giving_']]
+      )
+      assert.equal(cut, 'I will proclaim Your name with thanksgiving')
+    })
+
+    it('go to a verse that lacks its first, from what is only played', () => {
+      // (Great Things: "You've been")
+      assert.deepEqual(
+        read(
+          ['TURNAROUND', ['Here_', 'on_']],
+          ['VERSE 2', [...verse2.slice(2), 'and_', 'heal_', 'the_', 'broken_']],
+          ['VERSE 1', [...verse1, 'blood_']]
+        ),
+        [
+          '',
+          'Here on the hill of crucifixion You reign and heal the broken',
+          'Shed for us His precious blood',
+        ]
+      )
+    })
+
+    it('are left out where they are only the start of a section, or the end of a word again', () => {
+      const ends = (...after: string[]) =>
+        read(['VERSE 1', [...verse1, 'blood_', ...after]], ['CHORUS', chorus])[0]
+      assert.equal(ends('I_', 'will_', 'pro_'), 'Shed for us His precious blood')
+      assert.equal(ends('ood_'), 'Shed for us His precious blood')
+      // (a singer's own are not)
+      assert.equal(ends('oh_'), 'Shed for us His precious blood Oh')
+      assert.equal(read(['INTERLUDE', ['I_', 'will_', 'pro_']], ['CHORUS', chorus])[0], '')
+      // (nor is anything the start of a coda)
+      assert.equal(read(['INTERLUDE', ['I_', 'will_']], ['CODA', chorus])[0], 'I will')
+    })
+  })
+
   it('reads a bar line of the ChordPro as between two words', () => {
     const chart = '{comment: Interlude}\nSinging[|][D]oh now'
     const [made] = reconcileChordPro(

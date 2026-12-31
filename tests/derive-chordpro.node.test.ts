@@ -580,7 +580,7 @@ describe('deriveChordPro, structure', () => {
     const verse = (first: string) =>
       sheet(measure(1, [`C4:1:${first}`, 'C4:1:ri)-', 'C4:2:ver'], { section: 'V' }))
     assert.deepEqual(lines(verse('(over')), ['over river'])
-    assert.deepEqual(lines(verse('over')), ['over ri)ver'])
+    assert.deepEqual(lines(verse('over')), ['over river'])
   })
 
   it('has lines of eight bars, and breaks one of more', () => {
@@ -1126,6 +1126,27 @@ describe('deriveSections, for drawing', () => {
       ['ooh ', 'Christ ', 'a']
     )
     assert.deepEqual(interlude?.after, [['F']])
+  })
+
+  it('has the 2nd ending in the second verse, where the 1st is marked over its first bar only', () => {
+    // (Forever (We Sing Hallelujah): the bracket is left open, and an instrumental is between it and the repeat sign)
+    const both = (...syllables: string[]) => [note('C', 4, { duration: 4, syllables })]
+    const song = (closed: boolean) =>
+      melodyOf(null, [
+        bar(both('ev’ry', 'for'), { section: 'VERSE', repeatStart: true }),
+        bar(both('curse'), { ending: { label: '1', start: true, stop: true, closed } }),
+        bar([rest({ duration: 4 })], { section: 'INSTRUMENTAL', chords: chord('C') }),
+        bar([rest({ duration: 4 })], { barline: 'repeat-end' }),
+        bar(both('ever'), { ending: { label: '2', start: true, stop: true, closed: false } }),
+      ])
+    const second = (score: ReturnType<typeof song>) =>
+      deriveSections(score)[1]
+        ?.lines.flat()
+        .map(({ text }) => text.trim())
+        .join(' ')
+    assert.equal(second(song(false)), 'for ever')
+    // (a bracket that is closed ends there)
+    assert.equal(second(song(true)), 'for curse')
   })
 
   it('makes only the parts asked for', () => {

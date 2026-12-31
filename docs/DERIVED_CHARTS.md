@@ -59,6 +59,18 @@ would make songs online-first to create and offline-first to edit.
 The reading is not slow (23 to 177 ms a sheet), so stage is an ordinary request and the batch of a hundred and thirty-seven is sent
 four at a time. `unpdf` stays a dependency (the Worker and the email Worker read PDFs with it) but leaves the browser bundle.
 
+## The audit
+
+`just chart-audit ~/chordless/export` compares each chart, as it is shown, with SongSelect's ChordPro of the song, section by section (`scripts/chart-audit-lib.ts`): words a section has more or
+less, one word too, and where (its start, middle or end), words the ChordPro has nowhere, brackets and full stops. **Run it before and after every change to how a chart is made**, and raise nothing with
+the owner that it could have said. It exits with 1 where there is anything that is not known.
+
+- It is not the detector (below), which asks whether the two are the same *arrangement*, and so passes what matters here: it looks for a section's words anywhere in the song, wants about five in a row, and reads
+  `toChordPro`'s text, which nobody sees. It said nothing of the faults the owner found by reading on 2026-12-30 and 31.
+- **What is known is not checked** (`scripts/chart-audit-known.json`, `--accept`): it is what was there when it was last accepted. The rest is mostly a singer's words on the recording, and repeats the ChordPro writes another way.
+  The file has hashes, never words.
+- It is run by hand on the owner's computer: the exports are copyrighted, and CI has none.
+
 ## The detector
 
 Compares a ChordPro with the generated ChordPro made from the same score, **section by section**, and gives two results for each:
@@ -100,7 +112,7 @@ strong one; more than ten words costs more). It uses no stored data, and the sam
 
 - **What the detector compares** (`deriveSections` and `toChordPro`): it leaves out what a chart leaves out (chords between two words
   that a chart would not write, bars with nothing sung), and is what the detector was measured with. Nobody sees it.
-- **What is stored and shown** (`sheetChart`, `src/js/chart/sheet-chart.ts`; `GENERATOR_VERSION` 18): the lead sheet's version of the song is the
+- **What is stored and shown** (`sheetChart`, `src/js/chart/sheet-chart.ts`; `GENERATOR_VERSION` 19): the lead sheet's version of the song is the
   lead sheet. It has:
   - **every chord the sheet has**, those between words and at the end of a line too;
   - **the sheet's own names** for its sections, never the ChordPro's, unless the sheet names none at all (docs/RECONCILE.md, "A sheet that
@@ -153,6 +165,10 @@ strong one; more than ten words costs more). It uses no stored data, and the sam
   - **a word cut by the repeat** ("Christ a-", back to "lone") is not finished with a word after the endings: Cornerstone's INTERLUDE had "Christ aall";
   - **a word the sheet joins** ("nev-er-fail-ing") is two where the ChordPro has the two side by side and never has it whole, each of three letters or more (a chart has "un til" where a
     chord is in the word). A bar line in the ChordPro (`Singing[|]oh`) is between two words;
+  - **the ChordPro says which words a section ends with, and the sheet where they are** (`settleEdges`, `GENERATOR_VERSION` 19; the owner, 2026-12-31): the last word of a verse is often in the first bar of
+    the turnaround after it, and the first words of the next verse in its last (Here Is Love's "blood" and "Here is"). They go to their sections where all the words over those chords are such words, and
+    their chords stay. With any others they are a singer's, and stay. A few words after all of a section's own, that only start another or are cut ("I will pro"), are left out;
+  - **a 1st ending marked over its first bar only** goes as far as the repeat sign (`withWholeEndings`): Forever (We Sing Hallelujah)'s second verse ended with the first's "curse upon Him", for "forever broken";
   - **a word the sheet prints in two pieces** ("king dom") is one where the ChordPro has it whole and never has the two side by side, though a line was ended between them as the
     first is held long: To The One had "it is fin" and then "Ished, Stormed" (`GENERATOR_VERSION` 13; the owner, 2026-12-28). The ChordPro writes such a word "fin   -   ished", with any number of spaces;
   - **the ChordPro's capitals**, and one at the start of every line (a sheet has them where a sentence starts);
