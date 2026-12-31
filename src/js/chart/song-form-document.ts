@@ -30,7 +30,7 @@ import { chartForm, type Relation } from './song-form.ts'
 import { defaultOf } from './song-structures.ts'
 
 /** The version of the code that works a form out: a form made by an older one is stale, and is worked out again */
-export const FORM_VERSION = 13
+export const FORM_VERSION = 14
 
 /**
  * A place the chart writes a section: "Chorus 1b". `at` is the chart's sections it is (`ReadChart.sections`, the same places as

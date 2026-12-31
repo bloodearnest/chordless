@@ -553,6 +553,27 @@ describe('a coda the sheet does not box', () => {
     assert.deepEqual(names(sheet(9)), ['VERSE@1', 'CODA@5'])
   })
 
+  it('is one where it is shorter, if it has a line of words that is not what the music it is jumped to from goes on with', () => {
+    // (Who You Say I Am's "Yes, I am who You say I am")
+    const song = (coda: string[], jumps = true) =>
+      melody([
+        {
+          section: 'CHORUS',
+          words: ['who', 'I'],
+          dirs: jumps ? [{ kind: 'segno' }, { kind: 'to-coda' }] : [],
+        },
+        { words: ['am', 'in', 'You', 'Lord'] },
+        { section: 'VERSE', words: ['ooh'], dirs: jumps ? [{ kind: 'da-segno', al: 'coda' }] : [] },
+        { words: coda, dirs: [{ kind: 'coda' }] },
+      ])
+    const own = ['yes', 'this', 'is', 'me']
+    assert.deepEqual(names(song(own)), ['CHORUS@1', 'VERSE@3', 'CODA@4'])
+    assert.deepEqual(names(song(['am', 'in', 'You', 'Lord'])), ['CHORUS@1', 'VERSE@3'])
+    assert.deepEqual(names(song(['a', 'few', 'more'])), ['CHORUS@1', 'VERSE@3'])
+    // (never jumped to: it is only what comes next)
+    assert.deepEqual(names(song(own, false)), ['CHORUS@1', 'VERSE@3'])
+  })
+
   it('is an ending of the section it is in where it is shorter, and a box at or just after its sign is its own', () => {
     assert.deepEqual(names(sheet(3)), ['VERSE@1'])
     assert.deepEqual(names(sheet(9, 5)), ['VERSE@1', 'ENDING@6'])

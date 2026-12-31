@@ -67,7 +67,10 @@ export function indexChart(chordpro: string): ChartIndex {
   for (const section of new ChordProParser().parse(chordpro).sections) {
     const lines: ChartWord[][] = []
     for (const line of section.lines) {
-      const text = line.segments.map(s => s.lyrics).join('')
+      // (a bar line is between two words: "Singing[|]oh")
+      const text = line.segments
+        .map(({ chord, lyrics }) => (chord === '|' ? ` ${lyrics}` : lyrics))
+        .join('')
       if (/alt(ernate|\.)?\s*lyrics/i.test(text)) continue
       const words = text
         .replace(DIRECTION, ' ')
@@ -145,6 +148,39 @@ function joinSplitWords(words: Word[], ends: boolean[], chart: ChartIndex) {
       out.push({ pieces: [...word.pieces, ...next.pieces], raw: word.raw + next.raw })
       outEnds.push(ends[i + 1] as boolean)
       i++
+    } else {
+      out.push(word)
+      outEnds.push(ends[i] as boolean)
+    }
+  }
+  return { words: out, ends: outEnds }
+}
+
+/** The fewest letters each half has for a word to be two: a chart has "un til" and "be hold" where a chord is in the middle of a word */
+const HALF_LETTERS = 3
+
+/** A word the sheet prints as one ("nev-er-fail-ing") is two, where the ChordPro never has it whole and has the two side by side ("never failing") */
+function splitJoinedWords(words: Word[], ends: boolean[], chart: ChartIndex) {
+  const out: Word[] = []
+  const outEnds: boolean[] = []
+  const wordOf = (pieces: DerivedWord[]): Word => ({
+    pieces,
+    raw: lettersOf(pieces.map(p => p.text).join('')),
+  })
+  for (const [i, word] of words.entries()) {
+    const halves = word.pieces
+      .map((_, at) => [wordOf(word.pieces.slice(0, at)), wordOf(word.pieces.slice(at))] as const)
+      .find(
+        ([a, b]) =>
+          Math.min(a.raw.length, b.raw.length) >= HALF_LETTERS &&
+          chart.insideLines.has(`${unelide(a.raw)} ${unelide(b.raw)}`)
+      )
+    if (halves && !chart.vocabulary.has(unelide(word.raw))) {
+      const [first, second] = halves
+      const last = first.pieces.at(-1) as DerivedWord
+      last.text = `${last.text} `
+      out.push(first, second)
+      outEnds.push(false, ends[i] as boolean)
     } else {
       out.push(word)
       outEnds.push(ends[i] as boolean)
@@ -298,6 +334,8 @@ interface ReadSection {
   matched: ChartSection | null
   /** How many of its last words lead back into the repeat (`DerivedSection`) */
   leadsBack: number
+  /** Whether it is the sheet's coda, which is come to by a jump: its words are no end of what is printed before it */
+  isCoda: boolean
   /** The chords of the words it ended with that are another section's (`placeOpenings`): they are played with no words */
   played: string[]
 }
@@ -305,7 +343,8 @@ interface ReadSection {
 /** Read a section's words, spelt and joined as the ChordPro has them */
 function readSection(section: DerivedSection, chart: ChartIndex): ReadSection {
   const written = wordsOf(section)
-  const { words, ends } = joinSplitWords(written.words, written.ends, chart)
+  const joinedUp = joinSplitWords(written.words, written.ends, chart)
+  const { words, ends } = splitJoinedWords(joinedUp.words, joinedUp.ends, chart)
   spellAsChart(words, chart)
   const { section: match, share } = sectionOf(
     words.map(w => unelide(w.raw)),
@@ -316,6 +355,7 @@ function readSection(section: DerivedSection, chart: ChartIndex): ReadSection {
     ends,
     matched: share >= 0.5 ? match : null,
     leadsBack: section.leadsBack ?? 0,
+    isCoda: section.name === 'CODA',
     played: [],
   }
 }
@@ -388,6 +428,7 @@ function joined(start: Word, end: Word): Word {
  */
 function returnClosings(sections: ReadSection[]) {
   sections.slice(1).forEach((from, n) => {
+    if (from.isCoda) return
     const to = sections[n] as ReadSection
     const mine = keysOf(from)
     const own = keysOf(to)
