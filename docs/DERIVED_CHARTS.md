@@ -100,7 +100,7 @@ strong one; more than ten words costs more). It uses no stored data, and the sam
 
 - **What the detector compares** (`deriveSections` and `toChordPro`): it leaves out what a chart leaves out (chords between two words
   that a chart would not write, bars with nothing sung), and is what the detector was measured with. Nobody sees it.
-- **What is stored and shown** (`sheetChart`, `src/js/chart/sheet-chart.ts`; `GENERATOR_VERSION` 16): the lead sheet's version of the song is the
+- **What is stored and shown** (`sheetChart`, `src/js/chart/sheet-chart.ts`; `GENERATOR_VERSION` 17): the lead sheet's version of the song is the
   lead sheet. It has:
   - **every chord the sheet has**, those between words and at the end of a line too;
   - **the sheet's own names** for its sections, never the ChordPro's, unless the sheet names none at all (docs/RECONCILE.md, "A sheet that
@@ -150,9 +150,13 @@ strong one; more than ten words costs more). It uses no stored data, and the sam
   - **the ChordPro's capitals**, and one at the start of every line (a sheet has them where a sentence starts);
   - **a new line where the sheet starts a new sentence** (a full stop, ! or ?, then a capital), only between two words the ChordPro never has next to each
     other: it says nothing about those, and everything else is laid out as it is. A capital alone is not enough (names of God have one), and a word
-    sung again and again ("Oh. Oh.") stays on its line;
+    sung again and again ("Oh. Oh.") stays on its line. Also where only *another* section of the ChordPro has the two next to each other, but not to leave a word alone on a
+    line: Nothing Else's bridge had "nothing else will do. I just want You" on one line because its chorus has "that You can do I just want You" (`GENERATOR_VERSION` 17);
+  - **commas within a line, not full stops or semicolons** (`commasWithin`, `GENERATOR_VERSION` 17; the owner, 2026-12-31: that is the convention in ChordPro). A sheet writes prose, and a chart has its
+    lines: "I just want You. nothing else" was the sheet's stop and the ChordPro's small letter. A full stop is not a new line by itself: of 192 within a line, the ChordPro always kept the words of 144 on one.
+    A capital that was only for the start of the sentence goes too, where the ChordPro has the word with a small letter somewhere;
   - **no marks at the end of a line** (a full stop, comma, semicolon, colon, dash, ! or ?; the owner, 2026-12-24): the sheet has them because its words
-    run on, and a new line says the same. Those within a line stay, and so do a closing quotation mark or bracket and an apostrophe (`trimMarks`);
+    run on, and a new line says the same. Commas and the like within a line stay, and so do a closing quotation mark or bracket and an apostrophe (`trimMarks`);
   - `{keychange}` where the sheet's key signature changes;
   - **which part of the sheet each section was made from**, after its label: the bar its box starts at and its row of words, both counted from 1:
 

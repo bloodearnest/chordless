@@ -38,6 +38,8 @@ export interface ChartIndex {
   /** Pairs of words with a line end between them, and pairs inside a line */
   lineEnds: Set<string>
   insideLines: Set<string>
+  /** The words it has with a small letter somewhere */
+  small: Set<string>
 }
 
 /** What a chart writes in brackets that is not sung: "(To Chorus 1b)", "(Ch. 2)", "(2nd Ending)", "(Last x)", "(3.)" */
@@ -84,16 +86,18 @@ export function indexChart(chordpro: string): ChartIndex {
   const vocabulary = new Map<string, string>()
   const lineEnds = new Set<string>()
   const insideLines = new Set<string>()
+  const small = new Set<string>()
   for (const section of sections)
     section.lines.forEach((line, n) => {
       for (const word of line) if (!vocabulary.has(word.key)) vocabulary.set(word.key, word.surface)
+      for (const word of line) if (/^\P{L}*\p{Ll}/u.test(word.surface)) small.add(word.key)
       for (const pair of pairsOf(line.map(w => w.key))) insideLines.add(pair)
       const next = section.lines[n + 1]
       const last = line[line.length - 1]
       const first = next?.[0]
       if (last && first) lineEnds.add(`${last.key} ${first.key}`)
     })
-  return { sections, vocabulary, lineEnds, insideLines }
+  return { sections, vocabulary, lineEnds, insideLines, small }
 }
 
 /** The words of a section as the generator wrote it, and after which of them it ended a line */
@@ -579,8 +583,17 @@ function reconcileSection(
   // (the sheet has a capital where a sentence starts, and a chart where a line does)
   for (const [mine, their] of anchors)
     setCapital(words[mine] as Word, /^\P{L}*\p{Lu}/u.test(theirs.surfaces[their] as string))
+  /** The words that line up with one within a line of the ChordPro, whose capital is its own */
+  const written = new Set(
+    anchors.filter(([, their]) => their > 0 && !theirs.ends[their - 1]).map(([mine]) => mine)
+  )
+  /** The pairs of words that the ChordPro's own section has, in a line or over the end of one */
+  const own = new Set(pairsOf(theirs.keys))
   const lines: DerivedWord[][] = []
   let line: DerivedWord[] = []
+  /** The first word of the line, and whether so few words are too short a line to end one for */
+  let start = 0
+  const isShort = (count: number) => count < 2
   words.forEach((word, i) => {
     if (!line.some(piece => piece.text.trim())) setCapital(word, true)
     line.push(...word.pieces)
@@ -590,15 +603,22 @@ function reconcileSection(
       const pair = `${unelide(word.raw)} ${unelide(next.raw)}`
       const atEnd = chart.lineEnds.has(pair)
       const inside = chart.insideLines.has(pair)
-      if (atEnd && !inside) end = true
+      // (a new sentence between words that only another section runs together: "nothing else will do. I just want You", and "that You can do I just want")
+      const isNew = matched && sentences[i] && !own.has(pair)
+      if (isNew && !isShort(i + 1 - start) && !isShort(words.length - i - 1)) end = true
+      else if (atEnd && !inside) end = true
       else if (inside && !atEnd) end = false
       // (words the chart has nowhere: a new sentence is a new line)
       else if (!inside && !atEnd && sentences[i]) end = true
       else end = carried.get(i) ?? end
     }
+    // (the sentence goes on after a comma in the chart: a capital that was only for its start, or for the start of a line, is not needed)
+    if (next && !end && sentences[i] && !written.has(i + 1) && chart.small.has(unelide(next.raw)))
+      setCapital(next, false)
     if (end || !next) {
       lines.push(line)
       line = []
+      start = i + 1
     }
   })
   const [next = [], ...later] = section.after ?? []

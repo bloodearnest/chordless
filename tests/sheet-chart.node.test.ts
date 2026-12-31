@@ -99,13 +99,23 @@ describe('sheetChart', () => {
     const line = (words: string, chordpro: string | null = null) =>
       chartOf([bar(1, words, { section: 'VERSE', chords: [[0, 'C']] })], chordpro).split('\n')[2]
     for (const mark of ['.', ',', ';', ':', '!', '?', '…', '...', '–', '—', '?!'])
-      assert.equal(line(`Red, blue; and green${mark}`), '[C]Red, blue; and green')
+      assert.equal(line(`Red, blue; and green${mark}`), '[C]Red, blue, and green')
     assert.equal(line('“Red and blue green.”'), '[C]“Red and blue green”')
     assert.equal(line('(Red and blue green),'), '[C](Red and blue green)')
     assert.equal(line('Red and blue singin’.'), '[C]Red and blue singin’')
     // (and with the song's ChordPro to lay it out)
     const chart = '{comment: Verse}\nRed and\nBlue green'
     assert.equal(line('Red and, blue green.', chart), '[C]Red and')
+  })
+
+  it('has a comma for a full stop or a semicolon within a line, and leaves other marks', () => {
+    const line = (words: string) =>
+      chartOf([bar(1, words, { section: 'VERSE', chords: [[0, 'C']] })]).split('\n')[2]
+    assert.equal(line('Red. blue; and green'), '[C]Red, blue, and green')
+    assert.equal(line('“Red.” blue; and green'), '[C]“Red,” blue, and green')
+    // (a bracket needs neither)
+    assert.equal(line('(Red.) blue and green'), '[C](Red) blue and green')
+    assert.equal(line('Red... blue! and green'), '[C]Red... blue! and green')
   })
 
   it('has no mark before the chords played after a line’s last word, which stay where they are', () => {

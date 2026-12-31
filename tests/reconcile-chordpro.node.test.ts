@@ -246,6 +246,38 @@ describe('reconcileChordPro', () => {
     })
   })
 
+  describe('a new sentence, in words that only another section of the ChordPro runs together', () => {
+    // (Nothing Else: its chorus has "that You can do I just want You" on one line)
+    const chart =
+      '{comment: Chorus}\nMore than all that You can do I just want You to do and say\n\n{comment: Bridge}\nI just want You nothing else\nNothing else nothing else will do'
+    const linesOf = (words: string) =>
+      reconcileChordPro(
+        [section('BRIDGE', [words.split(' ').map(word => `${word} `)])],
+        chart
+      )[0]?.lines.map(line =>
+        line
+          .map(({ text }) => text)
+          .join('')
+          .trim()
+      )
+
+    it('is a new line, and a sentence that goes on in the line has no capital', () => {
+      assert.deepEqual(
+        linesOf('I just want You. Nothing else will do. I just want You. Nothing else will do'),
+        ['I just want You. nothing else will do.', 'I just want You. nothing else will do']
+      )
+    })
+
+    it('is not one for a word alone', () => {
+      assert.deepEqual(linesOf('I just want You. Nothing else will do. And'), [
+        'I just want You. nothing else will do. and',
+      ])
+      assert.deepEqual(linesOf('Do. I just want You. Nothing else'), [
+        'Do. I just want You. nothing else',
+      ])
+    })
+  })
+
   it('leaves a section that is only chords as it was made', () => {
     const chords: DerivedSection = {
       name: 'INTRO',
