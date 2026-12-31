@@ -246,7 +246,10 @@ for (const { width, height } of MOBILE_VIEWPORTS) {
     await page.setViewportSize({ width, height })
     await seedSetlist(page)
     await openApp(page)
-    await page.addInitScript(answers, { ...WHOLE, chordpro })
+    // (in this page too: its own check of the session would sign it out again)
+    const whole = { ...WHOLE, chordpro }
+    await page.evaluate(answers, whole)
+    await page.addInitScript(answers, whole)
     await keepSignIn(page)
     await page.goto(`/import-song/${ID}`)
 
