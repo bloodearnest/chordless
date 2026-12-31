@@ -209,12 +209,27 @@ function respell(word: Word, surface: string) {
   word.raw = lettersOf(surface)
 }
 
-/** A word the sheet spells as the ChordPro spells it with an elision ("ev'ry"): one piece, spelt the ChordPro's way */
+/**
+ * A hyphen that is part of a word, by the ChordPro ("Three-in-One"): the sheet has one between any two syllables, and says nothing of which are kept.
+ * Each is put after the syllable it follows
+ */
+function keepHyphens(word: Word, surface: string) {
+  const parts = surface.split(/(?<=[\p{L}\p{N}])-(?=[\p{L}\p{N}])/u).map(lettersOf)
+  const ends = new Set(parts.slice(0, -1).map((_, i) => parts.slice(0, i + 1).join('').length))
+  let at = 0
+  for (const piece of word.pieces) {
+    at += lettersOf(piece.text).length
+    if (ends.has(at) && !piece.text.endsWith('-')) piece.text += '-'
+  }
+}
+
+/** A word the sheet spells as the ChordPro spells it with an elision ("ev'ry"): one piece, spelt the ChordPro's way. One of the same letters has the ChordPro's hyphens */
 function spellAsChart(words: Word[], chart: ChartIndex) {
   for (const word of words) {
     const surface = chart.vocabulary.get(unelide(word.raw))
-    if (word.pieces.length === 1 && surface && lettersOf(surface) !== word.raw)
-      respell(word, surface)
+    if (!surface) continue
+    if (lettersOf(surface) === word.raw) keepHyphens(word, surface)
+    else if (word.pieces.length === 1) respell(word, surface)
   }
 }
 

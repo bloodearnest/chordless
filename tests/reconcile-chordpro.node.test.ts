@@ -73,6 +73,34 @@ describe('reconcileChordPro', () => {
     assert.equal(bridge?.chartLabel, null)
   })
 
+  it('keeps the hyphens of a word that the ChordPro writes with them, and no others', () => {
+    // (He Is Yahweh)
+    const line = (chart: string, ...words: string[]) =>
+      reconcileChordPro([section('VERSE', [words])], `{comment: Verse}\n${chart}`)[0]
+        ?.lines.flat()
+        .map(({ text }) => text)
+        .join('')
+        .trim()
+    assert.equal(
+      line(
+        'The Three-in-One, He is holy',
+        'The ',
+        'Three',
+        'in',
+        'One, ',
+        'He ',
+        'is ',
+        'ho',
+        'ly '
+      ),
+      'The Three-in-One, He is holy'
+    )
+    // (one the sheet has on one note already has them)
+    assert.equal(line('The Three-in-One', 'The ', 'Three-in-One '), 'The Three-in-One')
+    // (where the hyphen is between chords, "ho - [G]ly", it is only a syllable's)
+    assert.equal(line('He is ho - [G]ly', 'He ', 'is ', 'ho', 'ly '), 'He is holy')
+  })
+
   it('joins one that is printed in three, but not words that the ChordPro has side by side', () => {
     // (Remain: "For ev er")
     const line = (chart: string, ...words: string[]) =>
