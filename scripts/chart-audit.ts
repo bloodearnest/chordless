@@ -13,9 +13,9 @@
 import { createHash } from 'node:crypto'
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { auditChart, type Flag } from '../src/js/chart/chart-audit.ts'
 import { deriveFromLeadSheet } from '../src/js/chart/derived-chart.ts'
 import { readScorePdf } from '../src/js/score/score-pdfjs.ts'
-import { auditChart, type Flag } from './chart-audit-lib.ts'
 
 const KNOWN = join(import.meta.dirname, 'chart-audit-known.json')
 /** How many words of a flag are printed */

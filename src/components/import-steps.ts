@@ -1,5 +1,7 @@
 import { css, html, LitElement, nothing, type PropertyValues } from 'lit'
+import type { ChartAnnotations } from '../js/annotations/shown.ts'
 import { goTo } from '../js/app/navigation.ts'
+import type { Fault } from '../js/chart/chart-audit.ts'
 import { keyOfChart } from '../js/chart/chart-details.ts'
 import type { ChordDifferences } from '../js/chart/chord-differences.ts'
 import { ownOf } from '../js/chart/credits.ts'
@@ -14,6 +16,7 @@ import type { ExistingSong } from '../js/import/read-import.ts'
 import { sendSaved } from '../js/import/save-ready.ts'
 import {
   addsSheet,
+  asksDefault,
   asksKnown,
   type ImportChoices,
   isSameSong,
@@ -122,7 +125,7 @@ export class ImportSteps extends LitElement {
   declare _name: string
   /** The CCLI number it is reported as, where it has none of its own and the song has more than one */
   declare _reportedAs: string | null
-  /** Which of the song's own two versions is the default, where they differ */
+  /** Which of the song's own two versions is the default, where that is asked */
   declare _byDefault: VersionName
   /** The order the person set or confirmed: the parts of the default version's form */
   declare _structure: string[] | null
@@ -212,6 +215,11 @@ export class ImportSteps extends LitElement {
         border-radius: 4px;
         background: color-mix(in srgb, var(--color-warning, #f39c12) 12%, transparent);
         font-size: var(--font-ui-small);
+      }
+
+      .note ul {
+        margin: 0.3rem 0 0;
+        padding-left: 1.2rem;
       }
 
       fieldset {
@@ -514,9 +522,13 @@ export class ImportSteps extends LitElement {
 
   /** The version that will be the default of the two, which is the one the order is of */
   get #main(): VersionName {
-    const { sheet, differ } = this._preview as ImportPreview
-    if (!sheet) return 'chart'
-    return differ ? this._byDefault : this.#whole?.import.songSelect ? 'sheet' : 'chart'
+    const preview = this._preview as ImportPreview
+    if (!preview.sheet) return 'chart'
+    return asksDefault(preview)
+      ? this._byDefault
+      : this.#whole?.import.songSelect
+        ? 'sheet'
+        : 'chart'
   }
 
   /** The order the song is sung in, as it was worked out for that version */
@@ -596,7 +608,7 @@ export class ImportSteps extends LitElement {
       known: this._known && this.#asksKnown ? known[this._known] : none.known,
       name: this._name.trim() || null,
       reportedAs: this._known === 'both' && this.#numbers.length > 1 ? this._reportedAs : null,
-      byDefault: preview.differ ? this._byDefault : null,
+      byDefault: asksDefault(preview) ? this._byDefault : null,
       // (one that has had every section taken out, and was then skipped, is no order)
       structure: this._structure?.length ? { of: this.#main, steps: this._structure } : null,
     }
@@ -888,7 +900,8 @@ export class ImportSteps extends LitElement {
   // -- the song --
 
   #renderSong() {
-    const { chart, sheet, differ, differing, read } = this._preview as ImportPreview
+    const preview = this._preview as ImportPreview
+    const { chart, sheet, differ, differing, read } = preview
     const names: Record<Tab, string> = {
       sheet: t('check-tab-sheet'),
       music: t('check-tab-music'),
@@ -900,10 +913,11 @@ export class ImportSteps extends LitElement {
       ${this.#renderHave()} ${this.#renderUnsure()} ${this.#renderNoKey()}
       ${
         differ
-          ? html`<p class="note">${t('check-differ', { sections: new Intl.ListFormat('en').format(differing) })}</p>
-              ${takesDefault(this._preview as ImportPreview, this.#choices().known) ? this.#renderDefault() : nothing}`
+          ? html`<p class="note">${t('check-differ', { sections: new Intl.ListFormat('en').format(differing) })}</p>`
           : nothing
       }
+      ${this.#renderFaults()}
+      ${asksDefault(preview) && takesDefault(preview, this.#choices().known) ? this.#renderDefault() : nothing}
       ${
         tabs.length > 1
           ? html`<div role="tablist" aria-label=${t('check-tabs')} @keydown=${(event: KeyboardEvent) => this.#onTabKey(event, tabs)}>
@@ -929,6 +943,8 @@ export class ImportSteps extends LitElement {
             : html`<song-display
               .parsed=${(this._tab === 'sheet' && sheet ? sheet : chart).parsed}
               .cues=${this._tab === 'sheet' ? this.#cues : null}
+              .annotations=${this._tab === 'sheet' ? this.#faultNotes : null}
+              .annotatable=${false}
             ></song-display>`
         }
       </div>
@@ -943,6 +959,47 @@ export class ImportSteps extends LitElement {
       ${t('check-pdf-unsure')}
       <ul>${unsure.map(line => html`<li>${line}</li>`)}</ul>
     </div>`
+  }
+
+  /** What may have been read wrong from the lead sheet, each by its section */
+  #renderFaults() {
+    const { faults } = this._preview as ImportPreview
+    if (!faults.length) return nothing
+    const say = ({ section, kind, words }: Fault) =>
+      ({
+        start: t('check-fault-start', { section, words }),
+        end: t('check-fault-end', { section, words }),
+        part: t('check-fault-part', { section, words }),
+        bracket: t('check-fault-bracket', { section }),
+      })[kind]
+    return html`<div class="note faults">
+      ${t('check-faults')}
+      <ul>${faults.map(fault => html`<li>${say(fault)}</li>`)}</ul>
+    </div>`
+  }
+
+  /** The same, as notes on the sections of the lead sheet's chart (null for none: the chart is drawn as it is) */
+  get #faultNotes(): ChartAnnotations | null {
+    const { faults, sheet } = this._preview as ImportPreview
+    if (!faults.length || !sheet) return null
+    const note = ({ kind, words }: Fault, i: number) => ({
+      id: `fault-${i}`,
+      shared: false,
+      text: {
+        start: t('check-fault-here-start'),
+        end: t('check-fault-here-end'),
+        part: t('check-fault-here-part', { words }),
+        bracket: t('check-fault-here-bracket'),
+      }[kind],
+    })
+    return {
+      sections: sheet.parsed.sections.map((_, index) => ({
+        title: faults.flatMap((fault, i) => (fault.index === index ? [note(fault, i)] : [])),
+        lines: [],
+        bars: [],
+      })),
+      song: [],
+    }
   }
 
   /** The library has the song, and there is nothing to choose: what saving this one does to it */
@@ -976,7 +1033,7 @@ export class ImportSteps extends LitElement {
     await this.#preview(this._spaceId)
   }
 
-  /** The two say different things: which is the default */
+  /** The two say different things, or the lead sheet's may be wrong: which is the default */
   #renderDefault() {
     const pick = (value: VersionName, name: string) =>
       html`<label class="pick">

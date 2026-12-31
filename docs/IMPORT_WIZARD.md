@@ -52,7 +52,7 @@ Each song in it is one of these:
 | | What it says | What the person can do |
 |---|---|---|
 | incomplete | "Needs its lead sheet", "Needs its ChordPro", or "The lead sheet is in A, and the ChordPro in G" | open its SongSelect page, add or replace a file |
-| needs a decision | "Its sections have no names", "You have it, with other chords", "The two differ", "Is this order right?" | go through the steps |
+| needs a decision | "Its sections have no names", "Some of its words may be wrong", "You have it, with other chords", "The two differ", "Is this order right?" | go through the steps |
 | ready | new, the two agree, and the structure is sure | save it, alone or with every other that is ready, or look first |
 | nothing to do | "The same as yours" | nothing: it leaves the list |
 
@@ -72,6 +72,9 @@ Only those that apply are shown. A new song from the bookmarklet has two: how it
    sheet, and which key its chart goes to. Without that it looked as if the app had not known it (the owner, 2026-12-26, "Holy Forever (Christmas)").
 3. **Check the song.** The song as a setlist draws it: the lead sheet's words and chords, its sheet music, and the ChordPro. Sections where the
    two differ are marked, and here it asks which should be the default.
+   **Words that may have been misread from the lead sheet** are listed there too, and each has a note on its section (`likelyFaults`, `src/js/chart/chart-audit.ts`; the owner, 2026-12-31): a word or a few that the ChordPro
+   starts or ends a section with, and the section beside it has; a part of a word; a bracket on its own. It is the short list of the audit (DERIVED_CHARTS.md): it speaks of 5 of the 137 songs, and would have of 22 before the
+   converter was put right. It stops nothing. The person can have SongSelect's ChordPro as the default, and "Save them all" leaves such a song on the list and says why.
 4. **Check the structure.** The order it is sung in, which can be changed in the editor there is (`<structure-editor>`). An order from a lead sheet is only looked at.
    One from a ChordPro alone is a guess, and says so. It is open to be put right, with nothing to press first: "Looks right" keeps it as the checked one, which is what
    lists it beside the song in a setlist (RECONCILE.md, "Not a guess").

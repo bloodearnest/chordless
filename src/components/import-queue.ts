@@ -793,6 +793,7 @@ export class ImportQueue extends LitElement {
       sections: t('queue-look-sections'),
       known: t('queue-look-known'),
       differ: t('queue-look-differ'),
+      faults: t('queue-look-faults'),
       order: t('queue-look-order'),
     }[look]
   }

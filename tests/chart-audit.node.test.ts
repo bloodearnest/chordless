@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { auditChart } from '../scripts/chart-audit-lib.ts'
+import { auditChart, likelyFaults } from '../src/js/chart/chart-audit.ts'
 
 const CHART = [
   '{comment: Verse 1}\nShed for us His precious blood',
@@ -45,5 +45,47 @@ describe('auditChart', () => {
 
   it('does not say what a coda lacks, which is the end of a line', () => {
     assert.deepEqual(audit('{comment: CODA}\nWho can cease to sing'), [])
+  })
+})
+
+describe('likelyFaults', () => {
+  const TURNAROUND = '{comment: TURNAROUND}\n[C]'
+  const said = (...sections: string[]) =>
+    likelyFaults(sections.join('\n\n'), CHART).map(({ section, index, kind, words }) =>
+      [section, index, kind, words].join(' ')
+    )
+
+  it('says which words a section lacks at its start or end, where the section beside it has them', () => {
+    assert.deepEqual(said(VERSE.replace(' blood', ''), `${TURNAROUND}blood`), [
+      'VERSE 1 0 end blood',
+    ])
+    assert.deepEqual(said(`${TURNAROUND}Shed for`, VERSE.replace('Shed for ', '')), [
+      'VERSE 1 1 start Shed for',
+    ])
+    // (the sheet does not have it)
+    assert.deepEqual(said(VERSE.replace(' blood', ''), TURNAROUND), [])
+    // (nor is a long run one word gone, but a repeat the sheet writes another way)
+    const long = VERSE.replace('for us His precious blood', '')
+    assert.deepEqual(said(long, `${TURNAROUND}for us His precious blood`), [])
+  })
+
+  it('says a part of a word, and a bracket with no other, but not a singer’s sounds', () => {
+    assert.deepEqual(said(`${VERSE} ood.`), ['VERSE 1 0 part ood'])
+    assert.deepEqual(said(VERSE.replace('us', 'us)')), ['VERSE 1 0 bracket '])
+    assert.deepEqual(said(`${VERSE} who oh`), [])
+    assert.deepEqual(said(`${VERSE} yes`), [])
+  })
+
+  it('says it of a chart with no names too', () => {
+    assert.deepEqual(said('Shed for us His precious blood ood'), [' 0 part ood'])
+  })
+
+  it('says it once of a section that is sung again', () => {
+    const cut = `${VERSE} ood`
+    assert.deepEqual(said(cut, CHORUS, cut), ['VERSE 1 0 part ood'])
+  })
+
+  it('says nothing of a chart that is the ChordPro’s', () => {
+    assert.deepEqual(said(VERSE, TURNAROUND, CHORUS), [])
   })
 })
