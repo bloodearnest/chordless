@@ -113,7 +113,7 @@ strong one; more than ten words costs more). It uses no stored data, and the sam
 
 - **What the detector compares** (`deriveSections` and `toChordPro`): it leaves out what a chart leaves out (chords between two words
   that a chart would not write, bars with nothing sung), and is what the detector was measured with. Nobody sees it.
-- **What is stored and shown** (`sheetChart`, `src/js/chart/sheet-chart.ts`; `GENERATOR_VERSION` 19): the lead sheet's version of the song is the
+- **What is stored and shown** (`sheetChart`, `src/js/chart/sheet-chart.ts`; `GENERATOR_VERSION` 20): the lead sheet's version of the song is the
   lead sheet. It has:
   - **every chord the sheet has**, those between words and at the end of a line too;
   - **the sheet's own names** for its sections, never the ChordPro's, unless the sheet names none at all (docs/RECONCILE.md, "A sheet that
@@ -170,7 +170,7 @@ strong one; more than ten words costs more). It uses no stored data, and the sam
     the turnaround after it, and the first words of the next verse in its last (Here Is Love's "blood" and "Here is"). They go to their sections where all the words over those chords are such words, and
     their chords stay. With any others they are a singer's, and stay. A few words after all of a section's own, that only start another or are cut ("I will pro"), are left out;
   - **a 1st ending marked over its first bar only** goes as far as the repeat sign (`withWholeEndings`): Forever (We Sing Hallelujah)'s second verse ended with the first's "curse upon Him", for "forever broken";
-  - **a word the sheet prints in two pieces** ("king dom") is one where the ChordPro has it whole and never has the two side by side, though a line was ended between them as the
+  - **a word the sheet prints in two pieces, or three** ("king dom"; Remain's "For ev er", `GENERATOR_VERSION` 20) is one where the ChordPro has it whole and never has the two side by side, though a line was ended between them as the
     first is held long: To The One had "it is fin" and then "Ished, Stormed" (`GENERATOR_VERSION` 13; the owner, 2026-12-28). The ChordPro writes such a word "fin   -   ished", with any number of spaces;
   - **the ChordPro's capitals**, and one at the start of every line (a sheet has them where a sentence starts);
   - **a new line where the sheet starts a new sentence** (a full stop, ! or ?, then a capital), only between two words the ChordPro never has next to each
