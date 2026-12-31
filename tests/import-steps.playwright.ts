@@ -238,3 +238,31 @@ for (const { width, height } of MOBILE_VIEWPORTS) {
     await expect(steps.getByText('look right?')).toBeVisible()
   })
 }
+
+for (const { width, height } of MOBILE_VIEWPORTS) {
+  test(`what may have been misread fits a phone of ${width} x ${height}`, async ({ page }) => {
+    // (the sheet's verse stops part of the way into its last word)
+    const chordpro = WHOLE.chordpro.replace('[F#]', '[C]').replaceAll('Almighty', 'Almightyness')
+    await page.setViewportSize({ width, height })
+    await seedSetlist(page)
+    await openApp(page)
+    await page.addInitScript(answers, { ...WHOLE, chordpro })
+    await keepSignIn(page)
+    await page.goto(`/import-song/${ID}`)
+
+    const steps = page.locator('import-steps')
+    await expect(steps.getByText('Some words may have been misread')).toBeVisible()
+    await expect(steps.locator('.faults li').first()).toContainText(
+      'VERSE 1 has “Almighty”, which may be part of a word'
+    )
+    // (and on the song itself)
+    await expect(steps.locator('song-display .annotation').first()).toHaveText('Check “Almighty”')
+    expect(
+      await steps.evaluate(host => {
+        const body = host.shadowRoot?.querySelector('.body') as HTMLElement
+        return body.scrollWidth - body.clientWidth
+      })
+    ).toBeLessThanOrEqual(0)
+    await expect(steps.locator('footer .next')).toBeInViewport({ ratio: 1 })
+  })
+}

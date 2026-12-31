@@ -3,6 +3,7 @@
  * versions as `derived-rows.ts` makes them, how they differ, and the order each is sung in. Nothing is written here.
  */
 import { hasCcliBumph } from '../chart/ccli-licence.ts'
+import { type Fault, likelyFaults } from '../chart/chart-audit.ts'
 import { deriveFromLeadSheet } from '../chart/derived-chart.ts'
 import { hasSections, stanzasOf, withSections } from '../chart/mark-sections.ts'
 import { ChordProParser } from '../chart/parser.ts'
@@ -49,6 +50,8 @@ export interface ImportPreview {
   differ: boolean
   /** The sections they differ in, by name */
   differing: string[]
+  /** What is likely to have been read wrong from the lead sheet, by the ChordPro */
+  faults: Fault[]
 }
 
 /** Work out what a song will be in a library */
@@ -82,7 +85,7 @@ export async function previewImport(
   const stanzas = hasSections(text) ? [] : stanzasOf(text)
   const unnamed = stanzas.length ? stanzas : null
   if (!read.sheet)
-    return { read, chart, unnamed, unsure, sheet: null, differ: false, differing: [] }
+    return { read, chart, unnamed, unsure, sheet: null, differ: false, differing: [], faults: [] }
 
   const xml = writeMusicXml(read.sheet)
   const derived = await deriveFromLeadSheet(read.sheet, xml, text)
@@ -109,5 +112,6 @@ export async function previewImport(
     },
     differ: derived.proposal === 'two-rows',
     differing: [...new Set(differing)],
+    faults: likelyFaults(made, text),
   }
 }

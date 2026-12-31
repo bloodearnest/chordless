@@ -1425,6 +1425,8 @@ queue-look-known = You already have it, with another chart
 # A chart read from a PDF, with lines the reader was not sure of.
 queue-look-unsure = Some of its lines may have been misread
 queue-look-differ = Its lead sheet and its ChordPro differ
+# Its words may have been read wrong from the lead sheet.
+queue-look-faults = Some of its words may be wrong
 queue-look-order = Its order may be wrong
 queue-add-heading = Add songs
 queue-add-more = Add more songs
@@ -1528,6 +1530,19 @@ check-have-updates = You already have this song. Saving brings it up to date.
 check-have-other-key = Its chart goes from { $from } to { $to }. Setlists keep their keys.
 # { $sections } is a list of sections: "Verse 3 and Bridge".
 check-differ = The lead sheet and the ChordPro differ in { $sections }.
+# The lead sheet's words may have been read wrong: under it is a line for each of the four below.
+check-faults = Some words may have been misread from the lead sheet. Check these against the ChordPro:
+# { $section } is a section, "Verse 2", and { $words } a word or a few, which the ChordPro has there.
+check-fault-start = { $section } may be missing its first words: “{ $words }”
+check-fault-end = { $section } may be missing its last words: “{ $words }”
+# { $words } is a part of a word, "ing".
+check-fault-part = { $section } has “{ $words }”, which may be part of a word
+check-fault-bracket = { $section } has a bracket on its own
+# The same, as a short note beside the section where the song is shown.
+check-fault-here-start = Check the start
+check-fault-here-end = Check the end
+check-fault-here-part = Check “{ $words }”
+check-fault-here-bracket = Check the brackets
 check-default = Which should be the default?
 check-default-help = Both are kept, as variants.
 check-tabs = Ways to see the song

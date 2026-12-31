@@ -6,9 +6,9 @@
  * It reads the chart as it is shown. Nothing it says is certain to be wrong: a sheet has words a singer added on the recording, and a ChordPro
  * writes a repeat another way.
  */
-import { ChordProParser } from '../src/js/chart/parser.ts'
-import { type ChartIndex, indexChart } from '../src/js/chart/reconcile-chordpro.ts'
-import { boxLabel, INSTRUMENTAL } from '../src/js/chart/section-label.ts'
+import { ChordProParser } from './parser.ts'
+import { type ChartIndex, indexChart } from './reconcile-chordpro.ts'
+import { boxLabel, INSTRUMENTAL } from './section-label.ts'
 
 export type FlagKind =
   | 'bracket'
@@ -23,10 +23,25 @@ export type FlagKind =
   | 'missing-end'
 
 export interface Flag {
+  /** The section's name, and which it is of the chart's */
   section: string
+  index: number
   kind: FlagKind
   /** The words it is about, as letters */
   words: string[]
+}
+
+/**
+ * Something in a chart that is likely to be wrong, for whoever imports the song to look at: a word or a few that the ChordPro starts or ends a section
+ * with, and the section next to it has (`start`, `end`), a part of a word (`part`), or a bracket with no other (`bracket`)
+ */
+export interface Fault {
+  /** The section's name, and which it is of the chart's */
+  section: string
+  index: number
+  kind: 'start' | 'end' | 'part' | 'bracket'
+  /** The words, as they are written ('' for a bracket) */
+  words: string
 }
 
 /** How much of a section's pairs of words a section of the ChordPro has to have to be the one it is of */
@@ -101,7 +116,7 @@ export function auditChart(made: string, chordpro: string): Flag[] {
     .map(({ lines }) => lines.flat().map(({ surface }) => lettersOf(surface)))
     .filter(({ length }) => length)
   const known = new Set(sections.flat())
-  return new ChordProParser().parse(made).sections.flatMap((each): Flag[] => {
+  return new ChordProParser().parse(made).sections.flatMap((each, index): Flag[] => {
     const section = each.label ?? ''
     const text = each.lines.map(({ segments }) => segments.map(({ lyrics }) => lyrics).join(''))
     const words = text
@@ -112,7 +127,7 @@ export function auditChart(made: string, chordpro: string): Flag[] {
     if (!words.length) return []
     const flags: Flag[] = []
     const flag = (kind: FlagKind, about: string[] = []) =>
-      flags.push({ section, kind, words: about })
+      flags.push({ section, index, kind, words: about })
     const all = text.join('\n')
     if (all.split('(').length !== all.split(')').length) flag('bracket')
     if (text.some(line => /(?<!\.)[.;]\s+\S/.test(line))) flag('stop')
@@ -141,4 +156,84 @@ export function auditChart(made: string, chordpro: string): Flag[] {
     }
     return flags
   })
+}
+
+/** The most words of a fault at the start or the end of a section: more are a repeat that the ChordPro writes another way */
+const FAULT_WORDS = 3
+/** What is sung and is no part of a word, though it is how one starts */
+const SOUNDS = /^(?:a+h+|o+h*|hey|whoa|woah|yeah)$/
+
+/**
+ * What of the audit is likely to be a fault. Over the 137 songs the converter was made with it says something of five, where the audit has
+ * more than 200 things to say of 80: people stop reading what is mostly right. Before the converter knew what it does of the edges of sections it said something of 22
+ */
+export function likelyFaults(made: string, chordpro: string): Fault[] {
+  const wordsIn = (text: string) =>
+    text
+      .replace(/\[[^\]]*\]/g, '')
+      .split(/\s+/)
+      .map(text => ({ text, letters: lettersOf(text) }))
+      .filter(({ letters }) => letters)
+  const sections = new ChordProParser()
+    .parse(made)
+    .sections.map(({ lines }) =>
+      wordsIn(lines.map(({ segments }) => segments.map(({ lyrics }) => lyrics).join('')).join('\n'))
+    )
+  const chart = indexChart(chordpro).sections.flatMap(({ lines }) =>
+    lines.flat().map(({ surface }) => ({ text: surface, letters: lettersOf(surface) }))
+  )
+  const known = new Set(chart.map(({ letters }) => letters))
+  const isPart = (word: string) =>
+    !known.has(word) &&
+    !SOUNDS.test(word) &&
+    [...known].some(each => each.startsWith(word) || each.endsWith(word))
+  /** Words as somebody wrote them */
+  const written = (words: string[], from: { text: string; letters: string }[]) => {
+    const at = from.findIndex((_, i) => words.every((word, n) => from[i + n]?.letters === word))
+    return from
+      .slice(at, at + words.length)
+      .map(({ text }) => text)
+      .join(' ')
+      .replace(/[()]|^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '')
+  }
+  const faults = auditChart(made, chordpro).flatMap(({ section, index, kind, words }): Fault[] => {
+    const about = { section, index }
+    if (kind === 'bracket') return [{ ...about, kind: 'bracket', words: '' }]
+    if (words.length > FAULT_WORDS) return []
+    if (kind === 'unknown-word') {
+      const last = words.at(-1) as string
+      return isPart(last)
+        ? [
+            {
+              ...about,
+              kind: 'part',
+              words: written(words, sections[index] as ReturnType<typeof wordsIn>),
+            },
+          ]
+        : []
+    }
+    if (kind !== 'missing-start' && kind !== 'missing-end') return []
+    // (what is only played has no words to lack)
+    if (boxLabel(section).parts.every(part => INSTRUMENTAL.has(part.kind))) return []
+    const isBeside = [sections[index - 1], sections[index + 1]].some(beside => {
+      const letters = beside?.map(word => word.letters) ?? []
+      const run = words.join(' ')
+      return (
+        letters.slice(0, words.length).join(' ') === run ||
+        letters.slice(-words.length).join(' ') === run
+      )
+    })
+    if (!isBeside) return []
+    return [
+      { ...about, kind: kind === 'missing-end' ? 'end' : 'start', words: written(words, chart) },
+    ]
+  })
+  // (the same section sung again has the same fault)
+  return faults.filter(
+    (fault, i) =>
+      faults.findIndex(
+        each =>
+          each.section === fault.section && each.kind === fault.kind && each.words === fault.words
+      ) === i
+  )
 }

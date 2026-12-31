@@ -34,7 +34,7 @@ import { makeEntry, makeSetlist } from './builders.ts'
 import { installFakeAuthWorker } from './fake-auth-worker.ts'
 import { must } from './must.ts'
 import { clearToasts, shownToast, suppressConsoleLogs, waitUntil } from './test-helpers.ts'
-import { CHORUS, chartText, own, VERSE, waiting } from './waiting-songs.ts'
+import { CHORUS, chartText, own, sheetOf, VERSE, waiting } from './waiting-songs.ts'
 
 const { describe, it, beforeEach, afterEach } = window
 
@@ -538,6 +538,64 @@ describe('import-steps', () => {
     const main = must(made.find(({ isDefault }) => isDefault))
     expect(main.importSource).to.equal('songselect')
     expect(visited.at(-1)).to.equal(askedOf(main.uuid))
+  })
+
+  describe('a lead sheet that may have been read wrong', () => {
+    // (the sheet has "ever", for the ChordPro's "evermore")
+    const CUT = 'Sing to him for so ever'
+    const cut = (title: string, song = {}) =>
+      waiting(
+        title,
+        { chordpro: chartText(title, { chorus: `${CUT}more` }), musicxml: sheetOf(CUT) },
+        { ccli: '3333', ...song }
+      )
+
+    it('says where, in words and on the song, and the ChordPro can be the default', async () => {
+      const { text, $, element, press, choose, save } = await steps(cut('Cut'))
+      expect(element._preview?.differ).to.equal(false)
+      expect(text()).to.contain('CHORUS has “ever”, which may be part of a word')
+      expect(text()).to.contain('Which should be the default?')
+      const notes = () => {
+        const { annotations } = $('song-display') as SongDisplay
+        return annotations?.sections.map(({ title }) => title.map(each => each.text).join())
+      }
+      expect(notes()).to.deep.equal(['', 'Check “ever”', ''])
+      await press('#tab-chart')
+      expect(notes()).to.equal(undefined)
+      await choose('chart')
+      await save('.skip')
+      const [main, other] = await songs()
+      expect(main?.importSource).to.equal('songselect')
+      expect(other?.importSource).to.equal('songselect-lead-sheet')
+    })
+
+    it('says each kind of fault', async () => {
+      const { element, text } = await steps(cut('Kinds'))
+      const preview = must(element._preview)
+      const about = { section: 'VERSE 1', index: 0 }
+      element._preview = {
+        ...preview,
+        faults: [
+          { ...about, kind: 'start', words: 'Holy' },
+          { ...about, kind: 'end', words: 'God' },
+          { ...about, kind: 'bracket', words: '' },
+        ],
+      }
+      await element.updateComplete
+      expect(text()).to.contain('VERSE 1 may be missing its first words: “Holy”')
+      expect(text()).to.contain('VERSE 1 may be missing its last words: “God”')
+      expect(text()).to.contain('VERSE 1 has a bracket on its own')
+    })
+
+    it('is not saved with the others, and asks for no default where only one version is kept', async () => {
+      const look = async (whole: WaitingImport) =>
+        lookAt(await previewImport(whole as WaitingImport & { chordpro: string }, db))
+      expect(await look(cut('Held'))).to.equal('faults')
+      expect(await look(waiting('Fine'))).to.equal(null)
+      const { text } = await steps(cut('Mine', { songSelect: false, ccli: null }))
+      expect(text()).to.contain('Some words may have been misread')
+      expect(text()).not.to.contain('Which should be the default?')
+    })
   })
 
   it('moves between the ways to see the song with the arrow keys', async () => {

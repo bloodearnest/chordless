@@ -61,7 +61,7 @@ four at a time. `unpdf` stays a dependency (the Worker and the email Worker read
 
 ## The audit
 
-`just chart-audit ~/chordless/export` compares each chart, as it is shown, with SongSelect's ChordPro of the song, section by section (`scripts/chart-audit-lib.ts`): words a section has more or
+`just chart-audit ~/chordless/export` compares each chart, as it is shown, with SongSelect's ChordPro of the song, section by section (`src/js/chart/chart-audit.ts`): words a section has more or
 less, one word too, and where (its start, middle or end), words the ChordPro has nowhere, brackets and full stops. **Run it before and after every change to how a chart is made**, and raise nothing with
 the owner that it could have said. It exits with 1 where there is anything that is not known.
 
@@ -69,6 +69,7 @@ the owner that it could have said. It exits with 1 where there is anything that 
   `toChordPro`'s text, which nobody sees. It said nothing of the faults the owner found by reading on 2026-12-30 and 31.
 - **What is known is not checked** (`scripts/chart-audit-known.json`, `--accept`): it is what was there when it was last accepted. The rest is mostly a singer's words on the recording, and repeats the ChordPro writes another way.
   The file has hashes, never words.
+- **An import says the likeliest of it** (`likelyFaults`; IMPORT_WIZARD.md, step 3): few enough that they are read.
 - It is run by hand on the owner's computer: the exports are copyrighted, and CI has none.
 
 ## The detector

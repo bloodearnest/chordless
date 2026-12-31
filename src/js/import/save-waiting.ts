@@ -33,7 +33,7 @@ export interface ImportChoices {
   name: string | null
   /** The CCLI number a new variant with none of its own is reported as, where the song has more than one. Null for the song's */
   reportedAs: string | null
-  /** The version that is to be the default, where the two differ */
+  /** The version that is to be the default, where that is asked (`asksDefault`) */
   byDefault: VersionName | null
   /** The order the song is sung in, as the parts of the previewed version's form: null to leave it as it was worked out */
   structure: { of: VersionName; steps: string[] } | null
@@ -82,8 +82,18 @@ export function suggestedFor({ read, sheet }: ImportPreview): 'both' | 'skip' | 
   return isAnotherArrangement(differences) ? 'both' : 'skip'
 }
 
-/** Why a song is for a person to look at before it is saved: a chart from a PDF with lines that may be wrong, or one with no sections, the library's own copy, a lead sheet that differs, or an order that may be wrong */
-export type Look = 'unsure' | 'sections' | 'known' | 'differ' | 'order'
+/**
+ * Whether a person is asked which version should be the default: where the two differ, or the lead sheet may have been read wrong, and both are kept (SongSelect's always
+ * are: a chart of somebody's own that agrees with its lead sheet becomes one version with it)
+ */
+export const asksDefault = ({ differ, faults, read }: ImportPreview): boolean =>
+  differ || (faults.length > 0 && read.origin === SONGSELECT)
+
+/**
+ * Why a song is for a person to look at before it is saved: a chart from a PDF with lines that may be wrong, or one with no sections, the library's own copy, a lead
+ * sheet that differs, or one that may have been read wrong, or an order that may be wrong
+ */
+export type Look = 'unsure' | 'sections' | 'known' | 'differ' | 'faults' | 'order'
 
 /** Why a song should be looked at, or null for one that can be saved as it is */
 export function lookAt(preview: ImportPreview): Look | null {
@@ -92,6 +102,7 @@ export function lookAt(preview: ImportPreview): Look | null {
   if (asksKnown(preview)) return 'known'
   if (preview.unsure.length) return 'unsure'
   if (preview.differ) return 'differ'
+  if (preview.faults.length) return 'faults'
   // (an order guessed from a chart alone is saved as the guess it is, and is shown to nobody until someone has checked it)
   const structures = songStructures(preview.sheet?.form)?.structures ?? []
   return structures.some(({ isDefault, sure }) => isDefault && !sure) ? 'order' : null
