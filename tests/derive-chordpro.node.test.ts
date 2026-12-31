@@ -857,7 +857,7 @@ describe('deriveSections, for drawing', () => {
     })
   })
 
-  describe('a coda in the box of another section, jumped to in the middle of a word', () => {
+  describe('a coda in the box of another section', () => {
     const direction = (kind: ScoreDirection['kind'], al: ScoreDirection['al'] = null) => ({
       directions: [{ kind, al }],
     })
@@ -902,13 +902,230 @@ describe('deriveSections, for drawing', () => {
       assert.deepEqual(read, ['er ', 'riv'])
     })
 
-    it('has all its words where they are others, or the jump cuts no word, or there is none', () => {
+    it('does not say again a whole phrase, where the jump cuts no word', () => {
+      const same = ['C4:1:er', 'C4:1:runs', 'C4:2:on']
+      assert.equal(textOf(song('river', same)), 'Lamp')
+      // (nor over more than one bar)
+      const long = (last: string) =>
+        melodyOf(null, [
+          measure(1, ['C4:4:Clear'], {
+            section: 'CHORUS',
+            directions: [{ kind: 'segno' }, { kind: 'to-coda' }],
+          }),
+          measure(2, ['C4:4:as']),
+          measure(3, ['C4:4:day']),
+          measure(4, ['C4:4:Lamp'], { section: 'VERSE', ...direction('da-segno', 'coda') }),
+          measure(5, ['C4:4:as'], { ...direction('coda'), chords: [[0, 'F']] }),
+          measure(6, [`C4:4:${last}`], { chords: [[0, 'G']] }),
+        ])
+      assert.equal(textOf(long('day')), 'Lamp')
+      // (a line that goes on over the bar line, and ends another way)
+      assert.equal(textOf(long('night')), 'Lamp as night')
+    })
+
+    it('has the start of a line that ends another way, and drops it where a rest or a comma ends it', () => {
+      assert.equal(
+        textOf(song('river', ['C4:1:er', 'C4:1:runs', 'C4:2:home'])),
+        'Lamp er runs home'
+      )
+      assert.equal(textOf(song('river', ['C4:1:er', 'C4:1:runs,', 'C4:2:home'])), 'Lamp home')
+      assert.equal(textOf(song('river', ['C4:1:er', 'r:1', 'C4:2:home'])), 'Lamp home')
+      assert.equal(textOf(song('river', ['C4:1:er', 'C4:1:run-', 'C4:2:ning'])), 'Lamp er run ning')
+    })
+
+    it('has all its words where they are others, or there is none', () => {
       const same = ['C4:1:er', 'C4:1:runs', 'C4:2:on']
       assert.equal(textOf(song('riv-', ['C4:1:al', 'C4:3:song'])), 'Lamp al song')
       assert.equal(textOf(song('riv-', ['C4:1:er-', 'C4:3:song'])), 'Lamp er song')
-      assert.equal(textOf(song('river', same)), 'Lamp er runs on')
       assert.equal(textOf(song('riv-', same, false)), 'Lamp er runs on')
     })
+  })
+
+  it('does not lead into a coda with what is before it on the sheet, which goes back', () => {
+    // (Who You Say I Am: "I am", to its chorus's "chosen", is printed before the coda)
+    const score = melodyOf(null, [
+      measure(1, ['C4:4:chosen'], {
+        section: 'CHORUS',
+        directions: [{ kind: 'segno' }, { kind: 'to-coda' }],
+      }),
+      measure(2, ['C4:1:ooh', 'r:2', 'C4:1:I'], {
+        section: 'INSTRUMENTAL',
+        directions: [{ kind: 'da-segno', al: 'coda' }],
+      }),
+      measure(3, ['C4:4:Yes'], { section: 'ENDING', directions: [{ kind: 'coda' }] }),
+    ])
+    const read = deriveSections(score).map(({ lines }) =>
+      lines
+        .flat()
+        .map(({ text }) => text.trim())
+        .join(' ')
+    )
+    assert.deepEqual(read, ['chosen', 'ooh I', 'Yes'])
+  })
+
+  describe('the chords of a coda that says a line again', () => {
+    /** A chorus left for the coda after "my", which goes on to "King" with `there`, and the coda after a bridge: "King" with `coda` */
+    const song = (there: string[], coda: string[], end = 'C4:4:King') => {
+      const on = (chords: string[]) => ({
+        chords: chords.map((chord, i): [number, string] => [i, chord]),
+      })
+      return melodyOf(null, [
+        measure(1, ['C4:4:my'], {
+          section: 'CHORUS',
+          directions: [{ kind: 'segno' }, { kind: 'to-coda' }],
+        }),
+        measure(2, ['C4:4:King'], on(there)),
+        measure(3, ['C4:4:ooh'], {
+          section: 'BRIDGE',
+          directions: [{ kind: 'da-segno', al: 'coda' }],
+        }),
+        measure(4, [end], { directions: [{ kind: 'coda' }], ...on(coda) }),
+      ])
+    }
+    const read = (score: ReturnType<typeof song>) =>
+      deriveSections(score, { forDrawing: [0, 1, 2].map(box => ({ box, row: 0 })) }).map(
+        ({ name, lines, after }) => [
+          name,
+          lines
+            .flat()
+            .map(({ chord, text }) => `${chord ? `[${chord}]` : ''}${text}`)
+            .join('')
+            .trim(),
+          ...(after ?? []),
+        ]
+      )
+
+    it('are the chorus’s where they are the same, and the bridge has neither', () => {
+      const wanted = [
+        ['CHORUS', 'my [F]King'],
+        ['BRIDGE', 'ooh'],
+      ]
+      assert.deepEqual(read(song(['F'], ['F'])), wanted)
+      // (or the coda ends before the chorus does, or nobody plays)
+      assert.deepEqual(read(song(['F', 'G'], ['F'])).at(-1), ['BRIDGE', 'ooh'])
+      assert.deepEqual(read(song(['F'], ['N.C.', 'F'])), wanted)
+    })
+
+    it('are left out as far as it says the line again, where it goes on to a word or two of its own', () => {
+      const line = (from: number, chords: string[]) =>
+        ['great', 'King,'].map((word, i) =>
+          measure(from + i, [`C4:4:${word}`], { chords: [[0, chords[i] as string]] })
+        )
+      const score = melodyOf(null, [
+        measure(1, ['C4:4:my'], {
+          section: 'CHORUS',
+          directions: [{ kind: 'segno' }, { kind: 'to-coda' }],
+        }),
+        ...line(2, ['F', 'G']),
+        measure(4, ['C4:4:ooh'], {
+          section: 'BRIDGE',
+          directions: [{ kind: 'da-segno', al: 'coda' }],
+        }),
+        ...line(5, ['F', 'G']).map((bar, i) =>
+          i
+            ? bar
+            : { ...bar, directions: [{ kind: 'coda' as const, al: null, time: null, text: '' }] }
+        ),
+        measure(7, ['C4:4:yes'], { chords: [[0, 'C']] }),
+      ])
+      assert.deepEqual(read(score).at(-1), ['BRIDGE', 'ooh [C]yes'])
+    })
+
+    it('are a CODA with its words where they are others', () => {
+      assert.deepEqual(read(song(['F'], ['C'])), [
+        ['CHORUS', 'my [F]King'],
+        ['BRIDGE', 'ooh'],
+        ['CODA', '[C]King'],
+      ])
+      // (or on their own, where it has no words)
+      assert.deepEqual(read(song(['F'], ['C'], 'r:4')).at(-1), ['CODA', '[C]'])
+    })
+  })
+
+  describe('a verse that the coda finishes', () => {
+    /** Two verses that are left for the coda after "the": the 1st goes on, the 2nd has no words there. The coda is in the box of an interlude */
+    const both = (...syllables: string[]) => [note('C', 4, { duration: 4, syllables })]
+    const song = (end: string[], goesOn = ['veil'], section?: string, tag = true) =>
+      melodyOf(null, [
+        bar(both('hide', 'stand'), {
+          section: 'VERSE 1 & 2',
+          directions: ['segno', 'to-coda'].map(
+            kind => ({ kind, al: null, time: null, text: '' }) as ScoreDirection
+          ),
+        }),
+        bar(both(...goesOn)),
+        measure(3, ['C4:4:ooh'], {
+          section: 'INTERLUDE',
+          directions: [{ kind: 'da-segno', al: 'coda' }],
+        }),
+        measure(4, end, {
+          ...(section ? { section } : {}),
+          directions: [{ kind: 'coda' }],
+          chords: [[0, 'F']],
+        }),
+        ...(tag ? [measure(5, ['C4:4:Now'], { section: 'TAG' })] : []),
+      ])
+    const parts = [
+      { box: 0, row: 0 },
+      { box: 0, row: 1 },
+      { box: 1, row: 0 },
+      { box: 2, row: 0 },
+    ]
+    const read = (score: ReturnType<typeof song>) =>
+      deriveSections(score, { forDrawing: parts }).map(({ lines }) =>
+        lines
+          .flat()
+          .map(({ text }) => text)
+          .join('')
+          .trim()
+      )
+
+    it('has its words, and neither the other verse’s nor the interlude has them', () => {
+      // (Cornerstone's third verse: "before the throne", where the second has "the veil")
+      assert.deepEqual(read(song(['C4:4:throne.'])), ['hide veil', 'stand throne.', 'ooh', 'Now'])
+    })
+
+    it('leaves the pickup in it to the next section', () => {
+      assert.deepEqual(read(song(['C4:1:throne.', 'r:2', 'C4:1:And'])), [
+        'hide veil',
+        'stand throne.',
+        'ooh',
+        'And Now',
+      ])
+    })
+
+    it('has them where the coda is the end of the sheet, but not where it has a box of its own', () => {
+      const score = song(['C4:4:throne.'], ['veil'], undefined, false)
+      assert.deepEqual(read(score), ['hide veil', 'stand throne.', 'ooh'])
+      assert.equal(read(song(['C4:4:throne.'], ['veil'], 'ENDING')).at(-1), 'throne.')
+    })
+
+    it('is not one that has words of its own there', () => {
+      assert.deepEqual(read(song(['C4:4:throne.'], ['veil', 'fall']))[1], 'stand fall')
+    })
+  })
+
+  it('does not finish a word that goes back into the repeat with one after the endings', () => {
+    // (Cornerstone's INTERLUDE is in its chorus's 1st ending: "Christ a-", to "lone", and after the endings the chorus's last "all")
+    const ending = (label: string) => ({ label, start: true, stop: true, closed: false })
+    const score = melodyOf(null, [
+      measure(1, ['C4:2:lone', 'C4:2:Lord'], { section: 'CHORUS', repeatStart: true }),
+      measure(2, ['C4:4:ooh'], { section: 'INTERLUDE', ending: ending('1') }),
+      measure(3, ['C4:2:Christ', 'C4:2:a-'], { ending: ending('1'), barline: 'repeat-end' }),
+      measure(4, ['C4:4:of'], { ending: ending('2') }),
+      measure(5, ['C4:4:all'], { chords: [[0, 'F']] }),
+    ])
+    const interlude = deriveSections(score, {
+      forDrawing: [
+        { box: 0, row: 0 },
+        { box: 1, row: 0 },
+      ],
+    }).at(-1)
+    assert.deepEqual(
+      interlude?.lines.flat().map(({ text }) => text),
+      ['ooh ', 'Christ ', 'a']
+    )
+    assert.deepEqual(interlude?.after, [['F']])
   })
 
   it('makes only the parts asked for', () => {

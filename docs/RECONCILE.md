@@ -256,7 +256,7 @@ From the church's songs, gone through one at a time with the owner against the P
   box; a box named for more sections than its rows is one of them each time through (Majesty), unless the chart has them as one
   ("sung together", You Are Holy); a name the words fit well enough is the name's (Worthy Of It All); a plain name with no other
   of its kind in the chart is that one again (Saviour Of The World's bridge, twice round); a number past the chart's last of its
-  kind is that last (CHORUS 3, where the chart stops at Chorus 2); an unboxed coda of 8 bars or more is a section of its own.
+  kind is that last (CHORUS 3, where the chart stops at Chorus 2); an unboxed coda of 8 bars or more is a section of its own, and so is a shorter one with a line of words that the section it is jumped to from does not go on with (`FORM_VERSION` 14).
 - **A section the sheet does not box is "within" the box its words are in** (`by: 'within'`, sure): the owner's decision, not
   bindings of a range of bars, which only two songs needed (Love Came Down's interludes and tag; Our God He Reigns, whose sheet
   names no sections: its boxes are now put there from the chart's words, "A sheet that names no sections" above). It is not a step of the

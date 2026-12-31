@@ -100,7 +100,7 @@ strong one; more than ten words costs more). It uses no stored data, and the sam
 
 - **What the detector compares** (`deriveSections` and `toChordPro`): it leaves out what a chart leaves out (chords between two words
   that a chart would not write, bars with nothing sung), and is what the detector was measured with. Nobody sees it.
-- **What is stored and shown** (`sheetChart`, `src/js/chart/sheet-chart.ts`; `GENERATOR_VERSION` 17): the lead sheet's version of the song is the
+- **What is stored and shown** (`sheetChart`, `src/js/chart/sheet-chart.ts`; `GENERATOR_VERSION` 18): the lead sheet's version of the song is the
   lead sheet. It has:
   - **every chord the sheet has**, those between words and at the end of a line too;
   - **the sheet's own names** for its sections, never the ChordPro's, unless the sheet names none at all (docs/RECONCILE.md, "A sheet that
@@ -143,8 +143,16 @@ strong one; more than ten words costs more). It uses no stored data, and the sam
     note, which has no words and does not end it (Holding Nothing Back had "I give ev" and then "’Rything for You"). Only the row of words that began it has its end; where it begins
     in an ending nobody sings, that ending's words lead into the next section (There Is No Striving's intro). The chords of that bar are in both sections, and are written once where
     the ChordPro puts the words together in one of them (`DerivedWord.shared`);
-  - **a coda in the box of another section, jumped to in the middle of a word,** does not say again what the section it leaves goes on with: Holding Nothing Back had "’rything for me",
-    the end of its CHORUS, after its VERSE 2 (`sungBeforeCoda`). Only the same words, in the coda's first bar; their chords stay;
+  - **a coda is not of the section it happens to be printed under** (`codaWords`, `GENERATOR_VERSION` 18; the owner, 2026-12-31). A sheet jumps to its coda from the chorus, and has it after
+    the bridge or a verse, whose box it is then in, often with a bar or two before a box of its own:
+    - what it says again of the line it is jumped to from is left out, with its chords where they are the same: some 30 of 137 songs ended a bridge or a verse with the chorus's last line. Only up
+      to the end of a phrase (a mark, or a beat's rest), or of a word where the jump cuts one (Holding Nothing Back's "’rything for me");
+    - where it says only that, or nothing, **to other chords** (the last time, on the home chord: Refiner's Fire), it is a section, **CODA**, with its words and chords: they are in no other section;
+    - **a line of its own** (four words or more, with no box within two bars of the sign) is one too: Who You Say I Am. One of eight bars was one already (`sheetSections`, `FORM_VERSION` 14);
+    - **where it finishes a verse** that has no words where the others go on, it is that verse's end: Cornerstone's third verse is "before the throne", and had the second's "the veil" (`codaVerseOf`);
+  - **a word cut by the repeat** ("Christ a-", back to "lone") is not finished with a word after the endings: Cornerstone's INTERLUDE had "Christ aall";
+  - **a word the sheet joins** ("nev-er-fail-ing") is two where the ChordPro has the two side by side and never has it whole, each of three letters or more (a chart has "un til" where a
+    chord is in the word). A bar line in the ChordPro (`Singing[|]oh`) is between two words;
   - **a word the sheet prints in two pieces** ("king dom") is one where the ChordPro has it whole and never has the two side by side, though a line was ended between them as the
     first is held long: To The One had "it is fin" and then "Ished, Stormed" (`GENERATOR_VERSION` 13; the owner, 2026-12-28). The ChordPro writes such a word "fin   -   ished", with any number of spaces;
   - **the ChordPro's capitals**, and one at the start of every line (a sheet has them where a sentence starts);

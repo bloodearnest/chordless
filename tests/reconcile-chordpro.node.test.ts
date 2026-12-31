@@ -278,6 +278,59 @@ describe('reconcileChordPro', () => {
     })
   })
 
+  it('makes two of a word the sheet joins, where the ChordPro has the two side by side', () => {
+    const chart = '{comment: Verse}\nYou are never failing un til the end'
+    const line = (...words: string[]) =>
+      reconcileChordPro([section('VERSE', [words])], chart)[0]
+        ?.lines.flat()
+        .map(({ text }) => text)
+        .join('')
+        .trim()
+    assert.equal(line('You ', 'are ', 'nev', 'er', 'fail', 'ing '), 'You are never failing')
+    // (not one that a chart has in two pieces)
+    assert.equal(line('You ', 'are ', 'un', 'til '), 'You are until')
+    assert.equal(
+      reconcileChordPro(
+        [section('VERSE', [['nev', 'er', 'fail', 'ing ']])],
+        `${chart} neverfailing`
+      )[0]
+        ?.lines.flat()
+        .map(({ text }) => text)
+        .join(''),
+      'Neverfailing '
+    )
+  })
+
+  it('keeps the words of a coda in it, though the ChordPro ends the section before it with them', () => {
+    // (Refiner's Fire: "ready to do Your will")
+    const chart = '{comment: Chorus}\nI choose to be holy ready to serve\nready to serve'
+    const made = (name: string) =>
+      reconcileChordPro(
+        [
+          section('CHORUS', [['I ', 'choose ', 'to ', 'be ', 'holy ', 'ready ', 'to ', 'serve ']]),
+          section(name, [['ready ', 'to ', 'serve ']]),
+        ],
+        chart
+      ).map(({ lines }) => lines.flat().filter(({ text }) => text.trim()).length)
+    assert.deepEqual(made('CODA'), [8, 3])
+    assert.deepEqual(made('TAG'), [11, 0])
+  })
+
+  it('reads a bar line of the ChordPro as between two words', () => {
+    const chart = '{comment: Interlude}\nSinging[|][D]oh now'
+    const [made] = reconcileChordPro(
+      [section('INTERLUDE', [['Sing', 'ing: ', 'Oh ', 'now ']])],
+      chart
+    )
+    assert.equal(
+      made?.lines
+        .flat()
+        .map(({ text }) => text)
+        .join(''),
+      'Singing: oh now '
+    )
+  })
+
   it('leaves a section that is only chords as it was made', () => {
     const chords: DerivedSection = {
       name: 'INTRO',

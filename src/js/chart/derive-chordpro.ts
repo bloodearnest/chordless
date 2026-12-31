@@ -8,9 +8,9 @@
 import { isSungNote, type Score, type ScoreMeasure, type ScoreNote } from '../score/score.ts'
 import {
   barsByPass,
+  type CodaWords,
+  codaWords,
   goesThrough,
-  landingBars,
-  type Played,
   playOrder,
   playSteps,
   type SheetSection,
@@ -214,34 +214,6 @@ function unfinishedAt(m: ScoreMeasure): number | null {
   return worded.at(-1)?.syllables.some(s => s.trim().endsWith('-')) ? item(worded, 0).start : null
 }
 
-/**
- * Where the words of a coda stop being what was sung already, when the music jumps to it in the middle of a word: "You gave ev-" and, in the coda,
- * "'rything for me", which is what comes next where the jump is not taken too. The section it leaves has them (Holding Nothing Back: its coda is in the
- * box of VERSE 2, and they are the end of the CHORUS). Only where they are the same words, up to the end of the coda's first measure
- */
-function sungBeforeCoda(measures: ScoreMeasure[], order: Played[]): Pickup | null {
-  const [coda] = landingBars(measures)
-  // (a sheet with no coda has its segno here, which is jumped back to: a coda is always further on)
-  const at = order.findIndex(({ measure }, i) => {
-    const from = order[i - 1]?.measure
-    return measure === coda && from !== undefined && from < measure - 1
-  })
-  const left = order[at - 1]?.measure
-  if (coda === undefined || left === undefined || unfinishedAt(item(measures, left)) === null)
-    return null
-  const wordsAt = (index: number) =>
-    sungNotes(item(measures, index)).filter(e => e.syllables.some(s => s.trim()))
-  const lettersOf = (e: ScoreNote | undefined) =>
-    e?.syllables.map(s => s.toLowerCase().replace(/[^\p{L}-]/gu, '')).join('/')
-  const next = wordsAt(left + 1)
-  const words = wordsAt(coda)
-  const same = words.findIndex((e, i) => lettersOf(e) !== lettersOf(next[i]))
-  const last = words[(same < 0 ? words.length : same) - 1]
-  // (a word that both begin and only one ends that way is not the same)
-  if (!last || last.syllables.some(s => s.trim().endsWith('-'))) return null
-  return { index: coda, at: last.start + last.duration }
-}
-
 /** The last syllables, where they lead back into the repeat: they are in an ending that goes back, after a rest */
 function tokensBack(measures: ScoreMeasure[], tokens: Token[]): Token[] {
   const { measure } = tokens.at(-1) as Token
@@ -315,13 +287,44 @@ function tailAt(
   return end > 0 ? { index: from, at: end, begunIn } : null
 }
 
+/** A verse that ends in the coda: the box it is in, its row, and the coda's bars */
+interface CodaVerse {
+  box: number
+  row: number
+  bars: number[]
+}
+
+/**
+ * The verse that a coda finishes: the last row of a box that the coda is jumped to from, which has no words where the other rows go on ("before
+ * the veil", and in the coda "the throne": Cornerstone's third verse). The coda is only the end of a line, and is of no other section
+ */
+function codaVerseOf(
+  measures: ScoreMeasure[],
+  secs: SheetSection[],
+  coda: CodaWords | null
+): CodaVerse | null {
+  if (!coda || coda.said || !coda.others) return null
+  const box = secs.findIndex(({ from, to }) => coda.left >= from && coda.left < to)
+  const { from, to } = item(secs, box)
+  const row = rowsIn(measures.slice(from, coda.left + 1)) - 1
+  const after = rowsIn(measures.slice(coda.left + 1, to))
+  // (a coda with a box of its own is a section)
+  const isBox = secs.some(sec => sec.from === coda.coda)
+  if (row < 1 || !after || after > row || isBox) return null
+  const end = secs.find(sec => sec.from > coda.coda)?.from ?? measures.length
+  const bars = measures.flatMap((_, i) => (i >= coda.coda && i < end ? [i] : []))
+  return { box, row, bars }
+}
+
 function windowsOf(
   measures: ScoreMeasure[],
   pickupIn: Pickup | null,
   pickupOut: Pickup | null,
   tailIn: Tail | null,
   tailOut: Tail | null,
-  sungBefore: Pickup | null,
+  coda: CodaWords | null,
+  codaVerse: CodaVerse | null,
+  codaEnd: number,
   home: number[],
   section: number
 ): Window[] {
@@ -329,11 +332,26 @@ function windowsOf(
   if (pickupIn) out.push({ index: pickupIn.index, from: pickupIn.at, to: Infinity, pickup: true })
   measures.forEach((_, i) => {
     if (home[i] !== section) return
-    const begun = [tailIn, sungBefore].find(each => each?.index === i)
+    // (the coda is the end of a verse, which has it: codaVerseOf)
+    if (codaVerse?.bars.includes(i)) return
+    // (what a coda says that the section it is jumped to from goes on with is that one's, chords and all: "have Your way in me", and in the coda again. One with
+    // other chords is a section, and has its words)
+    const said = coda && i >= coda.coda && coda.chords !== 'other' ? coda.said : null
+    const isSame = coda?.chords === 'same' && i >= coda.coda
+    if (isSame && !coda.others && i < codaEnd) return
+    if (isSame && said && i < said.bar) return
+    const isSaid = said && i <= said.bar
+    const begun = isSaid
+      ? said.bar === i
+        ? said.at
+        : Number.POSITIVE_INFINITY
+      : tailIn?.index === i
+        ? tailIn.at
+        : null
     out.push({
       index: i,
-      from: begun?.at ?? 0,
-      ...(begun ? { chordFrom: 0 } : {}),
+      from: begun ?? 0,
+      ...(begun === null || (isSaid && isSame) ? {} : { chordFrom: 0 }),
       to: pickupOut && pickupOut.index === i ? pickupOut.at : Infinity,
     })
   })
@@ -586,6 +604,10 @@ export function deriveSections(
   const steps = drawing ? playSteps(score, order) : []
   // (a lone pickup before the first box was taken into it: the boxes are still counted as the sheet has them)
   const taken = sheetSections(score).length - secs.length
+  const coda = codaWords(score)
+  const codaVerse = codaVerseOf(ms, secs, coda)
+  /** The bar after the coda's last: the next box */
+  const codaEnd = secs.find(({ from }) => coda && from > coda.coda)?.from ?? ms.length
   const home = homeOf(ms, secs)
   /** The passes a box is read for, from 1 */
   const passesOf = (k: number): number[] => {
@@ -602,6 +624,8 @@ export function deriveSections(
     const last = s.from - 1
     // (an ending that is not the last of its brackets goes back to repeat: the lead-in under the last leaves the section)
     if (staysInRepeat(ms, last)) return null
+    // (nor does what is printed before a coda lead into it: the music goes back from there, and comes to the coda by a jump)
+    if (s.from === coda?.coda) return null
     // (a 2nd ending that no row of the section before sings, as it has the one: its words into this one would be in neither)
     const read = drawing?.filter(part => part.box === k - 1 + taken).map(part => part.row + 1)
     if (read && options.lastRowLastPass) read.push(topEnding(ms, last))
@@ -620,7 +644,6 @@ export function deriveSections(
     // (nobody has the start of it: its end stays where it is)
     return tail && passesOf(k - 1).some(pass => playsIn(ms, tail.begunIn, pass)) ? tail : null
   })
-  const sungBefore = sungBeforeCoda(ms, order)
   secs.forEach((sec, k) => {
     const box = k + taken
     const isOwn = (bar: number) => home[bar] === k
@@ -630,7 +653,9 @@ export function deriveSections(
       pickups[k + 1] ?? null,
       tails[k] ?? null,
       tails[k + 1] ?? null,
-      sungBefore,
+      coda,
+      codaVerse,
+      codaEnd,
       home,
       k
     )
@@ -681,11 +706,38 @@ export function deriveSections(
     /** Whether a bar after the endings is another row's, and not this one's */
     const isOthers = (r: number, w: Window) =>
       passes.has(passOf(r)) && !comesTo(r, w) && wanted?.some(other => comesTo(other, w))
+    /**
+     * Whether a bar after the endings follows one that goes back in the middle of a word: that word is finished where the repeat starts, and not here
+     * ("Christ a-", to the chorus's "lone", and after the endings the "all" of its last "Lord of all": Cornerstone's INTERLUDE)
+     */
+    const isAfterBack = (r: number, w: Window) => {
+      if (!afterEndings(w) || !passes.has(passOf(r)) || comesTo(r, w)) return false
+      const back = ms.flatMap((m, i) =>
+        i < w.index && home[i] === k && m.barline === 'repeat-end' && playsIn(ms, i, passOf(r))
+          ? sungNotes(m).slice(-1)
+          : []
+      )
+      return back
+        .slice(-1)
+        .some(({ syllables }) => syllables.some(each => each.trim().endsWith('-')))
+    }
     /** The windows a row plays */
     const played = (r: number) => {
       const go = goes?.[r]
       const pass = inPass(ms, windows, passOf(r))
-      if (!go) return pass.filter(w => !(afterEndings(w) && isOthers(r, w)))
+      if (codaVerse?.box === k && codaVerse.row === r)
+        return [
+          ...pass.filter(w => w.index <= (coda as CodaWords).left),
+          // (but for the pickup in it into the next section)
+          ...codaVerse.bars.map((index): Window => {
+            const into = pickups.find(each => each?.index === index)
+            return { index, from: 0, to: into?.at ?? Number.POSITIVE_INFINITY }
+          }),
+        ]
+      if (!go)
+        return pass
+          .filter(w => !(afterEndings(w) && isOthers(r, w)))
+          .map(w => (isAfterBack(r, w) ? { ...w, from: Infinity, chordFrom: w.from } : w))
       // (a bar of another box, the pickup into this one or the end of its last word, is in no go of this one)
       return windows.filter(w =>
         w.pickup || w.index < sec.from || w.index >= sec.to
@@ -696,8 +748,11 @@ export function deriveSections(
     for (const r of [...new Set(wanted ?? verses)].sort((a, b) => a - b)) {
       const mine = played(r)
       const row = goes ? (lastRow as number) : r
-      const shared = drawing ? sharedBars(ms, mine, row) : null
-      for (const w of mine) if (afterEndings(w) && comesTo(r, w)) shared?.add(w.index)
+      const shared = drawing ? sharedBars(ms, mine, row) : new Set<number>()
+      for (const w of mine) if (afterEndings(w) && comesTo(r, w)) shared.add(w.index)
+      // (the coda's words are written once, under the first row)
+      if (codaVerse?.box === k && codaVerse.row === r)
+        for (const bar of codaVerse.bars) shared.add(bar)
       const tokens = tokensOf(ms, mine, row, shared)
       if (!tokens.length) continue
       const back = tokensBack(ms, tokens)

@@ -23,7 +23,8 @@ export interface SheetSection {
 /**
  * The sections a sheet is boxed into, in order; measures before the first box are a section of no name. A coda the sheet does not box
  * is a section too, "CODA" (Great Is Your Faithfulness: its bridge is the coda, inside the VERSE 2 box), where it is eight bars or
- * more; a box that starts at it, or within two bars of its sign, is the coda's own.
+ * more, or has a line of words that is not what the music it is jumped to from goes on with, or its words to other chords (`codaWords`); a box
+ * that starts at it, or within two bars of its sign, is the coda's own.
  */
 export function sheetSections(melody: Score): SheetSection[] {
   const ms = melody.measures
@@ -33,9 +34,12 @@ export function sheetSections(melody: Score): SheetSection[] {
   // sheets of a library, a coda's own section from eight bars bound most with no question)
   const nextBox = ms.findIndex((m, i) => i > coda && m.section)
   const short = coda >= 0 && (nextBox < 0 ? ms.length : nextBox) - coda < CODA_BARS
+  const words = coda < 0 ? null : codaWords(melody)
+  const isOwn =
+    words?.chords === 'other' || (!boxed && (!short || (words?.others ?? 0) >= CODA_WORDS))
   const out: SheetSection[] = []
   ms.forEach((m, i) => {
-    const name = m.section ?? (i === coda && !boxed && !short ? 'CODA' : null)
+    const name = m.section ?? (i === coda && isOwn ? 'CODA' : null)
     if (name || i === 0) {
       const last = out[out.length - 1]
       if (last) last.to = i
@@ -47,6 +51,8 @@ export function sheetSections(melody: Score): SheetSection[] {
 
 /** The fewest bars an unboxed coda has to be a section of its own */
 const CODA_BARS = 8
+/** The fewest words of its own that a shorter one has to be */
+const CODA_WORDS = 4
 
 const hasDirection = (m: ScoreMeasure | undefined, kind: string) =>
   !!m?.directions.some(d => d.kind === kind)
@@ -74,6 +80,91 @@ export function landingBars(ms: ScoreMeasure[]): number[] {
     ? ms.findIndex(m => hasDirection(m, 'segno'))
     : -1
   return [coda, segno].filter(at => at >= 0)
+}
+
+/** What a sheet's coda says, against what the music that jumps to it goes on with where the jump is not taken */
+export interface CodaWords {
+  /** The coda's first bar, and the last bar before the jump to it */
+  coda: number
+  left: number
+  /** Where the words stop that are the same as those after `left` (null: the first is another) */
+  said: { bar: number; at: number } | null
+  /** How many words it has after those, up to the next box */
+  others: number
+  /**
+   * Whether what it says again has the chords that are there after `left` too (`same`), or it says nothing else and ends another way (`other`: the
+   * last time, on the home chord). Null where it says nothing again, or goes on to words of its own with other chords under those before
+   */
+  chords: 'same' | 'other' | null
+}
+
+/**
+ * The words of a coda. It mostly says again the end of the line it is jumped to from ("have Your way in me", and in the coda "have Your way in
+ * me"), which the section it leaves has. Null where the sheet has no coda, or never jumps to it
+ */
+export function codaWords(melody: Score): CodaWords | null {
+  const ms = melody.measures
+  const coda = codaStart(ms)
+  if (coda < 0) return null
+  const order = playOrder(melody)
+  const at = order.findIndex(
+    ({ measure }, i) => measure === coda && i > 0 && (order[i - 1] as Played).measure < coda - 1
+  )
+  const left = order[at - 1]?.measure
+  if (left === undefined) return null
+  const nextBox = ms.findIndex((m, i) => i > coda && m.section)
+  const end = nextBox < 0 ? ms.length : nextBox
+  const wordsFrom = (from: number, to: number) =>
+    ms.slice(from, to).flatMap((m, i) =>
+      m.voices
+        .flat()
+        .filter(isSungNote)
+        .sort((a, b) => a.start - b.start)
+        .flatMap(note => {
+          const text = note.syllables.find(each => each.trim())?.trim()
+          const letters = text?.toLowerCase().replace(/[^\p{L}\p{N}-]/gu, '')
+          return text
+            ? [{ bar: from + i, start: note.start, at: note.start + note.duration, letters, text }]
+            : []
+        })
+    )
+  const words = wordsFrom(coda, end)
+  const next = wordsFrom(left + 1, left + 1 + end - coda)
+  const other = words.findIndex(({ letters }, i) => letters !== next[i]?.letters)
+  let same = other < 0 ? words.length : other
+  // (only up to the end of a phrase: the start of a line that then ends another way is that line's. "always faithful I believe", for "always faithful to". But where
+  // the jump is in the middle of a word, whose end cannot be left alone, up to the end of any word)
+  const isCut = wordsFrom(left, left + 1)
+    .at(-1)
+    ?.text.endsWith('-')
+  const isEnd = (i: number) => {
+    const [word, after] = [words[i], words[i + 1]]
+    if (!word || !after) return !word?.text.endsWith('-')
+    if (isCut || word.text.endsWith('-')) return !word.text.endsWith('-')
+    const between = ms.slice(word.bar, after.bar).reduce((sum, { length }) => sum + length, 0)
+    return /[.,;:!?]["”’)]*$/.test(word.text) || between + after.start - word.at >= 1
+  }
+  while (same > 0 && !isEnd(same - 1)) same--
+  const last = words[same - 1]
+  const others = words.slice(same).filter(({ text }) => !text.endsWith('-')).length
+  // (all of it, where it has no words but those)
+  const to = others ? last && { bar: last.bar, at: last.at } : { bar: end - 1, at: Infinity }
+  const chordsFrom = (from: number, count: number, at: number) =>
+    ms
+      .slice(from, from + count)
+      .flatMap(({ chords }, i) =>
+        chords.filter(({ start, text }) => text !== 'N.C.' && (i < count - 1 || start < at))
+      )
+  let chords: CodaWords['chords'] = null
+  if (to) {
+    const count = to.bar - coda + 1
+    const there = chordsFrom(left + 1, count, Infinity)
+    // (it can end before the other does)
+    const isSame = chordsFrom(coda, count, to.at).every(({ text }, i) => text === there[i]?.text)
+    if (isSame) chords = 'same'
+    else if (!others) chords = 'other'
+  }
+  return { coda, left, said: last ? { bar: last.bar, at: last.at } : null, others, chords }
 }
 
 /** Whether the ending's numbers ("1", "2,3") include this pass */
