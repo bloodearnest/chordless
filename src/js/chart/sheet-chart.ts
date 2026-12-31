@@ -54,6 +54,17 @@ function trimMarks(line: ChartSegment[]): void {
   }
 }
 
+/**
+ * The full stops and semicolons within a line as commas, which is how a chart is written: a sheet writes its words as sentences. None is needed
+ * before a closing bracket, and dots in a row are not a full stop
+ */
+function commasWithin(line: ChartSegment[]): void {
+  for (const segment of line)
+    segment.lyrics = segment.lyrics
+      .replace(/(?<!\.)[.;](?=\))/g, '')
+      .replace(/(?<!\.)[.;](?=["”’']*(?:\s|$))/g, ',')
+}
+
 /** Lines of the sheet as a chart's are kept: a segment for each chord, as the sheet writes it, with the words up to the next */
 function linesOfPart(section: DerivedSection): ChartSegment[][] {
   /** Chords with no words under them, a space between them */
@@ -91,6 +102,7 @@ function linesOfPart(section: DerivedSection): ChartSegment[][] {
   playOn(section.after ?? [])
   for (const line of lines) {
     trimMarks(line)
+    commasWithin(line)
     const end = line.at(-1)
     if (end) end.lyrics = end.lyrics.trimEnd()
   }
