@@ -17,6 +17,11 @@ default:
 test: && coverage-check
     scripts/test-all.sh
 
+# Compare the charts made from lead sheets with SongSelect's ChordPro, over a folder of exports: before and after a change to how a chart
+# is made (docs/DERIVED_CHARTS.md, "The audit"). It says what is new; --all what is known too, --accept takes what there is as known
+chart-audit folder *args:
+    @node scripts/chart-audit.ts {{quote(folder)}} {{args}}
+
 # Add a line to the log of what the tests catch, one file for every worktree (docs/TESTING.md); with nothing, say where it is
 test-catch entry="":
     @node scripts/test-catch.ts {{quote(entry)}}
