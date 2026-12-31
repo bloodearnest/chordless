@@ -35,6 +35,43 @@ const names = (text: string) => [...text.matchAll(/\{comment: ([^}]*)\}/g)].map(
 const ending = (label: string) => ({ label, start: true, stop: true, closed: true })
 
 describe('sheetChart', () => {
+  /** A chorus sung to `pickup` the first time, whose 1st ending goes back to it with `back` */
+  const goesBack = (pickup: string, back: string, ...rows: string[]) => [
+    bar(1, 'Grace is all mine', { section: 'VERSE' }),
+    measure(2, ['r:2', ...pickup.split(' ').map(word => `C4:1:${word}`)]),
+    bar(3, 'stand in awe now', { section: 'CHORUS', repeatStart: true }, ...rows),
+    measure(4, ['C4:1:Lord.', 'r:1', ...back.split(' ').map(word => `C4:1:${word}`)], {
+      ending: ending('1'),
+      barline: 'repeat-end',
+      chords: [
+        [0, 'C'],
+        [2, 'G'],
+      ],
+    }),
+    measure(5, ['C4:4:Lord.'], { ending: ending('2') }),
+    bar(6, 'All is well now', { section: 'ENDING' }),
+  ]
+  const chorusOf = (text: string) => text.slice(text.indexOf('{comment: CHORUS')).split('\n\n')[0]
+
+  it('does not end a section with the last of its pickup, which leads back into it, and keeps the chord', () => {
+    const chart =
+      '{comment: Verse}\nGrace is all mine\n\n{comment: Chorus}\nAnd I stand in awe now Lord\nI stand in awe now Lord\n\n{comment: Ending}\nAll is well now'
+    for (const chordpro of [null, chart]) {
+      const chorus = chorusOf(chartOf(goesBack('And I', 'I'), chordpro)) as string
+      assert.match(chorus, /And I stand in awe now \[C\]Lord \[G\]$/)
+    }
+    // (a word on two notes)
+    const holy = chorusOf(chartOf(goesBack('Ho- ly', 'Ho- ly'))) as string
+    assert.match(holy, /Holy stand in awe now \[C\]Lord \[G\]$/)
+  })
+
+  it('keeps words that lead back where the pickup has others, or the box has another row of words', () => {
+    assert.match(chorusOf(chartOf(goesBack('And I', 'We'))) as string, /\[G\]We$/)
+    // (more words than the pickup has)
+    assert.match(chorusOf(chartOf(goesBack('I', 'And I'))) as string, /\[G\]And I$/)
+    assert.match(chorusOf(chartOf(goesBack('And I', 'I', 'sing of love now'))) as string, /\[G\]I$/)
+  })
+
   it('writes the sheet’s sections by its own names, with every chord, whatever the song’s ChordPro calls them', () => {
     const sheet = [
       bar(1, 'Holy is the Lord', {
