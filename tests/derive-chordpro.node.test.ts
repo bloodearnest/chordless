@@ -569,6 +569,13 @@ describe('deriveChordPro, structure', () => {
     assert.deepEqual(lines(verse('(ooh)')), ['(ooh) Father'])
   })
 
+  it('takes it off a later word too, where the bracket is round all of the pickup, and keeps a bracketed phrase', () => {
+    const verse = (you: string, are: string) =>
+      sheet(measure(1, [`C4:1:${you}`, `C4:1:${are}`, 'C4:2:near'], { section: 'V' }))
+    assert.deepEqual(lines(verse('You', 'are)')), ['You are near'])
+    assert.deepEqual(lines(verse('(You', 'are)')), ['(You are) near'])
+  })
+
   it('takes off brackets that close in the middle of a word', () => {
     const verse = (first: string) =>
       sheet(measure(1, [`C4:1:${first}`, 'C4:1:ri)-', 'C4:2:ver'], { section: 'V' }))

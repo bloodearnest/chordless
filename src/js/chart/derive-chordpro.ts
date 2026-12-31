@@ -242,13 +242,27 @@ function sungBeforeCoda(measures: ScoreMeasure[], order: Played[]): Pickup | nul
   return { index: coda, at: last.start + last.duration }
 }
 
-/** How many of the last words lead back into the repeat (`leadsBack`) */
-function wordsBack(measures: ScoreMeasure[], tokens: Token[]): number {
+/** The last syllables, where they lead back into the repeat: they are in an ending that goes back, after a rest */
+function tokensBack(measures: ScoreMeasure[], tokens: Token[]): Token[] {
   const { measure } = tokens.at(-1) as Token
   const m = item(measures, measure)
   const at = m.ending && m.barline === 'repeat-end' ? pickupAt(m, LEAD_IN_REST) : null
-  if (at === null) return 0
-  return tokens.filter(t => t.measure === measure && t.at >= at - EPS && !t.join).length
+  return at === null ? [] : tokens.filter(t => t.measure === measure && t.at >= at - EPS)
+}
+
+/**
+ * Whether the syllables that lead back into the repeat are the last of the pickup the section begins with, which has them already: "And I stand" the
+ * first time, and "I stand" again (I Stand In Awe)
+ */
+function repeatsPickup(back: Token[], tokens: Token[], pickup: Window | undefined): boolean {
+  if (!back.length || !pickup) return false
+  const lettersOf = ({ text, join }: Token) =>
+    `${text.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '')}${join ? '-' : ''}`
+  const opening = tokens.filter(t => t.measure === pickup.index).slice(-back.length)
+  return (
+    opening.length === back.length &&
+    opening.every((t, i) => lettersOf(t) === lettersOf(item(back, i)))
+  )
 }
 
 /** Whether the last word sung before a point is not finished there (its syllable ends in a hyphen), so what follows is its end, not a lead-in */
@@ -419,6 +433,11 @@ function tokensOf(
   const first = tokens[0]
   if (first?.text.includes(')') && !first.text.includes('('))
     first.text = first.text.replace(/\)/g, '')
+  // (or on a later word, "(2. You are) beautiful": the number and its "(" are not among the words, so nothing opens it)
+  const closing = tokens.findIndex(t => t.text.includes(')'))
+  const closed = tokens[closing]
+  if (closed && !closed.join && !tokens.slice(0, closing + 1).some(t => t.text.includes('(')))
+    closed.text = closed.text.replace(')', '')
   return tokens
 }
 
@@ -681,7 +700,20 @@ export function deriveSections(
       for (const w of mine) if (afterEndings(w) && comesTo(r, w)) shared?.add(w.index)
       const tokens = tokensOf(ms, mine, row, shared)
       if (!tokens.length) continue
-      const leadsBack = wordsBack(ms, tokens)
+      const back = tokensBack(ms, tokens)
+      // (only where the box is one section: with more rows of words they can be the start of another verse, and a row that is read for two sections
+      // may be told apart by them. Their chords are played after the last word)
+      const isAgain =
+        drawing &&
+        verses.length === 1 &&
+        !goes &&
+        repeatsPickup(
+          back,
+          tokens,
+          mine.find(w => w.pickup)
+        )
+      if (isAgain) tokens.splice(-back.length)
+      const leadsBack = isAgain ? 0 : back.filter(t => !t.join).length
       const after: ReturnType<typeof chordsIn> = []
       for (const c of chordsIn(ms, mine)) {
         // (the chord goes on the first word at or after it)

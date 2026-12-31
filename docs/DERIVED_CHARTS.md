@@ -100,7 +100,7 @@ strong one; more than ten words costs more). It uses no stored data, and the sam
 
 - **What the detector compares** (`deriveSections` and `toChordPro`): it leaves out what a chart leaves out (chords between two words
   that a chart would not write, bars with nothing sung), and is what the detector was measured with. Nobody sees it.
-- **What is stored and shown** (`sheetChart`, `src/js/chart/sheet-chart.ts`; `GENERATOR_VERSION` 15): the lead sheet's version of the song is the
+- **What is stored and shown** (`sheetChart`, `src/js/chart/sheet-chart.ts`; `GENERATOR_VERSION` 16): the lead sheet's version of the song is the
   lead sheet. It has:
   - **every chord the sheet has**, those between words and at the end of a line too;
   - **the sheet's own names** for its sections, never the ChordPro's, unless the sheet names none at all (docs/RECONCILE.md, "A sheet that
@@ -132,6 +132,10 @@ strong one; more than ten words costs more). It uses no stored data, and the sam
     (Spirit Break Out), nor for words in it that lead into the next section, which are in that one's rows (All Hail King Jesus);
   - **words that lead back into the repeat** (in an ending that goes back, after a rest) are the start of the section that is sung again, and no line at its end, whatever chords are
     on them: Holy Forever (Christmas) had "Hear Your people sing" at both ends of its CHORUS 2 (`GENERATOR_VERSION` 14; the owner, 2026-12-29);
+    Where they are the last words of the section's own pickup they are left out whatever the ChordPro says: I Stand In Awe's CHORUS begins "And I stand" and goes back with "I", which was
+    a line at its end (`GENERATOR_VERSION` 16; the owner, 2026-12-31). Not where the box has more rows of words, or one row read for two sections;
+  - **the bracket of a verse number** ("(2. You are) beautiful") is not of the words: its "(" goes with the number, and its ")" is taken off whichever word it is on
+    (`GENERATOR_VERSION` 16; the owner, 2026-12-31);
   - **an ending that the next section follows, with nothing that sends it back,** leads into that section, though another is for a later time: after the chorus's "1,3" goes back, its
     2nd has the "Your" of the PRE-CHORUS (the same song);
   - **an ending nobody sings** (a 2nd ending, where the box has one row of words): its last words, after a rest, are the start of the next section;
