@@ -73,6 +73,21 @@ describe('reconcileChordPro', () => {
     assert.equal(bridge?.chartLabel, null)
   })
 
+  it('joins one that is printed in three, but not words that the ChordPro has side by side', () => {
+    // (Remain: "For ev er")
+    const line = (chart: string, ...words: string[]) =>
+      reconcileChordPro([section('VERSE', [words.map(word => `${word} `)])], chart)[0]
+        ?.lines.flat()
+        .map(({ text }) => text)
+        .join('')
+        .trim()
+    assert.equal(
+      line('{comment: Verse}\nForever You reign', 'For', 'ev', 'er', 'You', 'reign'),
+      'Forever You reign'
+    )
+    assert.equal(line('{comment: Verse}\nA ble is able', 'A', 'ble', 'is'), 'A ble is')
+  })
+
   it('joins a word the sheet prints in two pieces, where the ChordPro has it whole', () => {
     const made = section('CHORUS', [['Our ', 'God ', 'is ', 'faith ', 'ful ', 'forever ']])
     const [chorus] = reconcileChordPro([made], CHART)

@@ -1,7 +1,7 @@
 /**
  * The ChordPro made from a lead sheet (`derive-chordpro.ts`) takes its layout from the song's SongSelect ChordPro, where there is one
  * (`docs/DERIVED_CHARTS.md`, "The generator"). The words, chords and bars stay the sheet's; what is taken from the ChordPro is what
- * the sheet does not say: where a line ends, how a word is spelt and which have capitals, a word the sheet prints in two pieces, and
+ * the sheet does not say: where a line ends, how a word is spelt and which have capitals, a word the sheet prints in pieces, and
  * which of two sections the words at the edge between them belong to. Over
  * 137 songs this lifts the lines reproduced exactly from 58% to about 95%.
  *
@@ -129,30 +129,35 @@ function wordsOf(section: DerivedSection): { words: Word[]; ends: boolean[] } {
 const follows = (chart: ChartIndex, a: string, b: string) =>
   chart.insideLines.has(`${a} ${b}`) || chart.lineEnds.has(`${a} ${b}`)
 
+/** In how many pieces a sheet can print a word: "king dom", and Remain's "For ev er" */
+const WORD_PIECES = [2, 3]
+
 /**
- * A word the sheet prints in two pieces ("king dom") is one, when the ChordPro has it so and never has the two side by side. A line can have been
+ * A word the sheet prints in pieces ("king dom") is one, when the ChordPro has it so and never has two of them side by side. A line can have been
  * ended between them, as the first is held long ("fin", "ished"): it ends after the word
  */
 function joinSplitWords(words: Word[], ends: boolean[], chart: ChartIndex) {
   const out: Word[] = []
   const outEnds: boolean[] = []
-  for (let i = 0; i < words.length; i++) {
-    const word = words[i] as Word
-    const next = words[i + 1]
-    if (
-      next &&
-      !follows(chart, unelide(word.raw), unelide(next.raw)) &&
-      chart.vocabulary.has(unelide(word.raw + next.raw))
-    ) {
-      const last = word.pieces[word.pieces.length - 1] as DerivedWord
+  /** Whether these are the pieces of one word, by the ChordPro */
+  const isOne = (pieces: Word[]) =>
+    pieces
+      .slice(1)
+      .every((next, n) => !follows(chart, unelide((pieces[n] as Word).raw), unelide(next.raw))) &&
+    chart.vocabulary.has(unelide(pieces.map(({ raw }) => raw).join('')))
+  for (let i = 0; i < words.length; ) {
+    const count = WORD_PIECES.find(n => i + n <= words.length && isOne(words.slice(i, i + n))) ?? 1
+    const parts = words.slice(i, i + count)
+    for (const { pieces } of parts.slice(0, -1)) {
+      const last = pieces.at(-1) as DerivedWord
       last.text = last.text.trimEnd()
-      out.push({ pieces: [...word.pieces, ...next.pieces], raw: word.raw + next.raw })
-      outEnds.push(ends[i + 1] as boolean)
-      i++
-    } else {
-      out.push(word)
-      outEnds.push(ends[i] as boolean)
     }
+    out.push({
+      pieces: parts.flatMap(({ pieces }) => pieces),
+      raw: parts.map(({ raw }) => raw).join(''),
+    })
+    i += count
+    outEnds.push(ends[i - 1] as boolean)
   }
   return { words: out, ends: outEnds }
 }
@@ -827,7 +832,7 @@ function reconcileSection(
 
 /**
  * The generated sections with the layout of the song's SongSelect ChordPro: where its lines end, how its words are spelt, and the
- * words the sheet prints in two pieces. Their names stay the sheet's. A section with no match in the ChordPro is left as it was made.
+ * words the sheet prints in pieces. Their names stay the sheet's. A section with no match in the ChordPro is left as it was made.
  */
 export function reconcileChordPro(sections: DerivedSection[], chordpro: string): LaidOutSection[] {
   const chart = indexChart(chordpro)

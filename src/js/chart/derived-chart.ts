@@ -13,7 +13,7 @@ import { sheetChart } from './sheet-chart.ts'
 import { noteToSemitone } from './transpose.ts'
 
 /** The version of the generator (`sheet-chart.ts`, and what it uses): raised when what it makes from a score changes */
-export const GENERATOR_VERSION = 19
+export const GENERATOR_VERSION = 20
 
 /** What the detector found in a section: the numbers, and the label to say them by */
 export interface SectionSummary {
