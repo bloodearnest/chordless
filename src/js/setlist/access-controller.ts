@@ -122,7 +122,7 @@ export class AccessController {
     return this.mayControl || Boolean(song?._setlistEntry.local)
   }
 
-  /** Whether a change of this song's key, tempo, structure or variant is one that other people have too: its controls are marked so */
+  /** Whether a change of this song's key, tempo, structure or version is one that other people have too: its controls are marked so */
   changesForEveryone(song: RuntimeSong): boolean {
     return this.isTeams && this.mayControl && !song._setlistEntry.local
   }

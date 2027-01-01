@@ -310,7 +310,7 @@ describe('setlist-email-import', () => {
       )
     })
 
-    it('starts from the variant the chart is closest to, and any other can be chosen', async () => {
+    it('starts from the version the chart is closest to, and any other can be chosen', async () => {
       const main = await createSong(song('Alpha Song', 'G C D'), {})
       const other = await addChart(db, song('Alpha Song', 'G F Bb Eb'), {
         id: main.id,
@@ -319,7 +319,7 @@ describe('setlist-email-import', () => {
         makeDefault: 'first',
       })
       await withChart(song('Alpha Song', 'G F Bb Eb'))
-      const select = () => must($('select.variant')) as HTMLSelectElement
+      const select = () => must($('select.version')) as HTMLSelectElement
       expect(select().value).to.equal(other.uuid)
       expect(must(select().selectedOptions[0]).textContent).to.equal('Sad')
       expect(importer._chosen()[0]?.library.uuid).to.equal(other.uuid)
@@ -335,7 +335,7 @@ describe('setlist-email-import', () => {
       expect(made?.songs[0]).to.include({ songUuid: main.uuid, key: 'A' })
     })
 
-    it('leaves a song that the setlist it updates has already the variant it has', async () => {
+    it('leaves a song that the setlist it updates has already the version it has', async () => {
       const main = await createSong(song('Alpha Song', 'G C D'), {})
       await addChart(db, song('Alpha Song', 'G F Bb Eb'), {
         id: main.id,
@@ -353,7 +353,7 @@ describe('setlist-email-import', () => {
       await withChart(song('Alpha Song', 'G F Bb Eb'))
       importer._chooseTarget('there')
       await importer.updateComplete
-      expect($('select.variant')).to.equal(null)
+      expect($('select.version')).to.equal(null)
       expect(said()).to.contain('The emailed chart is the same.')
     })
 
@@ -367,7 +367,7 @@ describe('setlist-email-import', () => {
       await change($$('.candidates input').at(-1), input => {
         input.checked = true
       })
-      await waitUntil(() => importer._rows[0]?.variants.length === 0, 'compared again')
+      await waitUntil(() => importer._rows[0]?.versions.length === 0, 'compared again')
       expect($('.chart')).to.equal(null)
       expect(must($('.match.none')).textContent).to.contain('Import the emailed chart')
     })

@@ -4,7 +4,7 @@ import { formatArtistNames } from '../js/chart/credits.ts'
 import { changesKey, keysOf } from '../js/chart/key-changes.ts'
 import type { Badge, ParsedChart } from '../js/data-types.ts'
 import { songSelectLink } from '../js/library/songselect-link.ts'
-import { givenName } from '../js/library/variant-name.ts'
+import { givenName } from '../js/library/version-name.ts'
 import { type SongMelody, songMelody } from '../js/score/melody-analysis.ts'
 import { t } from '../js/text.ts'
 import { getWeeksAgo } from '../js/utils/date-utils.ts'
@@ -13,7 +13,7 @@ import { type WordRange, wordRanges } from '../js/utils/song-search.ts'
 import './icon.ts'
 import type { KeyChangeEvent } from './key-selector.ts'
 import './key-selector.ts'
-import { renderSourceTags, tagStyles } from './variant-name.ts'
+import { renderSourceTags, tagStyles } from './version-name.ts'
 
 /** A song as the card shows it: from the library (with its last use) or a setlist (with its key) */
 export interface SongCardSong {
@@ -23,7 +23,7 @@ export interface SongCardSong {
   ccliNumber?: string | null
   title: string
   artist?: string | null
-  /** What is stored as the version's name: shown where a person gave it (variant-name.ts) */
+  /** What is stored as the version's name: shown where a person gave it (version-name.ts) */
   variantLabel?: string | null
   /** Where the version is from, and whether that is SongSelect, or something made from what is (version-views.ts) */
   importSource?: string
@@ -222,7 +222,7 @@ export class SongCard extends LitElement {
       min-width: 0;
     }
 
-    .variant-label,
+    .version-label,
     .local-mark,
     .clash-mark {
       align-self: center;
@@ -287,7 +287,7 @@ export class SongCard extends LitElement {
       white-space: nowrap;
     }
 
-    /* Variant-specific styles */
+    /* Version-specific styles */
     :host([variant='setlist']) .card-content {
       padding: 1.2rem 1.5rem;
     }
@@ -380,7 +380,7 @@ export class SongCard extends LitElement {
       background: var(--hover-bg, rgba(0, 0, 0, 0.1));
     }
 
-    /* Hide drag handle in library variant */
+    /* Hide drag handle in library version */
     :host([variant='library']) .drag-handle {
       display: none;
     }
@@ -484,7 +484,7 @@ export class SongCard extends LitElement {
           <div class="card-content">
             <div class="line1">
               <div class="title" part="title">${this._mark(this.song.title)}</div>
-              ${this._renderVariantLabel()}
+              ${this._renderVersionLabel()}
               ${this.local ? html`<span class="local-mark" title=${t('card-local-title')}>${t('card-local')}</span>` : ''}
               ${this.song.libraryClash ? html`<span class="clash-mark" title=${t('card-clash-title')}>${t('card-clash')}</span>` : ''}
               ${
@@ -581,11 +581,11 @@ export class SongCard extends LitElement {
     return versions && versions.listed.length > 1 ? '' : givenName({ variantLabel })
   }
 
-  _renderVariantLabel() {
+  _renderVersionLabel() {
     const count = this.song?.versions?.listed.length ?? 1
     const label = this._label()
     if (count < 2 && !label) return ''
-    return html`<div class="variant-label" part="variant-label">${count > 1 ? t('card-versions', { count }) : this._mark(label)}</div>`
+    return html`<div class="version-label" part="version-label">${count > 1 ? t('card-versions', { count }) : this._mark(label)}</div>`
   }
 
   _renderMeta(): string {

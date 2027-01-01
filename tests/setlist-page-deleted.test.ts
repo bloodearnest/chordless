@@ -100,7 +100,7 @@ describe('a setlist with a song that was deleted', () => {
       await waitUntil(() => note()?._with, 'It was not looked for')
       await note()?.updateComplete
       expect(Boolean(button())).to.equal(false)
-      await rig.page.variants.replaceDeleted(0, now)
+      await rig.page.versions.replaceDeleted(0, now)
       expect(must(must(await rig.db.getSetlist(setlist.id)).songs[0]).songUuid).to.equal(was)
     })
   })
@@ -114,7 +114,7 @@ describe('a setlist with a song that was deleted', () => {
         throw new Error('disk full')
       }
       try {
-        await rig.page.variants.replaceDeleted(0, now)
+        await rig.page.versions.replaceDeleted(0, now)
       } finally {
         proto.getSong = getSong
       }
@@ -123,7 +123,7 @@ describe('a setlist with a song that was deleted', () => {
       must(must(shownToast()).action).run()
       await waitUntil(() => rig.page.songs[0]?._setlistEntry.songUuid === now)
       // (what is not there cannot be played)
-      await rig.page.variants.replaceDeleted(0, 'gone')
+      await rig.page.versions.replaceDeleted(0, 'gone')
       expect(rig.page.songs[0]?._setlistEntry.songUuid).to.equal(now)
     })
   })
@@ -150,7 +150,7 @@ describe('a setlist with a song that was deleted', () => {
     const answers: (() => void)[] = []
     const songs = ['first', 'second'].map(id => ({ id, ccliNumber: null, title: id }))
     element.db = {
-      getSongVariants: (id: string) =>
+      getSongVersions: (id: string) =>
         new Promise(resolve =>
           answers.push(() =>
             resolve([

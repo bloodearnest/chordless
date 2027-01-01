@@ -56,7 +56,7 @@ describe('badgeOf', () => {
     assert.equal(badgeOf(made, true, [song(), made]), 'songselect')
   })
 
-  it('says based on SongSelect for a variant of one, however far back', () => {
+  it('says based on SongSelect for a version of one, however far back', () => {
     const mine = song({ uuid: 'c', variantOf: 'b', importSource: 'manual' })
     const middle = song({ uuid: 'b', variantOf: 'a', importSource: 'manual' })
     assert.equal(badgeOf(mine, false, [song(), middle, mine]), 'based-on')
@@ -66,9 +66,9 @@ describe('badgeOf', () => {
   it('says nothing for a version that is not SongSelect’s, nor made from it', () => {
     const own = song({ uuid: 'x', importSource: 'file' })
     assert.equal(badgeOf(own, false, [own]), null)
-    const variant = song({ uuid: 'y', variantOf: 'x', importSource: 'manual' })
-    assert.equal(badgeOf(variant, false, [own, variant]), null)
-    // (a variant of a song that is not there, or one that is its own ancestor)
+    const version = song({ uuid: 'y', variantOf: 'x', importSource: 'manual' })
+    assert.equal(badgeOf(version, false, [own, version]), null)
+    // (a version of a song that is not there, or one that is its own ancestor)
     assert.equal(
       badgeOf(song({ uuid: 'z', variantOf: 'gone', importSource: 'manual' }), false, []),
       null

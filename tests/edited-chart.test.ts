@@ -1,5 +1,5 @@
 /**
- * Saving a chart a person edited as text (src/js/library/edited-chart.ts): an import is left as it was and gets a variant, a variant made this way
+ * Saving a chart a person edited as text (src/js/library/edited-chart.ts): an import is left as it was and gets a version, a version made this way
  * is changed itself, what is not a chart of the song is refused, and all of it can be undone.
  */
 import { expect } from '@open-wc/testing'
@@ -21,7 +21,7 @@ import {
   undoFixes,
 } from '../src/js/library/edited-chart.ts'
 import { createSong } from '../src/js/library/song-add.ts'
-import { kindOf } from '../src/js/library/variant-name.ts'
+import { kindOf } from '../src/js/library/version-name.ts'
 import { writeMusicXml } from '../src/js/score/score-musicxml.ts'
 import { readMusicXml } from '../src/js/score/score-musicxml-read.ts'
 import { scoreRecord } from '../src/js/score/score-record.ts'
@@ -56,7 +56,7 @@ describe('an edited chart', () => {
   const row = async (uuid: string) => must(await db.getSong(uuid))
   const text = async (uuid: string) =>
     must(await db.getChordPro((await row(uuid)).chordproFileId)).content
-  const shown = async () => (await db.getSongVariants('ccli-22025')).map(({ uuid }) => uuid)
+  const shown = async () => (await db.getSongVersions('ccli-22025')).map(({ uuid }) => uuid)
   const NEW = { label: 'Jazzy', byDefault: false, by: 'Jo' }
 
   describe('what a person is given', () => {
@@ -94,7 +94,7 @@ describe('an edited chart', () => {
   })
 
   describe('of an import', () => {
-    it('is a new variant with its name, who made it and its structure, and the import is as it was', async () => {
+    it('is a new version with its name, who made it and its structure, and the import is as it was', async () => {
       const from = await song()
       const edited = chart('[Em]Amazing [C]grace')
       const { song: saved } = await saveEdit(db, from.uuid, edited, NEW)
@@ -126,7 +126,7 @@ describe('an edited chart', () => {
       expect(saved).to.include({ id: from.id, ccliNumber: '99', isDefault: false })
     })
 
-    it('can be made the default, and undoing it hides the variant and gives the default back', async () => {
+    it('can be made the default, and undoing it hides the version and gives the default back', async () => {
       const from = await song()
       const { song: saved, undo } = await saveEdit(db, from.uuid, chart('[Em]Amazing'), {
         ...NEW,
@@ -141,7 +141,7 @@ describe('an edited chart', () => {
       expect(await text(saved.uuid)).to.contain('[Em]')
     })
 
-    it('leaves the default alone when an undone variant was not made it', async () => {
+    it('leaves the default alone when an undone version was not made it', async () => {
       const from = await song()
       const { undo } = await saveEdit(db, from.uuid, chart('[Em]Amazing'), NEW)
       await undo()
@@ -150,8 +150,8 @@ describe('an edited chart', () => {
     })
   })
 
-  describe('of a variant that was made by an edit', () => {
-    it('changes that variant, and undoing it gives back its text, its name and the default', async () => {
+  describe('of a version that was made by an edit', () => {
+    it('changes that version, and undoing it gives back its text, its name and the default', async () => {
       const from = await song()
       const first = chart('[Em]Amazing [C]grace')
       const { song: mine } = await saveEdit(db, from.uuid, first, NEW)
@@ -276,7 +276,7 @@ describe('an edited chart', () => {
     }
     const xml = async (uuid: string) => (await db.getScore(uuid))?.xml
 
-    it('are a new variant with the lead sheet, and the import is as it was', async () => {
+    it('are a new version with the lead sheet, and the import is as it was', async () => {
       const from = await sheetVersion()
       const { song: saved } = await saveOnSheet(db, from.uuid, E_MINOR, NEW)
       expect(saved).to.include({
@@ -315,7 +315,7 @@ describe('an edited chart', () => {
       expect(must(formOf(saved.form)).structures.edited).to.equal(null)
     })
 
-    it('change the variant itself when it was made this way, and undoing it gives back its sheet', async () => {
+    it('change the version itself when it was made this way, and undoing it gives back its sheet', async () => {
       const { song: first } = await saveOnSheet(db, (await sheetVersion()).uuid, E_MINOR, NEW)
       const before = [await text(first.uuid), await xml(first.uuid)]
       const { song: saved, undo } = await saveOnSheet(
@@ -335,7 +335,7 @@ describe('an edited chart', () => {
       expect((await row(first.uuid)).variantLabel).to.equal('Jazzy')
     })
 
-    it('stay on their sheet when the text of that variant is edited: the text is a variant with no sheet', async () => {
+    it('stay on their sheet when the text of that version is edited: the text is a version with no sheet', async () => {
       const { song: jazzy } = await saveOnSheet(db, (await sheetVersion()).uuid, E_MINOR, NEW)
       const { song: saved } = await saveEdit(db, jazzy.uuid, chart('[Am]Red'), NEW)
       expect(saved.uuid).to.not.equal(jazzy.uuid)
@@ -343,7 +343,7 @@ describe('an edited chart', () => {
       expect(await xml(jazzy.uuid)).to.contain('<root-step>E</root-step>')
     })
 
-    it('can have words changed, and again in the variant that made, laid out by the sheet of the one it was made from', async () => {
+    it('can have words changed, and again in the version that made, laid out by the sheet of the one it was made from', async () => {
       const from = await sheetVersion()
       const put = async (uuid: string, to: string) => {
         const { traced } = must(await sheetToEdit(db, await row(uuid)))
@@ -398,7 +398,7 @@ describe('an edited chart', () => {
         expect(must(readMusicXml(must(after.xml))).fixes?.chords).to.deep.equal([
           { bar: 0, index: 0, start: 0, from: 'G', to: 'Em' },
         ])
-        expect(await db.getSongVariants(from.id)).to.have.length(2)
+        expect(await db.getSongVersions(from.id)).to.have.length(2)
         await undo()
         expect(await all(from.uuid)).to.deep.equal(before)
       })
@@ -436,18 +436,18 @@ describe('an edited chart', () => {
         expect(await all(from.uuid)).to.deep.equal(before)
       })
 
-      it('are in a variant that is made of it, as its own', async () => {
+      it('are in a version that is made of it, as its own', async () => {
         const from = await sheetVersion()
         await saveFix(db, from.uuid, E_MINOR)
         const session = must(await ChordSession.open(db, from.uuid))
         session.set({ bar: 1, index: 0 }, 'Bm')
-        const { song: variant } = await session.save(NEW)
+        const { song: version } = await session.save(NEW)
         session.clear()
-        const made = await all(variant.uuid)
+        const made = await all(version.uuid)
         expect(made.content).to.contain('[Em]Red').and.to.contain('[Bm]night')
         expect(made.base).to.equal(undefined)
         expect(must(readMusicXml(must(made.xml))).fixes).to.equal(undefined)
-        expect(await ChordSession.open(db, variant.uuid)).to.not.equal(null)
+        expect(await ChordSession.open(db, version.uuid)).to.not.equal(null)
       })
 
       it('are of the text of a song that has no lead sheet, and can be given back', async () => {
@@ -480,7 +480,7 @@ describe('an edited chart', () => {
         said = String(error)
       })
       expect(said).to.contain('not on its lead sheet')
-      expect(await db.getSongVariants('ccli-22025')).to.have.length(2)
+      expect(await db.getSongVersions('ccli-22025')).to.have.length(2)
     })
   })
 

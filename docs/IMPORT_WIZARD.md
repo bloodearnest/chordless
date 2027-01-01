@@ -115,7 +115,7 @@ gives no names. So **a song is saved only with at least one section that has a n
 - **A chart with no words or chords at all** is refused by the Worker.
 
 Tried on the 453 charts of the library and the export: only those that lacked sections are changed. The songs saved before this are put right with `scripts/mark-chart-sections.ts`: importing them again
-does so only for a song's default variant, as that is what an import is compared with.
+does so only for a song's default version, as that is what an import is compared with.
 
 ## The chord sheet's PDF
 

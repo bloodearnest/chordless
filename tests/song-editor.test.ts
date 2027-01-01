@@ -228,7 +228,7 @@ describe('song-editor', () => {
     expect($('line-chords')).to.equal(null)
   })
 
-  it('looks over what was changed, and saves it as a variant that the setlist can play', async () => {
+  it('looks over what was changed, and saves it as a version that the setlist can play', async () => {
     await open({ key: 'A', inSetlist: true })
     await typeWords(0, 'Red sun')
     await press('.done')
@@ -275,7 +275,7 @@ describe('song-editor', () => {
       const saved = must(await db.getSong(must(edited[0]).uuid))
       expect(saved).to.include({ variantLabel: 'Edited', isDefault: true, importUser: 'Jo' })
 
-      // Changed again, that variant is changed itself, which asks for neither
+      // Changed again, that version is changed itself, which asks for neither
       await open({ inSetlist: true }, saved)
       await typeWords(0, 'Red sea')
       await press('.next')
@@ -345,7 +345,7 @@ describe('song-editor', () => {
       expect($('app-modal')).to.equal(null)
     })
 
-    it('but only for a variant of a song that has a sheet its chart is not on', async () => {
+    it('but only for a version of a song that has a sheet its chart is not on', async () => {
       const odd = await createSong('{title: Odd}\n{key: G}\n[G]Words', {}, db)
       await db.saveScore({ ...must(await db.getScore(song.uuid)), uuid: odd.uuid })
       await editor.edit(odd, db)
@@ -371,7 +371,7 @@ describe('song-editor', () => {
       await press('.save')
       await waitUntil(() => edited.length, 'it to be saved')
       expect([edited[0]?.uuid, edited[0]?.from]).to.deep.equal([song.uuid, song.uuid])
-      expect(await db.getSongVariants(song.id)).to.have.length(1)
+      expect(await db.getSongVersions(song.id)).to.have.length(1)
       expect(shownToast()?.message).to.equal('Fixed Red Sky.')
 
       // Opened again, it is as it was put right, with nothing to save

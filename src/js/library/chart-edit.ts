@@ -1,6 +1,6 @@
 /**
  * Editing a row's ChordPro, as a layer (`docs/DERIVED_CHARTS.md`, "Editing"): the edited text is what the row shows, in every view of it,
- * and the text before the edit is kept beside it, so that it can be given back, or copied as a variant on purpose. This is the data and the
+ * and the text before the edit is kept beside it, so that it can be given back, or copied as a version on purpose. This is the data and the
  * plumbing; the chart editor that calls it is not built (docs/CHART_EDITOR.md). An edit never changes which row is the song's default version.
  */
 import type { SongRecord } from '../data-types.ts'
@@ -83,11 +83,11 @@ export async function keepEdits(db: ChordlessDB, uuid: string): Promise<void> {
 }
 
 /**
- * A proper variant: a copy of what the row shows now, made on purpose and named, a variant of the row (copy on write, docs/SONG_VERSIONS.md).
+ * A proper version: a copy of what the row shows now, made on purpose and named, a version of the row (copy on write, docs/SONG_VERSIONS.md).
  * It is the song as this device has it: the order it is sung in, the key and tempo it was given and its lead sheet go with the text. The
  * row keeps its edit, so it can still be reset.
  */
-export async function copyAsVariant(
+export async function copyAsVersion(
   db: ChordlessDB,
   uuid: string,
   label: string

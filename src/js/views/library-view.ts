@@ -83,7 +83,7 @@ import {
 import { withSongsFromElsewhere, withSpaceName } from '../library/other-songs.ts'
 import { findSongs, lacksLeadSheet, onlyVersion } from '../library/song-choice.ts'
 import { getLibrarySongs } from '../library/song-read.ts'
-import { givenName, kindOf } from '../library/variant-name.ts'
+import { givenName, kindOf } from '../library/version-name.ts'
 import type { Score } from '../score/score.ts'
 import { scoreWithKey } from '../score/score-shown.ts'
 import { isEditMode, setBodyEditMode } from '../setlist/edit-mode-ui.ts'
@@ -225,7 +225,7 @@ export class LibraryView extends PageView {
             withSpaceName(
               await withSpace(space.id, async db => {
                 for (const uuid of await db.getScoreUuids()) scored.add(uuid)
-                return getLibrarySongs(db, { withLastUsage: true, allVariants: true })
+                return getLibrarySongs(db, { withLastUsage: true, allVersions: true })
               }),
               listed.length,
               places.get(space.id)?.label ?? spaceTitle(space),
@@ -479,7 +479,7 @@ export class LibraryView extends PageView {
     void goTo(buildUrl({ name: 'songs', songUuid }))
   }
 
-  /** A chart was edited, or that was undone: show that variant, drawn again if it is the one that is open */
+  /** A chart was edited, or that was undone: show that version, drawn again if it is the one that is open */
   #chartEdited(songUuid: string): void {
     this.#infoDialog.value?.close()
     if (songUuid !== this.#route.songUuid) {

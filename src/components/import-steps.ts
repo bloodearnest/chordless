@@ -38,9 +38,9 @@ import {
   type OwnDetails,
   ownDetails,
   type ReportedAs,
-  variantsOf,
+  versionsOf,
 } from '../js/library/song-versions.ts'
-import { givenName } from '../js/library/variant-name.ts'
+import { givenName } from '../js/library/version-name.ts'
 import { describeNumber } from '../js/library/version-views.ts'
 import { type SongCues, songCues } from '../js/score/score-section.ts'
 import { importTargetOf } from '../js/spaces/default-space.ts'
@@ -469,7 +469,7 @@ export class ImportSteps extends LitElement {
     // (a chart of somebody's own is of one of the song's, and is reported as that: the library's own number, unless they say another)
     const own =
       existing && !ownOf(preview.read.chordproText).ccli
-        ? await ownDetails(db, await variantsOf(db, existing.song.id), false)
+        ? await ownDetails(db, await versionsOf(db, existing.song.id), false)
         : new Map<string, OwnDetails>()
     this.#numbers = numbersOf(own)
     this._reportedAs = (existing && own.get(existing.song.uuid)?.ccliNumber) ?? null
@@ -597,7 +597,7 @@ export class ImportSteps extends LitElement {
   #choices(): ImportChoices {
     const preview = this._preview as ImportPreview
     const none = nothingAsked(preview)
-    const kept = this._newIsDefault ? 'as-original' : 'as-variant'
+    const kept = this._newIsDefault ? 'as-original' : 'as-version'
     const known = {
       both: kept,
       separate: 'separate',
@@ -783,9 +783,9 @@ export class ImportSteps extends LitElement {
     if (newIsDefault && name) return name
     const theirs = existing.chart.ccliNumber
     const { arranger } = newIsDefault ? ownOf(existing.text) : chart.parsed.metadata
-    if (arranger) return t('variant-arranged-by', { name: arranger })
+    if (arranger) return t('version-arranged-by', { name: arranger })
     const number = newIsDefault ? theirs : ccliNumber
-    return otherNumber(theirs, ccliNumber) ? t('variant-ccli', { number: number as string }) : ''
+    return otherNumber(theirs, ccliNumber) ? t('version-ccli', { number: number as string }) : ''
   }
 
   #renderReportedAs() {

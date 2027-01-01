@@ -211,7 +211,7 @@ export class AddLeadSheet extends LitElement {
       const found = await findSong(uuid)
       if (!found) return null
       const db = await openSpace(found.space.id)
-      const versions = await db.getSongVariants(found.song.id)
+      const versions = await db.getSongVersions(found.song.id)
       const charts = versions.filter(version => !isLeadSheetVersion(version))
       // (the chart a lead sheet is compared with is SongSelect's, where the song has that among its versions)
       const chart =
@@ -266,7 +266,7 @@ export class AddLeadSheet extends LitElement {
 
   /**
    * Put the lead sheet beside the song's chart, and have both reach the server. One in another key is not taken, as in an import: the song
-   * would be two variants of itself, and its setlists would go on playing the one with no lead sheet (docs/IMPORT_WIZARD.md, "What was decided", 2)
+   * would be two versions of itself, and its setlists would go on playing the one with no lead sheet (docs/IMPORT_WIZARD.md, "What was decided", 2)
    */
   async #add({ db, space, chart }: Found, staged: StagedPdf): Promise<void> {
     /* v8 ignore next -- a chart that is listed has its text: a song that lost it is compared with nothing, and gets its lead sheet */

@@ -133,8 +133,8 @@ function migrateSpaceData(tx: IDBTransaction): void {
       if (!cursor) return
       const setlist = cursor.value
       for (const entry of setlist.songs ?? []) {
-        const variant = songs.get(entry.songUuid)
-        const song = variant?.songId === entry.songId ? variant : defaults.get(entry.songId)
+        const version = songs.get(entry.songUuid)
+        const song = version?.songId === entry.songId ? version : defaults.get(entry.songId)
         if (song) {
           entry.title = song.title
           entry.ccli = song.ccli

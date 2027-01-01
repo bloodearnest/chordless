@@ -1,6 +1,6 @@
 /**
  * The source PDF of a library song (docs/CENTRAL_STORAGE.md), kept as it came in private R2.
- * It belongs to the song, not to one chart of it: the key is the song's `song_id`, which every variant of
+ * It belongs to the song, not to one chart of it: the key is the song's `song_id`, which every version of
  * the song shares, so two rows of one song (a ChordPro and its lead sheet version,
  * docs/DERIVED_CHARTS.md) reach the same PDF. The route still names one chart's uuid, and finds the song from it.
  * Every import that says something new is kept, under a key that sorts newest first, and the newest is the song's PDF: nothing

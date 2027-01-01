@@ -111,7 +111,7 @@ describe('the changes of a song that are not saved', () => {
       expect(placesOf(session)[1]).to.deep.equal(['sky', '', C])
     })
 
-    it('kept until they are saved: as a fix, which can be added to and taken back, or a variant, which can be changed again', async () => {
+    it('kept until they are saved: as a fix, which can be added to and taken back, or a version, which can be changed again', async () => {
       const morning = await addMorning(db)
       const first = await start(morning.uuid)
       first.set(COMES, 'Em')

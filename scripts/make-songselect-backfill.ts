@@ -30,8 +30,8 @@ async function textOf(zip: Awaited<ReturnType<typeof readZip>>, name: string): P
 }
 
 /**
- * The songs of an export that have a CCLI number, once each (a song's variants share its number;
- * the title is the default variant's), in order of title; and the titles of those with none
+ * The songs of an export that have a CCLI number, once each (a song's versions share its number;
+ * the title is the default version's), in order of title; and the titles of those with none
  */
 export async function songsOfExport(
   file: Blob

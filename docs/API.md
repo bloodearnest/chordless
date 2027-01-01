@@ -102,7 +102,7 @@ The following paths are relative to `/api/libraries/{scopeId}` or `/api/teams/{s
 | GET | `/song-creators` | Say who added each song and when, only where its history has it (a `baseline` that names someone gives who, and when only if its summary has `addedAt`) |
 | GET | `/songs/{songId}/history` | List up to 200 entries, newest first |
 | GET | `/songs/{songId}/history/{entryId}` | Read the chart at an entry |
-| POST | `/songs/{songId}/history/{entryId}/restore` | Restore at a given version, optionally keeping a variant |
+| POST | `/songs/{songId}/history/{entryId}/restore` | Restore at a given version, optionally keeping a version |
 | POST | `/import/pdfs` | Stage a PDF for the signed-in account |
 | GET, PUT | `/songs/{songId}/pdf` | Download the latest PDF or attach a raw PDF, a staged one (`stage`), or that of the account's waiting song (`import`) |
 | GET, POST | `/pads` | List sets or ensure a named set exists |

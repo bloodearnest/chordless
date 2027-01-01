@@ -729,18 +729,18 @@ export class ChordlessDB {
     return (await requestResult<SongRecord[]>(request)).filter(song => !song.deletedAt)
   }
 
-  async getSongVariants(songId: string, { includeDeleted = false } = {}): Promise<SongRecord[]> {
+  async getSongVersions(songId: string, { includeDeleted = false } = {}): Promise<SongRecord[]> {
     const tx = this.#transaction(['songs'], 'readonly')
     const store = tx.objectStore('songs')
     const index = store.index('id')
     const request = index.getAll(songId)
-    const variants = await requestResult<SongRecord[]>(request)
-    return includeDeleted ? variants : variants.filter(song => !song.deletedAt)
+    const versions = await requestResult<SongRecord[]>(request)
+    return includeDeleted ? versions : versions.filter(song => !song.deletedAt)
   }
 
-  async getDefaultSongVariant(songId: string): Promise<SongRecord | null> {
-    const variants = await this.getSongVariants(songId)
-    return variants.find(v => v.isDefault) || variants[0] || null
+  async getDefaultSongVersion(songId: string): Promise<SongRecord | null> {
+    const versions = await this.getSongVersions(songId)
+    return versions.find(v => v.isDefault) || versions[0] || null
   }
 
   // ChordPro operations (per-space)
@@ -862,9 +862,9 @@ export class ChordlessDB {
     if (!song) throw new Error(`Song not found: ${uuid}`)
     if (Boolean(song.deletedAt) === deleted) return
     if (!deleted && song.isDefault) {
-      const variants = await requestResult<SongRecord[]>(songs.index('id').getAll(song.id))
+      const versions = await requestResult<SongRecord[]>(songs.index('id').getAll(song.id))
       if (
-        variants.some(variant => variant.uuid !== uuid && variant.isDefault && !variant.deletedAt)
+        versions.some(version => version.uuid !== uuid && version.isDefault && !version.deletedAt)
       )
         song.isDefault = false
     }

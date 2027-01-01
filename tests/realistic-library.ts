@@ -1,6 +1,6 @@
 /**
  * A made-up library that looks like a church's: songs from SongSelect with CCLI numbers and copyright lines, charts typed by
- * hand, several variants of one song, lead sheets, songs that were deleted, and setlists that use them, week after week. The
+ * hand, several versions of one song, lead sheets, songs that were deleted, and setlists that use them, week after week. The
  * text is made from a small vocabulary, so none of it is anyone's.
  *
  * It is for tests that need more than a song or two to behave as a real library does (`docs/TESTING.md`, "Realistic data"):
@@ -133,7 +133,7 @@ const scoreFor = (uuid: string, key: string, at: string): ScoreRecord => {
 }
 
 export interface LibraryShape {
-  /** How many songs (variants are among them) */
+  /** How many songs (versions are among them) */
   songs?: number
   /** How many weeks of setlists */
   weeks?: number
@@ -192,24 +192,24 @@ export function generateLibrary(seed: number, shape: LibraryShape = {}): Generat
       chart,
       score: origin === 'songselect-lead-sheet' || rng.chance(0.15) ? scoreFor(uuid, key, importedAt) : null, // biome-ignore format: one line
     })
-    // A variant of it, in another key, or with a capo
+    // A version of it, in another key, or with a capo
     if (songs.length < wanted && rng.chance(0.2)) {
       const other = rng.pick(KEYS.filter(candidate => candidate !== key))
-      const variantUuid = rng.uuid()
-      const variantChart = chartFor(rng, { title, author, copyright, key: other, time, tempo })
+      const versionUuid = rng.uuid()
+      const versionChart = chartFor(rng, { title, author, copyright, key: other, time, tempo })
       songs.push({
         song: {
           ...base,
-          uuid: variantUuid,
+          uuid: versionUuid,
           variantOf: uuid,
           isDefault: false,
           variantLabel: `Key of ${other}`,
-          chordproFileId: `chordpro-${variantUuid}`,
+          chordproFileId: `chordpro-${versionUuid}`,
           key: other,
           originalKey: other,
-          contentHash: hashText(variantChart),
+          contentHash: hashText(versionChart),
         },
-        chart: variantChart,
+        chart: versionChart,
         score: null,
       })
     }
@@ -228,7 +228,7 @@ export function generateLibrary(seed: number, shape: LibraryShape = {}): Generat
   const setlists: Setlist[] = Array.from({ length: weeks }, (_, week) => {
     const date = new Date(Date.UTC(2026, 8, 6 + week * 7)).toISOString().slice(0, 10)
     const chosen = Array.from({ length: rng.int(3, 6) }, () => rng.pick(live))
-    // (a song once: the variants of a song share its id, and a setlist's entries are told apart, and merged, by it)
+    // (a song once: the versions of a song share its id, and a setlist's entries are told apart, and merged, by it)
     const once = [...new Map(chosen.map(entry => [entry.song.id, entry])).values()]
     const entries: SetlistEntry[] = once.map((entry, order) => ({
       order,

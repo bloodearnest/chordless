@@ -1,7 +1,7 @@
 # Song versions: one source each, chosen by song first
 
 **Built**, but for the editor (CHART_EDITOR.md) and some tidying ("Slices", below). Settled with the user on 2026-12-23; the decisions are at the end.
-**The app says "version" too** (the owner, 2027-01-01; from 2026-12-25 until then it said "variant", and some of the code still does). The same song at another time is an earlier "chart" in its history, or a "copy" (COPY.md). (`VARIANTS.md`, which came before this page, is in the git history.)
+(From 2026-12-25 until 2027-01-01 the app said "variant", and so do the stored fields, `variantOf` and `variantLabel`, until they are renamed.) The same song at another time is an earlier "chart" in its history, or a "copy" (COPY.md). (`VARIANTS.md`, which came before this page, is in the git history.)
 
 ## Why
 
@@ -19,12 +19,12 @@ bars and notation from the sheet. Two people in one band could be reading two so
 - **Another key is not another version.** A version has other words, sections or chords. Two charts that differ only in key, or in what is about the song (title,
   copyright, tempo), are one: `chartFingerprint` (`src/js/library/library-repair.ts`) reduces a chart to its words, and its chords as numbers from the key.
 - **Each CCLI number is its own song**, even where a hymn has several. They are not merged, unless a person does it: by "Keep both" as one is imported, or by merging.
-- **What is a variant's own** (the owner, 2026-12-26). Two of a hymn that are kept as variants of one song are still two works, by other people: **each keeps its CCLI number** (`ccliNumber`), which is what is
-  reported, its writers, and who arranged it. They come from its own chart (`ownOf`, `src/js/chart/credits.ts`), and nothing that is done to another variant changes them. A chart with no number of its own (somebody's own) is always reported as one of the song's: its default's, or, where the song has more than one, the one the person chooses as it is imported, or in the list of variants after. The song's `id`
-  stays what it was when it is given one with another number, so an `id` of `ccli-111` can have variants of other numbers. A chart of the same words and chords with another number is asked about, and never put over the library's.
-  - Until then the song, and all its variants, took the number of the last one kept or merged. A number that is not its chart's is put right when the song's variants are looked at (`ownDetails`, `src/js/library/song-versions.ts`).
+- **What is a version's own** (the owner, 2026-12-26). Two of a hymn that are kept as versions of one song are still two works, by other people: **each keeps its CCLI number** (`ccliNumber`), which is what is
+  reported, its writers, and who arranged it. They come from its own chart (`ownOf`, `src/js/chart/credits.ts`), and nothing that is done to another version changes them. A chart with no number of its own (somebody's own) is always reported as one of the song's: its default's, or, where the song has more than one, the one the person chooses as it is imported, or in the list of versions after. The song's `id`
+  stays what it was when it is given one with another number, so an `id` of `ccli-111` can have versions of other numbers. A chart of the same words and chords with another number is asked about, and never put over the library's.
+  - Until then the song, and all its versions, took the number of the last one kept or merged. A number that is not its chart's is put right when the song's versions are looked at (`ownDetails`, `src/js/library/song-versions.ts`).
   - **Who arranged it** is read from the chart: `{arranger:}`, or SongSelect's `{artist: Arranged by …}`, which is not then a writer. SongSelect gives several `{artist:}` lines, and all are kept (only the last was).
-    It is in a song's details and its list of variants, is found by a search for an artist, is printed after the writers, and is what a new variant is called to begin with.
+    It is in a song's details and its list of versions, is found by a search for an artist, is printed after the writers, and is what a new version is called to begin with.
 
 | | Chart version | Lead sheet version |
 |---|---|---|
@@ -95,9 +95,9 @@ not, which is to be the default, with the lead sheet chosen.
 
 | the song | what the import does |
 |---|---|
-| the two agree, and the chart is SongSelect's and unedited | **the song's row becomes the lead sheet version** and stays the default, so setlists that play the song play it; the chart goes to a new row, a variant of it |
-| they differ, or are in two keys | the lead sheet version is a new row, a variant of the chart, and **becomes the default** if the chart was. The chart keeps its row, so setlists that play it go on playing it |
-| the chart was typed or edited by a person | the chart stays the default, and the lead sheet version is a new row, a variant of it. The step that shows the song asks which is to be the default, where they differ |
+| the two agree, and the chart is SongSelect's and unedited | **the song's row becomes the lead sheet version** and stays the default, so setlists that play the song play it; the chart goes to a new row, a version of it |
+| they differ, or are in two keys | the lead sheet version is a new row, a version of the chart, and **becomes the default** if the chart was. The chart keeps its row, so setlists that play it go on playing it |
+| the chart was typed or edited by a person | the chart stays the default, and the lead sheet version is a new row, a version of it. The step that shows the song asks which is to be the default, where they differ |
 | it has a lead sheet version already | that version is made again in place, whatever the two now are to each other: which one is the default never changes. An edit of it is kept |
 | one row has both, from before this, and the same lead sheet comes again | nothing. With another lead sheet it is made two, as above |
 
@@ -121,7 +121,7 @@ A SongSelect song now needs its lead sheet to be imported, but songs from before
 - The PDF chosen there is read by the Worker and put beside the song's chart by the same `importLeadSheet`, so the table above holds for it.
 - A PDF with another CCLI number (or, where either has none, another title) is asked about before anything is changed.
 - **A PDF in another key than the song's ChordPro is not taken** (the owner, 2026-12-26), as an import does not take the two: the page says both keys, and how to have the song in either.
-  It was taken before that, and the song was then listed as two variants, with its setlists playing the one with no lead sheet. Importing both files in one key puts such a song right.
+  It was taken before that, and the song was then listed as two versions, with its setlists playing the one with no lead sheet. Importing both files in one key puts such a song right.
 
 ### A chart the library already has (built)
 
@@ -131,10 +131,10 @@ A song is found by its CCLI number, then by its title, then by its words (below)
 |---|---|
 | the same text | nothing: the library's is used |
 | the same words and chords (in any key) | it is updated without a question (RANGE.md, "Re-importing a whole library", says what an update keeps). A chart from SongSelect is not replaced so by one that is not |
-| the same words, other chords | asked, with "as a variant" suggested |
+| the same words, other chords | asked, with "as a version" suggested |
 | other words | asked, with nothing suggested |
 
-Asking shows the two side by side (`<chart-diff>`), with who added each and when, and three choices (`src/components/import-steps.ts`): **keep both**, the library's as the default or the new one (the other is then a variant of it); **replace yours** (`replaceSong`); or
+Asking shows the two side by side (`<chart-diff>`), with who added each and when, and three choices (`src/components/import-steps.ts`): **keep both**, the library's as the default or the new one (the other is then a version of it); **replace yours** (`replaceSong`); or
 do not import it. With the first, setlists go on with the chart they had. A chart a person made has no CCLI number, so SongSelect's chart of it is found by title.
 
 ### A song the library has under another name (built, 2026-12-30)
@@ -161,11 +161,11 @@ and is taken to be of the one whose chart is closest; between two as close, one 
 
 ## What people see (the owner, 2026-12-26)
 
-**A variant has a name only if a person gave it one.** "SongSelect Leadsheet" and "Original" were the names of 305 of the church's 313 variants, and told nobody anything; hymns, with several arrangements each, showed that. Tags beside the name say the rest
-(`renderVariantName`, `src/components/variant-name.ts`): **Default**, **SongSelect®** (or "Based on SongSelect®"), and **Lead sheet** or **ChordPro**.
+**A version has a name only if a person gave it one.** "SongSelect Leadsheet" and "Original" were the names of 305 of the church's 313 versions, and told nobody anything; hymns, with several arrangements each, showed that. Tags beside the name say the rest
+(`renderVersionName`, `src/components/version-name.ts`): **Default**, **SongSelect®** (or "Based on SongSelect®"), and **Lead sheet** or **ChordPro**.
 
 - **On a song's card**, in the library and in a setlist, the tags are of the version it shows: the default, or the one the setlist plays. A card does not say Default.
-- **What is stored has not changed.** `Original` is a variant with no name, and so is `SongSelect Leadsheet`, which was stored for one made from a lead sheet until then (`givenName`, `src/js/library/variant-name.ts`). A search does not look in either.
+- **What is stored has not changed.** `Original` is a version with no name, and so is `SongSelect Leadsheet`, which was stored for one made from a lead sheet until then (`givenName`, `src/js/library/version-name.ts`). A search does not look in either.
 - **Where there is only a word or two** (a button, a list to choose from), one with no name is "the default", or else what tells it from the default: who arranged it, its CCLI number, or its kind (`nameOf`, `saidOf`; `namesOf` for the versions of a song). Two of one name say their kind too.
 - **SongSelect® is written, and is not their logo**, nor their lettering or colours: the logo is CCLI's, and we have not asked. The ® is on the tag and the About page's line on trademarks, and nowhere else. The small icon stays on the link to a song's page on SongSelect.
 
@@ -211,7 +211,7 @@ all name it, and the SongSelect chart got a new row. The library's history has t
 The script is still of use when the generator or the reading of a PDF improves. Each is a dry run unless told `--apply`:
 
 - **`--remake`** makes every lead sheet version again, in place, with its form. An order a person edited is kept.
-- **`--remake --read-pdfs`** first reads each lead sheet again from its newest PDF, in the backup's copy of the bucket: the newest **with its CCLI number**, as a song's variants can be other arrangements, whose PDFs are in the same folder. A song with no PDF, or one that cannot be read, is listed and left. Hidden sections are followed from the old reading to the new.
+- **`--remake --read-pdfs`** first reads each lead sheet again from its newest PDF, in the backup's copy of the bucket: the newest **with its CCLI number**, as a song's versions can be other arrangements, whose PDFs are in the same folder. A song with no PDF, or one that cannot be read, is listed and left. Hidden sections are followed from the old reading to the new.
 
 ## Slices
 

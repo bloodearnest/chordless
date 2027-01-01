@@ -1,4 +1,4 @@
-/** Add a chart to a library as a song, or as a variant of one it has */
+/** Add a chart to a library as a song, or as a version of one it has */
 
 import { chartFields } from '../chart/chart-fields.ts'
 import { ChordProParser } from '../chart/parser.ts'
@@ -27,7 +27,7 @@ async function saveNewChordPro(
   return id
 }
 
-/** Where a new song stands among the variants of its song */
+/** Where a new song stands among the versions of its song */
 interface Placement {
   variantOf: string | null
   isDefault: boolean
@@ -73,13 +73,13 @@ async function insertSong(
   })
 }
 
-/** What createSong (and createVariant) can be told beyond the chart itself */
+/** What createSong (and createVersion) can be told beyond the chart itself */
 export interface CreateSongOptions {
-  /** The song it is a variant of, where that is not what its own CCLI number or title says */
+  /** The song it is a version of, where that is not what its own CCLI number or title says */
   id?: string
   ccliNumber?: string | null
   title?: string
-  /** Make a new variant even if the song exists */
+  /** Make a new version even if the song exists */
   forceNew?: boolean
   /** Make a song of its own, though the library has another of its title */
   separate?: boolean
@@ -92,7 +92,7 @@ export interface CreateSongOptions {
 
 /**
  * Create a new song from a chart in the default space's database (or `database`, another space's). Throws if the song
- * is already there, unless forceNew makes this a variant of it, or `separate` a song of its own.
+ * is already there, unless forceNew makes this a version of it, or `separate` a song of its own.
  */
 export async function createSong(
   chordproContent: string,
@@ -103,7 +103,7 @@ export async function createSong(
   const { metadata } = new ChordProParser().parse(chordproContent)
   const identity = chartIdentity(metadata, options)
 
-  const candidates = await db.getSongVariants(identity.id, { includeDeleted: true })
+  const candidates = await db.getSongVersions(identity.id, { includeDeleted: true })
   const hash = hashText(chordproContent)
   for (const candidate of candidates.filter(song => song.deletedAt && song.contentHash === hash)) {
     if ((await db.getChordPro(candidate.chordproFileId))?.content === chordproContent)
@@ -116,7 +116,7 @@ export async function createSong(
     : await findExistingSong(identity.ccliNumber, identity.title, db)
   if (existing && !options.forceNew) {
     throw new Error(
-      `Song already exists: ${existing.title} (${existing.id}). Use forceNew option to create variant.`
+      `Song already exists: ${existing.title} (${existing.id}). Use forceNew option to create version.`
     )
   }
 
@@ -127,7 +127,7 @@ export async function createSong(
     identity,
     {
       variantOf: options.variantOf || null,
-      isDefault: !existing, // Only first variant is default
+      isDefault: !existing, // Only first version is default
       variantLabel: options.variantLabel || 'Original',
     },
     {
@@ -145,7 +145,7 @@ export interface AddChartOptions
   importSource: string
   /** The new chart becomes the song's default ('newest'), or only if it is the first ('first') */
   makeDefault: 'newest' | 'first'
-  /** The song it is a variant of, where that is not what its own CCLI number or title says */
+  /** The song it is a version of, where that is not what its own CCLI number or title says */
   id?: string | null
   /** The title to use if the chart has none */
   title?: string
@@ -173,15 +173,15 @@ export class ChartIndex {
     const candidates = this.byHash.get(song.contentHash) ?? []
     candidates.push(song)
     this.byHash.set(song.contentHash, candidates)
-    const variants = this.bySong.get(song.id) ?? []
-    variants.push(song)
-    this.bySong.set(song.id, variants)
+    const versions = this.bySong.get(song.id) ?? []
+    versions.push(song)
+    this.bySong.set(song.id, versions)
   }
 }
 
 /**
  * Put a chart into a database as a song, unless it already has this exact chart (then that
- * song is returned). A chart of a song the database has in another form is added as a variant
+ * song is returned). A chart of a song the database has in another form is added as a version
  * of it. Never deletes anything.
  */
 export async function addChart(
@@ -250,15 +250,15 @@ export async function addChart(
 }
 
 /**
- * Create a variant of an existing song
+ * Create a version of an existing song
  *
  * @param sourceUuid - UUID of song to copy from
- * @param variantLabel - Label for the new variant
- * @param chordproContent - ChordPro content for the variant
+ * @param variantLabel - Label for the new version
+ * @param chordproContent - ChordPro content for the version
  * @param options - Additional options
- * @returns Created variant
+ * @returns Created version
  */
-export async function createVariant(
+export async function createVersion(
   sourceUuid: string,
   variantLabel: string,
   chordproContent: string,

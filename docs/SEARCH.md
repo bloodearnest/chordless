@@ -4,13 +4,13 @@ What the library and the add-song modal search does, and what is not built. The 
 
 lyrics full-text search. Built (src/js/utils/song-search.ts, used by `filterSongs`): MiniSearch over
  the songs the library page and the add-song modal already have, with their charts parsed (title,
- artist, variant name, lyrics; each word is indexed as written and stemmed with `stemmer`, in lower
+ artist, version name, lyrics; each word is indexed as written and stemmed with `stemmer`, in lower
  case without accents or apostrophes, and the very common words are left out). It finds other forms
  of a word ("praises" finds "praise"), a slip of the fingers (fuzzy, on stems of six letters or more:
  on shorter ones "praises" would find "raise"), words in any order (all must be there), and a word
  begun (the last one: as written, or going on from a stem of four letters or more with the start of
  an ending, `ENDINGS`, and a lost "e": "worshippin" finds "worship", "lovi" finds "love"). The words
- found are marked in the title, artist and variant name, and the best line is quoted (`wordRanges`,
+ found are marked in the title, artist and version name, and the best line is quoted (`wordRanges`,
  `lyricSnippet`). Songs found by the words alone come after every song the typed letters are in,
  except that a title that has the word is ranked as a title that has the letters (`wordRank`); a
  song found only because a word in it has a letter wrong comes last of all; among lyrics-only

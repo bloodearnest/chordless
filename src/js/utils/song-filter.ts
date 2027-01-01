@@ -1,5 +1,5 @@
 import type { ParsedChart } from '../data-types.ts'
-import { givenName } from '../library/variant-name.ts'
+import { givenName } from '../library/version-name.ts'
 import { formatHiddenLyricsText, normalizeSegmentsForHiddenChords } from './lyrics-normalizer.ts'
 import { SongIndex, type WordRange, wordRanges, wordsFound } from './song-search.ts'
 
@@ -7,7 +7,7 @@ interface SearchableSong {
   title?: string | null
   artist?: string | null
   arranger?: string | null
-  /** What the variant is called */
+  /** What the version is called */
   variantLabel?: string | null
   parsed?: ParsedChart | null
 }
@@ -101,7 +101,7 @@ export function lyricSnippet(
 /**
  * How well a song matches the search term, lowest first: 0 the title is the term, 1 the title
  * starts with it, 2 a word of the title starts with it, 3 the title contains it, 4 the artist or
- * variant name does, 5 only the lyrics do. Undefined if nothing matches.
+ * version name does, 5 only the lyrics do. Undefined if nothing matches.
  */
 function matchRank(song: SearchableSong, term: string): number | undefined {
   const found = matchedFields(song, term)
@@ -127,7 +127,7 @@ const SLIPS_ONLY = 7
 /**
  * The rank of a song the words searched for are found in, other than by the letters typed.
  * If a letter wrong is needed for any word it is last, however well the rest match; else (another
- * form of a word) as a title that has the term in it if in the title, as artist and variant
+ * form of a word) as a title that has the term in it if in the title, as artist and version
  * name if in either of them, else words in the lyrics only.
  */
 function wordRank(song: SearchableSong, term: string): number {
@@ -173,9 +173,9 @@ export function warmSearch(songs: readonly SearchableSong[]): void {
 }
 
 /**
- * The songs that match the search, best match first. A song matches if its title, artist, variant
+ * The songs that match the search, best match first. A song matches if its title, artist, version
  * name or lyrics contain what was typed, ignoring case; ranked a title that is the term, then
- * titles starting with it, then the rest of the title matches, then artist and variant name, then
+ * titles starting with it, then the rest of the title matches, then artist and version name, then
  * lyrics only. Songs that match equally well keep their order, except lyrics-only ones, which go
  * by how well their words match (a chorus that repeats the word before a passing mention).
  * After them come the songs with the words but not the letters: other forms of a word ("praises"

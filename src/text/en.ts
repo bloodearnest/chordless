@@ -1638,16 +1638,16 @@ origin-added-on = Added on { $date }
 origin-unknown = Not recorded who added it
 
 # What kind a version of a song is, beside its name: made from a lead sheet (with bars and notation), or a ChordPro chart alone.
-variant-kind-lead-sheet = Lead sheet
-variant-kind-chordpro = ChordPro
+version-kind-lead-sheet = Lead sheet
+version-kind-chordpro = ChordPro
 # Two versions with one name. { $name } is the name, and { $kind } is one of the two above.
-variant-with-kind = { $name } ({ $kind })
+version-with-kind = { $name } ({ $kind })
 # A version in a sentence, as { $version } of other messages: by its name, or as the song's default where it has none.
-variant-said = “{ $name }”
-variant-said-default = the default
+version-said = “{ $name }”
+version-said-default = the default
 # What a version is called, to begin with, that is told apart by who arranged it, or by its CCLI number.
-variant-arranged-by = Arr. { $name }
-variant-ccli = CCLI { $number }
+version-arranged-by = Arr. { $name }
+version-ccli = CCLI { $number }
 
 ## Importing a setlist from an email (the page the reply Chordless sends links to, where the setlist waits)
 
@@ -1761,12 +1761,12 @@ email-import-chart-same = The emailed chart is the same.
 # { $said } is one or more sentences: "2 chords are not the same as yours: Am7 on “covered”, and G on “sky”."
 email-import-chart-differs = The emailed chart: { $said }
 email-import-chart-another = It looks like another arrangement.
-email-import-chart-variant = Import it as a new version
+email-import-chart-version = Import it as a new version
 email-import-chart-import = Import the emailed chart
 # The same two buttons for a screen reader. { $action } is what the button says.
 email-import-chart-of = { $action }: { $title }
 # The label of a list of the song's versions, where the library has more than one.
-email-import-variant = Version
+email-import-version = Version
 toast-email-chart-failed = Could not import the emailed chart of { $title }.
 
 email-import-unlisted = Charts attached but not in the list
@@ -2336,7 +2336,7 @@ versions-badge-matches = Matches lead sheet
 versions-badge-based-on = Based on SongSelect®
 # Opens another version of the song in the library.
 versions-open = Open
-versions-variant-name = Version name
+versions-name = Version name
 versions-label-example = Alternate
 versions-admin-only = Only an admin can delete a song.
 versions-delete = Delete
@@ -2471,11 +2471,11 @@ song-editor-what = What are you doing?
 song-editor-fix = Fixing a mistake
 song-editor-fix-is = A wrong word or chord. It’s put right in the song itself, in every setlist that has it.
 song-editor-fix-cannot = This song’s chart no longer matches its lead sheet, so it can only be changed as a new version.
-song-editor-variant = Making a new version
-song-editor-variant-is = Your own words or chords. The original stays as it is.
+song-editor-version = Making a new version
+song-editor-version-is = Your own words or chords. The original stays as it is.
 # $title: the song's
 song-editor-fixing = Fixing { $title }
-song-editor-new-variant = New version of { $title }
+song-editor-new-version = New version of { $title }
 song-editor-fix-save = Fix the song
 song-editor-fix-saves = This changes the song for everyone who has it.
 # $count: how many setlists have the song, past ones too
@@ -2511,8 +2511,8 @@ action-next = Next
 action-back = Back
 toast-chart-open-failed = Could not open the chart.
 toast-chart-not-saved = Your changes to the chart are not saved yet. Press Edit chart again to go on with them.
-# { $variant } is the name of the version.
-toast-chart-saved = Saved as { $variant }.
+# { $version } is the name of the version.
+toast-chart-saved = Saved as { $version }.
 toast-chart-undo-failed = Could not undo the change to the chart.
 
 ## Choosing a version of a song, to open it or add it to a setlist (docs/SONG_VERSIONS.md, "Finding a song")
@@ -2667,7 +2667,7 @@ history-who-someone = A member
 history-who-gone = A former member
 # { $who } is the person's name.
 history-import = { $who } added it
-history-variant = { $who } added it as another version
+history-version = { $who } added it as another version
 history-edit = { $who } edited it
 history-regenerate = { $who } made the chart again from its lead sheet
 history-rename = { $who } renamed it
@@ -2721,7 +2721,7 @@ activity-filter-song = Song
 activity-song-search = Any song
 activity-import = { $who } added { $title }
 activity-import-many = { $who } added { $count } songs
-activity-variant = { $who } added another version of { $title }
+activity-version = { $who } added another version of { $title }
 activity-edit = { $who } edited { $title }
 activity-regenerate = { $who } made the chart of { $title } again from its lead sheet
 activity-rename = { $who } renamed { $title }
@@ -3088,7 +3088,7 @@ song-clash-show-charts = Look at both charts
 # The details of a song that differ between the two versions, one line each: what it is called
 song-clash-field-title = Title
 song-clash-field-key = Key
-song-clash-field-variant = Name of this version
+song-clash-field-version = Name of this version
 song-clash-field-default = Shown first
 song-clash-field-origin = Where it came from
 song-clash-yes = Yes

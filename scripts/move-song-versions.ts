@@ -41,9 +41,9 @@ import type { ChordlessDB } from '../src/js/db.ts'
 import { readOfMelody } from '../src/js/import/lead-sheet.ts'
 import { attachLeadSheet, chartOf } from '../src/js/library/derived-rows.ts'
 import { chartFields } from '../src/js/library/song-add.ts'
-import { setDefaultVariant } from '../src/js/library/song-change.ts'
+import { setDefaultVersion } from '../src/js/library/song-change.ts'
 import { LEAD_SHEET_SOURCE, SONGSELECT } from '../src/js/library/song-source.ts'
-import { UNNAMED } from '../src/js/library/variant-name.ts'
+import { UNNAMED } from '../src/js/library/version-name.ts'
 import { writeMusicXml } from '../src/js/score/score-musicxml.ts'
 import { readMusicXml } from '../src/js/score/score-musicxml-read.ts'
 import { readScorePdf } from '../src/js/score/score-pdfjs.ts'
@@ -132,7 +132,7 @@ const scoreOf = (musicxml: string) => {
 const numberIn = (notice: string[]) =>
   notice.map(line => /^CCLI Song #\s*(\d+)/i.exec(line)?.[1]).find(Boolean)
 /**
- * A lead sheet as its newest source PDF reads today, as MusicXML: null where it has none, or it cannot be read. A song's variants can be
+ * A lead sheet as its newest source PDF reads today, as MusicXML: null where it has none, or it cannot be read. A song's versions can be
  * other arrangements, each with a PDF and a CCLI number of its own, and all in the song's folder: so it is the newest with this sheet's number.
  * One that was a song of its own, and was merged into this one, has its PDF in the folder it had then
  */
@@ -221,7 +221,7 @@ function memory(records: SongRecord[], scores: Map<string, string>) {
   )
   const device = {
     getSong: async (uuid: string) => songs.get(uuid),
-    getSongVariants: async () => [...songs.values()],
+    getSongVersions: async () => [...songs.values()],
     getScore: async (uuid: string) => kept.get(uuid),
     deleteScore: async (uuid: string) => kept.delete(uuid),
     getChordPro: async (id: string) => charts.get(id),
@@ -437,7 +437,7 @@ for (const songId of songIds) {
   const sheets = versions.filter(row => row.import_source === LEAD_SHEET_SOURCE)
   for (const sheetRow of sheets.length ? sheets : [undefined]) {
     const scored = sheetRow ?? versions.find(row => bundleOf(row).musicxml !== null)
-    // (either may be the variant of the other: by the app's own rule)
+    // (either may be the version of the other: by the app's own rule)
     const chart =
       sheetRow &&
       chartOf(
@@ -481,7 +481,7 @@ for (const songId of songIds) {
         })
         // (as a new import's is: the owner, 2026-12-23. A setlist that plays the chart goes on playing it)
         if (sheetRow && chartRow.is_default === 1 && !remake) {
-          await setDefaultVariant(sheetRow.song_uuid, local.device)
+          await setDefaultVersion(sheetRow.song_uuid, local.device)
           report.defaults.push(sheetRow.title)
         }
         for (const [uuid, song] of [...local.songs].reverse()) {
@@ -698,7 +698,7 @@ for (const songId of songIds) {
   const title = versions[0]?.title
   if (versions.filter(row => row.is_default === 1).length !== 1)
     problems.push(`${title}: not one default`)
-  // (what it is a variant of can have been deleted since: it is there still, to be restored)
+  // (what it is a version of can have been deleted since: it is there still, to be restored)
   for (const row of versions)
     if (row.variant_of && !everyRow.has(row.variant_of))
       problems.push(`${title}: a version of a song that is not there`)

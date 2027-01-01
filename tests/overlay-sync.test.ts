@@ -322,7 +322,7 @@ describe('syncing what a person keeps for themselves', () => {
     expect(one.storage.getItem('state-other')).to.equal(null)
   })
 
-  it('chooses the default variant for a song id, ignores a state that is not JSON, and adds to settings already kept', async () => {
+  it('chooses the default version for a song id, ignores a state that is not JSON, and adds to settings already kept', async () => {
     const server = new Server()
     const one = await device(server)
     await one.db.saveSong(

@@ -12,7 +12,7 @@ import {
   setlistsOnAnother,
 } from '../src/js/library/setlist-versions.ts'
 import { createSong } from '../src/js/library/song-add.ts'
-import { deleteVariant, makeDefault } from '../src/js/library/song-versions.ts'
+import { deleteVersion, makeDefault } from '../src/js/library/song-versions.ts'
 import { getDefaultSpaceId, setDefaultSpaceId } from '../src/js/spaces/default-space.ts'
 import { createSpace, deleteSpace, getSpaceById, updateSpace } from '../src/js/spaces/space.ts'
 import { makeEntry, makeSetlist } from './builders.ts'
@@ -67,7 +67,7 @@ describe('setlists that play another version', () => {
   /** The ids of the setlists to be moved to what is suggested */
   const idsOf = (found: OnAnother) =>
     playingAnother(found, found.suggested).map(({ setlist }) => setlist.id)
-  /** One more variant of the song, with a CCLI number of its own */
+  /** One more version of the song, with a CCLI number of its own */
   const another = async (label: string, ccli: string, chord: string) => {
     const text = chart('D', chord).replace('{ccli: 12}', `{ccli: ${ccli}}`)
     const { uuid } = await createSong(
@@ -116,7 +116,7 @@ describe('setlists that play another version', () => {
     }
   })
 
-  it('can be moved to any variant: what is in place of a deleted one is of its CCLI number, and else the default', async () => {
+  it('can be moved to any version: what is in place of a deleted one is of its CCLI number, and else the default', async () => {
     const own = await another('Arr. T', '34', 'G')
     const pasted = await another('Pasted', '34', 'A')
     const one = await setlistOn('2099-01-04', pasted.uuid)
@@ -129,14 +129,14 @@ describe('setlists that play another version', () => {
     )
     expect(must(found.choices[0]).uuid).to.equal(now.uuid)
 
-    await deleteVariant(db, pasted.uuid)
+    await deleteVersion(db, pasted.uuid)
     found = must(await setlistsOnAnother(db, old.id))
     expect(found.suggested.uuid).to.equal(own.uuid)
     expect(idsOf(found)).to.deep.equal([one.id, two.id])
     expect((await replacementFor(db, pasted))?.song.uuid).to.equal(own.uuid)
-    // (with others of another number, there is no one variant in place of them all)
+    // (with others of another number, there is no one version in place of them all)
     await setlistOn('2099-01-18', old.uuid)
-    await deleteVariant(db, old.uuid)
+    await deleteVersion(db, old.uuid)
     expect(must(await setlistsOnAnother(db, old.id)).suggested.uuid).to.equal(now.uuid)
   })
 
@@ -181,7 +181,7 @@ describe('setlists that play another version', () => {
   })
 
   it('has another version in place of one that was deleted, or the song that came again, or nothing', async () => {
-    await deleteVariant(db, old.uuid)
+    await deleteVersion(db, old.uuid)
     const song = { id: old.id, ccliNumber: old.ccliNumber, title: old.title }
     const found = must(await replacementFor(db, song))
     expect(found.song.uuid).to.equal(now.uuid)
@@ -214,7 +214,7 @@ describe('setlists that play another version', () => {
     it('moves those that are ticked, says so, and can undo it', async () => {
       const one = await setlistOn('2099-01-04', old.uuid, { name: 'Epiphany' })
       const two = await setlistOn('2099-01-11', old.uuid)
-      await deleteVariant(db, old.uuid)
+      await deleteVersion(db, old.uuid)
       const { element, root, text, shown, button, ticks } = await show()
       await shown()
       expect(text()).to.contain('Epiphany')

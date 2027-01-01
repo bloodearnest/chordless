@@ -2,7 +2,7 @@ import { expect } from '@open-wc/testing'
 import { ChordProParser } from '../src/js/chart/parser.ts'
 import type { SetlistEntry, TempoInput } from '../src/js/data-types.ts'
 import { ChordlessDB } from '../src/js/db.ts'
-import { createSong, createVariant } from '../src/js/library/song-add.ts'
+import { createSong, createVersion } from '../src/js/library/song-add.ts'
 import { createSetlistSongModel } from '../src/js/library/song-model-factory.ts'
 import {
   buildRuntimeSongs,
@@ -95,13 +95,13 @@ describe('buildRuntimeSongs', () => {
   it('plays a deleted version at its original setlist position and labels it until restored', async () => {
     const name = `Grace ${crypto.randomUUID().slice(0, 8)}`
     const original = await createSong(`{title: ${name}}\n{key: G}\n[G]Original`)
-    const variant = await createVariant(
+    const version = await createVersion(
       original.uuid,
       'Alternate',
       `{title: ${name}}\n{key: G}\n[G]Alternate`
     )
-    const entries = [{ songId: original.id, songUuid: variant.uuid }]
-    await db.setSongDeleted(variant.uuid, true)
+    const entries = [{ songId: original.id, songUuid: version.uuid }]
+    await db.setSongDeleted(version.uuid, true)
     await createSong(`{title: ${name}}\n{key: G}\n[G]Alternate`, { forceNew: true }, db).then(
       () => expect.fail('the exact chart should be restored from Deleted songs'),
       error => expect(error.message).to.contain('Restore it from the library')
@@ -109,10 +109,10 @@ describe('buildRuntimeSongs', () => {
     const [archived] = await build(entries)
     expect(archived.title).to.equal(`${name} (Deleted)`)
     expect(archived.sourceText).to.contain('Alternate')
-    expect((await db.getSongVariants(original.id)).map(song => song.uuid)).to.deep.equal([
+    expect((await db.getSongVersions(original.id)).map(song => song.uuid)).to.deep.equal([
       original.uuid,
     ])
-    await db.setSongDeleted(variant.uuid, false)
+    await db.setSongDeleted(version.uuid, false)
     const [restored] = await build(entries)
     expect(restored.title).to.equal(name)
   })
@@ -120,7 +120,7 @@ describe('buildRuntimeSongs', () => {
   it('plays the version the entry names, though it is not the default, and the default if it is not there', async () => {
     const title = `Versions ${crypto.randomUUID().slice(0, 8)}`
     const original = await createSong(`{title: ${title}}\n{key: D}\n[D]Original words`)
-    const newday = await createVariant(
+    const newday = await createVersion(
       original.uuid,
       'Newday',
       `{title: ${title}}\n{key: A}\n[A]Newday words`
@@ -163,7 +163,7 @@ describe('buildRuntimeSongs', () => {
     const text = (words: string) => `{title: From ${name}}\n{key: G}\n[G]${words}`
     const name = crypto.randomUUID().slice(0, 8)
     const original = await createSong(text('Theirs'), { importSource: 'songselect' })
-    const mine = await createVariant(original.uuid, 'Mine', text('Mine'))
+    const mine = await createVersion(original.uuid, 'Mine', text('Mine'))
     const own = await createSong(`{title: Own ${name}}\n[G]Own`, { importSource: 'file' })
     const songs = await build([
       { songId: original.id, songUuid: original.uuid, order: 0 },

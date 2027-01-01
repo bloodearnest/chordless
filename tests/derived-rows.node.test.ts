@@ -77,7 +77,7 @@ function database(
   }
   const writes: string[] = []
   const db = {
-    async getSongVariants(id: string) {
+    async getSongVersions(id: string) {
       return [...state.songs.values()].filter(each => each.id === id)
     },
     async getSong(uuid: string) {
@@ -210,7 +210,7 @@ describe('attachLeadSheet, where the lead sheet agrees with SongSelect’s chart
 })
 
 describe('attachLeadSheet, where the lead sheet has a row of its own', () => {
-  it('makes the lead sheet’s version the default, a variant of the chart, where they differ', async () => {
+  it('makes the lead sheet’s version the default, a version of the chart, where they differ', async () => {
     const found = { ...DETECTION, key: false }
     const { db, state, get, text } = database([song()], undefined, [scoreOf('chart', 'older')])
     const { sheet: row, made } = await attachLeadSheet(
@@ -495,7 +495,7 @@ describe('pairOf', () => {
     assert.deepEqual(await uuids([main, chart], main), ['chart', 'sheet'])
   })
 
-  it('finds none for a song with one version, or for a person’s variant', async () => {
+  it('finds none for a song with one version, or for a person’s version', async () => {
     const mine = song({ uuid: 'mine', variantOf: 'chart', isDefault: false, importSource: '' })
     assert.deepEqual(await uuids([song(), mine], song()), ['chart', undefined])
     assert.deepEqual(await uuids([song(), mine, made], mine), ['mine', undefined])

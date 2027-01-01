@@ -63,7 +63,7 @@ export const fileOperations: LibraryOperation[] = [
     request: { body: { required: true, content: json(songRestore) } },
     responses: {
       200: {
-        description: 'Restored song and optional saved variant',
+        description: 'Restored song and optional saved version',
         content: json(z.strictObject({ song, variant: song.optional() })),
       },
       400: { description: 'Invalid restore or entry without chart', content: errorBody },

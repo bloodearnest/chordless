@@ -1,21 +1,21 @@
 import { expect } from '@open-wc/testing'
 import { formatArtistNames } from '../src/js/chart/credits.ts'
 import type { SongUsage } from '../src/js/db.ts'
-import { addChart, createSong, createVariant } from '../src/js/library/song-add.ts'
+import { addChart, createSong, createVersion } from '../src/js/library/song-add.ts'
 import {
   importAsOriginal,
-  importAsVariant,
+  importAsVersion,
   overwriteSong,
   replaceSong,
-  setDefaultVariant,
+  setDefaultVersion,
   setSongRange,
 } from '../src/js/library/song-change.ts'
 import { chartIdentity, findExistingSong, findSongsLike } from '../src/js/library/song-identity.ts'
 import {
-  getDefaultVariant,
+  getDefaultVersion,
   getLibrarySongs,
   getSongById,
-  getSongVariants,
+  getSongVersions,
   getSongWithContent,
   songOfEntry,
 } from '../src/js/library/song-read.ts'
@@ -37,7 +37,7 @@ const chart = (title, { key = 'G', extra = '', body = '[G]Amazing [C]grace' } = 
   `{title: ${title}}\n{key: ${key}}\n${extra}\n${body}`
 
 describe('createSong', () => {
-  it('stores the chart, and the song with fields from it, as the default variant', async () => {
+  it('stores the chart, and the song with fields from it, as the default version', async () => {
     const title = unique('Created')
     const song = await createSong(chart(title, { extra: '{tempo: 72}\n{time: 3/4}' }))
     expect(song.title).to.equal(title)
@@ -115,10 +115,10 @@ describe('findExistingSong', () => {
     expect(await findSongsLike(three, title, db)).to.have.length(3)
   })
 
-  it('prefers the default variant', async () => {
-    const title = unique('Variants')
+  it('prefers the default version', async () => {
+    const title = unique('Versions')
     const original = await createSong(chart(title))
-    await createVariant(original.uuid, 'Acoustic', chart(title, { key: 'A' }))
+    await createVersion(original.uuid, 'Acoustic', chart(title, { key: 'A' }))
     expect(must(await findExistingSong(null, title)).uuid).to.equal(original.uuid)
   })
 })
@@ -300,22 +300,22 @@ describe('setSongRange', () => {
   })
 })
 
-describe('variants', () => {
-  it('a variant shares the song, but is not its default until made so', async () => {
+describe('versions', () => {
+  it('a version shares the song, but is not its default until made so', async () => {
     const title = unique('Two versions')
     const original = await createSong(chart(title))
-    const variant = await createVariant(original.uuid, 'Acoustic', chart(title, { key: 'E' }))
-    expect(variant.id).to.equal(original.id)
-    expect(variant.variantLabel).to.equal('Acoustic')
-    expect(variant.isDefault).to.equal(false)
+    const version = await createVersion(original.uuid, 'Acoustic', chart(title, { key: 'E' }))
+    expect(version.id).to.equal(original.id)
+    expect(version.variantLabel).to.equal('Acoustic')
+    expect(version.isDefault).to.equal(false)
 
-    const uuids = (await getSongVariants(original.id)).map(song => song.uuid)
-    expect(uuids).to.have.members([original.uuid, variant.uuid])
-    expect(must(await getDefaultVariant(original.id)).uuid).to.equal(original.uuid)
+    const uuids = (await getSongVersions(original.id)).map(song => song.uuid)
+    expect(uuids).to.have.members([original.uuid, version.uuid])
+    expect(must(await getDefaultVersion(original.id)).uuid).to.equal(original.uuid)
 
-    await setDefaultVariant(variant.uuid)
-    expect(must(await getDefaultVariant(original.id)).uuid).to.equal(variant.uuid)
-    expect((await getSongById(original.id)).uuid).to.equal(variant.uuid)
+    await setDefaultVersion(version.uuid)
+    expect(must(await getDefaultVersion(original.id)).uuid).to.equal(version.uuid)
+    expect((await getSongById(original.id)).uuid).to.equal(version.uuid)
     const db = await openDefaultSpace()
     expect(must(await db.getSong(original.uuid)).isDefault).to.equal(false)
   })
@@ -352,10 +352,10 @@ describe('getLibrarySongs', () => {
     expect(titles).to.deep.equal([`alpha ${stamp}`, `Mu ${stamp}`, `Zeta ${stamp}`])
   })
 
-  it('has one entry for a song with several variants', async () => {
-    const title = unique('Has variants')
+  it('has one entry for a song with several versions', async () => {
+    const title = unique('Has versions')
     const song = await createSong(chart(title))
-    await createVariant(song.uuid, 'Acoustic', chart(title, { key: 'A' }))
+    await createVersion(song.uuid, 'Acoustic', chart(title, { key: 'A' }))
     const db = await openDefaultSpace()
     const matching = (await getLibrarySongs(db)).filter(entry => entry.title === title)
     expect(matching).to.have.length(1)
@@ -365,23 +365,23 @@ describe('getLibrarySongs', () => {
   it('gives only the versions of one song when asked for it', async () => {
     const title = unique('Only this')
     const song = await createSong(chart(title))
-    const other = await createVariant(song.uuid, 'Acoustic', chart(title, { key: 'A' }))
+    const other = await createVersion(song.uuid, 'Acoustic', chart(title, { key: 'A' }))
     await createSong(chart(unique('Another')))
     const db = await openDefaultSpace()
-    const versions = await getLibrarySongs(db, { allVariants: true, songId: song.id })
+    const versions = await getLibrarySongs(db, { allVersions: true, songId: song.id })
     expect(versions.map(version => version.uuid)).to.deep.equal([song.uuid, other.uuid])
   })
 
-  it('lists every variant of a song, together, the default first then the oldest, when asked', async () => {
-    const title = unique('Every variant')
+  it('lists every version of a song, together, the default first then the oldest, when asked', async () => {
+    const title = unique('Every version')
     const song = await createSong(chart(title))
-    const newer = await createVariant(song.uuid, 'Newer', chart(title, { key: 'A' }))
-    const older = await createVariant(song.uuid, 'Older', chart(title, { key: 'B' }))
+    const newer = await createVersion(song.uuid, 'Newer', chart(title, { key: 'A' }))
+    const older = await createVersion(song.uuid, 'Older', chart(title, { key: 'B' }))
     const db = await openDefaultSpace()
     // (the order they were made in is not what is under test)
     await db.saveSong({ ...must(await db.getSong(newer.uuid)), importDate: '2026-02-01T00:00:00Z' })
     await db.saveSong({ ...must(await db.getSong(older.uuid)), importDate: '2026-01-01T00:00:00Z' })
-    const matching = (await getLibrarySongs(db, { allVariants: true })).filter(
+    const matching = (await getLibrarySongs(db, { allVersions: true })).filter(
       entry => entry.title === title
     )
     expect(matching.map(entry => entry.variantLabel)).to.deep.equal(['Original', 'Older', 'Newer'])
@@ -452,7 +452,7 @@ describe('which version of a song a setlist entry plays', () => {
     async function twoVersions() {
       const title = unique('Two versions')
       const original = await createSong(chart(title, { key: 'D', body: '[D]Original chart' }))
-      const newday = await createVariant(
+      const newday = await createVersion(
         original.uuid,
         'Newday',
         chart(title, { key: 'A', body: '[A]Newday chart' })
@@ -511,7 +511,7 @@ describe('which version of a song a setlist entry plays', () => {
     it('is not the date of another version: a version never played says so', async () => {
       const title = unique('Newday version')
       const original = await createSong(chart(title, { key: 'D' }))
-      const newday = await createVariant(
+      const newday = await createVersion(
         original.uuid,
         'Newday version',
         chart(title, { key: 'A' })
@@ -525,7 +525,7 @@ describe('which version of a song a setlist entry plays', () => {
         )
       )
 
-      const cards = (await getLibrarySongs(db, { withLastUsage: true, allVariants: true })).filter(
+      const cards = (await getLibrarySongs(db, { withLastUsage: true, allVersions: true })).filter(
         card => card.id === original.id
       )
       const [originalCard, newdayCard] = [original, newday].map(version =>
@@ -541,13 +541,13 @@ describe('which version of a song a setlist entry plays', () => {
     it('is when any version was, for the one card that stands for the song', async () => {
       const title = unique('One card')
       const original = await createSong(chart(title))
-      const variant = await createVariant(original.uuid, 'Other', chart(title, { key: 'A' }))
+      const version = await createVersion(original.uuid, 'Other', chart(title, { key: 'A' }))
       const db = await openDefaultSpace()
       await db.saveSetlist(
         played(
           crypto.randomUUID(),
           '2026-09-01',
-          makeEntry({ songId: original.id, songUuid: variant.uuid })
+          makeEntry({ songId: original.id, songUuid: version.uuid })
         )
       )
       const [card] = (await getLibrarySongs(db, { withLastUsage: true })).filter(
@@ -560,7 +560,7 @@ describe('which version of a song a setlist entry plays', () => {
     it('counts an entry whose version is not here for the default, which it plays', async () => {
       const title = unique('Plays the default')
       const original = await createSong(chart(title))
-      await createVariant(original.uuid, 'Other', chart(title, { key: 'A' }))
+      await createVersion(original.uuid, 'Other', chart(title, { key: 'A' }))
       const db = await openDefaultSpace()
       await db.saveSetlist(
         played(
@@ -569,7 +569,7 @@ describe('which version of a song a setlist entry plays', () => {
           makeEntry({ songId: original.id, songUuid: 'not-here' })
         )
       )
-      const cards = (await getLibrarySongs(db, { withLastUsage: true, allVariants: true })).filter(
+      const cards = (await getLibrarySongs(db, { withLastUsage: true, allVersions: true })).filter(
         card => card.id === original.id
       )
       expect(must(cards.find(card => card.uuid === original.uuid)).lastUsageInfo?.date).to.equal(
@@ -583,9 +583,9 @@ describe('which version of a song a setlist entry plays', () => {
     it('is nothing, and nothing is said, for a song with no version played', async () => {
       const title = unique('No version played')
       const original = await createSong(chart(title))
-      await createVariant(original.uuid, 'Other', chart(title, { key: 'A' }))
+      await createVersion(original.uuid, 'Other', chart(title, { key: 'A' }))
       const db = await openDefaultSpace()
-      const cards = (await getLibrarySongs(db, { withLastUsage: true, allVariants: true })).filter(
+      const cards = (await getLibrarySongs(db, { withLastUsage: true, allVersions: true })).filter(
         card => card.id === original.id
       )
       for (const card of cards) {
@@ -692,10 +692,10 @@ describe('songs that are not as they should be', () => {
 
   it('says so when asked to change, vary or make default a song that is not there', async () => {
     expect(await failure(overwriteSong('nobody', chart('x')))).to.equal('Song not found: nobody')
-    expect(await failure(createVariant('nobody', 'Label', chart('x')))).to.equal(
+    expect(await failure(createVersion('nobody', 'Label', chart('x')))).to.equal(
       'Source song not found: nobody'
     )
-    expect(await failure(setDefaultVariant('nobody'))).to.equal('Song not found: nobody')
+    expect(await failure(setDefaultVersion('nobody'))).to.equal('Song not found: nobody')
   })
 
   it('keeps no more than a hundred parsed charts, letting the oldest go', async function () {
@@ -751,7 +751,7 @@ describe('an incoming chart of a song the library has', () => {
     const title = unique('Replaced')
     const old = await createSong(chart(title), { importSource: 'Simon' } as never)
     const db = await openDefaultSpace()
-    const other = await createVariant(old.uuid, 'Simpler', chart(title, { body: '[G]Other' }))
+    const other = await createVersion(old.uuid, 'Simpler', chart(title, { body: '[G]Other' }))
     const setlist = makeSetlist({ songs: [makeEntry({ songUuid: old.uuid, songId: old.id })] })
     await db.saveSetlist(setlist)
 
@@ -890,7 +890,7 @@ describe('an incoming chart of a song the library has', () => {
       const title = unique('Other version')
       const withCcli = `{ccli: ${ccli}}\n`
       const original = await createSong(chart(title, { extra: withCcli }))
-      const variant = await createVariant(
+      const version = await createVersion(
         original.uuid,
         'Simpler',
         chart(title, { key: 'D', extra: withCcli })
@@ -899,7 +899,7 @@ describe('an incoming chart of a song the library has', () => {
       await db.saveSetlist(
         setlistOf('shown', [makeEntry({ songUuid: original.uuid, songId: original.id })])
       )
-      await replaceSong(variant.uuid, newChart(title), incoming)
+      await replaceSong(version.uuid, newChart(title), incoming)
       // (the setlist shows the original, which has not changed)
       expect(await entryOf('shown')).to.include({ key: null })
       expect(must(await db.getSetlist('shown')).modifiedDate).to.equal(NOW_ISO)
@@ -910,7 +910,7 @@ describe('an incoming chart of a song the library has', () => {
       const title = unique('Names a version')
       const withCcli = `{ccli: ${ccli}}\n`
       const original = await createSong(chart(title, { key: 'G', extra: withCcli }))
-      const variant = await createVariant(
+      const version = await createVersion(
         original.uuid,
         'Simpler',
         chart(title, { key: 'D', extra: withCcli })
@@ -919,12 +919,12 @@ describe('an incoming chart of a song the library has', () => {
       await db.saveSetlist(
         setlistOf('names-version', [
           makeEntry({ songUuid: original.uuid, songId: original.id }), // plays the original: G
-          makeEntry({ order: 1, songUuid: variant.uuid, songId: original.id }), // plays the variant: D
+          makeEntry({ order: 1, songUuid: version.uuid, songId: original.id }), // plays the version: D
           makeEntry({ order: 2, songUuid: 'not-here', songId: original.id }), // plays the default: G
         ])
       )
-      await replaceSong(variant.uuid, newChart(title, 'E', 70), incoming)
-      // (only the entry that played the variant moves with it: it is pinned to the key it showed)
+      await replaceSong(version.uuid, newChart(title, 'E', 70), incoming)
+      // (only the entry that played the version moves with it: it is pinned to the key it showed)
       expect((await entryOf('names-version', 0)).key).to.equal(null)
       expect((await entryOf('names-version', 1)).key).to.equal('D')
       expect((await entryOf('names-version', 2)).key).to.equal(null)
@@ -974,7 +974,7 @@ describe('an incoming chart of a song the library has', () => {
     expect(kept.id).to.equal(added.id)
     expect(kept.importDate).to.equal(old.importDate)
     expect(kept.metadataChangedAt).to.be.a('string')
-    expect((await getSongVariants(added.id)).map(v => v.uuid).sort()).to.deep.equal(
+    expect((await getSongVersions(added.id)).map(v => v.uuid).sort()).to.deep.equal(
       [added.uuid, old.uuid].sort()
     )
     expect(must(await db.getSetlist(setlist.id)).songs[0]).to.include({
@@ -983,7 +983,7 @@ describe('an incoming chart of a song the library has', () => {
     })
   })
 
-  it('will not import the same chart as the original or a variant', async () => {
+  it('will not import the same chart as the original or a version', async () => {
     ccli++
     const title = unique('Same')
     const text = official(title)
@@ -994,18 +994,18 @@ describe('an incoming chart of a song the library has', () => {
     })
     expect(failure).to.contain('already has this chart')
     failure = ''
-    await importAsVariant(old.uuid, text, incoming).catch(error => {
+    await importAsVersion(old.uuid, text, incoming).catch(error => {
       failure = error.message
     })
     expect(failure).to.contain('already has this chart')
   })
 
-  it('imports as a variant: the library keeps the default, the import hangs from it with its label', async () => {
+  it('imports as a version: the library keeps the default, the import hangs from it with its label', async () => {
     ccli++
-    const title = unique('As variant')
+    const title = unique('As version')
     const old = await createSong(chart(title))
     const db = await openDefaultSpace()
-    const added = await importAsVariant(old.uuid, official(title), incoming, 'Official')
+    const added = await importAsVersion(old.uuid, official(title), incoming, 'Official')
     expect(added.isDefault).to.equal(false)
     expect(added.variantOf).to.equal(old.uuid)
     expect(added.variantLabel).to.equal('Official')
@@ -1023,7 +1023,7 @@ describe('an incoming chart of a song the library has', () => {
     const old = await createSong(official(title))
     const db = await openDefaultSpace()
     const handMade = `{title: ${title}}\n{key: G}\n[G]Amazing [C]grace`
-    const added = await importAsVariant(old.uuid, handMade, incoming)
+    const added = await importAsVersion(old.uuid, handMade, incoming)
     expect(added.id).to.equal(`ccli-${ccli}`)
     expect(added.ccliNumber).to.equal(String(ccli))
     expect(must(await db.getSong(old.uuid)).id).to.equal(`ccli-${ccli}`)

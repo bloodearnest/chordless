@@ -1,5 +1,5 @@
 /**
- * The bar under a song's header, in edit mode (song-bar.ts): a leader's structure, variant and annotation, and each person's way
+ * The bar under a song's header, in edit mode (song-bar.ts): a leader's structure, version and annotation, and each person's way
  * of showing the song, capo and instrument pitch, each a box opening a list
  */
 import { expect, fixture, html } from '@open-wc/testing'

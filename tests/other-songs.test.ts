@@ -186,7 +186,7 @@ describe('Songs from the other databases', () => {
     expect(await library.getAllSongs()).to.have.length(0)
   })
 
-  it('adds a different chart of a song the library has as a variant, not the default', async () => {
+  it('adds a different chart of a song the library has as a version, not the default', async () => {
     const mine = await addChart(library, ALPHA, ADD)
     await addChart(elsewhere, ALPHA_EDITED, ADD)
     const [song] = await fromElsewhere()

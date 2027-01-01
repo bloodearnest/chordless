@@ -95,12 +95,12 @@ describe('song-versions', () => {
 
     it('does not show the chart, unless it is the one that is open', async () => {
       const el = await show()
-      expect(all(el, '.variant-name').map(text)).to.deep.equal(['Default SongSelect® Lead sheet'])
+      expect(all(el, '.version-name').map(text)).to.deep.equal(['Default SongSelect® Lead sheet'])
       // (what was stored for it is no name that anybody gave it)
       expect(all(el, '.label')).to.have.length(0)
       el.openUuid = 'chart'
       await el.updateComplete
-      expect(all(el, '.variant-name').map(text)).to.deep.equal([
+      expect(all(el, '.version-name').map(text)).to.deep.equal([
         'Default SongSelect® Lead sheet',
         'SongSelect® ChordPro',
       ])
@@ -282,7 +282,7 @@ describe('song-versions', () => {
       contentHash: 'h',
     })
     const el = await show()
-    expect(text($(el, '.variant-name'))).to.equal('Default SongSelect® ChordPro Matches lead sheet')
+    expect(text($(el, '.version-name'))).to.equal('Default SongSelect® ChordPro Matches lead sheet')
     expect(all(el, '.view.off')).to.have.length(0)
   })
 
@@ -291,9 +291,9 @@ describe('song-versions', () => {
     expect($(el, 'section')).to.equal(null)
   })
 
-  it('lists the variants, the default first, with who imported them, and is accessible', async () => {
+  it('lists the versions, the default first, with who imported them, and is accessible', async () => {
     await add('default', { importSource: 'songselect' })
-    await add('variant', {
+    await add('second', {
       isDefault: false,
       variantOf: 'default',
       variantLabel: 'Acoustic',
@@ -304,7 +304,7 @@ describe('song-versions', () => {
     })
     const el = await show()
     const items = all(el, 'li')
-    expect(items.map(item => text(item.querySelector('.variant-name')))).to.deep.equal([
+    expect(items.map(item => text(item.querySelector('.version-name')))).to.deep.equal([
       'Default SongSelect® ChordPro',
       'Acoustic Based on SongSelect® ChordPro',
     ])
@@ -343,20 +343,20 @@ describe('song-versions', () => {
     ])
   })
 
-  it('makes a variant the default, and tells the page', async () => {
+  it('makes a version the default, and tells the page', async () => {
     await add('default')
-    await add('variant', { isDefault: false, variantOf: 'default', variantLabel: 'Acoustic' })
+    await add('second', { isDefault: false, variantOf: 'default', variantLabel: 'Acoustic' })
     const el = await show()
     const done = changed(el)
     all(el, 'li')[1].querySelector<HTMLElement>('.make-default')?.click()
     await done
     await el.updateComplete
-    expect(must(await db.getSong('variant')).isDefault).to.equal(true)
+    expect(must(await db.getSong('second')).isDefault).to.equal(true)
     expect(text(all(el, 'li')[0].querySelector('.label'))).to.equal('Acoustic')
     expect(all(el, '.make-default')).to.have.length(1)
   })
 
-  it('renames a variant in place, or leaves it as it was on cancel', async () => {
+  it('renames a version in place, or leaves it as it was on cancel', async () => {
     await add('only')
     const el = await show()
     $(el, '.rename')?.click()
@@ -377,13 +377,13 @@ describe('song-versions', () => {
     expect(must(await db.getSong('only')).variantLabel).to.equal('Simon, acoustic')
   })
 
-  it('deletes a variant only after a second tap, offering to cancel, calling it Delete song when it is the only one', async () => {
+  it('deletes a version only after a second tap, offering to cancel, calling it Delete song when it is the only one', async () => {
     await add('default')
     const only = await show()
     expect(text(only.shadowRoot?.querySelector('.delete'))).to.equal('Delete song')
 
-    await add('variant', { isDefault: false, variantOf: 'default' })
-    const setlist = makeSetlist({ songs: [makeEntry({ songUuid: 'variant', songId: 'ccli-1' })] })
+    await add('second', { isDefault: false, variantOf: 'default' })
+    const setlist = makeSetlist({ songs: [makeEntry({ songUuid: 'second', songId: 'ccli-1' })] })
     await db.saveSetlist(setlist)
     const el = await show()
     all(el, 'li')[1].querySelector<HTMLElement>('.delete')?.click()
@@ -392,27 +392,27 @@ describe('song-versions', () => {
     ;($(el, '.confirm .btn:not(.primary)') as HTMLElement).click()
     await el.updateComplete
     expect($(el, '.confirm')).to.equal(null)
-    expect(await db.getSong('variant')).to.not.equal(undefined)
+    expect(await db.getSong('second')).to.not.equal(undefined)
 
     all(el, 'li')[1].querySelector<HTMLElement>('.delete')?.click()
     await waitUntil(() => $(el, '.confirm'), 'the question, once the setlists have been counted')
     const done = changed(el)
     must($(el, '.confirm-delete')).click()
     await done
-    expect((await db.getSong('variant'))?.deletedAt).to.be.a('string')
-    expect(must(await db.getSetlist(setlist.id)).songs[0].songUuid).to.equal('variant')
+    expect((await db.getSong('second'))?.deletedAt).to.be.a('string')
+    expect(must(await db.getSetlist(setlist.id)).songs[0].songUuid).to.equal('second')
   })
 
   it('explains how a deleted default can be restored', async () => {
     await add('default')
-    await add('variant', { isDefault: false, variantOf: 'default' })
+    await add('second', { isDefault: false, variantOf: 'default' })
     const el = await show()
     all(el, 'li')[0].querySelector<HTMLElement>('.delete')?.click()
     await waitUntil(() => $(el, '.confirm'), 'the question, once the setlists have been counted')
     expect(text($(el, '.confirm'))).to.contain('restore it from Deleted songs')
   })
 
-  it('merges another song in as a variant, with the name typed', async () => {
+  it('merges another song in as a version, with the name typed', async () => {
     await add('official')
     await add('hand', {
       id: 'title-amazing',
@@ -460,7 +460,7 @@ describe('song-versions', () => {
 
   it('shows a toast, and changes nothing, when a change fails', async () => {
     await add('default')
-    await add('variant', { isDefault: false, variantOf: 'default' })
+    await add('second', { isDefault: false, variantOf: 'default' })
     const el = await show()
     const real = db.saveChanges.bind(db)
     db.saveChanges = async () => {
@@ -473,7 +473,7 @@ describe('song-versions', () => {
       db.saveChanges = real
     }
     expect(shownToast()?.message).to.contain("Couldn't make it the default")
-    expect(must(await db.getSong('variant')).isDefault).to.equal(false)
+    expect(must(await db.getSong('second')).isDefault).to.equal(false)
   })
 
   it('uses the current space when no database is given', async () => {
@@ -481,10 +481,10 @@ describe('song-versions', () => {
       html`<song-versions .songId=${'nothing-here'}></song-versions>`
     )
     await new Promise(resolve => setTimeout(resolve, 50))
-    expect(el._variants).to.deep.equal([])
+    expect(el._versions).to.deep.equal([])
   })
 
-  it('offers a song with several variants once, by its default', async () => {
+  it('offers a song with several versions once, by its default', async () => {
     await add('official')
     const other = { id: 'title-other', ccliNumber: null, title: 'Other', titleNormalized: 'other' }
     await add('a1', { ...other, isDefault: false, variantLabel: 'First' })
@@ -494,10 +494,10 @@ describe('song-versions', () => {
     expect(all(el, 'select option').map(text)).to.deep.equal(['Choose a song', 'Other'])
   })
 
-  it('shows no name for a variant that nobody named, and starts its rename empty', async () => {
+  it('shows no name for a version that nobody named, and starts its rename empty', async () => {
     await add('unnamed', { variantLabel: '', importSource: 'file' })
     const el = await show()
-    expect(text($(el, '.variant-name'))).to.equal('Default ChordPro')
+    expect(text($(el, '.version-name'))).to.equal('Default ChordPro')
     $(el, '.rename')?.click()
     await el.updateComplete
     expect(($(el, 'input[name=name]') as HTMLInputElement).value).to.equal('')

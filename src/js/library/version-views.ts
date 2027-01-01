@@ -41,7 +41,7 @@ type Sourced = Pick<SongRecord, 'uuid' | 'variantOf' | 'importSource' | 'detecti
 
 /**
  * The badge of a version: SongSelect's own, SongSelect's own and in agreement with its lead sheet (it has one, and the detector found
- * no difference), or a variant of something that is SongSelect's; none for any other. `all` are the song's versions, to follow a variant to
+ * no difference), or a version of something that is SongSelect's; none for any other. `all` are the song's versions, to follow a version to
  * what it was made from.
  */
 export function badgeOf(song: Sourced, hasScore: boolean, all: Sourced[]): Badge | null {

@@ -19,7 +19,7 @@ import './song-info-dialog.ts'
 /** What each kind of item says: the messages are named here so the catalogue can be checked against the code */
 const KIND_TEXT: Record<string, Parameters<typeof t>[0]> = {
   import: 'activity-import',
-  variant: 'activity-variant',
+  variant: 'activity-version',
   edit: 'activity-edit',
   regenerate: 'activity-regenerate',
   rename: 'activity-rename',

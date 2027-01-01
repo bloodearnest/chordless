@@ -150,7 +150,7 @@ describe('the library view', () => {
       expect(button()).to.not.be.ok
     })
 
-    it('goes to the variant that was made, once it is saved', async () => {
+    it('goes to the version that was made, once it is saved', async () => {
       const uuid = await openSky()
       editor().dispatchEvent(new ChartEditedEvent('made', uuid))
       expect(visited.at(-1)?.url).to.equal('/songs/made')
@@ -342,7 +342,7 @@ describe('the library view', () => {
       expect(visited).to.deep.equal([{ url: '/songs/other', replace: undefined }])
     })
 
-    it('opens the variant that an edit made, and draws the one that is open again when it was itself edited', async () => {
+    it('opens the version that an edit made, and draws the one that is open again when it was itself edited', async () => {
       const { uuid } = await addChart(db, ALPHA, ADD)
       await open()
       const dialog = () => must(view.querySelector('song-info-dialog'))

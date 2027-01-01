@@ -3339,7 +3339,7 @@
         },
         "responses": {
           "200": {
-            "description": "Restored song and optional saved variant",
+            "description": "Restored song and optional saved version",
             "content": {
               "application/json": {
                 "schema": {
@@ -5761,7 +5761,7 @@
         },
         "responses": {
           "200": {
-            "description": "Restored song and optional saved variant",
+            "description": "Restored song and optional saved version",
             "content": {
               "application/json": {
                 "schema": {

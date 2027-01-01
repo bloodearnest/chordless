@@ -75,7 +75,7 @@ export function editOf({ base, editedFrom }: Partial<ChartEdit>): ChartEdit | un
 /** A song's uuid in the source, and the uuid of the same chart in the destination */
 type SongMap = Map<string, string>
 
-/** Songs with each song's default variant before its other variants, so the default stays so */
+/** Songs with each song's default version before its other versions, so the default stays so */
 function defaultsFirst(songs: SongRecord[]): SongRecord[] {
   return [...songs].sort((a, b) => Number(b.isDefault) - Number(a.isDefault))
 }
@@ -83,7 +83,7 @@ function defaultsFirst(songs: SongRecord[]): SongRecord[] {
 /**
  * Copy songs (all of the source's, or only these uuids) into the destination: the same chart is
  * never added twice (by content hash), and a chart of a song the destination has in another
- * form arrives as a variant of it, called `label`, or what it was called. Nothing is changed in the source.
+ * form arrives as a version of it, called `label`, or what it was called. Nothing is changed in the source.
  * @returns the destination's uuid for each source uuid copied or already there
  */
 export async function copySongs(
@@ -117,7 +117,7 @@ export async function copySongs(
         importUser: song.importUser,
         sourceUrl: song.sourceUrl,
         makeDefault: 'first',
-        // (a variant with a CCLI number of its own goes with its song)
+        // (a version with a CCLI number of its own goes with its song)
         id: song.ccliNumber && song.id !== `ccli-${song.ccliNumber}` ? song.id : null,
         title: song.title,
         ccliNumber: song.ccliNumber,
@@ -343,7 +343,7 @@ const bringable = (setlist: Setlist): boolean => !setlist.deletedAt && !setlist.
 
 /**
  * What there is to bring from a space, and how big it is (the charts' text, the setlists' JSON). A song is counted once, with
- * the size of all its variants: each variant is a record of its own, with the song's id.
+ * the size of all its versions: each version is a record of its own, with the song's id.
  */
 export async function contentsOf(source: TransferSource): Promise<Contents> {
   const songs: Amount = { count: 0, bytes: 0 }

@@ -11,18 +11,18 @@ import { describeOrigin } from '../js/library/song-source.ts'
 import { lastUsedIn, usageOfVersion } from '../js/library/song-usage.ts'
 import {
   deleteOnlyVersion,
-  deleteVariant,
+  deleteVersion,
   linkSong,
   makeDefault,
   numbersOf,
   type OwnDetails,
   ownDetails,
-  renameVariant,
+  renameVersion,
   reportAs,
   setlistsUsing,
-  variantsOf,
+  versionsOf,
 } from '../js/library/song-versions.ts'
-import { givenName } from '../js/library/variant-name.ts'
+import { givenName } from '../js/library/version-name.ts'
 import { describeNumber, describeUse, viewsOf } from '../js/library/version-views.ts'
 import { unfitIn } from '../js/score/sheet-original.ts'
 import { openDefaultSpace } from '../js/spaces/all-spaces.ts'
@@ -34,7 +34,7 @@ import { errorMessage } from '../js/utils/errors.ts'
 import type { SongEditor } from './song-editor.ts'
 import './song-editor.ts'
 import { buttonStyles } from './shared-styles.ts'
-import { renderVariantName, variantNameStyles } from './variant-name.ts'
+import { renderVersionName, versionNameStyles } from './version-name.ts'
 
 /** A version, with the date it was last used (see describeUse) */
 type Version = SongRecord & { lastUsed: string | null }
@@ -67,7 +67,7 @@ export class SongVersionOpenEvent extends Event {
 /**
  * The versions of a song: the default, then the most recently used, each with who added it and when, when it was last used, and
  * what to do with it (make it the default, edit its chart, rename it, delete it after a second tap). Another song
- * can be merged into this one as a variant of it. A SongSelect chart whose lead sheet says the same is not shown,
+ * can be merged into this one as a version of it. A SongSelect chart whose lead sheet says the same is not shown,
  * unless it is the one that is open (docs/SONG_VERSIONS.md, "Collapsed").
  *
  * Usage:
@@ -82,7 +82,7 @@ export class SongVersions extends LitElement {
     songId: { attribute: false },
     db: { attribute: false },
     openUuid: { attribute: false },
-    _variants: { state: true },
+    _versions: { state: true },
     _withSheet: { state: true },
     _others: { state: true },
     _renaming: { state: true },
@@ -101,12 +101,12 @@ export class SongVersions extends LitElement {
   declare db: ChordlessDB | null
   /** The version open in the library, whose others can be opened; empty where none can (a setlist plays the version it names) */
   declare openUuid: string
-  declare _variants: Version[]
+  declare _versions: Version[]
   /** The uuids of the versions that have a lead sheet on this device */
   declare _withSheet: Set<string>
   /** The other songs of the library, to merge into this one: one record (the default) of each */
   declare _others: SongRecord[]
-  /** The uuid of the variant being renamed, and of the one waiting to be deleted */
+  /** The uuid of the version being renamed, and of the one waiting to be deleted */
   declare _renaming: string | null
   declare _deleting: string | null
   /** How many setlists the song being deleted is in */
@@ -120,7 +120,7 @@ export class SongVersions extends LitElement {
   declare _mayChange: boolean
   /** Whether they may edit its charts: not in a space this device only reads */
   declare _mayEdit: boolean
-  /** The variants a person put right, and how many of the fixes of each could not be put on again */
+  /** The versions a person put right, and how many of the fixes of each could not be put on again */
   declare _fixed: ReadonlyMap<string, number>
   /** The church whose song they change, '' for none (`churchChanged`) */
   declare _church: string
@@ -129,7 +129,7 @@ export class SongVersions extends LitElement {
 
   static override styles = [
     buttonStyles,
-    variantNameStyles,
+    versionNameStyles,
     css`
       :host {
         display: block;
@@ -225,7 +225,7 @@ export class SongVersions extends LitElement {
     this.songId = ''
     this.db = null
     this.openUuid = ''
-    this._variants = []
+    this._versions = []
     this._withSheet = new Set()
     this._others = []
     this._renaming = null
@@ -251,21 +251,21 @@ export class SongVersions extends LitElement {
   async _load(): Promise<void> {
     try {
       const db = await this._database()
-      const variants = await variantsOf(db, this.songId)
+      const versions = await versionsOf(db, this.songId)
       const withSheet = new Set<string>()
       const fixed = new Map<string, number>()
-      for (const variant of variants) {
-        const score = await db.getScore(variant.uuid)
-        if (score) withSheet.add(variant.uuid)
+      for (const version of versions) {
+        const score = await db.getScore(version.uuid)
+        if (score) withSheet.add(version.uuid)
         const unfit = score ? unfitIn(score.xml) : 0
-        const isFixed = (await db.getChordPro(variant.chordproFileId))?.base !== undefined
-        if (isFixed || unfit) fixed.set(variant.uuid, unfit)
+        const isFixed = (await db.getChordPro(version.chordproFileId))?.base !== undefined
+        if (isFixed || unfit) fixed.set(version.uuid, unfit)
       }
       this._withSheet = withSheet
       this._fixed = fixed
       const usage = await db.getSongUsageFromSetlists(this.songId)
       // (a deleted version is still what its setlists play)
-      const every = await db.getSongVariants(this.songId, { includeDeleted: true })
+      const every = await db.getSongVersions(this.songId, { includeDeleted: true })
       const space = await getSpaceById(db.spaceId)
       const role = space?.team?.role ?? null
       this._church = churchChanged(space)
@@ -273,10 +273,10 @@ export class SongVersions extends LitElement {
       this._mayChange = mayChangeSong(role)
       this._mayEdit = mayEditCharts(space)
       // (before the versions, which are drawn with it)
-      this._own = await ownDetails(db, variants, this._mayChange)
-      this._variants = variants.map(variant => ({
-        ...variant,
-        lastUsed: lastUsedIn(usageOfVersion(variant.uuid, usage, every)),
+      this._own = await ownDetails(db, versions, this._mayChange)
+      this._versions = versions.map(version => ({
+        ...version,
+        lastUsed: lastUsedIn(usageOfVersion(version.uuid, usage, every)),
       }))
       const songs = new Map<string, SongRecord>()
       for (const record of await db.getAllSongs()) {
@@ -287,7 +287,7 @@ export class SongVersions extends LitElement {
     } catch (error) {
       // (the versions are extra to what the page shows: without them it shows none)
       console.error('[SongVersions] Could not load the versions:', error)
-      this._variants = []
+      this._versions = []
       this._withSheet = new Set()
       this._others = []
     }
@@ -314,19 +314,19 @@ export class SongVersions extends LitElement {
   }
 
   /** Ask to delete a version, once it is known how many setlists have it */
-  async _askToDelete(variant: SongRecord): Promise<void> {
+  async _askToDelete(version: SongRecord): Promise<void> {
     // (deleting the only version listed deletes the song, and the chart behind it with it)
-    const only = listVersions(this._variants).listed.length === 1
-    const gone = only ? this._variants.map(({ uuid }) => uuid) : [variant.uuid]
+    const only = listVersions(this._versions).listed.length === 1
+    const gone = only ? this._versions.map(({ uuid }) => uuid) : [version.uuid]
     this._usedIn = await setlistsUsing(await this._database(), ...gone)
-    this._deleting = variant.uuid
+    this._deleting = version.uuid
   }
 
-  async #edit(variant: SongRecord): Promise<void> {
-    await this.#editor.value?.edit(variant, await this._database())
+  async #edit(version: SongRecord): Promise<void> {
+    await this.#editor.value?.edit(version, await this._database())
   }
 
-  /** Give a variant back as it was before anybody put it right, with a way to undo that */
+  /** Give a version back as it was before anybody put it right, with a way to undo that */
   async #giveBack({ uuid, title }: SongRecord): Promise<void> {
     try {
       const { undoFixes } = await import('../js/library/edited-chart.ts')
@@ -341,14 +341,14 @@ export class SongVersions extends LitElement {
     }
   }
 
-  #renderFixed(variant: SongRecord) {
-    const unfit = this._fixed.get(variant.uuid)
+  #renderFixed(version: SongRecord) {
+    const unfit = this._fixed.get(version.uuid)
     if (unfit === undefined) return nothing
     return html`<div class="origin fixed">
       ${t('versions-fixed')} ${unfit ? t('versions-fixed-unfit', { count: unfit }) : nothing}
       ${
         this._mayEdit
-          ? html`<div class="actions"><button class="btn give-back" @click=${() => this.#giveBack(variant)}>${t('versions-fixed-back')}</button></div>`
+          ? html`<div class="actions"><button class="btn give-back" @click=${() => this.#giveBack(version)}>${t('versions-fixed-back')}</button></div>`
           : nothing
       }
     </div>`
@@ -360,11 +360,11 @@ export class SongVersions extends LitElement {
     this.dispatchEvent(new SongVersionsChangedEvent())
   }
 
-  _saveName(variant: SongRecord, event: Event): void {
+  _saveName(version: SongRecord, event: Event): void {
     event.preventDefault()
     const input = (event.target as HTMLFormElement).elements.namedItem('name') as HTMLInputElement
     void this._change('toast-version-rename-failed', db =>
-      renameVariant(db, variant.uuid, input.value).then(() => undefined)
+      renameVersion(db, version.uuid, input.value).then(() => undefined)
     )
   }
 
@@ -379,8 +379,8 @@ export class SongVersions extends LitElement {
   }
 
   /** What the version can be played as beside its words and chords: the bar grid and the notation, where it has a lead sheet */
-  _renderViews(variant: SongRecord) {
-    const sheet = viewsOf(this._withSheet.has(variant.uuid)).sheet
+  _renderViews(version: SongRecord) {
+    const sheet = viewsOf(this._withSheet.has(version.uuid)).sheet
     const reason = sheet ? '' : t('versions-view-no-sheet')
     // (an off view says why on hover, and on a tap or a focus where there is no hover: a `title` is never shown on a touch screen)
     const view = (words: string) =>
@@ -419,27 +419,27 @@ export class SongVersions extends LitElement {
     `
   }
 
-  _renderVariant(variant: Version) {
-    const several = listVersions(this._variants).listed.length > 1
-    const renaming = this._renaming === variant.uuid
-    const deleting = this._deleting === variant.uuid
-    const origin = describeOrigin(variant, { tagged: true })
+  _renderVersion(version: Version) {
+    const several = listVersions(this._versions).listed.length > 1
+    const renaming = this._renaming === version.uuid
+    const deleting = this._deleting === version.uuid
+    const origin = describeOrigin(version, { tagged: true })
     return html`
       <li>
-        ${renderVariantName(variant, this._variants, { hasSheet: this._withSheet.has(variant.uuid) })}
-        ${this._renderViews(variant)}
+        ${renderVersionName(version, this._versions, { hasSheet: this._withSheet.has(version.uuid) })}
+        ${this._renderViews(version)}
         <div class="origin">
-          ${variant.key ? t('versions-origin-key', { origin, key: variant.key }) : origin}
+          ${version.key ? t('versions-origin-key', { origin, key: version.key }) : origin}
         </div>
-        ${this._renderOwn(variant)} ${this.#renderFixed(variant)}
-        <div class="origin used">${describeUse(variant.lastUsed)}</div>
+        ${this._renderOwn(version)} ${this.#renderFixed(version)}
+        <div class="origin used">${describeUse(version.lastUsed)}</div>
         ${
           renaming
             ? html`
-              <form @submit=${(event: Event) => this._saveName(variant, event)}>
+              <form @submit=${(event: Event) => this._saveName(version, event)}>
                 <label>
-                  ${t('versions-variant-name')}
-                  <input name="name" type="text" .value=${givenName(variant)} />
+                  ${t('versions-name')}
+                  <input name="name" type="text" .value=${givenName(version)} />
                 </label>
                 <div class="actions">
                   <button class="btn primary" type="submit">${t('action-save')}</button>
@@ -452,35 +452,35 @@ export class SongVersions extends LitElement {
             : html`
               <div class="actions">
                 ${
-                  this.openUuid && variant.uuid !== this.openUuid
+                  this.openUuid && version.uuid !== this.openUuid
                     ? html`<button class="btn open" @click=${() =>
                         this.dispatchEvent(
-                          new SongVersionOpenEvent(variant.uuid)
+                          new SongVersionOpenEvent(version.uuid)
                         )}>${t('versions-open')}</button>`
                     : nothing
                 }
                 ${
-                  variant.isDefault
+                  version.isDefault
                     ? nothing
                     : html`<button class="btn make-default" @click=${() =>
                         this._change('toast-version-default-failed', db =>
-                          makeDefault(db, variant.uuid)
+                          makeDefault(db, version.uuid)
                         )}>${t('action-make-default')}</button>`
                 }
                 ${
                   this._mayEdit
-                    ? html`<button class="btn edit" @click=${() => this.#edit(variant)}>${t('versions-edit')}</button>`
+                    ? html`<button class="btn edit" @click=${() => this.#edit(version)}>${t('versions-edit')}</button>`
                     : nothing
                 }
                 <button class="btn rename" @click=${() => {
-                  this._renaming = variant.uuid
+                  this._renaming = version.uuid
                 }}>${t('action-rename')}</button>
                 ${
                   deleting
                     ? nothing
                     : !several && !this._mayDeleteSong
                       ? html`<span class="origin only-admin">${t('versions-admin-only')}</span>`
-                      : html`<button class="btn delete" @click=${() => this._askToDelete(variant)}>${several ? t('versions-delete') : t('versions-delete-song')}</button>`
+                      : html`<button class="btn delete" @click=${() => this._askToDelete(version)}>${several ? t('versions-delete') : t('versions-delete-song')}</button>`
                 }
               </div>
             `
@@ -496,11 +496,11 @@ export class SongVersions extends LitElement {
                   <button class="btn primary confirm-delete" @click=${() =>
                     several
                       ? this._change('toast-version-delete-failed', db =>
-                          deleteVariant(db, variant.uuid).then(() => undefined)
+                          deleteVersion(db, version.uuid).then(() => undefined)
                         )
                       : this._change(
                           'toast-song-delete-failed',
-                          db => deleteOnlyVersion(db, variant.uuid).then(() => undefined),
+                          db => deleteOnlyVersion(db, version.uuid).then(() => undefined),
                           true
                         )}>${several ? t('versions-delete-version') : t('versions-delete-song')}</button>
                   <button class="btn" @click=${() => {
@@ -516,15 +516,15 @@ export class SongVersions extends LitElement {
   }
 
   override render() {
-    if (!this._variants.length) return nothing
-    const { listed, behind } = listVersions(this._variants)
+    if (!this._versions.length) return nothing
+    const { listed, behind } = listVersions(this._versions)
     const shown = [...listed, ...behind.filter(({ uuid }) => uuid === this.openUuid)]
     return html`
       <section aria-labelledby="versions-heading">
         <h3 id="versions-heading">${t('versions-heading')}</h3>
         ${this._church ? html`<p class="library">${churchChangeWords(this._church)}</p>` : nothing}
-        <ul>${shown.map(variant => this._renderVariant(variant))}</ul>
-        <setlists-on-another .songId=${this.songId} .db=${this.db} .versions=${this._variants}></setlists-on-another>
+        <ul>${shown.map(version => this._renderVersion(version))}</ul>
+        <setlists-on-another .songId=${this.songId} .db=${this.db} .versions=${this._versions}></setlists-on-another>
         ${
           this._others.length
             ? html`
@@ -544,7 +544,7 @@ export class SongVersions extends LitElement {
                     </select>
                   </label>
                   <label>
-                    ${t('versions-variant-name')}
+                    ${t('versions-name')}
                     <input name="label" type="text" placeholder=${t('versions-label-example')} />
                   </label>
                   <label class="fill">

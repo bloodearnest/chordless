@@ -243,7 +243,7 @@ describe('song-history', () => {
     })
   })
 
-  it('keeps the current chart as a variant, named, when asked', async () => {
+  it('keeps the current chart as a version, named, when asked', async () => {
     const el = await show()
     await click(el, '.compare')
     await waitUntil(() => $(el, '.restore'), 'Restore')

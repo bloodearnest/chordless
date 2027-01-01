@@ -31,7 +31,7 @@ export interface ImportChoices {
   known: Exclude<DuplicateChoice, 'use-existing'> | 'separate' | null
   /** What to call the one of two that are both kept that is not the default: the new one, or the library's. Null for the usual name */
   name: string | null
-  /** The CCLI number a new variant with none of its own is reported as, where the song has more than one. Null for the song's */
+  /** The CCLI number a new version with none of its own is reported as, where the song has more than one. Null for the song's */
   reportedAs: string | null
   /** The version that is to be the default, where that is asked (`asksDefault`) */
   byDefault: VersionName | null
@@ -53,7 +53,7 @@ export const addsSheet = ({ read, sheet }: ImportPreview): boolean =>
  */
 export function takesDefault({ read }: ImportPreview, known: ImportChoices['known']): boolean {
   if (!read.existing || known === 'as-original' || known === 'separate') return true
-  return known !== 'as-variant' && !read.existing.hasSheet
+  return known !== 'as-version' && !read.existing.hasSheet
 }
 
 /** Whether a chart is the library's own, brought up to date */
@@ -70,7 +70,7 @@ export function asksKnown(preview: ImportPreview): boolean {
 }
 
 /**
- * What to suggest for a song the library has: to keep a chart from a PDF as a variant where it is likely to be another arrangement, and else the library's;
+ * What to suggest for a song the library has: to keep a chart from a PDF as a version where it is likely to be another arrangement, and else the library's;
  * and to bring up to date a song that was found by its words, and would be with nothing asked if it had been found by its title.
  * Only what is chosen to begin with: a person can choose any other. Null where nothing is
  */
@@ -242,8 +242,8 @@ async function saveIn(
     await db.updateSong(ofSheet.uuid, song => {
       song.ccliNumber = ofChart.ccliNumber
     })
-  // (a new variant that differs from its lead sheet is two, and the name is of both: which is which is said beside it)
-  if (called && known === 'as-variant' && ofSheet && ofChart?.variantLabel === called)
+  // (a new version that differs from its lead sheet is two, and the name is of both: which is which is said beside it)
+  if (called && known === 'as-version' && ofSheet && ofChart?.variantLabel === called)
     await db.updateSong(ofSheet.uuid, song => {
       song.variantLabel = called
     })

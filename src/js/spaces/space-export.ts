@@ -5,7 +5,7 @@
  * share links), so it can be imported into any space, on any account.
  *
  *   manifest.json                what and when, and how much
- *   songs.json                   each chart's record (its identity, variant, key, tempo)
+ *   songs.json                   each chart's record (its identity, version, key, tempo)
  *   songs/<title>-<id>.cho       each chart's text
  *   scores.json                  each lead sheet's song, and the key it is written in (docs/LEAD_SHEETS.md)
  *   scores/<title>-<id>.lead-sheet.musicxml   each lead sheet's MusicXML, as any notation program reads it

@@ -52,19 +52,19 @@ export async function writeSongIndex(tx: IDBTransaction, song: SongRecord): Prom
 export async function fillEntryMetadata(tx: IDBTransaction, setlist: Setlist): Promise<void> {
   const index = tx.objectStore('song_index')
   for (const entry of setlist.songs ?? []) {
-    // Older entries name only the deterministic song id, or a variant no longer held here.
+    // Older entries name only the deterministic song id, or a version no longer held here.
     let song: SongIndexRecord | undefined = entry.songUuid
       ? await requestResult(index.get(entry.songUuid))
       : undefined
     if (song?.songId !== entry.songId) song = undefined
     if (!song && entry.songId) {
-      const variants: SongIndexRecord[] = await requestResult(
+      const versions: SongIndexRecord[] = await requestResult(
         index.index('songId').getAll(entry.songId)
       )
-      song = variants.find(variant => variant.isDefault) ?? variants[0]
+      song = versions.find(version => version.isDefault) ?? versions[0]
     }
     if (!song) continue
-    // An entry that names only the id is the song's default variant: name it, as the server needs
+    // An entry that names only the id is the song's default version: name it, as the server needs
     if (!entry.songUuid) entry.songUuid = song.songUuid
     entry.title = song.title
     entry.ccli = song.ccli

@@ -17,7 +17,7 @@ that was not even real (`docs/SYNC_ARCHITECTURE.md`, "What a stored hash is made
 One song, with something changed here and in the library since they agreed:
 
 - **The chart changed in both places.**
-- **The details changed in both places** (key, title, variant label, whether it is the default, where it came from), the chart
+- **The details changed in both places** (key, title, version label, whether it is the default, where it came from), the chart
   being the same.
 - **A song this device has, that it never agreed on with the library, and that differs from the library's** (a device that had
   the song before it was in the library).
@@ -33,7 +33,7 @@ doing is not one either (`legacyMetadataHash`).
   before, and is not recorded.
 - **`resolvePersonalSongClash`** (`library-song-sync.ts`), over the library's current version: `device` sends this device's
   version, based on the library's current one; `library` takes the library's, and with `keepDevice` (the default) first keeps this
-  device's chart as another version of the song, labelled "From this device", when it differs (`copyAsVariant`), with the order it is
+  device's chart as another version of the song, labelled "From this device", when it differs (`copyAsVersion`), with the order it is
   sung in, its key and tempo and its lead sheet as they are here. It is refused
   with `LibraryClashChanged` when `shownVersion` is not the library's, and leaves everything as it was. The page calls
   `resolveSongClash`, which is the same for a church's library.
@@ -129,7 +129,7 @@ space and the church's name ("Grace Church's library") in a church: each side is
   details on this device are replaced.*
 - "Use the copy on this device" is an ordinary write, based on the library's **current** version (the Worker rejects a
   stale one, so it cannot overwrite what it has not seen), and the library's history records it, so it can be put back.
-- Keeping this device's chart as another version is `copyAsVariant` (`chart-edit.ts`): the song gains a version labelled for
+- Keeping this device's chart as another version is `copyAsVersion` (`chart-edit.ts`): the song gains a version labelled for
   where it came from, as the lead sheet one is. It is made only when the text differs.
 - **Someone who may only read the library** (a reader of a church's library) is offered only "Use the copy in
   { $library }": `CLAUDE.md` says read-only should stop writing back, never local edits, so keeping a local-only copy is a

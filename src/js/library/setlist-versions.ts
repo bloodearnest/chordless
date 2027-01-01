@@ -68,7 +68,7 @@ export async function setlistsOnAnother(
   db: ChordlessDB,
   songId: string
 ): Promise<OnAnother | null> {
-  const versions = await db.getSongVariants(songId, { includeDeleted: true })
+  const versions = await db.getSongVersions(songId, { includeDeleted: true })
   const choices = choicesOf(versions)
   const [byDefault] = choices
   if (!byDefault) return null
@@ -114,7 +114,7 @@ export async function playInstead(
   to: SongRecord,
   setlistIds: string[]
 ): Promise<() => Promise<void>> {
-  const versions = await db.getSongVariants(to.id, { includeDeleted: true })
+  const versions = await db.getSongVersions(to.id, { includeDeleted: true })
   const changed = new Map<string, { was: SetlistEntry; now: SetlistEntry }[]>()
   await db.updateLibrarySetlists(setlist => {
     if (!setlistIds.includes(setlist.id)) return false
@@ -160,10 +160,10 @@ export async function replacementFor(
   db: ChordlessDB,
   song: Pick<SongRecord, 'id' | 'ccliNumber'> & { title: string }
 ): Promise<{ song: SongRecord; choices: SongRecord[] } | null> {
-  let versions = await db.getSongVariants(song.id)
+  let versions = await db.getSongVersions(song.id)
   if (!versions.length) {
     const again = await findExistingSong(song.ccliNumber, song.title, db)
-    if (again) versions = await db.getSongVariants(again.id)
+    if (again) versions = await db.getSongVersions(again.id)
   }
   const choices = choicesOf(versions)
   const found = inPlaceOf(song, choices)

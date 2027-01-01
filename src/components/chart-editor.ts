@@ -18,7 +18,7 @@ const PROBLEM_TEXT: Record<EditProblem, Parameters<typeof t>[0]> = {
   key: 'chart-edit-key',
 }
 
-/** What was typed and not saved, by the variant: on this device until its tab is closed, so that no way of leaving the editor loses it */
+/** What was typed and not saved, by the version: on this device until its tab is closed, so that no way of leaving the editor loses it */
 const draftKey = (uuid: string) => `chart-draft:${uuid}`
 interface Draft {
   /** The chart it was typed over: over another, it is no use */
@@ -42,24 +42,24 @@ interface Editing {
   resumed: boolean
   /** The key it is written in; none for a chart that does not say */
   key: string
-  /** The variant has a lead sheet, which the edited one will not have */
+  /** The version has a lead sheet, which the edited one will not have */
   hasSheet: boolean
-  /** Saving changes this variant: it was made by an edit */
+  /** Saving changes this version: it was made by an edit */
   inPlace: boolean
-  /** A mistake is put right in the song itself: it stays the variant it is, and can be given back as it was */
+  /** A mistake is put right in the song itself: it stays the version it is, and can be given back as it was */
   isFix: boolean
 }
 
 /**
- * Editing a song's chart as text (docs/CHART_EDITOR.md): the whole ChordPro, saved as a variant of the one it was made from, with a name,
- * and as the song's default if the person says so. A variant that was made this way is changed itself. Closing it with changes that are not
+ * Editing a song's chart as text (docs/CHART_EDITOR.md): the whole ChordPro, saved as a version of the one it was made from, with a name,
+ * and as the song's default if the person says so. A version that was made this way is changed itself. Closing it with changes that are not
  * saved keeps them for when it is opened again; saving offers Undo.
  *
  * Usage:
  *   <chart-editor></chart-editor>
  *   editor.edit(song, db)
  *
- * @fires ChartEditedEvent - It was saved, or that was undone: the uuid is the variant to show
+ * @fires ChartEditedEvent - It was saved, or that was undone: the uuid is the version to show
  */
 export class ChartEditor extends LitElement {
   static override properties = {
@@ -152,7 +152,7 @@ export class ChartEditor extends LitElement {
     this._key = ''
   }
 
-  /** Open a variant's chart to be edited */
+  /** Open a version's chart to be edited */
   async edit(song: SongRecord, db: ChordlessDB, { isFix = false } = {}): Promise<void> {
     try {
       const { isEdited, keyOf, textToEdit } = await import('../js/library/edited-chart.ts')
@@ -276,10 +276,10 @@ export class ChartEditor extends LitElement {
   }
 
   /** What it is called, and whether it is to be the default */
-  #asVariant(song: SongRecord, inPlace: boolean) {
+  #asVersion(song: SongRecord, inPlace: boolean) {
     return html`
         <label class="name">
-          ${t('versions-variant-name')}
+          ${t('versions-name')}
           <input class="field" type="text" .value=${this._label} @input=${(event: Event) => {
             this._label = (event.target as HTMLInputElement).value
           }} />
@@ -329,7 +329,7 @@ export class ChartEditor extends LitElement {
             ? html`<p class="note new-key" role="status">${t('chart-edit-new-key', { from: key, to: this._key })}</p>`
             : nothing
         }
-        ${isFix ? nothing : this.#asVariant(song, inPlace)}
+        ${isFix ? nothing : this.#asVersion(song, inPlace)}
         ${this._problem ? html`<p class="error" role="alert">${this._problem}</p>` : nothing}
         <div class="actions">
           <button class="btn primary save" type="submit" ?disabled=${this._saving || !this.#changed}>

@@ -52,7 +52,7 @@ export const libraryHistory = {
         params: { ...paramsOf(song), entryId },
       })
     ).chordpro,
-  /** Put an entry's chart back, from the version the person saw; the current chart can be kept as a variant with a name */
+  /** Put an entry's chart back, from the version the person saw; the current chart can be kept as a version with a name */
   restore: (song: SongThere, entryId: string, baseVersion: number, keepAsVariant?: string) =>
     call(`POST ${song.root.at}/songs/{songId}/history/{entryId}/restore`, {
       params: { ...paramsOf(song), entryId },

@@ -1,4 +1,4 @@
-// Editing a song's chart as text (docs/CHART_EDITOR.md), from its details in the library: it is a variant from then on, and can be undone.
+// Editing a song's chart as text (docs/CHART_EDITOR.md), from its details in the library: it is a version from then on, and can be undone.
 // The editor only has its content once a chart is opened, so its fit on a phone is tested here.
 import { expect, fromDB, seedSetlist, test } from './fixtures.ts'
 
@@ -39,11 +39,11 @@ for (const [width, height] of [
     await editor.getByRole('textbox', { name: 'Version name' }).fill('Evening')
     await button.click()
 
-    // The library shows the new variant, and the one it was made from is as it was
+    // The library shows the new version, and the one it was made from is as it was
     await expect(page).toHaveURL(/\/songs\/(?!song-bravosong)[0-9A-Z]+$/)
     await expect(song).toContainText('refrain')
-    const variants = await fromDB(page, 'getSongVariants', 'title-bravosong')
-    expect(variants.map(({ variantLabel }) => variantLabel)).toContain('Evening')
+    const versions = await fromDB(page, 'getSongVersions', 'title-bravosong')
+    expect(versions.map(({ variantLabel }) => variantLabel)).toContain('Evening')
 
     await page.getByRole('button', { name: 'Undo' }).click()
     await expect(page).toHaveURL(/\/songs\/song-bravosong$/)

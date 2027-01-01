@@ -172,7 +172,7 @@ describe('import-steps', () => {
     )
   })
 
-  it('suggests a variant for a PDF with four other chords, and lists the first few', async () => {
+  it('suggests a version for a PDF with four other chords, and lists the first few', async () => {
     await have('Holy')
     const words = VERSE.split(' ')
     const other = ['Bb', 'F#', 'Eb', 'G#', 'C#m', 'Bbm', 'F#m'].map(
@@ -187,7 +187,7 @@ describe('import-steps', () => {
     expect(text()).to.contain('we suggest keeping both')
   })
 
-  it('suggests a variant for a PDF with mostly other words, and says how many', async () => {
+  it('suggests a version for a PDF with mostly other words, and says how many', async () => {
     await have('Holy')
     const verses =
       '{title: Holy}\n{comment: Verse 1}\n[C]Nothing like the other\n[C]Not in any line'
@@ -615,7 +615,7 @@ describe('import-steps', () => {
     const mine = (title: string, chord = 'G') =>
       createSong(chartText(title, { chord }), { importSource: 'file' }, db)
 
-    it('is kept with the new one as a variant, or the new one as the default', async () => {
+    it('is kept with the new one as a version, or the new one as the default', async () => {
       for (const [which, isDefault] of [
         ['mine', true],
         ['new', false],
@@ -632,7 +632,7 @@ describe('import-steps', () => {
         select.dispatchEvent(new Event('change'))
         await press('.next')
         await save('.skip')
-        const versions = await db.getSongVariants(before.id)
+        const versions = await db.getSongVersions(before.id)
         expect(versions).to.have.length(2)
         expect(must(versions.find(({ uuid }) => uuid === before.uuid)).isDefault).to.equal(
           isDefault
@@ -646,7 +646,7 @@ describe('import-steps', () => {
         input.dispatchEvent(new Event('input'))
       }
       const labels = async (id: string) =>
-        (await db.getSongVariants(id))
+        (await db.getSongVersions(id))
           .sort((a, b) => Number(b.isDefault) - Number(a.isDefault))
           .map(({ variantLabel }) => variantLabel)
       const first = await mine('Named new')
@@ -672,7 +672,7 @@ describe('import-steps', () => {
       await two.save('.skip')
       expect(await labels(second.id)).to.deep.equal(['Original', 'With the band'])
 
-      // (one that differs from its lead sheet is two variants: the name is of both)
+      // (one that differs from its lead sheet is two versions: the name is of both)
       const third = await mine('Named both')
       const clash = chartText('Named both').replace(
         '[C]Holy is the Lord',
@@ -685,7 +685,7 @@ describe('import-steps', () => {
       expect((await labels(third.id)).sort()).to.deep.equal(['Original', 'Youth', 'Youth'])
     })
 
-    it('with another CCLI number is a variant with its own, named by who arranged it, and leaves the library’s as it is', async () => {
+    it('with another CCLI number is a version with its own, named by who arranged it, and leaves the library’s as it is', async () => {
       const hymn = (ccli: string, arranger: string, chord: string) =>
         chartText('Faithful', {
           chord,

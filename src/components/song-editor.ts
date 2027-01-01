@@ -33,7 +33,7 @@ import type { LineChosenEvent } from './song-section.ts'
 export interface EditFrom {
   /** The key it is shown in there: its chords are shown, and typed, in that */
   key?: string | undefined
-  /** It is a setlist's, which can play the new variant */
+  /** It is a setlist's, which can play the new version */
   inSetlist?: boolean
   /** The order its sections are drawn in there: as the chart is written, where it says none */
   order?: SungOrder | null
@@ -55,7 +55,7 @@ interface Editing extends EditFrom {
   song: SongRecord
   db: ChordlessDB
   session: ChordSession
-  /** The song itself is put right, and no variant made of it */
+  /** The song itself is put right, and no version made of it */
   isFix: boolean
   /** How many setlists have it: they all get a fix */
   used: number
@@ -72,7 +72,7 @@ interface Place {
 
 /**
  * Changing a song itself, its words and its chords (docs/CHART_EDITOR.md, "The song editor"). It is asked first whether a mistake is put right, in the song
- * itself, or a variant made. Then all of the song is there, in a dialog over the page, with nothing else to do, so that a tap opens a line; and what was
+ * itself, or a version made. Then all of the song is there, in a dialog over the page, with nothing else to do, so that a tap opens a line; and what was
  * changed is looked over, and saved. A song that was not
  * made from its lead sheet has its text to edit (`<chart-editor>`), which any song can have. The page behind stays as it was.
  *
@@ -80,7 +80,7 @@ interface Place {
  *   editor.edit(song, db, { key: 'A', inSetlist: true })
  *
  * @element song-editor
- * @fires ChartEditedEvent - It was saved, or that was undone: the uuid is the variant to show
+ * @fires ChartEditedEvent - It was saved, or that was undone: the uuid is the version to show
  */
 export class SongEditor extends LitElement {
   static override properties = {
@@ -301,7 +301,7 @@ export class SongEditor extends LitElement {
     return done
   }
 
-  /** Open a variant of a song, to be changed. One that was made by an edit is itself changed; of any other, it is asked what for */
+  /** Open a version of a song, to be changed. One that was made by an edit is itself changed; of any other, it is asked what for */
   async edit(song: SongRecord, db: ChordlessDB, from: EditFrom = {}): Promise<void> {
     const session = await this.#sessionOf(song, db)
     const { isEdited, isEditedSheet } = await import('../js/library/edited-chart.ts')
@@ -594,7 +594,7 @@ export class SongEditor extends LitElement {
     return html`<form id="save" @submit=${(event: Event) => this.#save(event, editing)}>
       <p>${t(inPlace ? 'chart-edit-saves-here' : 'chart-edit-saves-new')} ${t('song-editor-everywhere')}</p>
       <label class="name">
-        ${t('versions-variant-name')}
+        ${t('versions-name')}
         <input class="field" type="text" .value=${this._label} @input=${(event: Event) => {
           this._label = (event.target as HTMLInputElement).value
         }} />
@@ -634,7 +634,7 @@ export class SongEditor extends LitElement {
     if (isFix) return t('song-editor-fixing', { title })
     return session.inPlace
       ? t('chart-edit-heading', { title })
-      : t('song-editor-new-variant', { title })
+      : t('song-editor-new-version', { title })
   }
 
   #ask(asking: Asking) {
@@ -661,7 +661,7 @@ export class SongEditor extends LitElement {
       <fieldset>
         <legend>${t('song-editor-what')}</legend>
         ${choice(true, t('song-editor-fix'), t(asking.canFix ? 'song-editor-fix-is' : 'song-editor-fix-cannot'))}
-        ${choice(false, t('song-editor-variant'), t('song-editor-variant-is'))}
+        ${choice(false, t('song-editor-version'), t('song-editor-version-is'))}
       </fieldset>
       <div class="foot" slot="actions">
         <button class="btn" type="button" @click=${() => this.#question.value?.close()}>${t('action-cancel')}</button>

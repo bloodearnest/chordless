@@ -101,9 +101,9 @@ class LibraryDraft extends ChordlessDB {
     return this.#songsOf(await super.findSongByNormalizedTitle(title), false, isOne)
   }
 
-  override async getSongVariants(songId: string, { includeDeleted = false } = {}) {
-    const variants = await super.getSongVariants(songId, { includeDeleted })
-    return this.#songsOf(variants, includeDeleted, song => song.id === songId)
+  override async getSongVersions(songId: string, { includeDeleted = false } = {}) {
+    const versions = await super.getSongVersions(songId, { includeDeleted })
+    return this.#songsOf(versions, includeDeleted, song => song.id === songId)
   }
 
   override async saveSong(song: SongInput) {

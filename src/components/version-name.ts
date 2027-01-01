@@ -1,6 +1,6 @@
 import { css, html, nothing } from 'lit'
 import type { Badge, SongRecord } from '../js/data-types.ts'
-import { givenName, kindOf } from '../js/library/variant-name.ts'
+import { givenName, kindOf } from '../js/library/version-name.ts'
 import { badgeOf } from '../js/library/version-views.ts'
 import { t } from '../js/text.ts'
 
@@ -26,18 +26,18 @@ export const tagStyles = css`
   }
 `
 
-/** For what shows `renderVariantName`: the name, and tags that wrap onto more lines where there is no room */
-export const variantNameStyles = [
+/** For what shows `renderVersionName`: the name, and tags that wrap onto more lines where there is no room */
+export const versionNameStyles = [
   tagStyles,
   css`
-    .variant-name {
+    .version-name {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       gap: 0.25rem 0.5rem;
     }
 
-    .variant-name .label {
+    .version-name .label {
       min-width: 0;
       font-weight: 600;
       overflow-wrap: anywhere;
@@ -51,7 +51,7 @@ const SOURCE: Record<Badge, () => string> = {
   'based-on': () => t('versions-badge-based-on'),
 }
 
-/** Where a variant is from, if that is SongSelect, and whether it is a lead sheet or a ChordPro */
+/** Where a version is from, if that is SongSelect, and whether it is a lead sheet or a ChordPro */
 export const renderSourceTags = (
   badge: Badge | null | undefined,
   song: Pick<SongRecord, 'importSource'>
@@ -64,20 +64,20 @@ type Shown = Pick<
 >
 
 /**
- * A variant as a list has it (docs/SONG_VERSIONS.md, "What people see"): its name, if a person gave it one, and tags that say whether it is
+ * A version as a list has it (docs/SONG_VERSIONS.md, "What people see"): its name, if a person gave it one, and tags that say whether it is
  * the default, that it is SongSelect's, and whether it is a lead sheet or a ChordPro. `more` is put after them
  */
-export function renderVariantName(
-  variant: Shown,
+export function renderVersionName(
+  version: Shown,
   all: Shown[],
   { hasSheet = false, more = nothing }: { hasSheet?: boolean; more?: unknown } = {}
 ) {
-  const name = givenName(variant)
-  const badge = badgeOf(variant, hasSheet, all)
-  return html`<div class="variant-name">
+  const name = givenName(version)
+  const badge = badgeOf(version, hasSheet, all)
+  return html`<div class="version-name">
     ${name ? html`<span class="label">${name}</span>` : nothing}
-    ${variant.isDefault ? html`<span class="tag default">${t('versions-default')}</span>` : nothing}
-    ${renderSourceTags(badge, variant)}
+    ${version.isDefault ? html`<span class="tag default">${t('versions-default')}</span>` : nothing}
+    ${renderSourceTags(badge, version)}
     ${badge === 'matches' ? html`<span class="tag">${t('versions-badge-matches')}</span>` : nothing}
     ${more}
   </div>`

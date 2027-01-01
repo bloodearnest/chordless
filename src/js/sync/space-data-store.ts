@@ -192,7 +192,7 @@ const isOfNoSong = ({ songId, notes }: SpaceSetlist['songs'][number]): boolean =
 
 /**
  * A setlist waiting to be sent whose songs were named by id alone (an older entry: its record has the id where the uuid
- * goes) names each song the library holds by its uuid, the default variant's, as saving it does now. The server refuses a
+ * goes) names each song the library holds by its uuid, the default version's, as saving it does now. The server refuses a
  * setlist with a song it does not know, so one refused for this is sent again; a song not held here stays as it is, but for one that is of
  * no song (`isOfNoSong`), which is taken out: the setlist is refused for as long as it is there.
  */
@@ -215,8 +215,8 @@ async function withSongUuids(
       songs.push(song)
       continue
     }
-    const variants: SongIndexRecord[] = await requestResult(index.getAll(song.songId))
-    const held = variants.find(variant => variant.isDefault) ?? variants[0]
+    const versions: SongIndexRecord[] = await requestResult(index.getAll(song.songId))
+    const held = versions.find(version => version.isDefault) ?? versions[0]
     if (!held) {
       songs.push(song)
       continue

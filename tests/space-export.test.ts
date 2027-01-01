@@ -140,7 +140,7 @@ describe('Exporting a space, and importing one', () => {
     })
   })
 
-  it('imports the charts, their variants and keys, and the setlist with its id and songs', async () => {
+  it('imports the charts, their versions and keys, and the setlist with its id and songs', async () => {
     await fill()
     const exported = await readExport(await createExport(source, 'Grace Church'))
     const report = await importIntoSpace(exported, destination)
@@ -245,7 +245,7 @@ describe('Exporting a space, and importing one', () => {
       expect(await destination.getAllScores()).to.have.length(1)
     })
 
-    it('restores a generated chart as a variant of its original song with its lead sheet', async () => {
+    it('restores a generated chart as a version of its original song with its lead sheet', async () => {
       const original = await addChart(source, `${ALPHA}\nCCLI Song # 1234`, ADD)
       const detection = {
         detector: 1,
@@ -274,13 +274,13 @@ describe('Exporting a space, and importing one', () => {
       expect(songs.map(song => song.id)).to.deep.equal(['ccli-1234', 'ccli-1234'])
       const imported = must(songs.find(song => song.isDefault))
       expect(imported.detection).to.deep.equal(detection)
-      const variant = must((await pairOf(destination, imported)).sheet)
-      expect(variant.ccliNumber).to.equal('1234')
-      expect(variant.generator).to.equal(GENERATOR_VERSION)
-      expect((await destination.getScore(variant.uuid))?.xml).to.equal(SHEET)
+      const version = must((await pairOf(destination, imported)).sheet)
+      expect(version.ccliNumber).to.equal('1234')
+      expect(version.generator).to.equal(GENERATOR_VERSION)
+      expect((await destination.getScore(version.uuid))?.xml).to.equal(SHEET)
     })
 
-    it('restores a song that is its lead sheet’s version, with the chart as a variant of it', async () => {
+    it('restores a song that is its lead sheet’s version, with the chart as a version of it', async () => {
       const text = `${ALPHA}\nCCLI Song # 1234`
       const original = await addChart(source, text, { ...ADD, importSource: 'songselect' })
       await attachLeadSheet(source, original, {

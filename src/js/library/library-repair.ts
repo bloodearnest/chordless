@@ -5,7 +5,7 @@
  *
  * **Duplicates.** Two records of one song (the same CCLI number, or the same title when there is
  * none) whose charts are the same once the key and the things that are not the chart are set aside
- * are one song twice: a change of key is not a variant. They are merged into the one the setlists
+ * are one song twice: a change of key is not a version. They are merged into the one the setlists
  * use, the setlist entries are moved to it (keeping the key and tempo they showed), and the other
  * is deleted. Charts that differ in their words or
  * their chords are different arrangements and are left alone, and reported.
@@ -382,7 +382,7 @@ const identityOf = (song: SongRecord): string =>
 
 /**
  * The one of several records of a chart to keep: the one the setlists use most, else the song's
- * default rather than a variant, else the oldest
+ * default rather than a version, else the oldest
  */
 function chooseToKeep(records: SongRecord[], usage: Map<string, number>): SongRecord {
   return [...records].sort(
@@ -484,7 +484,7 @@ export function planImporters(songs: SongWithText[]): ImporterChange[] {
     .map(({ song }) => ({ uuid: song.uuid, title: song.title }))
 }
 
-/** A song with no CCLI number that is the same song as one that has: folded into it as a variant */
+/** A song with no CCLI number that is the same song as one that has: folded into it as a version */
 export interface Link {
   fromId: string
   intoId: string
@@ -643,7 +643,7 @@ async function repair(db: ChordlessDB, plan: RepairPlan): Promise<RepairReport> 
       await db.deleteSong(record.uuid)
       report.songsRemoved++
     }
-    // What was a variant of a removed record is a variant of the one kept; and if the song has no
+    // What was a version of a removed record is a version of the one kept; and if the song has no
     // default left, the one kept is it
     const left = (await db.getAllSongs()).filter(song => song.id === group.keep.id)
     for (const song of left) {
@@ -664,7 +664,7 @@ async function repair(db: ChordlessDB, plan: RepairPlan): Promise<RepairReport> 
   }
   // Last, so that a song folded into another is not also merged: the records, as they are now
   for (const link of plan.links) {
-    if ((await db.getSongVariants(link.fromId)).length === 0) continue
+    if ((await db.getSongVersions(link.fromId)).length === 0) continue
     await linkSong(db, link.fromId, link.intoId)
     report.songsLinked++
   }

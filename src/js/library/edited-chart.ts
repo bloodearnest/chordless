@@ -1,8 +1,8 @@
 /**
  * A song's chart as a person edits it, as text (docs/CHART_EDITOR.md): what they are given to edit, what cannot be saved, and saving it. An
- * edit of an import makes a variant of it, and leaves the import as it was; an edit of a variant that was made this way changes that variant.
- * The variant has no lead sheet: its text is its one source (docs/SONG_VERSIONS.md). Or only its chords are changed, on its lead sheet: that
- * variant has the sheet, and the chart that goes with it.
+ * edit of an import makes a version of it, and leaves the import as it was; an edit of a version that was made this way changes that version.
+ * The version has no lead sheet: its text is its one source (docs/SONG_VERSIONS.md). Or only its chords are changed, on its lead sheet: that
+ * version has the sheet, and the chart that goes with it.
  */
 
 import { ChordProParser, SHEET_PART } from '../chart/parser.ts'
@@ -26,7 +26,7 @@ import { createSong } from './song-add.ts'
 import { overwriteSong } from './song-change.ts'
 import { chartIdentity } from './song-identity.ts'
 import { EDITED, EDITED_SHEET, isFromSheet, LEAD_SHEET_SOURCE } from './song-source.ts'
-import { makeDefault, renameVariant } from './song-versions.ts'
+import { makeDefault, renameVersion } from './song-versions.ts'
 
 const parser = new ChordProParser()
 
@@ -42,7 +42,7 @@ export const textToEdit = (chordpro: string): string => chordpro.replace(SHEET_P
 /** The key a chart is written in, or none */
 export const keyOf = (chordpro: string): string => parser.parse(chordpro).metadata.key ?? ''
 
-/** Whether an edit of this variant changes it: it was made by an edit. Any other is an import, which an edit leaves as it is */
+/** Whether an edit of this version changes it: it was made by an edit. Any other is an import, which an edit leaves as it is */
 export const isEdited = (song: Pick<SongRecord, 'importSource'>): boolean =>
   song.importSource === EDITED
 
@@ -63,7 +63,7 @@ export function problemWith(
     lines.some(({ segments }) => segments.some(({ chord, lyrics }) => chord || lyrics.trim()))
   )
   if (!hasContent) return 'empty'
-  // (the title and the CCLI number say which song a chart is of: another would take the variant to another song)
+  // (the title and the CCLI number say which song a chart is of: another would take the version to another song)
   const own = { ccliNumber, title }
   const says = chartIdentity(metadata, own)
   const is = chartIdentity({}, own)
@@ -74,9 +74,9 @@ export function problemWith(
 }
 
 export interface EditChoices {
-  /** What the variant is called */
+  /** What the version is called */
   label: string
-  /** Make it the variant the library and a new setlist entry use */
+  /** Make it the version the library and a new setlist entry use */
   byDefault: boolean
   /** Who is editing */
   by?: string
@@ -84,7 +84,7 @@ export interface EditChoices {
 
 export interface SavedEdit {
   song: SongRecord
-  /** Put everything back as it was. Gives the uuid of the variant there was before */
+  /** Put everything back as it was. Gives the uuid of the version there was before */
   undo: () => Promise<string>
 }
 
@@ -133,7 +133,7 @@ async function keepSet(
     if (was?.key === now?.key) song.key = from.key
     if (was?.tempo === now?.tempo) song.tempo = from.tempo
     const form = formOf(song.form)
-    // (an edited variant's own order was kept as its form was worked out again, by the parts' lasting ids)
+    // (an edited version's own order was kept as its form was worked out again, by the parts' lasting ids)
     const order = keepsOrder && form && !form.structures.edited && libraryStructure(from.form)
     const steps = order && stepsOnto(order.steps, from.form, song.form)
     if (steps)
@@ -144,13 +144,13 @@ async function keepSet(
   })
 }
 
-/** What an edit makes of a variant: its text, and its lead sheet where it was that was edited */
+/** What an edit makes of a version: its text, and its lead sheet where it was that was edited */
 interface Edited {
   text: string
   sheet?: Score
 }
 
-/** Save an edit, all of it or none: a new variant of the one it was made from, or, of a variant that was made by an edit of the same kind, that one */
+/** Save an edit, all of it or none: a new version of the one it was made from, or, of a version that was made by an edit of the same kind, that one */
 async function save(
   library: ChordlessDB,
   uuid: string,
@@ -162,7 +162,7 @@ async function save(
     const from = await db.getSong(uuid)
     const chart = from && (await db.getChordPro(from.chordproFileId))
     if (!from || !chart) throw new Error(`Song not found: ${uuid}`)
-    const before = (await db.getSongVariants(from.id)).find(({ isDefault }) => isDefault)
+    const before = (await db.getSongVersions(from.id)).find(({ isDefault }) => isDefault)
     const { text, sheet } = await edit(db, from)
     const inPlace = from.importSource === importSource
     const saved = inPlace
@@ -191,7 +191,7 @@ async function save(
         stored.form = from.form
       })
     }
-    if (saved.variantLabel !== label) await renameVariant(db, saved.uuid, label)
+    if (saved.variantLabel !== label) await renameVersion(db, saved.uuid, label)
     if (byDefault) await makeDefault(db, saved.uuid)
     await keepForm(db, saved, null)
     await keepSet(db, from, chart.content, text, saved.uuid, { order: !sheet })
@@ -211,7 +211,7 @@ async function save(
       if (was.text === null) return
       const put = await overwriteSong(song.uuid, was.text, db)
       const { variantLabel, key, tempo, form } = was.song
-      if (put.variantLabel !== variantLabel) await renameVariant(db, song.uuid, variantLabel)
+      if (put.variantLabel !== variantLabel) await renameVersion(db, song.uuid, variantLabel)
       if (was.score) {
         const { xml, key: sheetKey } = was.score
         await db.saveScore(scoreRecord(song.uuid, xml, sheetKey, await db.getScore(song.uuid)))
@@ -227,7 +227,7 @@ async function save(
   return { song, undo }
 }
 
-/** Save an edited text: the variant has no lead sheet, so one edited from a variant that has is always a new one */
+/** Save an edited text: the version has no lead sheet, so one edited from a version that has is always a new one */
 export const saveEdit = (
   library: ChordlessDB,
   uuid: string,
@@ -235,7 +235,7 @@ export const saveEdit = (
   choices: EditChoices
 ): Promise<SavedEdit> => save(library, uuid, EDITED, choices, async () => ({ text }))
 
-/** A variant's lead sheet with its chart, to change its chords and words: as they were before any fix, and the fixes that are in them */
+/** A version's lead sheet with its chart, to change its chords and words: as they were before any fix, and the fixes that are in them */
 export interface EditableSheet {
   traced: TracedChart
   /** The sheet as it was before them */
@@ -257,7 +257,7 @@ export async function sheetToEdit(
   const chart = await db.getChordPro(song.chordproFileId)
   if (!now || !chart) return null
   const score = withoutFixes(now)
-  const versions = await db.getSongVariants(song.id, { includeDeleted: true })
+  const versions = await db.getSongVersions(song.id, { includeDeleted: true })
   const first = chartOf(song, versions)
   // (the chart it was compared with is the likeliest to have laid it out)
   const charts = [first, ...versions.filter(each => each !== first && !isFromSheet(each))]
@@ -278,7 +278,7 @@ export async function sheetToEdit(
   return traced && { traced, score, fixes: changesIn(now) }
 }
 
-/** Save chords and words changed on a lead sheet: a variant that has the sheet, with them in it, and the chart that goes with it */
+/** Save chords and words changed on a lead sheet: a version that has the sheet, with them in it, and the chart that goes with it */
 export const saveOnSheet = (
   library: ChordlessDB,
   uuid: string,
@@ -342,7 +342,7 @@ async function putContent(
   return { song, undo }
 }
 
-/** Put a song right on its lead sheet: these are all the changes of it as it first was, those of before too. It stays the same variant */
+/** Put a song right on its lead sheet: these are all the changes of it as it first was, those of before too. It stays the same version */
 export const saveFix = (
   library: ChordlessDB,
   uuid: string,

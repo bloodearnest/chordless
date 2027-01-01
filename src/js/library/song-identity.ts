@@ -74,9 +74,9 @@ export function chartIdentity(
 }
 
 /**
- * Make every variant of a song (and the setlist entries that name it) the song a chart is of:
+ * Make every version of a song (and the setlist entries that name it) the song a chart is of:
  * its id, CCLI number and title. An official chart of a hand-made song is the same song under
- * the CCLI number, and its variants have to follow.
+ * the CCLI number, and its versions have to follow.
  */
 export async function moveToIdentity(
   db: ChordlessDB,
@@ -85,12 +85,12 @@ export async function moveToIdentity(
   now: string
 ): Promise<void> {
   if (oldId === identity.id) return
-  for (const variant of await db.getSongVariants(oldId)) {
+  for (const version of await db.getSongVersions(oldId)) {
     await db.saveSong({
-      ...variant,
+      ...version,
       id: identity.id,
       // (a number of its own is the chart's, and stays: only one that has none takes the song's)
-      ccliNumber: variant.ccliNumber ?? identity.ccliNumber,
+      ccliNumber: version.ccliNumber ?? identity.ccliNumber,
       title: identity.title,
       titleNormalized: identity.titleNormalized,
       metadataChangedAt: now,
@@ -115,7 +115,7 @@ export const otherNumber = (a: string | null | undefined, b: string | null | und
 /**
  * The identity of the song an incoming chart is of, when the library already has it: the chart's
  * own CCLI number and title, else the library song's (a hand-made chart added to an official
- * song is still that song). One with another CCLI number than the song's is a variant of it with a number
+ * song is still that song). One with another CCLI number than the song's is a version of it with a number
  * of its own: the song stays what it is.
  */
 export function identityOver(existing: SongRecord, chordproContent: string): ChartIdentity {

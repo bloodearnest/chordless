@@ -6,7 +6,7 @@ import type { Route } from '../js/app/router.ts'
 import type { Person, Setlist, SongWithContent, Space } from '../js/data-types.ts'
 import { type ChordlessDB, openSpace } from '../js/db.ts'
 import { isAnotherArrangement, isDifferent, sayDifferences } from '../js/import/chart-differs.ts'
-import { type ComparedVariant, songOfWords, variantsLike } from '../js/import/email-chart.ts'
+import { type ComparedVersion, songOfWords, versionsLike } from '../js/import/email-chart.ts'
 import { emailImports, IMPORT_ADDRESS, type WaitingImport } from '../js/import/email-imports.ts'
 import {
   type ImportedSetlist,
@@ -92,16 +92,16 @@ interface Decisions {
   pick: string
   key: string
   notes: string
-  /** The variant they chose, of those the library has: empty for the one the emailed chart is closest to */
-  variant?: string
+  /** The version they chose, of those the library has: empty for the one the emailed chart is closest to */
+  version?: string
 }
 
-const decisionsOf = ({ include, pick, key, notes, variant }: Decisions): Decisions => ({
+const decisionsOf = ({ include, pick, key, notes, version }: Decisions): Decisions => ({
   include,
   pick,
   key,
   notes,
-  variant,
+  version,
 })
 
 /** The rest of what they decided: of the setlist itself, and of the one it updates */
@@ -135,9 +135,9 @@ interface Row {
   pick: string
   key: string
   notes: string
-  variant?: string
-  /** The library's variants of the song, the closest to the emailed chart first: none where it had none, or the song is not the library's own */
-  variants: ComparedVariant[]
+  version?: string
+  /** The library's versions of the song, the closest to the emailed chart first: none where it had none, or the song is not the library's own */
+  versions: ComparedVersion[]
 }
 
 /**
@@ -837,21 +837,21 @@ export class SetlistEmailImport extends LitElement {
     await Promise.all([...this._rows, ...this._unlisted].map(row => this._compare(row)))
   }
 
-  /** Compare the emailed chart with the library's variants of the song */
+  /** Compare the emailed chart with the library's versions of the song */
   async _compare(row: Row): Promise<void> {
     const song = this._songOf(row)
     const chart = this._chartOf(row.song)
-    const variants =
+    const versions =
       song && chart && !song.source
-        ? await variantsLike(this._db as ChordlessDB, song.id, chart)
+        ? await versionsLike(this._db as ChordlessDB, song.id, chart)
         : []
     // (another may have been picked meanwhile)
-    if (this._songOf(row) === song) row.variants = variants
+    if (this._songOf(row) === song) row.versions = versions
   }
 
-  /** The variant to go in the setlist: the one the person chose, or the closest to the emailed chart */
-  _variantOf(row: Row): ComparedVariant | undefined {
-    return row.variants.find(({ song }) => song.uuid === row.variant) ?? row.variants[0]
+  /** The version to go in the setlist: the one the person chose, or the closest to the emailed chart */
+  _versionOf(row: Row): ComparedVersion | undefined {
+    return row.versions.find(({ song }) => song.uuid === row.version) ?? row.versions[0]
   }
 
   /** Which candidate is picked: the person's choice if it still stands, else the best */
@@ -871,7 +871,7 @@ export class SetlistEmailImport extends LitElement {
       pick: this._pickFor(match),
       key: song.key ?? '',
       notes: song.notes,
-      variants: [],
+      versions: [],
     }
   }
 
@@ -896,7 +896,7 @@ export class SetlistEmailImport extends LitElement {
   _reviewed(row: Row): ReviewedSong {
     const found = this._songOf(row)
     if (!found) throw new Error(`${row.song.title} is not in the library`)
-    const uuid = this._variantOf(row)?.song.uuid
+    const uuid = this._versionOf(row)?.song.uuid
     const library = uuid ? { ...found, uuid } : found
     return { song: row.song, key: row.key.trim() || null, notes: row.notes.trim(), library }
   }
@@ -909,7 +909,7 @@ export class SetlistEmailImport extends LitElement {
   }
 
   /**
-   * Take the emailed chart of a song through the steps of importing one, which come back here: the song is then in the library, or has another variant.
+   * Take the emailed chart of a song through the steps of importing one, which come back here: the song is then in the library, or has another version.
    * One that needs its lead sheet first waits on the list with the others
    */
   async _importChart(row: Row): Promise<void> {
@@ -1322,27 +1322,27 @@ export class SetlistEmailImport extends LitElement {
     return this._renderImport(row)
   }
 
-  /** The emailed chart beside the library's: which variant it is closest to, how it differs, and importing it as one */
+  /** The emailed chart beside the library's: which version it is closest to, how it differs, and importing it as one */
   _renderChart(row: Row) {
-    const variant = this._variantOf(row)
-    if (!variant || !row.include) return nothing
-    const { song, differences } = variant
-    // (a song the setlist has already keeps the variant it has)
+    const version = this._versionOf(row)
+    if (!version || !row.include) return nothing
+    const { song, differences } = version
+    // (a song the setlist has already keeps the version it has)
     const keeps = this._updating()?.songs.some(({ songId }) => songId === song.id)
     return html`
       <div class="chart">
         ${
-          row.variants.length > 1 && !keeps
-            ? html`<label>${t('email-import-variant')}
-                <select class="variant" @change=${(e: Event) => this._change(row, { variant: (e.target as HTMLSelectElement).value })}>
-                  ${row.variants.map(({ song: { uuid }, name }) => html`<option value=${uuid} ?selected=${uuid === song.uuid}>${name}</option>`)}
+          row.versions.length > 1 && !keeps
+            ? html`<label>${t('email-import-version')}
+                <select class="version" @change=${(e: Event) => this._change(row, { version: (e.target as HTMLSelectElement).value })}>
+                  ${row.versions.map(({ song: { uuid }, name }) => html`<option value=${uuid} ?selected=${uuid === song.uuid}>${name}</option>`)}
                 </select>
               </label>`
             : nothing
         }
         ${isDifferent(differences) ? t('email-import-chart-differs', { said: sayDifferences(differences, 3) }) : t('email-import-chart-same')}
         ${isAnotherArrangement(differences) ? t('email-import-chart-another') : nothing}
-        ${isDifferent(differences) ? this._renderImportChart(row, t('email-import-chart-variant')) : nothing}
+        ${isDifferent(differences) ? this._renderImportChart(row, t('email-import-chart-version')) : nothing}
       </div>
     `
   }

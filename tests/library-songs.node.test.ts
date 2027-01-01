@@ -282,7 +282,7 @@ test('library song bundles are private, versioned and stored under their library
   )
   assert.equal(((await unchanged.json()) as { song: { version: number } }).song.version, 4)
   assert.equal(writes, 1, 'an identical reupload is a no-op')
-  const variantUpdate = await libraryRequest(
+  const versionUpdate = await libraryRequest(
     await request('writer', 'PUT', path, {
       baseVersion: 4,
       song: { ...meta, key: 'A', variantOf: 'parent-song' },
@@ -290,7 +290,7 @@ test('library song bundles are private, versioned and stored under their library
     }),
     env
   )
-  assert.equal(variantUpdate.status, 200)
+  assert.equal(versionUpdate.status, 200)
   const defaultUpdate = await libraryRequest(
     await request('writer', 'PUT', path, {
       baseVersion: 5,

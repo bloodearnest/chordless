@@ -9,16 +9,16 @@ import { toLocalDateString } from '../utils/date-utils.ts'
  * song's default. An entry points at one version (docs/SONG_VERSIONS.md): a song's other versions are
  * not what it plays, and a version that was played is not the one that has not been.
  *
- * @param variants All the versions of the entry's song (those with its id)
+ * @param versions All the versions of the entry's song (those with its id)
  */
 export function versionForEntry<T extends Pick<SongRecord, 'uuid' | 'isDefault'>>(
   entry: Pick<SetlistEntry, 'songUuid'>,
-  variants: T[]
+  versions: T[]
 ): T | undefined {
   return (
-    variants.find(variant => variant.uuid === entry.songUuid) ??
-    variants.find(variant => variant.isDefault) ??
-    variants[0]
+    versions.find(version => version.uuid === entry.songUuid) ??
+    versions.find(version => version.isDefault) ??
+    versions[0]
   )
 }
 

@@ -348,7 +348,7 @@ function layouts(score: Score, sheets: Score[]): Layout[] {
 
 /**
  * Find the chords and the words of a chart on the sheet it was made from. `charts` are the song's others, the most likely first: one of them gave
- * this one its line ends. `sheets` are those to lay it out by, the most likely first: where lines end goes by the words too, so a variant whose words were
+ * this one its line ends. `sheets` are those to lay it out by, the most likely first: where lines end goes by the words too, so a version whose words were
  * changed is laid out by those of the one it was made from, which has the same notes. Null where none of them, and not the sheet alone, makes the chords it has: it was not made from this sheet, or was
  * edited since. Its words are not found where only its chords are
  */

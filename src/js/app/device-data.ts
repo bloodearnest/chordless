@@ -62,7 +62,7 @@ export interface LibraryContents {
   name: string
   /** The church it is of (none for a Personal library) */
   churchId?: string
-  /** Its songs, each once however many variants it has */
+  /** Its songs, each once however many versions it has */
   songs: number
   setlists: number
   bytes: number

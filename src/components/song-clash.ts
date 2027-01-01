@@ -1,7 +1,7 @@
 import { css, html, LitElement, nothing } from 'lit'
 import { goTo } from '../js/app/navigation.ts'
 import { lineDifferences } from '../js/chart/line-diff.ts'
-import { givenName } from '../js/library/variant-name.ts'
+import { givenName } from '../js/library/version-name.ts'
 import { LibraryClashChanged } from '../js/sync/library-song-sync.ts'
 import {
   type ClashListItem,
@@ -60,7 +60,7 @@ function differences(data: ClashPageData): Difference[] {
       other: text(other.key),
     })
   if (givenName(device) !== givenName(other))
-    rows.push({ field: t('song-clash-field-variant'), device: text(givenName(device)), other: text(givenName(other)) }) // biome-ignore format: one line
+    rows.push({ field: t('song-clash-field-version'), device: text(givenName(device)), other: text(givenName(other)) }) // biome-ignore format: one line
   if (device.isDefault !== other.isDefault)
     rows.push({ field: t('song-clash-field-default'), device: yesNo(device.isDefault), other: yesNo(other.isDefault) }) // biome-ignore format: one line
   if (device.origin !== other.origin)

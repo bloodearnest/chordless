@@ -66,13 +66,13 @@ No placeholder songs are made: a song is in the library, is imported first, or i
 Each chart attached to the email is read as ChordPro (`chartToKeep`, `worker/src/read-pdf.ts`; PDF_CHARTS.md) and held with the setlist. Its PDF is not. The page asks for them by themselves
 (`GET /api/email-imports/<id>/charts`), and makes the setlist without them if it cannot have them.
 
-- **A song the library has**: the chart is compared with each variant the song lists (`variantsLike`, `src/js/import/email-chart.ts`). The one it is closest to is chosen to begin with, and any other can be. The page says which chords
-  differ, and has a button to import the chart as a variant. A song that a setlist being updated has already keeps the variant it has there.
+- **A song the library has**: the chart is compared with each version the song lists (`versionsLike`, `src/js/import/email-chart.ts`). The one it is closest to is chosen to begin with, and any other can be. The page says which chords
+  differ, and has a button to import the chart as a version. A song that a setlist being updated has already keeps the version it has there.
 - **A song the library lacks**: SongSelect is offered first, and then "Import the emailed chart".
 - **A song under another name** is found by the words of its chart (`songOfWords`), and is the person's to confirm.
 
 Importing puts the chart in the import queue, and opens its steps (IMPORT_WIZARD.md) at `/import-song/<id>?email=<id>&in=<space>`: so everything is asked there as it is of any chart, and the steps come back to the setlist, whatever was done.
-There is nothing to tell the setlist of what was imported, as it looks again: the new song or variant is the closest to the chart. What was decided of the setlist (its date, leader and name, the songs, and what it updates) is kept in the session meanwhile.
+There is nothing to tell the setlist of what was imported, as it looks again: the new song or version is the closest to the chart. What was decided of the setlist (its date, leader and name, the songs, and what it updates) is kept in the session meanwhile.
 A chord sheet that SongSelect printed, of a song the library lacks, needs its lead sheet as well, so it goes to the list to wait for that.
 
 In the 61 real emails, 502 of 504 songs have a chart that can be read. Tried from start to finish with two of them on 2026-12-30.

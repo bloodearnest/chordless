@@ -37,7 +37,7 @@ describe('matchRoute', () => {
   const notFound = (path: string) => ({ name: 'not-found', path }) as const satisfies Route
 
   const cases: [Parameters<typeof matchRoute>[0], Route][] = [
-    // Each page, by its clean path and its variants
+    // Each page, by its clean path and its versions
     ...pages.flatMap(name =>
       [`/${name}`, `/${name}/`, `/${name}.html`].map((path): [string, Route] => [
         path,

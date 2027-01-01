@@ -124,7 +124,7 @@ export class AppModal extends LitElement {
       background-color: var(--modal-backdrop, rgba(0, 0, 0, 0.5));
     }
 
-    /* Size variants */
+    /* Size versions */
     /* (each is at most its size, and never wider than the screen: a fixed max-width alone made a dialog wider than a phone) */
     :host([size='small']) .modal-content {
       max-width: min(400px, 90%, calc(var(--app-width) - 2rem));

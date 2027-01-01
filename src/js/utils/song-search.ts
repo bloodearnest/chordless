@@ -5,7 +5,7 @@ import { stemmer } from 'stemmer'
 export interface SongDocument {
   title: string
   artist: string
-  /** What the variant is called */
+  /** What the version is called */
   label: string
   /** The words of the chart, without its chords */
   lyrics: string

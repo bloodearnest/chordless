@@ -104,12 +104,12 @@ describe('song-card', () => {
         song: song({ variantLabel: 'Simon, acoustic' }),
         variant: 'setlist',
       })
-      expect(text(named, '.variant-label')).to.equal('Simon, acoustic')
+      expect(text(named, '.version-label')).to.equal('Simon, acoustic')
       expect(
-        part(await show({ song: song({ variantLabel: 'Original' }) }), 'variant-label')
+        part(await show({ song: song({ variantLabel: 'Original' }) }), 'version-label')
       ).to.equal(null)
-      expect(part(await show({ song: song({ variantLabel: '' }) }), 'variant-label')).to.equal(null)
-      expect(part(await show({ song: song() }), 'variant-label')).to.equal(null)
+      expect(part(await show({ song: song({ variantLabel: '' }) }), 'version-label')).to.equal(null)
+      expect(part(await show({ song: song() }), 'version-label')).to.equal(null)
     })
 
     it('says how many versions a song has to choose from, and for one version its name', async () => {
@@ -118,7 +118,7 @@ describe('song-card', () => {
         behind: Array(behind).fill(null),
       })
       const label = async (over: Partial<SongCardSong>) =>
-        text(await show({ song: song(over) }), '.variant-label')
+        text(await show({ song: song(over) }), '.version-label')
       expect(await label({ variantLabel: 'Acoustic', versions: versions(3) })).to.equal(
         '3 versions'
       )
@@ -134,8 +134,8 @@ describe('song-card', () => {
       const tags = async (over: Partial<SongCardSong>, variant = 'library') =>
         text(await show({ song: song(over), variant }), '.tags')
       const sheet = { importSource: 'songselect-lead-sheet', badge: 'songselect' as const }
-      for (const variant of ['library', 'setlist'])
-        expect(await tags(sheet, variant)).to.equal('SongSelect® Lead sheet')
+      for (const version of ['library', 'setlist'])
+        expect(await tags(sheet, version)).to.equal('SongSelect® Lead sheet')
       expect(await tags({ importSource: 'file', badge: 'based-on' })).to.equal(
         'Based on SongSelect® ChordPro'
       )
@@ -145,7 +145,7 @@ describe('song-card', () => {
 
     it('marks a search in the name of a version', async () => {
       const searched = await show({ song: song({ variantLabel: 'Acoustic' }), search: 'acoustic' })
-      expect(searched.shadowRoot?.querySelector('.variant-label mark')?.textContent).to.equal(
+      expect(searched.shadowRoot?.querySelector('.version-label mark')?.textContent).to.equal(
         'Acoustic'
       )
       expect(part(searched, 'match')).to.equal(null)

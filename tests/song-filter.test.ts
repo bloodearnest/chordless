@@ -148,11 +148,11 @@ describe('filterSongs', () => {
       expect(titles('praises')).to.have.members(['Repeating', 'Passing', 'Other forms'])
     })
 
-    it('ranks a song whose title, artist or variant has the word like one with the letters', () => {
+    it('ranks a song whose title, artist or version has the word like one with the letters', () => {
       const parsed = chart('Praise him\npraise him\npraise him')
       const songs = [
         { title: 'Lyrics only', parsed },
-        { title: 'Variant', variantLabel: 'Praising set' },
+        { title: 'Version', variantLabel: 'Praising set' },
         { title: 'Artist', artist: 'The Praising Band' },
         { title: 'Praise' },
         { artist: 'No title: Praised Be' },
@@ -160,7 +160,7 @@ describe('filterSongs', () => {
       ]
       expect(filterSongs(songs, 'praises').map(song => song.title)).to.deep.equal([
         'Praise',
-        'Variant',
+        'Version',
         'Artist',
         undefined,
         'Lyrics only',
@@ -251,7 +251,7 @@ describe('matching in songs with missing fields, and quoting long lines', () => 
     ],
   })
 
-  it('finds a variant by what it is called', () => {
+  it('finds a version by what it is called', () => {
     const songs = [
       { title: 'Grace', variantLabel: 'Acoustic' },
       { title: 'Grace', variantLabel: 'Original' },

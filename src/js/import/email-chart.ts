@@ -13,33 +13,33 @@ import { SAME_SONG } from './chart-differs.ts'
 import type { LibrarySong } from './import-plan.ts'
 import { readMarks } from './pdf-chart.ts'
 
-/** A variant of a song, and how an emailed chart differs from it */
-export interface ComparedVariant {
+/** A version of a song, and how an emailed chart differs from it */
+export interface ComparedVersion {
   song: SongRecord
   /** What to call it, beside the song's others */
   name: string
   differences: ChordDifferences
 }
 
-/** The variants a song lists, the one an emailed chart is closest to first: of two as close, the song's default, and then the last used */
-export async function variantsLike(
+/** The versions a song lists, the one an emailed chart is closest to first: of two as close, the song's default, and then the last used */
+export async function versionsLike(
   db: ChordlessDB,
   songId: string,
   chart: string
-): Promise<ComparedVariant[]> {
-  const { listed } = listVersions(await db.getSongVariants(songId))
+): Promise<ComparedVersion[]> {
+  const { listed } = listVersions(await db.getSongVersions(songId))
   const names = await namesOf(db, listed)
   const { chordpro } = readMarks(chart)
   const compared = await Promise.all(
     listed.map(async song => {
-      // (a lead sheet's variant is compared by the ChordPro it came with, as an import is)
+      // (a lead sheet's version is compared by the ChordPro it came with, as an import is)
       const { chordproFileId } = (await pairOf(db, song)).chart ?? song
       const text = (await db.getChordPro(chordproFileId))?.content ?? ''
       const { name } = names(song)
       return { song, name, differences: chordDifferences(text, chordpro) }
     })
   )
-  const apart = ({ differences: { count, lines } }: ComparedVariant) =>
+  const apart = ({ differences: { count, lines } }: ComparedVersion) =>
     count + lines.all - lines.same
   return compared.sort((a, b) => apart(a) - apart(b))
 }

@@ -52,7 +52,7 @@ function database(options: { fail?: boolean } = {}) {
     async getSong(uuid: string) {
       return songs.get(uuid)
     },
-    async getSongVariants() {
+    async getSongVersions() {
       return [...songs.values()]
     },
     async getScore(uuid: string) {
