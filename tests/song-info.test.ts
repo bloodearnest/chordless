@@ -371,7 +371,7 @@ describe('song-info', () => {
     expect(items[1].querySelector('.appearance-meta')?.textContent).to.equal('Ann • Key: G')
   })
 
-  it('says how often the song was played in any variant, and that this one never was', async () => {
+  it('says how often the song was played in any version, and that this one never was', async () => {
     const play = {
       setlistId: 's',
       date: '2026-01-01',

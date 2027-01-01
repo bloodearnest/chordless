@@ -20,9 +20,9 @@ import { originalSheet } from '../score/sheet-original.ts'
 import { ulid } from '../ulid.ts'
 import { sha256Hex } from '../utils/bytes.ts'
 import { hashText } from '../utils/hash.ts'
-import { keepShown, setDefaultVariant } from './song-change.ts'
+import { keepShown, setDefaultVersion } from './song-change.ts'
 import { LEAD_SHEET_SOURCE, SONGSELECT } from './song-source.ts'
-import { UNNAMED } from './variant-name.ts'
+import { UNNAMED } from './version-name.ts'
 
 /** What the Worker answered for a PDF: the score as MusicXML, what was made of it, and its melody's range in the key it is written in */
 export interface LeadSheet {
@@ -54,8 +54,8 @@ export interface Pair {
 }
 
 /**
- * The chart a lead sheet's version was compared with: a SongSelect chart that is a variant of it (one the detector has looked at first,
- * and then the oldest), or else the one it is a variant of
+ * The chart a lead sheet's version was compared with: a SongSelect chart that is a version of it (one the detector has looked at first,
+ * and then the oldest), or else the one it is a version of
  */
 export function chartOf(sheet: SongRecord, versions: SongRecord[]): SongRecord | undefined {
   const charts = versions.filter(version => !isLeadSheetVersion(version))
@@ -74,7 +74,7 @@ export function chartOf(sheet: SongRecord, versions: SongRecord[]): SongRecord |
 
 /** A version of a song with the other one of its pair, whichever of the two it is */
 export async function pairOf(db: ChordlessDB, song: SongRecord): Promise<Pair> {
-  const versions = await db.getSongVariants(song.id)
+  const versions = await db.getSongVersions(song.id)
   if (isLeadSheetVersion(song)) return { sheet: song, chart: chartOf(song, versions) }
   const sheet = versions.find(
     version => isLeadSheetVersion(version) && chartOf(version, versions)?.uuid === song.uuid
@@ -141,7 +141,7 @@ async function saveVersion(
 }
 
 /**
- * A version of its own for the lead sheet, a variant of the chart. It takes the chart's place as the song's default if `asDefault`; the
+ * A version of its own for the lead sheet, a version of the chart. It takes the chart's place as the song's default if `asDefault`; the
  * chart keeps its uuid, so setlists that play it go on playing it
  */
 async function addSheetRow(
@@ -175,13 +175,13 @@ async function addSheetRow(
     sheet
   )
   if (!asDefault) return row
-  await setDefaultVariant(row.uuid, db)
+  await setDefaultVersion(row.uuid, db)
   return (await db.getSong(row.uuid)) as SongRecord
 }
 
 /**
  * The song's own row becomes the lead sheet's version, so that setlists that play the song play it, and the chart it had goes to a new row,
- * a variant of it. The chart is written first: nothing is lost if the second write fails, and the new row is then taken away again
+ * a version of it. The chart is written first: nothing is lost if the second write fails, and the new row is then taken away again
  */
 async function takeRowForSheet(
   db: ChordlessDB,
@@ -331,7 +331,7 @@ export interface AttachedSheet {
 /**
  * Put a PDF's lead sheet beside the chart it was compared with, as a version of its own (docs/SONG_VERSIONS.md). A song that has both
  * versions has the lead sheet's made again in place. Otherwise the lead sheet's version takes the place the chart had: where the two agree,
- * the chart's row becomes it (so setlists that play the song play it), and the chart a variant of it; where they do not, it is a new row,
+ * the chart's row becomes it (so setlists that play the song play it), and the chart a version of it; where they do not, it is a new row,
  * and the default if the chart was. A chart that is a person's (not SongSelect's, or edited) stays what the song is.
  */
 export async function attachLeadSheet(

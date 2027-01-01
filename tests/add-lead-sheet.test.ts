@@ -86,7 +86,7 @@ describe('add-lead-sheet', () => {
     choose(element)
     await waitFor(() => $(element, '.open'))
     expect(await said(element)).to.contain('Lead sheet added: Alpha Song')
-    const versions = await db.getSongVariants(song.id)
+    const versions = await db.getSongVersions(song.id)
     expect(versions).to.have.length(2)
     const sheet = must(versions.find(version => version.importSource !== SONGSELECT))
     expect(sheet.isDefault).to.equal(true)
@@ -103,7 +103,7 @@ describe('add-lead-sheet', () => {
     const element = await open(song.uuid)
     choose(element)
     await waitFor(() => $(element, '.open'))
-    const sources = (await db.getSongVariants(song.id)).map(version => version.importSource)
+    const sources = (await db.getSongVersions(song.id)).map(version => version.importSource)
     expect(sources).to.include(SONGSELECT)
   })
 
@@ -114,7 +114,7 @@ describe('add-lead-sheet', () => {
     await waitFor(() => $(element, '.make-default'))
 
     const sheet = must(
-      (await db.getSongVariants(song.id)).find(version => version.uuid !== song.uuid)
+      (await db.getSongVersions(song.id)).find(version => version.uuid !== song.uuid)
     )
 
     // (when that cannot be saved, it says so, and can be tried again)
@@ -142,10 +142,10 @@ describe('add-lead-sheet', () => {
     choose(element)
     await waitFor(() => $(element, '.anyway'))
     expect(await said(element)).to.contain('looks like it is for another song')
-    expect(await db.getSongVariants(song.id)).to.have.length(1)
+    expect(await db.getSongVersions(song.id)).to.have.length(1)
     $(element, '.anyway').click()
     await waitFor(() => $(element, '.open'))
-    expect(await db.getSongVariants(song.id)).to.have.length(2)
+    expect(await db.getSongVersions(song.id)).to.have.length(2)
 
     const noNumber = await add('{title: Beta Song}\n{key: C}\n\n[C]Holy Lord')
     const other = await open(noNumber.uuid)
@@ -173,7 +173,7 @@ describe('add-lead-sheet', () => {
     const element = await open(song.uuid)
     $(element, 'input[type="file"]').dispatchEvent(new Event('change'))
     expect(await said(element)).to.contain('Choose')
-    expect(await db.getSongVariants(song.id)).to.have.length(1)
+    expect(await db.getSongVersions(song.id)).to.have.length(1)
   })
 
   it('does not take a lead sheet in another key, says the two keys, and changes nothing', async () => {
@@ -189,7 +189,7 @@ describe('add-lead-sheet', () => {
     )
     expect(await said(element)).to.contain('Or, to have the song in C, import both files in C.')
     expect($(element, '.keys a').getAttribute('href')).to.equal('/import-song')
-    expect(await db.getSongVariants(song.id)).to.deep.equal([song])
+    expect(await db.getSongVersions(song.id)).to.deep.equal([song])
     expect(kept).to.deep.equal([])
 
     // (and another can be chosen: one in its key is taken)
@@ -204,7 +204,7 @@ describe('add-lead-sheet', () => {
     }) as AddLeadSheet['stage']
     choose(element)
     await waitFor(() => $(element, '.open'))
-    expect(await db.getSongVariants(song.id)).to.have.length(2)
+    expect(await db.getSongVersions(song.id)).to.have.length(2)
   })
 
   it('asks for the same key where the song’s chart does not say what it is in, and takes any', async () => {
@@ -243,14 +243,14 @@ describe('add-lead-sheet', () => {
     const song = await add(CHART, LEAD_SHEET_SOURCE)
     expect(await said(await open(song.uuid))).to.contain('This song has a lead sheet.')
 
-    const { getSongVariants } = ChordlessDB.prototype
-    ChordlessDB.prototype.getSongVariants = async () => {
+    const { getSongVersions } = ChordlessDB.prototype
+    ChordlessDB.prototype.getSongVersions = async () => {
       throw new Error('disk error')
     }
     try {
       expect(await said(await open(song.uuid))).to.contain('This song is not on this device.')
     } finally {
-      ChordlessDB.prototype.getSongVariants = getSongVariants
+      ChordlessDB.prototype.getSongVersions = getSongVersions
     }
   })
 
@@ -263,7 +263,7 @@ describe('add-lead-sheet', () => {
       expect(await said(element)).to.contain('No melody could be read')
       expect($(element, 'input[type="file"]')).to.not.equal(null)
     }
-    expect(await db.getSongVariants(song.id)).to.have.length(1)
+    expect(await db.getSongVersions(song.id)).to.have.length(1)
   })
 
   it('says when the PDF could not be sent, or the lead sheet not be saved', async () => {

@@ -1,5 +1,5 @@
 /**
- * Editing a chart as text (chart-editor.ts), opened from a variant in the song's details: what it says, what it refuses, and that nothing
+ * Editing a chart as text (chart-editor.ts), opened from a version in the song's details: what it says, what it refuses, and that nothing
  * typed is lost. What saving writes is in edited-chart.test.ts.
  */
 import { expect, fixture, html } from '@open-wc/testing'
@@ -58,7 +58,7 @@ describe('chart-editor', () => {
   const text = () => (editor().shadowRoot?.textContent ?? '').replace(/\s+/g, ' ')
   const isOpen = () => Boolean(editor()._modal.value?.open)
 
-  /** The song's variants, as its details list them */
+  /** The song's versions, as its details list them */
   async function open() {
     list = await fixture<SongVersions>(
       html`<song-versions .songId=${song.id} .db=${db}></song-versions>`
@@ -69,10 +69,10 @@ describe('chart-editor', () => {
     await list._load()
     await list.updateComplete
   }
-  /** Press "Edit chart" on the variant at this place in the list */
+  /** Press "Edit chart" on the version at this place in the list */
   async function edit(at = 0) {
     must(inList('.edit')[at]).click()
-    // (it is asked what for, but of a variant that an edit made)
+    // (it is asked what for, but of a version that an edit made)
     const songEditor = () => inList('song-editor')[0] as SongEditor | undefined
     const asked = (selector: string) => [
       ...(songEditor()?.shadowRoot?.querySelectorAll<HTMLElement>(selector) ?? []),
@@ -94,7 +94,7 @@ describe('chart-editor', () => {
   }
   const save = () => must($('.save')).click()
 
-  it('opens a variant’s chart, and saves the changes as a variant with a name', async () => {
+  it('opens a version’s chart, and saves the changes as a version with a name', async () => {
     await open()
     let changed = 0
     list.addEventListener(SongVersionsChangedEvent.type, () => changed++)
@@ -111,8 +111,8 @@ describe('chart-editor', () => {
     save()
     await waitUntil(() => edited.length === 1, 'it to be saved')
     expect(isOpen()).to.equal(false)
-    const variants = await db.getSongVariants(song.id)
-    const mine = must(variants.find(({ uuid }) => uuid === edited[0]))
+    const versions = await db.getSongVersions(song.id)
+    const mine = must(versions.find(({ uuid }) => uuid === edited[0]))
     expect(mine).to.include({ variantLabel: 'Evening', isDefault: false })
     expect(shownToast()?.message).to.equal('Saved as Evening.')
     await waitUntil(() => inList('.edit').length === 2, 'the list to have it')
@@ -139,7 +139,7 @@ describe('chart-editor', () => {
       isDefault: true,
     })
 
-    // Edited again, it is that variant that changes, and there is no asking whether to make it the default
+    // Edited again, it is that version that changes, and there is no asking whether to make it the default
     await waitUntil(() => inList('.edit').length === 2, 'the list to have it')
     await edit(0)
     expect(text()).to.contain('saved to this version')
@@ -164,15 +164,15 @@ describe('chart-editor', () => {
       form.requestSubmit()
       form.requestSubmit()
       await waitUntil(() => edited.length > 0, 'it to be saved')
-      const variants = await db.getSongVariants(song.id)
-      expect(variants).to.have.length(2)
-      expect(variants.find(({ uuid }) => uuid === edited[0])?.importUser).to.equal('Jo')
+      const versions = await db.getSongVersions(song.id)
+      expect(versions).to.have.length(2)
+      expect(versions.find(({ uuid }) => uuid === edited[0])?.importUser).to.equal('Jo')
     } finally {
       uninstall()
     }
   })
 
-  it('says that the new variant will have no sheet music, where this one has', async () => {
+  it('says that the new version will have no sheet music, where this one has', async () => {
     const xml = writeMusicXml(melodyOf(null, [measure(1, ['r:4'], { chords: [[0, 'G']] })]))
     await db.saveScore(scoreRecord(song.uuid, xml, 'G'))
     await open()
@@ -321,7 +321,7 @@ describe('chart-editor', () => {
     })
   })
 
-  it('says how many setlists to come play another variant than the new default', async () => {
+  it('says how many setlists to come play another version than the new default', async () => {
     await db.saveSetlist(
       makeSetlist({
         id: 'soon',

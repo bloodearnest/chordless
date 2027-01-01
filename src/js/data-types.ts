@@ -107,7 +107,7 @@ export interface LibraryClash {
   found: string
 }
 
-/** A song variant: the 'songs' store (metadata only; the chart is in the chordpro store) */
+/** A song version: the 'songs' store (metadata only; the chart is in the chordpro store) */
 export interface SongRecord {
   deletedAt?: string | null
   /** A local delete or restore that has yet to be acknowledged by the library. */
@@ -184,7 +184,7 @@ export interface SongRecord {
 
 /**
  * The melody of a song (docs/LEAD_SHEETS.md): the notes of its lead sheet, kept beside its chart. One a
- * song (a variant has its own), keyed by the song's uuid. It is the
+ * song (a version has its own), keyed by the song's uuid. It is the
  * MusicXML text, parsed when it is wanted (`readMusicXml`), as that is a few milliseconds and a stored parse
  * would go stale as the reader improves. It syncs with the chart, as one bundle (library-song-sync.ts).
  */

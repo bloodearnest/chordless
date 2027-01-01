@@ -1,7 +1,7 @@
 import { expect } from '@open-wc/testing'
 import type { ChordlessDB } from '../src/js/db.ts'
 import {
-  copyAsVariant,
+  copyAsVersion,
   editChart,
   editsAreBehind,
   keepEdits,
@@ -102,20 +102,20 @@ describe('editing a row’s ChordPro', () => {
     expect((await shown(row.uuid)).content).to.equal(chart('Other words'))
   })
 
-  it('copies what the row shows as a variant of it, named, and leaves the edit on the row', async () => {
+  it('copies what the row shows as a version of it, named, and leaves the edit on the row', async () => {
     const row = await song()
     // (an edit of the same song: it keeps the chart's title)
     const text = (await shown(row.uuid)).content.replace('Lord God Almighty', 'Lamb')
     await editChart(db, row.uuid, text)
-    const variant = await copyAsVariant(db, row.uuid, 'My version')
-    expect(variant.variantOf).to.equal(row.uuid)
-    expect(variant.variantLabel).to.equal('My version')
-    expect(variant.isDefault).to.equal(false)
-    expect((await shown(variant.uuid)).content).to.equal(text)
-    expect((await shown(variant.uuid)).base).to.equal(undefined)
+    const version = await copyAsVersion(db, row.uuid, 'My version')
+    expect(version.variantOf).to.equal(row.uuid)
+    expect(version.variantLabel).to.equal('My version')
+    expect(version.isDefault).to.equal(false)
+    expect((await shown(version.uuid)).content).to.equal(text)
+    expect((await shown(version.uuid)).base).to.equal(undefined)
     expect((await shown(row.uuid)).base).not.to.equal(undefined)
     let failed = false
-    await copyAsVariant(db, 'none', 'x').catch(() => {
+    await copyAsVersion(db, 'none', 'x').catch(() => {
       failed = true
     })
     expect(failed).to.equal(true)
@@ -128,7 +128,7 @@ describe('editing a row’s ChordPro', () => {
       Object.assign(each, { key: 'E', tempo: 71, licence: '123', form })
     })
     await db.saveScore(scoreRecord(row.uuid, '<score-partwise/>', 'C'))
-    const { uuid } = await copyAsVariant(db, row.uuid, 'Whole')
+    const { uuid } = await copyAsVersion(db, row.uuid, 'Whole')
     expect(await db.getSong(uuid)).to.deep.include({ key: 'E', tempo: 71, licence: '123', form })
     expect(await db.getScore(uuid)).to.include({ xml: '<score-partwise/>', key: 'C' })
     // (the row keeps its own)

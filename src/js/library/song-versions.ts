@@ -1,6 +1,6 @@
 /**
- * The versions of a song (docs/SONG_VERSIONS.md): its variants, which one is the default, what each is
- * called, folding one song into another as a variant of it, and deleting a variant. Each change
+ * The versions of a song (docs/SONG_VERSIONS.md): which one is the default, what each is
+ * called, folding one song into another as a version of it, and deleting a version. Each change
  * marks the songs it touches as changed, for the next sync to send.
  */
 
@@ -11,12 +11,12 @@ import type { ChordlessDB, SongUsage } from '../db.ts'
 import { libraryKey, libraryTempo } from '../setlist/setlist-entry.ts'
 import { isLeadSheetVersion, pairOf } from './derived-rows.ts'
 import { saveTogether } from './library-draft.ts'
-import { overwriteSong, setDefaultVariant } from './song-change.ts'
+import { overwriteSong, setDefaultVersion } from './song-change.ts'
 import { listVersions } from './song-choice.ts'
 import { type ChartIdentity, moveToIdentity } from './song-identity.ts'
 import { isSongSelects } from './song-source.ts'
 import { versionForEntry } from './song-usage.ts'
-import { givenName, nameOf, saidOf, UNNAMED } from './variant-name.ts'
+import { givenName, nameOf, saidOf, UNNAMED } from './version-name.ts'
 
 /** Songs to be replaced by one that is kept: the setlists that used them use it */
 export interface Replacement {
@@ -60,20 +60,20 @@ async function giveDetails(
   return true
 }
 
-/** The variants of a song: the default first, then the oldest first */
-export async function variantsOf(db: ChordlessDB, songId: string): Promise<SongRecord[]> {
-  return (await db.getSongVariants(songId)).sort(
+/** The versions of a song: the default first, then the oldest first */
+export async function versionsOf(db: ChordlessDB, songId: string): Promise<SongRecord[]> {
+  return (await db.getSongVersions(songId)).sort(
     (a, b) => Number(b.isDefault) - Number(a.isDefault) || a.importDate.localeCompare(b.importDate)
   )
 }
 
-/** Make one variant the song's default (the one the library and a new setlist entry use), in one write: broken off, it has the one it had */
+/** Make one version the song's default (the one the library and a new setlist entry use), in one write: broken off, it has the one it had */
 export async function makeDefault(db: ChordlessDB, uuid: string): Promise<void> {
-  await saveTogether(db, draft => setDefaultVariant(uuid, draft))
+  await saveTogether(db, draft => setDefaultVersion(uuid, draft))
 }
 
-/** Change what a variant is called (empty takes its name away) */
-export async function renameVariant(
+/** Change what a version is called (empty takes its name away) */
+export async function renameVersion(
   db: ChordlessDB,
   uuid: string,
   label: string
@@ -90,9 +90,9 @@ export async function renameVariant(
 }
 
 /**
- * Fold a song into another as variants of it, for the same song under two ids (a hand-made chart
- * with no CCLI number, and the one with it). Every variant of `fromSongId` takes the identity of
- * `intoSongId` (its id and title, and its CCLI number if it has none of its own); the one that was its default becomes a variant of
+ * Fold a song into another as versions of it, for the same song under two ids (a hand-made chart
+ * with no CCLI number, and the one with it). Every version of `fromSongId` takes the identity of
+ * `intoSongId` (its id and title, and its CCLI number if it has none of its own); the one that was its default becomes a version of
  * the other's default, called `label`, else what it was called, else "Alternate". Setlists keep
  * using the same songs. With `fillGaps`, the two defaults share the details (artist, copyright,
  * tempo, time) their charts give: each fills what the other lacks, and one that is there is not
@@ -118,8 +118,8 @@ async function foldInto(
   fillGaps: boolean
 ): Promise<void> {
   if (fromSongId === intoSongId) throw new Error('A song cannot be folded into itself')
-  const into = await variantsOf(db, intoSongId)
-  const from = await variantsOf(db, fromSongId)
+  const into = await versionsOf(db, intoSongId)
+  const from = await versionsOf(db, fromSongId)
   if (!into.length || !from.length) throw new Error('Song not found')
   const target = into[0]
   const now = new Date().toISOString()
@@ -159,10 +159,10 @@ async function foldInto(
       await giveDetails(db, target.uuid, fromDetails, false)
     }
   }
-  // (a variant that was set apart from the song's default stays so; only the default hangs on it)
-  for (const variant of from.slice(1)) {
+  // (a version that was set apart from the song's default stays so; only the default hangs on it)
+  for (const version of from.slice(1)) {
     await db.saveSong({
-      ...((await db.getSong(variant.uuid)) as SongRecord),
+      ...((await db.getSong(version.uuid)) as SongRecord),
       isDefault: false,
       metadataChangedAt: now,
     })
@@ -210,7 +210,7 @@ export async function ownDetails(
   return own
 }
 
-/** What to call a version of a song: in a list to choose from, and in a sentence (variant-name.ts) */
+/** What to call a version of a song: in a list to choose from, and in a sentence (version-name.ts) */
 export type Names = (version: Pick<SongRecord, 'uuid'>) => { name: string; said: string }
 
 /** What to call each of these versions of a song, and no other */
@@ -241,10 +241,10 @@ export async function reportAs(db: ChordlessDB, uuid: string, ccliNumber: string
 }
 
 /** Hide a version while keeping the chart on the setlists that used it. */
-export async function deleteVariant(db: ChordlessDB, uuid: string): Promise<SongRecord> {
+export async function deleteVersion(db: ChordlessDB, uuid: string): Promise<SongRecord> {
   const song = await db.getSong(uuid)
   if (!song) throw new Error(`Song not found: ${uuid}`)
-  const others = (await variantsOf(db, song.id)).filter(variant => variant.uuid !== uuid)
+  const others = (await versionsOf(db, song.id)).filter(version => version.uuid !== uuid)
   if (!others.length) throw new Error('A song needs at least one version')
   await db.setSongDeleted(uuid, true)
   return others[0]
@@ -325,7 +325,7 @@ export async function setlistsUsing(db: ChordlessDB, ...uuids: string[]): Promis
 export async function deleteOnlyVersion(db: ChordlessDB, uuid: string): Promise<void> {
   const song = await db.getSong(uuid)
   if (!song) throw new Error(`Song not found: ${uuid}`)
-  const { listed, behind } = listVersions(await db.getSongVariants(song.id))
+  const { listed, behind } = listVersions(await db.getSongVersions(song.id))
   if (listed.length > 1) {
     throw new Error('The song has other versions: delete this one as a version')
   }

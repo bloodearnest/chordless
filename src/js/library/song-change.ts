@@ -1,4 +1,4 @@
-/** Change a song that is in the library: its chart, its range, its form, which of its variants is the default */
+/** Change a song that is in the library: its chart, its range, its form, which of its versions is the default */
 import { keyOfChart } from '../chart/chart-details.ts'
 import { chartFields } from '../chart/chart-fields.ts'
 import { withoutRange, withRange } from '../chart/chart-range.ts'
@@ -18,7 +18,7 @@ import { versionForEntry } from './song-usage.ts'
 
 /**
  * Replace a song's chart with new content, e.g. a fresh import of the same
- * song. The song keeps its identity (uuid, id, title, variant and server
+ * song. The song keeps its identity (uuid, id, title, version and server
  * fields); the fields that come from the chart are updated. Sync sees the
  * changed chart and uploads it.
  *
@@ -126,7 +126,7 @@ export interface IncomingChart {
 /**
  * Replace a song's chart with a newer one of the same song, and with it the song's identity:
  * the new chart's CCLI number, title, source, importer and import date (an official chart that
- * replaces a hand-made one is no longer hand-made). Every variant of the song follows the new
+ * replaces a hand-made one is no longer hand-made). Every version of the song follows the new
  * id, but where the new chart has another CCLI number than the song's: that is then the chart's alone; the song keeps its uuid, so setlists carry on using it.
  *
  * The song takes the new chart's key and tempo as its own (the chart is in SongSelect's key, and
@@ -184,12 +184,12 @@ export async function keepShown(
 
   const needsKey = (entry: SetlistEntry) => keyMoved && !entry.key
   const needsTempo = (entry: SetlistEntry) => tempoMoved && entry.tempo == null
-  const variants = await db.getSongVariants(after.id)
+  const versions = await db.getSongVersions(after.id)
   const now = new Date().toISOString()
   for (const setlist of await db.getAllSetlists()) {
     const follows = (entry: SetlistEntry) =>
       entry.songId === after.id &&
-      versionForEntry(entry, variants)?.uuid === after.uuid &&
+      versionForEntry(entry, versions)?.uuid === after.uuid &&
       (needsKey(entry) || needsTempo(entry))
     if (!setlist.songs.some(follows)) continue
     await db.updateSetlist(setlist.id, draft => {
@@ -203,7 +203,7 @@ export async function keepShown(
 }
 
 /**
- * Import a chart as the song's original (its default), and keep the library's chart as a variant
+ * Import a chart as the song's original (its default), and keep the library's chart as a version
  * of it, called `variantLabel`. The incoming chart has its own CCLI number, source, importer
  * and date; the library's keeps its source and date. Setlists that used the library's chart
  * keep using it.
@@ -244,10 +244,10 @@ export async function importAsOriginal(
 }
 
 /**
- * Import a chart as a variant, called `variantLabel`, of the library's: the library's chart stays
+ * Import a chart as a version, called `variantLabel`, of the library's: the library's chart stays
  * the song's original (its default).
  */
-export async function importAsVariant(
+export async function importAsVersion(
   songUuid: string,
   chordproContent: string,
   { importSource, importUser }: IncomingChart,
@@ -273,11 +273,11 @@ export async function importAsVariant(
 }
 
 /**
- * Set a variant as the default for its song
+ * Set a version as the default for its song
  *
- * @param songUuid - UUID of variant to make default
+ * @param songUuid - UUID of version to make default
  */
-export async function setDefaultVariant(
+export async function setDefaultVersion(
   songUuid: string,
   database: ChordlessDB | null = null
 ): Promise<void> {
@@ -289,16 +289,16 @@ export async function setDefaultVariant(
     throw new Error(`Song not found: ${songUuid}`)
   }
 
-  // Get all variants for this song
-  const variants = await db.getSongVariants(song.id)
+  // Get all versions for this song
+  const versions = await db.getSongVersions(song.id)
 
   // Unset all defaults
-  for (const variant of variants) {
-    if (variant.isDefault && variant.uuid !== songUuid) {
-      variant.isDefault = false
-      variant.modifiedDate = now
-      variant.metadataChangedAt = now
-      await db.saveSong(variant)
+  for (const version of versions) {
+    if (version.isDefault && version.uuid !== songUuid) {
+      version.isDefault = false
+      version.modifiedDate = now
+      version.metadataChangedAt = now
+      await db.saveSong(version)
     }
   }
 

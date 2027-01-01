@@ -38,7 +38,7 @@ function insertMissing(
   }
 }
 
-/** Entry identity is the song id; a variant change edits that entry rather than adding a second song. */
+/** Entry identity is the song id; a version change edits that entry rather than adding a second song. */
 function entries(base: SpaceSetlistSong[], local: SpaceSetlistSong[], remote: SpaceSetlistSong[]) {
   const before = new Map(base.map(entry => [entry.songId, entry]))
   const mine = new Map(local.map(entry => [entry.songId, entry]))

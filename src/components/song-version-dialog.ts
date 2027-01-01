@@ -10,7 +10,7 @@ import type { AppModal, ModalCloseEvent } from './app-modal.ts'
 import './app-modal.ts'
 import './icon.ts'
 import { buttonStyles, forEveryoneStyles } from './shared-styles.ts'
-import { renderVariantName, variantNameStyles } from './variant-name.ts'
+import { renderVersionName, versionNameStyles } from './version-name.ts'
 
 /** The song itself is to be changed (its words and chords), not which version is played */
 export class SongVersionEditEvent extends Event {
@@ -66,7 +66,7 @@ export class SongVersionDialog extends LitElement {
   static override styles = [
     buttonStyles,
     forEveryoneStyles,
-    variantNameStyles,
+    versionNameStyles,
     css`
       /* A phone's room goes to the versions, not to the space round them: narrower text takes more lines, and the dialog has to fit */
       app-modal::part(body) {
@@ -194,7 +194,7 @@ export class SongVersionDialog extends LitElement {
     const about = this._about(version)
     return html`<li>
       <button class="btn version" data-uuid=${version.uuid} ?disabled=${version.missing} @click=${() => this._choose(version)}>
-        ${renderVariantName(version, this._versions(song), {
+        ${renderVersionName(version, this._versions(song), {
           hasSheet: this._withSheet.has(version.uuid),
           more: [
             version.uuid === this._playing

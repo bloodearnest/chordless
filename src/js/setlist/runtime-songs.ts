@@ -97,7 +97,7 @@ export function parseTempoMetadata(raw: TempoInput): {
 async function badgeOfSong(song: SongWithContent, db: ChordlessDB): Promise<Badge | null> {
   const all =
     song.variantOf && !isSongSelects(song)
-      ? await db.getSongVariants(song.id, { includeDeleted: true })
+      ? await db.getSongVersions(song.id, { includeDeleted: true })
       : []
   return badgeOf(song, false, all)
 }

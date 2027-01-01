@@ -3,7 +3,7 @@ import { AddSongPickEvent } from '../src/components/add-song-modal.ts'
 import { SongSelectEvent } from '../src/components/song-list.ts'
 import type { SongRecord, SongWithContent } from '../src/js/data-types.ts'
 import { ChordlessDB } from '../src/js/db.ts'
-import { addChart, createSong, createVariant } from '../src/js/library/song-add.ts'
+import { addChart, createSong, createVersion } from '../src/js/library/song-add.ts'
 import { openDefaultSpace } from '../src/js/spaces/all-spaces.ts'
 import { deleteDatabase, settle, suppressConsoleLogs, waitUntil } from './test-helpers.ts'
 
@@ -117,7 +117,7 @@ describe('add-song-modal', () => {
   it('asks which version of a song that has several, and adds that one', async () => {
     const title = `Several ${stamp}`
     const song = await createSong(chart(title))
-    const acoustic = await createVariant(song.uuid, 'Acoustic', `${chart(title)}\n[D]More`)
+    const acoustic = await createVersion(song.uuid, 'Acoustic', `${chart(title)}\n[D]More`)
     await root.open(db)
     await type(title)
     expect(listed()).to.deep.equal([title])

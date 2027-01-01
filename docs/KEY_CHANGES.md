@@ -67,7 +67,7 @@ thought. A setlist gets `keys` of its own when a leader changes them.
 | **Pads** | None for a song that changes key, whether that is written in its chart or set for the setlist (the owner, 2026-12-30: anything else is too complex, as the app does not know which section is being sung). The player says why; the click plays as ever, and the pads chosen for the song are kept for when it has no change |
 | **Range** | The key picker's colours are for the song's key. "Add a key change" says where the melody goes too high (RANGE.md) |
 | **Share links** | A received song has a chart and no structure, so whoever plays from a link would be **in the wrong key**. The Worker sends the structure and the form with a shared song, before a change can be set |
-| **Another variant** | Its structure is taken off, as now, and the change with it. The person is told |
+| **Another version** | Its structure is taken off, as now, and the change with it. The person is told |
 | **Reports** | A song once, in the key it starts in |
 
 ## Only at the start of a section

@@ -28,7 +28,7 @@ export interface SongShown {
   originalKey: string
   /** The key and the tempo are the person's to change */
   mayChange: boolean
-  /** What is changed of it in the setlist (its key, tempo, structure, variant), others have too */
+  /** What is changed of it in the setlist (its key, tempo, structure, version), others have too */
   forEveryone: boolean
   capo: number
   /** The key the shapes are in with no capo */
@@ -41,7 +41,7 @@ export interface SongShown {
   structure: Run[] | null
   hasForm: boolean
   hasVersions: boolean
-  /** The song itself may be changed, from where its variant is chosen */
+  /** The song itself may be changed, from where its version is chosen */
   editable: boolean
   /** It has an annotation on the whole of it for everyone */
   annotated: boolean
@@ -224,7 +224,7 @@ export class SetlistHeaderView extends LitElement {
   }
 
   /**
-   * The bar under the header, in edit mode: the song's structure, variant and annotation, and each person's own (how it is shown, capo, instrument pitch)
+   * The bar under the header, in edit mode: the song's structure, version and annotation, and each person's own (how it is shown, capo, instrument pitch)
    */
   #renderSongBar(shown: HeaderShown | null, song: SongShown | null, isEditing: boolean) {
     return html`

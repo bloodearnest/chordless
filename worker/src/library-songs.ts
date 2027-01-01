@@ -267,7 +267,7 @@ export async function changeSongState(
   if (Boolean(current.deleted_at) === deleted) return jsonResponse({ song: song(current) })
   if (current.version !== baseVersion) throw new Refusal(409, 'Song changed elsewhere')
   const now = new Date().toISOString()
-  // A writer can delete a variant while another active version remains. Recheck that
+  // A writer can delete a version while another active version remains. Recheck that
   // rule and membership in the write, since both can change after the read.
   const updateStatement = query(
     db,

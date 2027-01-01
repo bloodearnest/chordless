@@ -17,7 +17,7 @@ chorus in Spanish. It can be chosen **for each section**.
 
       V1  C  C (es)  V2  C  C (es)  B
 
-- **It is not a variant.** A variant is chosen for the whole song, and the leader would need one for each mix of languages and sections.
+- **It is not a version.** A version is chosen for the whole song, and the leader would need one for each mix of languages and sections.
 - **A song's own structures never have one.** So a song is as it was, everywhere, until a leader adds a translation to a setlist's structure.
 
 ## What people see
@@ -72,7 +72,7 @@ In the song's bundle in R2, beside the ChordPro and the MusicXML, as it is words
   release only reads and keeps the field, and writing comes in a later one, once the older clients are retired (MIGRATIONS.md, "Changing a stored format and its API").
 - **Anyone in the church may add or change one** (the owner), a team member who can only read the library too, as with pads. The Worker takes a song's bundle
   from a worship leader or an admin alone, so this needs a route of its own that changes `languages` and nothing else. Its history says who, and it can be undone.
-- An import of the same song again keeps it. Making a variant of a song copies it.
+- An import of the same song again keeps it. Making a version of a song copies it.
 - A share link sends no structure, so the Worker is to send the translated sections the setlist uses, placed and ready to draw.
 - The history has every change, as the bundle's hash changes.
 
@@ -88,7 +88,7 @@ In the song's bundle in R2, beside the ChordPro and the MusicXML, as it is words
 
 | # | Slice | Done when |
 |---|---|---|
-| 1 | The app and the Worker read and keep `languages` | an older song, an import made again and a variant all keep it |
+| 1 | The app and the Worker read and keep `languages` | an older song, an import made again and a version all keep it |
 | 2 | A translation is drawn, listed, printed and shared where a structure has it | a setlist with one, put in by hand, is right on the page, in print and by a link |
 | 3 | Adding and changing one in the song's details, by anyone in the church | a chorus is added from pasted words, and its chords are moved |
 | 4 | Choosing it in a setlist's structure | "+ Español" adds it after its section |

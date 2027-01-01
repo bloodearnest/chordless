@@ -19,7 +19,7 @@ import { SongVersionsChangedEvent } from './song-versions.ts'
 /** What each kind of entry says: the messages are named here, so that the catalogue can be checked against the code */
 const KIND_TEXT: Record<string, Parameters<typeof t>[0]> = {
   import: 'history-import',
-  variant: 'history-variant',
+  variant: 'history-version',
   edit: 'history-edit',
   regenerate: 'history-regenerate',
   rename: 'history-rename',
@@ -39,7 +39,7 @@ type Phase = 'none' | 'loading' | 'offline' | 'failed' | 'ready'
 
 /**
  * A song's history in its info dialog: who changed it and when, a comparison of any earlier chart with the current one, and, for an
- * admin (or the owner of a Personal library), putting an earlier chart back, optionally keeping the current one as a variant
+ * admin (or the owner of a Personal library), putting an earlier chart back, optionally keeping the current one as a version
  * (docs/LIBRARY_HISTORY.md, slice 2). Everyone in the library sees it; it needs a connection and shows nothing for a library kept on
  * this device alone.
  *

@@ -8,7 +8,7 @@ brought to Import Songs and for the charts of an emailed setlist.
 1. **A PDF's chart is for what the library lacks.** Until now a PDF was never imported as a chart. It can be, but:
    - **The library has the song from SongSelect, and the PDF says the same**: the PDF is dropped, and nothing is offered.
    - **The library does not have the song**: its chart is offered, and is imported as a ChordPro alone.
-   - **The library has it, and the PDF is significantly different**: it is offered as a variant.
+   - **The library has it, and the PDF is significantly different**: it is offered as a version.
 2. **It never takes the place of a song's default** when it is imported.
 3. **Only the ChordPro read from a PDF is kept**, never the PDF, whichever way it came. A lead sheet's PDF is kept, as reading its music is hard and the reader has been put right many times since: songs are read again
    from their PDFs. A chart is much simpler to read, and is not the usual way in. If one was read wrong, its ChordPro can be edited, or the PDF brought again. (EMAIL_IMPORT.md, "Privacy", says where an emailed one's is.)
@@ -69,7 +69,7 @@ No PDF from any other program has been tried.
 |---|---|---|
 | 1 | The reader, and its measurement | built |
 | 2 | **PDFs in the import queue (built).** "In the import queue", below | built |
-| 3 | **Emailed charts (built).** Held with the setlist, compared with the variants of each song, and imported from there as a song or a variant: EMAIL_IMPORT.md, "The chart of a song" | built |
+| 3 | **Emailed charts (built).** Held with the setlist, compared with the versions of each song, and imported from there as a song or a version: EMAIL_IMPORT.md, "The chart of a song" | built |
 
 ## In the import queue (built)
 
@@ -89,7 +89,7 @@ probably another arrangement, however long the song.
 | | suggested |
 |---|---|
 | fewer than 4 others | use the library's song. The PDF is dropped, and the next page offers to put the song in a setlist, in the PDF's key |
-| 4 or more, or fewer than half its lines are the library's | keep both, as a variant |
+| 4 or more, or fewer than half its lines are the library's | keep both, as a version |
 
 - Only lines with the same words are compared, in whatever key each is, and a line that is sung again counts once.
 - Chords are compared by their order in the line, so one that is typed a syllable or two late is no difference, over the end of the line either.

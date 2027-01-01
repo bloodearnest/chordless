@@ -125,7 +125,7 @@ export class SongInfoDialog extends LitElement {
           uuid ? getSongWithContent(uuid, db) : getSongById(songId, db),
           db.getSongUsageFromSetlists(songId),
           // (a deleted version is still what its setlists play)
-          db.getSongVariants(songId, { includeDeleted: true }),
+          db.getSongVersions(songId, { includeDeleted: true }),
         ])
         const { usageOfShown } = await import('../js/library/song-versions.ts')
         const { songMelody } = await import('../js/score/melody-analysis.ts')
@@ -157,7 +157,7 @@ export class SongInfoDialog extends LitElement {
 
   /**
    * Open the dialog for a song, then load its details.
-   * @param songId - The song's ID (not a variant's uuid)
+   * @param songId - The song's ID (not a version's uuid)
    * @param options.title - Title to show, e.g. the setlist's version of
    *   it. Defaults to the stored song's. Key and tempo always come from the song
    *   itself (its original), with the keys it was played in listed in its history.

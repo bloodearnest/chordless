@@ -42,7 +42,7 @@ Start here. This can ship with the current Worker and provides a baseline for de
   only, without cursors, titles, lyrics or file contents.
 - In the local IndexedDB database, persist the last agreed remote version and hashes per song, the library ETag and a
   durable set of song UUIDs needing comparison. Mark each local edit in the **same transaction** as its
-  song, chart or score write. Include imports, variants, deletes, restores, remaps and conflict resolution.
+  song, chart or score write. Include imports, versions, deletes, restores, remaps and conflict resolution.
   Find every owner of a shared chart through an index. If a bulk operation cannot identify the affected
   songs, invalidate the library checkpoint. Events only wake the sync.
 - Start with a full comparison on upgrade. On later reads, reconcile the union of locally marked songs and

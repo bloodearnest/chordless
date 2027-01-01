@@ -153,7 +153,7 @@ import { isJump } from './scroll-distance.ts'
 import { SectionController } from './section-controller.ts'
 import { appendSong, notInChurchYet, songAlreadyIn } from './setlist-entry.ts'
 import { SetlistHeader } from './setlist-header.ts'
-import { VariantsController } from './variants-controller.ts'
+import { VersionsController } from './versions-controller.ts'
 
 // Configuration constants
 
@@ -210,8 +210,8 @@ export class SetlistPage {
   currentSetlistId: string | null
   currentSetlist: Setlist | undefined
   sections: SectionController
-  /** Which variant of a song the setlist plays */
-  variants: VariantsController
+  /** Which version of a song the setlist plays */
+  versions: VersionsController
   /** The setlist's own details and its note, and moving or deleting it */
   details: DetailsController
   /** Who a change to the setlist is for, and asking */
@@ -292,7 +292,7 @@ export class SetlistPage {
     this.sections = new SectionController(this)
     this.instrument = new InstrumentController(this)
     this.details = new DetailsController(this)
-    this.variants = new VariantsController(this)
+    this.versions = new VersionsController(this)
     this.annotations = new AnnotationsController(this)
     this.drawing = new DrawingController(this)
     this.header = new SetlistHeader(this)
@@ -996,12 +996,12 @@ export class SetlistPage {
     row?.addEventListener(StructureJumpEvent.type, event => this.#goToSection(event), { signal })
     row?.addEventListener(
       ReplaceDeletedSongEvent.type,
-      ({ songIndex, uuid }) => void this.variants.replaceDeleted(songIndex, uuid),
+      ({ songIndex, uuid }) => void this.versions.replaceDeleted(songIndex, uuid),
       { signal }
     )
     row?.addEventListener(
       ChooseReplacementEvent.type,
-      ({ songIndex, songId }) => void this.variants.choose(songIndex, songId),
+      ({ songIndex, songId }) => void this.versions.choose(songIndex, songId),
       { signal }
     )
 
@@ -1119,15 +1119,15 @@ export class SetlistPage {
       ?.edit(stored, db, { key: song.currentKey, inSetlist: true, order: sungOrderOf(song) })
   }
 
-  /** A chart was edited, in the song editor or the info dialog: the song plays the variant that was made, or is drawn again if its own was changed */
+  /** A chart was edited, in the song editor or the info dialog: the song plays the version that was made, or is drawn again if its own was changed */
   chartEdited(event: ChartEditedEvent): void {
     this.root.querySelector<SongInfoDialog>('#song-info-dialog')?.close()
     if (event.from && event.from !== event.uuid)
-      event.also = this.variants.playEdited(event.from, event.uuid)
+      event.also = this.versions.playEdited(event.from, event.uuid)
     else void this.#drawEdited(event.uuid)
   }
 
-  /** The setlist's songs that play this variant, drawn again, each in its place */
+  /** The setlist's songs that play this version, drawn again, each in its place */
   async #drawEdited(uuid: string) {
     for (const [index, song] of [...this.songs.entries()])
       if (song._setlistEntry.songUuid === uuid) await this.replaceSong(index, song._setlistEntry)
@@ -1416,7 +1416,7 @@ export class SetlistPage {
         { signal }
       )
 
-      // The bar under the header, in edit mode: how each person shows the song, and a leader's structure and variant
+      // The bar under the header, in edit mode: how each person shows the song, and a leader's structure and version
       const bar = this.root.querySelector<SongBar>('#song-bar')
       bar?.addEventListener(
         SongBarStructureEvent.type,
@@ -1425,7 +1425,7 @@ export class SetlistPage {
       )
       bar?.addEventListener(
         SongBarVersionEvent.type,
-        () => void this.variants.choose(this.currentSongIndex),
+        () => void this.versions.choose(this.currentSongIndex),
         { signal }
       )
       this.root

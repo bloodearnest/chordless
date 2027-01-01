@@ -121,7 +121,7 @@ const CASES: Record<string, Case> = {
   'a song that is kept beside the library’s': {
     has: chartText('Song', { chord: 'G' }),
     comes: waiting('Song'),
-    choices: { known: 'as-variant' },
+    choices: { known: 'as-version' },
     leaves: ['songselect', SHEET, 'songselect'],
   },
   'a song that takes the library’s place': {
@@ -237,7 +237,7 @@ describe('an import is saved whole', function () {
     }
   }
 
-  /** A song under two ids, each with details the other lacks, the one to be folded in having a variant and a setlist that plays it */
+  /** A song under two ids, each with details the other lacks, the one to be folded in having a version and a setlist that plays it */
   async function twoOfASong() {
     const db = await library()
     const verse = '\n\n{comment: Verse 1}\n[G]Amazing grace'
@@ -259,8 +259,8 @@ describe('an import is saved whole', function () {
     const whole = await twoOfASong()
     const { seen } = await whileWritesAreWatched(0, whole.merge)
     expect(seen.transactions).to.equal(1)
-    expect(await whole.db.getSongVariants(whole.mine.id)).to.have.length(0)
-    const versions = await whole.db.getSongVariants(whole.official.id)
+    expect(await whole.db.getSongVersions(whole.mine.id)).to.have.length(0)
+    const versions = await whole.db.getSongVersions(whole.official.id)
     expect(versions).to.have.length(3)
     expect(versions.filter(song => song.isDefault).map(song => song.uuid)).to.deep.equal([
       whole.official.uuid,
@@ -275,15 +275,15 @@ describe('an import is saved whole', function () {
     const broken = await twoOfASong()
     await expectNothingLeft(broken.db, broken.merge, seen.writes)
     await broken.merge()
-    expect(await broken.db.getSongVariants(broken.official.id)).to.have.length(3)
+    expect(await broken.db.getSongVersions(broken.official.id)).to.have.length(3)
   })
 
   it('makes another version the default in one write, so that a song is never without one', async () => {
     const { db, mine } = await twoOfASong()
-    const [slow] = (await db.getSongVariants(mine.id)).filter(song => !song.isDefault)
+    const [slow] = (await db.getSongVersions(mine.id)).filter(song => !song.isDefault)
     const change = () => makeDefault(db, must(slow).uuid)
     const { transactions, writes } = await writesOf(await twoOfASong(), async other => {
-      const [version] = (await other.db.getSongVariants(other.mine.id)).filter(
+      const [version] = (await other.db.getSongVersions(other.mine.id)).filter(
         song => !song.isDefault
       )
       await makeDefault(other.db, must(version).uuid)
@@ -291,7 +291,7 @@ describe('an import is saved whole', function () {
     expect(transactions).to.equal(1)
     await expectNothingLeft(db, change, writes)
     await change()
-    const defaults = (await db.getSongVariants(mine.id)).filter(song => song.isDefault)
+    const defaults = (await db.getSongVersions(mine.id)).filter(song => song.isDefault)
     expect(defaults.map(song => song.uuid)).to.deep.equal([must(slow).uuid])
   })
 

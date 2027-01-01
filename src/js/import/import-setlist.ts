@@ -15,7 +15,7 @@ import { type LibrarySong, lyricsOf } from './import-plan.ts'
 export type LyricsCache = Map<string, string>
 
 /**
- * The library's songs for matching: one for each song, its default variant if it has several,
+ * The library's songs for matching: one for each song, its default version if it has several,
  * with the words of its chart (for finding a song by a line of it). Then the songs of the other
  * databases the library does not have (a song it has is its own, whatever the others hold): they
  * are matched like the rest, and copied into the library when the setlist is made.

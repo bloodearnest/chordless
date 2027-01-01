@@ -126,7 +126,7 @@ describe('SongIndex', () => {
     expect(found('lords')).to.deep.equal([2])
   })
 
-  it('finds the artist and the name of the variant', () => {
+  it('finds the artist and the name of the version', () => {
     expect(found('redman')).to.deep.equal([2])
     expect(found('acoustic')).to.deep.equal([3])
   })

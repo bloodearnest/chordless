@@ -92,7 +92,7 @@ export class AddSongModal extends LitElement {
     this._status = { state: 'loading', message: t('status-songs-loading') }
     try {
       const songs = withSongsFromElsewhere(
-        await getLibrarySongs(db, { withLastUsage: true, allVariants: true }),
+        await getLibrarySongs(db, { withLastUsage: true, allVersions: true }),
         await this.getElsewhere(db.dbName)
       )
       this._songs = songs

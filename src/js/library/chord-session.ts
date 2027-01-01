@@ -73,9 +73,9 @@ export interface ChangedLine {
 
 export class ChordSession {
   readonly uuid: string
-  /** What the variant is called now */
+  /** What the version is called now */
   readonly label: string
-  /** Saving changes this variant: it was made this way */
+  /** Saving changes this version: it was made this way */
   readonly inPlace: boolean
   readonly isDefault: boolean
   readonly db: ChordlessDB
@@ -89,7 +89,7 @@ export class ChordSession {
   #before: string
   #shown: EditedSong | null = null
 
-  /** Start on a variant of a library: null for one whose chords cannot be changed on a lead sheet */
+  /** Start on a version of a library: null for one whose chords cannot be changed on a lead sheet */
   static async open(db: ChordlessDB, uuid: string): Promise<ChordSession | null> {
     const song = await db.getSong(uuid)
     const sheet = song && (await sheetToEdit(db, song))

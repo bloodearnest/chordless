@@ -63,7 +63,7 @@ type Picker = OptionPicker<string | number>
 /**
  * The bar under a song's header, in edit mode: what is about the whole song and is not its key. On the left, what
  * everyone has: for a leader (one who controls the setlist) the song's structure in the setlist (docs/RECONCILE.md, "Structures"),
- * its variant (and, from there, the song itself) and an annotation on the whole song. In the library, the song itself. On the right, each
+ * its version (and, from there, the song itself) and an annotation on the whole song. In the library, the song itself. On the right, each
  * person's own: how the song is shown, and their capo and instrument pitch where those are turned on. Each is a <bar-button>, and each
  * person's own a <bar-menu>, which opens a list of its choices. (The pads a song plays with are chosen in the media player.)
  *
@@ -122,7 +122,7 @@ export class SongBar extends LitElement {
   declare leader: boolean
   /** Other people have the setlist too: the lists of what is each person's own say so */
   declare team: boolean
-  /** What is changed of the song in the setlist (its structure, its variant, an annotation on the whole of it), others have too */
+  /** What is changed of the song in the setlist (its structure, its version, an annotation on the whole of it), others have too */
   declare forEveryone: boolean
   /** What is changed of the song itself, others with the library have too */
   declare editForEveryone: boolean

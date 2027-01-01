@@ -18,7 +18,7 @@ export class ReplaceDeletedSongEvent extends Event {
   }
 }
 
-/** The person wants to choose which of the variants the library has now the setlist is to play */
+/** The person wants to choose which of the versions the library has now the setlist is to play */
 export class ChooseReplacementEvent extends Event {
   static readonly type = 'deleted-song-note:choose'
   readonly songIndex: number
@@ -122,7 +122,7 @@ export class DeletedSongNote extends LitElement {
     if (!song || !db) return
     const found = await replacementFor(db, song)
     if (!found) return
-    const names = await namesOf(db, await db.getSongVariants(found.song.id))
+    const names = await namesOf(db, await db.getSongVersions(found.song.id))
     if (song !== this.song) return
     this._with = {
       song: found.song,

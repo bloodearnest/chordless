@@ -113,7 +113,7 @@ async function store(
   const entries: SetlistEntry[] = []
 
   for (const [index, song] of bundle.setlist.songs.entries()) {
-    // Newest chart is the default for its song; the ones before stay as variants
+    // Newest chart is the default for its song; the ones before stay as versions
     const record = await addChart(db, song.chordpro, {
       variantLabel: 'Shared',
       importSource: 'share',

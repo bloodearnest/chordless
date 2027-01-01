@@ -102,7 +102,7 @@ describe('the words of a chart, on its sheet', () => {
     assert.deepEqual(syllablesOf(must(readMusicXml(writeMusicXml(score)))), syllablesOf(score))
   })
 
-  it('are found again after they are changed, by the sheet that the variant was made from', () => {
+  it('are found again after they are changed, by the sheet that the version was made from', () => {
     const traced = trace()
     const words = put(wordsIn(traced), 'Wa-ter falls Here Glory falls down Sing')
     const chords = [{ bar: 0, index: 1, to: null }]

@@ -1,5 +1,5 @@
 /**
- * Which variant of a song the setlist plays (docs/SONG_VERSIONS.md): choosing another, playing what the library has in place of one that was
+ * Which version of a song the setlist plays (docs/SONG_VERSIONS.md): choosing another, playing what the library has in place of one that was
  * deleted, and undoing it. The setlist is changed where it is stored, and the song is drawn again where it is, so edit mode, and the song in
  * view, stay.
  */
@@ -18,7 +18,7 @@ import { sameSong } from './local-state.ts'
 import type { RuntimeSong } from './runtime-songs.ts'
 
 /** What the controller asks of the page it is in */
-export interface VariantsHost {
+export interface VersionsHost {
   readonly root: HTMLElement
   readonly songs: RuntimeSong[]
   readonly currentSetlist: Setlist | undefined
@@ -49,15 +49,15 @@ export interface EditPlayed {
   undo?: () => Promise<void>
 }
 
-export class VariantsController {
-  #host: VariantsHost
+export class VersionsController {
+  #host: VersionsHost
 
-  constructor(host: VariantsHost) {
+  constructor(host: VersionsHost) {
     this.#host = host
   }
 
   /**
-   * Ask which variant the setlist is to play, whoever may change the song. `songId` is the song to choose from, where the setlist's own
+   * Ask which version the setlist is to play, whoever may change the song. `songId` is the song to choose from, where the setlist's own
    * was deleted and came again as another. Whoever may edit the library's charts is offered that there too
    */
   async choose(index: number, songId = this.#host.songs[index]?.songId): Promise<void> {
@@ -70,7 +70,7 @@ export class VariantsController {
     try {
       const versions = await getLibrarySongs(db, {
         withLastUsage: true,
-        allVariants: true,
+        allVersions: true,
         songId,
       })
       const [choice] = findSongs(versions)
@@ -115,7 +115,7 @@ export class VariantsController {
     const playing = song._canonicalSong.uuid
     const [was, now] = await Promise.all([db.getSong(playing), db.getSong(uuid)])
     if (!now) return
-    const names = await namesOf(db, await db.getSongVariants(now.id, { includeDeleted: true }))
+    const names = await namesOf(db, await db.getSongVersions(now.id, { includeDeleted: true }))
     const version = names(now).said
     // (a version made here has not entered the shared church library: nobody else could open it)
     if (!entry.local && !now.version && (await this.#host._space()).team?.churchId) {
@@ -157,8 +157,8 @@ export class VariantsController {
   }
 
   /**
-   * A chart was edited in the details of a song of the setlist, and saved as a new variant: the song plays that, in the key, tempo and order it
-   * had here. A church's variant is sent to its library first, as nobody else could open it. Gives what was done, to be said with the saving
+   * A chart was edited in the details of a song of the setlist, and saved as a new version: the song plays that, in the key, tempo and order it
+   * had here. A church's version is sent to its library first, as nobody else could open it. Gives what was done, to be said with the saving
    * and undone with it, or null where the setlist is not to change (it is not theirs, or they said no)
    */
   async playEdited(was: string, uuid: string): Promise<EditPlayed | null> {

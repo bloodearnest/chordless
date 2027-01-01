@@ -89,7 +89,7 @@ We're all special in our own way.
 You know, the basics.
 
 - **Add songs** from your library, or import from SongSelect or other ChordPro.
-  Have variant versions of songs with alternate chords or lyrics.
+  Have version versions of songs with alternate chords or lyrics.
 - **Find songs fast.** Search by title, artist or any line of the lyrics. It
   finds other forms of a word ("praises" finds "praise"), poetic spellings
   ("ev'ry" is "every"), words in any order, and copes with a slip of the

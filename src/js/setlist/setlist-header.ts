@@ -225,7 +225,7 @@ export class SetlistHeader {
       hasForm: Boolean(songStructures(song.form)),
       hasVersions: this.#hasVersions,
       // (a received share has no editor, and a song that is not there nothing to edit)
-      // It is offered with the variants, to whoever may choose one: for anyone else it is in the song's details
+      // It is offered with the versions, to whoever may choose one: for anyone else it is in the song's details
       editable:
         access.mayChangeSong(song) &&
         this.#mayEditCharts &&
@@ -261,7 +261,7 @@ export class SetlistHeader {
   /** The version button: for whoever may change the song for the setlist, where it has a version other than the one playing */
   async #lookForVersions(song: RuntimeSong): Promise<void> {
     const versions = this.host.access.mayChangeSong(song)
-      ? await this.host._database().getSongVariants(song.songId)
+      ? await this.host._database().getSongVersions(song.songId)
       : []
     if (this.#song !== song) return
     // (a chart whose lead sheet says the same is not offered)

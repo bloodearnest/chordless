@@ -7,7 +7,7 @@ import type { ChordlessDB } from '../db.ts'
 import { isLeadSheetVersion } from '../library/derived-rows.ts'
 import type { ChartComparison } from '../library/library-repair.ts'
 import { createSong } from '../library/song-add.ts'
-import { importAsOriginal, importAsVariant, replaceSong } from '../library/song-change.ts'
+import { importAsOriginal, importAsVersion, replaceSong } from '../library/song-change.ts'
 import { otherNumber } from '../library/song-identity.ts'
 import { isSongSelects, SONGSELECT } from '../library/song-source.ts'
 import type { Score } from '../score/score.ts'
@@ -18,10 +18,10 @@ import type { ReadSong } from './read-import.ts'
 
 /**
  * What to do with a chart of a song the library has: import it as the original (the library's
- * chart becomes a variant), import it as a variant (the library's stays the original), update
+ * chart becomes a version), import it as a version (the library's stays the original), update
  * the library's chart with it, or not import it
  */
-export type DuplicateChoice = 'as-original' | 'as-variant' | 'update' | 'use-existing'
+export type DuplicateChoice = 'as-original' | 'as-version' | 'update' | 'use-existing'
 
 /** What saving a song came to */
 interface SavedSong {
@@ -128,9 +128,9 @@ async function saveChart(
     const { added } = await importAsOriginal(song.uuid, chordproText, incoming, name, db)
     return { song: added, chart: added }
   }
-  if (choice === 'as-variant') {
-    // (the library's chart stays the song the setlists see; the new variant is its own)
-    const added = await importAsVariant(song.uuid, chordproText, incoming, name, db)
+  if (choice === 'as-version') {
+    // (the library's chart stays the song the setlists see; the new version is its own)
+    const added = await importAsVersion(song.uuid, chordproText, incoming, name, db)
     return { song: added, chart: added }
   }
   if (choice === 'use-existing') return { song, chart }
@@ -138,7 +138,7 @@ async function saveChart(
   if (isLeadSheetVersion(chart)) {
     return {
       song,
-      chart: await importAsVariant(song.uuid, chordproText, incoming, 'Original', db),
+      chart: await importAsVersion(song.uuid, chordproText, incoming, 'Original', db),
     }
   }
   let replaced = await replaceSong(chart.uuid, chordproText, incoming, db)

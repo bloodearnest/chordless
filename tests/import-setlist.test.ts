@@ -9,7 +9,7 @@ import {
   updateImportedSetlist,
 } from '../src/js/import/import-setlist.ts'
 import { getSongsElsewhere } from '../src/js/library/other-songs.ts'
-import { addChart, createVariant } from '../src/js/library/song-add.ts'
+import { addChart, createVersion } from '../src/js/library/song-add.ts'
 import { SHARED_DB_ID } from '../src/js/share/share-receiver.ts'
 import { createSpace, deleteSpace } from '../src/js/spaces/space.ts'
 import { makeEntry, makeImportedSong, makeSetlist } from './builders.ts'
@@ -56,9 +56,9 @@ describe('importing a setlist into the library', () => {
       expect(songs[0].lyrics).to.contain('alpha line one')
     })
 
-    it('are one for each song, its default variant when it has several', async () => {
+    it('are one for each song, its default version when it has several', async () => {
       const first = await addChart(library, ALPHA, ADD)
-      await createVariant(first.uuid, '{title: Alpha}\n{ccli: 111}\n[A]Alpha other words', {
+      await createVersion(first.uuid, '{title: Alpha}\n{ccli: 111}\n[A]Alpha other words', {
         variantLabel: 'Other',
       } as never).catch(() => undefined)
       const songs = await libraryForMatching(library)

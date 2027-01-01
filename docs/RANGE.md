@@ -21,7 +21,7 @@ distance between the keys, so transposing a song moves its range with it, and no
 storing per key. Notes are names with an octave (middle C is C4), named the way the key names
 them (F#5 in G, Eb5 in Bb), and read as MIDI numbers (60 is middle C) for the check below.
 Because it is in the chart, it travels with the file: the library, an export, a share link, a backup, a
-copy in another ChordPro program. It is per chart, so an arrangement (a variant) can have its own.
+copy in another ChordPro program. It is per chart, so an arrangement (a version) can have its own.
 
 - **Written pitch.** The lead sheet is written for the higher voices, and men sing it an octave down.
   So every limit below is about the written note: the written low note is what a man reaches
@@ -171,7 +171,7 @@ setlist, or save to the library only) are on the first screen and not thirteen s
 When there is nothing to save (every song is the same as the library's) the page still has a way
 on: "Go to the Library", beside adding them to a setlist or making one. What is
 listed for you to decide is only what differs: other words or other chords (they may be
-arrangements), which can be imported as a variant, replace the library's, or not be imported. When
+arrangements), which can be imported as a version, replace the library's, or not be imported. When
 several are listed, a bar "For all of them" makes one choice for all: **Update all N**, or **Do not
 import any**; then "Import all with these choices".
 
@@ -198,8 +198,8 @@ none of the song, an entry with its own key, and a song whose key does not move 
 So no setlist changes; new setlists have the song in its new key. No migration is needed first: it
 is done for each song as it is updated.
 
-**Variants are left alone.** The import finds the song's default variant by its CCLI number and
-updates only that: another variant of the same song (an arrangement with its own label) is not
+**Versions are left alone.** The import finds the song's default version by its CCLI number and
+updates only that: another version of the same song (an arrangement with its own label) is not
 touched, and keeps hanging from it.
 
 #### What it cannot know
@@ -282,7 +282,7 @@ The import does not offer it: a song that comes with no lead sheet is given its 
 - **The key picker follows at once**, in the library and in the setlist (the dialog says
   `song-info-dialog:range-changed` and each page gives the picker the new one), and the info shows
   the song as it was saved.
-- It is the song's chart (the default variant the info shows), so every setlist that uses the song
+- It is the song's chart (the default version the info shows), so every setlist that uses the song
   sees it. A setlist keeps no edits of a chart of its own.
 
 ## Not decided

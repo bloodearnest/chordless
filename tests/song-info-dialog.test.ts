@@ -67,14 +67,14 @@ function fakeDb() {
         file.content
     },
     saveSong: async song => song,
-    getDefaultSongVariant: async id => songs[id] ?? null,
+    getDefaultSongVersion: async id => songs[id] ?? null,
     getSong: async uuid => songs[uuid],
     getChordPro: async id => {
       const song = must(Object.values(songs).find(each => each.chordproFileId === id))
       return { content: song.chordpro ?? `{title: ${song.title}}` }
     },
     getScore: async () => undefined,
-    getSongVariants: async id =>
+    getSongVersions: async id =>
       Object.values(songs)
         .filter(each => each.id === id)
         .map(each => ({ ...each, isDefault: each.uuid === id, importSource: 'file' })),

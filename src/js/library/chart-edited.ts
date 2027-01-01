@@ -5,11 +5,11 @@ import { toast } from '../toast.ts'
 import { errorMessage } from '../utils/errors.ts'
 import type { SavedEdit } from './edited-chart.ts'
 
-/** A chart was edited, or an edit undone: this is the variant to show now */
+/** A chart was edited, or an edit undone: this is the version to show now */
 export class ChartEditedEvent extends Event {
   static readonly type = 'chart-editor:edited'
   readonly uuid: string
-  /** The variant whose chart was edited; none where an edit was undone */
+  /** The version whose chart was edited; none where an edit was undone */
   readonly from: string | null
   /** Whoever hears it can do something more, such as have a setlist play it: what came of that is said with the saving, and undone with it */
   also: Promise<{ said: string; undo?: () => Promise<void> } | null> | null = null
@@ -28,14 +28,14 @@ export function tellEdited(
     from,
     label,
     defaultIn,
-    said = t('toast-chart-saved', { variant: label }),
+    said = t('toast-chart-saved', { version: label }),
   }: {
-    /** The variant it was made from; null where what plays that is to go on doing so */
+    /** The version it was made from; null where what plays that is to go on doing so */
     from: string | null
     label: string
     /** The library, where the edit was made the song's default: setlists go on playing what they name */
     defaultIn: ChordlessDB | null
-    /** What is said of it, where that is not that it is saved as a variant */
+    /** What is said of it, where that is not that it is saved as a version */
     said?: string
   }
 ): void {
@@ -87,7 +87,7 @@ async function undoEdit(
   more?: () => Promise<void>
 ): Promise<void> {
   try {
-    // (the setlist first: it is not to play a variant that has gone)
+    // (the setlist first: it is not to play a version that has gone)
     await more?.()
     host.dispatchEvent(new ChartEditedEvent(await saved.undo()))
   } catch (error) {

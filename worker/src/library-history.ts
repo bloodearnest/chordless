@@ -120,15 +120,15 @@ export async function history(
     const previous = await chartOf(found.hash)
     const now = new Date().toISOString()
 
-    // The chart as it is now, kept as a variant of the song (or of the default it is a variant of), if asked: its own R2 object, so no
-    // variant's bundle is another's
-    const variantUuid = keep ? crypto.randomUUID() : null
-    if (variantUuid && current.content_hash) {
+    // The chart as it is now, kept as another version of the song (or of its default), if asked: its own R2 object, so no
+    // version's bundle is another's
+    const versionUuid = keep ? crypto.randomUUID() : null
+    if (versionUuid && current.content_hash) {
       const here = await bucket.get(current.bundle_ref ?? '')
       const text = await here?.text()
       if (text === undefined || (await sha256Hex(text)) !== current.content_hash)
         throw new Refusal(503, 'The current version is temporarily unavailable')
-      await bucket.put(bundleKey(libraryId, variantUuid, current.content_hash), text, {
+      await bucket.put(bundleKey(libraryId, versionUuid, current.content_hash), text, {
         httpMetadata: { contentType: 'application/json; charset=utf-8' },
       })
     }
@@ -151,10 +151,10 @@ export async function history(
       modifiedAt: now,
       batchId: null,
       kind: 'revert',
-      summary: { of: found.id, ...(variantUuid ? { keptAs: variantUuid } : {}) },
+      summary: { of: found.id, ...(versionUuid ? { keptAs: versionUuid } : {}) },
     })
     const statements = [restore, ...revert.statements]
-    if (keep && variantUuid) {
+    if (keep && versionUuid) {
       const { label } = keep
       const after = {
         ...sideOf(current),
@@ -162,7 +162,7 @@ export async function history(
         variantOf: current.variant_of ?? current.song_uuid,
         variantLabel: label,
       }
-      // Only this restore's own history entry can authorize keeping its variant.
+      // Only this restore's own history entry can authorize keeping its version.
       statements.push(
         query(
           db,
@@ -170,7 +170,7 @@ export async function history(
             'library_songs',
             {
               library_id: libraryId,
-              song_uuid: variantUuid,
+              song_uuid: versionUuid,
               song_id: current.song_id,
               title: current.title,
               ccli: current.ccli,
@@ -183,13 +183,13 @@ export async function history(
               has_score: current.has_score,
               generator: current.generator,
               detection: current.detection,
-              // (the version kept as a variant keeps its form: it describes this content. The song reverted keeps its own,
+              // (the chart kept as another version keeps its form: it describes this content. The song reverted keeps its own,
               // which says what it was worked out from, and so is worked out again as stale, keeping what a person decided)
               form: current.form,
               unknown: current.unknown,
               content_hash: current.content_hash,
               bundle_ref: current.content_hash
-                ? bundleKey(libraryId, variantUuid, current.content_hash)
+                ? bundleKey(libraryId, versionUuid, current.content_hash)
                 : null,
               version: 1,
               modified_at: now,
@@ -199,7 +199,7 @@ export async function history(
         ),
         ...songActivity(db, {
           libraryId,
-          songUuid: variantUuid,
+          songUuid: versionUuid,
           actorAccountId: accountId,
           before: null,
           beforeVersion: null,
@@ -218,7 +218,7 @@ export async function history(
       throw new Refusal(403, 'Access changed')
     }
     const saved = await librarySong(db, libraryId, songUuid)
-    const kept = variantUuid ? await librarySong(db, libraryId, variantUuid) : null
+    const kept = versionUuid ? await librarySong(db, libraryId, versionUuid) : null
     /* v8 ignore next -- a successful conditional D1 write must be readable in the same database */
     if (!saved) throw new Refusal(503, 'Song could not be saved')
     // (a link to a setlist shows the song as it is now)

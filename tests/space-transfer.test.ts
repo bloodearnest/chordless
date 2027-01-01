@@ -147,12 +147,12 @@ describe('Copying and moving between spaces', () => {
       expect(report.scoresAdded).to.equal(1)
     })
 
-    it('keep a variant with a CCLI number of its own with its song', async () => {
+    it('keep a version with a CCLI number of its own with its song', async () => {
       const hymn = (ccli: string, words: string) => `{title: Hymn}\n{ccli: ${ccli}}\n[G]${words}`
       const { id } = await addChart(source, hymn('111', 'One'), ADD)
       await addChart(source, hymn('222', 'Other words'), { ...ADD, id })
       await copySongs(source, destination, null)
-      const songs = await destination.getSongVariants('ccli-111')
+      const songs = await destination.getSongVersions('ccli-111')
       expect(songs.map(({ ccliNumber }) => ccliNumber).sort()).to.deep.equal(['111', '222'])
     })
 
@@ -246,7 +246,7 @@ describe('Copying and moving between spaces', () => {
     expect(await destination.getAllSongs()).to.have.length(2)
   })
 
-  it('brings a different chart of a song the destination has as a variant, not the default', async () => {
+  it('brings a different chart of a song the destination has as a version, not the default', async () => {
     await addChart(destination, ALPHA, ADD)
     await addChart(source, ALPHA_EDITED, ADD)
     await copySongs(source, destination, null)
@@ -446,11 +446,11 @@ describe('Copying and moving between spaces', () => {
       })
     })
 
-    it('counts a song once, with the size of all its variants', async () => {
+    it('counts a song once, with the size of all its versions', async () => {
       const alpha = await addChart(source, ALPHA, ADD)
-      const variant = await addChart(source, ALPHA_EDITED, { ...ADD, variantLabel: 'Second' })
-      expect(variant.uuid).not.to.equal(alpha.uuid)
-      expect(variant.id).to.equal(alpha.id)
+      const version = await addChart(source, ALPHA_EDITED, { ...ADD, variantLabel: 'Second' })
+      expect(version.uuid).not.to.equal(alpha.uuid)
+      expect(version.id).to.equal(alpha.id)
       expect((await contentsOf(source)).songs).to.deep.equal({
         count: 1,
         bytes: new Blob([ALPHA]).size + new Blob([ALPHA_EDITED]).size,

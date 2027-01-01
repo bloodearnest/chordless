@@ -16,10 +16,10 @@ export const SONGSELECT = 'songselect'
 /** The source of the version of a song made from its SongSelect lead sheet (docs/SONG_VERSIONS.md) */
 export const LEAD_SHEET_SOURCE = 'songselect-lead-sheet'
 
-/** The source of a variant a person made by editing a chart (docs/CHART_EDITOR.md) */
+/** The source of a version a person made by editing a chart (docs/CHART_EDITOR.md) */
 export const EDITED = 'edited'
 
-/** The source of a variant a person made by editing a lead sheet's version on its sheet, which it still has (docs/CHART_EDITOR.md) */
+/** The source of a version a person made by editing a lead sheet's version on its sheet, which it still has (docs/CHART_EDITOR.md) */
 export const EDITED_SHEET = 'edited-lead-sheet'
 
 interface Provenance {

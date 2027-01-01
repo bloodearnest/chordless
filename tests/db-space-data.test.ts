@@ -201,28 +201,28 @@ describe('device space data', () => {
     expect(await db.refreshSetlistMetadata('absent')).to.equal(undefined)
   })
 
-  it('refreshes old entries and missing variants from the default, without changing their references', async () => {
+  it('refreshes old entries and missing versions from the default, without changing their references', async () => {
     await open()
     await db.saveSongsBatch([
-      makeSong({ uuid: 'variant', isDefault: false, title: 'Other arrangement' }),
+      makeSong({ uuid: 'second', isDefault: false, title: 'Other arrangement' }),
       makeSong({ uuid: 'default', title: 'Default arrangement', ccliNumber: '123' }),
     ])
-    const entry = makeEntry({ songUuid: 'removed-variant' })
+    const entry = makeEntry({ songUuid: 'removed-version' })
     const saved = await db.saveSetlist(makeSetlist({ songs: [entry] }))
     expect(saved.songs[0]).to.include({
       title: 'Default arrangement',
       ccli: '123',
-      songUuid: 'removed-variant',
+      songUuid: 'removed-version',
     })
     expect(must(await db.getSetlist(saved.id, { refreshMetadata: true })).songs).to.deep.equal(
       saved.songs
     )
   })
 
-  it('names an entry that has only the song id by its default variant, which the server needs', async () => {
+  it('names an entry that has only the song id by its default version, which the server needs', async () => {
     await open()
     await db.saveSongsBatch([
-      makeSong({ uuid: 'variant', isDefault: false }),
+      makeSong({ uuid: 'second', isDefault: false }),
       makeSong({ uuid: 'default', title: 'Default arrangement' }),
     ])
     const saved = await db.saveSetlist(

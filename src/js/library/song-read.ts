@@ -75,7 +75,7 @@ export function songNotHere(entry: SetlistEntry): SongWithContent {
 /**
  * Get full song with parsed metadata from chordpro
  *
- * @param songUuid - Song UUID (specific variant)
+ * @param songUuid - Song UUID (specific version)
  * @param db - Optional database instance (uses the default space's if not provided)
  * @returns Song with parsed content and metadata
  */
@@ -163,10 +163,10 @@ export async function getSongWithContent(
 }
 
 /**
- * The library's songs, by title: one entry for each song (its default variant, not
- * every variant), with its chart parsed. A song that can't be loaded is left out.
+ * The library's songs, by title: one entry for each song (its default version, not
+ * every version), with its chart parsed. A song that can't be loaded is left out.
  * @param db the space's database
- * @param options.allVariants list every variant of a song, not only its default: the songs
+ * @param options.allVersions list every version of a song, not only its default: the songs
  *   to choose from are made of these (song-choice.ts)
  * @param options.songId only this song's (its deterministic id)
  * @param options.withLastUsage also set lastUsageInfo on each song, from the setlist it was
@@ -176,12 +176,12 @@ export async function getLibrarySongs(
   db: ChordlessDB,
   {
     withLastUsage = false,
-    allVariants = false,
+    allVersions = false,
     songId,
-  }: { withLastUsage?: boolean; allVariants?: boolean; songId?: string } = {}
+  }: { withLastUsage?: boolean; allVersions?: boolean; songId?: string } = {}
 ): Promise<SongWithContent[]> {
   const everyRecord = songId
-    ? await db.getSongVariants(songId, { includeDeleted: true })
+    ? await db.getSongVersions(songId, { includeDeleted: true })
     : await db.getAllSongs({ includeDeleted: true })
   const localRecords = everyRecord.filter(song => !song.deletedAt)
   const deleted = everyRecord.filter(song => song.deletedAt)
@@ -193,14 +193,14 @@ export async function getLibrarySongs(
       records.push({ uuid: indexed.songUuid, id: indexed.songId, isDefault: indexed.isDefault })
   }
 
-  // One song per deterministic id (its default), or every variant of each
+  // One song per deterministic id (its default), or every version of each
   const byId = new Map<string, Pick<SongRecord, 'uuid' | 'id' | 'isDefault'>>()
   for (const record of records) {
     if (record.isDefault || !byId.has(record.id)) byId.set(record.id, record)
   }
 
   const songs: SongWithContent[] = []
-  for (const record of allVariants ? records : byId.values()) {
+  for (const record of allVersions ? records : byId.values()) {
     try {
       const song = await getSongWithContent(record.uuid, db)
       if (withLastUsage) {
@@ -208,7 +208,7 @@ export async function getLibrarySongs(
         // (each version says when it was played, and not when another was; the default alone
         // stands for the song, and says when any was. A deleted version is still what its setlists play)
         const versions = [...records, ...deleted].filter(each => each.id === record.id)
-        const own = allVariants ? usageOfVersion(record.uuid, usage, versions) : usage
+        const own = allVersions ? usageOfVersion(record.uuid, usage, versions) : usage
         song.lastUsed = lastUsedIn(own)
         if (own.length > 0) {
           song.lastUsageInfo = {
@@ -225,7 +225,7 @@ export async function getLibrarySongs(
     }
   }
 
-  // By title; the variants of a song together, the default first
+  // By title; the versions of a song together, the default first
   return songs.sort(
     (a, b) =>
       (a.title || '').toLowerCase().localeCompare((b.title || '').toLowerCase()) ||
@@ -236,33 +236,33 @@ export async function getLibrarySongs(
 }
 
 /**
- * Get all variants of a song
+ * Get all versions of a song
  *
  * @param songId - Deterministic song ID
  * @param db - Optional database instance
- * @returns Array of song variants
+ * @returns Array of song versions
  */
-export async function getSongVariants(
+export async function getSongVersions(
   songId: string,
   db: ChordlessDB | null = null
 ): Promise<SongRecord[]> {
   const database = db ?? (await defaultDB())
-  return await database.getSongVariants(songId)
+  return await database.getSongVersions(songId)
 }
 
 /**
- * Get default variant for a song
+ * Get default version for a song
  *
  * @param songId - Deterministic song ID
  * @param db - Optional database instance
- * @returns Default variant or null
+ * @returns Default version or null
  */
-export async function getDefaultVariant(
+export async function getDefaultVersion(
   songId: string,
   db: ChordlessDB | null = null
 ): Promise<SongRecord | null> {
   const database = db ?? (await defaultDB())
-  return await database.getDefaultSongVariant(songId)
+  return await database.getDefaultSongVersion(songId)
 }
 
 /** The song, with its chart, that a setlist entry plays (see versionForEntry) */
@@ -273,7 +273,7 @@ export async function songOfEntry(
   const database = db ?? (await defaultDB())
   const version = versionForEntry(
     entry,
-    await database.getSongVariants(entry.songId, { includeDeleted: true })
+    await database.getSongVersions(entry.songId, { includeDeleted: true })
   )
   if (!version) {
     const indexed = (await database.getAllSongIndex({ includeDeleted: true })).filter(
@@ -299,8 +299,8 @@ export async function getSongById(
 ): Promise<SongWithContent> {
   const database = db ?? (await defaultDB())
 
-  // Get default variant for this song
-  const song = await database.getDefaultSongVariant(songId)
+  // Get default version for this song
+  const song = await database.getDefaultSongVersion(songId)
   if (!song) {
     throw new Error(`Song not found: ${songId}`)
   }

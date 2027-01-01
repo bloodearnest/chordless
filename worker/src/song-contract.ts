@@ -73,7 +73,7 @@ export const songState = z
   })
   .meta({ id: 'SongState' })
 
-const LABEL = 'A kept variant needs a name'
+const LABEL = 'A kept version needs a name'
 export const songRestore = z
   .object({
     baseVersion: z.int({ error: 'Invalid base version' }).positive('Invalid base version'),

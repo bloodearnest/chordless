@@ -8,11 +8,11 @@ const LONG_NAME = 'Acoustic, the short one without the second bridge, for the ev
 async function addVersion(page) {
   return page.evaluate(async variantLabel => {
     const { openDefaultSpace } = await import('/js/spaces/all-spaces.ts')
-    const { createVariant } = await import('/js/library/song-add.ts')
+    const { createVersion } = await import('/js/library/song-add.ts')
     const db = await openDefaultSpace()
     const text =
       '{title: Bravo Song}\n{key: E}\n\n{comment: Verse 1}\n[E]Another [A]line\n\n{comment: Tag}\n[E]Hallelujah'
-    const { uuid } = await createVariant('song-bravosong', variantLabel, text)
+    const { uuid } = await createVersion('song-bravosong', variantLabel, text)
     await db.updateSong(uuid, song => {
       song.created = { at: '2026-10-03T12:00:00Z', by: 'Bartholomew Featherstonehaugh' }
     })

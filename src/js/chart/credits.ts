@@ -1,5 +1,5 @@
 /**
- * Who made a song, as its chart says (docs/SONG_VERSIONS.md, "What is a variant's own"). SongSelect says it in one or more `{artist:}` lines, and who arranged it
+ * Who made a song, as its chart says (docs/SONG_VERSIONS.md, "What is a version's own"). SongSelect says it in one or more `{artist:}` lines, and who arranged it
  * among them ("Arranged by William Henry Monk"): that is of the arrangement, and tells two of a hymn apart, so it is kept from the writers.
  */
 import type { ChartMetadata } from '../data-types.ts'

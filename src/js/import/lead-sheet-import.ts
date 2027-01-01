@@ -64,7 +64,7 @@ export async function importLeadSheet(
   const range = melody && { low: melody.low, high: melody.high }
   const attached = await attachLeadSheet(db, chart, { musicxml, derived, range })
   const pair = await pairOf(db, attached.sheet)
-  const { listed } = listVersions(await db.getSongVariants(chart.id))
+  const { listed } = listVersions(await db.getSongVersions(chart.id))
   const both = Boolean(pair.sheet) && listed.some(({ uuid }) => uuid === pair.chart?.uuid)
   return { ...found, version: attached.sheet, both, made: attached.made }
 }

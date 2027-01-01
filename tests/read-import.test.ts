@@ -73,7 +73,7 @@ describe('reading an import, then saving it', () => {
 
     const { song, chart: mine, text: existingText, comparison } = must(found.existing)
     const item = { song, chart: mine, chordproText: found.chordproText, existingText, comparison }
-    const saved = await saveDuplicate(db, item, 'as-variant')
+    const saved = await saveDuplicate(db, item, 'as-version')
     expect(saved.song.uuid).to.not.equal(song.uuid)
     expect(await db.getAllSongs()).to.have.length(2)
   })

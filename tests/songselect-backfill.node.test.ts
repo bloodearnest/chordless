@@ -756,7 +756,7 @@ describe('the script that is made for a library', () => {
     assert.equal(created, '2026-10-23T15:30:47.165Z')
   })
 
-  test('takes the title of whichever variant there is when none is the default', async () => {
+  test('takes the title of whichever version there is when none is the default', async () => {
     const { songs } = await songsOfExport(await exportOf([record('Only', '5', false)]))
     assert.deepEqual(songs, [['5', 'Only']])
   })

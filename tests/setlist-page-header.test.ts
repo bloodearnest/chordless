@@ -769,13 +769,13 @@ describe('the setlist page: header, menu and keys', () => {
       await rig.open(2, {}, { songIndex: 1 })
       const [first, second] = rig.page.songs.map(song => must(song))
       const bar = must($<SongBar>('#song-bar'))
-      const real = rig.db.getSongVariants
+      const real = rig.db.getSongVersions
       let isRead = () => {}
       const read = new Promise<void>(resolve => {
         isRead = resolve
       })
       const other = { ...must(first)._canonicalSong, uuid: 'another-version' }
-      rig.db.getSongVariants = async (id: string) => {
+      rig.db.getSongVersions = async (id: string) => {
         if (id !== first?.songId) return []
         await read
         return [must(first)._canonicalSong, other] as unknown as Awaited<ReturnType<typeof real>>
@@ -792,7 +792,7 @@ describe('the setlist page: header, menu and keys', () => {
         await rig.page.header.show(must(first), true)
         await waitUntil(() => bar.hasVersions)
       } finally {
-        rig.db.getSongVariants = real
+        rig.db.getSongVersions = real
       }
     })
 

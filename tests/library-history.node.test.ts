@@ -129,7 +129,7 @@ test('an admin restores an earlier chart, as a new entry that can itself be undo
   )
 })
 
-test('a restore can keep the current chart as a variant of the song, in the same write', async () => {
+test('a restore can keep the current chart as a version of the song, in the same write', async () => {
   const { call, list, sql, entries, objects, meta, put } = await threeCharts()
   const before = (await list('admin')).entries
   const done = await call(libraryRequest, 'admin', 'POST', `${HISTORY}/${before[3].id}/restore`, {
@@ -137,46 +137,46 @@ test('a restore can keep the current chart as a variant of the song, in the same
     keepAsVariant: { label: 'Edited by Wendy' },
   })
   assert.equal(done.status, 200)
-  const { song, variant } = (await done.json()) as {
+  const { song, variant: version } = (await done.json()) as {
     song: Song
     variant: Song & { variantOf: string; variantLabel: string }
   }
   assert.equal(song.version, 5)
-  assert.notEqual(variant.songUuid, 's1')
-  assert.equal(variant.variantOf, 's1')
-  assert.equal(variant.variantLabel, 'Edited by Wendy')
-  assert.equal(variant.isDefault, false)
-  assert.equal(variant.version, 1)
-  // (the variant has the chart the song had, in an object of its own; the song has the old one)
-  assert.notEqual(variant.contentHash, song.contentHash)
-  assert.ok(objects.has(`library/lib/songs/${variant.songUuid}/${variant.contentHash}.json`))
-  const kinds = entries().filter(each => each.song === variant.songUuid || each.kind === 'revert')
+  assert.notEqual(version.songUuid, 's1')
+  assert.equal(version.variantOf, 's1')
+  assert.equal(version.variantLabel, 'Edited by Wendy')
+  assert.equal(version.isDefault, false)
+  assert.equal(version.version, 1)
+  // (the version has the chart the song had, in an object of its own; the song has the old one)
+  assert.notEqual(version.contentHash, song.contentHash)
+  assert.ok(objects.has(`library/lib/songs/${version.songUuid}/${version.contentHash}.json`))
+  const kinds = entries().filter(each => each.song === version.songUuid || each.kind === 'revert')
   assert.deepEqual(
     kinds.map(each => each.kind),
     ['revert', 'variant']
   )
-  assert.equal(JSON.parse(kinds[0].summary).keptAs, variant.songUuid)
-  // (the variant has a history of its own)
+  assert.equal(JSON.parse(kinds[0].summary).keptAs, version.songUuid)
+  // (the version has a history of its own)
   const own = (await (
     await call(
       libraryRequest,
       'reader',
       'GET',
-      `/api/libraries/lib/songs/${variant.songUuid}/history`
+      `/api/libraries/lib/songs/${version.songUuid}/history`
     )
   ).json()) as { entries: Entry[] }
   assert.deepEqual(
     own.entries.map(each => each.kind),
     ['variant']
   )
-  // (a variant is kept for a variant, too: of the default it is a variant of)
+  // (one is kept for a song that is not the default, too: as a version of the default)
   const kept = { ...meta, isDefault: false, variantOf: 's1', variantLabel: 'Edited by Wendy' }
-  assert.equal((await put('writer', variant.songUuid, 1, kept, 'edited variant')).status, 200)
+  assert.equal((await put('writer', version.songUuid, 1, kept, 'edited version')).status, 200)
   const second = await call(
     libraryRequest,
     'admin',
     'POST',
-    `/api/libraries/lib/songs/${variant.songUuid}/history/${own.entries[0].id}/restore`,
+    `/api/libraries/lib/songs/${version.songUuid}/history/${own.entries[0].id}/restore`,
     {
       baseVersion: 2,
       keepAsVariant: { label: 'Again' },
@@ -268,7 +268,7 @@ test('a chart with a lead sheet is restored with its lead sheet noted, and one w
   assert.equal(hasScore(), 0)
 })
 
-test('a variant cannot be kept when the current chart cannot be read, and a song with none is restored without one', async () => {
+test('a version cannot be kept when the current chart cannot be read, and a song with none is restored without one', async () => {
   const { sql, list, call, objects } = await threeCharts()
   const { entries } = await list('admin')
   const keep = (base: number) =>
@@ -294,8 +294,8 @@ test('a variant cannot be kept when the current chart cannot be read, and a song
   )
   const done = await keep(6)
   assert.equal(done.status, 200)
-  const { variant } = (await done.json()) as { variant: { contentHash: string | null } }
-  assert.equal(variant.contentHash, null)
+  const { variant: version } = (await done.json()) as { variant: { contentHash: string | null } }
+  assert.equal(version.contentHash, null)
 })
 
 test('a restore that loses a race to another save, or to losing the admin, changes nothing', async () => {
@@ -306,7 +306,7 @@ test('a restore that loses a race to another save, or to losing the admin, chang
       baseVersion: 4,
       keepAsVariant: { label: 'Kept' },
     })
-  // (another device saves while the current chart is being copied: the restore is a conflict, and the variant is not made)
+  // (another device saves while the current chart is being copied: the restore is a conflict, and the version is not made)
   hooks.onPut = () => {
     sql.exec("UPDATE library_songs SET version = version + 1 WHERE song_uuid = 's1'")
     hooks.onPut = undefined
@@ -351,7 +351,7 @@ test('two edits in the same millisecond leave only the winning chart in history'
   }
 })
 
-test('a conflicting restore in the same millisecond cannot keep a variant', async t => {
+test('a conflicting restore in the same millisecond cannot keep a version', async t => {
   t.mock.timers.enable({ apis: ['Date'], now: Date.now() })
   const { sql, list, call, hooks, put, meta } = await threeCharts()
   try {

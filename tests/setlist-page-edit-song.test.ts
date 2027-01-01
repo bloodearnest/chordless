@@ -48,7 +48,7 @@ describe('the setlist page: changing a song itself', () => {
     return setlist
   }
 
-  it('is offered with the song’s variants, and opens in the key it has there', async () => {
+  it('is offered with the song’s versions, and opens in the key it has there', async () => {
     await open()
     await waitUntil(() => bar().editsInVersions, 'the button is there')
     await bar().updateComplete
@@ -57,7 +57,7 @@ describe('the setlist page: changing a song itself', () => {
     must(bar().shadowRoot?.querySelector<HTMLElement>('[data-menu="version"]')).click()
     const edit = () =>
       $('#song-version-dialog')?.shadowRoot?.querySelector<HTMLElement>('button.edit')
-    await waitUntil(edit, 'it is offered under the variants')
+    await waitUntil(edit, 'it is offered under the versions')
     must(edit()).click()
     await waitUntil(() => asked.length, 'the editor is asked for')
     expect(asked).to.deep.equal([[song.uuid, { key: 'A', inSetlist: true, order: null }]])
@@ -72,7 +72,7 @@ describe('the setlist page: changing a song itself', () => {
     expect(bar().editsInVersions).to.equal(false)
   })
 
-  it('has the setlist play the variant that was made', async () => {
+  it('has the setlist play the version that was made', async () => {
     const setlist = await open()
     const session = must(await ChordSession.open(rig.db, song.uuid))
     session.set({ bar: 1, index: 0 }, 'Bm')

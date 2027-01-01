@@ -80,7 +80,7 @@ describe('a device upgraded from an older build, with a realistic library', () =
     expect(origins.size, 'songs came in several ways').to.be.greaterThan(2)
     expect(
       library.songs.some(entry => entry.song.variantOf),
-      'there are variants'
+      'there are versions'
     ).to.equal(true)
     expect(
       library.songs.some(entry => entry.score),

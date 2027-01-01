@@ -1,5 +1,5 @@
 // Changing a song itself (docs/CHART_EDITOR.md, "The song editor"): opened from a setlist and from the library, its words and chords typed, looked over
-// and saved as a variant that the setlist plays, and undone. What is asked and the saving are measured on a phone here.
+// and saved as a version that the setlist plays, and undone. What is asked and the saving are measured on a phone here.
 import type { Page } from '@playwright/test'
 import { makeEntry, makeSetlist, makeSong } from './builders.ts'
 import { enterEditMode, expect, fromDB, hold, openApp, test } from './fixtures.ts'
@@ -62,7 +62,7 @@ async function seedSheet(page: Page): Promise<void> {
       })
       await db.saveSong(song)
       await db.saveScore(scoreRecord(song.uuid, writeMusicXml(sheet), 'G'))
-      const [saved] = await db.getSongVariants(song.id)
+      const [saved] = await db.getSongVersions(song.id)
       if (saved) await keepForm(db, saved, null)
       await db.saveSetlist(setlist)
     },
@@ -70,7 +70,7 @@ async function seedSheet(page: Page): Promise<void> {
   )
 }
 
-/** Edit the song of a setlist: it is offered where its variant is chosen */
+/** Edit the song of a setlist: it is offered where its version is chosen */
 async function editSong(page: Page) {
   await page
     .locator('#song-bar')
@@ -173,7 +173,7 @@ for (const [width, height] of [
     expect(await fits(page)).toBe(true)
     await button(page, 'Save as a new version').click()
 
-    // The setlist is as it was behind it, and plays the variant in its own key; the sheet has the chord in the sheet's
+    // The setlist is as it was behind it, and plays the version in its own key; the sheet has the chord in the sheet's
     await expect(page.locator('app-toast')).toContainText('Saved as Evening')
     await expect(editor(page)).toHaveCount(0)
     const verse = page.locator('song-section[data-label="VERSE 1"]')
@@ -210,11 +210,11 @@ for (const width of [320, 1100])
     expect(await fits(page)).toBe(true)
     await button(page, 'Fix the song').click()
 
-    // The setlist has it, and it is the same variant
+    // The setlist has it, and it is the same version
     await expect(page.locator('app-toast')).toContainText('Fixed Morning Light.')
     const verse = page.locator('song-section[data-label="VERSE 1"]')
     await expect(verse).toContainText('glory')
-    expect(await fromDB(page, 'getSongVariants', 'title-morning-light')).toHaveLength(1)
+    expect(await fromDB(page, 'getSongVersions', 'title-morning-light')).toHaveLength(1)
     await page.getByRole('button', { name: 'Undo' }).click()
     await expect(verse).toContainText('light')
 
@@ -271,7 +271,7 @@ for (const [width, height] of [
     expect(xml).toMatch(/<root-step>E<\/root-step>\s*<\/root>\s*<kind[^>]*>minor</)
   })
 
-test('an annotation stays on its line in the variant that a change of the song makes', async ({
+test('an annotation stays on its line in the version that a change of the song makes', async ({
   page,
 }) => {
   await seedSheet(page)

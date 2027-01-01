@@ -206,7 +206,7 @@ describe('songs to fold into another', () => {
     expect(planLinks([song('a', 'ccli-1', 'Holy', '1')])).to.deep.equal([])
   })
 
-  it('count each song once, however many variants it has, and are in title order', () => {
+  it('count each song once, however many versions it has, and are in title order', () => {
     const links = planLinks([
       song('z1', 'title-zeal', 'Zeal'),
       song('z2', 'title-zeal', 'Zeal'),
@@ -351,10 +351,10 @@ describe('which songs are the same song twice', () => {
     expect(plan.merges[0].remove.map(each => each.uuid)).to.deep.equal(['may'])
   })
 
-  it('keeps the default rather than a variant, then the oldest, when the setlists use neither', () => {
-    const variant = { ...may, isDefault: false, variantOf: 'june' }
+  it('keeps the default rather than a version, then the oldest, when the setlists use neither', () => {
+    const version = { ...may, isDefault: false, variantOf: 'june' }
     expect(
-      planMerge([withText(variant, IN_G), withText(june, IN_G)], new Map()).merges[0].keep.uuid
+      planMerge([withText(version, IN_G), withText(june, IN_G)], new Map()).merges[0].keep.uuid
     ).to.equal('june')
     expect(
       planMerge([withText(june, IN_G), withText(may, IN_G)], new Map()).merges[0].keep.uuid
@@ -710,7 +710,7 @@ describe('repairing a library', () => {
     expect(failure).to.contain('blank')
   })
 
-  it('folds a song with no CCLI number into the CCLI song of its title, as a variant', async () => {
+  it('folds a song with no CCLI number into the CCLI song of its title, as a version', async () => {
     await addSong('official', IN_G, { importUser: 'Jo', importSource: 'songselect' })
     await addSong('hand', `${IN_G}x`, {
       id: 'title-amazing',
@@ -761,7 +761,7 @@ describe('repairing a library', () => {
     })
   })
 
-  it('makes the song kept the default when the one removed was, and points the variants at it', async () => {
+  it('makes the song kept the default when the one removed was, and points the versions at it', async () => {
     await addSong('default', IN_G, { importDate: '2026-05-04T00:00:00Z', isDefault: true })
     await addSong('keeper', IN_A, {
       isDefault: false,

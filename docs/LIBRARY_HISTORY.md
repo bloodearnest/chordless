@@ -15,7 +15,7 @@ recovery wins.
 ## What it covers
 
 **Songs are the main thing:** a church library's (and a Personal library's) songs: an import, an edit, a revert, a new
-variant, a rename, a change of the default, a merge, a delete and its restore, a PDF uploaded, a chart made again by the
+version, a rename, a change of the default, a merge, a delete and its restore, a PDF uploaded, a chart made again by the
 generator.
 
 **And a church's people**: who was invited, joined, was removed or left, and by whom (the user, 2026-12-05). Roles and licence changes are **not** part
@@ -30,7 +30,7 @@ Not covered: setlists, annotations, preferences, pads.
   a number.
 - **One writer.** The Worker is the only writer of a library song, and is where the editor's roles are enforced
   (`docs/CHART_EDITOR.md`). The log is written **in that same write**, so no path skips it.
-- **Soft deletion** (#520). A delete is `PATCH …/songs/<id>` setting `library_songs.deleted_at` and advancing the version, and a restore clears it; the song, its chart and its R2 objects stay. The Worker logs each as a `delete` or `restore` entry in the same batch (slice 1), and **reverting a delete is the existing restore, not a new write**: one mechanism. Who may do what is as #520 has it (a writer may delete a variant while another version is active; the last version, and any restore, is an admin's), which is also who may revert.
+- **Soft deletion** (#520). A delete is `PATCH …/songs/<id>` setting `library_songs.deleted_at` and advancing the version, and a restore clears it; the song, its chart and its R2 objects stay. The Worker logs each as a `delete` or `restore` entry in the same batch (slice 1), and **reverting a delete is the existing restore, not a new write**: one mechanism. Who may do what is as #520 has it (a writer may delete a version while another version is active; the last version, and any restore, is an admin's), which is also who may revert.
 - **Email.** `[[send_email]]` (Cloudflare Email Sending, from `signin@mail.chordless.app`) already sends the sign-in code, and a
   daily cron exists (`wrangler.toml [triggers]`), so alerts need no new vendor.
 
@@ -73,10 +73,10 @@ that #520 has; a deleted song and its history are **kept** (below).
 
 **Lost races** leave no history entry. Two writes can target the same version in the same millisecond.
 The winning batch in the Cloudflare D1 database records that version in the activity table. A later
-batch checks for that entry before inserting its own. A restore keeps a variant only if its own
+batch checks for that entry before inserting its own. A restore keeps a version only if its own
 activity ID was inserted. R2 may still contain an unreferenced bundle from a refused write.
 
-**Hidden setlist-only variants** (`docs/CHART_EDITOR.md`) are logged but left out of the feed unless filtered for.
+**Hidden setlist-only versions** (`docs/CHART_EDITOR.md`) are logged but left out of the feed unless filtered for.
 
 **Retention (user 2026-12-06): nothing is thinned or deleted.** A song's history and the text of every revision are kept for ever, including after the song is deleted, so a delete can be reverted at any time (soft deletion keeps the song, #520). Only a **source PDF** is worth deleting, and that is a later problem. **A deleted church's history goes with the church's content, after the church's 30 days** (confirmed, user 2026-12-06): the song bundles in R2 and the `activity` rows of its library, and its own rows (`church_id`: invites, removals), which the purge removes explicitly because the church register row stays and so its cascade does not run. Size: about 300 songs ×
 5 edits × 8 KB is 12 MB: R2 pennies. Thinning old entries is a later question if a library grows well past that.
@@ -108,7 +108,7 @@ The song info dialog has a **History** section under Versions (`<song-history>`)
 (a rename shows the old and new title), **Compare** on an earlier chart (the existing `<chart-diff>`: *Now* and
 *Before*), and, for an admin or a Personal library's owner, **Restore this chart**, asked once, with a toast to **Undo** (a restore of
 the entry the song was at: one more line, nothing rewritten). A restore may **keep the chart as it is now as a separate version** (a checkbox, off,
-with a name defaulting to "Edited by <who>, <date>"): the same Worker batch writes the variant as a new song of the same `song_id`,
+with a name defaulting to "Edited by <who>, <date>"): the same Worker batch writes the version as a new song of the same `song_id`,
 not the default, `variant_of` the default, with its own R2 object and its own history. A deleted song's newest entry offers **Restore
 song**, which is #520's restore. It needs the network (a library kept on the device alone has no history); a restore reaches the
 device's copy by the ordinary sync, which the section asks for at once.
@@ -117,7 +117,7 @@ Routes (`worker/src/library-history.ts`): `GET …/songs/<song>/history` (every 
 `GET …/history/<entry>` (the chart as that entry left it, read from its immutable bundle and checked against its hash), and
 `POST …/history/<entry>/restore {baseVersion, keepAsVariant?: {label}}` (admin or a Personal library's owner; a stale `baseVersion` is a
 409). What is restored is the chart and its lead sheet; the title, key and licence are not, because an entry records which fields changed
-and not their old values. Undoing keeps a variant that was made: the undo is a restore only.
+and not their old values. Undoing keeps a version that was made: the undo is a restore only.
 
 ## The activity feed (slice 3, built)
 

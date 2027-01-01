@@ -186,7 +186,7 @@ async function collect({
   return items
 }
 
-/** The song a song's id names, for the server: the default variant's (the id is shared by its variants) */
+/** The song a song's id names, for the server: the default version's (the id is shared by its versions) */
 function songUuids(songs: { id: string; uuid: string; isDefault: boolean }[]): Map<string, string> {
   const uuids = new Map<string, string>()
   for (const song of songs) if (song.isDefault || !uuids.has(song.id)) uuids.set(song.id, song.uuid)

@@ -25,7 +25,7 @@ const structureOf = (entry: SetlistEntry) => JSON.stringify(entry.structure ?? n
 
 const DETAILS = ['date', 'time', 'type', 'name', 'leaderId', 'leaderName'] as const
 
-/** A song is the same song whichever chart (variant) the setlist uses of it */
+/** A song is the same song whichever chart (version) the setlist uses of it */
 const keyOf = (entry: SetlistEntry) => entry.songId
 
 /**

@@ -39,7 +39,7 @@ A song in the library is there to be looked at, mostly by a leader choosing song
 - **A song that the setlist has already** can be gone to in place of being added again, which is what is offered first, here and in the setlist's Add Song (`songAlreadyIn`,
   `song-twice-dialog.ts`; the owner, 2026-12-30). It is asked and not refused: two versions of a song can both be meant. A reprise goes back to the song that is there. Times Played counts
   a setlist once, however often it has the song (`usageOfShown`), and so must any report. Songs just imported say so too, and are not ticked, where there are several.
-- **What is wrong is put right in the song's details**, and that is saved, for everyone with the library. Its structure, its variants and its melody
+- **What is wrong is put right in the song's details**, and that is saved, for everyone with the library. Its structure, its versions and its melody
   range (while it is being set) say so in a church's library, to whoever may change it (`library-change.ts`). The structure saves with
   "Save to library", and has Undo while the details are open (`song-structures.ts`).
 
@@ -83,7 +83,7 @@ the library. A reader does neither (pads may be added by any member).)
 Only the people above change these:
 
 - the songs in the setlist, their order, and removing one;
-- each song's **key** and **tempo**, and which **variant** of the song it uses;
+- each song's **key** and **tempo**, and which **version** of the song it uses;
 - the setlist's details (date, type, name, leader);
 - **shared annotations**: those made with "Everyone" (`SetlistEntry.annotations`).
 
@@ -201,7 +201,7 @@ Working names:
   want it, the options are, in the order I would try them: **suggestions** (a writer proposes, the leader
   accepts each change) and an **editors list** the leader chooses.
 - **Hiding a shared song for oneself** (skipping one that does not apply to them). Not designed.
-- **A personal variant** of a chart (CHART_EDITOR.md, "The last slice: Just me").
+- **A personal version** of a chart (CHART_EDITOR.md, "The last slice: Just me").
 
 ## Where it is kept
 

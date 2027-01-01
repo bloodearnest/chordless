@@ -7,7 +7,7 @@ import type { DataChange } from '../data-changes.ts'
 import type { LibraryClash, LibraryClashKind, SongRecord } from '../data-types.ts'
 import type { ChordlessDB } from '../db.ts'
 import { NO_CHANGE } from '../db.ts'
-import { copyAsVariant } from '../library/chart-edit.ts'
+import { copyAsVersion } from '../library/chart-edit.ts'
 import { type LibraryRoot, libraryRoot, librarySyncKey } from '../library/library-root.ts'
 import { firstDetails, recordFrom, sentAsTheyAre } from '../library/song-fields.ts'
 import { normalizeTitle } from '../library/song-title.ts'
@@ -912,7 +912,7 @@ export async function resolveSongClash(
     } else {
       // (before the chart is replaced: what was written here is a version of the song of its own, then)
       if (keepDevice && mine !== undefined && !sameChart) {
-        await copyAsVariant(db, uuid, t('library-clash-kept-version'))
+        await copyAsVersion(db, uuid, t('library-clash-kept-version'))
         keptAsVersion = true
       }
       await download(db, library, (await db.getSong(uuid)) ?? song)

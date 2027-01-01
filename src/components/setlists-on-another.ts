@@ -9,7 +9,7 @@ import {
   playingAnother,
   setlistsOnAnother,
 } from '../js/library/setlist-versions.ts'
-import { givenName } from '../js/library/variant-name.ts'
+import { givenName } from '../js/library/version-name.ts'
 import { openDefaultSpace } from '../js/spaces/all-spaces.ts'
 import { getSpaceById } from '../js/spaces/space.ts'
 import { t } from '../js/text.ts'
