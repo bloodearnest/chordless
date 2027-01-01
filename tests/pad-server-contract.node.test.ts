@@ -228,10 +228,9 @@ async function run(side: Side, call: Call): Promise<unknown> {
       }))
     }
     if (call.do === 'upload') {
-      const files = new Map(
-        PAD_FILE_KEYS.map((padKey, i) => [padKey, bytes(call.audio[i] as string)])
-      )
-      return { ref: side.id(await client.replaceSet(call.name, files)) }
+      const read = async (padKey: string) =>
+        bytes(call.audio[PAD_FILE_KEYS.findIndex(each => each === padKey)] as string)
+      return { ref: side.id(await client.replaceSet(call.name, read)) }
     }
     const connection = side.connect(call.role)
     if (call.do === 'stage') {

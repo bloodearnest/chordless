@@ -96,10 +96,9 @@ class World {
   /** Another device, publishing a whole set */
   async publish(name: string) {
     const publication = ++this.#publications
-    const files = new Map(PAD_FILE_KEYS.map(key => [key, audioOf(name, publication, key)]))
     await new LibraryPads(this.fake.connection('admin'), { library: LIBRARY }).replaceSet(
       name,
-      files
+      async key => audioOf(name, publication, key)
     )
     this.published.set(name, publication)
   }

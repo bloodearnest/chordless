@@ -33,73 +33,75 @@ const END_OF_CENTRAL_DIRECTORY = 0x06054b50
 const UTF8_NAMES = 0x0800
 const MAX_ZIP32 = 0xffffffff
 
-export async function readZip(file: Blob): Promise<ZipArchive> {
-  const buffer = await file.arrayBuffer()
-  const bytes = new Uint8Array(buffer)
-  const view = new DataView(buffer)
+/** The most that can come after the start of the record a zip ends with: the record, and a comment */
+const MAX_END = 22 + 0xffff
 
-  const eocdOffset = findEndOfCentralDirectory(bytes)
-  if (eocdOffset < 0) {
+/**
+ * Find a zip's entries. Only its list of them is read (it is at the end), and `read` then reads one entry's part of the
+ * file: a pad set is hundreds of megabytes, more than a phone can hold at once.
+ */
+export async function readZip(file: Blob): Promise<ZipArchive> {
+  const tailStart = Math.max(0, file.size - MAX_END)
+  const tail = await bytesOf(file.slice(tailStart))
+  const endAt = findEndOfCentralDirectory(tail)
+  if (endAt < 0) {
     throw new Error('Invalid ZIP file (EOCD not found)')
   }
 
-  const centralDirOffset = view.getUint32(eocdOffset + 16, true)
-  const totalEntries = view.getUint16(eocdOffset + 10, true)
+  const end = new DataView(tail.buffer, endAt)
+  const totalEntries = end.getUint16(10, true)
+  const bytes = await bytesOf(file.slice(end.getUint32(16, true), tailStart + endAt))
+  const view = new DataView(bytes.buffer)
 
   const entries: ZipEntry[] = []
-  let cursor = centralDirOffset
+  let cursor = 0
 
   for (let i = 0; i < totalEntries; i++) {
-    if (view.getUint32(cursor, true) !== CENTRAL_HEADER) break
+    if (cursor + 46 > bytes.length || view.getUint32(cursor, true) !== CENTRAL_HEADER) break
 
-    const flags = view.getUint16(cursor + 8, true)
-    const compression = view.getUint16(cursor + 10, true)
-    const compressedSize = view.getUint32(cursor + 20, true)
-    const uncompressedSize = view.getUint32(cursor + 24, true)
     const fileNameLength = view.getUint16(cursor + 28, true)
     const extraLength = view.getUint16(cursor + 30, true)
     const commentLength = view.getUint16(cursor + 32, true)
-    const localHeaderOffset = view.getUint32(cursor + 42, true)
-
-    const fileName = new TextDecoder().decode(
-      bytes.slice(cursor + 46, cursor + 46 + fileNameLength)
-    )
     entries.push({
-      fileName,
-      flags,
-      compression,
-      compressedSize,
-      uncompressedSize,
-      localHeaderOffset,
+      fileName: new TextDecoder().decode(bytes.subarray(cursor + 46, cursor + 46 + fileNameLength)),
+      flags: view.getUint16(cursor + 8, true),
+      compression: view.getUint16(cursor + 10, true),
+      compressedSize: view.getUint32(cursor + 20, true),
+      uncompressedSize: view.getUint32(cursor + 24, true),
+      localHeaderOffset: view.getUint32(cursor + 42, true),
     })
     cursor += 46 + fileNameLength + extraLength + commentLength
   }
 
-  return { entries, read: entry => readEntry(bytes, view, entry) }
+  return { entries, read: entry => readEntry(file, entry) }
 }
 
-async function readEntry(
-  bytes: Uint8Array,
-  view: DataView,
-  entry: ZipEntry
-): Promise<Uint8Array<ArrayBuffer>> {
-  const { localHeaderOffset } = entry
-  if (view.getUint32(localHeaderOffset, true) !== LOCAL_HEADER) {
+const bytesOf = async (blob: Blob) => new Uint8Array(await blob.arrayBuffer())
+
+/** Refuse an entry compressed in a way that `read` does not know, without reading it */
+export function checkCompression({ compression }: ZipEntry): void {
+  if (compression !== 0 && compression !== 8) {
+    throw new Error(`Unsupported ZIP compression method: ${compression}`)
+  }
+}
+
+async function readEntry(file: Blob, entry: ZipEntry): Promise<Uint8Array<ArrayBuffer>> {
+  checkCompression(entry)
+  const { localHeaderOffset, compressedSize } = entry
+  const header = new DataView(
+    await file.slice(localHeaderOffset, localHeaderOffset + 30).arrayBuffer()
+  )
+  if (header.byteLength < 30 || header.getUint32(0, true) !== LOCAL_HEADER) {
     throw new Error('Invalid ZIP local header')
   }
 
-  const fileNameLength = view.getUint16(localHeaderOffset + 26, true)
-  const extraLength = view.getUint16(localHeaderOffset + 28, true)
-  const dataStart = localHeaderOffset + 30 + fileNameLength + extraLength
-  const compressedData = bytes.slice(dataStart, dataStart + entry.compressedSize)
-
-  if (entry.compression === 0) return compressedData
-  if (entry.compression === 8) return await inflateRaw(compressedData)
-  throw new Error(`Unsupported ZIP compression method: ${entry.compression}`)
+  // (the lengths are the local header's own: its extra field can differ from the one in the list)
+  const dataStart = localHeaderOffset + 30 + header.getUint16(26, true) + header.getUint16(28, true)
+  const data = file.slice(dataStart, dataStart + compressedSize)
+  return entry.compression === 0 ? bytesOf(data) : inflateRaw(data)
 }
 
-async function inflateRaw(data: Uint8Array<ArrayBuffer>): Promise<Uint8Array<ArrayBuffer>> {
-  const blob = new Blob([data])
+async function inflateRaw(blob: Blob): Promise<Uint8Array<ArrayBuffer>> {
   const streams: CompressionFormat[] = ['deflate-raw', 'deflate']
 
   for (const algo of streams) {
