@@ -1,0 +1,68 @@
+#!/usr/bin/env python3
+"""Make (or replace) the Cloudflare token chordless's agent VM uses. Run on the host by `agent-vm token
+add|rotate chordless CLOUDFLARE_API_TOKEN`, from a copy approved with `agent-vm token approve chordless`.
+
+Opens Cloudflare's form with the permissions filled in, and reads the token you paste. Prints one line of
+JSON for agent-vm; everything else goes to stderr. `check`, beside this, then tests what the token reaches.
+
+The agent may read and write production on purpose. This is not CI's token (docs/CI.md).
+"""
+
+import getpass
+import json
+import os
+import sys
+import webbrowser
+from urllib.parse import quote
+
+ACCOUNT = "589e207ea16d7e9db96c2b3d2ae87833"
+ZONE = "chordless.app"
+# The form's names for what wrangler.toml and infra/cloudflare use
+PERMISSIONS = [
+    ("workers_scripts", "edit"),
+    ("workers_r2", "edit"),
+    ("d1", "edit"),
+    ("workers_routes", "edit"),
+    ("dns", "edit"),
+    ("zone_settings", "edit"),
+    ("zone", "read"),
+]
+
+
+def say(text):
+    print(text, file=sys.stderr)
+
+
+def main():
+    if os.environ.get("AGENT_VM_STDIN"):
+        value = sys.stdin.readline().strip()
+    else:
+        keys = json.dumps([{"key": k, "type": t} for k, t in PERMISSIONS], separators=(",", ":"))
+        url = (
+            f"https://dash.cloudflare.com/?to=/{ACCOUNT}/api-tokens"
+            f"&permissionGroupKeys={quote(keys, safe='')}&name={quote('agent-vm chordless')}"
+        )
+        say(f"Create the token at:\n  {url}\n")
+        say("The permissions are filled in. By hand:")
+        say(f"  1. The policy that says 'All zones': change it to Specified Domains, {ZONE} only.")
+        say("  2. In that same policy, add Email Routing Rules: Edit (the link cannot ask for it).")
+        say("  3. Leave the 'Entire account' policy (Workers Scripts, R2, D1) as it is.")
+        say("  4. Expiration: 90 days. Leave IP address filtering empty.")
+        say("On the review page, check that the zone policy still names the domain: the form can reset it.\n")
+        if not os.environ.get("AGENT_VM_NO_OPEN"):
+            webbrowser.open(url)
+        value = getpass.getpass("Cloudflare token (input hidden): ").strip()
+    if not value or any(c.isspace() for c in value):
+        say("empty value, or it contains whitespace")
+        return 1
+    if os.environ.get("AGENT_VM_ACTION") == "rotate":
+        say("Once the new token is saved, delete the old one in the dashboard.")
+    print(json.dumps({"value": value}))
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except KeyboardInterrupt:
+        sys.exit(130)

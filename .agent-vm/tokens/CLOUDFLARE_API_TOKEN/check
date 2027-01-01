@@ -1,0 +1,51 @@
+#!/usr/bin/env python3
+"""Is AGENT_VM_VALUE a working Cloudflare token that reaches chordless's account and zone, and no other?
+Run on the host by `agent-vm token` (see `create`). Prints one line of JSON: ok, detail, expires."""
+
+import json
+import os
+import urllib.error
+import urllib.request
+
+ACCOUNT = "589e207ea16d7e9db96c2b3d2ae87833"
+ZONE = "chordless.app"
+BASE = "https://api.cloudflare.com/client/v4"
+
+
+def get(path):
+    """(the result, or None; why not)"""
+    headers = {"Authorization": f"Bearer {os.environ['AGENT_VM_VALUE']}", "User-Agent": "agent-vm-token"}
+    try:
+        with urllib.request.urlopen(urllib.request.Request(BASE + path, headers=headers), timeout=20) as r:
+            return json.load(r).get("result"), ""
+    except urllib.error.HTTPError as e:
+        return None, f"HTTP {e.code}"
+    except (urllib.error.URLError, TimeoutError, ValueError) as e:
+        return None, str(e)
+
+
+def check():
+    token, why = get(f"/accounts/{ACCOUNT}/tokens/verify")
+    if token is None:
+        return False, f"Cloudflare did not accept it ({why})", ""
+    expires = (token.get("expires_on") or "")[:10]
+    if token.get("status") != "active":
+        return False, f"its status is {token.get('status')}", expires
+    for what, path, field, want in (
+        ("zone", "/zones?per_page=50", "name", ZONE),
+        ("account", "/accounts?per_page=50", "id", ACCOUNT),
+    ):
+        found, why = get(path)
+        if found is None:
+            return False, f"active, but its {what}s could not be listed ({why}), so its scope is unknown", expires
+        names = sorted(x[field] for x in found)
+        if want not in names:
+            return False, f"active, but cannot see the {what} {want}", expires
+        if names != [want]:
+            others = ", ".join(n for n in names if n != want)
+            return False, f"active, but reaches other {what}s too: {others}", expires
+    return True, f"active, {ZONE} and its account only", expires
+
+
+ok, detail, expires = check()
+print(json.dumps({"ok": ok, "detail": detail, "expires": expires}))
