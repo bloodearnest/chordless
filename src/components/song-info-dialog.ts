@@ -1,5 +1,5 @@
 import { Task } from '@lit/task'
-import { css, html, LitElement } from 'lit'
+import { css, html, LitElement, nothing } from 'lit'
 import { createRef, type Ref, ref } from 'lit/directives/ref.js'
 import { formatRange } from '../js/chart/chart-range.ts'
 import type { SongWithContent } from '../js/data-types.ts'
@@ -11,6 +11,7 @@ import { toast } from '../js/toast.ts'
 import { errorMessage } from '../js/utils/errors.ts'
 import type { AppModal } from './app-modal.ts'
 import './app-modal.ts'
+import { buttonStyles } from './shared-styles.ts'
 import type { Appearance, SongRangeChangeEvent } from './song-info.ts'
 import './song-info.ts'
 import type { SongVersionOpenEvent, SongVersionsChangedEvent } from './song-versions.ts'
@@ -31,6 +32,14 @@ export class SongRangeChangedEvent extends Event {
     super(SongRangeChangedEvent.type, { bubbles: true, composed: true })
     this.songId = songId
     this.value = value
+  }
+}
+
+/** The song is to be put back as it was: its key, and the rest of what edit mode changes */
+export class SongResetClickEvent extends Event {
+  static readonly type = 'song-info-dialog:reset'
+  constructor() {
+    super(SongResetClickEvent.type, { bubbles: true, composed: true })
   }
 }
 
@@ -67,21 +76,33 @@ export class SongInfoDialog extends LitElement {
   static override properties = {
     db: { attribute: false },
     library: { type: Boolean },
+    resettable: { attribute: false },
     _title: { state: true },
     _openUuid: { state: true },
     _versionsFirst: { state: true },
     _data: { state: true }, // {song, appearances, loading} given to showData()
   }
 
-  static override styles = css`
-    .first {
-      margin-bottom: 1rem;
-    }
-  `
+  static override styles = [
+    buttonStyles,
+    css`
+      .first {
+        margin-bottom: 1rem;
+      }
+
+      .reset p {
+        margin: 1.5rem 0 0.5rem;
+        color: var(--text-secondary);
+        font-size: var(--font-ui-small);
+      }
+    `,
+  ]
 
   declare db: ChordlessDB | null
   /** Shown in the library, where a song's structures are changed: not from a setlist, which keeps its own */
   declare library: boolean
+  /** What was changed of the song in edit mode can all be put back from here */
+  declare resettable: boolean
   declare _title: string
   /** The version that is open, whose others can be opened; empty where they cannot */
   declare _openUuid: string
@@ -108,6 +129,7 @@ export class SongInfoDialog extends LitElement {
     this._modal = createRef()
     this.db = null
     this.library = false
+    this.resettable = false
     this._title = ''
     this._openUuid = ''
     this._versionsFirst = false
@@ -244,6 +266,15 @@ export class SongInfoDialog extends LitElement {
     ></song-versions>`
   }
 
+  #renderReset() {
+    return html`<div class="reset">
+      <p>${t(this.library ? 'song-reset-library-text' : 'song-reset-text')}</p>
+      <button class="btn" type="button" @click=${() => this.dispatchEvent(new SongResetClickEvent())}>
+        ${t('settings-reset')}
+      </button>
+    </div>`
+  }
+
   _renderInfo({
     song = null,
     appearances = [],
@@ -268,7 +299,8 @@ export class SongInfoDialog extends LitElement {
         song
           ? html`<song-structures .uuid=${song.uuid} .db=${this.db} ?editable=${this.library}></song-structures>
             ${this._versionsFirst ? '' : versions}
-            <song-history .uuid=${song.uuid} .db=${this.db}></song-history>`
+            <song-history .uuid=${song.uuid} .db=${this.db}></song-history>
+            ${this.resettable ? this.#renderReset() : nothing}`
           : ''
       }
     `
@@ -309,5 +341,6 @@ declare global {
 declare global {
   interface GlobalEventHandlersEventMap {
     [SongRangeChangedEvent.type]: SongRangeChangedEvent
+    [SongResetClickEvent.type]: SongResetClickEvent
   }
 }

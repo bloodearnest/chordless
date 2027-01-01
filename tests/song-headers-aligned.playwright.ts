@@ -53,7 +53,12 @@ for (const viewport of [
       const plain = await layout(page, header, song)
       await enterEditMode(page, header)
       await expect(page.locator(`${header} song-bar`)).toBeVisible()
-      seen.push({ plain, editing: await layout(page, header, song) })
+      // (in edit mode a setlist's has the tempo to set too, which the library does not change)
+      const { key, ...editing } = await layout(page, header, song)
+      const { text, width, ...place } = key
+      expect(text).toMatch(/^Key: D/)
+      expect(width).toBeGreaterThan(0)
+      seen.push({ plain, editing: { ...editing, place } })
     }
     expect(seen[1]).toEqual(seen[0])
   })

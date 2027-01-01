@@ -12,11 +12,9 @@ import { expect } from '@open-wc/testing'
 import * as fc from 'fast-check'
 import type { AppHeader } from '../src/components/app-header.ts'
 import { KeyChangeEvent, type KeySelector } from '../src/components/key-selector.ts'
+import { SongDisplayChangeEvent } from '../src/components/song-bar.ts'
+import { SongResetClickEvent } from '../src/components/song-info-dialog.ts'
 import { SectionActionEvent, type SongSection } from '../src/components/song-section.ts'
-import {
-  SongDisplayChangeEvent,
-  SongResetClickEvent,
-} from '../src/components/song-settings-popover.ts'
 import type { ChordlessDB } from '../src/js/db.ts'
 import { openDefaultSpace } from '../src/js/spaces/all-spaces.ts'
 import { afterPaint } from '../src/js/telemetry/frames.ts'
@@ -167,7 +165,7 @@ describe('a song looked at in the library', () => {
           } else if (action.do === 'reset') {
             key = 'G'
             wanted = opened
-            must(view.querySelector('#library-song-settings')).dispatchEvent(
+            must(view.querySelector('#library-song-info-dialog')).dispatchEvent(
               new SongResetClickEvent()
             )
           } else toggleEditMode()

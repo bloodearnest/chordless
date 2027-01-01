@@ -3,10 +3,11 @@
  * section, and the overview's drag and add-song wiring, driven as a user does.
  */
 import { expect } from '@open-wc/testing'
-import { SongSettingsClickEvent } from '../src/components/musical-metadata-display.ts'
+import type { MusicalMetadataDisplay } from '../src/components/musical-metadata-display.ts'
 import { SongSelectEvent } from '../src/components/song-list.ts'
-import type { SongSettingsPopover } from '../src/components/song-settings-popover.ts'
+import type { TempoPopover } from '../src/components/tempo-popover.ts'
 import { getSongWithContent } from '../src/js/library/song-read.ts'
+import { setBodyEditMode } from '../src/js/setlist/edit-mode-ui.ts'
 import type { RuntimeSong } from '../src/js/setlist/runtime-songs.ts'
 import { SetlistPage } from '../src/js/setlist/setlist-page.ts'
 import { setCapoPreference } from '../src/js/settings/preferences.ts'
@@ -26,16 +27,18 @@ describe('the setlist page: corners', () => {
   const rig = useSetlistPage()
   const { $, $$ } = rig
 
-  it('opens the song settings from the musical metadata', async () => {
+  it('opens what changes the tempo from the header', async () => {
     await rig.open()
-    rig.page.showSong(0, true)
-    const popover = must($<SongSettingsPopover>('#song-settings-popover'))
-    let toggled = 0
-    popover.toggle = () => {
-      toggled++
-    }
-    must($<HTMLElement>('#musical-metadata')).dispatchEvent(new SongSettingsClickEvent())
-    expect(toggled).to.equal(1)
+    await rig.view(0)
+    setBodyEditMode(true)
+    rig.page.header.refresh()
+    const said = must($<MusicalMetadataDisplay>('#musical-metadata'))
+    await said.updateComplete
+    must(said.shadowRoot?.querySelector<HTMLElement>('[data-control="tempo"]')).click()
+    const popover = must($<TempoPopover>('#tempo-popover'))
+    expect(popover.isOpen).to.equal(true)
+    popover.close()
+    setBodyEditMode(false)
   })
 
   it('collapses a section with a details element, animating it', async () => {

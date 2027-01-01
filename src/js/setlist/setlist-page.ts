@@ -14,10 +14,6 @@ import {
 import { KeyChangeEvent, type KeySelector } from '../../components/key-selector.ts'
 import { LiveLeadEvent } from '../../components/live-status.ts'
 import {
-  type MusicalMetadataDisplay,
-  SongSettingsClickEvent,
-} from '../../components/musical-metadata-display.ts'
-import {
   MenuOverviewClickEvent,
   MenuSongClickEvent,
   type NavMenu,
@@ -43,16 +39,15 @@ import {
   type SongBar,
   SongBarStructureEvent,
   SongBarVersionEvent,
+  SongDisplayChangeEvent,
 } from '../../components/song-bar.ts'
 import type { SongDisplay } from '../../components/song-display.ts'
 import type { SongEditor } from '../../components/song-editor.ts'
-import { type SongInfoDialog, SongRangeChangedEvent } from '../../components/song-info-dialog.ts'
 import {
-  BpmChangeEvent,
-  SongDisplayChangeEvent,
+  type SongInfoDialog,
+  SongRangeChangedEvent,
   SongResetClickEvent,
-  type SongSettingsPopover,
-} from '../../components/song-settings-popover.ts'
+} from '../../components/song-info-dialog.ts'
 import type { SongStructureDialog } from '../../components/song-structure-dialog.ts'
 import type { SongTwiceDialog } from '../../components/song-twice-dialog.ts'
 import {
@@ -60,6 +55,7 @@ import {
   SongVersionEditEvent,
 } from '../../components/song-version-dialog.ts'
 import { StructureJumpEvent } from '../../components/structure-viewer.ts'
+import { BpmChangeEvent, type TempoPopover } from '../../components/tempo-popover.ts'
 import { DoubleClickToggleEvent, PadSetChoiceEvent, SongChangeEvent } from '../app/app-events.ts'
 import { runningAsIosApp } from '../app/install.ts'
 import { goTo, setPageTitle } from '../app/navigation.ts'
@@ -1055,6 +1051,11 @@ export class SetlistPage {
       event => void this.handleKeyChange(event.value),
       { signal }
     )
+    $<TempoPopover>('#tempo-popover')?.addEventListener(
+      BpmChangeEvent.type,
+      event => void this.handleBPMChange(event.value),
+      { signal }
+    )
     $<CapoSelector>('#capo-selector')?.addEventListener(
       CapoChangeEvent.type,
       event => void this.handleCapoChange(event.value),
@@ -1099,7 +1100,10 @@ export class SetlistPage {
       this._rangeChangedHandler = event => this.rangeChanged(event)
       dialog.addEventListener(SongRangeChangedEvent.type, this._rangeChangedHandler)
       dialog.addEventListener(ChartEditedEvent.type, event => this.chartEdited(event))
+      dialog.addEventListener(SongResetClickEvent.type, () => void this.#askToReset())
     }
+    // (in edit mode, as what it puts back is changed there)
+    dialog.resettable = isEditMode()
     await dialog.show(song.songId, { title: song.title, uuid: song._canonicalSong.uuid })
   }
 
@@ -1395,78 +1399,40 @@ export class SetlistPage {
       { signal }
     )
 
-    // Setup song settings popover
-    const musicalMetadata = this.root.querySelector<MusicalMetadataDisplay>('#musical-metadata')
-    const songSettingsPopover =
-      this.root.querySelector<SongSettingsPopover>('#song-settings-popover')
-    if (musicalMetadata && songSettingsPopover) {
-      // Set the trigger button for positioning
-      songSettingsPopover.setTriggerButton(musicalMetadata)
+    // The bar under the header, in edit mode: how each person shows the song, and a leader's structure and version
+    const bar = this.root.querySelector<SongBar>('#song-bar')
+    bar?.addEventListener(
+      SongBarStructureEvent.type,
+      () => void this.chooseSongStructure(this.currentSongIndex),
+      { signal }
+    )
+    bar?.addEventListener(
+      SongBarVersionEvent.type,
+      () => void this.versions.choose(this.currentSongIndex),
+      { signal }
+    )
+    this.root
+      .querySelector<SongVersionDialog>('#song-version-dialog')
+      ?.addEventListener(SongVersionEditEvent.type, () => void this.editSong(), { signal })
+    this.root
+      .querySelector<SongEditor>('#song-editor')
+      ?.addEventListener(ChartEditedEvent.type, event => this.chartEdited(event), { signal })
 
-      // Listen to musical metadata clicks (only works in edit mode)
-      musicalMetadata.addEventListener(
-        SongSettingsClickEvent.type,
-        () => songSettingsPopover.toggle(),
-        { signal }
-      )
-
-      songSettingsPopover.addEventListener(
-        BpmChangeEvent.type,
-        event => void this.handleBPMChange(event.value),
-        { signal }
-      )
-
-      // The bar under the header, in edit mode: how each person shows the song, and a leader's structure and version
-      const bar = this.root.querySelector<SongBar>('#song-bar')
-      bar?.addEventListener(
-        SongBarStructureEvent.type,
-        () => void this.chooseSongStructure(this.currentSongIndex),
-        { signal }
-      )
-      bar?.addEventListener(
-        SongBarVersionEvent.type,
-        () => void this.versions.choose(this.currentSongIndex),
-        { signal }
-      )
-      this.root
-        .querySelector<SongVersionDialog>('#song-version-dialog')
-        ?.addEventListener(SongVersionEditEvent.type, () => void this.editSong(), { signal })
-      this.root
-        .querySelector<SongEditor>('#song-editor')
-        ?.addEventListener(ChartEditedEvent.type, event => this.chartEdited(event), { signal })
-
-      // How the whole song is shown: its lyrics, its chords, both, or its lead sheet
-      bar?.addEventListener(
-        SongDisplayChangeEvent.type,
-        async event => {
-          const index = this.currentSongIndex
-          if (index < 0) return
-          if (event.display === 'sheet') await this.setMelodyMode(index, true)
-          else {
-            if (this._melodyOn.has(index)) await this.setMelodyMode(index, false)
-            await this.sections.setSongDisplay(index, event.display)
-          }
-          this.header.refresh()
-        },
-        { signal }
-      )
-
-      songSettingsPopover.addEventListener(
-        SongResetClickEvent.type,
-        async () => {
-          // Close the settings first, so the question is the only thing showing
-          songSettingsPopover.close()
-          const modal = this.root.querySelector<AppModal>('#reset-confirm-modal')
-          if (modal) {
-            const confirmed = await modal.ask()
-            if (confirmed) {
-              await this.resetCurrentSong()
-            }
-          }
-        },
-        { signal }
-      )
-    }
+    // How the whole song is shown: its lyrics, its chords, both, or its lead sheet
+    bar?.addEventListener(
+      SongDisplayChangeEvent.type,
+      async event => {
+        const index = this.currentSongIndex
+        if (index < 0) return
+        if (event.display === 'sheet') await this.setMelodyMode(index, true)
+        else {
+          if (this._melodyOn.has(index)) await this.setMelodyMode(index, false)
+          await this.sections.setSongDisplay(index, event.display)
+        }
+        this.header.refresh()
+      },
+      { signal }
+    )
   }
 
   /** Remember this user's choice for the current song, and tell the media player */
@@ -1553,6 +1519,27 @@ export class SetlistPage {
     preloadPadKeysForSongs([song])
   }
 
+  /** Put the song back as it was, if that is meant. (Its details close first, so that the question is the only thing showing) */
+  async #askToReset(): Promise<void> {
+    this.root.querySelector<SongInfoDialog>('#song-info-dialog')?.close()
+    if (await this.root.querySelector<AppModal>('#reset-confirm-modal')?.ask())
+      await this.resetCurrentSong()
+  }
+
+  /** The tempos read from charts, by chart: the header asks each time it is drawn */
+  #chartTempos = new Map<string, number | null>()
+
+  /** The song's own tempo, whatever the setlist has: the library song's, or else its chart's; null where it has none */
+  originalTempo({ _canonicalSong: own, sourceText }: RuntimeSong): number | null {
+    const kept = own?.originalTempo || own?.tempo
+    if (kept) return kept
+    const read = this.#chartTempos.get(sourceText)
+    if (read !== undefined) return read
+    const { bpm } = parseTempoMetadata(this.parser.parse(sourceText).metadata.tempo)
+    this.#chartTempos.set(sourceText, bpm || null)
+    return bpm || null
+  }
+
   async resetCurrentSong() {
     if (this.currentSongIndex < 0 || this.currentSongIndex >= this.songs.length) {
       console.warn('[resetCurrentSong] Invalid song index, returning')
@@ -1571,9 +1558,7 @@ export class SetlistPage {
     // Put the tempo back to the song's own, the library song's or else its chart's, and save it
     // (the setlist's tempo is for those who may change it). Not
     // song.metadata.tempo: once the song has been drawn again, that is the setlist's tempo.
-    const originalBPM =
-      (await this._songModel(song)).getOriginalTempo() ||
-      parseTempoMetadata(this.parser.parse(song.sourceText).metadata.tempo).bpm
+    const originalBPM = this.originalTempo(song)
     if (shared && originalBPM) await this.handleBPMChange(originalBPM)
 
     // Reset capo to 0 (using handleCapoChange to update all displays)

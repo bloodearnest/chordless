@@ -197,7 +197,7 @@ run's server: `CHORDLESS_E2E_PORT=5000 just test-e2e chromium …`. The servers'
 | `app.playwright.ts` | Themes, loading, display preferences, the menu, modals, the storage page |
 | `songs.playwright.ts` | The library, song and setlist info, importing, the bookmarklet page |
 | `song-versions.playwright.ts` | A song with several versions: one card, and choosing the version to open or add |
-| `song-settings.playwright.ts` | A song's settings in a setlist, the media player's settings |
+| `song-settings.playwright.ts` | A song's key, tempo and capo in a setlist, the media player's settings |
 | `service-worker.playwright.ts` | The service worker serving the shell, and reloading offline |
 | `dev-pages.playwright.ts` | Every page in `src/dev/` loads without errors |
 | `about.playwright.ts`, `device.playwright.ts`, `app-update.playwright.ts` | The About page, the This device page, and the update notice in the menu |

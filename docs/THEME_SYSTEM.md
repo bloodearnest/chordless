@@ -47,10 +47,15 @@ Two things a control in the header says, in two ways that are never mixed (decid
 
 - **Who has the change** is its *edge*. A warm edge under a button (`--header-everyone`, `forEveryoneStyles` in `shared-styles.ts`) means that what it
   changes is changed for everyone; it is the colour and the underline of a shared cue. What is the person's own has no mark. It is never by
-  colour alone: the button's name ends "for everyone", the key's settings say "For everyone" over them, and a list of the person's own says "Just you". It is a
+  colour alone: the button's name ends "for everyone", the popups of the key and the tempo say "For everyone" over them, and a list of the person's own says "Just you". It is a
   token of its own, as the colours of cues are the reader's to choose.
 - **Active** (a filled button) is for a *mode* that is on: edit mode (white) and the live icon (blue), and on the page the one chosen of several (blue). A value
   that is set is not active: a capo or a structure is read on its button.
+
+**What is read in the header is what is pressed** (the owner, 2027-01-01): in edit mode the key, BPM, instrument pitch and capo each become a button where they
+stand (`<musical-metadata-display>`), which opens its own popup; the time and the tuning stay text. So each has its own edge, or none: one box with them all said
+that the capo was everyone's. The order is key, capo, time, BPM (the owner), with a tuning or an instrument pitch beside the capo: all of them are about the key. Putting all of a song back is in its details
+(the Information button), in edit mode; each popup has the way back for its own value.
 
 It is marked only where there is somebody else: not in a Personal space, a setlist received by link, or on a song added for oneself, nor for someone who cannot
 change the setlist (`AccessController.changesForEveryone`). In a library, only what is saved is marked ("Edit song", which a setlist has in the dialog of the song's variants): a key there is only tried.

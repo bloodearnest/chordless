@@ -10,13 +10,14 @@ import './app-header.ts'
 import './capo-selector.ts'
 import './key-selector.ts'
 import './live-status.ts'
+import type { MetadataControl } from './musical-metadata-display.ts'
 import './musical-metadata-display.ts'
 import './pitch-selector.ts'
 import './setlist-bar.ts'
 import './setlist-sync-mark.ts'
-import type { SongDisplay } from './song-settings-popover.ts'
+import type { SongDisplay } from './song-bar.ts'
 import './song-bar.ts'
-import './song-settings-popover.ts'
+import './tempo-popover.ts'
 
 /** What the header says of the song shown */
 export interface SongShown {
@@ -35,6 +36,8 @@ export interface SongShown {
   capoKey: string
   pitch: PitchId | null
   bpm: number | null
+  /** The song's own tempo, whatever the setlist has; null where it has none */
+  originalBpm: number | null
   time: string
   /** How it is shown: '' where its sections are shown different ways */
   display: SongDisplay | ''
@@ -92,6 +95,14 @@ export interface HeaderShown {
 /** The tempo the settings show for a song that has none */
 const DEFAULT_BPM = 120
 
+/** What of a song the person may change in the header: its key and tempo are for whoever may change the setlist, and how they play it is their own */
+const changeable = (shown: HeaderShown, song: SongShown): MetadataControl[] => [
+  ...(song.mayChange && song.keys.length ? (['key'] as const) : []),
+  ...(song.mayChange ? (['tempo'] as const) : []),
+  ...(shown.pitchEnabled ? (['pitch'] as const) : []),
+  ...(shown.capoEnabled ? (['capo'] as const) : []),
+]
+
 /**
  * The header of the setlist page: the title, the song's key, capo and tempo with their settings, the bar under them in edit mode (a song's, or the
  * overview's), and the marks for the sync and the live channel. It draws what it is given and decides nothing: what is shown is worked out in one
@@ -145,6 +156,8 @@ export class SetlistHeaderView extends LitElement {
     const shown = this._shown
     const song = shown?.song ?? null
     const editing = shown?.editing ?? { song: false, overview: false }
+    const everyones = song?.forEveryone ? 'everyone' : ''
+    const mine = shown?.team ? 'you' : ''
     const opacity = shown ? (shown.faded ? 0 : 1) : nothing
     return html`
       <app-header
@@ -174,11 +187,12 @@ export class SetlistHeaderView extends LitElement {
           .onSong=${song !== null}
         ></live-status>
         <div slot="controls" class="header-controls-slot" style=${opacity === nothing ? nothing : `opacity: ${opacity}`}>
-          <!-- Musical metadata display / settings trigger -->
+          <!-- What the song is played in: in edit mode each that can be changed is a button, that opens what is slotted in for it -->
           <musical-metadata-display
             id="musical-metadata"
             style=${shown && !song ? 'display: none' : nothing}
             .editMode=${editing.song}
+            .changeable=${shown && song ? changeable(shown, song) : []}
             .everyone=${song?.forEveryone ?? false}
             .keyValue=${song?.key ?? ''}
             .capoValue=${shown?.capoEnabled ? (song?.capo ?? 0) : 0}
@@ -186,24 +200,44 @@ export class SetlistHeaderView extends LitElement {
             .instrument=${shown?.instrument ?? ''}
             .bpm=${song?.bpm ?? null}
             .timeSignature=${song?.time ?? ''}
-          ></musical-metadata-display>
-
-          <!-- Song settings popover (the key, the tempo, and reset) -->
-          <song-settings-popover
-            id="song-settings-popover"
-            .bpmValue=${song?.bpm || DEFAULT_BPM}
-            .bpmLocked=${song ? !song.mayChange : false}
-            .everyone=${song?.forEveryone ?? false}
           >
             <key-selector
               id="key-selector"
-              slot="key-selector"
+              slot="key"
+              popup-only
+              .who=${everyones}
               .value=${song?.key || '-'}
               .keys=${song?.keys ?? []}
               .originalKey=${song?.originalKey ?? ''}
               .editMode=${editing.song && Boolean(song?.mayChange)}
             ></key-selector>
-          </song-settings-popover>
+            <tempo-popover
+              id="tempo-popover"
+              slot="tempo"
+              .who=${everyones}
+              .value=${song?.bpm || DEFAULT_BPM}
+              .original=${song?.originalBpm ?? null}
+            ></tempo-popover>
+            <pitch-selector
+              id="pitch-selector"
+              slot="pitch"
+              popup-only
+              .who=${mine}
+              .value=${song?.pitch ?? ''}
+              .followed=${shown?.followedPitch ?? 'concert'}
+              .follows=${'the setlist'}
+              .editMode=${editing.song}
+            ></pitch-selector>
+            <capo-selector
+              id="capo-selector"
+              slot="capo"
+              popup-only
+              .who=${mine}
+              .value=${song?.capo ?? 0}
+              .referenceKey=${song?.capoKey ?? ''}
+              .editMode=${editing.song}
+            ></capo-selector>
+          </musical-metadata-display>
         </div>
         ${this.#renderSongBar(shown, song, editing.song)}
         <!-- The same for the overview: how the person plays this setlist (tuning, instrument pitch) -->
@@ -224,7 +258,7 @@ export class SetlistHeaderView extends LitElement {
   }
 
   /**
-   * The bar under the header, in edit mode: the song's structure, version and cue, and each person's own (how it is shown, capo, instrument pitch)
+   * The bar under the header, in edit mode: the song's version, structure and note, and how each person has it shown
    */
   #renderSongBar(shown: HeaderShown | null, song: SongShown | null, isEditing: boolean) {
     return html`
@@ -244,25 +278,7 @@ export class SetlistHeaderView extends LitElement {
         .leader=${shown?.controls ?? false}
         .team=${shown?.team ?? false}
         .forEveryone=${song?.forEveryone ?? false}
-        .capo=${shown?.capoEnabled ?? false}
-        .pitch=${shown?.pitchEnabled ?? false}
-      >
-        <capo-selector
-          id="capo-selector"
-          slot="capo"
-          .value=${song?.capo ?? 0}
-          .referenceKey=${song?.capoKey ?? ''}
-          .editMode=${isEditing}
-        ></capo-selector>
-        <pitch-selector
-          id="pitch-selector"
-          slot="pitch"
-          .value=${song?.pitch ?? ''}
-          .followed=${shown?.followedPitch ?? 'concert'}
-          .follows=${'the setlist'}
-          .editMode=${isEditing}
-        ></pitch-selector>
-      </song-bar>
+      ></song-bar>
     `
   }
 }

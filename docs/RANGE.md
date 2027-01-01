@@ -80,7 +80,7 @@ and words). A song with no range, or no key to measure it from, shows the picker
   arbitrary key). The song info judges the fit the same way and says when it is an octave off what
   is stored, so the badge never disagrees with the picker.
 - **A hint, never a gate.** A red key can be chosen as any other can.
-- **Where.** The library's song view, the setlist's song settings, and the key on a song's card in
+- **Where.** The library's song view, the list the key in a setlist's header opens, and the key on a song's card in
   edit mode. Each key's distance shown is from the key in use, as it always was; the range is
   measured from the key the chart is written in, going the near way round.
 

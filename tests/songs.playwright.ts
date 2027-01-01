@@ -17,11 +17,12 @@ test.describe('Song library', () => {
     const keySelector = page.locator('#library-key-selector')
     const firstChord = page.locator('#library-song-content song-section .chord-text').first()
     await expect(firstChord).toHaveText('G')
-    await page.locator('#library-musical-metadata').click()
     for (const key of ['A', 'Bb']) {
-      await keySelector.getByRole('button', { name: /^Key/ }).click()
+      await page.locator('#library-musical-metadata').getByRole('button', { name: /^Key/ }).click()
       await keySelector.getByRole('option', { name: new RegExp(`^${key}\\s`) }).click()
-      await expect(keySelector.getByRole('button', { name: /^Key/ })).toHaveText(key)
+      await expect(
+        page.locator('#library-musical-metadata').getByRole('button', { name: /^Key/ })
+      ).toHaveText(`Key: ${key}`)
       await expect(firstChord).toHaveText(key)
     }
   })
@@ -37,9 +38,8 @@ test.describe('Song library', () => {
     await header.getByRole('button', { name: 'Toggle edit mode' }).click()
 
     const keySelector = page.locator('#library-key-selector')
-    await page.locator('#library-musical-metadata').click()
     // (the key in use is plain on the button: the fit is for choosing a key, then out of the way)
-    const button = keySelector.getByRole('button', { name: /^Key/ })
+    const button = page.locator('#library-musical-metadata').getByRole('button', { name: /^Key/ })
     await expect(button).toHaveAccessibleName('Key: G')
     await expect(button.locator('.range-badge')).toHaveCount(0)
     await button.click()
@@ -70,7 +70,7 @@ test.describe('Song library', () => {
     )
   })
 
-  test('its settings open in edit mode only, as a setlist’s song has them, and put it back in its key', {
+  test('its key is changed in edit mode only, as a setlist’s song has it, and put back from the list or its details', {
     tag: '@logic',
   }, async ({ page }) => {
     await seedSong(page)
@@ -78,34 +78,40 @@ test.describe('Song library', () => {
     const header = page.locator('#library-app-header')
     await expect(header).toContainText('Info Test Song')
     const shown = page.locator('#library-musical-metadata')
-    const settings = page.locator('#library-song-settings')
-    const reset = settings.getByRole('button', { name: 'Reset' })
-    const choose = async (key: RegExp) => {
-      await shown.click()
-      await settings.getByRole('button', { name: /^Key/ }).click()
-      await settings.getByRole('option', { name: key }).click()
+    const key = shown.getByRole('button', { name: /^Key/ })
+    const list = page.locator('#library-key-selector')
+    const details = page.locator('#library-song-info-dialog')
+    const edit = header.getByRole('button', { name: 'Toggle edit mode' })
+    const choose = async (name: RegExp) => {
+      await key.click()
+      await list.getByRole('option', { name }).click()
     }
-    await shown.click()
-    await expect(reset).toBeHidden()
+    await expect(shown).toContainText('Key: G')
+    await expect(key).toHaveCount(0)
 
-    await header.getByRole('button', { name: 'Toggle edit mode' }).click()
-    await choose(/^A\s/)
-    await expect(shown).toContainText('Key: A')
+    await edit.click()
     // (a tempo is not tried here)
-    await expect(settings.getByText('BPM')).toHaveCount(0)
-    await page.keyboard.press('Escape')
+    await expect(shown.getByRole('button')).toHaveCount(1)
+    await choose(/^A\s/)
+    await expect(key).toHaveText('Key: A')
     // (a song is only tried here: leaving edit mode keeps the key for now, and opening it again does not)
-    await header.getByRole('button', { name: 'Toggle edit mode' }).click()
+    await edit.click()
     await expect(shown).toContainText('Key: A')
     await page.reload()
     await expect(shown).toContainText('Key: G')
 
-    await header.getByRole('button', { name: 'Toggle edit mode' }).click()
+    await edit.click()
     await choose(/^A\s/)
-    await expect(shown).toContainText('Key: A')
-    await reset.click()
-    await expect(shown).toContainText('Key: G')
-    await expect(reset).toBeHidden()
+    await expect(key).toHaveText('Key: A')
+    await key.click()
+    await list.getByRole('button', { name: 'Back to G' }).click()
+    await expect(key).toHaveText('Key: G')
+
+    await choose(/^A\s/)
+    await expect(key).toHaveText('Key: A')
+    await header.locator('.info-button').click()
+    await details.getByRole('button', { name: 'Reset to Defaults' }).click()
+    await expect(key).toHaveText('Key: G')
   })
 })
 
@@ -314,9 +320,8 @@ test.describe('Song info', () => {
     // (the key picker has it, without a reload)
     await page.keyboard.press('Escape')
     await header.getByRole('button', { name: 'Toggle edit mode' }).click()
-    await page.locator('#library-musical-metadata').click()
     const keySelector = page.locator('#library-key-selector')
-    await keySelector.getByRole('button', { name: /^Key/ }).click()
+    await page.locator('#library-musical-metadata').getByRole('button', { name: /^Key/ }).click()
     await expect(keySelector.getByRole('option', { name: /^A\s/ })).toHaveAccessibleName(
       'A +2, E4–F#5, too high'
     )

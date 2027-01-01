@@ -1,10 +1,8 @@
 // A setlist's song settings and the media player's settings
 
 import type { MusicalMetadataDisplay } from '../src/components/musical-metadata-display.ts'
-import type { SongSettingsPopover } from '../src/components/song-settings-popover.ts'
 import type { ChordProRecord } from '../src/js/data-types.ts'
 import { expect, fromDB, openSeededSong, seedSong, test } from './fixtures.ts'
-import { must } from './must.ts'
 
 test.describe('Song settings', () => {
   test("this user's click and pad choices for a song stay on this device, and reach the player", async ({
@@ -14,7 +12,7 @@ test.describe('Song settings', () => {
     const openSong = () => openSeededSong(page, 'media-prefs-setlist')
     await openSong()
     // Not here: it is on the player, which edits the song being viewed
-    await expect(page.locator('song-settings-popover').getByLabel('Click:')).toHaveCount(0)
+    await expect(page.locator('#app-header').getByLabel('Click:')).toHaveCount(0)
     const player = page.locator('#media-player')
     await player.evaluate(element => {
       ;(element as unknown as { _collapsed: boolean })._collapsed = false
@@ -73,8 +71,8 @@ test.describe('Song settings', () => {
       .toBe(72)
     await page.locator('#app-header').getByRole('button', { name: 'Toggle edit mode' }).click()
     await expect(metadata).toHaveAttribute('edit-mode')
-    await metadata.click()
-    const popover = page.locator('song-settings-popover')
+    await metadata.getByRole('button', { name: /^BPM: 72/ }).click()
+    const popover = page.locator('tempo-popover')
     await popover.getByRole('button', { name: 'Increase BPM' }).click()
     await expect(popover.locator('.bpm-value')).toHaveText('73')
     await expect
@@ -89,37 +87,31 @@ test.describe('Song settings', () => {
       .toBe(73)
   })
 
-  test('the song settings show no capo, label or value, while the capo is off', {
+  test('the header has no capo to choose while the capo is off', {
     tag: '@logic',
   }, async ({ page }) => {
     await seedSong(page, { setlistId: 'no-capo-setlist' })
     await openSeededSong(page, 'no-capo-setlist')
     await page.locator('#app-header').getByRole('button', { name: 'Toggle edit mode' }).click()
-    await page.locator('#musical-metadata').click()
-
-    const popover = page.locator('song-settings-popover')
-    await expect(popover.getByRole('button', { name: /^Key/ })).toBeVisible()
-    await expect(popover.getByRole('button', { name: /^Capo/ })).toBeHidden()
-    await expect(popover.locator('#capo-selector')).toBeHidden()
-    // (nor the bar under the header)
-    await expect(page.locator('song-bar').getByRole('button', { name: /^Capo:/ })).toHaveCount(0)
-
-    // The BPM row is still a row of its own, under the key
-    const key = await popover.getByRole('button', { name: /^Key/ }).boundingBox()
-    const bpm = await popover.getByRole('button', { name: 'Decrease BPM' }).boundingBox()
-    expect(must(bpm).y).toBeGreaterThan(must(key).y + must(key).height - 1)
+    const metadata = page.locator('#musical-metadata')
+    await expect(metadata.getByRole('button', { name: /^Key/ })).toBeVisible()
+    await expect(metadata.getByRole('button', { name: /^BPM/ })).toBeVisible()
+    await expect(metadata.getByRole('button', { name: /^Capo/ })).toHaveCount(0)
   })
 
-  test('choosing a capo in the bar under the header changes it, and keeps it', async ({ page }) => {
+  test('choosing a capo in the header changes it, and keeps it', async ({ page }) => {
     await seedSong(page, { setlistId: 'capo-test-setlist' })
     await page.evaluate(() => localStorage.setItem('enable_capo', 'true'))
     await openSeededSong(page, 'capo-test-setlist')
     await page.locator('#app-header').getByRole('button', { name: 'Toggle edit mode' }).click()
 
-    const bar = page.locator('song-bar')
-    await bar.getByRole('button', { name: /^Capo:/ }).click()
-    await bar.getByRole('option', { name: /^2\b/ }).click()
-    await expect(bar.getByRole('button', { name: /^Capo:/ })).toHaveText(/2$/)
+    const capo = page.locator('#musical-metadata').getByRole('button', { name: /^Capo:/ })
+    await expect(capo).toHaveText('Capo: 0')
+    await capo.click()
+    await page.locator('#capo-selector').getByRole('option', { name: /^2\b/ }).click()
+    await expect(capo).toHaveText('Capo: 2')
+    // (the button that opened the list has the focus again)
+    await expect(capo).toBeFocused()
     const capoShown = () =>
       page.locator('#musical-metadata').evaluate(m => (m as MusicalMetadataDisplay).capoValue)
     await expect.poll(capoShown).toBe(2)
@@ -147,7 +139,6 @@ test.describe('Song settings', () => {
     await openSeededSong(page, 'reset-all-setlist')
     await page.locator('#app-header').getByRole('button', { name: 'Toggle edit mode' }).click()
     const metadata = page.locator('#musical-metadata')
-    const popover = page.locator('song-settings-popover')
     const shown = () =>
       metadata.evaluate(element => {
         const m = element as MusicalMetadataDisplay
@@ -156,18 +147,22 @@ test.describe('Song settings', () => {
     // (the setlist plays it in A; the chart's own key is G)
     await expect.poll(shown).toMatchObject({ key: 'A', bpm: 72 })
 
-    // Change all three: the capo in the bar under the header, the tempo and key in the settings
-    const bar = page.locator('song-bar')
-    await bar.getByRole('button', { name: /^Capo:/ }).click()
-    await bar.getByRole('option', { name: /^2\b/ }).click()
-    await metadata.click()
-    await popover.getByRole('button', { name: 'Increase BPM' }).click()
-    await popover.getByRole('button', { name: /^Key/ }).click()
-    await popover.getByRole('option', { name: /^D\b/ }).first().click()
+    // Change all three, each from its own button in the header
+    await metadata.getByRole('button', { name: /^Capo:/ }).click()
+    await page.locator('#capo-selector').getByRole('option', { name: /^2\b/ }).click()
+    await metadata.getByRole('button', { name: /^BPM:/ }).click()
+    await page.locator('tempo-popover').getByRole('button', { name: 'Increase BPM' }).click()
+    await page.keyboard.press('Escape')
+    await metadata.getByRole('button', { name: /^Key:/ }).click()
+    await page.locator('#key-selector').getByRole('option', { name: /^D\b/ }).first().click()
     await expect.poll(shown).toMatchObject({ key: 'D', bpm: 73, capo: 2 })
 
-    // Reset it: to the song's own key, tempo and no capo
-    await popover.getByRole('button', { name: 'Reset to Defaults' }).click()
+    // Reset it, from its details: to the song's own key, tempo and no capo
+    await page.locator('#app-header').getByRole('button', { name: 'Information' }).click()
+    await page
+      .locator('#song-info-dialog')
+      .getByRole('button', { name: 'Reset to Defaults' })
+      .click()
     const modal = page.locator('#reset-confirm-modal')
     await expect(modal).toHaveAttribute('open', '')
     await modal.locator('.modal-btn-confirm').click()
@@ -182,23 +177,26 @@ test.describe('Song settings', () => {
     await expect.poll(shown).toMatchObject({ key: 'G', bpm: 72, capo: 0 })
   })
 
-  test('asking to reset a song closes the settings popover, which would cover the question', {
+  test('asking to reset a song, in edit mode, closes its details, which would cover the question', {
     tag: '@logic',
   }, async ({ page }) => {
     await seedSong(page, { setlistId: 'reset-test-setlist' })
     await openSeededSong(page, 'reset-test-setlist')
-    await page.locator('#app-header').getByRole('button', { name: 'Toggle edit mode' }).click()
-    await expect(page.locator('#musical-metadata')).toHaveAttribute('edit-mode')
-    await page.locator('#musical-metadata').click()
-    const popover = page.locator('song-settings-popover')
-    await expect
-      .poll(() => popover.evaluate(element => (element as SongSettingsPopover).isOpen()))
-      .toBe(true)
+    const info = page.locator('#app-header').getByRole('button', { name: 'Information' })
+    const details = page.locator('#song-info-dialog app-modal')
+    const reset = details.getByRole('button', { name: 'Reset to Defaults' })
+    await info.click()
+    await expect(details.locator('song-history')).toBeAttached()
+    await expect(reset).toHaveCount(0)
+    await page.keyboard.press('Escape')
+    await expect(details).not.toHaveAttribute('open', '')
 
-    await popover.getByRole('button', { name: 'Reset to Defaults' }).click()
+    await page.locator('#app-header').getByRole('button', { name: 'Toggle edit mode' }).click()
+    await info.click()
+    await reset.click()
     const modal = page.locator('#reset-confirm-modal')
     await expect(modal).toHaveAttribute('open', '')
-    expect(await popover.evaluate(element => (element as SongSettingsPopover).isOpen())).toBe(false)
+    await expect(details).not.toHaveAttribute('open', '')
 
     await modal.getByRole('button', { name: 'Cancel' }).click()
     await expect(modal).not.toHaveAttribute('open', '')
@@ -343,10 +341,10 @@ test.describe('The melody range in the song settings', () => {
     await seedSong(page, { setlistId: 'range-test-setlist', range: 'D4-E5' })
     await openSeededSong(page, 'range-test-setlist')
     await page.locator('#app-header').getByRole('button', { name: 'Toggle edit mode' }).click()
-    await page.locator('#musical-metadata').click()
     const key = page.locator('#key-selector')
-    await expect(key.getByRole('button', { name: /^Key/ })).toHaveAccessibleName('Key: A')
-    await key.getByRole('button', { name: /^Key/ }).click()
+    const button = page.locator('#musical-metadata').getByRole('button', { name: /^Key/ })
+    await expect(button).toHaveAccessibleName('Key: A')
+    await button.click()
     // (the key in use is marked in the list, where keys are chosen: A is F#5, too high)
     await expect(key.getByRole('option', { name: /^A,/ })).toHaveAccessibleName(
       'A, E4–F#5, too high'
@@ -361,43 +359,28 @@ test.describe('The melody range in the song settings', () => {
   })
 })
 
-test.describe('Popups in the song settings', () => {
-  test('a tap outside the key picker, or Esc, closes it and leaves the settings open', async ({
+test.describe('Popups of the header', () => {
+  test('a tap outside the key picker, or Esc, closes it and leaves edit mode on', async ({
     page,
   }) => {
     await seedSong(page, { setlistId: 'popup-test-setlist' })
     await openSeededSong(page, 'popup-test-setlist')
-    await page.locator('#app-header').getByRole('button', { name: 'Toggle edit mode' }).click()
-    await expect(page.locator('#musical-metadata')).toHaveAttribute('edit-mode')
-    await page.locator('#musical-metadata').click()
-    const settings = page.locator('song-settings-popover')
-    await expect
-      .poll(() => settings.evaluate(element => (element as SongSettingsPopover).isOpen()))
-      .toBe(true)
-
-    const key = page.locator('#key-selector')
-    const options = key.getByRole('listbox')
-    const keyButton = key.getByRole('button', { name: /^Key/ })
-    await keyButton.click()
+    const header = page.locator('#app-header')
+    await header.getByRole('button', { name: 'Toggle edit mode' }).click()
+    const button = page.locator('#musical-metadata').getByRole('button', { name: /^Key/ })
+    const options = page.locator('#key-selector').getByRole('listbox')
+    await button.click()
     await expect(options).toBeVisible()
-    await expect(keyButton).toHaveAttribute('aria-expanded', 'true')
 
     // A tap outside. (iPadOS before 18.3 left a popover open for this.)
     await page.mouse.click(5, 300)
     await expect(options).toBeHidden()
-    await expect(keyButton).toHaveAttribute('aria-expanded', 'false')
-    expect(await settings.evaluate(element => (element as SongSettingsPopover).isOpen())).toBe(true)
 
-    await keyButton.click()
+    await button.click()
     await expect(options).toBeVisible()
     await page.keyboard.press('Escape')
     await expect(options).toBeHidden()
-    expect(await settings.evaluate(element => (element as SongSettingsPopover).isOpen())).toBe(true)
-
-    // The next Esc is the settings'
-    await page.keyboard.press('Escape')
-    await expect
-      .poll(() => settings.evaluate(element => (element as SongSettingsPopover).isOpen()))
-      .toBe(false)
+    await expect(button).toBeFocused()
+    await expect(header).toHaveAttribute('edit-mode', '')
   })
 })

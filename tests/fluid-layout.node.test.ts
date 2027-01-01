@@ -36,8 +36,6 @@ const REM_PX = 16
 const ALLOWED: Record<string, string> = {
   'src/components/nav-menu.ts: min-width: 250px':
     'a menu, capped by max-width: 90vw below it, so it is never wider than the screen',
-  'src/components/song-settings-popover.ts: min-width: 250px':
-    'a popover, capped by max-width: 90vw below it, so it is never wider than the screen',
 }
 
 function filesUnder(dir: string, extensions: string[]): string[] {

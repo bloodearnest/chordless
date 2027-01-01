@@ -6,7 +6,7 @@ import { forEveryoneStyles } from './shared-styles.ts'
 
 /**
  * A button of the bar under the header (<song-bar>): an icon in a box, as the header's "Key: G" is in edit mode, with a value on it
- * ("2" for the capo), or its words beside it where there is room (a tablet). A click is the button's own: listen for `click`.
+ * ("B♭" for the instrument), or its words beside it where there is room (a tablet). A click is the button's own: listen for `click`.
  *
  * Its colours are the text's round it (currentColor).
  */
@@ -19,7 +19,6 @@ export class BarButton extends LitElement {
   static override properties = {
     icon: { type: String },
     label: { type: String },
-    name: { type: String },
     value: { type: String },
     words: { type: String },
     everyone: { type: Boolean },
@@ -29,8 +28,6 @@ export class BarButton extends LitElement {
   declare icon: IconName
   /** What it is, and what is chosen, in full: for a screen reader, and on hover */
   declare label: string
-  /** What the value is of ("Capo"), before it where there is room */
-  declare name: string
   /** What is chosen, short enough to be there on a phone too */
   declare value: string
   /** What it is, or what is chosen, shown only where there is room */
@@ -44,7 +41,6 @@ export class BarButton extends LitElement {
     super()
     this.icon = 'edit'
     this.label = ''
-    this.name = ''
     this.value = ''
     this.words = ''
     this.everyone = false
@@ -88,18 +84,15 @@ export class BarButton extends LitElement {
       flex: none;
     }
     .value,
-    .name,
     .words {
       min-width: 0;
       overflow: hidden;
       text-overflow: ellipsis;
     }
-    .name,
     .words {
       display: none;
     }
     @media (min-width: 48rem) {
-      .name,
       .words {
         display: inline;
       }
@@ -118,7 +111,7 @@ export class BarButton extends LitElement {
       aria-haspopup=${this.list ? 'listbox' : nothing}
       aria-label=${label}
       title=${label}
-    ><app-icon name=${this.icon} size="20"></app-icon>${this.name ? html`<span class="name">${this.name}</span>` : nothing}${this.value ? html`<span class="value">${this.value}</span>` : nothing}${this.words ? html`<span class="words">${this.words}</span>` : nothing}</button>`
+    ><app-icon name=${this.icon} size="20"></app-icon>${this.value ? html`<span class="value">${this.value}</span>` : nothing}${this.words ? html`<span class="words">${this.words}</span>` : nothing}</button>`
   }
 }
 

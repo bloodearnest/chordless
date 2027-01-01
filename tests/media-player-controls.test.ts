@@ -3,7 +3,8 @@
  * knobs, and what it shows. (Starting and stopping songs is in media-player-playback.test.ts.)
  */
 import { expect } from '@open-wc/testing'
-import { type BarMenu, BarMenuChooseEvent } from '../src/components/bar-menu.ts'
+import { BarMenuChooseEvent } from '../src/components/bar-menu.ts'
+import type { PlayerMenu } from '../src/components/player-menu.ts'
 import '../src/components/media-player.ts'
 import type { MediaPlayer } from '../src/components/media-player.ts'
 import { MediaSettingsChangeEvent } from '../src/components/media-player-settings.ts'
@@ -126,7 +127,7 @@ describe('the media player', () => {
 
   describe('the pads for a song', () => {
     const WARM = { id: 'warm', name: 'Warm', spaceId: 's' }
-    const menu = () => $('player-menu.song-pads') as BarMenu | null
+    const menu = () => $('player-menu.song-pads') as PlayerMenu | null
     const view = async (padSetId?: string) => {
       player._currentSongId = 'a-song'
       player._currentPadSetId = padSetId

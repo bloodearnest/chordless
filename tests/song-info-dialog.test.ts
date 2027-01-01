@@ -1,7 +1,7 @@
 import { expect } from '@open-wc/testing'
 import '../src/components/song-info-dialog.ts'
 import { SongRangeChangeEvent } from '../src/components/song-info.ts'
-import { SongRangeChangedEvent } from '../src/components/song-info-dialog.ts'
+import { SongRangeChangedEvent, SongResetClickEvent } from '../src/components/song-info-dialog.ts'
 import { SongVersionOpenEvent, SongVersionsChangedEvent } from '../src/components/song-versions.ts'
 import { createSpace, deleteSpace, updateSpace } from '../src/js/spaces/space.ts'
 import { must } from './must.ts'
@@ -130,6 +130,26 @@ describe('song-info-dialog', () => {
     await dialog.updateComplete
     expect(modal().heading).to.equal('Fast Song')
     expect(dialog.shadowRoot.querySelector('song-info').song.title).to.equal('Fast Song')
+  })
+
+  it('offers to put the song back only where it can be, and says what that is in a setlist and in the library', async () => {
+    await setUp()
+    dialog.show('fast')
+    await loaded()
+    const reset = () => dialog.shadowRoot.querySelector('.reset')
+    expect(reset()).to.equal(null)
+
+    dialog.resettable = true
+    await dialog.updateComplete
+    expect(reset().textContent).to.contain('tempo and capo')
+    dialog.library = true
+    await dialog.updateComplete
+    expect(reset().textContent).to.contain('key').and.not.contain('capo')
+
+    let asked = 0
+    dialog.addEventListener(SongResetClickEvent.type, () => asked++)
+    reset().querySelector('button').click()
+    expect(asked).to.equal(1)
   })
 
   it('closes when the song it is showing is deleted, but not when only its versions change', async () => {

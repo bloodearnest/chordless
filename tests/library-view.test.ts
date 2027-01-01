@@ -7,16 +7,15 @@
 import { expect } from '@open-wc/testing'
 import type { AppHeader } from '../src/components/app-header.ts'
 import { KeyChangeEvent, type KeySelector } from '../src/components/key-selector.ts'
-import { SongSettingsClickEvent } from '../src/components/musical-metadata-display.ts'
+import type { MusicalMetadataDisplay } from '../src/components/musical-metadata-display.ts'
 import type { ScoreView } from '../src/components/score-view.ts'
-import type { SongBar } from '../src/components/song-bar.ts'
-import { type SongInfoDialog, SongRangeChangedEvent } from '../src/components/song-info-dialog.ts'
-import { SectionActionEvent, type SongSection } from '../src/components/song-section.ts'
+import { type SongBar, SongDisplayChangeEvent } from '../src/components/song-bar.ts'
 import {
-  SongDisplayChangeEvent,
+  type SongInfoDialog,
+  SongRangeChangedEvent,
   SongResetClickEvent,
-  type SongSettingsPopover,
-} from '../src/components/song-settings-popover.ts'
+} from '../src/components/song-info-dialog.ts'
+import { SectionActionEvent, type SongSection } from '../src/components/song-section.ts'
 import { setRouter } from '../src/js/app/navigation.ts'
 import type { ChordlessDB } from '../src/js/db.ts'
 import { getSongUserPrefs } from '../src/js/library/song-user-prefs.ts'
@@ -597,21 +596,28 @@ describe('the library view, with a song open', function () {
     })
   })
 
-  describe('the settings', () => {
-    it('open under what the header says of the song, with no tempo to try, and close with a reset', async () => {
+  describe('what the header says of the song', () => {
+    it('has the key to change, in edit mode, and no tempo to try', async () => {
       await open()
+      const said = control<MusicalMetadataDisplay>('library-musical-metadata')
+      const buttons = () =>
+        Array.from(must(said.shadowRoot).querySelectorAll('button'), each => each.dataset.control)
+      expect(buttons()).to.deep.equal([])
       toggleEditMode()
-      const settings = control<SongSettingsPopover>('library-song-settings')
-      const said = control('library-musical-metadata')
-      said.dispatchEvent(new SongSettingsClickEvent())
-      expect([settings.isOpen(), settings.triggerButton === said]).to.deep.equal([true, true])
-      expect(settings.shadowRoot?.querySelector('.bpm-value')).to.equal(null)
-      settings.dispatchEvent(new SongResetClickEvent())
-      expect(settings.isOpen()).to.equal(false)
-      said.dispatchEvent(new SongSettingsClickEvent())
-      expect(settings.isOpen()).to.equal(true)
-      said.dispatchEvent(new SongSettingsClickEvent())
-      expect(settings.isOpen()).to.equal(false)
+      await until(() => buttons().length > 0, 'the key to be a button')
+      expect(buttons()).to.deep.equal(['key'])
+      const picker = control<KeySelector>('library-key-selector')
+      must(said.shadowRoot?.querySelector('button')).click()
+      expect(picker._popup.isOpen).to.equal(true)
+      picker._popup.close()
+    })
+
+    it('can be put back from the song’s details, in edit mode', async () => {
+      await open()
+      const dialog = control<SongInfoDialog>('library-song-info-dialog')
+      expect(dialog.resettable).to.equal(false)
+      toggleEditMode()
+      await until(() => dialog.resettable, 'the reset to be offered')
     })
   })
 
@@ -623,7 +629,7 @@ describe('the library view, with a song open', function () {
       control<KeySelector>('library-key-selector').dispatchEvent(new KeyChangeEvent('A'))
       await until(() => keyShown() === 'A' && sections()[1]?.hideMode === 'chords', 'the song in A')
 
-      control('library-song-settings').dispatchEvent(new SongResetClickEvent())
+      control('library-song-info-dialog').dispatchEvent(new SongResetClickEvent())
 
       await until(() => keyShown() === 'G', 'the song to be shown in G again')
       await until(() => sections()[1]?.hideMode === 'none', 'the section to be shown as it starts')
@@ -701,7 +707,7 @@ describe('the library view, with a song open', function () {
       outlet.append(view)
       await view.updateComplete
       toggleEditMode()
-      control('library-song-settings').dispatchEvent(new SongResetClickEvent())
+      control('library-song-info-dialog').dispatchEvent(new SongResetClickEvent())
       await nothingFor()
       expect(view.querySelector('song-display')).to.equal(null)
       toggleEditMode()
@@ -713,7 +719,7 @@ describe('the library view, with a song open', function () {
       toggleEditMode()
       section(1).dispatchEvent(new SectionActionEvent(0, 1, 'show-none'))
       await until(() => section(1).isHidden, 'the section to be hidden')
-      control('library-song-settings').dispatchEvent(new SongResetClickEvent())
+      control('library-song-info-dialog').dispatchEvent(new SongResetClickEvent())
       await until(() => !section(1).isHidden, 'the section to be back')
       expect(keyShown()).to.equal(undefined)
     })
@@ -725,7 +731,7 @@ describe('the library view, with a song open', function () {
       toggleEditMode()
       selector.dispatchEvent(new KeyChangeEvent('A'))
       await until(() => selector.value === 'A', 'the song in A')
-      control('library-song-settings').dispatchEvent(new SongResetClickEvent())
+      control('library-song-info-dialog').dispatchEvent(new SongResetClickEvent())
       await until(() => selector.value === 'D', 'the key to be the original')
     })
   })

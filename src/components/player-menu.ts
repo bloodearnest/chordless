@@ -7,6 +7,19 @@ import { twoLinesStyles } from './two-lines-styles.ts'
  * list is translucent as the player is. It works as a <bar-menu> does.
  */
 export class PlayerMenu extends BarMenu {
+  static override properties = {
+    ...BarMenu.properties,
+    name: { type: String },
+  }
+
+  /** What the value is of ("Pads") */
+  declare name: string
+
+  constructor() {
+    super()
+    this.name = ''
+  }
+
   static override styles = [
     BarMenu.styles,
     twoLinesStyles,
