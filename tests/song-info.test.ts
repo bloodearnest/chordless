@@ -368,7 +368,7 @@ describe('song-info', () => {
       { ccliNumber: '333' },
     ]) {
       const info = await show({ song: song(where) })
-      const link = info.shadowRoot?.querySelector('a.ccli-link') as HTMLAnchorElement
+      const link = info.shadowRoot?.querySelector('.source a.ccli-link') as HTMLAnchorElement
       expect(link.href).to.match(/songselect\.ccli\.com\/songs\/\d{3}$/)
     }
   })

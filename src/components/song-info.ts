@@ -208,6 +208,7 @@ export class SongInfo extends LitElement {
     .source {
       display: flex;
       flex-wrap: wrap;
+      align-items: center;
       gap: 0.25rem 0.5rem;
     }
 
@@ -342,7 +343,7 @@ export class SongInfo extends LitElement {
           <div class="modal-left-column">
             <div class="modal-info-item">
               <div class="modal-info-label">${t('song-info-source')}</div>
-              <div class="modal-info-value source">${renderSourceTags(this.badge, this.song)}</div>
+              <div class="modal-info-value source">${renderSourceTags(this.badge, this.song)} ${this._renderSongSelectLink()}</div>
             </div>
             ${
               this.song.artist
@@ -586,9 +587,33 @@ export class SongInfo extends LitElement {
     return Boolean(copyright) && plain(this.song?.metadata?.ccliTrailer ?? '').includes(copyright)
   }
 
-  _renderCCLI() {
+  _ccliNumber() {
     const metadata = this.song?.metadata
-    const ccliNumber = metadata?.ccli || metadata?.ccliSongNumber || this.song?.ccliNumber
+    return metadata?.ccli || metadata?.ccliSongNumber || this.song?.ccliNumber
+  }
+
+  /** The song's page on SongSelect, for any song with a CCLI number: one from elsewhere may be there too */
+  _renderSongSelectLink() {
+    const ccliNumber = this._ccliNumber()
+    if (!ccliNumber) return ''
+    return html`<a
+      href="https://songselect.ccli.com/songs/${ccliNumber}"
+      target="_blank"
+      rel="noopener noreferrer"
+      class="ccli-link"
+    >
+      <img
+        src="https://songselect.ccli.com/favicon.ico"
+        alt=${t('song-info-songselect')}
+        class="songselect-logo"
+      />
+      ${t('song-info-view')}
+    </a>`
+  }
+
+  _renderCCLI() {
+    const ccliNumber = this._ccliNumber()
+    const metadata = this.song?.metadata
     const ccliTrailer = metadata?.ccliTrailer
 
     if (!ccliNumber && !ccliTrailer) {
@@ -604,19 +629,6 @@ export class SongInfo extends LitElement {
                 <div class="modal-info-label">${t('song-info-ccli')}</div>
                 <div class="modal-info-value">
                   ${ccliNumber}
-                  <a
-                    href="https://songselect.ccli.com/songs/${ccliNumber}"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    class="ccli-link"
-                  >
-                    <img
-                      src="https://songselect.ccli.com/favicon.ico"
-                      alt=${t('song-info-songselect')}
-                      class="songselect-logo"
-                    />
-                    ${t('song-info-view')}
-                  </a>
                 </div>
               </div>
             `
