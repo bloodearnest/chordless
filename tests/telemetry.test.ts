@@ -446,6 +446,7 @@ describe('the sampler', () => {
     // (this is not the sync's: a call of its own is a trace of its own, kept)
     pageProvider(SAMPLED_ID)
     await timedFetch()(`${DRIVE}other`)
+    await waitUntil(() => names().length > 0, 'the fetch span to be exported')
     expect(names()).to.deep.equal(['GET'])
   })
 })
