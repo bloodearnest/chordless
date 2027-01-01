@@ -473,11 +473,14 @@ describe('the setlist page: sections, key, tempo and capo', () => {
       await rig.page.handleKeyChange('A')
       await rig.page.handleBPMChange(120)
       await waitUntil(
-        () => meta()?.includes('Key: A BPM: 120'),
+        () => meta()?.includes('Key: A Time: 4/4 BPM: 120'),
         'the card shows the new key and tempo'
       )
       await rig.page.resetCurrentSong()
-      await waitUntil(() => meta()?.includes('Key: G BPM: 90'), 'the card shows them put back')
+      await waitUntil(
+        () => meta()?.includes('Key: G Time: 4/4 BPM: 90'),
+        'the card shows them put back'
+      )
     })
 
     it('is changed by a user who can only read too, but not with no song, or with no key', async () => {

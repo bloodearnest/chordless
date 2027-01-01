@@ -603,14 +603,15 @@ export class SongCard extends LitElement {
       items.push(`Key: ${keys}`)
     }
 
+    // (in the order of a song's header: <musical-metadata-display>)
+    if (metadata.timeSignature) {
+      items.push(`Time: ${metadata.timeSignature}`)
+    }
+
     const tempo = this._tempo()
     if (tempo) {
       // (a chart may say "61 bpm": the unit is in the label)
       items.push(`BPM: ${String(tempo).replace(/\s*bpm$/i, '')}`)
-    }
-
-    if (metadata.timeSignature) {
-      items.push(`Time: ${metadata.timeSignature}`)
     }
 
     return items.join('   ')
