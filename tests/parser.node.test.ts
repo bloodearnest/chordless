@@ -9,7 +9,7 @@
  */
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import fc from 'fast-check'
+import * as fc from 'fast-check'
 import { ChordProParser } from '../src/js/chart/parser.ts'
 import type { ChartSection, ParsedChart } from '../src/js/data-types.ts'
 
@@ -135,8 +135,8 @@ const expected = (model: Model): ParsedChart => ({
   })),
 })
 
-test('a chart written as ChordPro is read back as it was, however the file is laid out', () => {
-  fc.assert(
+test('a chart written as ChordPro is read back as it was, however the file is laid out', async () => {
+  await fc.assert(
     fc.property(chartArb, layoutArb, (model, layout) => {
       const text = write(model as Model, layout)
       assert.deepEqual(parse(text), expected(model as Model))
@@ -145,8 +145,8 @@ test('a chart written as ChordPro is read back as it was, however the file is la
   )
 })
 
-test('a key does not change the chords written in it', () => {
-  fc.assert(
+test('a key does not change the chords written in it', async () => {
+  await fc.assert(
     fc.property(chartArb, fc.constantFrom(...KEYS), (model, key) => {
       const withKey = { ...model, metadata: { ...model.metadata, key } } as Model
       assert.deepEqual(
@@ -158,7 +158,7 @@ test('a key does not change the chords written in it', () => {
   )
 })
 
-test('any text is read without an error, and nothing on a line is lost or added but its brackets and spaces', () => {
+test('any text is read without an error, and nothing on a line is lost or added but its brackets and spaces', async () => {
   const anyText = fc.string({
     unit: fc.oneof(
       { weight: 4, arbitrary: fc.constantFrom('a', 'b', ' ', '  ', 'é') },
@@ -181,7 +181,7 @@ test('any text is read without an error, and nothing on a line is lost or added 
     maxLength: 120,
   })
   const bare = (text: string) => text.replace(/[[\]\s]/g, '')
-  fc.assert(
+  await fc.assert(
     fc.property(anyText, text => {
       const chart = parse(text)
       const lines = chart.sections.flatMap(section => section.lines)
@@ -274,8 +274,8 @@ test('a line of two directives is read as both: a label is not lost to a key cha
   assert.equal(chart.metadata.key, 'C')
 })
 
-test('a key change is the key of the sections after it, wherever it is written', () => {
-  fc.assert(
+test('a key change is the key of the sections after it, wherever it is written', async () => {
+  await fc.assert(
     fc.property(
       fc.array(
         fc.record({

@@ -13,7 +13,7 @@
  */
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import fc from 'fast-check'
+import * as fc from 'fast-check'
 import { baseAfterAttempts, mergeSpaceRecord } from '../src/js/sync/space-data-merge.ts'
 import type { SpaceRecord } from '../src/js/sync/space-data-records.ts'
 import { sameContent } from '../src/js/sync/space-data-records.ts'
@@ -205,8 +205,8 @@ const ids = (list: SpaceSetlist) => list.songs.map(song => song.songId)
 
 // ---- the rules ----
 
-test('an edit nobody else made is kept, and so is one only the server made', () => {
-  fc.assert(
+test('an edit nobody else made is kept, and so is one only the server made', async () => {
+  await fc.assert(
     fc.property(baseArb, editsArb, editsArb, (base, mine, theirs) => {
       const local = applyAll(base, mine)
       const remote = applyAll({ ...base, version: 2 }, theirs)
@@ -221,8 +221,8 @@ test('an edit nobody else made is kept, and so is one only the server made', () 
   )
 })
 
-test('both sides making the same edit is no conflict, and changes nothing', () => {
-  fc.assert(
+test('both sides making the same edit is no conflict, and changes nothing', async () => {
+  await fc.assert(
     fc.property(baseArb, editsArb, (base, edits) => {
       const both = applyAll(base, edits)
       const result = merge(base, both, { ...both, version: 3 })
@@ -233,8 +233,8 @@ test('both sides making the same edit is no conflict, and changes nothing', () =
   )
 })
 
-test('edits to different things all land, and are no conflict', () => {
-  fc.assert(
+test('edits to different things all land, and are no conflict', async () => {
+  await fc.assert(
     fc.property(disjointArb, ({ base, mine, theirs }) => {
       const local = applyAll(base, mine)
       const remote = applyAll({ ...base, version: 2 }, theirs)
@@ -248,8 +248,8 @@ test('edits to different things all land, and are no conflict', () => {
   )
 })
 
-test('merging is the same whichever device does it, when the edits touch different things', () => {
-  fc.assert(
+test('merging is the same whichever device does it, when the edits touch different things', async () => {
+  await fc.assert(
     fc.property(disjointArb, ({ base, mine, theirs }) => {
       const a = applyAll(base, mine)
       const b = applyAll({ ...base, version: 2 }, theirs)
@@ -261,8 +261,8 @@ test('merging is the same whichever device does it, when the edits touch differe
   )
 })
 
-test('an edit to the same field on both sides is a conflict, and this device wins', () => {
-  fc.assert(
+test('an edit to the same field on both sides is a conflict, and this device wins', async () => {
+  await fc.assert(
     fc.property(
       baseArb,
       fc.constantFrom('date', 'time', 'type', 'name'),
@@ -285,8 +285,8 @@ test('an edit to the same field on both sides is a conflict, and this device win
   )
 })
 
-test("no entry is lost or doubled: those on the server, less this device's removals, plus its additions", () => {
-  fc.assert(
+test("no entry is lost or doubled: those on the server, less this device's removals, plus its additions", async () => {
+  await fc.assert(
     fc.property(baseArb, editsArb, editsArb, (base, mine, theirs) => {
       const local = applyAll(base, mine)
       const remote = applyAll({ ...base, version: 2 }, theirs)
@@ -306,8 +306,8 @@ test("no entry is lost or doubled: those on the server, less this device's remov
   )
 })
 
-test('an entry this device removed stays removed, when the server did not touch it', () => {
-  fc.assert(
+test('an entry this device removed stays removed, when the server did not touch it', async () => {
+  await fc.assert(
     fc.property(baseArb, fc.constantFrom(...IDS), (base, id) => {
       fc.pre(ids(base).includes(id))
       const local = { ...base, songs: base.songs.filter(song => song.songId !== id) }
@@ -319,8 +319,8 @@ test('an entry this device removed stays removed, when the server did not touch 
   )
 })
 
-test("the order the server has is kept when this device did not move anything, and this device's order when it did", () => {
-  fc.assert(
+test("the order the server has is kept when this device did not move anything, and this device's order when it did", async () => {
+  await fc.assert(
     fc.property(
       baseArb,
       fc.array(fc.constantFrom(...IDS), { maxLength: 5 }),
@@ -350,7 +350,7 @@ test("the order the server has is kept when this device did not move anything, a
   )
 })
 
-test('people, songs and pad sets merge by field in the same way', () => {
+test('people, songs and pad sets merge by field in the same way', async () => {
   const personArb: fc.Arbitrary<SpacePerson> = fc.record({
     personId: fc.constant('p'),
     name: text,
@@ -361,7 +361,7 @@ test('people, songs and pad sets merge by field in the same way', () => {
     modifiedAt: fc.constant('then'),
   })
   const FIELDS = ['name', 'emails', 'teamMember', 'mergedInto'] as const
-  fc.assert(
+  await fc.assert(
     fc.property(
       personArb,
       personArb,
@@ -388,8 +388,8 @@ test('people, songs and pad sets merge by field in the same way', () => {
   )
 })
 
-test("version and modifiedAt are the server's: neither a conflict, nor copied from this device", () => {
-  fc.assert(
+test("version and modifiedAt are the server's: neither a conflict, nor copied from this device", async () => {
+  await fc.assert(
     fc.property(baseArb, text, text, fc.nat(50), fc.nat(50), (base, here, there, v1, v2) => {
       const local = { ...base, name: 'Mine', version: v1 + 100, modifiedAt: `here-${here}` }
       const remote = { ...base, time: '12:00', version: v2 + 200, modifiedAt: `there-${there}` }
@@ -402,8 +402,8 @@ test("version and modifiedAt are the server's: neither a conflict, nor copied fr
   )
 })
 
-test('an entry removed here and edited on the server is a conflict, and stays removed (this device wins)', () => {
-  fc.assert(
+test('an entry removed here and edited on the server is a conflict, and stays removed (this device wins)', async () => {
+  await fc.assert(
     fc.property(baseArb, fc.constantFrom(...IDS), text, (base, id, note) => {
       fc.pre(ids(base).includes(id))
       const local = { ...base, songs: base.songs.filter(song => song.songId !== id) }
@@ -416,8 +416,8 @@ test('an entry removed here and edited on the server is a conflict, and stays re
   )
 })
 
-test('an entry removed on the server and edited here is a conflict, and is kept as edited (this device wins)', () => {
-  fc.assert(
+test('an entry removed on the server and edited here is a conflict, and is kept as edited (this device wins)', async () => {
+  await fc.assert(
     fc.property(baseArb, fc.constantFrom(...IDS), text, (base, id, note) => {
       fc.pre(ids(base).includes(id))
       const local = { ...base, songs: base.songs.map(song => (song.songId === id ? { ...song, notes: note } : song)) } // biome-ignore format: one line
@@ -430,8 +430,8 @@ test('an entry removed on the server and edited here is a conflict, and is kept 
   )
 })
 
-test("an entry added on both sides, differently, is a conflict, and this device's is kept", () => {
-  fc.assert(
+test("an entry added on both sides, differently, is a conflict, and this device's is kept", async () => {
+  await fc.assert(
     fc.property(baseArb, text, text, (base, mine, theirs) => {
       const fresh = IDS.find(id => !ids(base).includes(id))
       fc.pre(fresh !== undefined && mine !== theirs)
@@ -449,11 +449,11 @@ test("an entry added on both sides, differently, is a conflict, and this device'
   )
 })
 
-test('two different reorderings are a conflict; the same one is not', () => {
-  fc.assert(
+test('two different reorderings are a conflict; the same one is not', async () => {
+  await fc.assert(
     fc.property(
       fc.shuffledSubarray(IDS, { minLength: 3, maxLength: 5 }),
-      fc.infiniteStream(fc.nat()),
+      fc.iterator(fc.nat(), { minLength: Number.POSITIVE_INFINITY }),
       (order, rolls) => {
         const base = setlistWith(order.map(id => entryFor(id)))
         const shuffled = (seed: number) => {
@@ -481,8 +481,8 @@ test('two different reorderings are a conflict; the same one is not', () => {
   )
 })
 
-test("an entry added here goes straight after the entry before it in this device's list", () => {
-  fc.assert(
+test("an entry added here goes straight after the entry before it in this device's list", async () => {
+  await fc.assert(
     fc.property(baseArb, fc.nat(5), editsArb, (base, at, theirs) => {
       const fresh = IDS.find(id => !ids(base).includes(id))
       fc.pre(fresh !== undefined && base.songs.length > 0)
@@ -503,8 +503,8 @@ test("an entry added here goes straight after the entry before it in this device
   )
 })
 
-test('with nothing sent before, a conflict is merged from where the edit began', () => {
-  fc.assert(
+test('with nothing sent before, a conflict is merged from where the edit began', async () => {
+  await fc.assert(
     fc.property(baseArb, editsArb, (base, edits) => {
       const fresh = applyAll({ ...base, version: 2 }, edits)
       assert.deepEqual(baseAfterAttempts('setlist', base as unknown as SpaceRecord, undefined, fresh as unknown as SpaceRecord), base) // biome-ignore format: one line
@@ -514,8 +514,8 @@ test('with nothing sent before, a conflict is merged from where the edit began',
   )
 })
 
-test('a write whose answer was lost is as one whose answer arrived: the edits made since are all kept', () => {
-  fc.assert(
+test('a write whose answer was lost is as one whose answer arrived: the edits made since are all kept', async () => {
+  await fc.assert(
     fc.property(disjointArb, fc.nat(6), ({ base, mine, theirs }, cut) => {
       // this device wrote `sent` and the server applied it, but the answer was lost; it then edited on (`since`, which may
       // put things back), and another device edited other things (`theirs`) and sent them
@@ -576,8 +576,8 @@ test('reports competing moves of the additions when a later retry also moved the
   assert.equal(result.conflict, true)
 })
 
-test('only what the server shows as sent is taken as sent: a write that did not arrive is not', () => {
-  fc.assert(
+test('only what the server shows as sent is taken as sent: a write that did not arrive is not', async () => {
+  await fc.assert(
     fc.property(disjointArb, fc.nat(6), ({ base, mine, theirs }, cut) => {
       // the first write never reached the server: the server holds the base and what the other device did
       const sent = applyAll(base, mine.slice(0, cut))
@@ -596,8 +596,8 @@ test('only what the server shows as sent is taken as sent: a write that did not 
   )
 })
 
-test('after several writes were sent, one of which the server applied, the rest are not taken for applied', () => {
-  fc.assert(
+test('after several writes were sent, one of which the server applied, the rest are not taken for applied', async () => {
+  await fc.assert(
     fc.property(
       disjointArb,
       fc.array(fc.nat(6), { minLength: 1, maxLength: 3 }),

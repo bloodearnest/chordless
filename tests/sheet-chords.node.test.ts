@@ -1,7 +1,7 @@
 /** Changing the chords of a song on its lead sheet (src/js/score/sheet-chords.ts): made-up sheets, and any sheet at all with any chords changed */
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import fc from 'fast-check'
+import * as fc from 'fast-check'
 import { ChordProParser } from '../src/js/chart/parser.ts'
 import { sectionPlacements } from '../src/js/chart/section-bars.ts'
 import { sheetChart } from '../src/js/chart/sheet-chart.ts'
@@ -360,8 +360,8 @@ describe('any chords of any sheet', () => {
       )
     )
 
-  it('are changed and taken out with no word moved, the sheet and the chart alike, and stay so once saved', () => {
-    fc.assert(
+  it('are changed and taken out with no word moved, the sheet and the chart alike, and stay so once saved', async () => {
+    await fc.assert(
       fc.property(
         measures,
         fc.array(fc.option(chord, { nil: null }), { minLength: 36, maxLength: 36 }),

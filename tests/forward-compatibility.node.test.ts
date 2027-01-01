@@ -8,7 +8,7 @@
  */
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import fc from 'fast-check'
+import * as fc from 'fast-check'
 import { healSources } from '../src/js/annotations/heal.ts'
 import { putAnnotation, withAnnotations, withText } from '../src/js/annotations/store.ts'
 import { editedStructure } from '../src/js/chart/setlist-structure.ts'
@@ -106,8 +106,8 @@ test('each edit here is one: it changes what is sent', () => {
     assert.notDeepEqual(toSend(change(name, received(SETLIST))), toSend(received(SETLIST)), name)
 })
 
-test('a setlist is sent back with what a newer app put in it, whatever was edited', () => {
-  fc.assert(
+test('a setlist is sent back with what a newer app put in it, whatever was edited', async () => {
+  await fc.assert(
     fc.property(newerSetlist, fc.array(edit, { maxLength: 4 }), (from, edits) => {
       const there = toSend(edits.reduce((setlist, name) => change(name, setlist), received(from)))
       assert.deepEqual(lostFrom(from, there), [])
@@ -116,8 +116,8 @@ test('a setlist is sent back with what a newer app put in it, whatever was edite
   )
 })
 
-test('a setlist nobody edited is sent back as it came: a device must not find it changed', () => {
-  fc.assert(
+test('a setlist nobody edited is sent back as it came: a device must not find it changed', async () => {
+  await fc.assert(
     fc.property(newerSetlist, from => {
       assert.deepEqual(toSend(received(from)), sent(from))
     }),
@@ -131,8 +131,8 @@ test('a field that a newer app took away again is not brought back', () => {
   assert.equal(JSON.stringify(after).includes(NEWER), false)
 })
 
-test('an edit made offline is merged into what a newer app wrote meanwhile, with all of that kept', () => {
-  fc.assert(
+test('an edit made offline is merged into what a newer app wrote meanwhile, with all of that kept', async () => {
+  await fc.assert(
     fc.property(newerSetlist, newerSetlist, edit, (before, meanwhile, name) => {
       const base = received(before)
       const mine = toSend(change(name, base))
@@ -391,8 +391,8 @@ test('a part of an overlay that was kept while it was not known, and is known si
   server.sql.close()
 })
 
-test('the state of a setlist kept by a newer version is read as far as it can be, and not made again as if there were none', () => {
-  fc.assert(
+test('the state of a setlist kept by a newer version is read as far as it can be, and not made again as if there were none', async () => {
+  await fc.assert(
     fc.property(newValue, value => {
       const storage = memoryStorage()
       const { state } = OVERLAYS.setlists.sunday

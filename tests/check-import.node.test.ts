@@ -6,7 +6,7 @@
  */
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import fc from 'fast-check'
+import * as fc from 'fast-check'
 import { checkCharts, checkImport } from '../src/js/import/check-import.ts'
 import type { ImportedSetlist, ImportedSong } from '../src/js/import/email-setlist.ts'
 import { markedFromPdf } from '../src/js/import/pdf-chart.ts'
@@ -195,8 +195,8 @@ function assertSafe(setlist: ImportedSetlist) {
   for (const day of [setlist.date, setlist.sentDate]) assert.match(day, /^(\d{4}-\d{2}-\d{2})?$/)
 }
 
-test('whatever an email held is refused, or read within the limits and the same if it is read again', () => {
-  fc.assert(
+test('whatever an email held is refused, or read within the limits and the same if it is read again', async () => {
+  await fc.assert(
     fc.property(fc.oneof({ weight: 5, arbitrary: wildSetlist }, fc.jsonValue()), value => {
       let setlist: ImportedSetlist
       try {

@@ -12,7 +12,7 @@
  */
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import fc from 'fast-check'
+import * as fc from 'fast-check'
 import {
   describeSignature,
   fifthsOfKey,
@@ -57,8 +57,8 @@ const tonicOf = (key: string) => {
   return { ...parsed, pc: pc(WHITE[parsed.step] + parsed.alter) }
 }
 
-test('a note goes up a semitone with a sharp, and an octave with its octave', () => {
-  fc.assert(
+test('a note goes up a semitone with a sharp, and an octave with its octave', async () => {
+  await fc.assert(
     fc.property(
       fc.constantFrom(...STEPS),
       fc.integer({ min: -2, max: 2 }),
@@ -74,8 +74,8 @@ test('a note goes up a semitone with a sharp, and an octave with its octave', ()
   assert.equal(midiOf('C', 0, 4), 60)
 })
 
-test('a note named in any key reads back as the same note, octave and all', () => {
-  fc.assert(
+test('a note named in any key reads back as the same note, octave and all', async () => {
+  await fc.assert(
     fc.property(fc.integer({ min: 12, max: 120 }), keyArb, (midi, key) => {
       const name = noteName(midi, key)
       const { step, alter, octave } = readName(name)
@@ -85,8 +85,8 @@ test('a note named in any key reads back as the same note, octave and all', () =
   )
 })
 
-test('with plain names, a note reads back as the same note, and is never E♯, B♯, F♭ or C♭', () => {
-  fc.assert(
+test('with plain names, a note reads back as the same note, and is never E♯, B♯, F♭ or C♭', async () => {
+  await fc.assert(
     fc.property(fc.integer({ min: 12, max: 120 }), keyArb, (midi, key) => {
       const scale = noteName(midi, key)
       const plain = noteName(midi, key, 'plain')
@@ -133,8 +133,8 @@ test('a key signature’s sharps or flats make exactly the scale of its major ke
   }
 })
 
-test('a key matches its own signature, twelve fifths round, and no other', () => {
-  fc.assert(
+test('a key matches its own signature, twelve fifths round, and no other', async () => {
+  await fc.assert(
     fc.property(keyArb, fc.integer({ min: -14, max: 14 }), (key, signature) => {
       const fifths = fifthsOfKey(key) as number
       assert.equal(
@@ -147,8 +147,8 @@ test('a key matches its own signature, twelve fifths round, and no other', () =>
   )
 })
 
-test('the step from one key to another is the nearest way round, and lands on it', () => {
-  fc.assert(
+test('the step from one key to another is the nearest way round, and lands on it', async () => {
+  await fc.assert(
     fc.property(keyArb, keyArb, (from, to) => {
       const n = semitonesBetween(from, to)
       assert.ok(n >= -6 && n <= 5, `${from} to ${to} is ${n}`)

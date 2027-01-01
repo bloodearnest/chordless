@@ -1,5 +1,5 @@
 import { expect } from '@open-wc/testing'
-import fc from 'fast-check'
+import * as fc from 'fast-check'
 import { ChordlessDB } from '../src/js/db.ts'
 import { refreshUpcoming } from '../src/js/sync/background-refresh.ts'
 import { trackDownloads } from '../src/js/sync/chart-progress.ts'

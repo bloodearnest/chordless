@@ -9,7 +9,7 @@
 import assert from 'node:assert/strict'
 import { Buffer } from 'node:buffer'
 import { test } from 'node:test'
-import fc from 'fast-check'
+import * as fc from 'fast-check'
 import { fromBase64Url, jwtClaims, toBase64Url } from '../src/js/base64url.ts'
 
 const params = {
@@ -30,8 +30,8 @@ const base64urlText = fc.string({
   maxLength: 40,
 })
 
-test('bytes come back as they were, as Node encodes them, with nothing that is not safe in a URL', () => {
-  fc.assert(
+test('bytes come back as they were, as Node encodes them, with nothing that is not safe in a URL', async () => {
+  await fc.assert(
     fc.property(fc.uint8Array({ maxLength: 300 }), bytes => {
       const text = toBase64Url(bytes)
       assert.equal(text, Buffer.from(bytes).toString('base64url'))
@@ -43,8 +43,8 @@ test('bytes come back as they were, as Node encodes them, with nothing that is n
   )
 })
 
-test('text is read as Node reads it, or refused when it cannot be base64url', () => {
-  fc.assert(
+test('text is read as Node reads it, or refused when it cannot be base64url', async () => {
+  await fc.assert(
     fc.property(base64urlText, text => {
       // (a length of 4n + 1 leaves six bits over, which are no byte)
       const readable = /^[\w-]*$/.test(text) && text.length % 4 !== 1
@@ -58,8 +58,8 @@ test('text is read as Node reads it, or refused when it cannot be base64url', ()
   )
 })
 
-test('the claims of any token come back, whatever the text in them', () => {
-  fc.assert(
+test('the claims of any token come back, whatever the text in them', async () => {
+  await fc.assert(
     fc.property(fc.dictionary(fc.string(), fc.jsonValue()), claims => {
       // (JSON has no -0: it comes back as 0)
       assert.deepEqual(jwtClaims(token(claims)), JSON.parse(JSON.stringify(claims)))
@@ -68,7 +68,7 @@ test('the claims of any token come back, whatever the text in them', () => {
   )
 })
 
-test('anything that is not a token is no one, never an error', () => {
+test('anything that is not a token is no one, never an error', async () => {
   const notAnObject = fc.oneof(
     fc.constant(null),
     fc.string(),
@@ -76,7 +76,7 @@ test('anything that is not a token is no one, never an error', () => {
     fc.boolean(),
     fc.array(fc.jsonValue())
   )
-  fc.assert(
+  await fc.assert(
     fc.property(
       fc.oneof(
         fc.string(),

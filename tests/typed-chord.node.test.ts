@@ -1,7 +1,7 @@
 /** A chord as a person types it, and in the key of the sheet (src/js/chart/typed-chord.ts) */
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import fc from 'fast-check'
+import * as fc from 'fast-check'
 import {
   convertChordToNashville,
   type NashvilleMinor,
@@ -90,11 +90,11 @@ describe('a typed chord on the sheet', () => {
     assert.equal(asWritten('1m', frame('Am', { nashvilleMinor: 'tonic' }), 0), 'Am')
   })
 
-  it('is shown again as the notes that were typed, in any key, capo or numbers', () => {
+  it('is shown again as the notes that were typed, in any key, capo or numbers', async () => {
     const keys = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B', 'Am', 'C#m']
     const notes = ['C', 'C#', 'Db', 'D', 'Eb', 'E', 'F', 'F#', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B']
     const note = fc.constantFrom(...notes)
-    fc.assert(
+    await fc.assert(
       fc.property(
         note,
         fc.constantFrom('', 'm7', 'sus4', 'maj7', '7#9'),

@@ -9,7 +9,7 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 import type { RouteConfig } from '@hono/zod-openapi'
-import fc from 'fast-check'
+import * as fc from 'fast-check'
 import { z } from 'zod'
 import { PAD_FILE_KEYS } from '../src/js/media/pad-keys.ts'
 import { internalRoutes } from '../worker/src/api.ts'

@@ -12,7 +12,7 @@
  */
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import fc from 'fast-check'
+import * as fc from 'fast-check'
 import type { SpaceOp, SpaceOpResult, SpaceSetlist } from '../src/js/sync/space-data-types.ts'
 import type { Env } from '../worker/src/env.ts'
 import {

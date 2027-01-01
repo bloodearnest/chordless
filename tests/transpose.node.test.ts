@@ -9,7 +9,7 @@
  */
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import fc from 'fast-check'
+import * as fc from 'fast-check'
 import {
   convertChordToNashville,
   convertNashvilleChordToStandard,
@@ -91,8 +91,8 @@ function split(text: string) {
   return parsed
 }
 
-test('a chord moved by n semitones has its root and bass n semitones higher, and all else the same', () => {
-  fc.assert(
+test('a chord moved by n semitones has its root and bass n semitones higher, and all else the same', async () => {
+  await fc.assert(
     fc.property(chordArb, semitonesArb, fc.option(keyArb, { nil: null }), (chord, n, target) => {
       const out = split(transposeChordBySemitones(chord.text, n, target).chord)
       assert.equal(pitchClass(out.root as string), mod12(pitchClass(chord.root) + n))
@@ -108,8 +108,8 @@ test('a chord moved by n semitones has its root and bass n semitones higher, and
   )
 })
 
-test('moving a chord up n and down n again brings back the same sounds (not always the same names)', () => {
-  fc.assert(
+test('moving a chord up n and down n again brings back the same sounds (not always the same names)', async () => {
+  await fc.assert(
     fc.property(chordArb, semitonesArb, keyArb, keyArb, (chord, n, up, down) => {
       const there = transposeChordBySemitones(chord.text, n, up).chord
       const back = split(transposeChordBySemitones(there, -n, down).chord)
@@ -121,8 +121,8 @@ test('moving a chord up n and down n again brings back the same sounds (not alwa
   )
 })
 
-test('a whole number of octaves (12 semitones) changes no sound', () => {
-  fc.assert(
+test('a whole number of octaves (12 semitones) changes no sound', async () => {
+  await fc.assert(
     fc.property(chordArb, fc.integer({ min: -3, max: 3 }), keyArb, (chord, octaves, target) => {
       const out = split(transposeChordBySemitones(chord.text, octaves * 12, target).chord)
       assert.equal(pitchClass(out.root as string), pitchClass(chord.root))
@@ -131,8 +131,8 @@ test('a whole number of octaves (12 semitones) changes no sound', () => {
   )
 })
 
-test('moves compose: n then m sounds as n + m', () => {
-  fc.assert(
+test('moves compose: n then m sounds as n + m', async () => {
+  await fc.assert(
     fc.property(chordArb, semitonesArb, semitonesArb, keyArb, (chord, n, m, target) => {
       const twice = transposeChordBySemitones(
         transposeChordBySemitones(chord.text, n, target).chord,
@@ -146,8 +146,8 @@ test('moves compose: n then m sounds as n + m', () => {
   )
 })
 
-test('moving a chord from one key to another moves it by the distance between their tonics', () => {
-  fc.assert(
+test('moving a chord from one key to another moves it by the distance between their tonics', async () => {
+  await fc.assert(
     fc.property(chordArb, keyArb, keyArb, (chord, from, to) => {
       const out = split(transposeChord(chord.text, from, to).chord)
       const shift = getKeyOffset(from, to)
@@ -183,9 +183,9 @@ const moved = (letter: string, pitch: number, key: string, written = '') => {
   return split(transposeChordBySemitones(letter + written, semitones, key).chord).root as string
 }
 
-test("the notes of a key are named on seven different letters, in order, from the scale's tonic", () => {
+test("the notes of a key are named on seven different letters, in order, from the scale's tonic", async () => {
   // (F# major has E#; C♭ major has F♭; A minor, the scale of C, has no accidentals)
-  fc.assert(
+  await fc.assert(
     fc.property(
       keyArb,
       fc.integer({ min: 0, max: 6 }),
@@ -228,8 +228,8 @@ function outsideNames(key: string, pitch: number): string[] {
 }
 const pitchClassOfLetter = (letter: number) => pitchClass(LETTERS[letter])
 
-test('a note outside the key is a raised or lowered degree, the usual one unless that needs a double accidental', () => {
-  fc.assert(
+test('a note outside the key is a raised or lowered degree, the usual one unless that needs a double accidental', async () => {
+  await fc.assert(
     fc.property(
       keyArb,
       fc.integer({ min: 0, max: 11 }),
@@ -250,8 +250,8 @@ test('a note outside the key is a raised or lowered degree, the usual one unless
   )
 })
 
-test('what a chart wrote as a sharp or a flat picks between the two names of a note outside the key', () => {
-  fc.assert(
+test('what a chart wrote as a sharp or a flat picks between the two names of a note outside the key', async () => {
+  await fc.assert(
     fc.property(
       keyArb,
       fc.integer({ min: 0, max: 11 }),
@@ -271,9 +271,9 @@ test('what a chart wrote as a sharp or a flat picks between the two names of a n
   )
 })
 
-test('a note in the key is named by the key, whatever it was written as', () => {
+test('a note in the key is named by the key, whatever it was written as', async () => {
   // (a flat written in a chart in C, moved to A, is still C#, not Db)
-  fc.assert(
+  await fc.assert(
     fc.property(
       keyArb,
       fc.integer({ min: 0, max: 6 }),
@@ -288,10 +288,10 @@ test('a note in the key is named by the key, whatever it was written as', () => 
   )
 })
 
-test('a key with more than seven sharps or flats (D# major) is named as far as it can be, with the right sounds', () => {
+test('a key with more than seven sharps or flats (D# major) is named as far as it can be, with the right sounds', async () => {
   // F## and the like are not used: the notes that would need one are named by the key's sharps
   const theoretical = ['D#', 'G#', 'A#', 'Fb', 'Dbm', 'E#m', 'Fbm']
-  fc.assert(
+  await fc.assert(
     fc.property(chordArb, semitonesArb, fc.constantFrom(...theoretical), (chord, n, key) => {
       const out = split(transposeChordBySemitones(chord.text, n, key).chord)
       assert.match(out.root as string, /^[A-G][#b]?$/)
@@ -301,8 +301,8 @@ test('a key with more than seven sharps or flats (D# major) is named as far as i
   )
 })
 
-test('no note is named with more than one sharp or flat, in any key', () => {
-  fc.assert(
+test('no note is named with more than one sharp or flat, in any key', async () => {
+  await fc.assert(
     fc.property(keyArb, semitonesArb, chordArb, (key, n, chord) => {
       const out = split(transposeChordBySemitones(chord.text, n, key).chord)
       for (const note of [out.root, out.bass]) {
@@ -313,8 +313,8 @@ test('no note is named with more than one sharp or flat, in any key', () => {
   )
 })
 
-test('with plain names, a moved chord sounds the same and keeps all else, but is never named E♯, B♯, F♭ or C♭', () => {
-  fc.assert(
+test('with plain names, a moved chord sounds the same and keeps all else, but is never named E♯, B♯, F♭ or C♭', async () => {
+  await fc.assert(
     fc.property(keyArb, semitonesArb, chordArb, (key, n, chord) => {
       const scale = transposeChordBySemitones(chord.text, n, key).chord
       const plain = plainChord(scale)
@@ -345,8 +345,8 @@ test('what is not a chord is left as it is by plain names', () => {
   assert.equal(plainChord('(Cb/Fb)'), '(B/E)')
 })
 
-test('a chord taken apart gives back the root, extension, bass and brackets it was put together from', () => {
-  fc.assert(
+test('a chord taken apart gives back the root, extension, bass and brackets it was put together from', async () => {
+  await fc.assert(
     fc.property(chordArb, chord => {
       const parsed = split(chord.text)
       assert.equal(parsed.root, chord.root)
@@ -358,8 +358,8 @@ test('a chord taken apart gives back the root, extension, bass and brackets it w
   )
 })
 
-test('transposing a key by n gives a key of the same mode, n semitones up, that is one a person can name', () => {
-  fc.assert(
+test('transposing a key by n gives a key of the same mode, n semitones up, that is one a person can name', async () => {
+  await fc.assert(
     fc.property(keyArb, semitonesArb, (key, n) => {
       const out = transposeKeyName(key, n)
       assert.ok(KEYS.includes(out), `${key} by ${n} gave ${out}, which is no key`)
@@ -370,8 +370,8 @@ test('transposing a key by n gives a key of the same mode, n semitones up, that 
   )
 })
 
-test('a key moved by n and then by -n is the same key sounding, and by a whole octave is the same key', () => {
-  fc.assert(
+test('a key moved by n and then by -n is the same key sounding, and by a whole octave is the same key', async () => {
+  await fc.assert(
     fc.property(keyArb, semitonesArb, (key, n) => {
       const back = transposeKeyName(transposeKeyName(key, n), -n)
       assert.equal(mod12(getKeyOffset(key, back)), 0)
@@ -384,8 +384,8 @@ test('a key moved by n and then by -n is the same key sounding, and by a whole o
 // The keys a person is offered: one for each of the twelve notes, in each mode (no Db, Gb, Cb, D#m, G#m, A#m)
 const ON_OFFER = new Set(['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B', 'Cm', 'C#m', 'Dm', 'Ebm', 'Em', 'Fm', 'F#m', 'Gm', 'Abm', 'Am', 'Bbm', 'Bm']) // biome-ignore format: one line
 
-test("the keys on offer are one for each note, in the key's own mode, from five above it down to six below", () => {
-  fc.assert(
+test("the keys on offer are one for each note, in the key's own mode, from five above it down to six below", async () => {
+  await fc.assert(
     fc.property(keyArb, key => {
       const keys = getAvailableKeys(key)
       assert.equal(keys.length, 12, `${key}: ${keys}`)
@@ -409,8 +409,8 @@ test("the keys on offer are one for each note, in the key's own mode, from five 
   )
 })
 
-test('no keys are offered for no key, or what is not one', () => {
-  fc.assert(
+test('no keys are offered for no key, or what is not one', async () => {
+  await fc.assert(
     fc.property(
       fc.oneof(fc.string({ maxLength: 6 }), fc.constantFrom('', 'H', 'Hm', 'X#')),
       text => {
@@ -424,9 +424,9 @@ test('no keys are offered for no key, or what is not one', () => {
   assert.deepEqual(getAvailableKeys(undefined), [])
 })
 
-test('a key is never given more than six sharps or flats', () => {
+test('a key is never given more than six sharps or flats', async () => {
   const rootsWithSevenAccidentals = new Set(['C#', 'Cb', 'A#m', 'Abm'])
-  fc.assert(
+  await fc.assert(
     fc.property(keyArb, semitonesArb, (key, n) => {
       fc.pre(mod12(n) !== 0) // (no move leaves the key as it was written, even Abm)
       const out = transposeKeyName(key, n)
@@ -436,9 +436,9 @@ test('a key is never given more than six sharps or flats', () => {
   )
 })
 
-test('a Nashville number is a degree of the major scale, counted from the relative major or the minor tonic in a minor key, as is chosen', () => {
+test('a Nashville number is a degree of the major scale, counted from the relative major or the minor tonic in a minor key, as is chosen', async () => {
   const MAJOR_SCALE = [0, 2, 4, 5, 7, 9, 11]
-  fc.assert(
+  await fc.assert(
     fc.property(
       fc.integer({ min: 1, max: 7 }),
       fc.constantFrom('', '#', 'b'),
@@ -471,10 +471,10 @@ test('a Nashville number is a degree of the major scale, counted from the relati
   )
 })
 
-test('Nashville numbers and letters are the same chord, in any key (numbers count from the major scale, even in a minor key): letters to numbers and back keeps the sound', () => {
+test('Nashville numbers and letters are the same chord, in any key (numbers count from the major scale, even in a minor key): letters to numbers and back keeps the sound', async () => {
   // (a chord in no key: a bar, or anything that is not a chord, is left alone, and it is the
   // same chart that the number is read in)
-  fc.assert(
+  await fc.assert(
     fc.property(chordArb, keyArb, minorArb, (chord, key, minor) => {
       const numbers = convertChordToNashville(chord.text, key, minor)
       assert.ok(isNashvilleChord(numbers), `${chord.text} in ${key} gave ${numbers}, no number`)
@@ -491,8 +491,8 @@ test('Nashville numbers and letters are the same chord, in any key (numbers coun
   )
 })
 
-test('a chord and the same chord written in numbers move to the same sound', () => {
-  fc.assert(
+test('a chord and the same chord written in numbers move to the same sound', async () => {
+  await fc.assert(
     fc.property(chordArb, keyArb, keyArb, (chord, from, to) => {
       const asLetters = split(transposeChord(chord.text, from, to).chord)
       const numbers = convertChordToNashville(chord.text, from)
@@ -505,13 +505,13 @@ test('a chord and the same chord written in numbers move to the same sound', () 
   )
 })
 
-test('nothing a person might type into a chart makes transposing throw, and what is no chord is left as it is', () => {
+test('nothing a person might type into a chart makes transposing throw, and what is no chord is left as it is', async () => {
   const junk = fc.oneof(
     fc.string({ maxLength: 12 }),
     fc.stringMatching(/^[A-G1-7#b♯♭m/()|.:xN0-9 ]{0,10}$/),
     fc.string({ unit: 'binary', maxLength: 8 })
   )
-  fc.assert(
+  await fc.assert(
     fc.property(
       junk,
       fc.option(fc.oneof(keyArb, junk), { nil: null }),
@@ -546,12 +546,12 @@ const lineArb = fc.array(
   { maxLength: 5 }
 )
 
-test('transposing a chart changes only its chords: the words, the sections and the lines stay', () => {
+test('transposing a chart changes only its chords: the words, the sections and the lines stay', async () => {
   const chartArb = fc.array(
     fc.record({ name: fc.string({ maxLength: 6 }), lines: fc.array(lineArb, { maxLength: 4 }) }),
     { maxLength: 4 }
   )
-  fc.assert(
+  await fc.assert(
     fc.property(chartArb, keyArb, keyArb, (sections, from, to) => {
       const chart = { metadata: {}, sections: sections.map(s => ({ ...s, lines: s.lines.map(segments => ({ segments })) })) } as unknown as ParsedChart // biome-ignore format: one line
       const words = JSON.stringify(
@@ -572,8 +572,8 @@ test('transposing a chart changes only its chords: the words, the sections and t
   )
 })
 
-test('a section in another key (a modulation) moves by as much as the song, and its chords are named in its key moved', () => {
-  fc.assert(
+test('a section in another key (a modulation) moves by as much as the song, and its chords are named in its key moved', async () => {
+  await fc.assert(
     fc.property(
       keyArb,
       keyArb,

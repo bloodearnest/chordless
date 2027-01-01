@@ -7,7 +7,7 @@
  */
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
-import fc from 'fast-check'
+import * as fc from 'fast-check'
 import type { Space } from '../src/js/data-types.ts'
 import { UnsentEdits, whatSyncs } from '../src/js/sync/space-sync-rules.ts'
 
@@ -105,22 +105,22 @@ describe('which spaces have edits that are not sent', () => {
     return { unsent, queue }
   }
 
-  test('an edit is never forgotten before it is sent, however the syncs overlap', () => {
-    fc.assert(
+  test('an edit is never forgotten before it is sent, however the syncs overlap', async () => {
+    await fc.assert(
       fc.property(steps, all => void run(all)),
       params
     )
   })
 
-  test('nor one the server refuses, which waits', () => {
-    fc.assert(
+  test('nor one the server refuses, which waits', async () => {
+    await fc.assert(
       fc.property(steps, all => void run(all, true)),
       params
     )
   })
 
-  test('and none is said to be waiting once a sync that began after the last edit has sent them all', () => {
-    fc.assert(
+  test('and none is said to be waiting once a sync that began after the last edit has sent them all', async () => {
+    await fc.assert(
       fc.property(steps, all => {
         const { unsent } = run([...all])
         for (const id of unsent.spaces()) unsent.synced(id, unsent.latest(id), false)

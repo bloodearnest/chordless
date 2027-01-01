@@ -10,7 +10,7 @@
  */
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
-import fc from 'fast-check'
+import * as fc from 'fast-check'
 import {
   type Agreed,
   agreedByUpload,
@@ -204,9 +204,9 @@ const compared: fc.Arbitrary<ComparedSong> = fc
   }))
 
 describe('what is decided, for any hashes', () => {
-  test('is by which are equal, and not by what they are', () => {
+  test('is by which are equal, and not by what they are', async () => {
     const others = fc.uniqueArray(fc.string({ minLength: 1 }), { minLength: 4, maxLength: 4 })
-    fc.assert(
+    await fc.assert(
       fc.property(compared, others, (song, names) => {
         const renamed = <T extends string | null | undefined>(value: T) =>
           (value ? names['pqrs'.indexOf(value)] : value) as T
@@ -227,8 +227,8 @@ describe('what is decided, for any hashes', () => {
     )
   })
 
-  test('is a clash whichever of the two is looked from', () => {
-    fc.assert(
+  test('is a clash whichever of the two is looked from', async () => {
+    await fc.assert(
       fc.property(compared, song => {
         // (a song that was never synced is sent, and not taken: which of the two is the library matters then)
         fc.pre(song.agreed.chart !== null && song.agreed.details !== null)
@@ -257,9 +257,9 @@ describe('what was agreed, where an answer was lost', () => {
   )
   const there = fc.record({ chart: maybeHash, details: hash })
 
-  test('is what the library holds of what was sent from here, and what it was of the rest', () => {
+  test('is what the library holds of what was sent from here, and what it was of the rest', async () => {
     const sent = fc.record({ chart: fc.boolean(), details: fc.boolean() })
-    fc.assert(
+    await fc.assert(
       fc.property(before, there, sent, (before, there, sent) => {
         const learnt = agreedByUpload(before, there, sent)
         const chart = sent.chart ? there.chart : before.chart
@@ -271,8 +271,8 @@ describe('what was agreed, where an answer was lost', () => {
     )
   })
 
-  test('leaves nothing to choose: whatever was changed here since is sent', () => {
-    fc.assert(
+  test('leaves nothing to choose: whatever was changed here since is sent', async () => {
+    await fc.assert(
       fc.property(before, there, hash, hash, (before, there, chart, details) => {
         fc.pre(there.chart !== null)
         const agreed = agreedByUpload(before, there, { chart: true, details: true })
@@ -324,12 +324,12 @@ describe('what is done of a deletion', () => {
   })
 
   /** Devices that delete and restore a song, and sync as library-song-sync.ts does: whoever syncs last with a change of its own is right */
-  test('devices that delete and restore a song end the same, and one that is alone in it has its way', () => {
+  test('devices that delete and restore a song end the same, and one that is alone in it has its way', async () => {
     const step = fc.record({
       device: fc.nat(1),
       do: fc.constantFrom('delete', 'restore', 'sync', 'sync, and it is lost'),
     })
-    fc.assert(
+    await fc.assert(
       fc.property(fc.array(step, { maxLength: 20 }), fc.boolean(), (steps, alone) => {
         let clock = 0
         const library = { deletedAt: null as string | null }
@@ -379,8 +379,8 @@ describe('what the next sync takes from this one', () => {
     replacedCharts: fc.array(chart, { maxLength: 3 }).map(charts => new Set(charts)),
   })
 
-  test('is nothing where something is left to do, or the library has no name for how it was', () => {
-    fc.assert(
+  test('is nothing where something is left to do, or the library has no name for how it was', async () => {
+    await fc.assert(
       fc.property(pass, it => {
         assert.equal(whatToTrust(it) === null, !it.settled || it.etag === null)
       }),
@@ -388,8 +388,8 @@ describe('what the next sync takes from this one', () => {
     )
   })
 
-  test('is that nothing has changed only where no chart it looked at was written over after', () => {
-    fc.assert(
+  test('is that nothing has changed only where no chart it looked at was written over after', async () => {
+    await fc.assert(
       fc.property(pass, it => {
         const next = whatToTrust(it)
         if (!next) return
@@ -506,8 +506,8 @@ function settle(devices: Device[], library: Song): SongDecision[] {
 }
 
 describe('devices that do what is decided', () => {
-  test('one alone never clashes, whatever is lost, and the library ends with what it last had', () => {
-    fc.assert(
+  test('one alone never clashes, whatever is lost, and the library ends with what it last had', async () => {
+    await fc.assert(
       fc.property(stepsFor(1, anyPart), (steps: Step[]) => {
         const { library, devices } = start(1)
         const [device] = devices
@@ -527,8 +527,8 @@ describe('devices that do what is decided', () => {
     )
   })
 
-  test('two that change different parts never clash, and both edits reach everybody', () => {
-    fc.assert(
+  test('two that change different parts never clash, and both edits reach everybody', async () => {
+    await fc.assert(
       fc.property(stepsFor(2, anyPart), (steps: Step[]) => {
         const { library, devices } = start(2)
         const last: Song = { ...library }
@@ -566,9 +566,9 @@ describe('devices that do what is decided', () => {
     assert.deepEqual(library, { chart: 'z', details: 'v' })
   })
 
-  test('two that change the same parts end the same, or are told to choose', () => {
+  test('two that change the same parts end the same, or are told to choose', async () => {
     let clashed = 0
-    fc.assert(
+    await fc.assert(
       fc.property(stepsFor(2, anyPart), (steps: Step[]) => {
         const { library, devices } = start(2)
         for (const step of steps) {
@@ -587,8 +587,8 @@ describe('devices that do what is decided', () => {
     assert.ok(clashed > 0, 'some of them clash, so the steps do reach it')
   })
 
-  test('one that clashes changes nothing, here or there', () => {
-    fc.assert(
+  test('one that clashes changes nothing, here or there', async () => {
+    await fc.assert(
       fc.property(stepsFor(2, anyPart), (steps: Step[]) => {
         const { library, devices } = start(2)
         for (const step of steps) {

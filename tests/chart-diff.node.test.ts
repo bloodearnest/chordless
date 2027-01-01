@@ -11,7 +11,7 @@
  */
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import fc from 'fast-check'
+import * as fc from 'fast-check'
 import {
   compareCharts,
   keyOf,
@@ -297,8 +297,8 @@ const noDifferences = (side: SectionComparison[]) =>
   side.map(s => ({ label: s.label, differences: [] }))
 
 describe('compareCharts, over generated charts', () => {
-  it('finds no differences or variations between a chart and itself in any key once the shift is given', () => {
-    fc.assert(
+  it('finds no differences or variations between a chart and itself in any key once the shift is given', async () => {
+    await fc.assert(
       fc.property(chartArb, fc.integer({ min: 0, max: 11 }), (sections, n) => {
         const r = compareCharts(chordpro(sections), chordpro(sections, n), { shift: (12 - n) % 12 })
         const expected = sections.map(({ label }) => ({ label, differences: [], variations: [] }))
@@ -322,8 +322,8 @@ describe('compareCharts, over generated charts', () => {
     }
   })
 
-  it('finds no differences when the sheet has its sections in another order, sung twice, or broken in other places', () => {
-    fc.assert(
+  it('finds no differences when the sheet has its sections in another order, sung twice, or broken in other places', async () => {
+    await fc.assert(
       fc.property(
         chartArb.chain(sections =>
           fc.tuple(
@@ -355,8 +355,8 @@ describe('compareCharts, over generated charts', () => {
     )
   })
 
-  it('tells of a section whose words the other chart does not have', () => {
-    fc.assert(
+  it('tells of a section whose words the other chart does not have', async () => {
+    await fc.assert(
       fc.property(chartArb, sectionArb('Verse 9', otherWordArb), (sections, extra) => {
         // (enough letters to be a difference: about five words)
         fc.pre(

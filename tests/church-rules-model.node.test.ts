@@ -18,7 +18,7 @@
  */
 import assert from 'node:assert/strict'
 import { mock, test } from 'node:test'
-import fc from 'fast-check'
+import * as fc from 'fast-check'
 import { sha256Hex } from '../src/js/utils/bytes.ts'
 import type { Env } from '../worker/src/env.ts'
 import { signAccessToken } from '../worker/src/session-tokens.ts'

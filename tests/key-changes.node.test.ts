@@ -1,7 +1,7 @@
 /** The keys a song goes through (src/js/chart/key-changes.ts; docs/KEY_CHANGES.md) */
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import fc from 'fast-check'
+import * as fc from 'fast-check'
 import { changesKey, keysOf, stepBetween } from '../src/js/chart/key-changes.ts'
 import { ChordProParser } from '../src/js/chart/parser.ts'
 import { transposeSong } from '../src/js/chart/transpose.ts'
@@ -33,11 +33,11 @@ test('the keys are in the order the chart has them, back to the first one too', 
   assert.deepEqual(keysOf(chartOf('B', [null, 'D'])), ['B', 'D'])
 })
 
-test('how far it is from one key to another is by the nearer way, and there and back is nowhere', () => {
+test('how far it is from one key to another is by the nearer way, and there and back is nowhere', async () => {
   assert.equal(stepBetween('B', 'D'), 3)
   assert.equal(stepBetween('D', 'B'), -3)
   assert.equal(stepBetween('F#', 'Gb'), 0)
-  fc.assert(
+  await fc.assert(
     fc.property(anyKey, anyKey, (from, to) => {
       const step = stepBetween(from, to)
       assert.ok(step >= -6 && step <= 5)
@@ -46,8 +46,8 @@ test('how far it is from one key to another is by the nearer way, and there and 
   )
 })
 
-test('moving a song to another key moves every key it goes through as far', () => {
-  fc.assert(
+test('moving a song to another key moves every key it goes through as far', async () => {
+  await fc.assert(
     fc.property(
       anyKey,
       anyKey,

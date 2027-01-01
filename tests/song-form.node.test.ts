@@ -10,7 +10,7 @@
  */
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import fc from 'fast-check'
+import * as fc from 'fast-check'
 import { readChart } from '../src/js/chart/chart-read.ts'
 import { chartForm, relationOf, variantWords } from '../src/js/chart/song-form.ts'
 
@@ -79,8 +79,8 @@ const chartArb = fc.array(sectionArb, { maxLength: 10 })
 const idOf = (section: Section) =>
   `${section.kind}${section.number === null ? '' : `-${section.number}`}`
 
-test('the form holds each written section once, as a variant of the section its kind and number make', () => {
-  fc.assert(
+test('the form holds each written section once, as a variant of the section its kind and number make', async () => {
+  await fc.assert(
     fc.property(chartArb, sections => {
       const chart = readChart(write(sections))
       const form = chartForm(chart)
@@ -127,8 +127,8 @@ test('the form holds each written section once, as a variant of the section its 
   )
 })
 
-test('the guess keeps the written order, and only adds a section that is written somewhere: a chorus or a pre-chorus before one, or with no chorus an instrumental', () => {
-  fc.assert(
+test('the guess keeps the written order, and only adds a section that is written somewhere: a chorus or a pre-chorus before one, or with no chorus an instrumental', async () => {
+  await fc.assert(
     fc.property(chartArb, sections => {
       const form = chartForm(readChart(write(sections)))
       assert.deepStrictEqual(
@@ -155,8 +155,8 @@ test('the guess keeps the written order, and only adds a section that is written
   )
 })
 
-test('in the guess of a song with no chorus, an instrumental it has is between every two verses, and nothing else is added', () => {
-  fc.assert(
+test('in the guess of a song with no chorus, an instrumental it has is between every two verses, and nothing else is added', async () => {
+  await fc.assert(
     fc.property(chartArb, all => {
       const sections = all.filter(section => section.kind !== 'chorus')
       const form = chartForm(readChart(write(sections)))
@@ -175,8 +175,8 @@ test('in the guess of a song with no chorus, an instrumental it has is between e
   )
 })
 
-test('in the guess, each run of verses leads to a chorus or a pre-chorus, and a chorus comes after the last bridge', () => {
-  fc.assert(
+test('in the guess, each run of verses leads to a chorus or a pre-chorus, and a chorus comes after the last bridge', async () => {
+  await fc.assert(
     fc.property(chartArb, sections => {
       const form = chartForm(readChart(write(sections)))
       if (!form.sections.some(section => section.kind === 'chorus')) return
@@ -197,8 +197,8 @@ test('in the guess, each run of verses leads to a chorus or a pre-chorus, and a 
   )
 })
 
-test('verses written together are sung together, and nothing is added between verses or bridges where a chorus is written', () => {
-  fc.assert(
+test('verses written together are sung together, and nothing is added between verses or bridges where a chorus is written', async () => {
+  await fc.assert(
     fc.property(chartArb, sections => {
       const form = chartForm(readChart(write(sections)))
       const kind = (step: { section: string } | undefined) =>
@@ -240,8 +240,8 @@ const sectionOf = (lines: [string, string[]][]) =>
     `{comment: Chorus}\n${lines.map(([chord, words]) => `[${chord}]${words.join(' ')}`).join('\n')}\n`
   ).sections
 
-test('a variant is the same as its first, has other chords, or other words, as its words and chords say', () => {
-  fc.assert(
+test('a variant is the same as its first, has other chords, or other words, as its words and chords say', async () => {
+  await fc.assert(
     fc.property(linesArb, linesArb, (lines, other) => {
       const first = sectionOf(lines)
       assert.equal(relationOf(first, first), 'same')

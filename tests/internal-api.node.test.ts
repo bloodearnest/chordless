@@ -2,7 +2,7 @@
  * account rules and the independent sync model, never from the handler under test. */
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import fc from 'fast-check'
+import * as fc from 'fast-check'
 import { Hono } from 'hono'
 import { z } from 'zod'
 import spec from '../docs/openapi.json' with { type: 'json' }
