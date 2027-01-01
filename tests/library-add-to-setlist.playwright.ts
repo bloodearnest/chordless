@@ -35,10 +35,8 @@ test('a song goes in a setlist in the key and with the sections it was tried wit
 }) => {
   await openSong(page)
   await enterEditMode(page, '#library-app-header')
-  await page.locator('#library-musical-metadata').click()
-  await page.locator('#library-key-selector').getByRole('button', { name: /^Key/ }).click()
+  await page.locator('#library-musical-metadata').getByRole('button', { name: /^Key/ }).click()
   await page.locator('#library-key-selector').getByRole('option', { name: /^A\s/ }).click()
-  await page.keyboard.press('Escape')
   await page.getByRole('button', { name: 'Show Lyrics in Chorus' }).click()
 
   await add(page).click()

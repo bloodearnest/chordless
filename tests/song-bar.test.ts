@@ -1,21 +1,19 @@
 /**
  * The bar under a song's header, in edit mode (song-bar.ts): a leader's structure, version and note, and each person's way
- * of showing the song, capo and instrument pitch, each a box opening a list
+ * of showing the song, a box opening a list
  */
 import { expect, fixture, html } from '@open-wc/testing'
 import { setViewport } from '@web/test-runner-commands'
 import type { BarButton } from '../src/components/bar-button.ts'
 import type { BarMenu } from '../src/components/bar-menu.ts'
-import { CapoChangeEvent, type CapoSelector } from '../src/components/capo-selector.ts'
-import '../src/components/capo-selector.ts'
 import {
   type SongBar,
   SongBarStructureEvent,
   SongBarVersionEvent,
+  SongDisplayChangeEvent,
 } from '../src/components/song-bar.ts'
 import '../src/components/song-bar.ts'
 import { CueRequestEvent } from '../src/components/song-section.ts'
-import { SongDisplayChangeEvent } from '../src/components/song-settings-popover.ts'
 import { must } from './must.ts'
 
 const { describe, it } = window
@@ -24,13 +22,9 @@ const v = { id: 'v', name: 'Verse 1', kind: 'verse' }
 const c = { id: 'c', name: 'Chorus', kind: 'chorus' }
 
 describe('song-bar', () => {
-  const show = async (set: Partial<SongBar> = {}, capo = false) => {
-    const element = await fixture<SongBar>(
-      html`<song-bar edit-mode>${capo ? html`<capo-selector slot="capo" .value=${2} reference-key="G" edit-mode></capo-selector>` : ''}</song-bar>`
-    )
+  const show = async (set: Partial<SongBar> = {}) => {
+    const element = await fixture<SongBar>(html`<song-bar edit-mode></song-bar>`)
     Object.assign(element, set)
-    // (the slotted selectors are known once drawn, and drawn again with them)
-    await element.updateComplete
     await settled(element)
     return element
   }
@@ -121,10 +115,12 @@ describe('song-bar', () => {
   })
 
   it('marks what everyone has, by an edge and in words, and nothing where there is nobody else', async () => {
-    const element = await show(
-      { leader: true, hasForm: true, hasVersions: true, editable: true },
-      true
-    )
+    const element = await show({
+      leader: true,
+      hasForm: true,
+      hasVersions: true,
+      editable: true,
+    })
     const names = ['structure', 'version', 'note', 'edit', 'show']
     const marked = () => names.filter(name => box(element, name).classList.contains('for-everyone'))
     const said = () =>
@@ -146,10 +142,12 @@ describe('song-bar', () => {
     const before = [innerWidth, innerHeight] as const
     await setViewport({ width: 800, height: 700 })
     try {
-      const element = await show(
-        { leader: true, hasVersions: true, hasForm: true, capo: true, display: 'both' },
-        true
-      )
+      const element = await show({
+        leader: true,
+        hasVersions: true,
+        hasForm: true,
+        display: 'both',
+      })
       const height = element.offsetHeight
       element.structure = Array.from({ length: 24 }, (_, at) => ({
         section: at % 2 ? v : c,
@@ -275,30 +273,5 @@ describe('song-bar', () => {
   it('says "Mixed" where the song’s sections are shown different ways', async () => {
     const element = await show({ display: '' })
     expect(box(element, 'show').getAttribute('aria-label')).to.equal('Show: Mixed')
-  })
-
-  it('offers the capo where it is on, through the page’s own selector, and shows it again when it changes', async () => {
-    const element = await show({ capo: true }, true)
-    const selector = must(element.querySelector<CapoSelector>('capo-selector'))
-    const shownOn = () => box(element, 'capo').querySelector('.value')?.textContent
-    expect(shownOn()).to.equal('2')
-    // (said where there is room: a number alone does not say of what)
-    expect(box(element, 'capo').querySelector('.name')?.textContent).to.equal('Capo')
-    expect(box(element, 'capo').getAttribute('aria-label')).to.contain('Capo:')
-    const chosen: number[] = []
-    selector.addEventListener(CapoChangeEvent.type, event => chosen.push(event.value))
-    must(
-      options(element, 'capo').find(option => option.textContent?.trim().startsWith('3'))
-    ).click()
-    expect(chosen).to.deep.equal([3])
-    // (the page sets it: the box says so)
-    selector.value = 3
-    await selector.updateComplete
-    await settled(element)
-    expect(shownOn()).to.equal('3')
-    // (turned off: not offered)
-    element.capo = false
-    await settled(element)
-    expect(root(element).querySelector('[data-menu="capo"]')).to.equal(null)
   })
 })

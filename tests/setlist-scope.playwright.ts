@@ -116,7 +116,7 @@ for (const [width, height] of [
     await page.addInitScript(() => localStorage.setItem('enable_capo', 'true'))
     await openRuths(page)
     await page.keyboard.press('ArrowRight')
-    const key = page.locator('#musical-metadata .metadata-container')
+    const key = page.locator('#musical-metadata .meta-item', { hasText: 'Key' })
     await expect(key).toBeVisible()
     await expect(key).not.toHaveClass(/for-everyone/)
     await enterEditMode(page)
@@ -136,12 +136,14 @@ for (const [width, height] of [
     }
     await shot('bar')
 
-    await bar.getByRole('button', { name: /^Capo/ }).click()
-    await expect(bar.getByText('Just you').filter({ visible: true })).toBeVisible()
+    const capo = page.locator('#musical-metadata').getByRole('button', { name: /^Capo/ })
+    await expect(capo).not.toHaveClass(/for-everyone/)
+    await capo.click()
+    await expect(page.locator('#capo-selector').getByText('Just you')).toBeVisible()
     await shot('capo')
     await page.keyboard.press('Escape')
 
     await key.click()
-    await expect(page.locator('#song-settings-popover .said-for-everyone')).toBeVisible()
+    await expect(page.locator('#key-selector').getByText('For everyone')).toBeVisible()
     await shot('key')
   })

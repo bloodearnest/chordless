@@ -1,107 +1,112 @@
 import { expect, fixture, html } from '@open-wc/testing'
+import type { CapoSelector } from '../src/components/capo-selector.ts'
+import '../src/components/capo-selector.ts'
+import type { KeySelector } from '../src/components/key-selector.ts'
+import '../src/components/key-selector.ts'
+import type { MusicalMetadataDisplay } from '../src/components/musical-metadata-display.ts'
 import '../src/components/musical-metadata-display.ts'
-import {
-  type MusicalMetadataDisplay,
-  SongSettingsClickEvent,
-} from '../src/components/musical-metadata-display.ts'
+import { must } from './must.ts'
 
 const { describe, it } = window
 
 describe('musical-metadata-display', () => {
   async function show(set: Partial<MusicalMetadataDisplay> = {}) {
     const display = await fixture<MusicalMetadataDisplay>(
-      html`<musical-metadata-display></musical-metadata-display>`
+      html`<musical-metadata-display>
+        <key-selector slot="key" popup-only edit-mode .keys=${['G', 'A']} .value=${'A'} .originalKey=${'G'} who="everyone"></key-selector>
+        <capo-selector slot="capo" popup-only edit-mode who="you"></capo-selector>
+      </musical-metadata-display>`
     )
     Object.assign(display, set)
     await display.updateComplete
     return display
   }
-  const items = (display: MusicalMetadataDisplay) =>
-    Array.from(display.shadowRoot?.querySelectorAll('.meta-item') ?? [], item =>
-      item.textContent?.replace(/\s+/g, ' ').trim()
+  const all = (display: MusicalMetadataDisplay, selector: string) =>
+    Array.from(must(display.shadowRoot).querySelectorAll<HTMLElement>(selector))
+  const words = (elements: HTMLElement[]) =>
+    elements.map(element => element.textContent?.replace(/\s+/g, ' ').trim())
+  const items = (display: MusicalMetadataDisplay) => words(all(display, '.meta-item'))
+  const button = (display: MusicalMetadataDisplay, control: string) =>
+    must(all(display, `[data-control="${control}"]`)[0])
+  const CHANGEABLE = ['key', 'tempo', 'pitch', 'capo'] as MusicalMetadataDisplay['changeable']
+  const SONG = { keyValue: 'G', bpm: 90, timeSignature: '3/4' }
+
+  it('shows what is known of the song, what is everyone’s first and the capo last', async () => {
+    expect(items(await show({ ...SONG, capoValue: 2, tuning: 1, instrument: 'E♭' }))).to.deep.equal(
+      ['Key: G', 'BPM: 90', 'Time: 3/4', 'Tuning: E♭ standard (-1)', 'Instrument: E♭', 'Capo: 2']
     )
-  const box = (display: MusicalMetadataDisplay) =>
-    display.shadowRoot?.querySelector('.metadata-container') as HTMLElement
-
-  it('shows what is known of the song: key, capo, tempo and time', async () => {
-    const display = await show({ keyValue: 'G', capoValue: 2, bpm: 90, timeSignature: '3/4' })
-    expect(items(display)).to.deep.equal(['Key: G', 'Capo: 2', 'BPM: 90', 'Time: 3/4'])
-  })
-
-  it('is marked in edit mode, by an edge and in words, when its settings are changed for everyone', async () => {
-    const display = await show({ keyValue: 'G', everyone: true })
-    expect(box(display).classList.contains('for-everyone')).to.equal(false)
-    const height = box(display).offsetHeight
-    display.editMode = true
-    await display.updateComplete
-    expect(box(display).classList.contains('for-everyone')).to.equal(true)
-    expect(box(display).getAttribute('aria-label')).to.equal('Open song settings, for everyone')
-    expect(box(display).offsetHeight).to.equal(height)
-    display.everyone = false
-    await display.updateComplete
-    expect(box(display).classList.contains('for-everyone')).to.equal(false)
-    expect(box(display).getAttribute('aria-label')).to.equal('Open song settings')
-  })
-
-  it('says the instrument pitch when it is not concert pitch', async () => {
-    expect(items(await show({ keyValue: 'G', instrument: 'E♭' }))).to.deep.equal([
-      'Key: G',
-      'Instrument: E♭',
-    ])
-    expect(items(await show({ keyValue: 'G', instrument: '' }))).to.deep.equal(['Key: G'])
-  })
-
-  it('says how the guitar is tuned when it is not standard', async () => {
-    expect(items(await show({ keyValue: 'G', capoValue: 2, tuning: 1 }))).to.deep.equal([
-      'Key: G',
-      'Capo: 2',
-      'Tuning: E♭ standard (-1)',
-    ])
-    expect(items(await show({ keyValue: 'G', tuning: 2 }))).to.deep.equal([
-      'Key: G',
-      'Tuning: D standard (-2)',
-    ])
-    expect(items(await show({ keyValue: 'G', tuning: 0 }))).to.deep.equal(['Key: G'])
   })
 
   it('leaves out what is not known, and the capo when there is none', async () => {
     expect(items(await show())).to.deep.equal([])
     expect(items(await show({ keyValue: 'D', capoValue: 0 }))).to.deep.equal(['Key: D'])
-    expect(items(await show({ bpm: 70 }))).to.deep.equal(['BPM: 70'])
     expect(items(await show({ timeSignature: '6/8' }))).to.deep.equal(['Time: 6/8'])
   })
 
-  it('is information to read, and not to press, outside edit mode', async () => {
-    const display = await show({ keyValue: 'G' })
-    expect(box(display).getAttribute('role')).to.equal('group')
-    expect(box(display).getAttribute('aria-label')).to.equal('Song information')
-    expect(box(display).getAttribute('tabindex')).to.equal('-1')
-    let opened = 0
-    display.addEventListener(SongSettingsClickEvent.type, () => opened++)
-    box(display).click()
-    box(display).dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
-    expect(opened).to.equal(0)
+  it('is to read, and has no button, outside edit mode, or for what the person may not change', async () => {
+    const display = await show({ ...SONG, changeable: CHANGEABLE })
+    expect(all(display, 'button')).to.deep.equal([])
+    Object.assign(display, { editMode: true, changeable: ['capo'] })
+    await display.updateComplete
+    expect(words(all(display, 'button'))).to.deep.equal(['Capo: 0'])
   })
 
-  it('is a button to the song’s settings in edit mode, by click or Enter or Space', async () => {
-    const display = await show({ keyValue: 'G', editMode: true })
-    expect(box(display).getAttribute('role')).to.equal('button')
-    expect(box(display).getAttribute('aria-label')).to.equal('Open song settings')
-    expect(box(display).getAttribute('tabindex')).to.equal('0')
-    let opened = 0
-    display.addEventListener(SongSettingsClickEvent.type, () => opened++)
+  it('has a button for each thing that can be changed, in edit mode, also where there is none yet', async () => {
+    const display = await show({ keyValue: 'G', changeable: CHANGEABLE, editMode: true })
+    expect(words(all(display, 'button'))).to.deep.equal([
+      'Key: G',
+      'BPM: –',
+      'Instrument: Concert',
+      'Capo: 0',
+    ])
+    await expect(display).to.be.accessible()
+  })
 
-    box(display).click()
-    for (const key of ['Enter', ' ']) {
-      const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })
-      box(display).dispatchEvent(event)
-      expect(event.defaultPrevented, key).to.equal(true)
-    }
-    expect(opened).to.equal(3)
+  it('moves none of them when edit mode is turned on', async () => {
+    const display = await show({ ...SONG, changeable: CHANGEABLE })
+    const lefts = () =>
+      all(display, '.meta-value')
+        .slice(0, 3)
+        .map(each => Math.round(each.getBoundingClientRect().left))
+    const before = lefts()
+    display.editMode = true
+    await display.updateComplete
+    expect(lefts()).to.deep.equal(before)
+  })
 
-    const other = new KeyboardEvent('keydown', { key: 'a', bubbles: true, cancelable: true })
-    box(display).dispatchEvent(other)
-    expect(opened).to.equal(3)
-    expect(other.defaultPrevented).to.equal(false)
+  it('marks the key and the tempo, by an edge and in words, where they are changed for everyone', async () => {
+    const display = await show({ ...SONG, changeable: CHANGEABLE, editMode: true, everyone: true })
+    expect(
+      all(display, '.for-everyone').map(each => each.getAttribute('aria-label'))
+    ).to.deep.equal(['Key: G, for everyone', 'BPM: 90, for everyone'])
+    expect(button(display, 'capo').getAttribute('aria-label')).to.equal('Capo: 0')
+  })
+
+  it('opens what changes each under its button, which says who has the change', async () => {
+    const display = await show({ ...SONG, changeable: CHANGEABLE, editMode: true })
+    const capo = must(display.querySelector<CapoSelector>('capo-selector'))
+    button(display, 'capo').click()
+    const dialog = must(capo.shadowRoot?.querySelector('dialog'))
+    expect(dialog.open).to.equal(true)
+    expect(dialog.querySelector('.who')?.textContent).to.equal('Just you')
+    expect(capo.shadowRoot?.querySelector('.picker-button')).to.equal(null)
+    dialog.close()
+    // (nothing is slotted in for the tempo here: nothing opens)
+    button(display, 'tempo').click()
+  })
+
+  it('offers the way back to the song’s own key over the others, where another is in use', async () => {
+    const display = await show({ ...SONG, changeable: CHANGEABLE, editMode: true })
+    const picker = must(display.querySelector<KeySelector>('key-selector'))
+    const chosen: string[] = []
+    picker.addEventListener('key-selector:change', event => chosen.push(event.value))
+    button(display, 'key').click()
+    const back = () => picker.shadowRoot?.querySelector<HTMLElement>('.back')
+    expect(back()?.textContent?.trim()).to.equal('Back to G')
+    must(back()).click()
+    expect(chosen).to.deep.equal(['G'])
+    picker.value = 'G'
+    await picker.updateComplete
+    expect(back()).to.equal(null)
   })
 })

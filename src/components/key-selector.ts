@@ -108,6 +108,11 @@ export class KeySelector extends OptionPicker<string> {
     return new KeyChangeEvent(value)
   }
 
+  override _original(): string | null {
+    const { originalKey } = this
+    return originalKey !== this.value && this.keys.includes(originalKey) ? originalKey : null
+  }
+
   override _options(): PickerOption<string>[] {
     const currentIndex = this.keys.indexOf(this.value)
     return this.keys.map((key, index) => {

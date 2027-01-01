@@ -546,13 +546,12 @@ describe('the setlist page: header, menu and keys', () => {
         // (on the overview there is no song: the picker is there, with nothing to say yet)
         rig.page.currentSongIndex = -1
         rig.page.header.refresh()
-        // (offered in the bar under the header)
-        const bar = must($<SongBar>('#song-bar'))
-        expect(bar.pitch).to.equal(true)
+        const said = must($<MusicalMetadataDisplay>('#musical-metadata'))
         expect(rig.page.header.instrumentSaid(null)).to.equal('E♭')
         // (on a song, its own pitch, or the one it follows)
         await rig.view(0)
         rig.page.header.refresh()
+        expect(said.changeable).to.include('pitch')
         expect(selector.followed).to.equal('eb')
         expect(metadata.instrument).to.equal('E♭')
         rig.page.songs[0].currentPitch = 'concert'
@@ -561,7 +560,7 @@ describe('the setlist page: header, menu and keys', () => {
         expect(metadata.instrument).to.equal('')
         // (with the controls off it is hidden, and says nothing)
         setPitchControlsPreference(false)
-        expect(bar.pitch).to.equal(false)
+        expect(said.changeable).not.to.include('pitch')
         expect(rig.page.header.instrumentSaid(rig.page.songs[0])).to.equal('')
       } finally {
         setPitchControlsPreference(false)

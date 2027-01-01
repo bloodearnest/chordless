@@ -3,7 +3,8 @@ import { createRef, type Ref, ref } from 'lit/directives/ref.js'
 import type { RangeNote } from '../js/chart/voice-range.ts'
 import { DialogPopup } from '../js/dialog-popup.ts'
 import { t } from '../js/text.ts'
-import { frameBounds } from '../js/utils/frame.ts'
+import { placeUnder } from '../js/utils/place-under.ts'
+import { popupHeadingStyles, renderPopupHeading, type WhoHas } from './popup-heading.ts'
 import { rangeBadge, rangeBadgeStyles } from './range-badge.ts'
 
 /**
@@ -18,20 +19,14 @@ import { rangeBadge, rangeBadgeStyles } from './range-badge.ts'
  * closes the popup and sends a ChangeEvent with the chosen value; the owner
  * sets value in response.
  *
+ * With `popup-only` it is the popup alone: what shows the value opens it, with openFrom(button).
+ *
  * Colours follow the text colour (--header-text, for the navy header), so a
  * light context can restyle it by setting --header-text and --header-bg.
  *
  * @property {String} label - Shown before the value, with a colon (optional)
  * @property {Boolean} editMode - Whether the value can be changed (attribute edit-mode)
  */
-/** The value was set (by the owner, after a change was chosen): what shows it elsewhere shows it again */
-export class OptionPickerValueEvent extends Event {
-  static readonly type = 'option-picker:value'
-  constructor() {
-    super(OptionPickerValueEvent.type, { bubbles: true, composed: true })
-  }
-}
-
 /** One choice in the popup */
 export interface PickerOption<V> {
   value: V
@@ -47,18 +42,27 @@ export abstract class OptionPicker<V extends string | number> extends LitElement
   static override properties = {
     label: { type: String },
     editMode: { type: Boolean, attribute: 'edit-mode', reflect: true },
+    popupOnly: { type: Boolean, attribute: 'popup-only' },
+    who: { type: String },
   }
 
   declare label: string
   declare editMode: boolean
+  /** The value and its button are not shown: another control has them, and opens the popup */
+  declare popupOnly: boolean
+  /** Who has the change, said over the options of one that is the popup alone; '' where there is nobody else */
+  declare who: WhoHas
   /** The current value; the subclasses declare their properties and set a default */
   declare value: V
 
   _button: Ref<HTMLButtonElement>
   _popup: DialogPopup
+  /** What the popup was opened from, if not its own button */
+  #from: HTMLElement | null = null
 
   static override styles = [
     rangeBadgeStyles,
+    popupHeadingStyles,
     css`
     :host {
       display: contents;
@@ -71,13 +75,12 @@ export abstract class OptionPicker<V extends string | number> extends LitElement
       margin: 0;
     }
 
-    /* (a host can make it bigger with --picker-button-size and --picker-button-width: song-settings-popover does) */
     .picker-button {
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      min-width: var(--picker-button-width, 2.5rem);
-      min-height: var(--picker-button-size, 2.5rem);
+      min-width: 2.5rem;
+      min-height: 2.5rem;
       padding: 0.4rem 0.6rem;
       border: 2px solid transparent;
       border-radius: 6px;
@@ -138,6 +141,13 @@ export abstract class OptionPicker<V extends string | number> extends LitElement
       transition: background-color 0.2s;
     }
 
+    /* (not one of the list: over it, with a line between) */
+    .back {
+      margin-bottom: 0.35rem;
+      border-radius: 6px 6px 0 0;
+      border-bottom: 1px solid color-mix(in srgb, currentColor 30%, transparent);
+    }
+
     .picker-option:hover {
       background-color: color-mix(in srgb, currentColor 20%, transparent);
     }
@@ -188,6 +198,16 @@ export abstract class OptionPicker<V extends string | number> extends LitElement
     this._popup = new DialogPopup(this, { position: dialog => this._positionPopover(dialog) })
     this.label = ''
     this.editMode = false
+    this.popupOnly = false
+    this.who = ''
+  }
+
+  /** Open the popup under another control's button, which has the focus again when it closes */
+  openFrom(button: HTMLElement): void {
+    this.#from = button
+    this._popup.show()
+    // (it keeps where it was scrolled to, from the time before)
+    this._popup.element?.scrollTo(0, 0)
   }
 
   /** The options: [{value, label, hint}] (subclasses implement it) */
@@ -207,26 +227,9 @@ export abstract class OptionPicker<V extends string | number> extends LitElement
     this.dispatchEvent(this._changeEvent(value))
   }
 
-  /** The options, for a control that offers them in its own way (the song's bar) */
-  choices(): PickerOption<V>[] {
-    return this._options()
-  }
-
-  /** Choose an option as the popup does: the change is sent, and the owner sets the value */
-  pick(value: V): void {
-    this._choose(value)
-  }
-
-  /** The value as the button shows it */
-  shown(): string | number {
-    return this._displayValue()
-  }
-
-  override updated(changed: Map<string, unknown>): void {
-    // (a control that shows the value its own way, the song's bar, hears that it changed)
-    if (changed.has('value') && changed.get('value') !== undefined) {
-      this.dispatchEvent(new OptionPickerValueEvent())
-    }
+  /** The value that is the song's own, where another is in use: offered over the options */
+  _original(): V | null {
+    return null
   }
 
   /**
@@ -234,22 +237,8 @@ export abstract class OptionPicker<V extends string | number> extends LitElement
    * more room there, kept within the screen
    */
   _positionPopover(popover: HTMLDialogElement): void {
-    const buttonElement = this._button.value
-    if (!buttonElement) return
-    const button = buttonElement.getBoundingClientRect()
-    const margin = 8
-    const height = popover.offsetHeight
-    const below = window.innerHeight - button.bottom - margin
-    const above = button.top - margin
-    let top = below >= height || below >= above ? button.bottom + 4 : button.top - height - 4
-    top = Math.max(margin, Math.min(top, window.innerHeight - height - margin))
-    const frame = frameBounds()
-    const left = Math.max(
-      frame.left + margin,
-      Math.min(button.left, frame.right - popover.offsetWidth - margin)
-    )
-    popover.style.top = `${top}px`
-    popover.style.left = `${left}px`
+    const from = this.#from ?? this._button.value
+    if (from) placeUnder(popover, from)
   }
 
   override willUpdate(changed: Map<string, unknown>): void {
@@ -273,8 +262,7 @@ export abstract class OptionPicker<V extends string | number> extends LitElement
     >`
   }
 
-  override render() {
-    const options = this._options()
+  #renderButton() {
     return html`
       ${this.label ? html`<span class="meta-label">${this.label}:</span>` : ''}
       <button
@@ -288,6 +276,14 @@ export abstract class OptionPicker<V extends string | number> extends LitElement
       >
         ${this._displayValue()}
       </button>
+    `
+  }
+
+  override render() {
+    const options = this._options()
+    const original = this._original()
+    return html`
+      ${this.popupOnly ? nothing : this.#renderButton()}
       <dialog
         id="options"
         ${ref(this._popup.ref)}
@@ -296,6 +292,14 @@ export abstract class OptionPicker<V extends string | number> extends LitElement
         @click=${this._popup.onClick}
         @close=${this._popup.onClose}
       >
+        ${this.popupOnly ? renderPopupHeading(this.label, this.who) : nothing}
+        ${
+          original === null
+            ? nothing
+            : html`<button class="picker-option back" type="button" @click=${() => this._choose(original)}>
+              ${t('selector-back-to', { value: String(original) })}
+            </button>`
+        }
         <div role="listbox" aria-label=${this.label || t('selector-options')}>
           ${options.map(
             option => html`

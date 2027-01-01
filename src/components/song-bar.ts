@@ -3,12 +3,10 @@ import { type Run, shortSummaryOf, summaryOf } from '../js/chart/song-structures
 import type { IconName } from '../js/icons.ts'
 import { t } from '../js/text.ts'
 import './bar-button.ts'
-import type { BarMenuChooseEvent, BarOption } from './bar-menu.ts'
+import type { BarMenuChooseEvent } from './bar-menu.ts'
 import './bar-menu.ts'
-import type { OptionPicker } from './option-picker.ts'
 import { barStyles } from './shared-styles.ts'
 import { CueRequestEvent } from './song-section.ts'
-import { type SongDisplay, SongDisplayChangeEvent } from './song-settings-popover.ts'
 
 /** The song structure button was pressed (a leader's: docs/RECONCILE.md, "Structures") */
 export class SongBarStructureEvent extends Event {
@@ -34,6 +32,19 @@ export class SongBarEditEvent extends Event {
   }
 }
 
+/** How a whole song is shown: its lyrics, its chords, both, or its lead sheet */
+export type SongDisplay = 'lyrics' | 'chords' | 'both' | 'sheet'
+
+/** One of the ways to show the song was chosen */
+export class SongDisplayChangeEvent extends Event {
+  static readonly type = 'song-bar:display-change'
+  readonly display: SongDisplay
+  constructor(display: SongDisplay) {
+    super(SongDisplayChangeEvent.type, { bubbles: true, composed: true })
+    this.display = display
+  }
+}
+
 /** How the song is shown: its icon, and its name in the list */
 const SHOW: Record<SongDisplay, { icon: IconName; name: () => string }> = {
   lyrics: { icon: 'lyrics', name: () => t('settings-display-lyrics') },
@@ -42,36 +53,15 @@ const SHOW: Record<SongDisplay, { icon: IconName; name: () => string }> = {
   sheet: { icon: 'treble-clef', name: () => t('settings-display-sheet') },
 }
 
-/** One of the bar's lists: its button, what it is called, what is chosen, and its choices */
-interface Menu {
-  id: string
-  icon: IconName
-  heading: string
-  /** The button's name, with what is chosen */
-  label: (value: string) => string
-  /** What it is, before what is chosen where there is room: for one whose value does not say */
-  name?: string
-  /** What is chosen, on the button whatever the room (the capo's and pitch's); how it is shown is beside it where there is room */
-  shown?: string
-  current: string
-  options: BarOption[]
-  choose: (value: string) => void
-}
-
-type Picker = OptionPicker<string | number>
-
 /**
  * The bar under a song's header, in edit mode: what is about the whole song and is not its key. On the left, what
  * everyone has: the song's version (and, from there, the song itself), and for a leader (one who controls the setlist) its structure in the
  * setlist (docs/RECONCILE.md, "Structures") and the note on the whole song. In the library, the song itself. On the right, each
- * person's own: how the song is shown, and their capo and instrument pitch where those are turned on. Each is a <bar-button>, and each
- * person's own a <bar-menu>, which opens a list of its choices. (The pads a song plays with are chosen in the media player.)
- *
- * The capo and pitch are the page's own selectors, slotted in (and not shown): their choices are offered here, and a choice is made
- * through them, so the page hears it as it always has.
+ * person's own: how the song is shown. (What it is played in, the capo and instrument pitch too, is in the header above: <musical-metadata-display>.
+ * The pads a song plays with are chosen in the media player.)
  *
  * Usage:
- *   <song-bar slot="bar" ?edit-mode=${…}><capo-selector slot="capo"></capo-selector><pitch-selector slot="pitch"></pitch-selector></song-bar>
+ *   <song-bar slot="bar" ?edit-mode=${…}></song-bar>
  *
  * @fires SongBarStructureEvent - The structure button was pressed
  * @fires SongBarVersionEvent - The version button was pressed
@@ -95,8 +85,6 @@ export class SongBar extends LitElement {
     team: { attribute: false },
     forEveryone: { attribute: false },
     editForEveryone: { attribute: false },
-    capo: { attribute: false },
-    pitch: { attribute: false },
   }
 
   declare editMode: boolean
@@ -126,9 +114,6 @@ export class SongBar extends LitElement {
   declare forEveryone: boolean
   /** What is changed of the song itself, others with the library have too */
   declare editForEveryone: boolean
-  /** Each shown only where turned on (preferences) */
-  declare capo: boolean
-  declare pitch: boolean
 
   constructor() {
     super()
@@ -146,8 +131,6 @@ export class SongBar extends LitElement {
     this.team = false
     this.forEveryone = false
     this.editForEveryone = false
-    this.capo = false
-    this.pitch = false
   }
 
   static override styles = [
@@ -158,92 +141,34 @@ export class SongBar extends LitElement {
       :host(:not([edit-mode])) {
         display: none;
       }
-      .slots {
-        display: none;
-      }
     `,
   ]
 
-  /** A selector slotted in (capo, pitch), whose choices the bar offers */
-  _picker(name: 'capo' | 'pitch'): Picker | null {
-    const slot = this.shadowRoot?.querySelector<HTMLSlotElement>(`slot[name="${name}"]`)
-    return (slot?.assignedElements()[0] as Picker | undefined) ?? null
-  }
-
-  _pickerMenu(
-    name: 'capo' | 'pitch',
-    heading: string,
-    label: (value: string) => string
-  ): Menu | null {
-    const picker = this._picker(name)
-    if (!picker) return null
-    return {
-      id: name,
-      icon: name,
-      heading,
-      label,
-      shown: String(picker.shown()),
-      current: String(picker.value),
-      options: picker.choices().map(option => ({
-        value: String(option.value),
-        label: option.label,
-        hint: option.hint,
-      })),
-      choose: value => {
-        const option = picker.choices().find(each => String(each.value) === value)
-        if (option) picker.pick(option.value)
-      },
-    }
-  }
-
-  _menus(): Menu[] {
-    const menus: Menu[] = [
-      {
-        id: 'show',
-        icon: SHOW[this.display || 'both'].icon,
-        heading: t('song-bar-show-heading'),
-        label: value => t('song-bar-show', { value }),
-        current: this.display,
-        options: (Object.keys(SHOW) as SongDisplay[]).map(value => ({
+  /** How the song is shown: each person's own */
+  #renderShow() {
+    const said = this.display ? SHOW[this.display].name() : t('song-bar-show-mixed')
+    return html`<bar-menu
+      data-menu="show"
+      .icon=${SHOW[this.display || 'both'].icon}
+      .label=${t('song-bar-show', { value: said })}
+      .words=${said}
+      .heading=${t('song-bar-show-heading')}
+      .justYou=${this.team}
+      .current=${this.display}
+      .options=${(Object.keys(SHOW) as SongDisplay[]).map(value => {
+        // (a song with no lead sheet cannot be shown as one)
+        const disabled = value === 'sheet' && this.sheetUnavailable
+        return {
           value,
           label: SHOW[value].name(),
           icon: SHOW[value].icon,
-          // (a song with no lead sheet cannot be shown as one)
-          disabled: value === 'sheet' && this.sheetUnavailable,
-          hint: value === 'sheet' && this.sheetUnavailable ? t('leadsheet-none') : '',
-        })),
-        choose: value => this.dispatchEvent(new SongDisplayChangeEvent(value as SongDisplay)),
-      },
-    ]
-    const capo = this.capo
-      ? this._pickerMenu('capo', t('selector-capo'), value => t('song-bar-capo', { value }))
-      : null
-    // (a number alone does not say what it is of)
-    if (capo) menus.push({ ...capo, name: t('selector-capo') })
-    const pitch = this.pitch
-      ? this._pickerMenu('pitch', t('selector-instrument'), value => t('song-bar-pitch', { value }))
-      : null
-    if (pitch) menus.push(pitch)
-    return menus
-  }
-
-  _renderMenu(menu: Menu) {
-    const chosen = menu.options.find(option => option.value === menu.current)
-    const said = chosen?.label ?? (menu.id === 'show' ? t('song-bar-show-mixed') : menu.current)
-    return html`<bar-menu
-      data-menu=${menu.id}
-      .icon=${menu.icon}
-      .label=${menu.label(said)}
-      .name=${menu.name ?? ''}
-      .value=${menu.shown ?? ''}
-      .words=${menu.shown === undefined ? said : ''}
-      .heading=${menu.heading}
-      .justYou=${this.team}
-      .current=${menu.current}
-      .options=${menu.options}
+          disabled,
+          hint: disabled ? t('leadsheet-none') : '',
+        }
+      })}
       @bar-menu:choose=${(event: BarMenuChooseEvent) => {
         event.stopPropagation()
-        menu.choose(event.value)
+        this.dispatchEvent(new SongDisplayChangeEvent(event.value as SongDisplay))
       }}
     ></bar-menu>`
   }
@@ -310,12 +235,8 @@ export class SongBar extends LitElement {
           }
         </div>
         <div class="group mine">
-          ${this._menus().map(menu => this._renderMenu(menu))}
+          ${this.#renderShow()}
         </div>
-      </div>
-      <div class="slots" @option-picker:value=${() => this.requestUpdate()}>
-        <slot name="capo" @slotchange=${() => this.requestUpdate()}></slot>
-        <slot name="pitch" @slotchange=${() => this.requestUpdate()}></slot>
       </div>
     `
   }
@@ -331,5 +252,6 @@ declare global {
     [SongBarStructureEvent.type]: SongBarStructureEvent
     [SongBarVersionEvent.type]: SongBarVersionEvent
     [SongBarEditEvent.type]: SongBarEditEvent
+    [SongDisplayChangeEvent.type]: SongDisplayChangeEvent
   }
 }

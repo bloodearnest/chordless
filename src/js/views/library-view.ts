@@ -32,6 +32,7 @@ import type {
 import '../../components/library-space-filter.ts'
 import '../../components/sheetless-songs.ts'
 import '../../components/song-card.ts'
+import type { SongDisplayChangeEvent } from '../../components/song-bar.ts'
 import '../../components/song-bar.ts'
 import '../../components/song-content.ts'
 import type { SongInfoDialog, SongRangeChangedEvent } from '../../components/song-info-dialog.ts'
@@ -45,12 +46,7 @@ import '../../components/song-info-dialog.ts'
 import type { SongSelectEvent } from '../../components/song-list.ts'
 import '../../components/song-list.ts'
 import type { SectionActionEvent } from '../../components/song-section.ts'
-import type {
-  SongDisplayChangeEvent,
-  SongSettingsPopover,
-} from '../../components/song-settings-popover.ts'
 import '../../components/musical-metadata-display.ts'
-import '../../components/song-settings-popover.ts'
 import type { StructureJumpEvent } from '../../components/structure-viewer.ts'
 import '../../components/status-message.ts'
 import { goTo } from '../app/navigation.ts'
@@ -172,7 +168,6 @@ export class LibraryView extends PageView {
   #versionDialog = createRef<SongVersionDialog>()
   #addDialog = createRef<AddToSetlistDialog>()
   #keySelector = createRef<KeySelector>()
-  #settings = createRef<SongSettingsPopover>()
 
   // The open song
   #openUuid: string | null = null
@@ -688,16 +683,9 @@ export class LibraryView extends PageView {
 
   // ==================== Reset, and info ====================
 
-  /** The song's settings open under what the header says of it */
-  #toggleSettings(event: Event): void {
-    const settings = this.#settings.value as SongSettingsPopover
-    settings.setTriggerButton(event.currentTarget as HTMLElement)
-    settings.toggle()
-  }
-
   /** Back to how the song opened: its own key, and its sections as they start (nothing to ask: nothing is lost) */
   #reset(): void {
-    this.#settings.value?.close()
+    this.#infoDialog.value?.close()
     if (!this.#stored) return
     this._states = []
     this.#showInKey(this.#stored.metadata.key)
@@ -809,33 +797,28 @@ export class LibraryView extends PageView {
         @app-header:add-click=${() => this.#addToSetlist()}
       >
         <div slot="controls" class="header-controls-slot">
-          <!-- The same as a setlist's song has (setlist-header.ts): what it is played in, which is a button in edit mode, for its key and to reset it -->
+          <!-- The same as a setlist's song has (setlist-header.ts): what it is played in, its key a button in edit mode -->
           <musical-metadata-display
             id="library-musical-metadata"
             style=${styleMap({ display: this._songOpen ? null : 'none' })}
             .editMode=${this._editing}
+            .changeable=${key ? ['key'] : []}
             .keyValue=${key ?? ''}
             .bpm=${parseTempoMetadata(parsed?.metadata.tempo).bpm}
             .timeSignature=${parsed?.metadata.time ?? ''}
-            @musical-metadata:settings-click=${(event: Event) => this.#toggleSettings(event)}
-          ></musical-metadata-display>
-          <song-settings-popover
-            ${ref(this.#settings)}
-            id="library-song-settings"
-            .hasTempo=${false}
-            @song-settings:reset-click=${() => this.#reset()}
           >
             <key-selector
               ${ref(this.#keySelector)}
               id="library-key-selector"
-              slot="key-selector"
+              slot="key"
+              popup-only
               .value=${key || '-'}
               .keys=${key ? getAvailableKeys(key) : []}
               .originalKey=${this.#song?.originalKey || this.#stored?.metadata.key || ''}
               .editMode=${this._editing}
               @key-selector:change=${(event: KeyChangeEvent) => this.#changeKey(event.value)}
             ></key-selector>
-          </song-settings-popover>
+          </musical-metadata-display>
         </div>
         <!-- The bar under the header, in edit mode, as a setlist's song has: how the whole song is shown -->
         <song-bar
@@ -847,7 +830,7 @@ export class LibraryView extends PageView {
           .editForEveryone=${this._isTeams}
           .display=${asSheet ? 'sheet' : songShownAs(parsed?.sections ?? [], states)}
           .sheetUnavailable=${!this._score}
-          @song-settings:display-change=${(event: SongDisplayChangeEvent) => this.#showAs(event)}
+          @song-bar:display-change=${(event: SongDisplayChangeEvent) => this.#showAs(event)}
           @song-bar:edit=${() => this.#edit()}
         ></song-bar>
       </app-header>
@@ -929,7 +912,9 @@ export class LibraryView extends PageView {
       <song-info-dialog
         id="library-song-info-dialog"
         library
+        .resettable=${this._editing && this._songOpen}
         ${ref(this.#infoDialog)}
+        @song-info-dialog:reset=${() => this.#reset()}
         @song-versions:changed=${(event: SongVersionsChangedEvent) => this.#versionsChanged(event)}
         @song-versions:open=${(event: SongVersionOpenEvent) => this.#openVersion(event.uuid)}
         @chart-editor:edited=${(event: ChartEditedEvent) => this.#chartEdited(event.uuid)}

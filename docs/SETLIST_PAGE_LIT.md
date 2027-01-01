@@ -35,7 +35,7 @@ Each is of use alone, and the work can stop after any of them.
 
 Before and after 4 and 5: the speed of 16 and 32 songs, and a preview on a real iPad or iPhone with `/speed-test`, by the owner. No test here makes a real finger swipe on iOS.
 
-- **The library's song page has the same parts** (`<app-header>`, `<musical-metadata-display>`, `<song-settings-popover>` with the key picker, `<song-bar>`) and the same margins, with a template of its own (`library-view.ts`). It has no tempo, capo, pads or cues to change, and an Add to Setlist button. The two are kept alike (the owner, 2026-12-30): a change to
+- **The library's song page has the same parts** (`<app-header>`, `<musical-metadata-display>`, with the key picker slotted in, `<song-bar>`) and the same margins, with a template of its own (`library-view.ts`). It has no tempo, capo, pads or cues to change, and an Add to Setlist button. The two are kept alike (the owner, 2026-12-30): a change to
   how a part looks or works is made in the part, and one to what the header offers is looked at in both. Pictures of both are compared before and after.
 
 ## Decided

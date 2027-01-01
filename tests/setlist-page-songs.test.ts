@@ -17,13 +17,10 @@ import { expect } from '@open-wc/testing'
 import type { AppModal } from '../src/components/app-modal.ts'
 import { CapoChangeEvent } from '../src/components/capo-selector.ts'
 import { KeyChangeEvent } from '../src/components/key-selector.ts'
-import type { SongInfoDialog } from '../src/components/song-info-dialog.ts'
+import type { MusicalMetadataDisplay } from '../src/components/musical-metadata-display.ts'
+import { type SongInfoDialog, SongResetClickEvent } from '../src/components/song-info-dialog.ts'
 import { SectionActionEvent, type SongSection } from '../src/components/song-section.ts'
-import {
-  BpmChangeEvent,
-  SongResetClickEvent,
-  type SongSettingsPopover,
-} from '../src/components/song-settings-popover.ts'
+import { BpmChangeEvent, type TempoPopover } from '../src/components/tempo-popover.ts'
 import {
   DoubleClickToggleEvent,
   PadSetChoiceEvent,
@@ -35,6 +32,7 @@ import { ChartEditedEvent } from '../src/js/library/chart-edited.ts'
 import { overwriteSong } from '../src/js/library/song-change.ts'
 import { songNotHere } from '../src/js/library/song-read.ts'
 import { getSongUserPrefs } from '../src/js/library/song-user-prefs.ts'
+import { setBodyEditMode } from '../src/js/setlist/edit-mode-ui.ts'
 import { loadSetlistLocalState } from '../src/js/setlist/local-state.ts'
 import {
   CapoPreferenceEvent,
@@ -63,7 +61,9 @@ describe('the setlist page: sections, key, tempo and capo', () => {
         `song-section[section-index="${index}"]`
       )
     )
-  const popover = () => must($<SongSettingsPopover>('#song-settings-popover'))
+  const popover = () => must($<TempoPopover>('#tempo-popover'))
+  /** What the header has as a button, in edit mode */
+  const changeable = () => must($<MusicalMetadataDisplay>('#musical-metadata')).changeable
   const setReadOnly = async () => setSpaceReadOnly(rig.db.spaceId, true)
 
   it('keeps an indexed song in the setlist and offers its SongSelect link when the chart is absent', async () => {
@@ -557,18 +557,21 @@ describe('the setlist page: sections, key, tempo and capo', () => {
       await waitUntil(async () => must(await rig.db.getSetlist(setlist.id)).songs[0].tempo === 100)
       expect(must(await rig.db.getSetlist(setlist.id)).songs[0].tempo).to.equal(100)
       expect(rig.page.songs[0].currentBPM).to.equal(100)
-      expect(popover().bpmValue).to.equal(100)
+      expect(popover().value).to.equal(100)
+      // (the way back is to the chart's own)
+      expect(popover().original).to.equal(90)
       await rig.page.handleBPMChange(100)
     })
 
-    it('is the setlist’s to change: locked in the settings, and not changed, for someone who does not control it', async () => {
+    it('is the setlist’s to change: no button in the header, and not changed, for someone who does not control it', async () => {
       await rig.open()
       await rig.view(0)
       rig.page.access.isFor = 'me'
       await rig.page.handleBPMChange(80)
       expect(rig.page.songs[0].currentBPM).to.equal(90)
       rig.page.header.refresh()
-      expect(popover().bpmLocked).to.equal(true)
+      expect(changeable()).not.to.include('tempo')
+      expect(changeable()).not.to.include('key')
       await rig.page.resetCurrentSong()
       expect(rig.page.songs[0].currentBPM).to.equal(90)
     })
@@ -611,11 +614,11 @@ describe('the setlist page: sections, key, tempo and capo', () => {
 
     it('is hidden when it is off, and the selector is set up once when it is on', async () => {
       await rig.open()
-      const bar = must($<SongBar>('#song-bar'))
-      expect(bar.capo).to.equal(false)
+      await rig.view(0)
+      expect(changeable()).not.to.include('capo')
       setCapoPreference(true)
       window.dispatchEvent(new CapoPreferenceEvent(true))
-      expect(bar.capo).to.equal(true)
+      expect(changeable()).to.include('capo')
       rig.page.header.refresh()
       const changed: unknown[] = []
       const real = rig.page.handleCapoChange
@@ -627,7 +630,7 @@ describe('the setlist page: sections, key, tempo and capo', () => {
       rig.page.handleCapoChange = real
       setCapoPreference(false)
       window.dispatchEvent(new CapoPreferenceEvent(false))
-      expect(bar.capo).to.equal(false)
+      expect(changeable()).not.to.include('capo')
       expect(($('#song-0 song-display') as unknown as { capo: number }).capo).to.equal(0)
     })
 
@@ -696,10 +699,9 @@ describe('the setlist page: sections, key, tempo and capo', () => {
 
     it('are those of the song being viewed only', async () => {
       await rig.open()
-      popover().bpmValue = 7
-      rig.page.header.refresh()
-      expect(popover().bpmValue).to.equal(7)
-      rig.root.querySelector('#song-settings-popover')?.remove()
+      // (on the overview there is none)
+      expect(changeable()).to.deep.equal([])
+      popover().remove()
       rig.page.header.refresh()
     })
 
@@ -711,12 +713,20 @@ describe('the setlist page: sections, key, tempo and capo', () => {
         resets++
       }
       const modal = must($<AppModal>('#reset-confirm-modal'))
+      const dialog = must($<SongInfoDialog>('#song-info-dialog'))
+      await rig.page.showSongInfo(rig.page.songs[0])
+      // (offered in edit mode alone)
+      expect(dialog.resettable).to.equal(false)
+      setBodyEditMode(true)
+      await rig.page.showSongInfo(rig.page.songs[0])
+      setBodyEditMode(false)
+      expect(dialog.resettable).to.equal(true)
       modal.ask = async () => false
-      popover().dispatchEvent(new SongResetClickEvent())
+      dialog.dispatchEvent(new SongResetClickEvent())
       await nothingFor(30)
       expect(resets).to.equal(0)
       modal.ask = async () => true
-      popover().dispatchEvent(new SongResetClickEvent())
+      dialog.dispatchEvent(new SongResetClickEvent())
       await waitUntil(() => resets === 1)
       expect(resets).to.equal(1)
     })

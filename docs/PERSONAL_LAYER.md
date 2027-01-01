@@ -189,7 +189,7 @@ that song (the song where the horn is swapped). The key shown is the shared key 
 **Where each is set.** The type, the switches and the device defaults are in **Preferences**. The setlist's
 tuning or pitch is changed on the **setlist overview** in edit mode, in the bar under the header (`<setlist-bar>`), by people who have
 that control. Out of edit mode it is in the line above the songs, only where it is not standard or concert. A song's capo or pitch is
-in the same place on the song (`<song-bar>`).
+a button in the song's own header, in edit mode (`<musical-metadata-display>`).
 
 **Not covered:** only offsets, so drop D and other tunings that change the shapes and not the key are not.
 Working names:

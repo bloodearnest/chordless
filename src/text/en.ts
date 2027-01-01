@@ -361,20 +361,18 @@ help-song-edit-mode-the-bar-structure-label = Structure
 help-song-edit-mode-the-bar-structure-text = For whoever leads the setlist: the order the song’s sections are sung in, in this setlist only. The song is shown in that order, and a section you leave out is hidden. Anyone can show it again for themselves in edit mode.
 help-song-edit-mode-the-bar-version-label = Version
 help-song-edit-mode-the-bar-version-text = When your library has more than one version of the song, choose which of them this setlist plays. If you can edit your library’s songs, it is also where you edit this one’s words and chords.
-help-song-edit-mode-the-bar-capo-label = Capo
-help-song-edit-mode-the-bar-capo-text = Choose where your capo goes, with the key the chords are played in at each fret. It is there once you have said you play guitar in [Preferences](/preferences), or turned on the capo there.
-help-song-edit-mode-the-bar-instrument-label = Instrument
-help-song-edit-mode-the-bar-instrument-text = Choose the pitch of your instrument (B♭, E♭ or F), and the chords are written for it. It is there once you have said you play one in [Preferences](/preferences).
-help-song-edit-mode-the-whole-song-heading = Edit mode: the song’s key and tempo
-help-song-edit-mode-the-whole-song-intro = The key at the top of the page becomes a button. Tap it to open the song’s settings.
-help-song-edit-mode-the-whole-song-song-settings-label = Song settings
-help-song-edit-mode-the-whole-song-song-settings-text = This is the panel that opens. What is in it is described next.
+help-song-edit-mode-the-whole-song-capo-label = Capo
+help-song-edit-mode-the-whole-song-capo-text = Choose where your capo goes, with the key the chords are played in at each fret. It is there once you have said you play guitar in [Preferences](/preferences), or turned on the capo there.
+help-song-edit-mode-the-whole-song-instrument-label = Instrument
+help-song-edit-mode-the-whole-song-instrument-text = Choose the pitch of your instrument (B♭, E♭ or F), and the chords are written for it. It is there once you have said you play one in [Preferences](/preferences).
+help-song-edit-mode-the-whole-song-heading = Edit mode: key, tempo and capo
+help-song-edit-mode-the-whole-song-intro = Each of these at the top of the page becomes a button. Tap one to change it. In a team’s setlist, the key and tempo have an orange edge, because they change for everyone. The capo and instrument are just yours.
 help-song-edit-mode-the-whole-song-key-label = Key
-help-song-edit-mode-the-whole-song-key-text = Choose the key to play in. The song’s own key is marked with a star.
+help-song-edit-mode-the-whole-song-key-text = Choose the key to play in. The song’s own key is marked with a star, and there is a button to go back to it.
 help-song-edit-mode-the-whole-song-tempo-bpm-label = Tempo (BPM)
-help-song-edit-mode-the-whole-song-tempo-bpm-text = Slow the song down or speed it up, for the click track.
+help-song-edit-mode-the-whole-song-tempo-bpm-text = Slow the song down or speed it up, for the click track, or go back to the song’s own tempo.
 help-song-edit-mode-the-whole-song-reset-label = Reset to Defaults
-help-song-edit-mode-the-whole-song-reset-text = Put the song back as it was: its key, tempo, capo and which sections are shown. It asks first.
+help-song-edit-mode-the-whole-song-reset-text = At the end of the song’s details (the Information button), in edit mode. It puts the song back as it was: its key, tempo, capo and which sections are shown. It asks first.
 help-song-edit-mode-chords-heading = Edit mode: the song itself
 help-song-edit-mode-chords-intro = Change a song’s words and chords in the library, if you are a worship leader, or the song is in your own space. In a setlist, press Version in the bar under the header. In the library it is Edit song there. It is in the song’s details too.
 help-song-edit-mode-chords-tap-label = Tap a line
@@ -419,9 +417,9 @@ help-library-edit-mode-edit-label = Edit
 help-library-edit-mode-edit-text = Turns edit mode on and off.
 help-library-edit-mode-the-song-heading = Edit mode: the whole song
 help-library-edit-mode-the-key-key-label = Key
-help-library-edit-mode-the-key-key-text = What is said of the song at the top of the page becomes a button. Tap it to change the key the song is shown in.
+help-library-edit-mode-the-key-key-text = The key at the top of the page becomes a button. Tap it to change the key the song is shown in, or to go back to the song’s own.
 help-library-edit-mode-the-key-reset-label = Reset to Defaults
-help-library-edit-mode-the-key-reset-text = In the same place. It puts the song back as it was: its key, and which sections are shown.
+help-library-edit-mode-the-key-reset-text = At the end of the song’s details (the Information button), in edit mode. It puts the song back as it was: its key, and which sections are shown.
 help-library-edit-mode-the-song-show-label = Show
 help-library-edit-mode-the-song-show-text = Show the whole song as lyrics, chords, both, or its lead sheet if it has one. Sections with no words are folded up when you choose lyrics.
 help-library-edit-mode-each-section-of-the-heading = Edit mode: each section of the song
@@ -1784,6 +1782,9 @@ selector-key = Key
 selector-capo = Capo
 selector-instrument = Instrument
 selector-tuning = Tuning
+selector-tempo = Tempo (BPM)
+# Over the choices, where another is in use: { $value } is the song's own key or tempo.
+selector-back-to = Back to { $value }
 selector-options = Options
 # What a setlist's or song's own choice follows when it makes none: "Same as { $follows }".
 selector-follows-device = my device
@@ -1793,6 +1794,12 @@ capo-open = Open
 # { $count } is how many frets down the capo takes the chords when the key is not known.
 capo-down = Down { $count }
 
+# What a song is played in, in the header: its key, tempo and time, and how the person plays it.
+# For a screen reader: all of it.
+metadata-label = Song information
+metadata-bpm = BPM
+metadata-time = Time
+
 # How a key fits the melody's range, said by a screen reader and in the badge's tip ("too high, low").
 range-in-range = in range
 range-high = high
@@ -1800,14 +1807,15 @@ range-low = low
 range-too-high = too high
 range-too-low = too low
 
-settings-label = Song settings
-settings-bpm = BPM:
 settings-bpm-down = Decrease BPM
 settings-bpm-up = Increase BPM
 settings-display-lyrics = Lyrics
 settings-display-chords = Chords
 settings-display-sheet = Lead sheet
 settings-reset = Reset to Defaults
+# Beside that button, in the song's details: what it does, in a setlist, and in the library.
+song-reset-text = Put this song’s key, tempo and capo back as they were, and which of its sections are shown.
+song-reset-library-text = Put this song’s key back as it was, and which of its sections are shown.
 
 ## The media player
 
@@ -2585,9 +2593,6 @@ for-everyone = For everyone
 for-just-you = Just you
 # For a screen reader, and as a tooltip: a button ({ $label }) that changes something for everyone. The button has a coloured edge.
 label-for-everyone = { $label }, for everyone
-# For a screen reader: the song's key and tempo in the header, a button in edit mode.
-song-settings-open = Open song settings
-
 ## The bar under a song's header, in edit mode: what everyone has (the song's structure) on the left, each person's own on the right
 
 # For a screen reader: the bar as a whole.
@@ -2604,9 +2609,9 @@ song-bar-version-edit-label = Choose the version for this setlist, or edit the s
 # For a screen reader, and as a tooltip: the note button, and the same where the song has a note already.
 song-bar-note-label = Add a note on the whole song
 song-bar-note-change-label = Change the note on the whole song
-# Each person's own, for a screen reader and as a tooltip: { $value } is what is chosen ("Lyrics and chords", "2", "B♭").
+# Each person's own, for a screen reader and as a tooltip: { $value } is what is chosen ("Lyrics and chords").
 song-bar-show = Show: { $value }
-song-bar-capo = Capo: { $value }
+# The instrument pitch of a setlist, on its overview: { $value } is what is chosen ("B♭").
 song-bar-pitch = Instrument: { $value }
 # The headings of the bar's lists.
 song-bar-show-heading = Show

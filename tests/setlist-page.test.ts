@@ -1,4 +1,3 @@
-import type { SongBar } from '../src/components/song-bar.ts'
 /**
  * The setlist page's own logic: reordering, adding and removing songs, re-rendering after an
  * edit, a song's media preferences and the capo preference. (The views leaving nothing behind is
@@ -862,6 +861,7 @@ describe('the setlist page', () => {
 
     it("shows each song's capo when the preference is turned on, and hides it again when it is turned off", async () => {
       await open()
+      await page.header.show(page.songs[0], true)
       page.songs[0].currentCapo = 2
       page.songs[1].currentCapo = 4
       setCapoPreference(true)
@@ -869,15 +869,19 @@ describe('the setlist page', () => {
       await settle()
 
       expect([capoOf(0), capoOf(1), capoOf(2)]).to.deep.equal([2, 4, 0])
-      // (the bar under the header offers it)
-      expect(must(root.querySelector<SongBar>('#song-bar')).capo).to.equal(true)
+      // (the header offers it)
+      expect(
+        must(root.querySelector<MusicalMetadataDisplay>('#musical-metadata')).changeable
+      ).to.include('capo')
 
       setCapoPreference(false)
       window.dispatchEvent(new CapoPreferenceEvent(false))
       await settle()
 
       expect([capoOf(0), capoOf(1)]).to.deep.equal([0, 0])
-      expect(must(root.querySelector<SongBar>('#song-bar')).capo).to.equal(false)
+      expect(
+        must(root.querySelector<MusicalMetadataDisplay>('#musical-metadata')).changeable
+      ).not.to.include('capo')
     })
 
     describe('with the preference on when the setlist is opened', () => {
@@ -891,8 +895,11 @@ describe('the setlist page', () => {
 
       it('shows the capo selector, on the first song’s capo', async () => {
         await open()
+        await page.header.show(page.songs[0], true)
         const selector = must(root.querySelector<HTMLElement & { value: number }>('#capo-selector'))
-        expect(must(root.querySelector<SongBar>('#song-bar')).capo).to.equal(true)
+        expect(
+          must(root.querySelector<MusicalMetadataDisplay>('#musical-metadata')).changeable
+        ).to.include('capo')
         expect(selector.value).to.equal(0)
       })
 
@@ -1165,13 +1172,13 @@ describe('the setlist page', () => {
         await open()
         page.sectionObserver?.disconnect()
         page.currentSongIndex = 0
-        const bar = must(root.querySelector<SongBar>('#song-bar'))
-        page.header.refresh()
-        expect(bar.pitch).to.equal(true)
+        const said = must(root.querySelector<MusicalMetadataDisplay>('#musical-metadata'))
+        await page.header.show(page.songs[0], true)
+        expect(said.changeable).to.include('pitch')
         setPitchControlsPreference(false)
         window.dispatchEvent(new PitchControlsEvent(false))
         await settle()
-        expect(bar.pitch).to.equal(false)
+        expect(said.changeable).not.to.include('pitch')
         expect([pitchOfDisplay(0), pitchOfDisplay(1)]).to.deep.equal(['concert', 'concert'])
       })
 

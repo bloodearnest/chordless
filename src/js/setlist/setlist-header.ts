@@ -51,6 +51,8 @@ export interface HeaderHost {
   >
   _database(): ChordlessDB
   _space(): Promise<Space>
+  /** The song's own tempo, whatever the setlist has */
+  originalTempo(song: RuntimeSong): number | null
   /** The song's melody and its key, or null when it has none */
   melodyOf(song: RuntimeSong): Promise<unknown>
   /** Whether the song is shown as its melody sheet */
@@ -219,6 +221,7 @@ export class SetlistHeader {
       capoKey: key && tuning ? transposeKeyName(key, tuning) : key,
       pitch: instrument.pitchOf(song).own,
       bpm: song.currentBPM || null,
+      originalBpm: this.host.originalTempo(song),
       time: song.metadata?.time || song.metadata?.timeSignature || '',
       display: this.host.isMelodyOn(song) ? 'sheet' : this.host.songDisplay(index),
       structure: structure ? runsFor(structure.steps, song.form) : null,
