@@ -8,6 +8,8 @@ export const mediaPlayerStyles = css`
     position: relative;
     /* The keys: the tab's, and the deck's */
     --key: var(--player-button, 2.75rem);
+    /* (the collapse and settings keys, no narrower than a finger) */
+    --wide-key: max(2.75rem, var(--player-handle, 2rem));
     --lit-green: #2ecc71;
     --lit-blue: #3da5e8;
   }
@@ -65,19 +67,15 @@ export const mediaPlayerStyles = css`
     width: var(--player-handle, 2rem);
   }
 
-  /* (open, it is one of a pair with the settings, in a place of their own beside play and stop) */
-  .tab :is(.settings, .expand.key) {
-    width: calc(var(--player-handle, 2rem) + 0.25rem);
-  }
-
-  .tab .settings {
+  /* (open, it is one of three keys with play and stop, and as wide as a finger: there are keys on both sides of it) */
+  .tab .expand.key {
+    width: var(--wide-key);
     border-right: none;
     border-radius: 4px 0 0 4px;
   }
 
-  .tab .expand.key {
-    margin-right: 0.5rem;
-    border-radius: 0 4px 4px 0;
+  .expand.key + .play {
+    border-radius: 0;
   }
 
   .expand:not(.key)::after {
@@ -398,11 +396,18 @@ export const mediaPlayerStyles = css`
     border-top: 1px solid var(--tint-border);
   }
 
-  /* (from under the display's edge to the tab's keys) */
+  .deck-foot .settings {
+    flex: none;
+    width: var(--wide-key);
+    margin: 0 0 0.125rem 0.625rem;
+    color: var(--text-secondary);
+  }
+
+  /* (as far as the tab's keys) */
   .song-pads {
     flex: 1;
     min-width: 0;
     height: var(--key);
-    margin: 0 calc(2.4 * var(--key) + 2 * var(--player-handle, 2rem) + 1.875rem) 0.125rem 0.625rem;
+    margin: 0 calc(2.4 * var(--key) + var(--wide-key) + 0.875rem) 0.125rem 0.5rem;
   }
 `

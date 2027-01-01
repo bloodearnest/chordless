@@ -965,20 +965,13 @@ export class MediaPlayer extends LitElement {
     `
   }
 
-  /** The keys in the corner of the page, there whether the deck is open or not: open or close it (with the settings beside it while it is open), play, stop */
+  /** The keys in the corner of the page, there whether the deck is open or not: open or close it, play, stop */
   _renderTab() {
     const label = t(this._collapsed ? 'player-expand' : 'player-collapse')
     // (the key is held down, and lit, while the song in view is the one that plays: there is nothing to press it for)
     const held = this._isPlaying() && this._isCurrentSongActive()
     return html`
       <div class="edge-tab tab" role="group" aria-label=${t('menu-media-player')}>
-        ${
-          this._collapsed
-            ? ''
-            : html`<button class="tab-button key settings" @click=${this._toggleSettings} aria-label=${t('player-settings')} title=${t('player-settings')}>
-                <app-icon name="settings" size="22"></app-icon>
-              </button>`
-        }
         <button class="tab-button expand ${this._collapsed ? '' : 'key'}" @click=${this._toggleCollapse} aria-label=${label} title=${label}>
           <app-icon name=${this._collapsed ? 'chevron-up' : 'chevron-down'} size="22"></app-icon>
         </button>
@@ -1207,8 +1200,11 @@ export class MediaPlayer extends LitElement {
             `
             : ''
         }
-        <!-- The bottom row: the song's pads here, and the tab's keys over the rest of it -->
+        <!-- The bottom row: the settings and the song's pads here, and the tab's keys over the rest of it -->
         <div class="deck-foot">
+          <button class="key settings" @click=${this._toggleSettings} aria-label=${t('player-settings')} title=${t('player-settings')}>
+            <app-icon name="settings" size="22"></app-icon>
+          </button>
           ${this._padsEnabled ? this._renderSongPads() : ''}
         </div>
       </div>
