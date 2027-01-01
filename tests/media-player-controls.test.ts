@@ -437,12 +437,12 @@ describe('the media player', () => {
       await player.updateComplete
       expect(deck.inert).to.equal(false)
       expect(getComputedStyle(deck).visibility).to.equal('visible')
-      // (the settings join them while it is open)
+      // (the same keys, closed or open)
       const keys = () =>
         [...(player.shadowRoot?.querySelectorAll('.tab-button') ?? [])].map(key =>
           key.getAttribute('aria-label')
         )
-      expect(keys()).to.deep.equal(['Settings', 'Collapse player', 'Start song', 'Stop'])
+      expect(keys()).to.deep.equal(['Collapse player', 'Start song', 'Stop'])
       expect(localStorage.getItem('media-player-collapsed')).to.equal('false')
       $('[aria-label="Collapse player"]')?.click()
       await player.updateComplete

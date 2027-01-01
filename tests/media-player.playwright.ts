@@ -12,6 +12,12 @@ const SCREENS = {
   'a desktop': { width: 1400, height: 900 },
 }
 
+/** The player has slid to where it is going */
+const settled = player =>
+  player.evaluate(el =>
+    Promise.all(el.shadowRoot.getAnimations().map(each => each.finished)).then(() => undefined)
+  )
+
 for (const [screen, { width, height }] of Object.entries(SCREENS))
   test(`on ${screen} the player is a tab in the corner, and opens from it`, async ({ page }) => {
     await page.setViewportSize({ width, height })
@@ -40,6 +46,7 @@ for (const [screen, { width, height }] of Object.entries(SCREENS))
     }
 
     await player.getByRole('button', { name: 'Expand player' }).click()
+    await settled(player)
     const full = player.locator('.deck')
     await expect
       .poll(async () => Math.abs((await box(full)).bottom - height))
@@ -74,6 +81,7 @@ for (const { width, height } of [SCREENS['the smallest phone'], SCREENS['a deskt
     await expect(page.locator('#app-header')).toContainText('Alpha Song')
     const player = page.locator('media-player')
     await player.getByRole('button', { name: 'Expand player' }).click()
+    await settled(player)
     const pads = player.getByRole('button', { name: /^Pads for this song/ })
     // (there are no pad sets here: it is there all the same)
     await expect.poll(() => player.evaluate((el: MediaPlayer) => el._padSets)).toEqual([])
@@ -84,12 +92,18 @@ for (const { width, height } of [SCREENS['the smallest phone'], SCREENS['a deskt
         { id: 'cool', name: 'Cool' },
       ] as PadSet[]
     })
-    // (in the bottom row: the pads, then the settings and collapse together, then play)
+    // (in the bottom row: the settings, the pads, and then the arrow beside play)
     const gear = await player.getByRole('button', { name: 'Settings' }).boundingBox()
     const at = await pads.boundingBox()
     const collapse = await player.getByRole('button', { name: 'Collapse player' }).boundingBox()
-    expect((at?.x ?? 0) + (at?.width ?? 0)).toBeLessThan(gear?.x ?? 0)
-    expect((gear?.x ?? 0) + (gear?.width ?? 0)).toBeCloseTo(collapse?.x ?? 0, 0)
+    const play = await player
+      .locator('.tab')
+      .getByRole('button', { name: 'Start song' })
+      .boundingBox()
+    const row = [gear, at, collapse, play].map(each => each ?? { x: 0, width: 0 })
+    for (const each of row) expect(each.width).toBeGreaterThanOrEqual(44)
+    for (const [i, each] of row.slice(1).entries())
+      expect(each.x).toBeGreaterThanOrEqual(row[i].x + row[i].width - 1)
     expect(at?.width).toBeGreaterThan(90)
     await pads.click()
     const list = player.getByRole('listbox')
@@ -131,6 +145,7 @@ test('the word that says which pads are the default is whole, beside a long name
   await expect(page.locator('#app-header')).toContainText('Alpha Song')
   const player = page.locator('media-player')
   await player.getByRole('button', { name: 'Expand player' }).click()
+  await settled(player)
   await player.getByRole('button', { name: /^Pads for this song: Reawaken/ }).click()
   const hint = player.getByRole('listbox').locator('.hint')
   await expect(hint).toHaveText('default')

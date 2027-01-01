@@ -83,8 +83,8 @@ It is in the bottom right corner of the page, against both edges, and cannot be 
 Collapsed, it is a translucent tab like the song structure's above it (`edgeTabStyles`), of three keys in a row: expand, play (the song
 in view) and stop. Expanded, the deck (the display, the click's and the pads' controls, and the pads for the song in view; the click's "1st" key is the "Emphasise downbeat"
 preference itself, for every song) slides up from the bottom of the
-page behind those keys, which stay where they are and become its own: there is one play and one stop, always in the same place, and the settings join the key that
-collapses it. It is
+page behind those keys, which stay where they are and become its own: there is one play and one stop, always in the same place, and the arrow is beside them,
+closed and open. It is
 translucent too, a little less so, and has the theme's colours; on a phone it is as wide as the screen. It has no title bar: the display
 has the titles of what is playing and what is next. `--player-room` (`style.css`) is the height the tab takes, which the song's structure
 keeps clear of.
