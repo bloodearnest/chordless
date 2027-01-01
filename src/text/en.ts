@@ -2252,6 +2252,8 @@ pads-no-file = Please select a pad set ZIP file.
 pads-no-name = Please provide a pad set name.
 # { $keys } is the notes a pad set lacks a sound for ("D, F#").
 pads-missing-keys = Missing keys in pad set: { $keys }
+# { $keys } is the notes whose sound is too big ("D, F#"); { $size } is the most each may be ("50.0 MB").
+pads-too-big = Some pads are too big to upload: { $keys }. Each can be up to { $size }.
 pads-gone = That pad set is no longer where it was kept.
 pads-encrypted = Encrypted ZIP archives are not supported.
 

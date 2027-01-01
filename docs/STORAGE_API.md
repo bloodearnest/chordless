@@ -16,7 +16,7 @@ are retained pending storage cleanup.
 | Call | What it is for |
 |---|---|
 | `listSets()` | the sets, with when each last changed (what the device's cached copy is checked against) |
-| `replaceSet(name, files, progress)` | stage every key and publish the complete set |
+| `replaceSet(name, files, progress)` | stage every key (up to `MAX_SET_PAD_BYTES` each) and publish the complete set: how the app uploads |
 | `ensureSet(name)` | the set of this name, made if there is none |
 | `listFiles(setRef)` | the files of a set (none for a set that is not there) |
 | `addFile(setRef, padKey, audio)` | one key's audio (`audio/mpeg`, up to `MAX_PAD_BYTES`) |

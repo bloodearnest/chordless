@@ -1,6 +1,12 @@
 /** The Cache Storage cache that the pad sets' audio is kept in; every other cache is the app's own files */
 export const PAD_CACHE_NAME = 'padsets-cache-v1'
 
+/**
+ * The largest pad of a set that is uploaded: twenty minutes at 320 kbps. The Worker has the whole file in memory once
+ * while it checks and keeps it, and has 128 MB for everything
+ */
+export const MAX_SET_PAD_BYTES = 50 * 1024 * 1024
+
 export const PAD_FILE_KEYS = Object.freeze([
   'A',
   'A#',

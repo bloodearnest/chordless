@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { MAX_SET_PAD_BYTES } from '../../src/js/media/pad-keys.ts'
 import { audioContent, json } from './api-contract.ts'
 import type { LibraryOperation } from './library-api.ts'
 import { padContext, publishPads, stagePad } from './library-pads.ts'
@@ -17,7 +18,7 @@ export const padOperations: LibraryOperation[] = [
     handler: stagePad,
     request: { body: { required: true, content: audioContent } },
     responses: {
-      ...audioErrors,
+      ...audioErrors(MAX_SET_PAD_BYTES),
       200: { description: 'Staged audio hash', content: json(z.strictObject({ hash })) },
     },
   },

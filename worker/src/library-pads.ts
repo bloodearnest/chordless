@@ -7,7 +7,7 @@
  *
  *   /api/(libraries|teams)/<id>/pads…   as /api/space/<id>/pads…
  */
-import { PAD_FILE_KEYS } from '../../src/js/media/pad-keys.ts'
+import { MAX_SET_PAD_BYTES, PAD_FILE_KEYS } from '../../src/js/media/pad-keys.ts'
 import type { TeamRole } from '../../src/js/spaces/team-roles.ts'
 import type { PadFileEntry, PadSetEntry, PadStorage } from '../../src/js/storage/types.ts'
 import { ulid } from '../../src/js/ulid.ts'
@@ -121,10 +121,8 @@ class LibraryPads implements PadStorage {
     return `library/${this.#library}/pad-audio/${hash}`
   }
 
-  async stage(audio: Blob): Promise<string> {
-    const hash = toHex(
-      new Uint8Array(await crypto.subtle.digest('SHA-256', await audio.arrayBuffer()))
-    )
+  async stage(audio: ArrayBuffer): Promise<string> {
+    const hash = toHex(new Uint8Array(await crypto.subtle.digest('SHA-256', audio)))
     await this.#bucket.put(this.#blob(hash), audio, { httpMetadata: { contentType: 'audio/mpeg' } })
     return hash
   }
@@ -189,7 +187,7 @@ class LibraryPads implements PadStorage {
 
   async addFile(set: string, padKey: string, audio: Blob): Promise<void> {
     if ((await this.#sets()).sets.find(each => each.id === set)?.files) {
-      const hash = await this.stage(audio)
+      const hash = await this.stage(await audio.arrayBuffer())
       await this.#change(sets => ({
         sets: sets.map(each =>
           each.id !== set
@@ -265,7 +263,7 @@ export function padContext({ access: { db, bucket, libraryId, permitted } }: Lib
 }
 export async function stagePad(input: LibraryRequest) {
   const { pads } = padContext(input)
-  return jsonResponse({ hash: await pads.stage(await padAudio(input.request)) })
+  return jsonResponse({ hash: await pads.stage(await padAudio(input.request, MAX_SET_PAD_BYTES)) })
 }
 export async function publishPads(input: LibraryRequest) {
   const { pads, role } = padContext(input)

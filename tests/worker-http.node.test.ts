@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { etagMatches, message, readCapped, readJson } from '../worker/src/http.ts'
+import { etagMatches, message, readCapped, readCappedBuffer, readJson } from '../worker/src/http.ts'
 
 test('message: the text of an error, or of whatever else was thrown', () => {
   assert.equal(message(new Error('Drive said no')), 'Drive said no')
@@ -39,6 +39,23 @@ test('readJson: a body that is not JSON, or not an object, is refused', async ()
   await assert.rejects(readJson(post('nope')), /not JSON/)
   await assert.rejects(readJson(post('[1]')), /not an object/)
   assert.deepEqual(await readJson(post('{"a":1}')), { a: 1 })
+})
+
+test('readCappedBuffer gives exactly what came, whatever length was declared', async () => {
+  const sent = new Uint8Array([1, 2, 3, 4, 5, 6, 7])
+  for (const declared of [undefined, '1', '7', '9']) {
+    const body = new ReadableStream({
+      start(controller) {
+        for (const byte of sent) controller.enqueue(new Uint8Array([byte]))
+        controller.close()
+      },
+    })
+    const headers: Record<string, string> = declared ? { 'Content-Length': declared } : {}
+    const init = { method: 'POST', headers, body, duplex: 'half' } as RequestInit
+    const read = await readCappedBuffer(new Request('https://chordless.test/', init), 10)
+    assert.ok(read)
+    assert.deepEqual(new Uint8Array(read), sent, `declared ${declared}`)
+  }
 })
 
 test('readCapped counts bytes across chunks and leaves an oversized declared body unread', async () => {

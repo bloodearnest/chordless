@@ -125,7 +125,8 @@ write, preserving field order and any extra fields sent by newer clients.
 Raw PDF and pad uploads require `application/pdf` and `audio/mpeg` respectively.
 The Worker compares the media type case-insensitively and allows parameters.
 It rejects an oversized declared length before reading the body and stops reading
-when the bytes exceed 1 MiB for a PDF or 20 MiB for a pad. Attaching a staged PDF
+when the bytes exceed 1 MiB for a PDF or 20 MiB for a pad
+sent by itself, or 50 MiB for one staged as part of a set. Attaching a staged PDF
 still uses the stored file without reading the request body.
 
 ### Churches and teams

@@ -103,25 +103,45 @@ export function mediaType(request: Request) {
   return request.headers.get('Content-Type')?.split(';', 1)[0].trim().toLowerCase()
 }
 
-/** Refuse a declared oversize body before reading, and stop as soon as the bytes exceed the limit. */
-export async function readCapped(request: Request, limit: number, type = ''): Promise<Blob | null> {
-  if (Number(request.headers.get('Content-Length')) > limit) return null
-  const chunks: BlobPart[] = []
+/**
+ * Refuse a declared oversize body before reading, and stop as soon as the bytes exceed the limit. The body is read into one
+ * buffer of the length it says it has, so that a large file is in the Worker's memory (128 MB in all) once.
+ */
+export async function readCappedBuffer(
+  request: Request,
+  limit: number
+): Promise<ArrayBuffer | null> {
+  const declared = Number(request.headers.get('Content-Length'))
+  if (declared > limit) return null
+  let bytes = new Uint8Array(Math.max(declared, 0))
+  let size = 0
   if (request.body) {
     const reader = request.body.getReader()
-    let size = 0
     for (;;) {
       const { done, value } = await reader.read()
       if (done) break
-      size += value.byteLength
-      if (size > limit) {
+      const end = size + value.byteLength
+      if (end > limit) {
         await reader.cancel()
         return null
       }
-      if (value.byteLength) chunks.push(value)
+      if (end > bytes.length) {
+        // (no length was given, or it was understated)
+        const longer = new Uint8Array(Math.min(limit, Math.max(end, bytes.length * 2)))
+        longer.set(bytes.subarray(0, size))
+        bytes = longer
+      }
+      bytes.set(value, size)
+      size = end
     }
   }
-  return new Blob(chunks, { type })
+  return size === bytes.length ? bytes.buffer : bytes.buffer.slice(0, size)
+}
+
+/** The same, as a Blob (which is a second copy of it) */
+export async function readCapped(request: Request, limit: number, type = ''): Promise<Blob | null> {
+  const buffer = await readCappedBuffer(request, limit)
+  return buffer && new Blob([buffer], { type })
 }
 
 export async function readJson(request: Request): Promise<Record<string, unknown>> {

@@ -20,11 +20,14 @@ import { normalizePadKey, PAD_FILE_KEYS } from '../../src/js/media/pad-keys.ts'
 import { atLeast, type TeamRole } from '../../src/js/spaces/team-roles.ts'
 import type { PadStorage } from '../../src/js/storage/types.ts'
 import { audioContent, errorBody, json } from './api-contract.ts'
-import { jsonResponse, mediaType, Refusal, readCapped } from './http.ts'
+import { jsonResponse, mediaType, Refusal, readCappedBuffer } from './http.ts'
 import type { LibraryOperation } from './library-api.ts'
 import { readBody } from './request.ts'
 
-/** The largest pad file taken: a pad is a few MB, and the Worker holds an upload while it sends it */
+/**
+ * The largest file taken by the route for one key, which the Worker holds more than one copy of. A whole set, as the app
+ * uploads it, is staged and may have larger ones (`MAX_SET_PAD_BYTES`)
+ */
 export const MAX_PAD_BYTES = 20 * 1024 * 1024
 
 /** The longest name a pad set is given */
@@ -41,20 +44,22 @@ export interface PadContext {
 const notFound = () => jsonResponse({ error: 'No such pad set' }, 404)
 
 /** The audio of an upload, refused if it is not a pad or is too big */
-export async function padAudio(request: Request): Promise<Blob> {
-  const type = mediaType(request)
-  if (type !== 'audio/mpeg') throw new Refusal(415, 'A pad is an MP3 file (audio/mpeg)')
-  const audio = await readCapped(request, MAX_PAD_BYTES, type)
-  if (!audio) throw new Refusal(413, 'That pad file is too big')
-  if (audio.size === 0) throw new Refusal(400, 'That pad file is empty')
+export async function padAudio(request: Request, limit: number): Promise<ArrayBuffer> {
+  if (mediaType(request) !== 'audio/mpeg')
+    throw new Refusal(415, 'A pad is an MP3 file (audio/mpeg)')
+  const audio = await readCappedBuffer(request, limit)
+  if (!audio) {
+    throw new Refusal(413, `That pad file is too big: it can be up to ${limit / 1024 / 1024} MB`)
+  }
+  if (audio.byteLength === 0) throw new Refusal(400, 'That pad file is empty')
   return audio
 }
 
-export const audioErrors = {
+export const audioErrors = (limit: number) => ({
   400: { description: 'Invalid pad key or empty audio', content: errorBody },
-  413: { description: 'Audio exceeds 20 MiB', content: errorBody },
+  413: { description: `Audio exceeds ${limit / 1024 / 1024} MiB`, content: errorBody },
   415: { description: 'Expected audio/mpeg', content: errorBody },
-}
+})
 const NAME = `A pad set’s name is one line of text, up to ${MAX_SET_NAME} characters`
 const FILES = 'A complete set of pad files is required'
 export const setBody = z.object({
@@ -181,7 +186,7 @@ export const padRoutes: PadOperation[] = [
     operationId: { libraries: 'putLibraryPad', teams: 'putTeamPad' },
     request: { body: { required: true, content: audioContent } },
     responses: {
-      ...audioErrors,
+      ...audioErrors(MAX_PAD_BYTES),
       204: { description: 'File uploaded' },
       409: { description: 'Key already present or pad sets changed', content: errorBody },
     },
@@ -191,7 +196,7 @@ export const padRoutes: PadOperation[] = [
       if (!key || !PAD_FILE_KEYS.some(each => each === key)) {
         throw new Refusal(400, 'Not a pad key')
       }
-      const audio = await padAudio(request)
+      const audio = new Blob([await padAudio(request, MAX_PAD_BYTES)], { type: 'audio/mpeg' })
       if (!(await owned(setRef))) return notFound()
       if (!admin && (await pads.listFiles(setRef)).some(each => each.padKey === key)) {
         throw new Refusal(409, `This pad set already has ${key}: only an admin can replace it`)
