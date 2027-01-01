@@ -13,6 +13,7 @@ import { maybeAskName } from './account/account-name.ts'
 import { listenForLaunches } from './app/launch.ts'
 import { goTo, setRouter } from './app/navigation.ts'
 import { startMediaPlayer } from './media/media-player-loader.ts'
+import { holdReloadWhilePlaying } from './media/playing.ts'
 import { holdLibraries, librariesOn, releaseLibraries } from './spaces/library-scope.ts'
 import { ensurePersonalSpace } from './spaces/space.ts'
 import { afterPaint } from './telemetry/frames.ts'
@@ -27,6 +28,7 @@ const router = new AppRouter({
   outlet,
   announcer: document.getElementById('route-announcer'),
   views,
+  holdReload: holdReloadWhilePlaying,
 })
 setRouter(router)
 document.addEventListener(RouteChangeEvent.type, event => {

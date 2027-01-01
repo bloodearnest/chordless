@@ -277,24 +277,19 @@ describe('the media player', () => {
       player._metronomeRunning = true
       player._activeSongBpm = 90
       player._activeDoubleClick = false
-      let restarts = 0
+      // (another song is being viewed, and must not be started in its place)
+      player._currentBpm = 70
+      let starts = 0
       player._startSong = async () => {
-        restarts++
+        starts++
       }
+      click.log.length = 0
       document.dispatchEvent(settings({ doubleClickBelowBpm: 100 }))
-      expect(restarts).to.equal(1)
-    })
-
-    it('says so when restarting the click fails', async () => {
-      await show()
-      player._metronomeRunning = true
-      player._activeSongBpm = 90
-      player._activeDoubleClick = false
-      player._startSong = async () => {
-        throw new Error('no audio')
-      }
-      document.dispatchEvent(settings({ doubleClickBelowBpm: 100 }))
-      await nothingFor(10)
+      expect(starts).to.equal(0)
+      expect(click.log[0]).to.equal('stop')
+      expect(click.log[1]).to.match(/^start/)
+      expect(player._activeDoubleClick).to.equal(true)
+      expect(player._activeSongBpm).to.equal(90)
     })
 
     it('is opened, and closed by its own close and not one from inside it', async () => {

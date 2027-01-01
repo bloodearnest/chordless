@@ -267,6 +267,38 @@ test.describe('The setlist view', () => {
     await expect(player).toBeVisible()
   })
 
+  test('a song goes on playing when edit mode is left with Esc, and back on the overview', async ({
+    page,
+  }) => {
+    await page.goto(await seedSetlist(page))
+    await page.locator('setlist-overview song-card').first().click()
+    await expect(page.locator('#app-header')).toContainText('Alpha')
+    const player = page.locator('#media-player')
+    // (the songs here have no tempo: one is given, for a click that really runs)
+    await player.evaluate((element: MediaPlayer) => {
+      element._currentBpm = 100
+      element._clickOn = true
+    })
+    const isRunning = () =>
+      player.evaluate((element: MediaPlayer) => element._metronomeController?.isRunning)
+    await player.locator('.tab').getByRole('button', { name: 'Start song' }).click()
+    await expect.poll(isRunning).toBe(true)
+
+    await page.getByRole('button', { name: 'Toggle edit mode' }).click()
+    await expect(page.locator('body')).toHaveClass(/edit-mode/)
+    await page.keyboard.press('Escape')
+    await expect(page.locator('body')).not.toHaveClass(/edit-mode/)
+    await page.keyboard.press('Escape')
+    await page.keyboard.press('ArrowLeft')
+    await expect(page.locator('#app-header')).toContainText(/11 Oct/)
+    expect(await isRunning()).toBe(true)
+    await expect(player).toHaveAttribute('active', '')
+
+    await player.locator('.tab').getByRole('button', { name: 'Stop' }).click()
+    await expect.poll(isRunning).toBe(false)
+    await expect(player).not.toHaveAttribute('active')
+  })
+
   test('a URL that is no page shows the not-found view', { tag: '@logic' }, async ({ page }) => {
     await openApp(page, '/')
     await page.goto('/no/such/page')

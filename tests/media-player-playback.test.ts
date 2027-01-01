@@ -132,6 +132,17 @@ describe('the media player starting a song', () => {
       }
     })
 
+    it('carries on with the song that plays when it is only passed on the way to another', async () => {
+      await view('a', 'G', 90)
+      await player._startSong()
+      await view('c', 'E', 120)
+      // (there and on again, before the first is done)
+      await Promise.all([view('a', 'G', 90), view('b', 'D', 70)])
+      expect(player._activeSongId).to.equal('a')
+      expect(click.log).to.deep.equal(['start 90 4/4 1/4'])
+      expect(pads.log).to.deep.equal(['load G (pads)', 'play'])
+    })
+
     it('does nothing with a song that has no key', async () => {
       await player._handleSongChange(new SongChangeEvent({ songId: 'x', metadata: {} } as never))
       await player._startSong()

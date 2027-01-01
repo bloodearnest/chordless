@@ -79,6 +79,8 @@ export interface AppRouterOptions {
   storage?: Storage | null
   /** reload the page (a test gives its own) */
   reload?: () => void
+  /** asked before the page reloads itself: true if it held that back (and offers it instead) */
+  holdReload?: (reload: () => void) => boolean
   /** how long a page that cannot load a view waits before reloading itself */
   reloadDelayMs?: number
 }
@@ -159,6 +161,7 @@ export class AppRouter {
   #storage: Storage | null
   #reload: () => void
   #reloadDelayMs: number
+  #holdReload: (reload: () => void) => boolean
   #shownKey: string | null = null
 
   constructor({
@@ -173,9 +176,11 @@ export class AppRouter {
     // biome-ignore lint/plugin: the page's own files are an old version's, and are gone
     reload = () => location.reload(),
     reloadDelayMs = STALE_RELOAD_DELAY_MS,
+    holdReload = () => false,
   }: AppRouterOptions) {
     this.#reload = reload
     this.#reloadDelayMs = reloadDelayMs
+    this.#holdReload = holdReload
     this.#rememberLimit = rememberLimit
     this.#storage = storage
     this.#loadStates()
@@ -394,6 +399,7 @@ export class AppRouter {
 
   /** Reload soon, unless that was just done for the same reason */
   #reloadForNewVersion(): void {
+    if (this.#holdReload(this.#reload)) return
     // (a page that cannot remember that it reloaded could do it for ever)
     const storage = this.#storage
     if (!storage) return

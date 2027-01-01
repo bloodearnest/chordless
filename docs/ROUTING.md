@@ -74,6 +74,11 @@ the stylesheet and ids apply; class `view`, so it lays out as a child of `.app-c
 `<media-player>` lives in the shell. It shows on setlists, and elsewhere only while
 something is playing (`active` attribute, `isActive`). Leaving a setlist sends
 `SongChangeEvent(null)`, which clears the *current* song but not the one playing.
+
+**What plays is only stopped by the person, with the stop button** (or Space, its key) (the owner, 2027-01-01). Not by moving to another
+song, the overview or another page, not by Escape (which leaves edit mode and closes menus), and not by the page reloading by itself: a page
+that needs to (below) asks first while the player is `active` (`js/media/playing.ts`).
+
 It is in the bottom right corner of the page, against both edges, and cannot be moved (since 2026-12-24; before, it floated and was dragged).
 Collapsed, it is a translucent tab like the song structure's above it (`edgeTabStyles`), of three keys in a row: expand, play (the song
 in view) and stop. Expanded, the deck (the display, the click's and the pads' controls, and the settings; the click's "1st" key is the "Emphasise downbeat"
@@ -99,7 +104,7 @@ Don't let the setlists depend on it.
 
 ## Reloads
 
-The page reloads on purpose to take a new version of the app (the menu's "Update ready" item), and where a view's code cannot be loaded. Each
+The page reloads on purpose to take a new version of the app (the menu's "Update ready" item), and where a view's code cannot be loaded (while the player plays, it offers to instead). Each
 has a `biome-ignore lint/plugin` saying why. Anything else that needs to leave the page
 is a bug: use `goTo()`.
 

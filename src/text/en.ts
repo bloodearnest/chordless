@@ -128,6 +128,8 @@ toast-db-too-new = This device has newer Chordless data than this version can re
 # { $version } is the number of the version of the data's format that this app reads.
 toast-db-too-new-details = The data is newer than version { $version } of its format. Check for a newer version of the app.
 
+toast-reload-held = This page needs the new version of Chordless.
+toast-reload-held-details = Reloading gets it, but stops what is playing. Everything else you have open still works, so press Reload when you're ready.
 toast-db-updated-elsewhere = Chordless was updated in another window. Reload this one to carry on.
 
 # Another window of the app has the data open, and so the update here cannot finish.
@@ -1819,7 +1821,6 @@ player-off = Off
 player-start = Start song
 player-start-space = Start song (Space)
 player-stop = Stop
-player-stop-escape = Stop (Escape)
 player-expand = Expand player
 # On the key that makes the downbeat (the 1st beat of the bar) louder: a few letters at most
 player-downbeat = 1st

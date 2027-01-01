@@ -132,6 +132,8 @@ export class MediaPlayer extends LitElement {
   _loadedPadSetId?: string
   /** How many times a song was started */
   #starts = 0
+  /** How many times the song being viewed has changed */
+  #songChanges = 0
   _autoDoubleClick = true
   _doubleClickBelowBpm = DEFAULT_DOUBLE_CLICK_BELOW_BPM
   declare _emphasiseDownbeat: boolean
@@ -304,9 +306,13 @@ export class MediaPlayer extends LitElement {
       this._activeDoubleClick !==
         this._doubleClickFor(this._activeSongBpm, this._activeDoubleClickChoice)
     ) {
-      this._startSong().catch(error => {
-        console.error('[MediaPlayer] Failed to restart the click after a settings change:', error)
-      })
+      // (the song that plays: the one being viewed may be another, or none)
+      this._activeDoubleClick = this._doubleClickFor(
+        this._activeSongBpm,
+        this._activeDoubleClickChoice
+      )
+      this._stopMetronome()
+      this._startMetronome()
     }
 
     // If only one feature is enabled, ensure it's always "on"
@@ -333,6 +339,7 @@ export class MediaPlayer extends LitElement {
 
   async _handleSongChange(event: SongChangeEvent): Promise<void> {
     const song = event.song
+    const change = ++this.#songChanges
 
     // Update current song metadata (stored but not activated until play is pressed)
     this._currentSongId = song?.songId || null
@@ -360,6 +367,8 @@ export class MediaPlayer extends LitElement {
 
     // The pad set is the song's own, if it has one
     await this._updatePadSetForSong()
+    // (moved on to another song meanwhile: refreshing this one would start that one)
+    if (change !== this.#songChanges) return
 
     // If we're already playing this song and pads/click are active, refresh playback immediately
     const isActiveSong = this._activeSongId && song?.songId && this._activeSongId === song.songId
@@ -383,6 +392,7 @@ export class MediaPlayer extends LitElement {
     const ownId = this._currentPadSetId
     if (ownId && ownId !== padSet?.id) {
       const own = (await listPadSets()).find(set => set.id === ownId)
+      if (ownId !== this._currentPadSetId) return
       if (own) padSet = own
     }
     this._activePadSet = padSet
@@ -499,11 +509,7 @@ export class MediaPlayer extends LitElement {
         void this._startSong()
       }
     }
-    // Stop button on Escape - fade out and stop
-    if (event.code === 'Escape') {
-      event.preventDefault()
-      void this._stop()
-    }
+    // (Escape does not stop it: it leaves edit mode and closes menus, and what plays goes on)
   }
 
   /** Whether the page is something other than a setlist (the app says which in body[data-view]) */
@@ -987,7 +993,7 @@ export class MediaPlayer extends LitElement {
           class="tab-button key stop"
           @click=${this._stop}
           aria-label=${t('player-stop')}
-          title=${t('player-stop-escape')}
+          title=${t('player-stop')}
           ?disabled=${!this.isActive && !this._isPlaying()}
         >
           <app-icon name="stop" size="24"></app-icon>
