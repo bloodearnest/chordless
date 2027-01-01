@@ -93,7 +93,7 @@ playing, its own version**, and nothing is overwritten on either side.
   - several: *{ $count } songs were changed in two places. This device keeps its own versions until you choose.*
   - the action: **Choose**.
 - **A marker where the song is:** on its row in the library list and a banner on its page: *This song was changed in two places.
-  Choose which version to use.* (Not on the setlist: the setlist is for playing.)
+  Choose which copy to use.* (Not on the setlist: the setlist is for playing.)
 - **A page, not a modal:** `/songs/<uuid>?clash` for one song (beside `?melody`, `docs/ROUTING.md`), and `/songs?clash` for the
   list of songs waiting for a choice, so several are taken one after another. The comparison needs the width (the song's
   history compares in a modal today, and is cramped on a phone), it has a back button, it can be linked to from the toast and
@@ -102,36 +102,36 @@ playing, its own version**, and nothing is overwritten on either side.
 
 ## The choice
 
-The page shows the two versions: a chart with `chart-diff` (`src/components/chart-diff.ts`), details as a short list of only
+The page shows the two copies: a chart with `chart-diff` (`src/components/chart-diff.ts`), details as a short list of only
 the fields that differ, one column *On this device* and one *In { $library }*. `{ $library }` is "your library" in a Personal
 space and the church's name ("Grace Church's library") in a church: each side is named by where it is, never as "yours" or
 "the library's".
 
 > **"{ $title }" was changed in two places**
 >
-> This device and { $library } each have their own version. Until you choose, this device keeps showing its own, and nothing is
+> This device and { $library } each have their own copy. Until you choose, this device keeps showing its own, and nothing is
 > overwritten.
 >
-> - **Use the version on this device**
->   { $library } will be changed to match this device. Its current version stays in the song's history.
-> - **Use the version in { $library }**
+> - **Use the copy on this device**
+>   { $library } will be changed to match this device. What it has now stays in the song's history.
+> - **Use the copy in { $library }**
 >   This device will change to match it.
->   - ◉ Keep the version on this device as a variant of the song *(the default)*
+>   - ◉ Keep the copy on this device as a separate version of the song *(the default)*
 >   - ○ Discard the changes made on this device
 >     *This device's changes to "{ $title }" will be deleted. This can't be undone.*
 > - **Decide later**
 
 - **The safe choice is the default**, so a quick press destroys nothing. Choosing "Discard" changes the button to **Discard and
-  use the version in { $library }**, which names the loss, and shows the warning: that is the friction for the one thing that
+  use the copy in { $library }**, which names the loss, and shows the warning: that is the friction for the one thing that
   cannot be undone afterwards (the library's history has only what was synced, so this device's unsynced changes are in no
   history; see `docs/LIBRARY_HISTORY.md`).
 - A clash **in the details only** has no chart to keep or discard: the radios do not appear, and the second choice says *The
   details on this device are replaced.*
-- "Use the version on this device" is an ordinary write, based on the library's **current** version (the Worker rejects a
+- "Use the copy on this device" is an ordinary write, based on the library's **current** version (the Worker rejects a
   stale one, so it cannot overwrite what it has not seen), and the library's history records it, so it can be put back.
 - Keeping this device's chart as another version is `copyAsVariant` (`chart-edit.ts`): the song gains a version labelled for
   where it came from, as the lead sheet one is. It is made only when the text differs.
-- **Someone who may only read the library** (a reader of a church's library) is offered only "Use the version in
+- **Someone who may only read the library** (a reader of a church's library) is offered only "Use the copy in
   { $library }": `CLAUDE.md` says read-only should stop writing back, never local edits, so keeping a local-only copy is a
   separate piece of work, left out of the first version.
 - **No server change.** A resolution is a write the Worker already takes, or a download the device already makes.

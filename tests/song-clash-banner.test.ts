@@ -12,7 +12,7 @@ describe('song-clash-banner', () => {
     const link = banner.shadowRoot?.querySelector('a')
     expect(link?.getAttribute('href')).to.equal('/songs/a%20b?clash')
     expect(link?.textContent).to.equal(
-      'This song was changed in two places. Choose which version to use.'
+      'This song was changed in two places. Choose which copy to use.'
     )
   })
 })

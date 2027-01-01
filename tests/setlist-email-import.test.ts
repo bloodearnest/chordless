@@ -306,7 +306,7 @@ describe('setlist-email-import', () => {
       expect(said()).to.contain('and 1 more')
       expect(said()).to.contain('It looks like another arrangement.')
       expect(must($('.import-chart')).getAttribute('aria-label')).to.equal(
-        'Import it as a variant: Alpha Song'
+        'Import it as a new version: Alpha Song'
       )
     })
 

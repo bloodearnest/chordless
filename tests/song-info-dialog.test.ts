@@ -365,7 +365,7 @@ describe('song-info-dialog', () => {
     const info = dialog.shadowRoot.querySelector('song-info')
     expect(info.appearances).to.deep.equal([])
     expect(info.songPlays).to.equal(1)
-    expect(info.shadowRoot.textContent).to.contain("This variant hasn't been played yet.")
+    expect(info.shadowRoot.textContent).to.contain("This version hasn't been played yet.")
   })
 
   it('shows the title it is given in place of the song’s own', async () => {

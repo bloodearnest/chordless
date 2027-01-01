@@ -60,7 +60,7 @@ toast-setlist-restored = Brought back { $title }.
 toast-saved-add-failed = Couldn't add to the setlist.
 toast-setlist-song-add-failed = Couldn't add the song to the setlist.
 toast-setlist-version-changed = { $title }: this setlist now plays { $version }.
-toast-setlist-version-failed = Couldn't change the variant of the song.
+toast-setlist-version-failed = Couldn't change the version of the song.
 toast-setlists-move-failed = Couldn't change the setlists.
 toast-setlist-version-not-in-library = Other people couldn't open { $version }, as it isn't in the church's library yet. Try again once it is there.
 toast-setlist-song-remove-failed = Couldn't remove the song from the setlist.
@@ -92,10 +92,10 @@ toast-annotation-save-failed = Couldn't save the annotation. It is as it was.
 toast-annotation-deleted = Annotation deleted
 
 toast-version-report-failed = Couldn't change the CCLI number.
-toast-version-rename-failed = Couldn't rename the variant.
+toast-version-rename-failed = Couldn't rename the version.
 toast-version-merge-failed = Couldn't merge the songs.
 toast-version-default-failed = Couldn't make it the default.
-toast-version-delete-failed = Couldn't delete the variant.
+toast-version-delete-failed = Couldn't delete the version.
 toast-song-delete-failed = Couldn't delete the song.
 
 ## People and teams
@@ -354,8 +354,8 @@ help-song-edit-mode-the-bar-annotation-label = Annotation
 help-song-edit-mode-the-bar-annotation-text = For whoever leads the setlist: write an annotation on the whole song, for everyone. Annotations are described below.
 help-song-edit-mode-the-bar-structure-label = Structure
 help-song-edit-mode-the-bar-structure-text = For whoever leads the setlist: the order the song’s sections are sung in, in this setlist only. The song is shown in that order, and a section you leave out is hidden. Anyone can show it again for themselves in edit mode.
-help-song-edit-mode-the-bar-version-label = Variant
-help-song-edit-mode-the-bar-version-text = When your library has more than one variant of the song, choose which of them this setlist plays. If you can edit your library’s songs, it is also where you edit this one’s words and chords.
+help-song-edit-mode-the-bar-version-label = Version
+help-song-edit-mode-the-bar-version-text = When your library has more than one version of the song, choose which of them this setlist plays. If you can edit your library’s songs, it is also where you edit this one’s words and chords.
 help-song-edit-mode-the-bar-capo-label = Capo
 help-song-edit-mode-the-bar-capo-text = Choose where your capo goes, with the key the chords are played in at each fret. It is there once you have said you play guitar in [Preferences](/preferences), or turned on the capo there.
 help-song-edit-mode-the-bar-instrument-label = Instrument
@@ -371,11 +371,11 @@ help-song-edit-mode-the-whole-song-tempo-bpm-text = Slow the song down or speed 
 help-song-edit-mode-the-whole-song-reset-label = Reset to Defaults
 help-song-edit-mode-the-whole-song-reset-text = Put the song back as it was: its key, tempo, capo and which sections are shown. It asks first.
 help-song-edit-mode-chords-heading = Edit mode: the song itself
-help-song-edit-mode-chords-intro = Change a song’s words and chords in the library, if you are a worship leader, or the song is in your own space. In a setlist, press Variant in the bar under the header. In the library it is Edit song there. It is in the song’s details too.
+help-song-edit-mode-chords-intro = Change a song’s words and chords in the library, if you are a worship leader, or the song is in your own space. In a setlist, press Version in the bar under the header. In the library it is Edit song there. It is in the song’s details too.
 help-song-edit-mode-chords-tap-label = Tap a line
 help-song-edit-mode-chords-tap-text = The whole song opens, and a tap on a line opens that. Type its words: a hyphen is where a word moves to the next note, so new words need as many syllables. Tap a chord to change it, in the key you are playing in. Verses that share a line of music on the lead sheet share their chords, so they change together. A song with no lead sheet is edited as text.
 help-song-edit-mode-chords-save-label = Save
-help-song-edit-mode-chords-save-text = It asks first what you are doing. Fixing a mistake puts it right in the song itself, in every setlist that has it, and you can go back to the original in the song’s details. Making a new variant leaves the song as it is, and the setlist you are in can play yours. Press Next to look over what you changed before you save it.
+help-song-edit-mode-chords-save-text = It asks first what you are doing. Fixing a mistake puts it right in the song itself, in every setlist that has it, and you can go back to the original in the song’s details. Making a new version leaves the song as it is, and the setlist you are in can play yours. Press Next to look over what you changed before you save it.
 help-song-edit-mode-annotations-heading = Edit mode: annotations
 help-song-edit-mode-annotations-intro = Write an annotation on the chart: how to play a part, where to drop out, when to come in. It is set in handwriting, at the end of its line, over a bar, or beside the name of a section. Annotations are shown when you are not editing too. An annotation belongs to this song in this setlist.
 help-song-edit-mode-annotations-tap-label = Press and hold a line, a bar or a name
@@ -1315,8 +1315,8 @@ chart-match-found = { $title } is in your library.
 import-line-sheet-differs = The lead sheet does not match the ChordPro chart in { $sections }.
 import-line-sheet-matches = The lead sheet matches the ChordPro chart.
 # The lead sheet differs from the song's chart, or the chart is somebody's own: both are versions to choose from.
-import-sheet-default = The lead sheet is a variant of its own, and the song's default.
-import-sheet-not-default = The lead sheet is a variant of its own. The song's default is still another variant.
+import-sheet-default = The lead sheet is a version of its own, and the song's default.
+import-sheet-not-default = The lead sheet is a version of its own. The song's default is still another version.
 import-sheet-make-default = Make the lead sheet the default
 import-not-on-server = The import is saved on this device, but not on the server yet. Nothing is lost.
 
@@ -1500,11 +1500,11 @@ check-pdf-use-help = The PDF’s chart is not imported. Next, you can add your s
 # Over some lines of a chart that was read from a PDF, each of which could be chords or words.
 check-pdf-unsure = These lines were hard to read in the PDF. Check them against it:
 check-known-both = Keep both
-check-known-both-help = The new one is a variant of the song.
+check-known-both-help = The new one is another version of the song.
 check-known-mine = Default: the one you have
 check-known-new = Default: the new one
 # What to call the one that is not the default: the new one, or the one in the library. The example is the name it has if none is given.
-check-known-name-new = Name for the new variant
+check-known-name-new = Name for the new version
 check-known-name-mine = Name for the one you have
 check-known-name-example = Alternate chords
 # The two have different CCLI numbers (a hymn, by other people). { $mine } and { $new } are the numbers.
@@ -1542,7 +1542,7 @@ check-fault-here-end = Check the end
 check-fault-here-part = Check “{ $words }”
 check-fault-here-bracket = Check the brackets
 check-default = Which should be the default?
-check-default-help = Both are kept, as variants.
+check-default-help = Both are kept, as versions.
 check-tabs = Ways to see the song
 check-tab-sheet = Lead sheet
 check-tab-music = Sheet music
@@ -1615,7 +1615,7 @@ setlist-create-heading = Create New Setlist
 # How the chart coming in compares with the one the library has.
 import-verdict-same-chart = The same words and chords, with other details.
 import-verdict-different-chords = The same words, with different chords.
-import-verdict-different-words = Different words: another variant or arrangement.
+import-verdict-different-words = Different words: another version or arrangement.
 
 # The headings over the two charts when they are compared.
 import-chart-library = In your library
@@ -1632,15 +1632,15 @@ origin-added-on = Added on { $date }
 # Songs from before the library kept a history, and songs downloaded from it
 origin-unknown = Not recorded who added it
 
-# What kind a variant of a song is, beside its name: made from a lead sheet (with bars and notation), or a ChordPro chart alone.
+# What kind a version of a song is, beside its name: made from a lead sheet (with bars and notation), or a ChordPro chart alone.
 variant-kind-lead-sheet = Lead sheet
 variant-kind-chordpro = ChordPro
-# Two variants with one name. { $name } is the name, and { $kind } is one of the two above.
+# Two versions with one name. { $name } is the name, and { $kind } is one of the two above.
 variant-with-kind = { $name } ({ $kind })
-# A variant in a sentence, as { $version } of other messages: by its name, or as the song's default where it has none.
+# A version in a sentence, as { $version } of other messages: by its name, or as the song's default where it has none.
 variant-said = “{ $name }”
 variant-said-default = the default
-# What a variant is called, to begin with, that is told apart by who arranged it, or by its CCLI number.
+# What a version is called, to begin with, that is told apart by who arranged it, or by its CCLI number.
 variant-arranged-by = Arr. { $name }
 variant-ccli = CCLI { $number }
 
@@ -1756,12 +1756,12 @@ email-import-chart-same = The emailed chart is the same.
 # { $said } is one or more sentences: "2 chords are not the same as yours: Am7 on “covered”, and G on “sky”."
 email-import-chart-differs = The emailed chart: { $said }
 email-import-chart-another = It looks like another arrangement.
-email-import-chart-variant = Import it as a variant
+email-import-chart-variant = Import it as a new version
 email-import-chart-import = Import the emailed chart
 # The same two buttons for a screen reader. { $action } is what the button says.
 email-import-chart-of = { $action }: { $title }
-# The label of a list of the song's variants, where the library has more than one.
-email-import-variant = Variant
+# The label of a list of the song's versions, where the library has more than one.
+email-import-variant = Version
 toast-email-chart-failed = Could not import the emailed chart of { $title }.
 
 email-import-unlisted = Charts attached but not in the list
@@ -1915,14 +1915,14 @@ song-info-key-and-tempo = Key: { $key } • { $tempo } BPM
 song-info-time-signature = Time Signature
 song-info-copyright = Copyright
 song-info-played = Times Played
-# Under how many times this variant was played, where others of the song's were too. { $count } counts them all.
+# Under how many times this version was played, where others of the song's were too. { $count } counts them all.
 song-info-played-song = { $count ->
-    [one] The song, in any variant: once
-   *[other] The song, in any variant: { $count } times
+    [one] The song, in any version: once
+   *[other] The song, in any version: { $count } times
 }
 song-info-recent = Recent Plays
-# In place of the list, where only other variants of the song were played.
-song-info-never-played = This variant hasn't been played yet.
+# In place of the list, where only other versions of the song were played.
+song-info-never-played = This version hasn't been played yet.
 
 song-info-range = Melody Range
 song-info-range-none = None yet
@@ -2288,24 +2288,24 @@ share-failed = Couldn't do that: { $reason }
 share-failed-plain = Couldn't do that.
 share-offline-note = You're offline: connect to the internet to share.
 
-## Songs and charts: a song's variants, a song on a card, annotations and a section's controls
-# (To people, a song in the library has **variants**: other words, chords or arrangement, to choose from. A **version** is the same song
-# at another time: an earlier one in its history, or this device's and the library's where both were changed.)
+## Songs and charts: a song's versions, a song on a card, annotations and a section's controls
+# (To people, a song in the library has **versions**: other words, chords or arrangement, to choose from. The same song at another time is never
+# called a version: it is an earlier **chart** in its history, or this device's **copy** and the library's where both were changed.)
 
 action-rename = Rename
 action-delete = Delete
 action-done = Done
 
-versions-heading = Variants
-# Opens the variant's chart as text, to be changed.
+versions-heading = Versions
+# Opens the version's chart as text, to be changed.
 versions-edit = Edit chart
 versions-default = Default
 # { $origin } is who made the version and when ("Added by Jo on 3/10/2026"), { $key } its key.
 versions-origin-key = { $origin }, key { $key }
-# What a variant has of its own. { $number } is a CCLI song number.
+# What a version has of its own. { $number } is a CCLI song number.
 versions-ccli = CCLI { $number }
 versions-arranger = Arranged by { $name }
-# Beside a variant with no CCLI number of its own, of a song that has more than one: before a list of them, as the two below.
+# Beside a version with no CCLI number of its own, of a song that has more than one: before a list of them, as the two below.
 versions-report = Report as
 versions-report-number = CCLI { $number }
 versions-report-arranged = CCLI { $number }, arr. { $name }
@@ -2317,20 +2317,20 @@ version-not-used = Not used yet
 # What a version of a song can be played as, in the list of versions (docs/DERIVED_CHARTS.md): the chords and lyrics, the bar grid and the notation.
 versions-view-bars = Bar grid
 versions-view-notation = Notation
-versions-view-no-sheet = This variant has no lead sheet
+versions-view-no-sheet = This version has no lead sheet
 # Where a version came from, beside its name.
 versions-badge-songselect = SongSelect®
 versions-badge-matches = Matches lead sheet
 versions-badge-based-on = Based on SongSelect®
 # Opens another version of the song in the library.
 versions-open = Open
-versions-variant-name = Variant name
+versions-variant-name = Version name
 versions-label-example = Alternate
 versions-admin-only = Only an admin can delete a song.
 versions-delete = Delete
 versions-delete-song = Delete song
-versions-delete-version = Delete variant
-versions-confirm-archive-version = Delete this variant?
+versions-delete-version = Delete version
+versions-confirm-archive-version = Delete this version?
 versions-confirm-song = Delete this song?
 versions-confirm-used =
     { $count ->
@@ -2339,33 +2339,33 @@ versions-confirm-used =
     }
 versions-confirm-final = You can restore it from Deleted songs in the library’s edit mode.
 setlist-deleted-song = { $title } (Deleted)
-# Under a song's variants, where some setlists to come do not play its default: a heading over a list of them, each with a tick.
-versions-on-another = Setlists to come that play another variant
+# Under a song's versions, where some setlists to come do not play its default: a heading over a list of them, each with a tick.
+versions-on-another = Setlists to come that play another version
 versions-plays = Plays { $version }
 versions-plays-deleted = Plays { $version }, which was deleted
 versions-move-help = Each setlist keeps the key and tempo it has.
-# Over a list of the song's variants, to choose the one those setlists are to play.
+# Over a list of the song's versions, to choose the one those setlists are to play.
 versions-move-to = Play this one instead
 versions-move-to-default = { $version } (default)
-# In place of the list of setlists, where every one to come plays the variant that was chosen.
+# In place of the list of setlists, where every one to come plays the version that was chosen.
 versions-move-none = All the setlists to come that have this song play this one already.
 versions-move = { $count ->
     [one] Play { $version } in 1 setlist
    *[other] Play { $version } in { $count } setlists
 }
-# { $count } is how many setlists were changed, { $version } the name of the variant they now play.
+# { $count } is how many setlists were changed, { $version } the name of the version they now play.
 versions-moved = { $count ->
     [one] 1 setlist now plays { $version }.
    *[other] { $count } setlists now play { $version }.
 }
-# Over a song in a setlist that was deleted from the library: alone, or where the library has the song again or in another variant, which the button plays.
+# Over a song in a setlist that was deleted from the library: alone, or where the library has the song again or in another version, which the button plays.
 deleted-song = This song was deleted from the library. This setlist still has it.
-deleted-song-replaced = This variant was deleted from the library. This setlist still has it.
+deleted-song-replaced = This version was deleted from the library. This setlist still has it.
 deleted-song-use = Play { $version } instead
 # { $key } is the key the setlist has the song in, which stays.
 deleted-song-use-key = Play { $version } instead, still in { $key }
-# A button beside it, where there are several variants: opens a list of them.
-deleted-song-choose = Choose another variant
+# A button beside it, where there are several versions: opens a list of them.
+deleted-song-choose = Choose another version
 library-deleted-songs = Deleted songs
 library-restore = Restore
 library-restore-song = Restore { $title }
@@ -2375,7 +2375,7 @@ versions-merge = Merge another song into this one
 versions-merge-which = The song to merge in
 versions-merge-choose = Choose a song
 versions-fill = Fill in details one is missing (artist, copyright, tempo, time) from the other. Details already there are never changed.
-versions-merge-button = Merge as a variant
+versions-merge-button = Merge as another version
 
 ## Editing a song's chart as text (docs/CHART_EDITOR.md)
 
@@ -2385,13 +2385,13 @@ chart-edit-label = The chart, in ChordPro
 chart-edit-brackets = Chords go in [brackets] before their word.
 # { $key } is the key the chart is written in, whatever key a setlist has it in.
 chart-edit-in-key = The chart is in { $key }.
-chart-edit-saves-new = Your changes are saved as a new variant, and this one stays as it is.
-chart-edit-saves-here = Your changes are saved to this variant.
-chart-edit-no-sheet = The new variant will have no sheet music and no bar grid. They stay with this one.
-# What an edited variant is called, until the person gives it a name.
+chart-edit-saves-new = Your changes are saved as a new version, and this one stays as it is.
+chart-edit-saves-here = Your changes are saved to this version.
+chart-edit-no-sheet = The new version will have no sheet music and no bar grid. They stay with this one.
+# What an edited version is called, until the person gives it a name.
 chart-edit-name-default = Edited
 chart-edit-default = Make this the song’s default
-chart-edit-save-new = Save as a variant
+chart-edit-save-new = Save as a new version
 chart-edit-empty = There are no words or chords to save.
 chart-edit-identity = The title and the CCLI number say which song this is, so they can’t be changed here.
 chart-edit-key = The chart needs its key, such as {"{"}key: G{"}"}, so that setlists can change it.
@@ -2403,12 +2403,12 @@ chart-edit-start-again = Start again
 chart-edit-failed = The chart could not be saved: { $reason }
 # Said after "Saved as …", where the chart was edited in a setlist.
 chart-edit-setlist-plays = This setlist plays it now.
-# Said after "Saved as …", where it was made the song's default. { $count } is how many setlists to come play another variant.
+# Said after "Saved as …", where it was made the song's default. { $count } is how many setlists to come play another version.
 chart-edit-other-setlists = { $count ->
     [one] { $count } setlist to come plays
    *[other] { $count } setlists to come play
-  } another variant: change them in the song’s details.
-chart-edit-setlist-waits = This setlist can play it once it is in the church’s library: choose it there with the variant button.
+  } another version: change them in the song’s details.
+chart-edit-setlist-waits = This setlist can play it once it is in the church’s library: choose it there with the version button.
 # --- Changing chords on the lead sheet (docs/CHART_EDITOR.md, "Changing chords") ---
 
 # What turning edit mode on says, with a button that stops it for good on this device
@@ -2439,7 +2439,7 @@ words-wrong-notes = “{ $text }” has { $pieces ->
     [one] 1 note
    *[other] { $notes } notes
   }.
-words-other-length = For more syllables or fewer, use “Edit as text”: it can have any words, and makes a variant with no sheet music.
+words-other-length = For more syllables or fewer, use “Edit as text”: it can have any words, and makes a version with no sheet music.
 chords-label = Chords
 chords-hint = Tap a chord to change it.
 chord-label = Chord
@@ -2458,12 +2458,12 @@ song-bar-edit-label = Edit the song’s words and chords in the library
 song-editor-what = What are you doing?
 song-editor-fix = Fixing a mistake
 song-editor-fix-is = A wrong word or chord. It’s put right in the song itself, in every setlist that has it.
-song-editor-fix-cannot = This song’s chart no longer matches its lead sheet, so it can only be changed as a new variant.
-song-editor-variant = Making a new variant
+song-editor-fix-cannot = This song’s chart no longer matches its lead sheet, so it can only be changed as a new version.
+song-editor-variant = Making a new version
 song-editor-variant-is = Your own words or chords. The original stays as it is.
 # $title: the song's
 song-editor-fixing = Fixing { $title }
-song-editor-new-variant = New variant of { $title }
+song-editor-new-variant = New version of { $title }
 song-editor-fix-save = Fix the song
 song-editor-fix-saves = This changes the song for everyone who has it.
 # $count: how many setlists have the song, past ones too
@@ -2499,12 +2499,12 @@ action-next = Next
 action-back = Back
 toast-chart-open-failed = Could not open the chart.
 toast-chart-not-saved = Your changes to the chart are not saved yet. Press Edit chart again to go on with them.
-# { $variant } is the name of the variant.
+# { $variant } is the name of the version.
 toast-chart-saved = Saved as { $variant }.
 toast-chart-undo-failed = Could not undo the change to the chart.
 
 ## Choosing a version of a song, to open it or add it to a setlist (docs/SONG_VERSIONS.md, "Finding a song")
-version-choose-heading = Variants of { $title }
+version-choose-heading = Versions of { $title }
 version-choose-key = Key { $key }
 version-choose-found = Matches your search
 # Beside the version of the song that the setlist has now, where another can be chosen for it.
@@ -2519,7 +2519,7 @@ structures-heading = Structure
 structures-intro = The order the song's sections are sung in. A leader who sets the structure of this song in a setlist starts from the default.
 # Over the structures in the library, for whoever may change them: this is no trying out. { $church } is the church's name.
 structures-library-church = What you change here changes the song in the library, for everyone in { $church }. A setlist that has its own structure for the song keeps it.
-# The same for a song's other details, its variants and its melody range.
+# The same for a song's other details, its versions and its melody range.
 library-change-church = What you change here changes the song in the library, for everyone in { $church }.
 # Of its structures, in a person's own library.
 structures-library-own = What you change here changes the song in your library. A setlist that has its own structure for the song keeps it.
@@ -2586,11 +2586,11 @@ song-bar-label = This song
 song-bar-structure = Structure
 song-bar-annotation = Annotation
 # The button that opens the song's versions, to choose which one this setlist has.
-song-bar-version = Variant
+song-bar-version = Version
 # For a screen reader, and as a tooltip: the version button.
-song-bar-version-label = Choose the variant for this setlist
+song-bar-version-label = Choose the version for this setlist
 # The same, for someone who can edit the song from there too.
-song-bar-version-edit-label = Choose the variant for this setlist, or edit the song
+song-bar-version-edit-label = Choose the version for this setlist, or edit the song
 # For a screen reader, and as a tooltip: the annotation button.
 song-bar-annotation-label = Annotation on the whole song
 # Each person's own, for a screen reader and as a tooltip: { $value } is what is chosen ("Lyrics and chords", "2", "B♭").
@@ -2655,34 +2655,34 @@ history-who-someone = A member
 history-who-gone = A former member
 # { $who } is the person's name.
 history-import = { $who } added it
-history-variant = { $who } added it as a variant
+history-variant = { $who } added it as another version
 history-edit = { $who } edited it
 history-regenerate = { $who } made the chart again from its lead sheet
 history-rename = { $who } renamed it
 history-default = { $who } made it the default
 history-delete = { $who } deleted it
 history-restore = { $who } restored it
-history-revert = { $who } put back an earlier version
+history-revert = { $who } put back an earlier chart
 history-baseline = Starting point
 history-baseline-detail = The chart before the first change.
 # { $from } and { $to } are the titles.
 history-rename-detail = “{ $from }” became “{ $to }”.
 history-compare = Compare
 history-restore-song = Restore song
-history-current = Current version
-history-previous = Previous version
+history-current = Now
+history-previous = Before
 history-close = Close
 history-restore-chart = Restore this chart
-history-confirm-heading = Put back the previous version?
-history-confirm-message = The current version stays in the history, so this can be undone. The title, key and licence are not changed.
-history-keep = Keep the current version as a variant
-history-keep-name = Variant name
+history-confirm-heading = Put back this earlier chart?
+history-confirm-message = The chart as it is now stays in the history, so this can be undone. The title, key and licence are not changed.
+history-keep = Keep the chart as it is now as a separate version
+history-keep-name = Version name
 # { $who } is the person who last changed the chart, { $date } the day.
 history-keep-label = Edited by { $who }, { $date }
 history-restore-button = Restore
 toast-history-restored = Restored.
 toast-history-undo = Undo
-toast-history-restore-failed = Couldn't restore that version.
+toast-history-restore-failed = Couldn't restore that chart.
 toast-history-conflict = The song changed elsewhere. Look at the history again.
 
 ## A church's activity feed: what changed in its library
@@ -2709,14 +2709,14 @@ activity-filter-song = Song
 activity-song-search = Any song
 activity-import = { $who } added { $title }
 activity-import-many = { $who } added { $count } songs
-activity-variant = { $who } added a variant of { $title }
+activity-variant = { $who } added another version of { $title }
 activity-edit = { $who } edited { $title }
 activity-regenerate = { $who } made the chart of { $title } again from its lead sheet
 activity-rename = { $who } renamed { $title }
-activity-default = { $who } made a variant of { $title } the default
+activity-default = { $who } made another version of { $title } the default
 activity-delete = { $who } deleted { $title }
 activity-restore = { $who } restored { $title }
-activity-revert = { $who } put back an earlier version of { $title }
+activity-revert = { $who } put back an earlier chart of { $title }
 activity-song-gone = a song that is no longer here
 activity-open = Open
 activity-close = Close
@@ -2740,15 +2740,15 @@ activity-digest-hint = One email a day, to the address you signed in with, and o
 toast-activity-digest-failed = Couldn't change the daily email.
 
 card-clash = Changed in two places
-card-clash-title = This song was changed on this device and in the library. Open it to choose which version to use.
+card-clash-title = This song was changed on this device and in the library. Open it to choose which copy to use.
 card-local = Just me
 card-local-title = Added on this device only
 card-remove = Remove song
 card-lyrics = Lyrics
 # In place of a version's name, on the card of a song that has two or more to choose from.
-card-versions = { $count } variants
+card-versions = { $count } versions
 # Before the name of the version a search found.
-card-version-found = Variant
+card-version-found = Version
 # { $source } is the setlist the song was last played in.
 card-from = From { $source }
 
@@ -3037,8 +3037,8 @@ space-data-conflict = Another device changed the same details. Your later change
 library-clash-kept-version = From this device
 
 # The page where the person chooses between the two versions of a song that was changed in two places (docs/SONG_CLASH.md)
-title-song-clash = Choose a version - Chordless
-page-song-clash = Choose a version
+title-song-clash = Choose a copy - Chordless
+page-song-clash = Choose a copy
 
 # Where the other version is, in the sentences of that page: a Personal space's library, a church's (named, when its name is known: { $church }), and a church's not named
 song-clash-library-personal = your library
@@ -3049,7 +3049,7 @@ song-clash-library-church-unnamed = your church's library
 song-clash-heading = "{ $title }" was changed in two places
 
 # Under the heading; { $library } says where the other version is (song-clash-library-personal, song-clash-library-church)
-song-clash-intro = This device and { $library } each have their own version. Until you choose, this device keeps showing its own, and nothing is overwritten.
+song-clash-intro = This device and { $library } each have their own copy. Until you choose, this device keeps showing its own, and nothing is overwritten.
 
 # The tabs of the two charts, and the columns of the details that differ; { $library } as above
 song-clash-on-device = On this device
@@ -3071,7 +3071,7 @@ song-clash-show-charts = Look at both charts
 # The details of a song that differ between the two versions, one line each: what it is called
 song-clash-field-title = Title
 song-clash-field-key = Key
-song-clash-field-variant = Name of this variant
+song-clash-field-variant = Name of this version
 song-clash-field-default = Shown first
 song-clash-field-origin = Where it came from
 song-clash-yes = Yes
@@ -3085,23 +3085,23 @@ song-clash-no = No
 song-clash-nothing = None
 
 # The first choice: send this device's version; { $library } as above
-song-clash-use-device = Use the version on this device
-song-clash-use-device-text = { $library } will be changed to match this device. Its current version stays in the song's history.
+song-clash-use-device = Use the copy on this device
+song-clash-use-device-text = { $library } will be changed to match this device. What it has now stays in the song's history.
 
 # The second choice: take the library's version; { $library } as above
-song-clash-use-library = Use the version in { $library }
+song-clash-use-library = Use the copy in { $library }
 song-clash-use-library-text = This device will change to match it.
 song-clash-use-library-text-details = This device will change to match it. The details on this device are replaced.
 
 # The two things that can happen to this device's chart when the library's version is taken
-song-clash-keep = Keep the version on this device as a variant of the song
+song-clash-keep = Keep the copy on this device as a separate version of the song
 song-clash-discard = Discard the changes made on this device
 
 # Shown when discarding is chosen; { $title } is the song
 song-clash-discard-warning = This device's changes to "{ $title }" will be deleted. This can't be undone.
 
 # The second choice's button when discarding is chosen; { $library } as above
-song-clash-discard-and-use-library = Discard and use the version in { $library }
+song-clash-discard-and-use-library = Discard and use the copy in { $library }
 
 # Leave without choosing
 song-clash-later = Decide later
@@ -3109,33 +3109,33 @@ song-clash-later = Decide later
 # Told after a choice; { $title } is the song, { $library } as above
 song-clash-done-device = "{ $title }" in { $library } now matches this device.
 song-clash-done-library = "{ $title }" on this device now matches { $library }.
-song-clash-done-library-kept = "{ $title }" on this device now matches { $library }. What was on this device is kept as a variant of the song.
+song-clash-done-library-kept = "{ $title }" on this device now matches { $library }. What was on this device is kept as a separate version of the song.
 
 # Shown instead of the choice when the song does not need one (it was chosen already, or the two have come to the same)
 song-clash-none = This song does not need a choice now.
 song-clash-back = Back to the song
 
 # Shown while the other version is being fetched, and when it cannot be
-song-clash-loading = Looking at the two versions…
-song-clash-failed = The two versions could not be compared. Your changes on this device are safe.
+song-clash-loading = Looking at the two copies…
+song-clash-failed = The two copies could not be compared. Your changes on this device are safe.
 
 # A toast when a choice could not be made, with the reason behind Details; nothing was changed
 song-clash-choice-failed = That choice could not be made. Nothing was changed.
 
 # The banner over a song that was changed in two places, a link to the page where the person chooses (docs/SONG_CLASH.md)
-song-clash-banner = This song was changed in two places. Choose which version to use.
+song-clash-banner = This song was changed in two places. Choose which copy to use.
 
 # A toast when songs were found changed in two places; { $count } is how many wait for a choice, { $title } the song when it is one
 toast-song-clash = { $count ->
-    [one] "{ $title }" was changed in two places. This device keeps its own version until you choose.
-   *[other] { $count } songs were changed in two places. This device keeps its own versions until you choose.
+    [one] "{ $title }" was changed in two places. This device keeps its own copy until you choose.
+   *[other] { $count } songs were changed in two places. This device keeps its own copies until you choose.
 }
 action-song-clash-choose = Choose
 
 # The page that lists the songs waiting for a choice
 song-clash-list-heading = Songs changed in two places
 song-clash-list-empty = No songs are waiting for a choice.
-song-clash-list-item = Choose a version of "{ $title }"
+song-clash-list-item = Choose a copy of "{ $title }"
 
 # Shown when the person chooses between the two versions of a song changed in two places, and the library's has changed again since the page showed it (docs/SONG_CLASH.md)
 library-clash-changed = This song was changed again in the library while you were choosing. Look at it again, and then choose.

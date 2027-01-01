@@ -74,7 +74,7 @@ async function seedSheet(page: Page): Promise<void> {
 async function editSong(page: Page) {
   await page
     .locator('#song-bar')
-    .getByRole('button', { name: /^Choose the variant/ })
+    .getByRole('button', { name: /^Choose the version/ })
     .click()
   await page
     .locator('#song-version-dialog')
@@ -91,7 +91,7 @@ const shot = async (page: Page, name: string) => {
     await page.screenshot({ path: `${process.env.EDITOR_SHOTS}/song-${name}.png` })
 }
 /** Say what is being done, which is asked first */
-async function choose(page: Page, name: 'Fixing a mistake' | 'Making a new variant') {
+async function choose(page: Page, name: 'Fixing a mistake' | 'Making a new version') {
   await expect(editor(page).getByRole('radio', { name: 'Fixing a mistake' })).toBeChecked()
   await editor(page).getByRole('radio', { name }).check()
   await button(page, 'Next').click()
@@ -121,7 +121,7 @@ for (const [width, height] of [
     await expect(editor(page)).toContainText('What are you doing?')
     await shot(page, `ask-${width}`)
     expect(await fits(page)).toBe(true)
-    await choose(page, 'Making a new variant')
+    await choose(page, 'Making a new version')
 
     // All of the song is there, in the key the setlist has it in (A)
     await expect(line(page, 1)).toContainText(/A\s*Morning\s*E\s*light/)
@@ -168,10 +168,10 @@ for (const [width, height] of [
 
     await button(page, 'Next').click()
     await expect(editor(page).getByRole('list')).toContainText('[A]Morning [E]light comes')
-    await editor(page).getByRole('textbox', { name: 'Variant name' }).fill('Evening')
+    await editor(page).getByRole('textbox', { name: 'Version name' }).fill('Evening')
     await shot(page, `save-${width}`)
     expect(await fits(page)).toBe(true)
-    await button(page, 'Save as a variant').click()
+    await button(page, 'Save as a new version').click()
 
     // The setlist is as it was behind it, and plays the variant in its own key; the sheet has the chord in the sheet's
     await expect(page.locator('app-toast')).toContainText('Saved as Evening')
@@ -285,11 +285,11 @@ test('an annotation stays on its line in the variant that a change of the song m
   await expect(verse.locator('.chord-line')).toContainText('quietly here')
 
   await editSong(page)
-  await choose(page, 'Making a new variant')
+  await choose(page, 'Making a new version')
   await line(page, 1).click()
   await words(page).fill('Morn-ing glory comes')
   await button(page, 'Next').click()
-  await button(page, 'Save as a variant').click()
+  await button(page, 'Save as a new version').click()
   await expect(page.locator('app-toast')).toContainText('This setlist plays it now')
   await expect(verse.locator('.chord-line')).toContainText('glory')
   await expect(verse.locator('.chord-line')).toContainText('quietly here')
@@ -304,7 +304,7 @@ test('in the library, what is not saved is there again after a reload, and the s
   await enterEditMode(page, '#library-app-header')
   const edit = page.locator('song-bar').getByRole('button', { name: /words and chords/ })
   await edit.click()
-  await choose(page, 'Making a new variant')
+  await choose(page, 'Making a new version')
   await line(page, 3).click()
   await button(page, 'C').click()
   await chordBox(page).fill('Am7')
@@ -315,11 +315,11 @@ test('in the library, what is not saved is there again after a reload, and the s
   await openApp(page, '/songs/sheet-song')
   await enterEditMode(page, '#library-app-header')
   await edit.click()
-  await choose(page, 'Making a new variant')
+  await choose(page, 'Making a new version')
   await expect(editor(page)).toContainText('had not saved')
   await expect(line(page, 3)).toContainText('Am7')
   await button(page, 'Next').click()
-  await button(page, 'Save as a variant').click()
+  await button(page, 'Save as a new version').click()
   await expect(page).toHaveURL(/\/songs\/(?!sheet-song)[0-9A-Z]+$/)
   await expect(page.locator('song-section[data-label="CHORUS"]')).toContainText('Am7')
 

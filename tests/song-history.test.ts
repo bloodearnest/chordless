@@ -193,10 +193,7 @@ describe('song-history', () => {
       labels: { heading: string }[]
     }
     expect(diff.charts).to.deep.equal(['current', 'previous'])
-    expect(diff.labels.map(each => each.heading)).to.deep.equal([
-      'Current version',
-      'Previous version',
-    ])
+    expect(diff.labels.map(each => each.heading)).to.deep.equal(['Now', 'Before'])
     await click(el, '.close')
     expect($(el, 'chart-diff')).to.equal(null)
   })
@@ -229,7 +226,7 @@ describe('song-history', () => {
     await click(el, '.compare')
     await waitUntil(() => $(el, '.restore'), 'Restore')
     await click(el, '.restore')
-    expect($(el, '.confirm')?.textContent).to.contain('The current version stays in the history')
+    expect($(el, '.confirm')?.textContent).to.contain('The chart as it is now stays in the history')
     await click(el, '.confirm-restore')
     await waitUntil(() => shownToast()?.message === 'Restored.', 'the toast')
     expect(calls.find(call => call.method === 'POST')).to.deep.include({
@@ -283,7 +280,7 @@ describe('song-history', () => {
     restoreStatus = 500
     await click(el, '.confirm-restore')
     await waitUntil(() => shownToast()?.kind === 'error', 'the toast')
-    expect(shownToast()?.message).to.equal("Couldn't restore that version.")
+    expect(shownToast()?.message).to.equal("Couldn't restore that chart.")
     // (and cancelling puts the buttons back)
     await click(el, '.confirm button[type=button]')
     expect($(el, '.restore')).to.not.equal(null)
@@ -363,7 +360,7 @@ describe('song-history', () => {
     restoreStatus = 500
     undo?.run()
     await waitUntil(() => shownToast()?.kind === 'error', 'the failure')
-    expect(shownToast()?.message).to.equal("Couldn't restore that version.")
+    expect(shownToast()?.message).to.equal("Couldn't restore that chart.")
     clearToasts()
     history = {
       entries: [entry('E5', 'delete', { version: 4 }), ...newest],

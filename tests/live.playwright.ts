@@ -325,7 +325,7 @@ test.describe('Editing a setlist', () => {
     await enterEditMode(page)
     await page
       .locator('song-bar')
-      .getByRole('button', { name: /^Choose the variant/ })
+      .getByRole('button', { name: /^Choose the version/ })
       .click()
     const dialog = page.locator('#song-version-dialog')
     await expect(dialog.locator('.version', { hasText: 'In this setlist' })).toHaveCount(1)
