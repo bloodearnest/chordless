@@ -1,4 +1,4 @@
-import { css, html, LitElement, nothing } from 'lit'
+import { type CSSResultGroup, css, html, LitElement, nothing } from 'lit'
 import type { IconName } from '../js/icons.ts'
 import { t } from '../js/text.ts'
 import './bar-button.ts'
@@ -69,7 +69,7 @@ export class BarMenu extends LitElement {
     this.options = []
   }
 
-  static override styles = css`
+  static override styles: CSSResultGroup = css`
     :host {
       display: inline-flex;
       max-width: 100%;
@@ -185,8 +185,8 @@ export class BarMenu extends LitElement {
     if (value !== this.current) this.dispatchEvent(new BarMenuChooseEvent(value))
   }
 
-  override render() {
-    const icons = this.options.some(option => option.icon)
+  /** The button that opens the list */
+  _renderButton(): unknown {
     return html`
       <bar-button
         list
@@ -197,6 +197,13 @@ export class BarMenu extends LitElement {
         .words=${this.words}
         @click=${this._open}
       ></bar-button>
+    `
+  }
+
+  override render() {
+    const icons = this.options.some(option => option.icon)
+    return html`
+      ${this._renderButton()}
       <div popover role="listbox" aria-label=${this.heading} @keydown=${this._key}>
         <div class="heading">
           <span>${this.heading}</span>${this.justYou ? html`<span class="who">${t('for-just-you')}</span>` : nothing}

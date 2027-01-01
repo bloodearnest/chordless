@@ -26,8 +26,9 @@ import {
 } from '../js/media/pad-set-service.ts'
 import { isInModalDialog, isTypingInField } from '../js/utils/keyboard.ts'
 import { pointerPosition, trackPointer } from '../js/utils/pointer-drag.ts'
-import type { BarMenuChooseEvent } from './bar-menu.ts'
-import './bar-menu.ts'
+import type { BarMenuChooseEvent, BarOption } from './bar-menu.ts'
+import './player-menu.ts'
+import { twoLinesStyles } from './two-lines-styles.ts'
 import { MediaSettingsChangeEvent } from './media-player-settings.ts'
 import { mediaPlayerStyles } from './media-player-styles.ts'
 import { edgeTabStyles } from './shared-styles.ts'
@@ -162,7 +163,7 @@ export class MediaPlayer extends LitElement {
   _metronomeController: MetronomeController | null
   _padController: PadAudioController | null
 
-  static override styles = [edgeTabStyles, mediaPlayerStyles]
+  static override styles = [edgeTabStyles, twoLinesStyles, mediaPlayerStyles]
 
   constructor() {
     super()
@@ -1129,37 +1130,37 @@ export class MediaPlayer extends LitElement {
   _renderSongPads() {
     if (!this._currentSongId || this._isOffSetlist()) return ''
     if (this._currentChangesKey)
-      return html`<div class="song-pads">
-        <span>${t('player-song-pads')}</span><span>${t('player-song-pads-key-change')}</span>
+      return html`<div class="song-pads two-lines">
+        <span class="small">${t('player-song-pads-none')}</span>
+        <span class="line">${t('player-song-pads-key-change')}</span>
       </div>`
-    const own = this._currentPadSetId ?? ''
-    const sets = this._padSets ?? []
     const usual = getActivePadSet()
-    const byDefault = usual
-      ? t('player-song-pads-default', { name: usual.name })
-      : t('player-song-pads-default-none')
-    const options = [
-      { value: '', label: byDefault },
-      ...sets.map(({ id, name }) => ({ value: id, label: name })),
-    ]
+    const sets = [...(this._padSets ?? [])]
+    // (the default is there before the sets have been looked for)
+    if (usual && !sets.some(({ id }) => id === usual.id)) sets.unshift(usual)
+    // The default is one of the sets, and is there once: to choose it is to have no choice of the song's own
+    const own = this._currentPadSetId === usual?.id ? '' : (this._currentPadSetId ?? '')
+    const hint = t('player-song-pads-default')
+    const options: BarOption[] = sets.map(({ id, name }) =>
+      id === usual?.id ? { value: '', label: name, hint } : { value: id, label: name }
+    )
+    if (!usual) options.unshift({ value: '', label: t('player-song-pads-no-set'), hint })
     // (not said to be missing before they have been looked for)
     if (this._padSets && own && !sets.some(({ id }) => id === own))
       options.push({ value: own, label: t('player-song-pads-missing') })
     const chosen = options.find(({ value }) => value === own)?.label ?? ''
     // (the default is every song's, so it is not changed here but in the settings, which this opens)
     options.push({ value: CHANGE_DEFAULT, label: t('player-song-pads-change-default') })
-    return html`<div class="song-pads">
-      <span aria-hidden="true">${t('player-song-pads')}</span>
-      <bar-menu
-        icon="music"
-        .label=${t('player-song-pads-label', { value: chosen })}
-        .value=${chosen}
-        .heading=${t('player-song-pads')}
-        .current=${own}
-        .options=${options}
-        @bar-menu:choose=${this._chooseSongPads}
-      ></bar-menu>
-    </div>`
+    return html`<player-menu
+      class="song-pads"
+      .label=${t(own ? 'player-song-pads-label' : 'player-song-pads-label-default', { value: chosen })}
+      .name=${t(own ? 'player-song-pads-own' : 'player-song-pads-by-default')}
+      .value=${chosen}
+      .heading=${t('player-song-pads')}
+      .current=${own}
+      .options=${options}
+      @bar-menu:choose=${this._chooseSongPads}
+    ></player-menu>`
   }
 
   async _chooseSongPads({ value }: BarMenuChooseEvent): Promise<void> {
@@ -1194,16 +1195,17 @@ export class MediaPlayer extends LitElement {
               ${this._renderDisplay()}
               <div class="mixer">
                 ${this._metronomeGlobalEnabled ? this._renderClickChannel() : ''}
-                ${this._padsEnabled ? [this._renderPadsChannel(), this._renderSongPads()] : ''}
+                ${this._padsEnabled ? this._renderPadsChannel() : ''}
               </div>
             `
             : ''
         }
-        <!-- The bottom row: the settings here, and the tab's keys over the rest of it -->
+        <!-- The bottom row: the settings and the song's pads here, and the tab's keys over the rest of it -->
         <div class="deck-foot">
           <button class="settings" @click=${this._toggleSettings} aria-label=${t('player-settings')} title=${t('player-settings')}>
             <app-icon name="settings" size="22"></app-icon>
           </button>
+          ${this._padsEnabled ? this._renderSongPads() : ''}
         </div>
       </div>
     `

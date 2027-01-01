@@ -126,7 +126,7 @@ describe('the media player', () => {
 
   describe('the pads for a song', () => {
     const WARM = { id: 'warm', name: 'Warm', spaceId: 's' }
-    const menu = () => $('.song-pads bar-menu') as BarMenu | null
+    const menu = () => $('player-menu.song-pads') as BarMenu | null
     const view = async (padSetId?: string) => {
       player._currentSongId = 'a-song'
       player._currentPadSetId = padSetId
@@ -141,10 +141,11 @@ describe('the media player', () => {
       // (the overview: there is no song)
       expect(menu()).to.equal(null)
       await view()
-      expect(menu()?.label).to.equal('Pads for this song: Default (Warm)')
+      expect(menu()?.label).to.equal('Pads for this song: Warm (the default)')
+      expect(menu()?.name).to.equal('Default pads')
+      // (the default is one of the sets, and is there once)
       expect(menu()?.options).to.deep.equal([
-        { value: '', label: 'Default (Warm)' },
-        { value: 'warm', label: 'Warm' },
+        { value: '', label: 'Warm', hint: 'default' },
         { value: 'cool', label: 'Cool' },
         { value: 'change-the-default', label: 'Change the default…' },
       ])
@@ -164,7 +165,8 @@ describe('the media player', () => {
       await show()
       player._padSets = [WARM]
       await view()
-      expect(menu()?.value).to.equal('Default (none)')
+      expect(menu()?.value).to.equal('None')
+      expect(menu()?.options[0]).to.deep.equal({ value: '', label: 'None', hint: 'default' })
       let chosen = 0
       const hear = () => chosen++
       document.addEventListener(PadSetChoiceEvent.type, hear)
@@ -180,17 +182,36 @@ describe('the media player', () => {
       player._padSets = []
       await view()
       expect(menu()?.options.map(option => option.label)).to.deep.equal([
-        'Default (Warm)',
+        'Warm',
         'Change the default…',
       ])
       player._currentChangesKey = true
       await player.updateComplete
       expect(menu()).to.equal(null)
-      expect($('.song-pads')?.textContent).to.contain('None: it changes key')
+      expect($('.song-pads')?.textContent).to.contain('It changes key')
       player._currentChangesKey = false
       document.dispatchEvent(settings({ padsEnabled: false }))
       await player.updateComplete
       expect($('.song-pads')).to.equal(null)
+    })
+
+    it('say whose choice it is: one that is the default too is the default', async () => {
+      await show()
+      localStorage.setItem('padset-selection', JSON.stringify(WARM))
+      player._padSets = [WARM, { id: 'cool', name: 'Cool' }]
+      await view('cool')
+      expect([menu()?.name, menu()?.value, menu()?.current]).to.deep.equal([
+        'Song’s pads',
+        'Cool',
+        'cool',
+      ])
+      expect(menu()?.label).to.equal('Pads for this song: Cool')
+      await view('warm')
+      expect([menu()?.name, menu()?.value, menu()?.current]).to.deep.equal([
+        'Default pads',
+        'Warm',
+        '',
+      ])
     })
 
     it('say when the one chosen is no longer there, once they have been looked for', async () => {

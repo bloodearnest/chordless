@@ -77,13 +77,20 @@ for (const { width, height } of [SCREENS['the smallest phone'], SCREENS['a deskt
     const pads = player.getByRole('button', { name: /^Pads for this song/ })
     // (there are no pad sets here: it is there all the same)
     await expect.poll(() => player.evaluate((el: MediaPlayer) => el._padSets)).toEqual([])
-    await expect(pads).toHaveAccessibleName(/Default \(none\)/)
+    await expect(pads).toHaveAccessibleName(/None \(the default\)/)
     await player.evaluate((el: MediaPlayer) => {
       el._padSets = [
         { id: 'warm', name: 'Warm Pads - Churchfront, the long name of one' },
         { id: 'cool', name: 'Cool' },
       ] as PadSet[]
     })
+    // (in the bottom row, between the settings and the tab's keys)
+    const gear = await player.getByRole('button', { name: 'Settings' }).boundingBox()
+    const at = await pads.boundingBox()
+    const collapse = await player.getByRole('button', { name: 'Collapse player' }).boundingBox()
+    expect(at?.x).toBeGreaterThanOrEqual((gear?.x ?? 0) + (gear?.width ?? 0))
+    expect((at?.x ?? 0) + (at?.width ?? 0)).toBeLessThanOrEqual(collapse?.x ?? 0)
+    expect(at?.width).toBeGreaterThan(90)
     await pads.click()
     const list = player.getByRole('listbox')
     await expect(list).toBeInViewport({ ratio: 1 })
@@ -94,16 +101,44 @@ for (const { width, height } of [SCREENS['the smallest phone'], SCREENS['a deskt
     await shot('list')
     await list.getByRole('option', { name: /^Warm/ }).click()
     await expect(pads).toHaveAccessibleName(/Warm Pads/)
+    // (what it says of whose choice it is has room, on the smallest phone too)
+    const small = player.locator('.small')
+    expect(await small.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0)
     await shot('chosen')
     const deck = player.locator('.deck')
     expect(await deck.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0)
     // (the arrows still go through the setlist, and the next song has its own)
     await page.keyboard.press('ArrowRight')
     await expect(page.locator('#app-header')).toContainText('Bravo Song')
-    await expect(pads).toHaveAccessibleName(/Default/)
+    await expect(pads).toHaveAccessibleName(/the default/)
     // The default is every song's: the list goes to where it is
     await pads.click()
     await list.getByRole('option', { name: 'Change the default…' }).click()
     await expect(player.getByRole('combobox', { name: 'Pad Sound Set' })).toBeInViewport()
     await shot('default')
   })
+
+test('the word that says which pads are the default is whole, beside a long name', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 568 })
+  const url = await seedSetlist(page)
+  const long = { id: 'long', name: 'ReawakenWorshipPads Foundations', spaceId: 's' }
+  await page.evaluate(set => localStorage.setItem('padset-selection', JSON.stringify(set)), long)
+  await page.goto(url)
+  await expect(page.locator('#app-header')).toContainText(/11 Oct/)
+  await page.keyboard.press('ArrowRight')
+  await expect(page.locator('#app-header')).toContainText('Alpha Song')
+  const player = page.locator('media-player')
+  await player.getByRole('button', { name: 'Expand player' }).click()
+  await player.getByRole('button', { name: /^Pads for this song: Reawaken/ }).click()
+  const hint = player.getByRole('listbox').locator('.hint')
+  await expect(hint).toHaveText('default')
+  const [word, letter] = await hint.evaluate(el => [
+    el.getBoundingClientRect().height,
+    Number.parseFloat(getComputedStyle(el).fontSize),
+  ])
+  expect(word).toBeLessThan(letter * 2)
+  if (process.env.PLAYER_SHOTS)
+    await page.screenshot({ path: `${process.env.PLAYER_SHOTS}/pads-long-320.png` })
+})
