@@ -65,7 +65,22 @@ export const mediaPlayerStyles = css`
     width: var(--player-handle, 2rem);
   }
 
-  .expand::after {
+  /* (open, it is one of a pair with the settings, in a place of their own beside play and stop) */
+  .tab :is(.settings, .expand.key) {
+    width: calc(var(--player-handle, 2rem) + 0.25rem);
+  }
+
+  .tab .settings {
+    border-right: none;
+    border-radius: 4px 0 0 4px;
+  }
+
+  .tab .expand.key {
+    margin-right: 0.5rem;
+    border-radius: 0 4px 4px 0;
+  }
+
+  .expand:not(.key)::after {
     content: '';
     position: absolute;
     inset: 0 0 0 -0.75rem;
@@ -279,8 +294,7 @@ export const mediaPlayerStyles = css`
     }
   }
 
-  .key:focus-visible,
-  .settings:focus-visible {
+  .key:focus-visible {
     outline: 2px solid var(--button-bg);
     outline-offset: -2px;
   }
@@ -384,31 +398,11 @@ export const mediaPlayerStyles = css`
     border-top: 1px solid var(--tint-border);
   }
 
-  /* (between the settings and the tab, whose first key can be touched a little beside it) */
+  /* (from under the display's edge to the tab's keys) */
   .song-pads {
     flex: 1;
     min-width: 0;
     height: var(--key);
-    margin: 0 calc(2.4 * var(--key) + var(--player-handle, 2rem) + 1.125rem) 0.125rem 0.25rem;
-  }
-
-  .settings {
-    flex: none;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: var(--key);
-    height: 100%;
-    padding: 0;
-    color: var(--text-secondary);
-    background: none;
-    border: none;
-    cursor: pointer;
-  }
-
-  @media (hover: hover) {
-    .settings:hover {
-      background: var(--tint);
-    }
+    margin: 0 calc(2.4 * var(--key) + 2 * var(--player-handle, 2rem) + 1.875rem) 0.125rem 0.625rem;
   }
 `

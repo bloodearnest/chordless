@@ -28,10 +28,10 @@ import { isInModalDialog, isTypingInField } from '../js/utils/keyboard.ts'
 import { pointerPosition, trackPointer } from '../js/utils/pointer-drag.ts'
 import type { BarMenuChooseEvent, BarOption } from './bar-menu.ts'
 import './player-menu.ts'
-import { twoLinesStyles } from './two-lines-styles.ts'
 import { MediaSettingsChangeEvent } from './media-player-settings.ts'
 import { mediaPlayerStyles } from './media-player-styles.ts'
 import { edgeTabStyles } from './shared-styles.ts'
+import { twoLinesStyles } from './two-lines-styles.ts'
 
 /** What the list of a song's pads has for a value to change the default (no pad set has this id) */
 const CHANGE_DEFAULT = 'change-the-default'
@@ -965,14 +965,21 @@ export class MediaPlayer extends LitElement {
     `
   }
 
-  /** The keys in the corner of the page, there whether the deck is open or not: open or close it, play, stop */
+  /** The keys in the corner of the page, there whether the deck is open or not: open or close it (with the settings beside it while it is open), play, stop */
   _renderTab() {
     const label = t(this._collapsed ? 'player-expand' : 'player-collapse')
     // (the key is held down, and lit, while the song in view is the one that plays: there is nothing to press it for)
     const held = this._isPlaying() && this._isCurrentSongActive()
     return html`
       <div class="edge-tab tab" role="group" aria-label=${t('menu-media-player')}>
-        <button class="tab-button expand" @click=${this._toggleCollapse} aria-label=${label} title=${label}>
+        ${
+          this._collapsed
+            ? ''
+            : html`<button class="tab-button key settings" @click=${this._toggleSettings} aria-label=${t('player-settings')} title=${t('player-settings')}>
+                <app-icon name="settings" size="22"></app-icon>
+              </button>`
+        }
+        <button class="tab-button expand ${this._collapsed ? '' : 'key'}" @click=${this._toggleCollapse} aria-label=${label} title=${label}>
           <app-icon name=${this._collapsed ? 'chevron-up' : 'chevron-down'} size="22"></app-icon>
         </button>
         <button
@@ -1200,11 +1207,8 @@ export class MediaPlayer extends LitElement {
             `
             : ''
         }
-        <!-- The bottom row: the settings and the song's pads here, and the tab's keys over the rest of it -->
+        <!-- The bottom row: the song's pads here, and the tab's keys over the rest of it -->
         <div class="deck-foot">
-          <button class="settings" @click=${this._toggleSettings} aria-label=${t('player-settings')} title=${t('player-settings')}>
-            <app-icon name="settings" size="22"></app-icon>
-          </button>
           ${this._padsEnabled ? this._renderSongPads() : ''}
         </div>
       </div>

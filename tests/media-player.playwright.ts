@@ -84,12 +84,12 @@ for (const { width, height } of [SCREENS['the smallest phone'], SCREENS['a deskt
         { id: 'cool', name: 'Cool' },
       ] as PadSet[]
     })
-    // (in the bottom row, between the settings and the tab's keys)
+    // (in the bottom row: the pads, then the settings and collapse together, then play)
     const gear = await player.getByRole('button', { name: 'Settings' }).boundingBox()
     const at = await pads.boundingBox()
     const collapse = await player.getByRole('button', { name: 'Collapse player' }).boundingBox()
-    expect(at?.x).toBeGreaterThanOrEqual((gear?.x ?? 0) + (gear?.width ?? 0))
-    expect((at?.x ?? 0) + (at?.width ?? 0)).toBeLessThanOrEqual(collapse?.x ?? 0)
+    expect((at?.x ?? 0) + (at?.width ?? 0)).toBeLessThan(gear?.x ?? 0)
+    expect((gear?.x ?? 0) + (gear?.width ?? 0)).toBeCloseTo(collapse?.x ?? 0, 0)
     expect(at?.width).toBeGreaterThan(90)
     await pads.click()
     const list = player.getByRole('listbox')
