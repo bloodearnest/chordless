@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run once in an agent VM after it is made (docs/AGENT_VMS.md), as the user, in the checkout:
+# Run once in an agent VM after it is made (by `agent-vm`, a tool outside this repository), as the user, in the checkout:
 # the tools mise.toml pins, the packages, Playwright's browser and its system libraries, and
 # pushing to GitHub over https with GH_TOKEN (the VM has no SSH key).
 set -euo pipefail
