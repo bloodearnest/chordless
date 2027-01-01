@@ -38,19 +38,27 @@ describe('the media player and the keyboard', () => {
     return event.defaultPrevented
   }
 
-  // Showing, the player takes Space and Esc. Hidden (off a setlist with nothing playing, or turned
+  // Showing, the player takes Space. Hidden (off a setlist with nothing playing, or turned
   // off in the settings: both set display none), the keys are the focused button's
   for (const [state, display, taken] of [
     ['showing', '', true],
     ['hidden', 'none', false],
   ]) {
-    for (const code of ['Space', 'Escape']) {
-      it(`${code} while the player is ${state}: ${taken ? 'taken' : 'left alone'}`, () => {
-        player.style.display = display
-        expect(press(code)).to.equal(taken)
-      })
-    }
+    it(`Space while the player is ${state}: ${taken ? 'taken' : 'left alone'}`, () => {
+      player.style.display = display
+      expect(press('Space')).to.equal(taken)
+    })
   }
+
+  it('Escape does not stop what plays: it leaves edit mode and closes menus', () => {
+    let stopped = 0
+    player._stop = async () => {
+      stopped++
+    }
+    player._metronomeRunning = true
+    expect(press('Escape')).to.equal(false)
+    expect(stopped).to.equal(0)
+  })
 
   it('leaves the keys to a modal dialog that is open', () => {
     const dialog = document.createElement('dialog')
@@ -68,8 +76,8 @@ describe('the media player and the keyboard', () => {
         })
         inside.dispatchEvent(event)
         expect(event.defaultPrevented, code).to.equal(false)
-        expect(press(code), `${code} outside it`).to.equal(true)
       }
+      expect(press('Space'), 'outside it').to.equal(true)
     } finally {
       dialog.close()
       dialog.remove()

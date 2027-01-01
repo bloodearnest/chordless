@@ -220,7 +220,9 @@ describe('resuming background chart downloads', () => {
     expect(await db.getSetlist('49')).to.be.undefined
     expect(await db.getAllSetlists()).to.have.length(50)
   })
-  it('models interruption, manifest changes and exactly which bundles need another request', async () => {
+  it('models interruption, manifest changes and exactly which bundles need another request', async function () {
+    // (twenty libraries made and filled in turn: under 2 s alone, and over it on a busy machine)
+    this.timeout(30000)
     const rows = await Promise.all(['a', 'b', 'c', 'd', 'e'].map(id => entry(id)))
     const newer = await Promise.all(rows.map(row => entry(row.song.songUuid, 2)))
     await fc.assert(

@@ -202,6 +202,8 @@ describe('AppRouter', () => {
 
     it('goes back to the view it is on when back is pressed as another is swapping in', async function () {
       if (!document.startViewTransition) this.skip()
+      // (longer than the wait below, which is what says that it failed)
+      this.timeout(10_000)
       const title = document.title
       window.history.replaceState(null, '', '/account')
       makeRouter({ transitions: true })
@@ -556,6 +558,27 @@ describe('AppRouter', () => {
         })
         expect(reloads).to.equal(1)
         expect(outlet.firstElementChild.getAttribute('role')).to.equal('alert')
+      })
+
+      it('does not reload if it is held back, and hands over what would', async () => {
+        let reloads = 0
+        let offered: (() => void) | undefined
+        makeRouter({
+          reload: () => reloads++,
+          reloadDelayMs: 0,
+          holdReload: reload => {
+            offered = reload
+            return true
+          },
+        })
+        window.history.replaceState(null, '', '/account')
+        await router.start()
+        views.songs.load = gone
+        await quietly(() => router.navigate('/songs'))
+        await new Promise(resolve => setTimeout(resolve, 20))
+        expect(reloads).to.equal(0)
+        offered?.()
+        expect(reloads).to.equal(1)
       })
 
       it('does not reload when the page cannot remember it did (it could loop)', async () => {
