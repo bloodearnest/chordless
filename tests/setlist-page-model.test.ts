@@ -282,11 +282,11 @@ describe('the setlist page, through any edits', () => {
     const shared = ({ songId, key, tempo, cues }: Wanted) =>
       ({ songId, key, tempo, cues }) // biome-ignore format: one line
     expect(
-      stored.songs.map(({ songId, key, tempo, annotations = [] }) => ({
+      stored.songs.map(({ songId, key, tempo, cues = [] }) => ({
         songId,
         key,
         tempo,
-        cues: annotations.map(({ body }) => (body.kind === 'text' ? body.text : '')),
+        cues: cues.map(({ body }) => (body.kind === 'text' ? body.text : '')),
       })),
       `${trail}: what is stored`
     ).to.deep.equal(wanted.map(shared))

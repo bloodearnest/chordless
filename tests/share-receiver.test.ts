@@ -31,7 +31,7 @@ describe('What was received, kept on this device', () => {
     const db = new ChordlessDB(SHARED_DB_ID)
     await db.init()
     const record = await addChart(db, '{title: Alpha}\n{key: G}\n[G]Alpha line', {
-      variantLabel: 'Shared',
+      versionLabel: 'Shared',
       importSource: 'share',
       makeDefault: 'newest',
       title: 'Alpha',
@@ -306,7 +306,7 @@ describe('Receiving a link to a share the Worker keeps', () => {
     const [song] = data.setlist.songs as { annotations: unknown[] }[]
     if (song) song.annotations = [good, { id: 'no-body' }, 'junk']
     const opened = await open(worker(data).fetchFile)
-    expect(opened.state === 'ready' && opened.setlist.songs[0]?.annotations).to.deep.equal([good])
+    expect(opened.state === 'ready' && opened.setlist.songs[0]?.cues).to.deep.equal([good])
   })
 
   const inside = async () => {

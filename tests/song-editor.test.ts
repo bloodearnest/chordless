@@ -246,7 +246,7 @@ describe('song-editor', () => {
     await waitUntil(() => edited.length, 'it to be saved')
     expect(edited[0]?.from).to.equal(song.uuid)
     expect(await db.getSong(must(edited[0]).uuid)).to.include({
-      variantLabel: 'Evening',
+      versionLabel: 'Evening',
       isDefault: false,
       importSource: 'edited-lead-sheet',
     })
@@ -273,7 +273,7 @@ describe('song-editor', () => {
       await waitUntil(() => edited.length, 'it to be saved')
       expect(edited[0]?.from).to.equal(null)
       const saved = must(await db.getSong(must(edited[0]).uuid))
-      expect(saved).to.include({ variantLabel: 'Edited', isDefault: true, importUser: 'Jo' })
+      expect(saved).to.include({ versionLabel: 'Edited', isDefault: true, importUser: 'Jo' })
 
       // Changed again, that version is changed itself, which asks for neither
       await open({ inSetlist: true }, saved)

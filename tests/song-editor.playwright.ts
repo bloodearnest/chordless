@@ -182,7 +182,7 @@ for (const [width, height] of [
     const uuid = async () => (await fromDB(page, 'getSetlist', 'sheet-setlist')).songs[0].songUuid
     await expect.poll(uuid).not.toBe('sheet-song')
     const saved = await fromDB(page, 'getSong', await uuid())
-    expect(saved).toMatchObject({ variantLabel: 'Evening', importSource: 'edited-lead-sheet' })
+    expect(saved).toMatchObject({ versionLabel: 'Evening', importSource: 'edited-lead-sheet' })
     const { xml } = await fromDB(page, 'getScore', saved.uuid)
     expect(xml).toContain('text="m7"')
     expect(xml).toContain('<text>Dawn</text>')

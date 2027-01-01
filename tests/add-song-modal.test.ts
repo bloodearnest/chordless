@@ -208,7 +208,7 @@ describe('add-song-modal', () => {
       const other = new ChordlessDB(otherId)
       await other.init()
       original = await addChart(other, chart(`Elsewhere ${stamp}`), {
-        variantLabel: 'Original',
+        versionLabel: 'Original',
         importSource: 'test',
         makeDefault: 'first',
       })
@@ -222,7 +222,7 @@ describe('add-song-modal', () => {
         id: `title-elsewhere-${stamp}`,
         title: `Elsewhere ${stamp}`,
         chordpro: chart(`Elsewhere ${stamp}`),
-        variantOf: null,
+        versionOf: null,
         isDefault: true,
         source: { dbId: otherId, label: 'Other church' },
         ...over,

@@ -14,9 +14,9 @@ export const CHART = '{title: Song}\n[G]Holy'
 export const song = (over: Partial<SongRecord> = {}): SongRecord => ({
   uuid: 'song-1',
   id: 'ccli-1',
-  variantOf: null,
+  versionOf: null,
   isDefault: true,
-  variantLabel: '',
+  versionLabel: '',
   chordproFileId: 'chart-1',
   ccliNumber: '1',
   title: 'Song',

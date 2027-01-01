@@ -186,7 +186,7 @@ describe('resuming background chart downloads', () => {
       expect(atIndex?.songs.map(song => song.songUuid)).to.deep.equal(['b', 'a'])
       expect(atIndex?.songs[0])
         .to.include({ key: 'G' })
-        .and.have.deep.property('annotations', [{ text: 'repeat' }])
+        .and.have.deep.property('cues', [{ text: 'repeat' }])
       expect((await db.getSetlist(local.setlistId))?.name).to.equal('Mine')
       expect((await store.pending()).length).to.equal(1)
       expect((await store.state()).etag).to.equal(null)

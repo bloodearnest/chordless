@@ -24,7 +24,7 @@ describe('song-version-dialog', () => {
         uuid,
         id: 'ccli-1',
         title: 'Amazing',
-        variantLabel: uuid,
+        versionLabel: uuid,
         isDefault: false,
         importSource: '',
       }),
@@ -33,11 +33,11 @@ describe('song-version-dialog', () => {
     }) as SongWithContent
   const SHEET = {
     importSource: LEAD_SHEET_SOURCE,
-    variantLabel: 'SongSelect Leadsheet',
+    versionLabel: 'SongSelect Leadsheet',
     isDefault: true,
     detection: { key: true, sections: [] },
   }
-  const CHART = { importSource: 'songselect', variantLabel: 'Original', variantOf: 'sheet' }
+  const CHART = { importSource: 'songselect', versionLabel: 'Original', versionOf: 'sheet' }
 
   const MADE = '2026-10-03T12:00:00Z'
 

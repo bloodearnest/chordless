@@ -22,7 +22,7 @@ suppressConsoleLogs()
 const ALPHA = '{title: Alpha}\n{key: G}\n[G]Alpha line'
 const ALPHA_EDITED = '{title: Alpha}\n{key: G}\n[G]Alpha line, edited'
 const BETA = '{title: Beta}\n{key: D}\n[D]Beta line'
-const ADD = { variantLabel: 'Test', importSource: 'test', makeDefault: 'first' } as const
+const ADD = { versionLabel: 'Test', importSource: 'test', makeDefault: 'first' } as const
 
 describe('Copying and moving between spaces', () => {
   const sourceId = `space-${crypto.randomUUID()}`
@@ -253,7 +253,7 @@ describe('Copying and moving between spaces', () => {
     const songs = await destination.getAllSongs()
     expect(songs).to.have.length(2)
     expect(songs.filter(song => song.isDefault)).to.have.length(1)
-    expect(songs.find(song => !song.isDefault)?.variantOf).to.equal(
+    expect(songs.find(song => !song.isDefault)?.versionOf).to.equal(
       songs.find(song => song.isDefault)?.uuid
     )
   })
@@ -266,13 +266,13 @@ describe('Copying and moving between spaces', () => {
   })
 
   it('labels a copied chart that had no label, and skips a song whose chart is missing', async () => {
-    await addChart(source, ALPHA, { ...ADD, variantLabel: '' })
+    await addChart(source, ALPHA, { ...ADD, versionLabel: '' })
     await source.saveSong(makeSong({ uuid: 'broken', chordproFileId: 'nowhere' }))
     const map = await copySongs(source, destination, null)
     expect(map.has('broken')).to.equal(false)
     const copied = await destination.getAllSongs()
     expect(copied).to.have.length(1)
-    expect(copied[0].variantLabel).to.equal('Copied')
+    expect(copied[0].versionLabel).to.equal('Copied')
   })
 
   it('copies a setlist with new ids, pointing at the destination songs, with nothing of Drive', async () => {
@@ -448,7 +448,7 @@ describe('Copying and moving between spaces', () => {
 
     it('counts a song once, with the size of all its versions', async () => {
       const alpha = await addChart(source, ALPHA, ADD)
-      const version = await addChart(source, ALPHA_EDITED, { ...ADD, variantLabel: 'Second' })
+      const version = await addChart(source, ALPHA_EDITED, { ...ADD, versionLabel: 'Second' })
       expect(version.uuid).not.to.equal(alpha.uuid)
       expect(version.id).to.equal(alpha.id)
       expect((await contentsOf(source)).songs).to.deep.equal({

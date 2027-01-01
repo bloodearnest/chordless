@@ -74,13 +74,13 @@ const EDITS: Record<string, (setlist: Setlist) => void> = {
       { key: null }
     ),
   'the words of a cue': setlist => {
-    const sources = { shared: first(setlist).annotations ?? [], private: [] }
+    const sources = { shared: first(setlist).cues ?? [], private: [] }
     const [cue] = sources.shared
     assert.ok(cue)
     withCues(first(setlist), putCue(sources, withText(cue, 'Quickly'), 'shared').shared)
   },
   'cues put where they are on a chart that changed': setlist => {
-    const sources = { shared: first(setlist).annotations ?? [], private: [] }
+    const sources = { shared: first(setlist).cues ?? [], private: [] }
     const healed = healSources(SECTIONS, sources, ['shared'])
     // (none where it was done already)
     if (healed) withCues(first(setlist), healed.shared)

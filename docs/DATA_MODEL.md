@@ -33,10 +33,23 @@ Pad audio is in the Cache API. The sections shown, capos and private cues of a s
 
 A record from before December 2026 can still carry fields of its Google Drive file (`fileRef`, `syncedContentHash` and others). Nothing reads them.
 
+## Names
+
+Three fields of the local IndexedDB database's records are called something else outside it, since version 18 (January 2027): what is synced, shared or in a backup keeps the name it was
+released with, as apps and files in use have it.
+
+| Here | Outside |
+|---|---|
+| a song's `versionOf`, `versionLabel` | `variantOf`, `variantLabel` |
+| a setlist entry's `cues` | `annotations` |
+
+They are turned into each other where a record leaves or arrives: `field-names.ts` for backups and a person's overlay, `space-data-records.ts` and `song-fields.ts` for what is synced, `share-receiver.ts` for a share.
+`song_index`, `space_outbox` and `space_data` hold the Worker's own records, and a person's private cues in local storage are synced as they are, so those keep the names outside.
+
 ## Song
 
 - **`uuid` is one version; `id` is the song.** `id` is worked out from the CCLI number, or the title where there is none, so every version of a song has the same one (`ccli-…`, `title-…`).
-- **`variantOf`, `isDefault` and `variantLabel`** say which version it was made from, which one is used when nobody chooses, and what it is called.
+- **`versionOf`, `isDefault` and `versionLabel`** say which version it was made from, which one is used when nobody chooses, and what it is called.
 - **`importSource` is where a song came from** (SongSelect, a file, something pasted), **never how it arrived**: not a sync, a copy between spaces, or a zip. Whatever carries a song keeps its source, date and importer (`song-source.ts`).
 - **`importDate` is not when it was added**, on a device that downloaded it: there it is when the library's copy last changed. `created` is when it was added and by whom, as the library says. Sync writes it and never sends it.
 - **`libraryHash`, `libraryMetadataHash` and `libraryAttempts`** are what this device last agreed with the library, and what it has sent with no answer. What goes into those hashes is a stored format (SYNC_ARCHITECTURE.md).
@@ -52,7 +65,7 @@ A score is derived: it can be read again from its PDF or MusicXML. It is kept as
 - **`note`** is the leader's note on the whole setlist, for everyone (CUES.md). Read it with `setlistNote`.
 - **`createdBy`** is who made it, which is not who leads it. Nothing decides by it.
 
-An entry names a song (`songId`), the version chosen (`songUuid`), and what is this setlist's own: its place, key, tempo, `structure` and shared `annotations`. A song's chart is never copied into it.
+An entry names a song (`songId`), the version chosen (`songUuid`), and what is this setlist's own: its place, key, tempo, `structure` and shared `cues`. A song's chart is never copied into it.
 
 - **`key` and `tempo` are copied from the library when the song goes in** (`libraryKey` and `libraryTempo`, `setlist-entry.ts`), whatever adds it, so that changing a song's in the library changes no setlist there is (decided 2026-12-28).
   Either is null in an entry from before that was so everywhere, and where the song had none: such an entry shows the library's, and `replaceSong` gives it what it showed before it changes that (`keepShown`).

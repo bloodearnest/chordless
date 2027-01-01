@@ -314,7 +314,7 @@ describe('setlist-email-import', () => {
       const main = await createSong(song('Alpha Song', 'G C D'), {})
       const other = await addChart(db, song('Alpha Song', 'G F Bb Eb'), {
         id: main.id,
-        variantLabel: 'Sad',
+        versionLabel: 'Sad',
         importSource: 'file',
         makeDefault: 'first',
       })
@@ -339,7 +339,7 @@ describe('setlist-email-import', () => {
       const main = await createSong(song('Alpha Song', 'G C D'), {})
       await addChart(db, song('Alpha Song', 'G F Bb Eb'), {
         id: main.id,
-        variantLabel: '',
+        versionLabel: '',
         importSource: 'file',
         makeDefault: 'first',
       })
@@ -385,7 +385,7 @@ describe('setlist-email-import', () => {
 
     it('compares with nothing for a song whose words are not on this device', async () => {
       const mine = await addChart(db, song('Alpha Song', 'G C D'), {
-        variantLabel: '',
+        versionLabel: '',
         importSource: 'songselect-lead-sheet',
         makeDefault: 'first',
       })
@@ -1452,7 +1452,7 @@ describe('setlist-email-import', () => {
       const shared = new (await import('../src/js/db.ts')).ChordlessDB(other.id)
       await shared.init()
       await addChart(shared, chart('Shared Only Song', '7654321'), {
-        variantLabel: 'Shared',
+        versionLabel: 'Shared',
         importSource: 'test',
         makeDefault: 'first',
       })

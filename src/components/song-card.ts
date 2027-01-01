@@ -24,7 +24,7 @@ export interface SongCardSong {
   title: string
   artist?: string | null
   /** What is stored as the version's name: shown where a person gave it (version-name.ts) */
-  variantLabel?: string | null
+  versionLabel?: string | null
   /** Where the version is from, and whether that is SongSelect, or something made from what is (version-views.ts) */
   importSource?: string
   badge?: Badge | null
@@ -50,7 +50,7 @@ export interface SongCardSong {
   /** Where the card is of a song and not of one version of it (song-choice.ts): the versions it lists, and those behind them */
   versions?: { listed: unknown[]; behind: unknown[] }
   /** For such a card, in a search: the version that matched best */
-  foundIn?: Pick<SongCardSong, 'title' | 'artist' | 'variantLabel' | 'parsed'>
+  foundIn?: Pick<SongCardSong, 'title' | 'artist' | 'versionLabel' | 'parsed'>
   /** The older record of when it was last played */
   lastUsedAt?: string
 }
@@ -577,8 +577,8 @@ export class SongCard extends LitElement {
 
   /** The version of the song, where it has a name; none for a song with several to choose from, which says how many */
   _label(): string {
-    const { variantLabel, versions } = this.song as SongCardSong
-    return versions && versions.listed.length > 1 ? '' : givenName({ variantLabel })
+    const { versionLabel, versions } = this.song as SongCardSong
+    return versions && versions.listed.length > 1 ? '' : givenName({ versionLabel })
   }
 
   _renderVersionLabel() {

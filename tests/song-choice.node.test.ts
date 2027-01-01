@@ -20,8 +20,8 @@ const version = (uuid: string, over: Partial<SongWithContent> = {}, words = 'Pla
     id: 'ccli-1',
     title: 'Alpha',
     artist: 'Ann',
-    variantLabel: 'Original',
-    variantOf: null,
+    versionLabel: 'Original',
+    versionOf: null,
     isDefault: false,
     importSource: 'songselect',
     spaceId: 'home',
@@ -38,9 +38,9 @@ describe('lacksLeadSheet', () => {
 
   it('is a song none of whose versions is of a lead sheet, or has notation', () => {
     const chart = version('chart', { isDefault: true })
-    const sheet = version('sheet', { importSource: LEAD_SHEET_SOURCE, variantOf: 'chart' })
+    const sheet = version('sheet', { importSource: LEAD_SHEET_SOURCE, versionOf: 'chart' })
     assert.deepEqual(lacks([chart]), [true])
-    assert.deepEqual(lacks([chart, version('other', { variantOf: 'chart' })]), [true])
+    assert.deepEqual(lacks([chart, version('other', { versionOf: 'chart' })]), [true])
     assert.deepEqual(lacks([chart, sheet]), [false])
     assert.deepEqual(lacks([chart], new Set(['chart'])), [false])
     // (whether the chart is listed, or behind the lead sheet that says the same)
@@ -69,28 +69,28 @@ describe('listVersions', () => {
   }
 
   it('puts a SongSelect chart behind the lead sheet that says the same, whichever of the two is linked to the other', () => {
-    assert.deepEqual(listed(version('chart', { variantOf: 'sheet' }), sheet()), [
+    assert.deepEqual(listed(version('chart', { versionOf: 'sheet' }), sheet()), [
       ['sheet'],
       ['chart'],
     ])
     assert.deepEqual(
       listed(
         version('chart', { detection: agree }),
-        sheet({ variantOf: 'chart', detection: null })
+        sheet({ versionOf: 'chart', detection: null })
       ),
       [['sheet'], ['chart']]
     )
   })
 
   it('lists both, the default first, where they differ, or nothing says that they agree', () => {
-    const chart = version('chart', { variantOf: 'sheet' })
+    const chart = version('chart', { versionOf: 'sheet' })
     assert.deepEqual(listed(chart, sheet({ detection: differ })), [['sheet', 'chart'], []])
     assert.deepEqual(listed(chart, sheet({ detection: null })), [['sheet', 'chart'], []])
     assert.deepEqual(listed({ ...chart, detection: differ }, sheet()), [['sheet', 'chart'], []])
   })
 
   it('lists a chart that is the default, one that is not linked, and one whose lead sheet is not on the device', () => {
-    const chart = version('chart', { variantOf: 'sheet' })
+    const chart = version('chart', { versionOf: 'sheet' })
     assert.deepEqual(listed(sheet({ isDefault: false }), { ...chart, isDefault: true }), [
       ['chart', 'sheet'],
       [],
@@ -112,14 +112,14 @@ describe('listVersions', () => {
   })
 
   it('lists every version that a person made, linked or not', () => {
-    const made = version('mine', { variantOf: 'sheet', importSource: 'editor' })
+    const made = version('mine', { versionOf: 'sheet', importSource: 'editor' })
     assert.deepEqual(listed(sheet(), made), [['sheet', 'mine'], []])
   })
 })
 
 describe('findSongs', () => {
   const alpha = version('a', { isDefault: true })
-  const acoustic = version('a2', { variantLabel: 'Acoustic', variantOf: 'a' }, 'Other lyrics here')
+  const acoustic = version('a2', { versionLabel: 'Acoustic', versionOf: 'a' }, 'Other lyrics here')
   const beta = version('b', { id: 'ccli-2', title: 'Beta', isDefault: true })
 
   it('is one entry a song, its default version, with its versions, in the order given', () => {
@@ -193,7 +193,7 @@ describe('onlyVersion', () => {
       isDefault: true,
       detection: agree,
     })
-    const pair = findSongs([sheet, version('c', { variantOf: 's' })])[0] as SongWithContent
+    const pair = findSongs([sheet, version('c', { versionOf: 's' })])[0] as SongWithContent
     assert.equal(onlyVersion(pair), sheet)
     assert.equal(onlyVersion(findSongs([alone, version('b')])[0] as SongWithContent), null)
   })

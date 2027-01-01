@@ -26,8 +26,8 @@
 
 import { callApi } from '../account/call-api.ts'
 import { TeamError, type WorkerConnection } from '../account/worker-call.ts'
-import type { SetlistEntry } from '../data-types.ts'
 import type { ChordlessDB } from '../db.ts'
+import { type EntryOutside, entryHere, entryOutside } from '../field-names.ts'
 import { withoutRetired } from '../library/song-user-prefs.ts'
 import { SetlistStateTakenEvent } from '../setlist/local-state.ts'
 import { sha256Hex } from '../utils/bytes.ts'
@@ -158,7 +158,7 @@ async function collect({
   for (const setlist of await db.getAllSetlists()) {
     const key = `setlist:${setlist.id}`
     const state = readJson(storage, stateKey(setlist.id))
-    const local = setlist.songs.filter(entry => entry.local)
+    const local = setlist.songs.filter(entry => entry.local).map(entryOutside)
     if (state === undefined && local.length === 0 && !unknown[key]) continue
     const known: Record<string, unknown> = {
       ...(state === undefined ? {} : { state }),
@@ -211,7 +211,7 @@ async function take(
     else storage.setItem(stateKey(id), JSON.stringify(body.state))
     if (storage.getItem(stateKey(id)) !== before)
       globalThis.dispatchEvent?.(new SetlistStateTakenEvent(id))
-    const local = Array.isArray(body.local) ? (body.local as SetlistEntry[]) : []
+    const local = Array.isArray(body.local) ? (body.local as EntryOutside[]).map(entryHere) : []
     const kept = setlist.songs.filter(entry => !entry.local)
     const same =
       JSON.stringify(setlist.songs.filter(entry => entry.local)) === JSON.stringify(local)

@@ -40,7 +40,7 @@ describe('setlists that play another version', () => {
     old = await createSong(chart('D', 'D'), { importSource: 'songselect' }, db)
     now = await createSong(
       chart('C', 'F'),
-      { importSource: 'songselect', forceNew: true, variantLabel: 'Leadsheet' },
+      { importSource: 'songselect', forceNew: true, versionLabel: 'Leadsheet' },
       db
     )
     await makeDefault(db, now.uuid)
@@ -72,7 +72,7 @@ describe('setlists that play another version', () => {
     const text = chart('D', chord).replace('{ccli: 12}', `{ccli: ${ccli}}`)
     const { uuid } = await createSong(
       text,
-      { importSource: 'songselect', forceNew: true, variantLabel: label },
+      { importSource: 'songselect', forceNew: true, versionLabel: label },
       db
     )
     await db.updateSong(uuid, song => {
@@ -283,7 +283,7 @@ describe('setlists that play another version', () => {
 
     it('calls the default that, where nobody named it, and another by who arranged it', async () => {
       await db.updateSong(now.uuid, song => {
-        song.variantLabel = 'SongSelect Leadsheet'
+        song.versionLabel = 'SongSelect Leadsheet'
       })
       const text34 = chart('D', 'G').replace('{ccli: 12}', '{ccli: 34}\n{artist: Arranged by T}')
       const other = await another('Original', '34', 'G')

@@ -100,7 +100,7 @@ export function sharedRecord(kind: SpaceRecordKind, value: unknown): SpaceRecord
             key: entry.key,
             tempo: entry.tempo,
             notes: entry.notes,
-            annotations: entry.annotations ?? [],
+            annotations: entry.cues ?? [],
             extra: {
               ...entry.spaceDataExtra,
               ...(entry.structure ? { structure: entry.structure } : {}),
@@ -168,11 +168,10 @@ export function localRecord(
         tempo: song.tempo,
         notes: song.notes,
         ...entryExtra(song.extra),
-        annotations:
+        cues:
           song.annotations.length > 0 ||
-          old?.songs.find(entry => !entry.local && entry.songId === song.songId)?.annotations !==
-            undefined
-            ? (song.annotations as SetlistEntry['annotations'])
+          old?.songs.find(entry => !entry.local && entry.songId === song.songId)?.cues !== undefined
+            ? (song.annotations as SetlistEntry['cues'])
             : undefined,
         unknown: unknownIn(song, ENTRY_FIELDS),
         order,

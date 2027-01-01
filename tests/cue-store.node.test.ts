@@ -116,7 +116,7 @@ test('an entry with no shared cues is left as it was, so its hash does not chang
   withCues(entry, [])
   assert.equal(JSON.stringify(entry), before)
   withCues(entry, [makeCue('a') as never])
-  assert.equal(entry.annotations?.length, 1)
+  assert.equal(entry.cues?.length, 1)
   withCues(entry, [])
   assert.equal(JSON.stringify(entry), before)
 })
@@ -157,9 +157,9 @@ test('a song’s note is shown as a cue on the whole of it, until the shared one
   // Another is added: the note is one of them from now on, with an id of its own, and is not there twice
   withCues(entry, [note, makeCue('a') as never])
   assert.equal(entry.notes, '')
-  assert.equal(entry.annotations?.length, 2)
-  assert.notEqual(entry.annotations?.[0].id, note.id)
-  assert.deepEqual(sharedCues(entry), entry.annotations)
+  assert.equal(entry.cues?.length, 2)
+  assert.notEqual(entry.cues?.[0].id, note.id)
+  assert.deepEqual(sharedCues(entry), entry.cues)
 
   // The same email again says nothing new; another note is shown beside it
   entry.notes = 'V1 - C\nPiano'

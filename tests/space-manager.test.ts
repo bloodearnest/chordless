@@ -45,7 +45,7 @@ describe('space-manager', () => {
     const db = new ChordlessDB(created.id)
     await db.init()
     await addChart(db, '{title: Alpha}\n{key: G}\n[G]Alpha line', {
-      variantLabel: 'Original',
+      versionLabel: 'Original',
       importSource: 'test',
       makeDefault: 'first',
     })
@@ -182,7 +182,7 @@ describe('space-manager', () => {
     const db = new ChordlessDB(mine.id)
     await db.init()
     await addChart(db, '{title: Beta}\n{key: D}\n[D]Beta line', {
-      variantLabel: 'Original',
+      versionLabel: 'Original',
       importSource: 'test',
       makeDefault: 'first',
     })

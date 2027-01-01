@@ -10,13 +10,13 @@ import { badgeOf, differs } from './version-views.ts'
 
 type Version = Pick<
   SongRecord,
-  'uuid' | 'isDefault' | 'variantOf' | 'importSource' | 'detection'
+  'uuid' | 'isDefault' | 'versionOf' | 'importSource' | 'detection'
 > & { missing?: boolean; lastUsed?: string | null }
 
 /** Whether a lead sheet's version stands for this SongSelect chart: the detector compared the two and found no difference */
 function standsFor(sheet: Version, chart: Version): boolean {
   if (songSource(sheet.importSource) !== LEAD_SHEET_SOURCE || sheet.missing) return false
-  if (sheet.variantOf !== chart.uuid && chart.variantOf !== sheet.uuid) return false
+  if (sheet.versionOf !== chart.uuid && chart.versionOf !== sheet.uuid) return false
   const found = [sheet.detection, chart.detection].filter(each => each != null)
   return found.length > 0 && !found.some(differs)
 }

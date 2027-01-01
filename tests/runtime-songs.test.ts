@@ -49,7 +49,7 @@ describe('buildRuntimeSongs', () => {
   /** Save a library song with the chart given, and return its id */
   async function addSong(
     chart,
-    { tempo, key, variantLabel }: { tempo?: TempoInput; key?: string; variantLabel?: string } = {}
+    { tempo, key, versionLabel }: { tempo?: TempoInput; key?: string; versionLabel?: string } = {}
   ) {
     const unique = crypto.randomUUID()
     await db.saveChordPro({
@@ -66,7 +66,7 @@ describe('buildRuntimeSongs', () => {
       tempo,
       key,
       isDefault: true,
-      variantLabel,
+      versionLabel,
       chordproFileId: `chordpro-${unique}`,
       modifiedDate: new Date().toISOString(),
     })
@@ -130,7 +130,7 @@ describe('buildRuntimeSongs', () => {
       return song
     }
     const named = await played(newday.uuid)
-    expect(named.variantLabel).to.equal('Newday')
+    expect(named.versionLabel).to.equal('Newday')
     expect(named.originalKey).to.equal('A')
     expect(JSON.stringify(named.parsed)).to.include('Newday words')
 
@@ -154,9 +154,9 @@ describe('buildRuntimeSongs', () => {
   })
 
   it("carries the song's version label, for the card to show", async () => {
-    const songId = await addSong(chart(), { variantLabel: 'Simon, acoustic' })
+    const songId = await addSong(chart(), { versionLabel: 'Simon, acoustic' })
     const [song] = await build([{ songId, order: 0 }])
-    expect(song.variantLabel).to.equal('Simon, acoustic')
+    expect(song.versionLabel).to.equal('Simon, acoustic')
   })
 
   it('says where the version it plays is from, followed to what it was made from', async () => {

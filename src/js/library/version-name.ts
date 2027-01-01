@@ -13,8 +13,8 @@ export const UNNAMED = 'Original'
 const NO_NAMES = ['', UNNAMED, 'SongSelect Leadsheet']
 
 /** The name a person gave a version: empty for one that has none */
-export function givenName(song: { variantLabel?: string | null }): string {
-  const label = song.variantLabel?.trim() ?? ''
+export function givenName(song: { versionLabel?: string | null }): string {
+  const label = song.versionLabel?.trim() ?? ''
   return NO_NAMES.includes(label) ? '' : label
 }
 
@@ -24,7 +24,7 @@ export const kindOf = (song: { importSource?: string | null }): string =>
 
 export type Named = Pick<
   SongRecord,
-  'isDefault' | 'variantLabel' | 'importSource' | 'ccliNumber' | 'deletedAt'
+  'isDefault' | 'versionLabel' | 'importSource' | 'ccliNumber' | 'deletedAt'
 > & { arranger?: string | null }
 
 const isTheDefault = (song: Named): boolean => song.isDefault && !song.deletedAt

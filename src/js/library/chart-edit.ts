@@ -99,8 +99,8 @@ export async function copyAsVersion(
     const added = await createSong(
       chart.content,
       {
-        variantOf: uuid,
-        variantLabel: label,
+        versionOf: uuid,
+        versionLabel: label,
         id: song.id,
         ccliNumber: song.ccliNumber,
         title: song.title,

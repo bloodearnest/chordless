@@ -43,7 +43,7 @@ for (const [width, height] of [
     await expect(page).toHaveURL(/\/songs\/(?!song-bravosong)[0-9A-Z]+$/)
     await expect(song).toContainText('refrain')
     const versions = await fromDB(page, 'getSongVersions', 'title-bravosong')
-    expect(versions.map(({ variantLabel }) => variantLabel)).toContain('Evening')
+    expect(versions.map(({ versionLabel }) => versionLabel)).toContain('Evening')
 
     await page.getByRole('button', { name: 'Undo' }).click()
     await expect(page).toHaveURL(/\/songs\/song-bravosong$/)

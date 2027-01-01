@@ -101,7 +101,7 @@ describe('findExistingSong', () => {
     const numbered = (ccli: string, key: string) => chart(title, { key, extra: `{ccli: ${ccli}}` })
     const first = await createSong(numbered(one, 'G'))
     const second = await createSong(numbered(two, 'A'), { separate: true })
-    expect(second).to.include({ id: `ccli-${two}`, isDefault: true, variantOf: null })
+    expect(second).to.include({ id: `ccli-${two}`, isDefault: true, versionOf: null })
     expect(must(await findExistingSong(one, title)).uuid).to.equal(first.uuid)
     expect(must(await findExistingSong(two, title)).uuid).to.equal(second.uuid)
     // (a song keeps its id when its number changes, so the id of a number can be another song's)
@@ -306,7 +306,7 @@ describe('versions', () => {
     const original = await createSong(chart(title))
     const version = await createVersion(original.uuid, 'Acoustic', chart(title, { key: 'E' }))
     expect(version.id).to.equal(original.id)
-    expect(version.variantLabel).to.equal('Acoustic')
+    expect(version.versionLabel).to.equal('Acoustic')
     expect(version.isDefault).to.equal(false)
 
     const uuids = (await getSongVersions(original.id)).map(song => song.uuid)
@@ -384,7 +384,7 @@ describe('getLibrarySongs', () => {
     const matching = (await getLibrarySongs(db, { allVersions: true })).filter(
       entry => entry.title === title
     )
-    expect(matching.map(entry => entry.variantLabel)).to.deep.equal(['Original', 'Older', 'Newer'])
+    expect(matching.map(entry => entry.versionLabel)).to.deep.equal(['Original', 'Older', 'Newer'])
   })
 
   it('says when and by whom a song was last played, only when asked', async () => {
@@ -708,7 +708,7 @@ describe('songs that are not as they should be', () => {
   })
 })
 
-const ADD = { variantLabel: 'Test', importSource: 'test', makeDefault: 'first' } as const
+const ADD = { versionLabel: 'Test', importSource: 'test', makeDefault: 'first' } as const
 
 describe('who a chart is', () => {
   it('is its CCLI number, else its title, whatever the fallback says', () => {
@@ -969,8 +969,8 @@ describe('an incoming chart of a song the library has', () => {
     expect(added.importUser).to.equal('Jo')
     expect(kept.uuid).to.equal(old.uuid)
     expect(kept.isDefault).to.equal(false)
-    expect(kept.variantOf).to.equal(added.uuid)
-    expect(kept.variantLabel).to.equal('Alternate chords')
+    expect(kept.versionOf).to.equal(added.uuid)
+    expect(kept.versionLabel).to.equal('Alternate chords')
     expect(kept.id).to.equal(added.id)
     expect(kept.importDate).to.equal(old.importDate)
     expect(kept.metadataChangedAt).to.be.a('string')
@@ -1007,8 +1007,8 @@ describe('an incoming chart of a song the library has', () => {
     const db = await openDefaultSpace()
     const added = await importAsVersion(old.uuid, official(title), incoming, 'Official')
     expect(added.isDefault).to.equal(false)
-    expect(added.variantOf).to.equal(old.uuid)
-    expect(added.variantLabel).to.equal('Official')
+    expect(added.versionOf).to.equal(old.uuid)
+    expect(added.versionLabel).to.equal('Official')
     expect(added.importUser).to.equal('Jo')
     expect(added.id).to.equal(`ccli-${ccli}`)
     const kept = must(await db.getSong(old.uuid))

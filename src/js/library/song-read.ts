@@ -27,9 +27,9 @@ function songWithoutChart(song: SongIndexRecord, local?: SongRecord): SongWithCo
     uuid: song.songUuid,
     ...(song.deletedAt ? { deletedAt: song.deletedAt } : {}),
     id: song.songId,
-    variantOf: song.variantOf,
+    versionOf: song.variantOf,
     isDefault: song.isDefault,
-    variantLabel: song.variantLabel,
+    versionLabel: song.variantLabel,
     ccliNumber: song.ccli,
     titleNormalized: normalizeTitle(song.title),
     importDate: local?.importDate ?? song.modifiedAt,
@@ -112,9 +112,9 @@ export async function getSongWithContent(
     ...(song.deletedAt ? { deletedAt: song.deletedAt } : {}),
     ...(song.libraryClash ? { libraryClash: song.libraryClash } : {}),
     id: song.id,
-    variantOf: song.variantOf,
+    versionOf: song.versionOf,
     isDefault: song.isDefault,
-    variantLabel: song.variantLabel,
+    versionLabel: song.versionLabel,
 
     // Metadata
     ccliNumber: song.ccliNumber,

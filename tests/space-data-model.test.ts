@@ -663,7 +663,7 @@ describe('one upload batch followed by a restart', () => {
               for (const step of during) await edit(device, 'L1', step)
               await device.db.updateSetlist('L1', row => {
                 row.name = 'latest'
-                if (row.songs.length) row.songs[0].annotations = [makeCue('repeat')]
+                if (row.songs.length) row.songs[0].cues = [makeCue('repeat')]
               })
               expected = await held(device)
             }

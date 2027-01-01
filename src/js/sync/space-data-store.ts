@@ -501,8 +501,8 @@ export class SpaceDataStore {
           ccliNumber: song.ccli,
           key: song.key,
           isDefault: song.isDefault,
-          variantOf: song.variantOf,
-          variantLabel: song.variantLabel,
+          versionOf: song.variantOf,
+          versionLabel: song.variantLabel,
           licence: song.licence,
           version: song.version,
         })

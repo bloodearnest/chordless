@@ -175,8 +175,8 @@ async function save(
             ccliNumber: from.ccliNumber,
             title: from.title,
             forceNew: true,
-            variantOf: uuid,
-            variantLabel: label,
+            versionOf: uuid,
+            versionLabel: label,
             importSource,
             importUser: by,
           },
@@ -191,7 +191,7 @@ async function save(
         stored.form = from.form
       })
     }
-    if (saved.variantLabel !== label) await renameVersion(db, saved.uuid, label)
+    if (saved.versionLabel !== label) await renameVersion(db, saved.uuid, label)
     if (byDefault) await makeDefault(db, saved.uuid)
     await keepForm(db, saved, null)
     await keepSet(db, from, chart.content, text, saved.uuid, { order: !sheet })
@@ -210,8 +210,8 @@ async function save(
       if (was.defaultUuid) await makeDefault(db, was.defaultUuid)
       if (was.text === null) return
       const put = await overwriteSong(song.uuid, was.text, db)
-      const { variantLabel, key, tempo, form } = was.song
-      if (put.variantLabel !== variantLabel) await renameVersion(db, song.uuid, variantLabel)
+      const { versionLabel, key, tempo, form } = was.song
+      if (put.versionLabel !== versionLabel) await renameVersion(db, song.uuid, versionLabel)
       if (was.score) {
         const { xml, key: sheetKey } = was.score
         await db.saveScore(scoreRecord(song.uuid, xml, sheetKey, await db.getScore(song.uuid)))
@@ -327,7 +327,7 @@ async function putContent(
     if (score && xml !== undefined) await db.saveScore(scoreRecord(uuid, xml, score.key, score))
     // (its sections are the same ones: they keep their ids, and any order a person set)
     await db.updateSong(uuid, stored => {
-      for (const field of ['form', 'variantLabel', 'generator', 'detection'] as const)
+      for (const field of ['form', 'versionLabel', 'generator', 'detection'] as const)
         if (field in from) Object.assign(stored, { [field]: from[field] })
     })
     await keepForm(db, from, null)

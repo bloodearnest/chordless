@@ -6,13 +6,13 @@ const LONG_NAME = 'Acoustic, the short one without the second bridge, for the ev
 
 /** Give the seeded Bravo Song a second version, found by its name or by words only it has, that a person with a long name added */
 async function addVersion(page) {
-  return page.evaluate(async variantLabel => {
+  return page.evaluate(async versionLabel => {
     const { openDefaultSpace } = await import('/js/spaces/all-spaces.ts')
     const { createVersion } = await import('/js/library/song-add.ts')
     const db = await openDefaultSpace()
     const text =
       '{title: Bravo Song}\n{key: E}\n\n{comment: Verse 1}\n[E]Another [A]line\n\n{comment: Tag}\n[E]Hallelujah'
-    const { uuid } = await createVersion('song-bravosong', variantLabel, text)
+    const { uuid } = await createVersion('song-bravosong', versionLabel, text)
     await db.updateSong(uuid, song => {
       song.created = { at: '2026-10-03T12:00:00Z', by: 'Bartholomew Featherstonehaugh' }
     })

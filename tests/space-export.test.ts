@@ -1,5 +1,6 @@
 import { expect } from '@open-wc/testing'
 import { GENERATOR_VERSION } from '../src/js/chart/derived-chart.ts'
+import type { SharedChartCue } from '../src/js/data-types.ts'
 import { ChordlessDB } from '../src/js/db.ts'
 import { attachLeadSheet, pairOf } from '../src/js/library/derived-rows.ts'
 import { addChart } from '../src/js/library/song-add.ts'
@@ -34,7 +35,7 @@ suppressConsoleLogs()
 const ALPHA = '{title: Alpha}\n{key: G}\n[G]Alpha line'
 const ALPHA_EDITED = '{title: Alpha}\n{key: G}\n[G]Alpha line, edited'
 const BETA = '{title: Beta}\n{key: D}\n[D]Beta line'
-const ADD = { variantLabel: 'Original', importSource: 'test', makeDefault: 'first' } as const
+const ADD = { versionLabel: 'Original', importSource: 'test', makeDefault: 'first' } as const
 
 describe('Exporting a space, and importing one', () => {
   const sourceId = `space-${crypto.randomUUID()}`
@@ -59,7 +60,7 @@ describe('Exporting a space, and importing one', () => {
   /** A space with two songs (one with a second chart), and a setlist using them */
   async function fill() {
     const alpha = await addChart(source, ALPHA, ADD)
-    await addChart(source, ALPHA_EDITED, { ...ADD, variantLabel: 'Edited', makeDefault: 'first' })
+    await addChart(source, ALPHA_EDITED, { ...ADD, versionLabel: 'Edited', makeDefault: 'first' })
     const beta = await addChart(source, BETA, ADD)
     await source.saveSong({ ...beta, key: 'E' })
     const setlist = makeSetlist({
@@ -108,6 +109,33 @@ describe('Exporting a space, and importing one', () => {
     expect(all).to.not.contain('drive-1')
     expect(all).to.not.contain('bundleHash')
     expect(all).to.not.contain('fileRef')
+  })
+
+  it('names the fields in the file as every version of the app has, and gives them back by the names here', async () => {
+    const { alpha } = await fill()
+    const cues = [{ id: 'cue', anchor: { kind: 'song' } }] as unknown as SharedChartCue[]
+    await source.updateSetlist('set-1', setlist => {
+      setlist.songs[0].cues = cues
+    })
+    const file = await createExport(source, 'Grace Church')
+    const zip = await readZip(file)
+    const json = async (start: string) => {
+      const entry = must(zip.entries.find(each => each.fileName.startsWith(start)))
+      return JSON.parse(new TextDecoder().decode(await zip.read(entry)))
+    }
+    const song = (await json('songs.json')).find(
+      (each: { uuid: string }) => each.uuid === alpha.uuid
+    )
+    expect(song).to.include({ variantOf: null, variantLabel: 'Original' })
+    expect(song).to.not.have.any.keys('versionOf', 'versionLabel')
+    const [entry] = (await json('setlists/')).songs
+    expect(entry.annotations).to.deep.equal(cues)
+    expect(entry).to.not.have.property('cues')
+
+    await importIntoSpace(await readExport(file), destination)
+    const labels = (await destination.getAllSongs()).map(each => each.versionLabel)
+    expect(labels.sort()).to.deep.equal(['Edited', 'Original', 'Original'])
+    expect(must(await destination.getSetlist('set-1')).songs[0].cues).to.deep.equal(cues)
   })
 
   it('puts the people in the file, with nothing of this device in them', async () => {
@@ -301,7 +329,7 @@ describe('Exporting a space, and importing one', () => {
       expect(songs).to.have.length(2)
       const { chart, sheet } = await pairOf(destination, must(songs.find(song => song.isDefault)))
       expect(sheet?.isDefault).to.equal(true)
-      expect(chart?.variantOf).to.equal(sheet?.uuid)
+      expect(chart?.versionOf).to.equal(sheet?.uuid)
       expect((await destination.getChordPro(must(chart).chordproFileId))?.content).to.equal(text)
       expect((await destination.getScore(must(sheet).uuid))?.xml).to.equal(SHEET)
       expect(await destination.getScore(must(chart).uuid)).to.equal(undefined)
@@ -399,6 +427,25 @@ describe('Exporting a space, and importing one', () => {
         'tuning',
         'use-nashville',
       ])
+    })
+
+    it('has the cues on a song the person added by the name other apps know, and gives them back by the one here', async () => {
+      await keep()
+      const cues = [{ id: 'mine' }] as unknown as SharedChartCue[]
+      await source.updateSetlist('set-1', setlist => {
+        must(setlist.songs.find(entry => entry.local)).cues = cues
+      })
+      const exported = await readExport(
+        await createExport(source, 'Grace Church', [], new Date(), true)
+      )
+      const [added] = must(must(exported.personal).setlists['set-1'].local)
+      expect(added).to.have.deep.property('annotations', cues)
+      expect(added).to.not.have.property('cues')
+
+      await importIntoSpace(exported, destination)
+      await restorePersonalLayer(must(exported.personal), destination)
+      const there = must(await destination.getSetlist('set-1'))
+      expect(must(there.songs.find(entry => entry.local)).cues).to.deep.equal(cues)
     })
 
     it('is put back where nothing is kept, and never over what is', async () => {

@@ -83,16 +83,19 @@ export function upgradeSchema(transaction: IDBTransaction, oldVersion: number): 
  * which `legacyFile` says.
  */
 function upgradeRecords(transaction: IDBTransaction, oldVersion: number) {
+  // (the step of version 16 writes the same records, in callbacks: those of 18 are made once it has asked for all of its writes)
   if (oldVersion < 16) {
-    migrateSpaceData(transaction)
+    migrateSpaceData(transaction, () => renameFields(transaction))
+  } else if (oldVersion < 18) {
+    renameFields(transaction)
   }
   if (oldVersion < 15) {
     migrateMelodiesToScores(transaction)
   }
 }
 
-/** Version 16: seed metadata without changing identities, links or the local layer. */
-function migrateSpaceData(tx: IDBTransaction): void {
+/** Version 16: seed metadata without changing identities, links or the local layer. `written` is called when its last write of a song or setlist is asked for. */
+function migrateSpaceData(tx: IDBTransaction, written: () => void): void {
   const chartsRead = tx.objectStore('chordpro').getAll()
   const read = tx.objectStore('songs').getAll()
   read.onsuccess = () => {
@@ -130,7 +133,7 @@ function migrateSpaceData(tx: IDBTransaction): void {
     const setlists = tx.objectStore('setlists').openCursor()
     setlists.onsuccess = () => {
       const cursor = setlists.result
-      if (!cursor) return
+      if (!cursor) return written()
       const setlist = cursor.value
       for (const entry of setlist.songs ?? []) {
         const version = songs.get(entry.songUuid)
@@ -151,6 +154,32 @@ function migrateSpaceData(tx: IDBTransaction): void {
     cursor.update({ ...cursor.value, version: cursor.value.version ?? null })
     cursor.continue()
   }
+}
+
+/**
+ * Version 18: a song's `variantOf` and `variantLabel` are `versionOf` and `versionLabel`, and the `annotations` on a song of a setlist are its
+ * `cues`. Each keeps its place among the fields: a person's own songs in a setlist are hashed as they are written (overlay-sync.ts).
+ */
+function renameFields(transaction: IDBTransaction): void {
+  const named = (record: object, names: Record<string, string>) =>
+    Object.fromEntries(
+      Object.entries(record).map(([field, value]) => [names[field] ?? field, value])
+    )
+  const each = (store: string, change: (record: Record<string, unknown>) => object) => {
+    const read = transaction.objectStore(store).openCursor()
+    read.onsuccess = () => {
+      const cursor = read.result
+      if (!cursor) return
+      cursor.update(change(cursor.value))
+      cursor.continue()
+    }
+  }
+  each('songs', song => named(song, { variantOf: 'versionOf', variantLabel: 'versionLabel' }))
+  each('setlists', setlist =>
+    Array.isArray(setlist.songs)
+      ? { ...setlist, songs: setlist.songs.map(entry => named(entry, { annotations: 'cues' })) }
+      : setlist
+  )
 }
 
 /** Version 15: the records of the `melodies` store are put in `scores`, and the old store goes */

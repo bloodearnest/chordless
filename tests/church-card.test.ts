@@ -32,7 +32,7 @@ describe('church-card', () => {
     const db = new ChordlessDB(created.id)
     await db.init()
     await addChart(db, `{title: ${name}}\n{key: G}\n[G]${name} line`, {
-      variantLabel: 'Original',
+      versionLabel: 'Original',
       importSource: 'test',
       makeDefault: 'first',
     })

@@ -17,9 +17,9 @@ const song = (n: number): SongRecord =>
   ({
     uuid: `u${n}`,
     id: `title-${n}`,
-    variantOf: null,
+    versionOf: null,
     isDefault: true,
-    variantLabel: '',
+    versionLabel: '',
     chordproFileId: `c${n}`,
     ccliNumber: null,
     title: `Song ${n}`,

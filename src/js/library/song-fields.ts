@@ -4,6 +4,7 @@
  * is `tests/song-copies.test.ts`'s to say.)
  */
 import type { SongRecord } from '../data-types.ts'
+import { type SongOutside, songOutside } from '../field-names.ts'
 import type { SpaceSong } from '../sync/space-data-types.ts'
 
 /**
@@ -20,8 +21,8 @@ const LIBRARY = {
   key: { here: 'key', hashed: 'always' },
   licence: { here: 'licence', hashed: 'always' },
   isDefault: { here: 'isDefault', hashed: 'always' },
-  variantOf: { here: 'variantOf', hashed: 'always' },
-  variantLabel: { here: 'variantLabel', hashed: 'always' },
+  variantOf: { here: 'versionOf', hashed: 'always' },
+  variantLabel: { here: 'versionLabel', hashed: 'always' },
   importSource: { here: 'importSource', hashed: 'whenSet' },
   generator: { here: 'generator', hashed: 'whenSet' },
   detection: { here: 'detection', hashed: 'whenSet' },
@@ -44,9 +45,9 @@ const LIBRARY = {
 const RECORD = {
   uuid: 'kept',
   id: 'content',
-  variantOf: 'content',
+  versionOf: 'content',
   isDefault: 'content',
-  variantLabel: 'content',
+  versionLabel: 'content',
   ccliNumber: 'content',
   title: 'content',
   titleNormalized: 'content',
@@ -104,15 +105,17 @@ const BACKUP_FIELDS = (Object.keys(RECORD) as (keyof typeof RECORD)[]).filter(
 )
 
 /** A song's record as a backup holds it */
-export type BackupSong = Pick<SongRecord, RecordField<'content' | 'kept'>>
+export type BackupSong = SongOutside<Pick<SongRecord, RecordField<'content' | 'kept'>>>
 
 export const forBackup = (song: SongRecord) =>
-  Object.fromEntries(
-    BACKUP_FIELDS.filter(field => field !== 'deletedAt' || song.deletedAt).map(field => [
-      field,
-      song[field],
-    ])
-  ) as BackupSong
+  songOutside(
+    Object.fromEntries(
+      BACKUP_FIELDS.filter(field => field !== 'deletedAt' || song.deletedAt).map(field => [
+        field,
+        song[field],
+      ])
+    ) as Pick<SongRecord, RecordField<'content' | 'kept'>>
+  )
 
 /** The details of a song, by the library's names for them: those that are always there, and any others it has */
 export type SongDetails = Pick<SpaceSong, Detail<'always'>> &

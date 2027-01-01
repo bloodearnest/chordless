@@ -52,7 +52,7 @@ describe('add-lead-sheet', () => {
 
   const add = async (text = CHART, importSource = SONGSELECT): Promise<SongRecord> => {
     const { uuid } = must(
-      await addChart(db, text, { variantLabel: 'Original', importSource, makeDefault: 'first' })
+      await addChart(db, text, { versionLabel: 'Original', importSource, makeDefault: 'first' })
     )
     return must(await db.getSong(uuid))
   }

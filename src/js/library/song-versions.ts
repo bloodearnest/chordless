@@ -83,7 +83,7 @@ export async function renameVersion(
   const now = new Date().toISOString()
   return db.saveSong({
     ...song,
-    variantLabel: label.trim() || UNNAMED,
+    versionLabel: label.trim() || UNNAMED,
     modifiedDate: now,
     metadataChangedAt: now,
   })
@@ -135,8 +135,8 @@ async function foldInto(
   await db.saveSong({
     ...((await db.getSong(wasDefault.uuid)) as SongRecord),
     isDefault: false,
-    variantOf: target.uuid,
-    variantLabel: called,
+    versionOf: target.uuid,
+    versionLabel: called,
     modifiedDate: now,
     metadataChangedAt: now,
   })
@@ -301,7 +301,7 @@ export function usageOfShown(
   for (const chart of behind) {
     const sheet = versions.find(
       each =>
-        isLeadSheetVersion(each) && (each.uuid === chart.variantOf || each.variantOf === chart.uuid)
+        isLeadSheetVersion(each) && (each.uuid === chart.versionOf || each.versionOf === chart.uuid)
     )
     if (sheet && (uuid === chart.uuid || uuid === sheet.uuid)) same.add(chart.uuid).add(sheet.uuid)
   }

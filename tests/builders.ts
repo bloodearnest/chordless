@@ -55,9 +55,9 @@ export const makeLocalState = (setlistId: string): SetlistLocalState => ({
 export const makeSong = (overrides: Partial<SongInput> = {}): SongInput => ({
   uuid: 'song-uuid',
   id: 'title-song',
-  variantOf: null,
+  versionOf: null,
   isDefault: true,
-  variantLabel: '',
+  versionLabel: '',
   chordproFileId: 'chordpro-song',
   ccliNumber: null,
   title: 'Song',

@@ -26,8 +26,8 @@ export interface ClashPageData {
   library: string
   /** The library's version of the song when it was read: what a choice is made over */
   shownVersion: number
-  device: { chart: string; key: string | null; title: string; variantLabel: string; isDefault: boolean; origin: string | null } // biome-ignore format: one line
-  other: { chart: string; key: string | null; title: string; variantLabel: string; isDefault: boolean; origin: string | null } // biome-ignore format: one line
+  device: { chart: string; key: string | null; title: string; versionLabel: string; isDefault: boolean; origin: string | null } // biome-ignore format: one line
+  other: { chart: string; key: string | null; title: string; versionLabel: string; isDefault: boolean; origin: string | null } // biome-ignore format: one line
   /** Whether the person may send this device's version to the library (a reader may not) */
   canSend: boolean
 }
@@ -60,7 +60,7 @@ export function clashPageData(view: SongClashView, space: Space): ClashPageData 
       chart: view.deviceChart,
       key: song.key,
       title: song.title,
-      variantLabel: song.variantLabel,
+      versionLabel: song.versionLabel,
       isDefault: song.isDefault,
       origin: song.importSource ?? null,
     },
@@ -68,7 +68,7 @@ export function clashPageData(view: SongClashView, space: Space): ClashPageData 
       chart: library.chart,
       key: library.song.key,
       title: library.song.title,
-      variantLabel: library.song.variantLabel,
+      versionLabel: library.song.variantLabel,
       isDefault: library.song.isDefault,
       origin: library.song.importSource ?? null,
     },

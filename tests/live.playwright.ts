@@ -313,7 +313,7 @@ test.describe('Editing a setlist', () => {
       await db.saveSong({
         ...((await db.getSong(uuid)) as SongRecord),
         uuid: 'song-acoustic',
-        variantLabel: 'Acoustic',
+        versionLabel: 'Acoustic',
         isDefault: false,
         chordproFileId: 'chordpro-acoustic',
       })

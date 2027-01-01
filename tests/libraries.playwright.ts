@@ -31,7 +31,7 @@ test('a church with two teams is moved into one library, and the pages read it',
     })
     const a = await openSpace(sunday.id)
     const song = await addChart(a, '{title: Shared Song}\n{key: G}\n[G]Shared words', {
-      variantLabel: 'x',
+      versionLabel: 'x',
       importSource: 't',
       makeDefault: 'first',
     })

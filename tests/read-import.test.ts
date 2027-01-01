@@ -119,7 +119,7 @@ describe('reading an import, then saving it', () => {
     const saved = await update(await read({ chordproText: chart('Sheet alone') }))
     expect(saved.song.uuid).to.equal(only.uuid)
     expect(saved.chart.uuid).to.not.equal(only.uuid)
-    expect(saved.chart.variantLabel).to.equal('Original')
+    expect(saved.chart.versionLabel).to.equal('Original')
     const kept = must(await db.getChordPro(must(await db.getSong(only.uuid)).chordproFileId))
     expect(kept.content, 'what the lead sheet made is not written over').to.contain(
       'From the sheet'

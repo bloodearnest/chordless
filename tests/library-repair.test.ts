@@ -352,7 +352,7 @@ describe('which songs are the same song twice', () => {
   })
 
   it('keeps the default rather than a version, then the oldest, when the setlists use neither', () => {
-    const version = { ...may, isDefault: false, variantOf: 'june' }
+    const version = { ...may, isDefault: false, versionOf: 'june' }
     expect(
       planMerge([withText(version, IN_G), withText(june, IN_G)], new Map()).merges[0].keep.uuid
     ).to.equal('june')
@@ -727,7 +727,7 @@ describe('repairing a library', () => {
     const report = await applyRepair(db, plan)
     expect(report.songsLinked).to.equal(1)
     expect(must(await db.getSong('hand')).id).to.equal('ccli-1')
-    expect(must(await db.getSong('hand')).variantOf).to.equal('official')
+    expect(must(await db.getSong('hand')).versionOf).to.equal('official')
     expect((await planRepair(db, 'Simon Davy')).links).to.deep.equal([])
   })
 
@@ -765,21 +765,21 @@ describe('repairing a library', () => {
     await addSong('default', IN_G, { importDate: '2026-05-04T00:00:00Z', isDefault: true })
     await addSong('keeper', IN_A, {
       isDefault: false,
-      variantOf: 'default',
+      versionOf: 'default',
       importDate: '2026-06-01T00:00:00Z',
     })
     await addSong('arrangement', IN_G_ARRANGED, {
       isDefault: false,
-      variantOf: 'default',
-      variantLabel: 'Simpler',
+      versionOf: 'default',
+      versionLabel: 'Simpler',
     })
     await db.saveSetlist(makeSetlist({ songs: [makeEntry({ songUuid: 'keeper' })] }))
     await applyRepair(db, await planRepair(db, 'Simon Davy'))
     const left = Object.fromEntries((await db.getAllSongs()).map(song => [song.uuid, song]))
     expect(Object.keys(left).sort()).to.deep.equal(['arrangement', 'keeper'])
     expect(left.keeper.isDefault).to.equal(true)
-    expect(left.keeper.variantOf).to.equal(null)
-    expect(left.arrangement.variantOf).to.equal('keeper')
+    expect(left.keeper.versionOf).to.equal(null)
+    expect(left.arrangement.versionOf).to.equal('keeper')
     expect(left.arrangement.isDefault).to.equal(false)
   })
 

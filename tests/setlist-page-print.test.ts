@@ -171,7 +171,7 @@ describe('the setlist page: printing', () => {
           songId: first.id,
           songUuid: first.uuid,
           key: 'G',
-          annotations: [makeCue('Twice through', { kind: 'song' }) as SharedChartCue],
+          cues: [makeCue('Twice through', { kind: 'song' }) as SharedChartCue],
         }),
       ],
     })

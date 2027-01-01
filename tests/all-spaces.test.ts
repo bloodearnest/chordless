@@ -57,7 +57,7 @@ describe('Setlists across spaces', () => {
   it('takes the default space’s copy of a setlist or song that two spaces have', async () => {
     const copy = { ...(await (await openSpace(a.id)).getSetlist(inA)) } as Setlist
     await (await openSpace(b.id)).saveSetlist(copy)
-    const add = { variantLabel: 'Test', importSource: 'test', makeDefault: 'first' } as const
+    const add = { versionLabel: 'Test', importSource: 'test', makeDefault: 'first' } as const
     const first = await addChart(await openSpace(a.id), '{title: Twice}\n{key: G}\n[G]Line', add)
     const song = await (await openSpace(a.id)).getSong(first.uuid)
     await (await openSpace(b.id)).saveSong(song as SongRecord)
@@ -102,7 +102,7 @@ describe('Setlists across spaces', () => {
   })
 
   it('finds a song by uuid in whichever space has it', async () => {
-    const add = { variantLabel: 'Test', importSource: 'test', makeDefault: 'first' } as const
+    const add = { versionLabel: 'Test', importSource: 'test', makeDefault: 'first' } as const
     const mine = await addChart(await openSpace(a.id), '{title: In A Song}\n{key: G}\n[G]Line', add)
     const found = await findSong(mine.uuid, [a, b])
     expect(found?.space.id).to.equal(a.id)

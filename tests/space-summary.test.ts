@@ -26,7 +26,7 @@ describe('summaryOf', () => {
     const db = new ChordlessDB(id)
     await db.init()
     const chart = '{title: Alpha}\n{key: G}\n[G]Alpha line'
-    await addChart(db, chart, { variantLabel: 'Test', importSource: 'test', makeDefault: 'first' })
+    await addChart(db, chart, { versionLabel: 'Test', importSource: 'test', makeDefault: 'first' })
     await db.saveSetlist(makeSetlist({ id: 'one', date: '2026-12-06' }))
     await db.saveSetlist(makeSetlist({ id: 'two', date: '2026-12-13' }))
     db.db?.close()

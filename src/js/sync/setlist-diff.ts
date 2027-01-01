@@ -10,7 +10,7 @@ import { setlistNote } from '../setlist/setlist-note.ts'
 /** A song's notes (cues on the whole of it) or its cues (the others) as one string, so the same ones in any order are the same */
 const cuesOf = (entry: SetlistEntry, which: 'notes' | 'cues') =>
   JSON.stringify(
-    (entry.annotations ?? [])
+    (entry.cues ?? [])
       .filter(each => (isCue(each) && each.anchor.kind === 'song') === (which === 'notes'))
       .map(each =>
         isCue(each)

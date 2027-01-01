@@ -37,7 +37,7 @@ export function describeUse(lastUsed: string | null | undefined, now = new Date(
 }
 
 /** What says where a version comes from */
-type Sourced = Pick<SongRecord, 'uuid' | 'variantOf' | 'importSource' | 'detection'>
+type Sourced = Pick<SongRecord, 'uuid' | 'versionOf' | 'importSource' | 'detection'>
 
 /**
  * The badge of a version: SongSelect's own, SongSelect's own and in agreement with its lead sheet (it has one, and the detector found
@@ -55,12 +55,12 @@ export function badgeOf(song: Sourced, hasScore: boolean, all: Sourced[]): Badge
   }
   const byUuid = new Map(all.map(each => [each.uuid, each]))
   const seen = new Set<string>()
-  for (let from = song.variantOf; from && !seen.has(from); ) {
+  for (let from = song.versionOf; from && !seen.has(from); ) {
     seen.add(from)
     const parent = byUuid.get(from)
     if (!parent) return null
     if (isSongSelects(parent)) return 'based-on'
-    from = parent.variantOf
+    from = parent.versionOf
   }
   return null
 }

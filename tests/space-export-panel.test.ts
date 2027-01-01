@@ -25,7 +25,7 @@ const { describe, it, beforeEach, afterEach } = window
 suppressConsoleLogs()
 
 const ALPHA = '{title: Alpha}\n{key: G}\n[G]Alpha line'
-const ADD = { variantLabel: 'Original', importSource: 'test', makeDefault: 'first' } as const
+const ADD = { versionLabel: 'Original', importSource: 'test', makeDefault: 'first' } as const
 const PAD_CACHE_NAME = 'padsets-cache-v1'
 
 describe('the export panel', () => {

@@ -3,7 +3,7 @@
  * who sees them. Pure functions over those, so a page loads and saves each as it does its other
  * state and this decides what goes where. A cue belongs to one song in one setlist.
  *
- *   shared   the setlist's entry for the song (`annotations`; synced): everyone who has the setlist
+ *   shared   the setlist's entry for the song (`cues`; synced): everyone who has the setlist
  *   private  this device, in the setlist's local state: just the user
  *
  * One that cannot be read (`isCue`) is in neither what is shown nor what is edited, and stays in its list, to be sent back as it came.
@@ -109,10 +109,10 @@ const NOTE_ID = 'entry-note'
  * email said of the song), as one on the whole song. Not a note that a cue of the song says already
  */
 export function sharedCues(
-  entry: Pick<SetlistEntry, 'notes' | 'annotations'> | undefined,
+  entry: Pick<SetlistEntry, 'notes' | 'cues'> | undefined,
   modified = ''
 ): SharedChartCue[] {
-  const cues = entry?.annotations ?? []
+  const cues = entry?.cues ?? []
   const text = entry?.notes?.trim()
   if (!text || cues.some(each => isCue(each) && each.body.text === text)) return cues
   const note: SharedChartCue = {
@@ -131,8 +131,8 @@ export function sharedCues(
 export function withCues(entry: SetlistEntry, cues: SharedChartCue[]): void {
   if (entry.notes) entry.notes = ''
   if (cues.length)
-    entry.annotations = cues.map(each =>
+    entry.cues = cues.map(each =>
       isCue(each) && each.id === NOTE_ID ? { ...each, id: ulid() } : each
     )
-  else delete entry.annotations
+  else delete entry.cues
 }

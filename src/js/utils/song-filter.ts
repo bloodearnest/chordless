@@ -8,7 +8,7 @@ interface SearchableSong {
   artist?: string | null
   arranger?: string | null
   /** What the version is called */
-  variantLabel?: string | null
+  versionLabel?: string | null
   parsed?: ParsedChart | null
 }
 

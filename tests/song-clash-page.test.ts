@@ -43,7 +43,7 @@ describe('what the page shows of a song that clashes', () => {
         uuid: 's1',
         title: 'Song',
         key: 'D',
-        variantLabel: 'Original',
+        versionLabel: 'Original',
         importSource: 'songselect',
       }),
       libraryClash: { kind: 'details', version: 3, found: '2026-12-11T10:00:00.000Z' },

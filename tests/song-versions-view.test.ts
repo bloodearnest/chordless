@@ -55,7 +55,7 @@ describe('song-versions', () => {
         ccliNumber: '1',
         title: 'Amazing',
         titleNormalized: 'amazing',
-        variantLabel: 'Original',
+        versionLabel: 'Original',
         importDate: '2026-01-01',
         importUser: 'Jo',
         key: 'G',
@@ -87,10 +87,10 @@ describe('song-versions', () => {
     beforeEach(async () => {
       await add('sheet', {
         importSource: 'songselect-lead-sheet',
-        variantLabel: 'SongSelect Leadsheet',
+        versionLabel: 'SongSelect Leadsheet',
         detection: { key: true, sections: [] },
       })
-      await add('chart', { importSource: 'songselect', isDefault: false, variantOf: 'sheet' })
+      await add('chart', { importSource: 'songselect', isDefault: false, versionOf: 'sheet' })
     })
 
     it('does not show the chart, unless it is the one that is open', async () => {
@@ -134,11 +134,11 @@ describe('song-versions', () => {
     const hymn = (ccli: string, by: string) =>
       `{title: Amazing}\n{ccli: ${ccli}}\n{artist: Arranged by ${by}}\n[G]Hi`
     await chart('one', hymn('1', 'A'), { isDefault: true, ccliNumber: '2' })
-    await chart('two', hymn('2', 'B'), { isDefault: false, ccliNumber: '2', variantLabel: 'Two' })
+    await chart('two', hymn('2', 'B'), { isDefault: false, ccliNumber: '2', versionLabel: 'Two' })
     await chart('own', '{title: Amazing}\n[G]Ours', {
       isDefault: false,
       ccliNumber: null,
-      variantLabel: 'Ours',
+      versionLabel: 'Ours',
     })
     // (drawn while they are read: a version is never shown before what it has of its own)
     const early = await fixture<SongVersions>(
@@ -173,7 +173,7 @@ describe('song-versions', () => {
 
   it('opens another version than the one open, where one can be opened', async () => {
     await add('a')
-    await add('b', { isDefault: false, variantLabel: 'Acoustic' })
+    await add('b', { isDefault: false, versionLabel: 'Acoustic' })
     const el = await show()
     expect(all(el, '.open')).to.have.length(0)
     el.openUuid = 'a'
@@ -200,16 +200,16 @@ describe('song-versions', () => {
     await add('chart', { importSource: 'songselect' })
     await add('lead', {
       importSource: 'songselect-lead-sheet',
-      variantOf: 'chart',
+      versionOf: 'chart',
       isDefault: false,
-      variantLabel: 'SongSelect Leadsheet',
+      versionLabel: 'SongSelect Leadsheet',
       generator: 1,
     })
     await add('mine', {
       importSource: 'manual',
-      variantOf: 'chart',
+      versionOf: 'chart',
       isDefault: false,
-      variantLabel: 'Mine',
+      versionLabel: 'Mine',
     })
     await db.saveScore({ ...sheet, uuid: 'lead' })
     const el = await show()
@@ -295,8 +295,8 @@ describe('song-versions', () => {
     await add('default', { importSource: 'songselect' })
     await add('second', {
       isDefault: false,
-      variantOf: 'default',
-      variantLabel: 'Acoustic',
+      versionOf: 'default',
+      versionLabel: 'Acoustic',
       key: null,
       importUser: null,
       // (downloaded: its date is not when it was made)
@@ -318,9 +318,9 @@ describe('song-versions', () => {
 
   it('says when each was last used, and lists the most recently used after the default', async () => {
     await add('default')
-    await add('never', { isDefault: false, variantLabel: 'Never' })
-    await add('gone', { isDefault: false, variantLabel: 'Gone' })
-    await add('used', { isDefault: false, variantLabel: 'Used' })
+    await add('never', { isDefault: false, versionLabel: 'Never' })
+    await add('gone', { isDefault: false, versionLabel: 'Gone' })
+    await add('used', { isDefault: false, versionLabel: 'Used' })
     const on = (date: string, songUuid: string) =>
       db.saveSetlist(
         makeSetlist({ id: date, date, songs: [makeEntry({ songUuid, songId: 'ccli-1' })] })
@@ -345,7 +345,7 @@ describe('song-versions', () => {
 
   it('makes a version the default, and tells the page', async () => {
     await add('default')
-    await add('second', { isDefault: false, variantOf: 'default', variantLabel: 'Acoustic' })
+    await add('second', { isDefault: false, versionOf: 'default', versionLabel: 'Acoustic' })
     const el = await show()
     const done = changed(el)
     all(el, 'li')[1].querySelector<HTMLElement>('.make-default')?.click()
@@ -374,7 +374,7 @@ describe('song-versions', () => {
     const done = changed(el)
     $(el, 'form')?.dispatchEvent(new Event('submit', { cancelable: true }))
     await done
-    expect(must(await db.getSong('only')).variantLabel).to.equal('Simon, acoustic')
+    expect(must(await db.getSong('only')).versionLabel).to.equal('Simon, acoustic')
   })
 
   it('deletes a version only after a second tap, offering to cancel, calling it Delete song when it is the only one', async () => {
@@ -382,7 +382,7 @@ describe('song-versions', () => {
     const only = await show()
     expect(text(only.shadowRoot?.querySelector('.delete'))).to.equal('Delete song')
 
-    await add('second', { isDefault: false, variantOf: 'default' })
+    await add('second', { isDefault: false, versionOf: 'default' })
     const setlist = makeSetlist({ songs: [makeEntry({ songUuid: 'second', songId: 'ccli-1' })] })
     await db.saveSetlist(setlist)
     const el = await show()
@@ -405,7 +405,7 @@ describe('song-versions', () => {
 
   it('explains how a deleted default can be restored', async () => {
     await add('default')
-    await add('second', { isDefault: false, variantOf: 'default' })
+    await add('second', { isDefault: false, versionOf: 'default' })
     const el = await show()
     all(el, 'li')[0].querySelector<HTMLElement>('.delete')?.click()
     await waitUntil(() => $(el, '.confirm'), 'the question, once the setlists have been counted')
@@ -418,14 +418,14 @@ describe('song-versions', () => {
       id: 'title-amazing',
       ccliNumber: null,
       title: 'amazing',
-      variantLabel: 'Original',
+      versionLabel: 'Original',
     })
     await add('unrelated', {
       id: 'title-other',
       ccliNumber: null,
       title: 'Other',
       titleNormalized: 'other',
-      variantLabel: 'Kings',
+      versionLabel: 'Kings',
     })
     const el = await show()
     expect(all(el, 'select option').map(text)).to.deep.equal([
@@ -443,8 +443,8 @@ describe('song-versions', () => {
     $(el, '.merge')?.dispatchEvent(new Event('submit', { cancelable: true }))
     await done
     await el.updateComplete
-    expect(must(await db.getSong('hand')).variantOf).to.equal('official')
-    expect(must(await db.getSong('hand')).variantLabel).to.equal('Simon')
+    expect(must(await db.getSong('hand')).versionOf).to.equal('official')
+    expect(must(await db.getSong('hand')).versionLabel).to.equal('Simon')
     expect(all(el, 'li')).to.have.length(2)
   })
 
@@ -460,7 +460,7 @@ describe('song-versions', () => {
 
   it('shows a toast, and changes nothing, when a change fails', async () => {
     await add('default')
-    await add('second', { isDefault: false, variantOf: 'default' })
+    await add('second', { isDefault: false, versionOf: 'default' })
     const el = await show()
     const real = db.saveChanges.bind(db)
     db.saveChanges = async () => {
@@ -487,15 +487,15 @@ describe('song-versions', () => {
   it('offers a song with several versions once, by its default', async () => {
     await add('official')
     const other = { id: 'title-other', ccliNumber: null, title: 'Other', titleNormalized: 'other' }
-    await add('a1', { ...other, isDefault: false, variantLabel: 'First' })
-    await add('a2', { ...other, isDefault: false, variantLabel: 'Second' })
-    await add('z', { ...other, isDefault: true, variantLabel: 'Original' })
+    await add('a1', { ...other, isDefault: false, versionLabel: 'First' })
+    await add('a2', { ...other, isDefault: false, versionLabel: 'Second' })
+    await add('z', { ...other, isDefault: true, versionLabel: 'Original' })
     const el = await show()
     expect(all(el, 'select option').map(text)).to.deep.equal(['Choose a song', 'Other'])
   })
 
   it('shows no name for a version that nobody named, and starts its rename empty', async () => {
-    await add('unnamed', { variantLabel: '', importSource: 'file' })
+    await add('unnamed', { versionLabel: '', importSource: 'file' })
     const el = await show()
     expect(text($(el, '.version-name'))).to.equal('Default ChordPro')
     $(el, '.rename')?.click()
@@ -740,7 +740,7 @@ describe('song-versions', () => {
       expect($(el, '.delete')).to.equal(null)
       expect(text($(el, '.only-admin'))).to.equal('Only an admin can delete a song.')
 
-      await add('second', { isDefault: false, variantOf: 'only', variantLabel: 'Acoustic' })
+      await add('second', { isDefault: false, versionOf: 'only', versionLabel: 'Acoustic' })
       el = await show()
       expect(all(el, '.delete').length).to.equal(2)
       expect($(el, '.only-admin')).to.equal(null)

@@ -113,7 +113,7 @@ describe('chart-editor', () => {
     expect(isOpen()).to.equal(false)
     const versions = await db.getSongVersions(song.id)
     const mine = must(versions.find(({ uuid }) => uuid === edited[0]))
-    expect(mine).to.include({ variantLabel: 'Evening', isDefault: false })
+    expect(mine).to.include({ versionLabel: 'Evening', isDefault: false })
     expect(shownToast()?.message).to.equal('Saved as Evening.')
     await waitUntil(() => inList('.edit').length === 2, 'the list to have it')
     // (the list is drawn before the change is told of)
@@ -135,7 +135,7 @@ describe('chart-editor', () => {
     save()
     await waitUntil(() => edited.length === 1, 'it to be saved')
     expect(must(await db.getSong(must(edited[0])))).to.include({
-      variantLabel: 'Edited',
+      versionLabel: 'Edited',
       isDefault: true,
     })
 
