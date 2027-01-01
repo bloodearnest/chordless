@@ -183,7 +183,7 @@ describe('background setlist delivery', () => {
     expect(saved.songs.some(song => song.local && song.songId === 'private')).to.equal(true)
     expect(saved.songs.find(song => song.songId === 'a'))
       .to.include({ key: 'G' })
-      .and.have.deep.property('annotations', [{ text: 'repeat' }])
+      .and.have.deep.property('cues', [{ text: 'repeat' }])
     expect((await store.state()).etag).to.equal(null)
   })
 

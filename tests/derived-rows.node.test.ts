@@ -22,9 +22,9 @@ const CHART = '{title: Holy}\n{key: G}\n{artist: A. Writer}\n\n{comment: Verse 1
 const song = (over: Partial<SongRecord> = {}): SongRecord => ({
   uuid: 'chart',
   id: 'ccli-1',
-  variantOf: null,
+  versionOf: null,
   isDefault: true,
-  variantLabel: 'Original',
+  versionLabel: 'Original',
   chordproFileId: 'chart-file',
   ccliNumber: '1',
   title: 'Holy',
@@ -163,7 +163,7 @@ describe('attachLeadSheet, where the lead sheet agrees with SongSelect’s chart
     const main = get('chart')
     assert.equal(main.isDefault, true)
     assert.equal(main.importSource, LEAD_SHEET_SOURCE)
-    assert.equal(main.variantLabel, 'Original')
+    assert.equal(main.versionLabel, 'Original')
     assert.equal(main.generator, GENERATOR_VERSION)
     assert.equal(main.detection, null)
     // (its text is another record: what was parsed of a chart is remembered by the record's id)
@@ -177,9 +177,9 @@ describe('attachLeadSheet, where the lead sheet agrees with SongSelect’s chart
 
     assert.equal(made.length, 1)
     const chart = get(made[0].uuid)
-    assert.equal(chart.variantOf, 'chart')
+    assert.equal(chart.versionOf, 'chart')
     assert.equal(chart.isDefault, false)
-    assert.equal(chart.variantLabel, 'Original')
+    assert.equal(chart.versionLabel, 'Original')
     assert.equal(chart.importSource, 'songselect')
     assert.equal(text(chart), CHART)
     assert.deepEqual(chart.detection, DETECTION)
@@ -188,10 +188,10 @@ describe('attachLeadSheet, where the lead sheet agrees with SongSelect’s chart
   })
 
   it('keeps a name a person gave the row, and the key they chose', async () => {
-    const mine = song({ variantLabel: 'Easter', key: 'A' })
+    const mine = song({ versionLabel: 'Easter', key: 'A' })
     const { db, get } = database([mine])
     const { made } = await attachLeadSheet(db, mine, sheet(AGREES))
-    assert.equal(get('chart').variantLabel, 'Easter')
+    assert.equal(get('chart').versionLabel, 'Easter')
     assert.equal(get('chart').key, 'A')
     assert.equal(made[0].key, 'G')
   })
@@ -220,11 +220,11 @@ describe('attachLeadSheet, where the lead sheet has a row of its own', () => {
     )
     assert.equal(state.songs.size, 2)
     assert.deepEqual(made, [row])
-    assert.equal(row.variantOf, 'chart')
+    assert.equal(row.versionOf, 'chart')
     assert.equal(row.isDefault, true)
     assert.equal(get(row.uuid).isDefault, true)
     assert.equal(get('chart').isDefault, false)
-    assert.equal(row.variantLabel, 'Original')
+    assert.equal(row.versionLabel, 'Original')
     assert.equal(row.importSource, LEAD_SHEET_SOURCE)
     assert.equal(row.key, 'A')
     assert.match(text(row) ?? '', /^\{title: Holy\}\n\{artist: A\. Writer\}\n\{key: A\}/)
@@ -247,11 +247,11 @@ describe('attachLeadSheet, where the lead sheet has a row of its own', () => {
   it('leaves a chart that is a person’s the default: not SongSelect’s, or edited', async () => {
     const typed = database([song({ importSource: 'paste' })])
     const row = await attachLeadSheet(typed.db, song({ importSource: 'paste' }), sheet(AGREES))
-    assert.equal(row.sheet.variantOf, 'chart')
+    assert.equal(row.sheet.versionOf, 'chart')
     assert.equal(row.sheet.isDefault, false)
     assert.equal(typed.get('chart').isDefault, true)
     const edited = database([song()], [chartRecord({ base: 'as it came' })])
-    assert.equal((await attachLeadSheet(edited.db, song(), sheet(AGREES))).sheet.variantOf, 'chart')
+    assert.equal((await attachLeadSheet(edited.db, song(), sheet(AGREES))).sheet.versionOf, 'chart')
     assert.equal(edited.text(edited.get('chart')), CHART)
     assert.equal(edited.get('chart').isDefault, true)
   })
@@ -337,7 +337,7 @@ describe('attachLeadSheet, again', () => {
       const changed = traced.change({ chords: [{ bar: 0, index: 1, to: 'Am' }], words })
       const sheet = song({
         uuid: 'sheet',
-        variantOf: 'chart',
+        versionOf: 'chart',
         importSource: 'songselect-lead-sheet',
         chordproFileId: 'sheet-file',
         generator: 1,
@@ -477,7 +477,7 @@ describe('the melody’s range in the lead sheet’s version', () => {
 describe('pairOf', () => {
   const made = song({
     uuid: 'sheet',
-    variantOf: 'chart',
+    versionOf: 'chart',
     isDefault: false,
     importSource: LEAD_SHEET_SOURCE,
   })
@@ -489,23 +489,23 @@ describe('pairOf', () => {
   it('finds the other one of the two, whichever hangs on which', async () => {
     assert.deepEqual(await uuids([song(), made], song()), ['chart', 'sheet'])
     assert.deepEqual(await uuids([song(), made], made), ['chart', 'sheet'])
-    const main = { ...made, variantOf: null, isDefault: true }
-    const chart = song({ variantOf: 'sheet', isDefault: false })
+    const main = { ...made, versionOf: null, isDefault: true }
+    const chart = song({ versionOf: 'sheet', isDefault: false })
     assert.deepEqual(await uuids([main, chart], chart), ['chart', 'sheet'])
     assert.deepEqual(await uuids([main, chart], main), ['chart', 'sheet'])
   })
 
   it('finds none for a song with one version, or for a person’s version', async () => {
-    const mine = song({ uuid: 'mine', variantOf: 'chart', isDefault: false, importSource: '' })
+    const mine = song({ uuid: 'mine', versionOf: 'chart', isDefault: false, importSource: '' })
     assert.deepEqual(await uuids([song(), mine], song()), ['chart', undefined])
     assert.deepEqual(await uuids([song(), mine, made], mine), ['mine', undefined])
     assert.deepEqual(await uuids([made], made), [undefined, 'sheet'])
   })
 
   it('takes the chart the detector has looked at, then the oldest, of several that hang on a lead sheet’s version', async () => {
-    const main = { ...made, variantOf: null, isDefault: true }
-    const first = song({ uuid: 'a', variantOf: 'sheet', isDefault: false })
-    const second = song({ uuid: 'b', variantOf: 'sheet', isDefault: false })
+    const main = { ...made, versionOf: null, isDefault: true }
+    const first = song({ uuid: 'a', versionOf: 'sheet', isDefault: false })
+    const second = song({ uuid: 'b', versionOf: 'sheet', isDefault: false })
     assert.deepEqual(await uuids([main, second, first], main), ['a', 'sheet'])
     assert.deepEqual(await uuids([main, second, first], second), ['b', undefined])
     const looked = { ...second, detection: DETECTION }

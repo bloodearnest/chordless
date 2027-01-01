@@ -19,9 +19,9 @@ const chart = (body: string) => `{title: Song}\n${body}`
 const makeSong = (content: string): SongRecord => ({
   uuid: 'song-1',
   id: 'title-song',
-  variantOf: null,
+  versionOf: null,
   isDefault: true,
-  variantLabel: '',
+  versionLabel: '',
   chordproFileId: 'chart-1',
   ccliNumber: null,
   title: 'Song',

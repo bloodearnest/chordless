@@ -1365,7 +1365,7 @@ describe('shared cues and private sync metadata', () => {
     })
     const { db, store } = await ready(spaceData([row]))
     const withCue = must(await db.getSetlist('setlist-1'))
-    expect(withCue.songs[0].annotations).to.deep.equal([cue])
+    expect(withCue.songs[0].cues).to.deep.equal([cue])
     const { setlistContent } = await import('../src/js/sync/setlist-hash.ts')
     expect(setlistContent(withCue).songs[0]).not.to.have.property('spaceDataExtra')
     expect(withCue.songs[0].spaceDataExtra).to.deep.equal({ future: true })
@@ -1373,6 +1373,6 @@ describe('shared cues and private sync metadata', () => {
       spaceData([{ ...row, version: 2, songs: [{ ...entry('song-1') }] }]),
       'etag-2'
     )
-    expect(must(await db.getSetlist('setlist-1')).songs[0].annotations).to.deep.equal([])
+    expect(must(await db.getSetlist('setlist-1')).songs[0].cues).to.deep.equal([])
   })
 })

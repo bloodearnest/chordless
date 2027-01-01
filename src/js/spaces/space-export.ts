@@ -20,6 +20,7 @@
 
 import type { ChartEdit, Person, ScoreRecord, Setlist, SongRecord } from '../data-types.ts'
 import type { ChordlessDB } from '../db.ts'
+import { entryHere, entryOutside, type SongOutside, songHere } from '../field-names.ts'
 import { type BackupSong, forBackup } from '../library/song-fields.ts'
 import { PAD_FILE_KEYS } from '../media/pad-keys.ts'
 import { type PadSet, readPadSetAudio, uploadPadSet } from '../media/pad-set-service.ts'
@@ -193,7 +194,8 @@ export async function createExport(
   for (const setlist of await db.getAllSetlists()) {
     // (a received share is someone else's, kept apart; a deleted setlist is gone)
     if (setlist.deletedAt || setlist.received) continue
-    const content = setlistContent(setlist)
+    const kept = setlistContent(setlist)
+    const content = { ...kept, songs: kept.songs?.map(entryOutside) }
     const name = `setlists/${setlist.date}-${slug(setlist.name || setlist.type)}-${shortId(setlist.id)}.json`
     files.push({ name, data: JSON.stringify(content, null, 2) })
     setlistCount++
@@ -292,7 +294,7 @@ export async function readExport(file: Blob): Promise<SpaceExport> {
     if (edited && byName.has(edited.file))
       edits.set(song.file, { base: await text(edited.file), editedFrom: edited.from })
     songs.push({
-      ...record,
+      ...songHere<SongRecord>(record as SongOutside),
       chordproFileId,
       contentHash: hashText(content),
     })
@@ -313,7 +315,8 @@ export async function readExport(file: Blob): Promise<SpaceExport> {
   const setlists: Setlist[] = []
   for (const entry of zip.entries) {
     if (entry.fileName.startsWith('setlists/') && entry.fileName.endsWith('.json')) {
-      setlists.push(JSON.parse(await text(entry.fileName)))
+      const setlist = JSON.parse(await text(entry.fileName))
+      setlists.push({ ...setlist, songs: setlist.songs?.map(entryHere) })
     }
   }
 

@@ -62,14 +62,14 @@ export function chartOf(sheet: SongRecord, versions: SongRecord[]): SongRecord |
   const [first] = charts
     .filter(
       version =>
-        version.variantOf === sheet.uuid &&
+        version.versionOf === sheet.uuid &&
         (version.detection || version.importSource === SONGSELECT)
     )
     .sort(
       (a, b) =>
         Number(Boolean(b.detection)) - Number(Boolean(a.detection)) || a.uuid.localeCompare(b.uuid)
     )
-  return first ?? charts.find(version => version.uuid === sheet.variantOf)
+  return first ?? charts.find(version => version.uuid === sheet.versionOf)
 }
 
 /** A version of a song with the other one of its pair, whichever of the two it is */
@@ -158,9 +158,9 @@ async function addSheetRow(
     {
       ...sharedOf(chart),
       uuid: ulid(),
-      variantOf: chart.uuid,
+      versionOf: chart.uuid,
       isDefault: false,
-      variantLabel: UNNAMED,
+      versionLabel: UNNAMED,
       chordproFileId: fileId(),
       key: sheet.derived.sheetKey,
       originalKey: sheet.derived.sheetKey,
@@ -195,9 +195,9 @@ async function takeRowForSheet(
     {
       ...sharedOf(song),
       uuid: ulid(),
-      variantOf: song.uuid,
+      versionOf: song.uuid,
       isDefault: false,
-      variantLabel: UNNAMED,
+      versionLabel: UNNAMED,
       chordproFileId: fileId(),
       key: song.originalKey,
       originalKey: song.originalKey,

@@ -28,9 +28,9 @@ test('previews, then applies, a repair of a library with a song twice', { tag: '
         await db.saveSong({
           uuid,
           id: 'ccli-1',
-          variantOf: null,
+          versionOf: null,
           isDefault: true,
-          variantLabel: 'Original',
+          versionLabel: 'Original',
           chordproFileId: `chordpro-${uuid}`,
           ccliNumber: '1',
           title: 'Amazing',

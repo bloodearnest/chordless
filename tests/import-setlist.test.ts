@@ -22,7 +22,7 @@ suppressConsoleLogs()
 
 const ALPHA = '{title: Alpha}\n{key: G}\n{ccli: 111}\n[G]Alpha line one'
 const BETA = '{title: Beta}\n{key: D}\n[D]Beta line one'
-const ADD = { variantLabel: 'Test', importSource: 'test', makeDefault: 'first' } as const
+const ADD = { versionLabel: 'Test', importSource: 'test', makeDefault: 'first' } as const
 
 describe('importing a setlist into the library', () => {
   const libraryId = `org-${crypto.randomUUID()}`
@@ -59,7 +59,7 @@ describe('importing a setlist into the library', () => {
     it('are one for each song, its default version when it has several', async () => {
       const first = await addChart(library, ALPHA, ADD)
       await createVersion(first.uuid, '{title: Alpha}\n{ccli: 111}\n[A]Alpha other words', {
-        variantLabel: 'Other',
+        versionLabel: 'Other',
       } as never).catch(() => undefined)
       const songs = await libraryForMatching(library)
       expect(songs.filter(song => song.id === 'ccli-111')).to.have.length(1)

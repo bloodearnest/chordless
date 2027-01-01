@@ -54,7 +54,7 @@ export interface RuntimeSong {
   currentPitch: PitchId | null
   songId: string
   /** Which version of the song this is: the stored song's label */
-  variantLabel: string | null
+  versionLabel: string | null
   /** Where that version is from: its source, and whether it is SongSelect's or made from what is */
   importSource: string
   badge: Badge | null
@@ -96,7 +96,7 @@ export function parseTempoMetadata(raw: TempoInput): {
 /** Where a song's version is from. One made from another is followed to that, among the song's versions: they are only read for it */
 async function badgeOfSong(song: SongWithContent, db: ChordlessDB): Promise<Badge | null> {
   const all =
-    song.variantOf && !isSongSelects(song)
+    song.versionOf && !isSongSelects(song)
       ? await db.getSongVersions(song.id, { includeDeleted: true })
       : []
   return badgeOf(song, false, all)
@@ -201,7 +201,7 @@ export async function buildRuntimeSongs(
         currentPitch: null, // and so is the song's own pitch
         // (its id now, which an entry from before it was merged into another does not have)
         songId: song.id,
-        variantLabel: song.variantLabel ?? null,
+        versionLabel: song.versionLabel ?? null,
         importSource: song.importSource,
         badge: await badgeOfSong(song, db),
         sourceText: song.chordpro,

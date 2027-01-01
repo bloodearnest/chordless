@@ -96,7 +96,7 @@ export class ChordSession {
     if (!sheet) return null
     return new ChordSession(db, sheet, {
       uuid,
-      label: song.variantLabel,
+      label: song.versionLabel,
       inPlace: isEditedSheet(song),
       isDefault: song.isDefault,
     })

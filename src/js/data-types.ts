@@ -120,9 +120,9 @@ export interface SongRecord {
   uuid: string
   /** The deterministic id: ccli-<number>, or title-<normalised title> */
   id: string
-  variantOf: string | null
+  versionOf: string | null
   isDefault: boolean
-  variantLabel: string
+  versionLabel: string
   chordproFileId: string
 
   ccliNumber: string | null
@@ -336,7 +336,7 @@ export interface SetlistEntry {
   tempo: number | null
   notes: string
   /** Cues on the chart that everyone with the setlist sees (docs/CUES.md) */
-  annotations?: SharedChartCue[]
+  cues?: SharedChartCue[]
   /**
    * The order the song is sung in, in this setlist: a copy of one of the song's structures in the library, which the setlist's
    * author may edit (docs/RECONCILE.md, "Structures"). None in a setlist from before them: the library's default is used
@@ -509,9 +509,9 @@ export interface SongWithContent {
   form?: Record<string, unknown> | null
   uuid: string
   id: string
-  variantOf: string | null
+  versionOf: string | null
   isDefault: boolean
-  variantLabel: string
+  versionLabel: string
   ccliNumber: string | null
   titleNormalized: string
   importDate: string

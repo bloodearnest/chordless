@@ -130,7 +130,7 @@ it('syncs a church team between devices, preserving offline edits and local song
     }
     await a.updateSetlist('service', setlist => {
       appendSong(setlist, localSong, { key: 'G' })
-      must(setlist.songs[0]).annotations = [good, { id: 'half' } as never]
+      must(setlist.songs[0]).cues = [good, { id: 'half' } as never]
     })
     await syncA.sync()
     await syncB.sync()
@@ -146,12 +146,12 @@ it('syncs a church team between devices, preserving offline edits and local song
     })
     await syncA.sync()
     await a.updateSetlist('service', setlist => {
-      must(setlist.songs[0]).annotations = [good]
+      must(setlist.songs[0]).cues = [good]
     })
     await syncA.sync()
     await syncB.sync()
     expect(await storeA.pending()).to.deep.equal([])
-    expect(must(must(await b.getSetlist('service')).songs[0]).annotations).to.deep.equal([good])
+    expect(must(must(await b.getSetlist('service')).songs[0]).cues).to.deep.equal([good])
 
     await d1
       .prepare(

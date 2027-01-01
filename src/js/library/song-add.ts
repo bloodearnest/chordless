@@ -29,9 +29,9 @@ async function saveNewChordPro(
 
 /** Where a new song stands among the versions of its song */
 interface Placement {
-  variantOf: string | null
+  versionOf: string | null
   isDefault: boolean
-  variantLabel: string
+  versionLabel: string
 }
 
 /** Where a new song came from */
@@ -83,8 +83,8 @@ export interface CreateSongOptions {
   forceNew?: boolean
   /** Make a song of its own, though the library has another of its title */
   separate?: boolean
-  variantOf?: string | null
-  variantLabel?: string
+  versionOf?: string | null
+  versionLabel?: string
   importUser?: string
   importSource?: string
   sourceUrl?: string | null
@@ -126,9 +126,9 @@ export async function createSong(
     metadata,
     identity,
     {
-      variantOf: options.variantOf || null,
+      versionOf: options.versionOf || null,
       isDefault: !existing, // Only first version is default
-      variantLabel: options.variantLabel || 'Original',
+      versionLabel: options.versionLabel || 'Original',
     },
     {
       importUser: options.importUser || null,
@@ -141,7 +141,7 @@ export async function createSong(
 /** How addChart treats a chart of a song the database already has in another form */
 export interface AddChartOptions
   extends Pick<Provenance, 'generator' | 'detection' | 'form' | 'licence'> {
-  variantLabel: string
+  versionLabel: string
   importSource: string
   /** The new chart becomes the song's default ('newest'), or only if it is the first ('first') */
   makeDefault: 'newest' | 'first'
@@ -188,7 +188,7 @@ export async function addChart(
   db: ChordlessDB,
   chordpro: string,
   {
-    variantLabel,
+    versionLabel,
     importSource,
     makeDefault,
     id,
@@ -228,9 +228,9 @@ export async function addChart(
     metadata,
     identity,
     {
-      variantOf: sameSong.length > 0 && !isDefault ? (currentDefault?.uuid ?? null) : null,
+      versionOf: sameSong.length > 0 && !isDefault ? (currentDefault?.uuid ?? null) : null,
       isDefault,
-      variantLabel,
+      versionLabel,
     },
     {
       importUser: importUser ?? null,
@@ -253,14 +253,14 @@ export async function addChart(
  * Create a version of an existing song
  *
  * @param sourceUuid - UUID of song to copy from
- * @param variantLabel - Label for the new version
+ * @param versionLabel - Label for the new version
  * @param chordproContent - ChordPro content for the version
  * @param options - Additional options
  * @returns Created version
  */
 export async function createVersion(
   sourceUuid: string,
-  variantLabel: string,
+  versionLabel: string,
   chordproContent: string,
   options: CreateSongOptions = {}
 ): Promise<SongRecord> {
@@ -273,8 +273,8 @@ export async function createVersion(
 
   return await createSong(chordproContent, {
     ...options,
-    variantOf: sourceUuid,
-    variantLabel: variantLabel,
+    versionOf: sourceUuid,
+    versionLabel: versionLabel,
     ccliNumber: sourceSong.ccliNumber,
     title: sourceSong.title,
     forceNew: true,

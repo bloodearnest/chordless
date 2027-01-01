@@ -5,7 +5,7 @@ import { givenName, kindOf, type Named, nameOf, saidOf } from '../src/js/library
 
 const version = (over: Partial<Named> = {}): Named => ({
   isDefault: false,
-  variantLabel: 'Original',
+  versionLabel: 'Original',
   importSource: 'songselect',
   ccliNumber: '1',
   ...over,
@@ -14,10 +14,10 @@ const SHEET = { importSource: 'songselect-lead-sheet' }
 
 describe('givenName', () => {
   it('is what a person called it, and nothing for what the app has stored where nobody did', () => {
-    assert.equal(givenName({ variantLabel: ' Acoustic ' }), 'Acoustic')
-    assert.equal(givenName({ variantLabel: 'SongSelect Leadsheet (Traditional)' }), 'SongSelect Leadsheet (Traditional)') // biome-ignore format: one line
-    for (const variantLabel of ['Original', 'SongSelect Leadsheet', '', ' ', null, undefined])
-      assert.equal(givenName({ variantLabel }), '')
+    assert.equal(givenName({ versionLabel: ' Acoustic ' }), 'Acoustic')
+    assert.equal(givenName({ versionLabel: 'SongSelect Leadsheet (Traditional)' }), 'SongSelect Leadsheet (Traditional)') // biome-ignore format: one line
+    for (const versionLabel of ['Original', 'SongSelect Leadsheet', '', ' ', null, undefined])
+      assert.equal(givenName({ versionLabel }), '')
   })
 })
 
@@ -33,8 +33,8 @@ describe('nameOf and saidOf', () => {
 
   it('are the name it was given, and for the default with none that it is the default', () => {
     assert.deepEqual(named(main, [main]), ['Default', 'the default'])
-    assert.deepEqual(named(version({ variantLabel: 'Acoustic' })), ['Acoustic', '“Acoustic”'])
-    const both = version({ isDefault: true, variantLabel: 'Traditional' })
+    assert.deepEqual(named(version({ versionLabel: 'Acoustic' })), ['Acoustic', '“Acoustic”'])
+    const both = version({ isDefault: true, versionLabel: 'Traditional' })
     assert.deepEqual(named(both, [both]), ['Traditional', '“Traditional”'])
   })
 
@@ -48,8 +48,8 @@ describe('nameOf and saidOf', () => {
   })
 
   it('say the kind too of two that would be called the same', () => {
-    const chart = version({ variantLabel: 'Youth' })
-    const sheet = version({ ...SHEET, variantLabel: 'Youth' })
+    const chart = version({ versionLabel: 'Youth' })
+    const sheet = version({ ...SHEET, versionLabel: 'Youth' })
     const all = [main, chart, sheet]
     assert.deepEqual(named(chart, all), ['Youth (ChordPro)', '“Youth (ChordPro)”'])
     assert.equal(nameOf(sheet, all), 'Youth (Lead sheet)')

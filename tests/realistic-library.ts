@@ -164,9 +164,9 @@ export function generateLibrary(seed: number, shape: LibraryShape = {}): Generat
     const base: SongInput = {
       uuid,
       id,
-      variantOf: null,
+      versionOf: null,
       isDefault: true,
-      variantLabel: songs.length % 5 === 0 ? 'Original' : '',
+      versionLabel: songs.length % 5 === 0 ? 'Original' : '',
       chordproFileId: `chordpro-${uuid}`,
       ccliNumber: ccli,
       title,
@@ -201,9 +201,9 @@ export function generateLibrary(seed: number, shape: LibraryShape = {}): Generat
         song: {
           ...base,
           uuid: versionUuid,
-          variantOf: uuid,
+          versionOf: uuid,
           isDefault: false,
-          variantLabel: `Key of ${other}`,
+          versionLabel: `Key of ${other}`,
           chordproFileId: `chordpro-${versionUuid}`,
           key: other,
           originalKey: other,
@@ -242,7 +242,7 @@ export function generateLibrary(seed: number, shape: LibraryShape = {}): Generat
       // what the leader writes on the chart for everyone (docs/CUES.md)
       ...(rng.chance(0.2)
         ? {
-            annotations: [
+            cues: [
               {
                 id: `note-${rng.int(1000, 9999)}`,
                 anchor: { kind: 'song' },

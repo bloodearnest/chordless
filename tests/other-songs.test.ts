@@ -21,7 +21,7 @@ suppressConsoleLogs()
 const ALPHA = '{title: Alpha}\n{key: G}\n[G]Alpha line'
 const ALPHA_EDITED = '{title: Alpha}\n{key: G}\n[G]Alpha line, edited'
 const BETA = '{title: Beta}\n{key: D}\n[D]Beta line'
-const ADD = { variantLabel: 'Test', importSource: 'test', makeDefault: 'first' } as const
+const ADD = { versionLabel: 'Test', importSource: 'test', makeDefault: 'first' } as const
 
 describe('Songs from the other databases', () => {
   const libraryId = `org-${crypto.randomUUID()}`
@@ -195,7 +195,7 @@ describe('Songs from the other databases', () => {
     const all = await library.getAllSongs()
     expect(all).to.have.length(2)
     expect(all.filter(each => each.isDefault).map(each => each.uuid)).to.deep.equal([mine.uuid])
-    expect(must(await library.getSong(added.uuid)).variantOf).to.equal(mine.uuid)
+    expect(must(await library.getSong(added.uuid)).versionOf).to.equal(mine.uuid)
   })
 })
 
@@ -254,7 +254,7 @@ describe('Songs from the other spaces', () => {
     try {
       const song = (await getSongsElsewhere(libraryId)).find(each => each.source?.dbId === other.id)
       const added = await addToLibrary(must(song), library)
-      expect(must(await library.getSong(added.uuid)).variantLabel).to.equal('Copied')
+      expect(must(await library.getSong(added.uuid)).versionLabel).to.equal('Copied')
     } finally {
       library.db?.close()
       await deleteDatabase(libraryId)

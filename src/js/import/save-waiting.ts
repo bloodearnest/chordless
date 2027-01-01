@@ -243,9 +243,9 @@ async function saveIn(
       song.ccliNumber = ofChart.ccliNumber
     })
   // (a new version that differs from its lead sheet is two, and the name is of both: which is which is said beside it)
-  if (called && known === 'as-version' && ofSheet && ofChart?.variantLabel === called)
+  if (called && known === 'as-version' && ofSheet && ofChart?.versionLabel === called)
     await db.updateSong(ofSheet.uuid, song => {
-      song.variantLabel = called
+      song.versionLabel = called
     })
   const wanted = byDefault && takesDefault(preview, known) ? versions[byDefault] : null
   if (wanted && !(await db.getSong(wanted.uuid))?.isDefault) await makeDefault(db, wanted.uuid)

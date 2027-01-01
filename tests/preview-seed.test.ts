@@ -9,7 +9,7 @@ const { describe, it, beforeEach, afterEach } = window
 
 suppressConsoleLogs()
 
-const ADD = { variantLabel: 'Original', importSource: 'test', makeDefault: 'first' } as const
+const ADD = { versionLabel: 'Original', importSource: 'test', makeDefault: 'first' } as const
 
 describe('Starting a branch preview from an export', () => {
   const sourceId = `space-${crypto.randomUUID()}`

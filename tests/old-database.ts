@@ -8,7 +8,8 @@ import { deleteDatabase } from './test-helpers.ts'
 export interface StoreShape {
   name: string
   keyPath: string
-  indexes?: string[]
+  /** By name: of the field of that name, or of the fields given */
+  indexes?: (string | [name: string, fields: string[]])[]
 }
 
 /** What version 14 (and 13: only the records of `melodies` differed) had: `scores` was `melodies` */
@@ -59,6 +60,29 @@ export const SCHEMA_V16: StoreShape[] = [
   { name: 'pad_sets', keyPath: 'padSetId' },
 ]
 
+/** Version 17 added the state of each space's sync, and an index to find what waits for a record. */
+export const SCHEMA_V17: StoreShape[] = [
+  {
+    name: 'songs',
+    keyPath: 'uuid',
+    indexes: ['id', 'ccliNumber', 'titleNormalized', 'isDefault', 'importDate'],
+  },
+  { name: 'chordpro', keyPath: 'id', indexes: ['contentHash'] },
+  { name: 'setlists', keyPath: 'id', indexes: ['date', 'type'] },
+  { name: 'setlist_local', keyPath: 'setlistId' },
+  { name: 'pending_deletions', keyPath: 'ref' },
+  { name: 'scores', keyPath: 'uuid' },
+  { name: 'people', keyPath: 'id' },
+  { name: 'song_index', keyPath: 'songUuid', indexes: ['songId'] },
+  {
+    name: 'space_outbox',
+    keyPath: 'id',
+    indexes: [['record', ['change.kind', 'change.id']]],
+  },
+  { name: 'pad_sets', keyPath: 'padSetId' },
+  { name: 'space_data', keyPath: 'id' },
+]
+
 /** Make a database of this schema, at this version, holding `contents` (records by store), and give its name */
 export async function oldDatabase(
   version: number,
@@ -71,7 +95,10 @@ export async function oldDatabase(
     request.onupgradeneeded = () => {
       for (const { name: store, keyPath, indexes = [] } of schema) {
         const made = request.result.createObjectStore(store, { keyPath })
-        for (const index of indexes) made.createIndex(index, index, { unique: false })
+        for (const index of indexes) {
+          const [named, fields] = typeof index === 'string' ? [index, index] : index
+          made.createIndex(named, fields, { unique: false })
+        }
       }
     }
     request.onsuccess = () => resolve(request.result)

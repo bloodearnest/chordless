@@ -115,7 +115,7 @@ async function store(
   for (const [index, song] of bundle.setlist.songs.entries()) {
     // Newest chart is the default for its song; the ones before stay as versions
     const record = await addChart(db, song.chordpro, {
-      variantLabel: 'Shared',
+      versionLabel: 'Shared',
       importSource: 'share',
       makeDefault: 'newest',
       title: song.title,
@@ -128,7 +128,7 @@ async function store(
       key: song.key,
       tempo: song.tempo,
       notes: song.notes,
-      ...(song.annotations?.length && { annotations: song.annotations }),
+      ...(song.annotations?.length && { cues: song.annotations }),
     })
   }
 

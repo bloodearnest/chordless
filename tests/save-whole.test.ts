@@ -243,7 +243,7 @@ describe('an import is saved whole', function () {
     const verse = '\n\n{comment: Verse 1}\n[G]Amazing grace'
     const mine = await createSong(`{title: Grace}\n{key: G}\n{artist: Ann}${verse}`, {}, db)
     const uuid = crypto.randomUUID()
-    await db.saveSong({ ...mine, uuid, isDefault: false, variantLabel: 'Slow' })
+    await db.saveSong({ ...mine, uuid, isDefault: false, versionLabel: 'Slow' })
     const official = await createSong(
       `{title: Amazing Grace}\n{key: G}\n{ccli: 22025}\n{tempo: 80}${verse}`,
       {},
@@ -303,7 +303,7 @@ describe('an import is saved whole', function () {
     const copy = { ...kept, uuid: crypto.randomUUID(), chordproFileId: `chordpro-${kept.uuid}` }
     const chart = must(await db.getChordPro(kept.chordproFileId))
     await db.saveChordPro({ ...chart, id: copy.chordproFileId })
-    await db.saveSong({ ...copy, isDefault: false, variantOf: kept.uuid })
+    await db.saveSong({ ...copy, isDefault: false, versionOf: kept.uuid })
     const at = '2026-10-11T10:00:00.000Z'
     const melody = { xml: '<a/>', key: 'C', createdDate: at, modifiedDate: at, contentHash: 'h' }
     for (const { uuid } of [kept, copy]) await db.saveScore({ ...melody, uuid })

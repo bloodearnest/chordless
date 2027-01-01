@@ -15,7 +15,7 @@ for (const width of [320, 768]) {
         const { addChart } = await import('/js/library/song-add.ts')
         const db = await openDefaultSpace()
         await addChart(db, '{title: One Song}\n{key: G}\n[G]Words', {
-          variantLabel: 'x',
+          versionLabel: 'x',
           importSource: 'test',
           makeDefault: 'first',
         })

@@ -204,7 +204,7 @@ export async function keepShown(
 
 /**
  * Import a chart as the song's original (its default), and keep the library's chart as a version
- * of it, called `variantLabel`. The incoming chart has its own CCLI number, source, importer
+ * of it, called `versionLabel`. The incoming chart has its own CCLI number, source, importer
  * and date; the library's keeps its source and date. Setlists that used the library's chart
  * keep using it.
  */
@@ -212,7 +212,7 @@ export async function importAsOriginal(
   songUuid: string,
   chordproContent: string,
   { importSource, importUser }: IncomingChart,
-  variantLabel = 'Alternate chords',
+  versionLabel = 'Alternate chords',
   db: ChordlessDB | null = null
 ): Promise<{ added: SongRecord; kept: SongRecord }> {
   const database = db ?? (await defaultDB())
@@ -223,7 +223,7 @@ export async function importAsOriginal(
   await moveToIdentity(database, existing.id, identity, now)
 
   const added = await addChart(database, chordproContent, {
-    variantLabel: 'Original',
+    versionLabel: 'Original',
     importSource,
     importUser: importUser ?? null,
     makeDefault: 'newest',
@@ -236,22 +236,22 @@ export async function importAsOriginal(
   const kept = await database.saveSong({
     ...(await database.getSong(songUuid)),
     isDefault: false,
-    variantOf: added.uuid,
-    variantLabel,
+    versionOf: added.uuid,
+    versionLabel,
     metadataChangedAt: now,
   } as SongInput)
   return { added, kept }
 }
 
 /**
- * Import a chart as a version, called `variantLabel`, of the library's: the library's chart stays
+ * Import a chart as a version, called `versionLabel`, of the library's: the library's chart stays
  * the song's original (its default).
  */
 export async function importAsVersion(
   songUuid: string,
   chordproContent: string,
   { importSource, importUser }: IncomingChart,
-  variantLabel = 'Alternate chords',
+  versionLabel = 'Alternate chords',
   db: ChordlessDB | null = null
 ): Promise<SongRecord> {
   const database = db ?? (await defaultDB())
@@ -260,7 +260,7 @@ export async function importAsVersion(
   const identity = identityOver(existing, chordproContent)
   await moveToIdentity(database, existing.id, identity, new Date().toISOString())
   const added = await addChart(database, chordproContent, {
-    variantLabel,
+    versionLabel,
     importSource,
     importUser: importUser ?? null,
     makeDefault: 'first',

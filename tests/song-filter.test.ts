@@ -152,11 +152,11 @@ describe('filterSongs', () => {
       const parsed = chart('Praise him\npraise him\npraise him')
       const songs = [
         { title: 'Lyrics only', parsed },
-        { title: 'Version', variantLabel: 'Praising set' },
+        { title: 'Version', versionLabel: 'Praising set' },
         { title: 'Artist', artist: 'The Praising Band' },
         { title: 'Praise' },
         { artist: 'No title: Praised Be' },
-        { title: 'Elsewhere', artist: 'Someone', variantLabel: 'Else' },
+        { title: 'Elsewhere', artist: 'Someone', versionLabel: 'Else' },
       ]
       expect(filterSongs(songs, 'praises').map(song => song.title)).to.deep.equal([
         'Praise',
@@ -253,8 +253,8 @@ describe('matching in songs with missing fields, and quoting long lines', () => 
 
   it('finds a version by what it is called', () => {
     const songs = [
-      { title: 'Grace', variantLabel: 'Acoustic' },
-      { title: 'Grace', variantLabel: 'Original' },
+      { title: 'Grace', versionLabel: 'Acoustic' },
+      { title: 'Grace', versionLabel: 'Original' },
     ]
     expect(filterSongs(songs, 'acoustic')).to.deep.equal([songs[0]])
     expect(matchedFields(songs[0], 'ACOUSTIC').label).to.equal(true)

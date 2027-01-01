@@ -3,7 +3,7 @@
 **A cue is on a line, a bar or a section. The one on the whole song is called a note** (the owner, 2027-01-01). They are one kind of record (`ChartCue`), so where this page or
 the code says "cue" of both, a note is a cue whose anchor is the song; what is only of a note is named so (`hasSongNote`, `isSongNote`).
 
-They were "annotations" until then, and what is stored, synced or shared keeps that name: `annotations` in a setlist's entry, in a share and in a person's overlay, `annotation_private`,
+They were "annotations" until then, and what is synced, shared, backed up or kept in local storage still says so (DATA_MODEL.md, "Names"): `annotations` in a setlist's entry, in a share and in a person's overlay, `annotation_private`,
 `annotation_shared` and `annotation_tint` among the chart colours, `font_annotations`, and `annotations` in what the Worker is sent to print (`setlist/print-wire.ts`).
 
 Cues are typed on a chart: dynamics, stops, "drums in", "drop out here". (How many times a section is repeated is the song's structure, and is not suggested as a cue: the owner, 2026-12-28.) Status: built in #97, reworked since.
@@ -17,7 +17,7 @@ anchor (where on the song it sits), and one choice: who sees it.
 - **Just me** (the default): kept on this device, in the setlist's local state, and synced privately through the
   person's own account to their other devices (`overlay-sync.ts`: a moved Personal space's setlists and a church team's),
   so a device wiped and set up again gets them back.
-- **Everyone**: kept in the setlist's entry for the song (`SetlistEntry.annotations`), so it syncs, is
+- **Everyone**: kept in the setlist's entry for the song (`SetlistEntry.cues`), so it syncs, is
   hashed and is exported with the setlist, and everyone who has the setlist sees it.
 
 Anyone who can write the setlist can share one (`atLeast(role, 'writer') && !readOnly`); a reader, or
@@ -144,7 +144,7 @@ record a line of music, an underline, a circle, an arrow.
 **Ink is never shared.** It is always private to the musician who drew it, so Chordless never has
 to serialise and re-render arbitrary vectors or bitmaps across devices and screen sizes. The types
 and the stores enforce it: an `ink` body is accepted only by the private stores, and
-`SetlistEntry.annotations`, share bundles and the export zip cannot carry one. Ink is not built
+`SetlistEntry.cues`, share bundles and the export zip cannot carry one. Ink is not built
 yet; it will reuse the same anchors, live in IndexedDB (strokes are larger than
 localStorage should hold), and be drawn in a box sized in `em` relative to the anchor line, so it
 scales with the font on that musician's own devices.

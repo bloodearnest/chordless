@@ -119,7 +119,7 @@ describe('the setlist page: cues', () => {
           songId: rig.songs[0].id,
           songUuid: rig.songs[0].uuid,
           key: 'G',
-          annotations: [...broken, makeCue('good', { kind: 'song' }) as SharedChartCue],
+          cues: [...broken, makeCue('good', { kind: 'song' }) as SharedChartCue],
         }),
       ],
     })
@@ -133,7 +133,7 @@ describe('the setlist page: cues', () => {
     })
     await waitUntil(() => shown()[0]?.text === 'changed', 'the change to be drawn')
     const kept = async () =>
-      must(must(await rig.db.getSetlist(setlist.id)).songs[0]).annotations as unknown[]
+      must(must(await rig.db.getSetlist(setlist.id)).songs[0]).cues as unknown[]
     await waitUntil(async () => (await kept()).length === 3 && JSON.stringify(await kept()).includes('changed'), 'it to be kept') // biome-ignore format: one line
     expect((await kept()).slice(0, 2)).to.deep.equal(broken)
   })
@@ -156,7 +156,7 @@ describe('the setlist page: cues', () => {
     expect(cues).to.have.length(1)
     expect(cues[0].anchor).to.include({ kind: 'text', line: 0, lineText: 'Amazing grace' })
     // Not in the setlist, which is shared
-    expect(must(await rig.db.getSetlist(setlist.id)).songs[0].annotations).to.equal(undefined)
+    expect(must(await rig.db.getSetlist(setlist.id)).songs[0].cues).to.equal(undefined)
   })
 
   it('keeps the user’s own cue when another song of the page is not there', async () => {
@@ -179,14 +179,14 @@ describe('the setlist page: cues', () => {
 
     expect(display()).to.equal(before)
     expect(shown()).to.deep.equal([{ text: 'all in', shared: true }])
-    const saved = must(await rig.db.getSetlist(setlist.id)).songs[0].annotations as SharedChartCue[]
+    const saved = must(await rig.db.getSetlist(setlist.id)).songs[0].cues as SharedChartCue[]
     expect(saved.map(cue => [cue.anchor, cue.body])).to.deep.equal([
       [
         { kind: 'section', label: 'Verse 1', nth: 0, sectionHead: 'Amazing grace' },
         { kind: 'text', text: 'all in' },
       ],
     ])
-    expect(must(rig.page.currentSetlist).songs[0].annotations).to.have.length(1)
+    expect(must(rig.page.currentSetlist).songs[0].cues).to.have.length(1)
   })
 
   it('keeps a cue on the whole song, for this setlist, above the sections', async () => {
@@ -222,15 +222,13 @@ describe('the setlist page: cues', () => {
       press(root, 'Done')
     })
     await waitUntil(async () => (await stored(0)).notes === '')
-    expect((await stored(0)).annotations?.map(each => each.body.text)).to.deep.equal([
-      'V1 - C - V2',
-    ])
+    expect((await stored(0)).cues?.map(each => each.body.text)).to.deep.equal(['V1 - C - V2'])
 
     const id = must(cueElements(1)[0]).getAttribute('data-cue-id') as string
     ask({ place: 'song' }, { song: 1 }, id)
     await inEditor(root => press(root, 'Delete'))
     await waitUntil(async () => (await stored(1)).notes === '')
-    expect((await stored(1)).annotations).to.equal(undefined)
+    expect((await stored(1)).cues).to.equal(undefined)
     expect(shown(1)).to.deep.equal([])
   })
 
@@ -243,7 +241,7 @@ describe('the setlist page: cues', () => {
     const choices = (root: ShadowRoot) => root.querySelectorAll('input[type="radio"]').length
     await make({ place: 'song' }, 'quiet start', root => expect(choices(root)).to.equal(0))
     const shared = async () =>
-      must(await rig.db.getSetlist(setlist.id)).songs[0].annotations?.map(each => each.body.text)
+      must(await rig.db.getSetlist(setlist.id)).songs[0].cues?.map(each => each.body.text)
     await waitUntil(async () => (await shared())?.length)
     expect(await shared()).to.deep.equal(['quiet start'])
 
@@ -305,7 +303,7 @@ describe('the setlist page: cues', () => {
       loadSetlistCues(setlist.id, { songId: rig.songs[0].id, songUuid: rig.songs[0].uuid })
     ).to.deep.equal([])
     expect(
-      must(await rig.db.getSetlist(setlist.id)).songs[0].annotations?.map(cue => cue.id)
+      must(await rig.db.getSetlist(setlist.id)).songs[0].cues?.map(cue => cue.id)
     ).to.deep.equal([id])
   })
 
@@ -532,10 +530,8 @@ describe('the setlist page: cues', () => {
     expect(shown(0)).to.deep.equal([])
     expect(shown(1).map(cue => cue.text)).to.have.members(['team', 'mine'])
     const stored = must(await rig.db.getSetlist(setlist.id)).songs
-    expect(stored[0].annotations).to.equal(undefined)
-    expect(stored[1].annotations?.map(cue => cue.body)).to.deep.equal([
-      { kind: 'text', text: 'team' },
-    ])
+    expect(stored[0].cues).to.equal(undefined)
+    expect(stored[1].cues?.map(cue => cue.body)).to.deep.equal([{ kind: 'text', text: 'team' }])
 
     // An edit after the move is the moved song's, and so is its Undo
     await make({ place: 'title' }, 'later', () => {}, { song: 1 })
@@ -550,8 +546,8 @@ describe('the setlist page: cues', () => {
     must(shownToast()?.action).run()
     await rig.flush()
     const again = must(await rig.db.getSetlist(setlist.id)).songs
-    expect(again[0].annotations).to.equal(undefined)
-    expect(again[1].annotations).to.have.length(1)
+    expect(again[0].cues).to.equal(undefined)
+    expect(again[1].cues).to.have.length(1)
 
     await rig.page.renderSetlist(setlist.id)
     await drawAll()
@@ -577,9 +573,9 @@ describe('the setlist page: cues', () => {
       modified: '',
     }
     await rig.page.setCues(1, [cue])
-    expect(must(await rig.db.getSetlist(setlist.id)).songs[1].annotations).to.deep.equal([cue])
+    expect(must(await rig.db.getSetlist(setlist.id)).songs[1].cues).to.deep.equal([cue])
     await rig.page.setCues(1, [])
-    expect('annotations' in must(await rig.db.getSetlist(setlist.id)).songs[1]).to.equal(false)
+    expect('cues' in must(await rig.db.getSetlist(setlist.id)).songs[1]).to.equal(false)
   })
 
   describe('when the chart is fixed', () => {
@@ -627,7 +623,7 @@ describe('the setlist page: cues', () => {
 
       // (finding it again writes nothing: the setlist is as it was)
       const stored = async () =>
-        must(await rig.db.getSetlist(setlist.id)).songs[0].annotations?.[0]?.anchor
+        must(await rig.db.getSetlist(setlist.id)).songs[0].cues?.[0]?.anchor
       expect(await stored()).to.include({ line: 0 })
       await rig.page.cues.healShared()
       expect(await stored()).to.include({ line: 1 })
@@ -644,7 +640,7 @@ describe('the setlist page: cues', () => {
       } finally {
         song.parsed = parsed
       }
-      expect(must(await rig.db.getSetlist(setlist.id)).songs[0].annotations).to.have.length(1)
+      expect(must(await rig.db.getSetlist(setlist.id)).songs[0].cues).to.have.length(1)
     })
 
     it('says nothing, and carries on, when where a cue is cannot be kept', async () => {
@@ -674,7 +670,7 @@ describe('the setlist page: cues', () => {
         songUuid: rig.songs[0].uuid,
         key: 'G',
       })
-      entry.annotations = [
+      entry.cues = [
         {
           id: 'a1',
           anchor: {
@@ -697,7 +693,7 @@ describe('the setlist page: cues', () => {
       })
       expect(shown()).to.deep.equal([{ text: 'from the leader', shared: true }])
       await rig.page.cues.healShared()
-      const stored = must(await rig.db.getSetlist(setlist.id)).songs[0].annotations?.[0]
+      const stored = must(await rig.db.getSetlist(setlist.id)).songs[0].cues?.[0]
       expect(stored?.anchor).to.include({ line: 0 })
     })
   })

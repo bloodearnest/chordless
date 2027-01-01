@@ -648,7 +648,7 @@ describe('import-steps', () => {
       const labels = async (id: string) =>
         (await db.getSongVersions(id))
           .sort((a, b) => Number(b.isDefault) - Number(a.isDefault))
-          .map(({ variantLabel }) => variantLabel)
+          .map(({ versionLabel }) => versionLabel)
       const first = await mine('Named new')
       const one = await steps(own('Named new'))
       expect(one.$('.name').getAttribute('aria-label')).to.equal('Name for the new version')
@@ -659,7 +659,7 @@ describe('import-steps', () => {
 
       const second = await mine('Named mine')
       await db.updateSong(second.uuid, song => {
-        song.variantLabel = 'With the band'
+        song.versionLabel = 'With the band'
       })
       const two = await steps(own('Named mine'))
       const which = two.$('.which') as HTMLSelectElement
@@ -698,7 +698,7 @@ describe('import-steps', () => {
       )
       const numbers = async () =>
         Object.fromEntries(
-          (await db.getAllSongs()).map(song => [song.variantLabel, song.ccliNumber])
+          (await db.getAllSongs()).map(song => [song.versionLabel, song.ccliNumber])
         )
 
       // (the same words and chords: it would be brought up to date with nothing asked, but for its number)
@@ -792,7 +792,7 @@ describe('import-steps', () => {
         chartText('Carol', { chord, head: `{ccli: ${ccli}}\n{artist: Arranged by ${arranger}}` })
       const mine = (chord: string) => own('Carol', chartText('Carol', { chord }))
       const reported = async (label: string) =>
-        (await db.getAllSongs()).find(song => song.variantLabel === label)?.ccliNumber
+        (await db.getAllSongs()).find(song => song.versionLabel === label)?.ccliNumber
       const keep = async (whole: WaitingImport, name: string, as?: string) => {
         const { $, has, press, save } = await steps(whole)
         const input = $('.name') as HTMLInputElement

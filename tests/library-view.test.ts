@@ -178,7 +178,7 @@ describe('the library view, with a song open', function () {
     it('offers a deleted chart in edit mode and restores the same song from the library', async () => {
       await open()
       const original = must(await db.getSong(keyless.uuid))
-      await db.saveSong({ ...original, variantLabel: '' })
+      await db.saveSong({ ...original, versionLabel: '' })
       await db.setSongDeleted(keyless.uuid, true)
       try {
         const restore = () => view.querySelector<HTMLButtonElement>('.deleted-songs button')

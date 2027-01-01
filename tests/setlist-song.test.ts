@@ -55,9 +55,9 @@ describe('SetlistSong', () => {
     const songData = {
       uuid: uniqueName(),
       id: 'ccli-12345',
-      variantOf: null,
+      versionOf: null,
       isDefault: true,
-      variantLabel: 'Original',
+      versionLabel: 'Original',
       chordproFileId: chordproFileId,
       ccliNumber: '12345',
       title: 'Amazing Grace',

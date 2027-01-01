@@ -5,7 +5,8 @@
  */
 
 import type { SetlistStructure } from '../src/js/chart/setlist-structure.ts'
-import type { ChartCue, SectionState, SetlistEntry } from '../src/js/data-types.ts'
+import type { ChartCue, SectionState } from '../src/js/data-types.ts'
+import type { EntryOutside } from '../src/js/field-names.ts'
 import type { SongUserPrefs } from '../src/js/library/song-user-prefs.ts'
 import type { StoredState } from '../src/js/setlist/local-state.ts'
 import type { SongBundle } from '../src/js/sync/library-song-sync.ts'
@@ -80,7 +81,7 @@ const state: Required<Omit<StoredState, 'notes'>> = {
 }
 /** (without what is only of a received share, or on this device: `deletedChart`, and what this version does not know) */
 const added: Required<
-  Omit<SetlistEntry, 'deletedChart' | 'spaceDataExtra' | 'unknown' | 'annotations' | 'structure'>
+  Omit<EntryOutside, 'deletedChart' | 'spaceDataExtra' | 'unknown' | 'annotations' | 'structure'>
 > = {
   order: 2,
   songId: 'z',

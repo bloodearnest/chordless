@@ -193,7 +193,7 @@ describe('the setlist page: a setlist someone else leads', () => {
     await rig.page.setCues(0, [
       { id: 'a', anchor: { kind: 'song' }, body: { kind: 'text', text: 'Slowly' } } as never,
     ])
-    expect((await songsOf(setlist.id))[0].annotations?.length).to.equal(1)
+    expect((await songsOf(setlist.id))[0].cues?.length).to.equal(1)
     expect(asking()).to.equal(false)
   })
 

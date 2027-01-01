@@ -110,7 +110,7 @@ export async function copySongs(
       destination,
       chordpro.content,
       {
-        variantLabel: label ?? (song.variantLabel || 'Copied'),
+        versionLabel: label ?? (song.versionLabel || 'Copied'),
         // (a copy keeps where the song came from, and when: not that it was copied)
         importSource: song.importSource,
         importDate: song.importDate,

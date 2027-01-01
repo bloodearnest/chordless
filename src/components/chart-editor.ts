@@ -173,7 +173,7 @@ export class ChartEditor extends LitElement {
       }
       this._text = draft?.text ?? before
       this._key = keyOf(this._text)
-      this._label = draft?.label ?? (inPlace ? song.variantLabel : t('chart-edit-name-default'))
+      this._label = draft?.label ?? (inPlace ? song.versionLabel : t('chart-edit-name-default'))
       this._byDefault = inPlace && song.isDefault
       this._problem = ''
       await this.#open()

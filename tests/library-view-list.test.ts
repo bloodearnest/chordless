@@ -38,7 +38,7 @@ suppressConsoleLogs()
 const ALPHA =
   '{title: Alpha Song}\n{key: G}\n{tempo: 80}\n{time: 4/4}\n\n{comment: Verse}\n[G]Alpha words'
 const BETA = '{title: Beta Song}\n{key: D}\n\n{comment: Verse}\n[D]Beta words'
-const ADD = { variantLabel: 'Test', importSource: 'test', makeDefault: 'first' } as const
+const ADD = { versionLabel: 'Test', importSource: 'test', makeDefault: 'first' } as const
 
 describe('the library view', () => {
   let before: string | null
@@ -304,7 +304,7 @@ describe('the library view', () => {
       await addChart(db, ALPHA, ADD)
       const acoustic = await addChart(db, ALPHA.replace('[G]Alpha', '[A]Alpha'), {
         ...ADD,
-        variantLabel: 'Acoustic',
+        versionLabel: 'Acoustic',
       })
       await open()
       expect(titles()).to.have.length(1)

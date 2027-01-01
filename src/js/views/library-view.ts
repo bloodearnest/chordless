@@ -280,7 +280,7 @@ export class LibraryView extends PageView {
           song => html`
           <li>
             ${song.title}
-            <span>${[spaceTitle(song.space), givenName(song), song.kind].filter(Boolean).join(' · ')}</span>
+            <span>${[spaceTitle(song.space), givenName({ versionLabel: song.variantLabel }), song.kind].filter(Boolean).join(' · ')}</span>
             <button type="button" class="btn" aria-label=${t('library-restore-song', { title: song.title })}
               @click=${() => this.#restoreSong(song.space.id, song.songUuid)}>${t('library-restore')}</button>
           </li>

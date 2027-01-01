@@ -647,10 +647,10 @@ async function repair(db: ChordlessDB, plan: RepairPlan): Promise<RepairReport> 
     // default left, the one kept is it
     const left = (await db.getAllSongs()).filter(song => song.id === group.keep.id)
     for (const song of left) {
-      if (song.variantOf && gone.has(song.variantOf)) {
+      if (song.versionOf && gone.has(song.versionOf)) {
         await db.saveSong({
           ...song,
-          variantOf: song.uuid === group.keep.uuid ? null : group.keep.uuid,
+          versionOf: song.uuid === group.keep.uuid ? null : group.keep.uuid,
         })
       }
     }
@@ -659,7 +659,7 @@ async function repair(db: ChordlessDB, plan: RepairPlan): Promise<RepairReport> 
       song => song.id === group.keep.id && song.isDefault
     )
     if (kept && !stillDefault) {
-      await db.saveSong({ ...kept, isDefault: true, variantOf: null })
+      await db.saveSong({ ...kept, isDefault: true, versionOf: null })
     }
   }
   // Last, so that a song folded into another is not also merged: the records, as they are now

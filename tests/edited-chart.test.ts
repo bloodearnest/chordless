@@ -101,8 +101,8 @@ describe('an edited chart', () => {
       expect(saved.uuid).to.not.equal(from.uuid)
       expect(saved).to.include({
         id: from.id,
-        variantOf: from.uuid,
-        variantLabel: 'Jazzy',
+        versionOf: from.uuid,
+        versionLabel: 'Jazzy',
         isDefault: false,
         importUser: 'Jo',
       })
@@ -117,7 +117,7 @@ describe('an edited chart', () => {
       const from = await song()
       const arrangement = await createSong(
         chart('[D]Amazing').replace('22025', '99'),
-        { importSource: 'songselect', id: from.id, forceNew: true, variantOf: from.uuid },
+        { importSource: 'songselect', id: from.id, forceNew: true, versionOf: from.uuid },
         db
       )
       expect(arrangement).to.include({ id: from.id, ccliNumber: '99' })
@@ -160,13 +160,13 @@ describe('an edited chart', () => {
         byDefault: true,
       })
       expect(again.song.uuid).to.equal(mine.uuid)
-      expect(again.song).to.include({ variantLabel: 'Jazzier', isDefault: true })
+      expect(again.song).to.include({ versionLabel: 'Jazzier', isDefault: true })
       expect(await text(mine.uuid)).to.contain('[Am]')
       expect(await shown()).to.have.members([from.uuid, mine.uuid])
 
       expect(await again.undo()).to.equal(mine.uuid)
       expect(await text(mine.uuid)).to.equal(first)
-      expect(await row(mine.uuid)).to.include({ variantLabel: 'Jazzy', isDefault: false })
+      expect(await row(mine.uuid)).to.include({ versionLabel: 'Jazzy', isDefault: false })
       expect((await row(from.uuid)).isDefault).to.equal(true)
     })
 
@@ -176,7 +176,7 @@ describe('an edited chart', () => {
       const { song: mine } = await saveEdit(db, from.uuid, chart('[Em]Amazing'), choices)
       const { undo } = await saveEdit(db, mine.uuid, chart('[Am]Amazing'), choices)
       await undo()
-      expect(await row(mine.uuid)).to.include({ variantLabel: 'Jazzy', isDefault: true })
+      expect(await row(mine.uuid)).to.include({ versionLabel: 'Jazzy', isDefault: true })
       expect(await text(mine.uuid)).to.contain('[Em]')
     })
   })
@@ -267,7 +267,7 @@ describe('an edited chart', () => {
       const from = await song()
       const sheet = await createSong(
         TEXT,
-        { importSource, forceNew: true, variantOf: from.uuid, ccliNumber: '22025' },
+        { importSource, forceNew: true, versionOf: from.uuid, ccliNumber: '22025' },
         db
       )
       await db.saveScore(scoreRecord(sheet.uuid, XML, 'G'))
@@ -280,8 +280,8 @@ describe('an edited chart', () => {
       const from = await sheetVersion()
       const { song: saved } = await saveOnSheet(db, from.uuid, E_MINOR, NEW)
       expect(saved).to.include({
-        variantOf: from.uuid,
-        variantLabel: 'Jazzy',
+        versionOf: from.uuid,
+        versionLabel: 'Jazzy',
         importSource: 'edited-lead-sheet',
         importUser: 'Jo',
         isDefault: false,
@@ -325,14 +325,14 @@ describe('an edited chart', () => {
         { ...NEW, label: 'Jazzier' }
       )
       expect(saved.uuid).to.equal(first.uuid)
-      expect(saved.variantLabel).to.equal('Jazzier')
+      expect(saved.versionLabel).to.equal('Jazzier')
       expect(await text(first.uuid))
         .to.contain('[Em]Red')
         .and.not.contain('[D]')
       expect(await xml(first.uuid)).to.not.equal(before[1])
       expect(await undo()).to.equal(first.uuid)
       expect([await text(first.uuid), await xml(first.uuid)]).to.deep.equal(before)
-      expect((await row(first.uuid)).variantLabel).to.equal('Jazzy')
+      expect((await row(first.uuid)).versionLabel).to.equal('Jazzy')
     })
 
     it('stay on their sheet when the text of that version is edited: the text is a version with no sheet', async () => {
@@ -471,7 +471,7 @@ describe('an edited chart', () => {
     it('cannot be changed where the chart was not made from its sheet, or either is not here', async () => {
       const from = await sheetVersion()
       expect(must(await sheetToEdit(db, from)).traced.chords).to.have.length(3)
-      expect(await sheetToEdit(db, await row(must(from.variantOf)))).to.equal(null)
+      expect(await sheetToEdit(db, await row(must(from.versionOf)))).to.equal(null)
       expect(await sheetToEdit(db, { ...from, chordproFileId: 'gone' })).to.equal(null)
       await db.deleteScore(from.uuid)
       expect(await sheetToEdit(db, from)).to.equal(null)

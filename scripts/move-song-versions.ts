@@ -190,9 +190,9 @@ function recordOf(row: Row, importSource: string | null): SongRecord {
   return {
     uuid: row.song_uuid,
     id: row.song_id,
-    variantOf: row.variant_of,
+    versionOf: row.variant_of,
     isDefault: row.is_default === 1,
-    variantLabel: row.variant_label,
+    versionLabel: row.variant_label,
     chordproFileId: `file-${row.song_uuid}`,
     ccliNumber: row.ccli,
     title: row.title,
@@ -342,8 +342,8 @@ function change(row: Row, song: SongRecord, bundle: Bundle, form: FormDocument) 
   const values = {
     song_key: song.key,
     is_default: Number(song.isDefault),
-    variant_of: song.variantOf,
-    variant_label: song.variantLabel,
+    variant_of: song.versionOf,
+    variant_label: song.versionLabel,
     import_source: song.importSource || null,
     has_score: Number(bundle.musicxml !== null),
     generator,
@@ -380,8 +380,8 @@ function add(row: Row, song: SongRecord, bundle: Bundle, form: FormDocument) {
     song_key: song.key,
     licence: song.licence ?? null,
     is_default: Number(song.isDefault),
-    variant_of: song.variantOf,
-    variant_label: song.variantLabel,
+    variant_of: song.versionOf,
+    variant_label: song.versionLabel,
     content_hash: hash,
     bundle_ref: ref,
     source_history: row.source_history,
@@ -489,8 +489,8 @@ for (const songId of songIds) {
           // (the song's other versions, a person's own: not of the pair)
           if (row && row !== chartRow && row !== sheetRow) continue
           // (made before the name was settled, and nobody has given it another)
-          if (row === sheetRow && song.variantLabel === 'SongSelect Lead Sheet')
-            song.variantLabel = UNNAMED
+          if (row === sheetRow && song.versionLabel === 'SongSelect Lead Sheet')
+            song.versionLabel = UNNAMED
           const bundle = local.bundle(song)
           const kept = row?.form ? (JSON.parse(row.form) as FormDocument) : null
           const form =

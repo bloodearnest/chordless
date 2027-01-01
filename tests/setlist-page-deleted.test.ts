@@ -22,7 +22,7 @@ describe('a setlist with a song that was deleted', () => {
     const song = must(await rig.db.getSong(uuid))
     const { uuid: now } = await createSong(
       chartOf(song.title, 'A'),
-      { forceNew: true, variantLabel: 'Leadsheet', ccliNumber: song.ccliNumber, title: song.title },
+      { forceNew: true, versionLabel: 'Leadsheet', ccliNumber: song.ccliNumber, title: song.title },
       rig.db
     )
     await rig.db.updateSong(now, each => {
@@ -67,7 +67,7 @@ describe('a setlist with a song that was deleted', () => {
       const song = must(await rig.db.getSong(now))
       const { uuid: other } = await createSong(
         chartOf(song.title, 'E'),
-        { forceNew: true, variantLabel: 'Arr. T', title: song.title },
+        { forceNew: true, versionLabel: 'Arr. T', title: song.title },
         rig.db
       )
       await rig.db.updateSong(other, each => {
@@ -154,7 +154,7 @@ describe('a setlist with a song that was deleted', () => {
         new Promise(resolve =>
           answers.push(() =>
             resolve([
-              { uuid: `new-${id}`, id, isDefault: true, variantLabel: id, importSource: '' },
+              { uuid: `new-${id}`, id, isDefault: true, versionLabel: id, importSource: '' },
             ])
           )
         ),

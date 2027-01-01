@@ -53,7 +53,7 @@ describe('space-card', () => {
     const db = new ChordlessDB(created.id)
     await db.init()
     await addChart(db, '{title: Alpha}\n{key: G}\n[G]Alpha line', {
-      variantLabel: 'Original',
+      versionLabel: 'Original',
       importSource: 'test',
       makeDefault: 'first',
     })

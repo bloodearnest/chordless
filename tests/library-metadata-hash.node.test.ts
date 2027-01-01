@@ -29,7 +29,7 @@ const song = (overrides: Record<string, unknown> = {}): SongRecord =>
     ccliNumber: '1',
     key: 'Ab',
     isDefault: true,
-    variantLabel: 'Original',
+    versionLabel: 'Original',
     importSource: 'songselect',
     ...overrides,
   } as never) as unknown as SongRecord
@@ -77,7 +77,7 @@ const WHOLE_TEXT =
   '{"songId":"ccli-1","title":"Who Else","ccli":"1","key":"Ab","licence":"123456","isDefault":false,"variantOf":"u0","variantLabel":"Original","importSource":"songselect-lead-sheet","generator":4,"detection":{"detector":1},"form":{"v":3,"structures":{"edited":{"steps":["a"]}}}}'
 
 test('the details of a song with all of them are what they were, in the same order, on both sides', () => {
-  const { id: songId, ccliNumber: ccli, title, key, variantLabel } = song()
+  const { id: songId, ccliNumber: ccli, title, key, versionLabel: variantLabel } = song()
   const remote = {
     songUuid: 'u1',
     songId,
@@ -87,7 +87,7 @@ test('the details of a song with all of them are what they were, in the same ord
     variantLabel,
     ...WHOLE,
   } as unknown as SpaceSong
-  assert.equal(JSON.stringify(metadata(song(WHOLE))), WHOLE_TEXT)
+  assert.equal(JSON.stringify(metadata(song({ ...WHOLE, versionOf: WHOLE.variantOf }))), WHOLE_TEXT)
   assert.equal(JSON.stringify(remoteMetadata(remote)), WHOLE_TEXT)
 })
 

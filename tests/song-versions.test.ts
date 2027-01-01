@@ -54,7 +54,7 @@ describe('the versions of a song', () => {
         ccliNumber: '1',
         title: 'Amazing',
         titleNormalized: 'amazing',
-        variantLabel: 'Original',
+        versionLabel: 'Original',
         importDate: '2026-01-01',
         key: 'G',
         ...overrides,
@@ -82,9 +82,9 @@ describe('the versions of a song', () => {
   it('was played when it was in a setlist, or the chart its lead sheet stands for, and not when another was', async () => {
     const detection = { key: true, sections: [] }
     await add('sheet', { importSource: 'songselect-lead-sheet', detection })
-    await add('chart', { importSource: 'songselect', isDefault: false, variantOf: 'sheet' })
+    await add('chart', { importSource: 'songselect', isDefault: false, versionOf: 'sheet' })
     // (made from the chart, which does not make it the same)
-    await add('mine', { importSource: 'file', isDefault: false, variantOf: 'chart' })
+    await add('mine', { importSource: 'file', isDefault: false, versionOf: 'chart' })
     await add('unused', { importSource: 'file', isDefault: false })
     await add('gone', { importSource: 'file', isDefault: false })
     await db.setSongDeleted('gone', true)
@@ -183,9 +183,9 @@ describe('the versions of a song', () => {
 
     it('renames a version, with nothing meaning "Original", and marks it changed for sync', async () => {
       await add('a')
-      expect((await renameVersion(db, 'a', '  Acoustic  ')).variantLabel).to.equal('Acoustic')
+      expect((await renameVersion(db, 'a', '  Acoustic  ')).versionLabel).to.equal('Acoustic')
       expect((await get('a')).metadataChangedAt).to.be.a('string')
-      expect((await renameVersion(db, 'a', ' ')).variantLabel).to.equal('Original')
+      expect((await renameVersion(db, 'a', ' ')).versionLabel).to.equal('Original')
       let failure = ''
       await renameVersion(db, 'nobody', 'x').catch(error => {
         failure = error.message
@@ -195,7 +195,7 @@ describe('the versions of a song', () => {
 
     it('makes another version the default, marking both changed', async () => {
       await add('a')
-      await add('b', { isDefault: false, variantOf: 'a' })
+      await add('b', { isDefault: false, versionOf: 'a' })
       await makeDefault(db, 'b')
       expect((await get('a')).isDefault).to.equal(false)
       expect((await get('b')).isDefault).to.equal(true)
@@ -210,7 +210,7 @@ describe('the versions of a song', () => {
         id: 'title-amazing',
         ccliNumber: null,
         title: 'amazing',
-        variantLabel: 'Original',
+        versionLabel: 'Original',
         ...extra,
       })
 
@@ -237,8 +237,8 @@ describe('the versions of a song', () => {
       expect(hand.ccliNumber).to.equal('1')
       expect(hand.title).to.equal('Amazing')
       expect(hand.isDefault).to.equal(false)
-      expect(hand.variantOf).to.equal('official')
-      expect(hand.variantLabel).to.equal('Simon, acoustic')
+      expect(hand.versionOf).to.equal('official')
+      expect(hand.versionLabel).to.equal('Simon, acoustic')
       expect(hand.metadataChangedAt).to.be.a('string')
       expect((await get('official')).isDefault).to.equal(true)
       expect(must(await db.getSetlist(setlist.id)).songs[0]).to.include({
@@ -254,14 +254,14 @@ describe('the versions of a song', () => {
 
     it('calls it what it was called, else "Alternate", when no name is given', async () => {
       await add('official')
-      await handMade({ variantLabel: 'Kings Kaleidoscope version' })
+      await handMade({ versionLabel: 'Kings Kaleidoscope version' })
       await linkSong(db, 'title-amazing', 'ccli-1')
-      expect((await get('hand')).variantLabel).to.equal('Kings Kaleidoscope version')
+      expect((await get('hand')).versionLabel).to.equal('Kings Kaleidoscope version')
 
       await db.deleteSong('hand')
       await handMade()
       await linkSong(db, 'title-amazing', 'ccli-1')
-      expect((await get('hand')).variantLabel).to.equal('Alternate')
+      expect((await get('hand')).versionLabel).to.equal('Alternate')
     })
 
     it("takes all of the song's versions, the others staying versions", async () => {
@@ -271,8 +271,8 @@ describe('the versions of a song', () => {
         id: 'title-amazing',
         ccliNumber: null,
         isDefault: false,
-        variantOf: 'hand',
-        variantLabel: 'Acoustic',
+        versionOf: 'hand',
+        versionLabel: 'Acoustic',
       })
       await linkSong(db, 'title-amazing', 'ccli-1')
       expect((await versionsOf(db, 'ccli-1')).map(song => song.uuid).sort()).to.deep.equal([
@@ -281,8 +281,8 @@ describe('the versions of a song', () => {
         'official',
       ])
       expect((await get('hand-two')).isDefault).to.equal(false)
-      expect((await get('hand-two')).variantOf).to.equal('hand')
-      expect((await get('hand-two')).variantLabel).to.equal('Acoustic')
+      expect((await get('hand-two')).versionOf).to.equal('hand')
+      expect((await get('hand-two')).versionLabel).to.equal('Acoustic')
     })
 
     it('will not fold a song into itself, or into one that is not there', async () => {
@@ -303,7 +303,7 @@ describe('the versions of a song', () => {
   describe('deleting a version', () => {
     it('hides a version and leaves existing setlist entries on that version', async () => {
       await add('default', { key: 'Eb' })
-      await add('second', { isDefault: false, variantOf: 'default', key: 'E', tempo: 70 })
+      await add('second', { isDefault: false, versionOf: 'default', key: 'E', tempo: 70 })
       const setlist = makeSetlist({
         songs: [makeEntry({ songUuid: 'second', songId: 'ccli-1', key: null, tempo: null })],
       })
@@ -322,15 +322,15 @@ describe('the versions of a song', () => {
 
     it('falls back to an active version and restores the original default', async () => {
       await add('default')
-      await add('old', { isDefault: false, variantOf: 'default', importDate: '2026-02-01' })
-      await add('new', { isDefault: false, variantOf: 'default', importDate: '2026-03-01' })
+      await add('old', { isDefault: false, versionOf: 'default', importDate: '2026-02-01' })
+      await add('new', { isDefault: false, versionOf: 'default', importDate: '2026-03-01' })
       const kept = await deleteVersion(db, 'default')
       expect(kept.uuid).to.equal('old')
       expect((await db.getSongVersions('ccli-1')).map(song => song.uuid).sort()).to.deep.equal([
         'new',
         'old',
       ])
-      expect((await get('new')).variantOf).to.equal('default')
+      expect((await get('new')).versionOf).to.equal('default')
       await db.setSongDeleted('default', false)
       expect((await db.getDefaultSongVersion('ccli-1'))?.uuid).to.equal('default')
     })
@@ -346,10 +346,10 @@ describe('the versions of a song', () => {
 
     it('leaves the others alone when a version nothing hangs from is deleted', async () => {
       await add('default')
-      await add('a', { isDefault: false, variantOf: 'default' })
-      await add('b', { isDefault: false, variantOf: 'default' })
+      await add('a', { isDefault: false, versionOf: 'default' })
+      await add('b', { isDefault: false, versionOf: 'default' })
       await deleteVersion(db, 'a')
-      expect((await get('b')).variantOf).to.equal('default')
+      expect((await get('b')).versionOf).to.equal('default')
       expect((await get('default')).metadataChangedAt).to.equal(undefined)
     })
 
@@ -413,7 +413,7 @@ describe('the versions of a song', () => {
         importSource: 'songselect-lead-sheet',
         detection: { key: true, sections: [] },
       })
-      await add('chart', { importSource: 'songselect', isDefault: false, variantOf: 'sheet' })
+      await add('chart', { importSource: 'songselect', isDefault: false, versionOf: 'sheet' })
       await deleteOnlyVersion(db, 'sheet')
       expect(await db.getAllSongs()).to.deep.equal([])
       expect((await db.getSong('chart'))?.deletedAt).to.be.a('string')
@@ -421,7 +421,7 @@ describe('the versions of a song', () => {
 
     it('is not for a song with other versions, or a song that is not there', async () => {
       await add('a')
-      await add('b', { isDefault: false, variantOf: 'a' })
+      await add('b', { isDefault: false, versionOf: 'a' })
       const failure = async (uuid: string) => {
         let message = ''
         await deleteOnlyVersion(db, uuid).catch(error => {
@@ -569,7 +569,7 @@ describe('the versions of a song', () => {
       await add('official')
       await add('hand', { id: 'title-amazing', ccliNumber: null })
       await linkSong(db, 'title-amazing', 'ccli-1')
-      expect((await get('hand')).variantOf).to.equal('official')
+      expect((await get('hand')).versionOf).to.equal('official')
     })
   })
 })

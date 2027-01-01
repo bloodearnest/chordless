@@ -19,9 +19,9 @@ const song = (): SongRecord =>
   ({
     uuid: 'chart',
     id: 'ccli-1',
-    variantOf: null,
+    versionOf: null,
     isDefault: true,
-    variantLabel: 'Original',
+    versionLabel: 'Original',
     chordproFileId: 'chart-file',
     ccliNumber: '1',
     title: 'Holy',
@@ -114,7 +114,7 @@ describe('importLeadSheet', () => {
     assert.equal(key.matches, false)
     assert.equal(key.otherKey, true)
     assert.equal(key.both, true)
-    assert.equal(key.version?.variantOf, 'chart')
+    assert.equal(key.version?.versionOf, 'chart')
     assert.equal(key.version?.isDefault, true)
     assert.equal(key.version?.key, 'D')
     assert.equal(songs.size, 2)

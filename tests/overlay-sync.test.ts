@@ -1,4 +1,5 @@
 import { expect } from '@open-wc/testing'
+import type { SharedChartCue } from '../src/js/data-types.ts'
 import { ChordlessDB } from '../src/js/db.ts'
 import { SetlistStateTakenEvent } from '../src/js/setlist/local-state.ts'
 import { syncOverlays } from '../src/js/sync/overlay-sync.ts'
@@ -226,6 +227,32 @@ describe('syncing what a person keeps for themselves', () => {
     ])
   })
 
+  it('sends the cues on a song a person added by the name every app knows, where it was, and sends nothing again', async () => {
+    const server = new Server()
+    const one = await device(server)
+    const cues = [{ id: 'cue', anchor: { kind: 'song' } }] as unknown as SharedChartCue[]
+    const added = makeEntry({ songUuid: 'uuid-mine', local: true, order: 1 })
+    const setlist = must(await one.db.getSetlist('set'))
+    await one.db.saveSetlist({
+      ...setlist,
+      songs: [...setlist.songs, { cues, ...added }],
+    })
+    const kept = must(await one.db.getSetlist('set')).songs[1]
+    await one.sync()
+    const sent = server.body.setlists.set as { local: unknown[] }
+    // (the text of it is hashed, so the order of the fields matters too)
+    expect(JSON.stringify(sent.local)).to.equal(
+      JSON.stringify([kept]).replace('"cues"', '"annotations"')
+    )
+    expect(sent.local[0]).to.have.deep.property('annotations', cues)
+    expect(await one.sync()).to.deep.equal({ sent: 0, taken: 0 })
+
+    const two = await device(server)
+    await two.sync()
+    expect(must(await two.db.getSetlist('set')).songs[1]).to.deep.equal(kept)
+    expect(await two.sync()).to.deep.equal({ sent: 0, taken: 0 })
+  })
+
   it('keeps what is here over what changed in both places, and sends it', async () => {
     const server = new Server()
     const one = await device(server)
@@ -326,7 +353,7 @@ describe('syncing what a person keeps for themselves', () => {
     const server = new Server()
     const one = await device(server)
     await one.db.saveSong(
-      makeSong({ uuid: 'uuid-alt', id: 'title-two', isDefault: false, variantLabel: 'Alt' })
+      makeSong({ uuid: 'uuid-alt', id: 'title-two', isDefault: false, versionLabel: 'Alt' })
     )
     await one.db.saveSong(
       makeSong({

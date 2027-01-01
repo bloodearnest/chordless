@@ -85,7 +85,7 @@ Only the people above change these:
 - the songs in the setlist, their order, and removing one;
 - each song's **key** and **tempo**, and which **version** of the song it uses;
 - the setlist's details (date, type, name, leader);
-- **shared cues**: those made with "Everyone" (`SetlistEntry.annotations`).
+- **shared cues**: those made with "Everyone" (`SetlistEntry.cues`).
 
 The point is **protection against accidents**, not a question of trust: a key knocked while someone tries
 to scroll should not reach the whole band. So the controls are not offered to anyone else, and those who may

@@ -60,7 +60,7 @@ export const renderSourceTags = (
 
 type Shown = Pick<
   SongRecord,
-  'uuid' | 'isDefault' | 'variantLabel' | 'variantOf' | 'importSource' | 'detection'
+  'uuid' | 'isDefault' | 'versionLabel' | 'versionOf' | 'importSource' | 'detection'
 >
 
 /**

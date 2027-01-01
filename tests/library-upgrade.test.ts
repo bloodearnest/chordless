@@ -79,7 +79,7 @@ describe('a device upgraded from an older build, with a realistic library', () =
     const origins = new Set(library.songs.map(entry => entry.song.importSource))
     expect(origins.size, 'songs came in several ways').to.be.greaterThan(2)
     expect(
-      library.songs.some(entry => entry.song.variantOf),
+      library.songs.some(entry => entry.song.versionOf),
       'there are versions'
     ).to.equal(true)
     expect(

@@ -6,9 +6,9 @@ without its folder (`score/score-read.ts`), so that it can be named in a doc, fo
 | Folder | What is in it |
 |---|---|
 | `account` | signing in, the person's account, and calls to the Worker as them |
-| `annotations` | notes on a chart (CUES.md) |
 | `app` | the shell: routes, starting, updating and installing the app, the service worker, what the device stores, help |
 | `chart` | a chart as text and as sections: reading it, its form and structures, keys and transposing, and the chart made from a lead sheet |
+| `cues` | what is written on a chart: cues and notes (CUES.md) |
 | `import` | songs and setlists on their way in: files, lead sheets, emails and SongSelect (IMPORT_WIZARD.md, EMAIL_IMPORT.md) |
 | `library` | songs as they are kept: reading, adding and changing them, their versions, and editing a chart |
 | `media` | pads, the click and the media player |

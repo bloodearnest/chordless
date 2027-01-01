@@ -91,7 +91,7 @@ describe('describing what a setlist changed', () => {
       modified: '',
     })
     const withCues = (...cues: ReturnType<typeof cue>[]) =>
-      setlist([song('a', { annotations: cues }), song('b')])
+      setlist([song('a', { cues }), song('b')])
 
     it('says when a song’s cues changed: added, edited or removed; and when its older note text did', () => {
       const none = withCues()
@@ -111,7 +111,7 @@ describe('describing what a setlist changed', () => {
         ...cue('2', 'drums in'),
         anchor: { kind: 'section' as const, label: 'Chorus', nth: 0 },
       }
-      const withCue = setlist([song('a', { annotations: [onSection] }), song('b')])
+      const withCue = setlist([song('a', { cues: [onSection] }), song('b')])
       assert.deepEqual(describe_(withCues(), withCue), ['A: cues changed'])
       assert.deepEqual(describe_(withCue, withCues(cue('1', 'softly'))), [
         'A: note changed',
@@ -146,8 +146,8 @@ describe('describing what a setlist changed', () => {
     })
 
     it('treats a song with no cues as one with none', () => {
-      const bare = { ...song('a'), annotations: undefined } as unknown as SetlistEntry
-      assert.deepEqual(describe_(setlist([bare]), setlist([{ ...song('a'), annotations: [] }])), [])
+      const bare = { ...song('a'), cues: undefined } as unknown as SetlistEntry
+      assert.deepEqual(describe_(setlist([bare]), setlist([{ ...song('a'), cues: [] }])), [])
     })
 
     it('says nothing for the same cues in another order, or for none to none', () => {

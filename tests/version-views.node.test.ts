@@ -7,7 +7,7 @@ const song = (over: Partial<SongRecord> = {}): SongRecord =>
   ({
     uuid: 'a',
     id: 'ccli-1',
-    variantOf: null,
+    versionOf: null,
     isDefault: true,
     importSource: 'songselect',
     ...over,
@@ -49,7 +49,7 @@ describe('badgeOf', () => {
   it('says SongSelect for the version made from the lead sheet, and never that it matches (it does by being made from it)', () => {
     const made = song({
       uuid: 'b',
-      variantOf: 'a',
+      versionOf: 'a',
       importSource: 'songselect-lead-sheet',
       detection: clean,
     })
@@ -57,8 +57,8 @@ describe('badgeOf', () => {
   })
 
   it('says based on SongSelect for a version of one, however far back', () => {
-    const mine = song({ uuid: 'c', variantOf: 'b', importSource: 'manual' })
-    const middle = song({ uuid: 'b', variantOf: 'a', importSource: 'manual' })
+    const mine = song({ uuid: 'c', versionOf: 'b', importSource: 'manual' })
+    const middle = song({ uuid: 'b', versionOf: 'a', importSource: 'manual' })
     assert.equal(badgeOf(mine, false, [song(), middle, mine]), 'based-on')
     assert.equal(badgeOf(middle, false, [song(), middle, mine]), 'based-on')
   })
@@ -66,15 +66,15 @@ describe('badgeOf', () => {
   it('says nothing for a version that is not SongSelect’s, nor made from it', () => {
     const own = song({ uuid: 'x', importSource: 'file' })
     assert.equal(badgeOf(own, false, [own]), null)
-    const version = song({ uuid: 'y', variantOf: 'x', importSource: 'manual' })
+    const version = song({ uuid: 'y', versionOf: 'x', importSource: 'manual' })
     assert.equal(badgeOf(version, false, [own, version]), null)
     // (a version of a song that is not there, or one that is its own ancestor)
     assert.equal(
-      badgeOf(song({ uuid: 'z', variantOf: 'gone', importSource: 'manual' }), false, []),
+      badgeOf(song({ uuid: 'z', versionOf: 'gone', importSource: 'manual' }), false, []),
       null
     )
-    const loop = song({ uuid: 'l', variantOf: 'm', importSource: 'manual' })
-    const loop2 = song({ uuid: 'm', variantOf: 'l', importSource: 'manual' })
+    const loop = song({ uuid: 'l', versionOf: 'm', importSource: 'manual' })
+    const loop2 = song({ uuid: 'm', versionOf: 'l', importSource: 'manual' })
     assert.equal(badgeOf(loop, false, [loop, loop2]), null)
     // (an origin that is how it arrived is no origin)
     assert.equal(badgeOf(song({ importSource: 'drive' }), false, []), null)

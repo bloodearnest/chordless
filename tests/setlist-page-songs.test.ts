@@ -935,7 +935,7 @@ describe('the setlist page: sections, key, tempo and capo', () => {
         await rig.db.saveSong({
           ...record,
           uuid,
-          variantLabel: 'Acoustic',
+          versionLabel: 'Acoustic',
           isDefault: false,
           chordproFileId: `chordpro-${uuid}`,
           key: 'A',
@@ -1026,7 +1026,7 @@ describe('the setlist page: sections, key, tempo and capo', () => {
         })
         await rig.db.updateSong(made, song => {
           song.importSource = 'songselect'
-          song.variantOf = uuid
+          song.versionOf = uuid
           song.detection = { key: true, sections: [] }
         })
         try {

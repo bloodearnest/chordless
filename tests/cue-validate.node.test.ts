@@ -285,7 +285,7 @@ test('whatever is in a setlist, the rest of it is drawn, and edited, and what ca
         assert.deepEqual(unreadable(after.private), unreadable(own))
         const entry = makeEntry({ notes: 'From the email' })
         withCues(entry, after.shared)
-        assert.deepEqual(unreadable(entry.annotations ?? []), unreadable(shared))
+        assert.deepEqual(unreadable(entry.cues ?? []), unreadable(shared))
       }
       assert.equal(JSON.stringify(sources), before)
     }),
@@ -295,14 +295,14 @@ test('whatever is in a setlist, the rest of it is drawn, and edited, and what ca
 
 test('two setlists are compared, and a note read beside the cues, whatever is among them', async () => {
   const holding = (cues: unknown[]): Setlist =>
-    makeSetlist({ songs: [makeEntry({ annotations: cues as SharedChartCue[] })] })
+    makeSetlist({ songs: [makeEntry({ cues: cues as SharedChartCue[] })] })
   await fc.assert(
     fc.property(listArb, listArb, (one, other) => {
       const title = () => 'Song'
       assert.deepEqual(describeSetlistChange(holding(one), holding(one), title), [])
       assert.doesNotThrow(() => describeSetlistChange(holding(one), holding(other), title))
       const cues = one as SharedChartCue[]
-      const read = sharedCues({ notes: 'From the email', annotations: cues })
+      const read = sharedCues({ notes: 'From the email', cues: cues })
       assert.deepEqual(read.slice(-one.length || read.length), one)
     }),
     params

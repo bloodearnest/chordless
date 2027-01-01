@@ -85,9 +85,9 @@ async function test() {
     const testSong = {
       uuid: crypto.randomUUID(),
       id: 'ccli-12345',
-      variantOf: null,
+      versionOf: null,
       isDefault: true,
-      variantLabel: 'Original',
+      versionLabel: 'Original',
       chordproFileId: 'chordpro-test-1',
       ccliNumber: '12345',
       title: 'Test Song',

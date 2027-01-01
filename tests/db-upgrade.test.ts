@@ -12,6 +12,7 @@ import {
   SCHEMA_V14,
   SCHEMA_V15,
   SCHEMA_V16,
+  SCHEMA_V17,
   type StoreShape,
   schemaOf,
 } from './old-database.ts'
@@ -22,7 +23,12 @@ const { describe, it } = window
 const OLDEST = OLDEST_UPGRADABLE
 
 /** What each version below the current one had: add one when DB_VERSION goes up */
-const SCHEMAS: Record<number, StoreShape[]> = { 14: SCHEMA_V14, 15: SCHEMA_V15, 16: SCHEMA_V16 }
+const SCHEMAS: Record<number, StoreShape[]> = {
+  14: SCHEMA_V14,
+  15: SCHEMA_V15,
+  16: SCHEMA_V16,
+  17: SCHEMA_V17,
+}
 
 async function schemaAfterOpening(name: string): Promise<StoreShape[]> {
   const db = new ChordlessDB(name)
@@ -100,6 +106,102 @@ describe('ChordlessDB upgrading', () => {
       await deleteDatabase(name)
     }
   })
+
+  for (const version of [15, 16, 17]) {
+    it(`gives the songs and cues of a database of version ${version} the names they have now, each where it was`, async () => {
+      const ids = ['one', 'two', 'three']
+      const song = (uuid: string) => ({
+        uuid,
+        id: `song-${uuid}`,
+        variantOf: uuid === 'one' ? null : 'one',
+        isDefault: true,
+        variantLabel: `Label ${uuid}`,
+        title: `Title ${uuid}`,
+        ccliNumber: '1',
+        key: 'G',
+        chordproFileId: `chart-${uuid}`,
+        modifiedDate: '2026-12-01',
+      })
+      const cues = [{ id: 'cue', anchor: { kind: 'song' } }]
+      const entry = (uuid: string) => ({ order: 0, songId: `song-${uuid}`, songUuid: uuid })
+      const setlist = (id: string) => ({
+        id,
+        date: '2026-12-06',
+        songs: [
+          { ...entry('one'), annotations: cues, notes: 'after' },
+          { ...entry('two'), local: true },
+        ],
+      })
+      const name = await oldDatabase(version, SCHEMAS[version], {
+        songs: ids.map(song),
+        // (and one that never had its songs: it must not stop the others)
+        setlists: [...ids.map(setlist), { id: 'without', date: '2026-12-06' }],
+      })
+      const read = async () => {
+        const db = new ChordlessDB(name)
+        await db.init()
+        try {
+          const tx = (db.db as IDBDatabase).transaction(['songs', 'setlists', 'song_index'])
+          const all = (store: string) =>
+            new Promise<Record<string, unknown>[]>((resolve, reject) => {
+              const request = tx.objectStore(store).getAll()
+              request.onsuccess = () => resolve(request.result)
+              request.onerror = () => reject(request.error)
+            })
+          return {
+            songs: await all('songs'),
+            setlists: await all('setlists'),
+            index: await all('song_index'),
+          }
+        } finally {
+          db.db?.close()
+        }
+      }
+      try {
+        const now = await read()
+        const were = ids.map(song).sort((a, b) => a.uuid.localeCompare(b.uuid))
+        // (what version 16 gave a record of an older one is still there)
+        const added = version < 16 ? { version: null } : {}
+        const text = (record: object, ...names: [string, string][]) =>
+          names.reduce(
+            (all, [was, is]) => all.replace(`"${was}"`, `"${is}"`),
+            JSON.stringify(record)
+          )
+        expect(now.songs.map(each => JSON.stringify(each))).to.deep.equal(
+          were.map(each =>
+            text(
+              { ...each, ...added },
+              ['variantOf', 'versionOf'],
+              ['variantLabel', 'versionLabel']
+            )
+          )
+        )
+        expect(now.setlists).to.have.length(4)
+        for (const { songs, ...rest } of now.setlists) {
+          expect(rest).to.deep.equal({ id: rest.id, date: '2026-12-06', ...added })
+          if (rest.id === 'without') {
+            expect(songs).to.equal(undefined)
+            continue
+          }
+          const [first, second] = setlist('').songs
+          const named = (uuid: string) =>
+            version < 16 ? { title: `Title ${uuid}`, ccli: '1' } : {}
+          expect((songs as object[]).map(each => JSON.stringify(each))).to.deep.equal([
+            text({ ...first, ...named('one') }, ['annotations', 'cues']),
+            JSON.stringify({ ...second, ...named('two') }),
+          ])
+        }
+        // (the library's index has its records as the library says them)
+        if (version < 16)
+          expect(now.index.map(each => each.variantLabel)).to.deep.equal(
+            were.map(each => each.variantLabel)
+          )
+        expect(await read()).to.deep.equal(now)
+      } finally {
+        await deleteDatabase(name)
+      }
+    })
+  }
 
   it('is of the current version once opened', async () => {
     const name = await oldDatabase(OLDEST, SCHEMAS[OLDEST])

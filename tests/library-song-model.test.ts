@@ -324,7 +324,7 @@ describe('devices and the song library, run through random edits and faults', ()
           } else {
             const now = server.songs.get(song.uuid)
             expect(await device.chartText(after), `${said}: this device has the library's chart`).to.equal(now?.bundle.chordpro) // biome-ignore format: one line
-            const kept = (await device.db.getAllSongs({ includeDeleted: true })).filter(s => s.variantOf === song.uuid) // biome-ignore format: one line
+            const kept = (await device.db.getAllSongs({ includeDeleted: true })).filter(s => s.versionOf === song.uuid) // biome-ignore format: one line
             const texts = await Promise.all(kept.map(s => device.chartText(s)))
             if (pick.keepDevice && differed) expect(texts, `${said}: this device's chart is kept as another version`).to.include(mine) // biome-ignore format: one line
             if (!pick.keepDevice || !differed) expect(texts, `${said}: nothing is kept that was not asked for`).to.not.include(mine) // biome-ignore format: one line
@@ -728,10 +728,10 @@ describe('a song changed in two places', () => {
     try {
       await here.resolve('s1', 'library', true)
       expect(await here.chartText(must(await here.db.getSong('s1')))).to.contain('z')
-      const [kept] = (await here.db.getAllSongs()).filter(song => song.variantOf === 's1')
+      const [kept] = (await here.db.getAllSongs()).filter(song => song.versionOf === 's1')
       expect(kept, "this device's chart is a version of the song").to.not.equal(undefined)
       expect(await here.chartText(kept)).to.contain('y')
-      expect(kept.variantLabel).to.equal('From this device')
+      expect(kept.versionLabel).to.equal('From this device')
       await here.sync()
       expect(server.songs.get(kept.uuid)?.bundle.chordpro, 'and the library has it too').to.contain('y') // biome-ignore format: one line
       expect(server.songs.get('s1')?.bundle.chordpro, 'the song is as it was there').to.contain('z')
@@ -745,7 +745,7 @@ describe('a song changed in two places', () => {
     try {
       await here.resolve('s1', 'library', false)
       expect(await here.chartText(must(await here.db.getSong('s1')))).to.contain('z')
-      expect((await here.db.getAllSongs()).filter(song => song.variantOf === 's1'), 'nothing is kept').to.deep.equal([]) // biome-ignore format: one line
+      expect((await here.db.getAllSongs()).filter(song => song.versionOf === 's1'), 'nothing is kept').to.deep.equal([]) // biome-ignore format: one line
       expect(await here.clashed()).to.deep.equal([])
     } finally {
       await close(here, there)
@@ -793,7 +793,7 @@ describe('a song changed in two places', () => {
       expect(song.libraryClash?.kind).to.equal('details')
       await here.resolve('s1', 'library', true)
       expect(must(await here.db.getSong('s1')).key, "the library's key").to.equal('A')
-      expect((await here.db.getAllSongs()).filter(candidate => candidate.variantOf === 's1'), 'no chart to keep').to.deep.equal([]) // biome-ignore format: one line
+      expect((await here.db.getAllSongs()).filter(candidate => candidate.versionOf === 's1'), 'no chart to keep').to.deep.equal([]) // biome-ignore format: one line
     } finally {
       await close(here, there)
     }
