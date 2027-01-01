@@ -60,7 +60,6 @@ import {
   SongVersionEditEvent,
 } from '../../components/song-version-dialog.ts'
 import { StructureJumpEvent } from '../../components/structure-viewer.ts'
-import { withAnnotations } from '../annotations/store.ts'
 import { DoubleClickToggleEvent, PadSetChoiceEvent, SongChangeEvent } from '../app/app-events.ts'
 import { runningAsIosApp } from '../app/install.ts'
 import { goTo, setPageTitle } from '../app/navigation.ts'
@@ -69,11 +68,12 @@ import { ChordProParser } from '../chart/parser.ts'
 import { libraryStructure, type ViewerEntry, viewerEntries } from '../chart/structure-viewer.ts'
 import { sungOrderOf } from '../chart/sung-order.ts'
 import { transposeKeyName } from '../chart/transpose.ts'
+import { withCues } from '../cues/store.ts'
 import { DataChangeEvent, touches } from '../data-changes.ts'
 import type {
   Setlist,
   SetlistEntry,
-  SharedChartAnnotation,
+  SharedChartCue,
   SongWithContent,
   Space,
 } from '../data-types.ts'
@@ -115,8 +115,8 @@ import { formatSetlistDate, setlistTitle } from '../utils/date-utils.ts'
 import { errorMessage } from '../utils/errors.ts'
 import type { ViewState } from '../views/page-view.ts'
 import { AccessController } from './access-controller.ts'
-import { AnnotationsController } from './annotations-controller.ts'
 import { onlyKeysChanged, placeOfViewed } from './changed-setlist.ts'
+import { CuesController } from './cues-controller.ts'
 import { DetailsController } from './details-controller.ts'
 import { DrawingController } from './drawing-controller.ts'
 import { hideEditHint, showEditHint } from './edit-hint.ts'
@@ -218,7 +218,7 @@ export class SetlistPage {
   access: AccessController
   /** The capo, tuning and instrument pitch the person plays it with */
   instrument: InstrumentController
-  annotations: AnnotationsController
+  cues: CuesController
   /** Which songs have their chart in the page: the ones near the one in view (docs/LAZY_SONGS.md) */
   drawing: DrawingController
   /** What the header shows */
@@ -293,7 +293,7 @@ export class SetlistPage {
     this.instrument = new InstrumentController(this)
     this.details = new DetailsController(this)
     this.versions = new VersionsController(this)
-    this.annotations = new AnnotationsController(this)
+    this.cues = new CuesController(this)
     this.drawing = new DrawingController(this)
     this.header = new SetlistHeader(this)
     this.sectionObserver = null
@@ -368,7 +368,7 @@ export class SetlistPage {
     window.addEventListener(SectionDefaultsEvent.type, this._onSectionDefaultsChanged, { signal })
     this.instrument.listen(signal)
     this.details.listen(signal)
-    this.annotations.listen(signal)
+    this.cues.listen(signal)
     window.addEventListener(StructureViewerEvent.type, () => this.refreshSongs(), {
       signal,
     })
@@ -644,9 +644,9 @@ export class SetlistPage {
 
       // (a song may play another version than when this person last saw it: what they keep for it goes with it)
       await this.#carryToVersions()
-      // The annotations on each song, to draw with it
-      await this.annotations.load()
-      /* v8 ignore next -- the view can be left while the annotations load: the guard every load here has */
+      // The cues on each song, to draw with it
+      await this.cues.load()
+      /* v8 ignore next -- the view can be left while the cues load: the guard every load here has */
       if (this._disposed) return
 
       // Initialize section states (load saved overrides for this setlist)
@@ -752,7 +752,7 @@ export class SetlistPage {
         order: sungOrderOf(song),
         states: this.sections.statesOf(index),
         editMode: isEditMode(),
-        annotations: this.annotations.chartAnnotations(index, song.parsed),
+        cues: this.cues.chartCues(index, song.parsed),
         ...this.instrument.chordsFor(song),
         ...this.#sheetOf(song, index),
       },
@@ -880,8 +880,8 @@ export class SetlistPage {
       // Update all sections to reflect non-edit mode
       void this.sections.applyAll()
 
-      // Keep where the annotations shared with everyone are, if the chart has changed under them
-      await this.annotations.healShared()
+      // Keep where the cues shared with everyone are, if the chart has changed under them
+      await this.cues.healShared()
       // Stamp the setlist as modified (each edit saved itself as it was made)
       await this.editSetlist(() => undefined)
     }
@@ -900,7 +900,7 @@ export class SetlistPage {
       capo: song => this.instrument.chordsFor(song).capo,
       tuning: () => this.instrument.setlistTuning(),
       pitch: song => this.instrument.chordsFor(song).pitch,
-      annotations: index => this.annotations.chartAnnotations(index),
+      cues: index => this.cues.chartCues(index),
       licence: async () => (await this._space()).ccliLicence ?? '',
       resolve: (songIndex, sectionIndex) => this.sections.choiceFor(songIndex, sectionIndex),
     }
@@ -1790,7 +1790,7 @@ export class SetlistPage {
       },
       { signal: this._abort.signal }
     )
-    // (what the person keeps for this setlist, their own annotations among it, came from another of their devices)
+    // (what the person keeps for this setlist, their own cues among it, came from another of their devices)
     window.addEventListener(
       SetlistStateTakenEvent.type,
       ({ setlistId }) => {
@@ -2091,7 +2091,7 @@ export class SetlistPage {
     this.songs[index] = song
     preloadPadKeysForSongs([song])
     await this.#carryToVersions()
-    await this.annotations.load()
+    await this.cues.load()
     /* v8 ignore next -- the view can be left while it loads: the guard every draw here has */
     if (this._disposed || this.songs[index] !== song) return
     this.loadState()
@@ -2128,13 +2128,13 @@ export class SetlistPage {
     )
   }
 
-  /** Set the annotations everyone with the setlist sees on the song at `index` (docs/ANNOTATIONS.md) */
-  async setAnnotations(index: number, annotations: SharedChartAnnotation[]) {
-    await this.changeEntry(index, entry => withAnnotations(entry, annotations), false)
+  /** Set the cues everyone with the setlist sees on the song at `index` (docs/CUES.md) */
+  async setCues(index: number, cues: SharedChartCue[]) {
+    await this.changeEntry(index, entry => withCues(entry, cues), false)
   }
 
-  /** The annotations drawn have changed: the bar says whether the song has one on the whole of it */
-  annotationsShown() {
+  /** The cues drawn have changed: the bar says whether the song has one on the whole of it */
+  cuesShown() {
     this.header.refresh()
   }
 

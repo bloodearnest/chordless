@@ -99,7 +99,7 @@ test('the pictures of the setlist pages and the library', async ({ page }, testI
   await enterEditMode(page)
   // (at a phone's width, where the bar's buttons are their icons alone)
   await page.setViewportSize({ width: 440, height: 900 })
-  for (const button of ['show', 'annotation', 'capo'])
+  for (const button of ['show', 'cue', 'capo'])
     await shot(bar.locator(`[data-menu="${button}"]`), `song-bar-${button}`, { pad: 4 })
   await page.setViewportSize({ width: 900, height: 1000 })
   const verse = page.locator('#song-0 song-section[data-label="Verse 1"]')
@@ -111,23 +111,23 @@ test('the pictures of the setlist pages and the library', async ({ page }, testI
   await shot(settings, 'song-settings', { also: header })
   await page.keyboard.press('Escape')
 
-  // ---- An annotation, made by holding a line in edit mode
+  // ---- A cue, made by holding a line in edit mode
   const chorus = page.locator('#song-0 song-section[data-label="Chorus"]')
-  const annotationEditor = page.locator('annotation-editor dialog')
-  await hold(chorus.locator('.lyrics', { hasText: 'chorus' }), annotationEditor)
-  const annotationText = annotationEditor.getByLabel('Cue text')
-  await annotationText.fill('big finish, all in')
-  await annotationText.blur()
-  await shot(annotationEditor, 'annotation-editor')
-  await annotationEditor.getByRole('button', { name: 'Done' }).click()
-  await expect(annotationEditor).toBeHidden()
+  const cueEditor = page.locator('cue-editor dialog')
+  await hold(chorus.locator('.lyrics', { hasText: 'chorus' }), cueEditor)
+  const cueText = cueEditor.getByLabel('Cue text')
+  await cueText.fill('big finish, all in')
+  await cueText.blur()
+  await shot(cueEditor, 'cue-editor')
+  await cueEditor.getByRole('button', { name: 'Done' }).click()
+  await expect(cueEditor).toBeHidden()
   await page.mouse.move(0, 0)
   // (the player is over the edge of the page: not in this picture)
   await page.locator('media-player').evaluate(el => {
     el.style.visibility = 'hidden'
   })
   // (just the title and the line: the section's own controls and the player are over the rest)
-  await shot(chorus.locator('.chord-line'), 'song-annotation', {
+  await shot(chorus.locator('.chord-line'), 'song-cue', {
     pad: 14,
     also: chorus.locator('.section-title'),
   })

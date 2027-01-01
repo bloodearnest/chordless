@@ -10,7 +10,7 @@ import { join } from 'node:path'
 import { ChordProParser } from '../src/js/chart/parser.ts'
 import { chordKey } from '../src/js/chart/section-bars.ts'
 import { readScorePdf } from '../src/js/score/score-pdfjs.ts'
-import { songCues } from '../src/js/score/score-section.ts'
+import { barPlacements } from '../src/js/score/score-section.ts'
 
 const folder = process.argv[2]
 if (!folder) {
@@ -38,7 +38,7 @@ for (const file of files.filter(f => f.endsWith('.cho'))) {
   const leadKey = (/lead-(.+)\.pdf$/.exec(pdf)?.[1] ?? '')
     .replace(/sharp(m?)$/i, '#$1')
     .replace(/flat(m?)$/i, 'b$1')
-  const cues = songCues({ melody: score, key: leadKey }, parsed)
+  const inSheet = barPlacements({ melody: score, key: leadKey }, parsed)
   songs++
   parsed.sections.forEach((section, i) => {
     const chart = section.lines
@@ -46,7 +46,7 @@ for (const file of files.filter(f => f.endsWith('.cho'))) {
       .filter(c => c && chordKey(c))
     if (!chart.length) return
     sections++
-    const placement = cues?.placements[i]
+    const placement = inSheet?.placements[i]
     if (!placement?.bars.length) {
       kept.push(`${file.replace(/\.cho$/, '')}: ${section.label || '(no label)'}`)
       return

@@ -83,7 +83,7 @@ one the setlist has now.
 - The key and tempo stay as they were shown (`entryPlaying`, `src/js/library/song-versions.ts`). The structure is taken off: it names sections of
   the version it was set on. Undo, in the message that follows, puts back the version and the structure, and keeps a key or tempo set since.
 - The song is drawn again in its place, so edit mode and the rest of the page stay as they are.
-- What each person keeps on their device for the song (capo, pitch, private annotations) goes with it to the new version, unless that
+- What each person keeps on their device for the song (capo, pitch, private cues) goes with it to the new version, unless that
   version has its own (`carryToVersions`, `src/js/setlist/local-state.ts`): on this device at once, on others when they next draw the setlist.
   How sections are shown does not: it is kept by section number. It stays with the old version, and is there again after an undo.
 - A version that has not reached the church's library cannot be chosen yet: nobody else could open it.

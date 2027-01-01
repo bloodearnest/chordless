@@ -156,7 +156,7 @@ export function sliceMeasures(melody: Score, measures: number[]): Score {
 }
 
 /** A song's lead sheet and the measures of it that are each section of the chart's (null where a section has no notes to show) */
-export interface SongCues {
+export interface BarPlacements {
   melody: Score
   /** The key the melody is written in */
   key: string
@@ -176,11 +176,11 @@ export function chartTexts(parsed: ParsedChart): ChartText[] {
   }))
 }
 
-/** The cues of a song from its melody; null if no section of the chart has notes to show */
-export function songCues(
+/** The bars each section of a song is in its lead sheet; null if no section of the chart has notes to show */
+export function barPlacements(
   found: { melody: Score; key: string } | null,
   parsed: ParsedChart | null
-): SongCues | null {
+): BarPlacements | null {
   if (!found || !parsed?.sections) return null
   const texts = chartTexts(parsed)
   const measures = cueMeasures(found.melody, texts)

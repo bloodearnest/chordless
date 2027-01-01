@@ -291,7 +291,7 @@ GET on `/api/account/setlists` or `/api/account/overlays` uses `private, no-cach
 
 The Worker measures JSON fields after serializing them as UTF-8. On writes, church
 `licences` and the setlist `body` and `songs` fields each have a 64 KiB limit. The
-whole songs array counts, including annotations and extras. Song uploads allow
+whole songs array counts, including cues and extras. Song uploads allow
 32 KiB each for `detection` and `form`. An oversized setlist gets an `invalid` result
 inside its batch. Oversized licences or song metadata return 400.
 

@@ -43,8 +43,8 @@ export interface SongShown {
   hasVersions: boolean
   /** The song itself may be changed, from where its version is chosen */
   editable: boolean
-  /** It has an annotation on the whole of it for everyone */
-  annotated: boolean
+  /** It has a cue on the whole of it for everyone */
+  hasNote: boolean
 }
 
 /** Everything the header of a setlist shows, as `SetlistHeader` (js/setlist/setlist-header.ts) works it out from the page */
@@ -224,7 +224,7 @@ export class SetlistHeaderView extends LitElement {
   }
 
   /**
-   * The bar under the header, in edit mode: the song's structure, version and annotation, and each person's own (how it is shown, capo, instrument pitch)
+   * The bar under the header, in edit mode: the song's structure, version and cue, and each person's own (how it is shown, capo, instrument pitch)
    */
   #renderSongBar(shown: HeaderShown | null, song: SongShown | null, isEditing: boolean) {
     return html`
@@ -240,7 +240,7 @@ export class SetlistHeaderView extends LitElement {
         .hasForm=${song?.hasForm ?? false}
         .hasVersions=${song?.hasVersions ?? false}
         .editsInVersions=${song?.editable ?? false}
-        .annotated=${song?.annotated ?? false}
+        .hasNote=${song?.hasNote ?? false}
         .leader=${shown?.controls ?? false}
         .team=${shown?.team ?? false}
         .forEveryone=${song?.forEveryone ?? false}

@@ -1,13 +1,13 @@
 import { html, LitElement, nothing, type PropertyValues } from 'lit'
 import { styleMap } from 'lit/directives/style-map.js'
-import type { ChartAnnotations } from '../js/annotations/shown.ts'
 import type { PitchId } from '../js/chart/instrument-pitch.ts'
 import type { ViewerEntry } from '../js/chart/structure-viewer.ts'
 import type { SungOrder } from '../js/chart/sung-order.ts'
 import type { Tuning } from '../js/chart/tuning.ts'
+import type { ChartCues } from '../js/cues/shown.ts'
 import type { ParsedChart, SectionState } from '../js/data-types.ts'
 import type { Score } from '../js/score/score.ts'
-import { type SongCues, songCues } from '../js/score/score-section.ts'
+import { type BarPlacements, barPlacements } from '../js/score/score-section.ts'
 import type { SongDisplay } from './song-display.ts'
 import './song-display.ts'
 import './structure-viewer.ts'
@@ -25,7 +25,7 @@ type ShownSheet = { melody: Score; key: string } | null
  * @element song-content
  * @fires SectionActionEvent - One of a section's controls was pressed
  * @fires StructureJumpEvent - A section was tapped in the order beside the song
- * @fires AnnotationRequestEvent - In edit mode, an annotation is asked for, or one is pressed to change it
+ * @fires CueRequestEvent - In edit mode, a cue is asked for, or one is pressed to change it
  */
 export class SongContent extends LitElement {
   static override properties = {
@@ -34,8 +34,8 @@ export class SongContent extends LitElement {
     order: { attribute: false },
     states: { attribute: false },
     editMode: { attribute: false },
-    annotations: { attribute: false },
-    annotatable: { attribute: false },
+    cues: { attribute: false },
+    cueable: { attribute: false },
     capo: { attribute: false },
     tuning: { attribute: false },
     pitch: { attribute: false },
@@ -59,9 +59,9 @@ export class SongContent extends LitElement {
   /** How each of its sections is shown */
   declare states: SectionState[]
   declare editMode: boolean
-  /** Its annotations, and whether it takes new ones: a song of a setlist does, and one looked at in the library has nowhere to keep them */
-  declare annotations: ChartAnnotations | null
-  declare annotatable: boolean
+  /** Its cues, and whether it takes new ones: a song of a setlist does, and one looked at in the library has nowhere to keep them */
+  declare cues: ChartCues | null
+  declare cueable: boolean
   /** What its chords are written for: a capo, and the tuning and instrument pitch it has here (null: the device's) */
   declare capo: number
   declare tuning: Tuning | null
@@ -77,7 +77,7 @@ export class SongContent extends LitElement {
   /** What draws lead sheets is large: it is loaded the first time one is shown, and the chart stays until it is */
   declare _engraver: boolean
 
-  #cues: SongCues | null = null
+  #bars: BarPlacements | null = null
   #loading: Promise<void> | undefined
 
   constructor() {
@@ -86,8 +86,8 @@ export class SongContent extends LitElement {
     this.order = null
     this.states = []
     this.editMode = false
-    this.annotations = null
-    this.annotatable = false
+    this.cues = null
+    this.cueable = false
     this.capo = 0
     this.tuning = null
     this.pitch = null
@@ -105,7 +105,7 @@ export class SongContent extends LitElement {
   override willUpdate(changed: PropertyValues<this>) {
     // (the notes of the lead sheet that its sections have: docs/LEAD_SHEETS.md, "In the chart")
     if (changed.has('parsed') || changed.has('score'))
-      this.#cues = songCues(this.score, this.parsed)
+      this.#bars = barPlacements(this.score, this.parsed)
     if (this.asSheet && this.score && !this._engraver)
       this.#loading ??= import('./score-view.ts').then(() => {
         this._engraver = true
@@ -135,12 +135,12 @@ export class SongContent extends LitElement {
         .order=${this.order}
         .sectionStates=${this.states}
         .editMode=${this.editMode}
-        .annotations=${this.annotations}
-        .annotatable=${this.annotatable}
+        .cues=${this.cues}
+        .cueable=${this.cueable}
         .capo=${this.capo}
         .tuning=${this.tuning}
         .pitch=${this.pitch}
-        .cues=${this.#cues}
+        .bars=${this.#bars}
       ></song-display>
       ${
         // (kept once it has been shown: it is engraved again at a cost, and shows the key it had until it has the new one)

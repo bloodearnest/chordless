@@ -2,19 +2,19 @@ import { css, html, LitElement, nothing } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
 import './song-section.ts'
 import { ContextConsumer } from '@lit/context'
-import type { ChartAnnotations } from '../js/annotations/shown.ts'
 import { displayPreferencesContext } from '../js/chart/display-preferences.ts'
 import { type PitchId, pitchSemitones } from '../js/chart/instrument-pitch.ts'
 import { SHOWN } from '../js/chart/section-rules.ts'
 import type { SungOrder } from '../js/chart/sung-order.ts'
 import { DEFAULT_NASHVILLE_MINOR, transposeKeyName } from '../js/chart/transpose.ts'
 import { shapesFor, type Tuning } from '../js/chart/tuning.ts'
+import type { ChartCues } from '../js/cues/shown.ts'
 import type { ChartSection, ParsedChart, SectionState } from '../js/data-types.ts'
 import { isTap, listenForLongPress } from '../js/long-press.ts'
-import type { SongCues } from '../js/score/score-section.ts'
+import type { BarPlacements } from '../js/score/score-section.ts'
 import { t } from '../js/text.ts'
-import { annotationStyles, renderAnnotations } from './chart-annotation.ts'
-import { AnnotationRequestEvent, NO_ANNOTATIONS, type SongSection } from './song-section.ts'
+import { cueStyles, renderCues } from './chart-cue.ts'
+import { CueRequestEvent, NO_CUES, type SongSection } from './song-section.ts'
 
 /** The song's lines are there to be chosen from (`LineChoice`): which have changed, for each section, and the one that is open */
 export interface SongChoice {
@@ -53,16 +53,16 @@ export class SongDisplay extends LitElement {
     tuning: { attribute: false },
     /** The instrument pitch this song has, or its setlist: null for the device's (docs/PERSONAL_LAYER.md) */
     pitch: { attribute: false },
-    /** The song's annotations, placed on its sections (docs/ANNOTATIONS.md) */
-    annotations: { attribute: false },
-    /** The notes of the song's lead sheet that its sections show (docs/LEAD_SHEETS.md, "In the chart") */
+    /** The song's cues, placed on its sections (docs/CUES.md) */
     cues: { attribute: false },
+    /** The notes of the song's lead sheet that its sections show (docs/LEAD_SHEETS.md, "In the chart") */
+    bars: { attribute: false },
     /** How each section is shown, by its place in `parsed`: the page's to say, which hears what is pressed in one (`SectionActionEvent`) */
     sectionStates: { attribute: false },
     /** Whether its controls are shown, to change it */
     editMode: { type: Boolean, attribute: false },
-    /** Whether the song takes annotations, in edit mode: one of a setlist does, and one looked at in the library has nowhere to keep them */
-    annotatable: { type: Boolean, attribute: false },
+    /** Whether the song takes cues, in edit mode: one of a setlist does, and one looked at in the library has nowhere to keep them */
+    cueable: { type: Boolean, attribute: false },
     /** The order its sections are drawn in, those not sung last; null: as the chart is written (docs/RECONCILE.md) */
     order: { attribute: false },
     /** On paper: the sections that are not sung come under a heading that says so, and look it (docs/PRINTING.md) */
@@ -76,11 +76,11 @@ export class SongDisplay extends LitElement {
   declare capo: number
   declare tuning: Tuning | null
   declare pitch: PitchId | null
-  declare annotations: ChartAnnotations | null
-  declare cues: SongCues | null
+  declare cues: ChartCues | null
+  declare bars: BarPlacements | null
   declare sectionStates: SectionState[]
   declare editMode: boolean
-  declare annotatable: boolean
+  declare cueable: boolean
   declare order: SungOrder | null
   declare marksNotSung: boolean
   declare choosing: SongChoice | null
@@ -88,13 +88,13 @@ export class SongDisplay extends LitElement {
   _display: ContextConsumer<typeof displayPreferencesContext, SongDisplay>
 
   static override styles = [
-    annotationStyles,
+    cueStyles,
     css`
       :host {
         display: block;
       }
 
-      .song-annotations {
+      .song-cues {
         display: flex;
         flex-wrap: wrap;
         align-items: baseline;
@@ -103,7 +103,7 @@ export class SongDisplay extends LitElement {
       }
 
       /* (a long one, such as the song's structure written out, wraps, and keeps its lines) */
-      .song-annotations .annotation {
+      .song-cues .cue {
         min-width: 0;
         white-space: pre-line;
         overflow-wrap: anywhere;
@@ -111,7 +111,7 @@ export class SongDisplay extends LitElement {
         user-select: none;
       }
 
-      .song-annotations.editing .annotation {
+      .song-cues.editing .cue {
         cursor: pointer;
       }
 
@@ -142,11 +142,11 @@ export class SongDisplay extends LitElement {
     this.capo = 0
     this.tuning = null
     this.pitch = null
-    this.annotations = null
     this.cues = null
+    this.bars = null
     this.sectionStates = []
     this.editMode = false
-    this.annotatable = true
+    this.cueable = true
     this.order = null
     this.marksNotSung = false
     this.choosing = null
@@ -175,11 +175,11 @@ export class SongDisplay extends LitElement {
       )
 
     // (a new one is added from the bar under the header, in edit mode: nothing is added here, so the song does not move)
-    const song = this.annotations?.song ?? []
+    const song = this.cues?.song ?? []
     return html`${
       song.length
-        ? html`<div class=${this.editMode ? 'song-annotations editing' : 'song-annotations'} @click=${this._onSongAnnotationClick}>
-              ${song.map(annotation => renderAnnotations([annotation], annotation.orphan))}
+        ? html`<div class=${this.editMode ? 'song-cues editing' : 'song-cues'} @click=${this._onSongCueClick}>
+              ${song.map(cue => renderCues([cue], cue.orphan))}
             </div>`
         : nothing
     }${
@@ -214,26 +214,26 @@ export class SongDisplay extends LitElement {
     return section
   }
 
-  /** Edit mode: an annotation of the song's is pressed and held to change it */
+  /** Edit mode: a cue of the song's is pressed and held to change it */
   override firstUpdated(): void {
-    listenForLongPress(this.renderRoot, event => this.#songAnnotationAt(event))
+    listenForLongPress(this.renderRoot, event => this.#songCueAt(event))
   }
 
-  #songAnnotationAt({ target }: Event): HTMLElement | null {
+  #songCueAt({ target }: Event): HTMLElement | null {
     return this.editMode
-      ? (target as HTMLElement).closest<HTMLElement>('.song-annotations [data-annotation-id]')
+      ? (target as HTMLElement).closest<HTMLElement>('.song-cues [data-cue-id]')
       : null
   }
 
-  _onSongAnnotationClick(event: Event): void {
-    const annotation = this.#songAnnotationAt(event)
-    if (!annotation || isTap(event)) return
+  _onSongCueClick(event: Event): void {
+    const cue = this.#songCueAt(event)
+    if (!cue || isTap(event)) return
     this.dispatchEvent(
-      new AnnotationRequestEvent(
+      new CueRequestEvent(
         { songIndex: this.songIndex, sectionIndex: 0 },
         { place: 'song' },
-        annotation,
-        annotation.dataset.annotationId
+        cue,
+        cue.dataset.cueId
       )
     )
   }
@@ -256,15 +256,15 @@ export class SongDisplay extends LitElement {
     const shapes = shapesFor(up, capoValue, semitones =>
       displayKey ? transposeKeyName(displayKey, semitones) : ''
     )
-    const annotations = this.annotations?.sections[index] ?? NO_ANNOTATIONS
+    const cues = this.cues?.sections[index] ?? NO_CUES
     const { choosing } = this
     const openHere = choosing?.open?.section === index ? choosing.open.from : null
     const { hideMode, isCollapsed, isHidden } = this.sectionStates[index] ?? SHOWN
     return html`
       <song-section
         .lines=${section.lines}
-        .annotations=${annotations}
-        .firstBar=${section.part ? section.part.bar - 1 : (this.cues?.placements[index]?.bars[0]?.measure ?? 0)}
+        .cues=${cues}
+        .firstBar=${section.part ? section.part.bar - 1 : (this.bars?.placements[index]?.bars[0]?.measure ?? 0)}
         .hideMode=${hideMode}
         .isCollapsed=${isCollapsed}
         .isHidden=${isHidden}
@@ -274,7 +274,7 @@ export class SongDisplay extends LitElement {
         .keyChange=${keyChange}
         .songIndex=${this.songIndex}
         .sectionIndex=${index}
-        .annotatable=${this.annotatable}
+        .cueable=${this.cueable}
         .choosing=${choosing && { changed: choosing.changed.get(index) as ReadonlySet<number>, open: openHere }}
         .displayAsNashville=${nashville && !choosing}
         .nashvilleMinor=${nashvilleMinor ?? DEFAULT_NASHVILLE_MINOR}
@@ -284,10 +284,10 @@ export class SongDisplay extends LitElement {
         .capo=${shapes.capo}
         .capoKey=${shapes.key}
         .pitchUp=${pitchSemitones(this.pitch ?? pitch)}
-        .melody=${this.cues?.measures[index] ? this.cues.melody : null}
-        .melodyKey=${this.cues?.key ?? ''}
-        .melodyMeasures=${this.cues?.measures[index] ?? null}
-        .placement=${this.cues?.placements[index] ?? null}
+        .melody=${this.bars?.measures[index] ? this.bars.melody : null}
+        .melodyKey=${this.bars?.key ?? ''}
+        .melodyMeasures=${this.bars?.measures[index] ?? null}
+        .placement=${this.bars?.placements[index] ?? null}
         .time=${String(this.parsed?.metadata?.time ?? '')}
         song-index=${this.songIndex}
         section-index=${index}

@@ -32,7 +32,7 @@ const withLoops = (song: typeof first, loops: number) => ({
   annotations: song.annotations.map(each => ({ ...(each as object), pinned: true })),
 })
 
-test('fields are put back where they were, by the song and the annotation they are of, whatever the order', () => {
+test('fields are put back where they were, by the song and the cue they are of, whatever the order', () => {
   const stored = {
     ...SETLIST,
     body: { ...SETLIST.body, colour: 'red' },

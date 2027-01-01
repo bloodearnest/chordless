@@ -33,7 +33,7 @@ end (`CLAUDE.md`, "Pragmatic, not dogmatic").
 ## Read-only: local edits are never blocked
 
 A reader of a church (or a space that is view-only) keeps what a person keeps for themselves (capo, tuning, pitch, section display,
-annotations "just me", songs added for themselves), but is not the one who controls a setlist, so the key, tempo and order are shown
+cues "just me", songs added for themselves), but is not the one who controls a setlist, so the key, tempo and order are shown
 and not changed (`docs/PERSONAL_LAYER.md`, "Who controls a setlist"). Their changes are never pushed; a pull replaces a setlist with
 the leader's version and puts back what they added for themselves.
 

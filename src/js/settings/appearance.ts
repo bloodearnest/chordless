@@ -13,15 +13,15 @@ import { AppearancePreferenceEvent, getChartColours, getFontChoice } from './pre
  * inherit into every component's shadow DOM):
  *
  *   --lyrics-color                      the lyrics (set only while chosen: else --text-color)
- *   --chord-color, --annotation-private-color, --annotation-shared-color
+ *   --chord-color, --cue-private-color, --cue-shared-color
  *                                       the reader's colour in place of the theme's, while chosen
  *   --chord-tint-bg, --chord-tint-ink   set only while a chord tint is chosen
- *   --annotation-tint-bg, --annotation-tint-ink
- *                                       set only while an annotation tint is chosen
+ *   --cue-tint-bg, --cue-tint-ink
+ *                                       set only while a cue tint is chosen
  *   --font-family-base                  the UI (the app's own unless chosen)
  *   --font-family-lyrics                the lyrics (follows the UI unless chosen)
  *   --font-family-chords                the chords (their own stack unless chosen)
- *   --font-family-annotation            annotations (the handwriting unless chosen)
+ *   --font-family-cue            cues (the handwriting unless chosen)
  *
  * The colours are chosen for each theme, so the theme manager calls this whenever it sets one (with
  * the theme's own values, which a colour taken off goes back to); a change of choice (Preferences) is
@@ -32,7 +32,7 @@ const FAMILY_VARIABLES: Record<FontArea, string> = {
   ui: '--font-family-base',
   lyrics: '--font-family-lyrics',
   chords: '--font-family-chords',
-  annotations: '--font-family-annotation',
+  cues: '--font-family-cue',
 }
 
 /** The theme on show: the theme manager sets color-scheme to it */
@@ -84,10 +84,10 @@ function applyColours(root: HTMLElement, theme: ChartTheme, colours: ChartColour
     )
   )
 
-  // (one ink for both kinds of annotation would lose the difference between them, so each keeps its
+  // (one ink for both kinds of cue would lose the difference between them, so each keeps its
   // own colour on the tint, changed only where the theme's does not read there)
   const tint = colours.annotation_tint ?? ''
-  const annotation = (field: 'annotation_private' | 'annotation_shared') => {
+  const cue = (field: 'annotation_private' | 'annotation_shared') => {
     const chosen = colours[field]
     return tintColours(
       tint,
@@ -96,11 +96,11 @@ function applyColours(root: HTMLElement, theme: ChartTheme, colours: ChartColour
       !!chosen
     )
   }
-  const privateNote = annotation('annotation_private')
-  const sharedNote = annotation('annotation_shared')
-  setTint(root, 'annotation-tint', privateNote)
-  if (sharedNote) root.style.setProperty('--annotation-shared-tint-ink', sharedNote.ink)
-  else root.style.removeProperty('--annotation-shared-tint-ink')
+  const privateNote = cue('annotation_private')
+  const sharedNote = cue('annotation_shared')
+  setTint(root, 'cue-tint', privateNote)
+  if (sharedNote) root.style.setProperty('--cue-shared-tint-ink', sharedNote.ink)
+  else root.style.removeProperty('--cue-shared-tint-ink')
 }
 
 export function applyAppearance(theme?: Record<string, string>): void {

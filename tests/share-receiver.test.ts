@@ -295,7 +295,7 @@ describe('Receiving a link to a share the Worker keeps', () => {
     if (result.state === 'ready') result.db.db?.close()
     return result
   }
-  it('keeps the annotations that are well formed, and leaves the rest out', async () => {
+  it('keeps the cues that are well formed, and leaves the rest out', async () => {
     const data = body()
     const good = {
       id: 'a',

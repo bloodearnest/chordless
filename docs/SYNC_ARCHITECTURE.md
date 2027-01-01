@@ -193,7 +193,7 @@ Which fields are details, and in what order, is said once in `src/js/library/son
 ## What is not synced
 
 Source PDFs, and what belongs to the device: fonts and sizes, the theme, keep-awake, the media player's settings and
-state, which space is the default. A person's own overlays (a setlist's state, private annotations, songs added for
+state, which space is the default. A person's own overlays (a setlist's state, private cues, songs added for
 oneself, a song's sections) and the settings that describe them (what they play, the chart's colours, Nashville numbers,
 unicode accidentals, plain note names, the Real Book style) sync through their account (`overlay-sync.ts`, `PERSONAL_PREFERENCE_KEYS`).
 

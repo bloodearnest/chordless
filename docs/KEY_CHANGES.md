@@ -25,7 +25,7 @@ The order beside the song has the change where it is, with the key it goes to:
   This is the one case where a section is on the page twice (RECONCILE.md says "no section is ever repeated on the page", which stays the rule for a song in one key).
 - **Everything after a change is in the new key**, up to the next change or the end, whichever sections they are.
 - **The four songs above look as they do now**, but for the mark in the order: their sections in the new key are written out already, so nothing is repeated.
-- What a person set for a section (hidden, folded, lyrics only) and the annotations on it are the section's, so both of its places have them.
+- What a person set for a section (hidden, folded, lyrics only) and the cues on it are the section's, so both of its places have them.
 - A tap on a step in the order goes to the place in that key.
 - The overview's card says "C → D" for the song's key.
 

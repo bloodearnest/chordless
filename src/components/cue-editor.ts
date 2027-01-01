@@ -1,55 +1,55 @@
 import { css, html, LitElement } from 'lit'
 import { ref } from 'lit/directives/ref.js'
-import type { AnnotationKind } from '../js/annotations/store.ts'
+import type { CueKind } from '../js/cues/store.ts'
 import { DialogPopup } from '../js/dialog-popup.ts'
 import { LONGEST_SONG_NOTE } from '../js/setlist/setlist-note.ts'
 import { t } from '../js/text.ts'
 import { frameBounds } from '../js/utils/frame.ts'
 import { buttonStyles, fieldStyles } from './shared-styles.ts'
 
-/** What the annotation editor is asked to edit */
-export interface AnnotationEditorRequest {
+/** What the cue editor is asked to edit */
+export interface CueEditorRequest {
   /** What it opens beside */
   anchorElement: HTMLElement
-  /** What the annotation is on: “grace”, or “Chorus” */
+  /** What the cue is on: “grace”, or “Chorus” */
   about: string
   text: string
-  kind: AnnotationKind
-  /** The user can share an annotation with everyone (else "Everyone" is off, with the reason) */
+  kind: CueKind
+  /** The user can share a cue with everyone (else "Everyone" is off, with the reason) */
   canShare: boolean
   /** It is for everyone, and who sees it is not asked */
   everyoneOnly?: boolean
   /** It is on the whole song, and is called a note; any other is a cue */
   isSongNote?: boolean
-  /** An annotation that is not made yet: there is nothing to delete */
+  /** A cue that is not made yet: there is nothing to delete */
   isNew: boolean
 }
 
-/** What was chosen: kept as this (an annotation with no text is deleted), or deleted; null if closed without either */
-export type AnnotationEditorResult =
-  { action: 'save'; text: string; kind: AnnotationKind } | { action: 'delete' } | null
+/** What was chosen: kept as this (a cue with no text is deleted), or deleted; null if closed without either */
+export type CueEditorResult =
+  { action: 'save'; text: string; kind: CueKind } | { action: 'delete' } | null
 
 /**
- * The editor for an annotation (docs/ANNOTATIONS.md): its words, and who sees it (just me, or
+ * The editor for a cue (docs/CUES.md): its words, and who sees it (just me, or
  * everyone who has the setlist). A popup in a modal <dialog> beside what was pressed; on a narrow
  * screen it sits at the top, clear of the on-screen keyboard.
  *
  *   const result = await editor.edit({ anchorElement, about: '“grace”', … })
  */
-export class AnnotationEditor extends LitElement {
+export class CueEditor extends LitElement {
   static override properties = {
     _request: { state: true },
     _text: { state: true },
     _kind: { state: true },
   }
 
-  declare _request: AnnotationEditorRequest | null
+  declare _request: CueEditorRequest | null
   declare _text: string
-  declare _kind: AnnotationKind
+  declare _kind: CueKind
 
   #popup = new DialogPopup(this, { position: dialog => this.#place(dialog) })
-  #settle: ((result: AnnotationEditorResult) => void) | null = null
-  #answer: AnnotationEditorResult = null
+  #settle: ((result: CueEditorResult) => void) | null = null
+  #answer: CueEditorResult = null
 
   static override styles = [
     buttonStyles,
@@ -183,7 +183,7 @@ export class AnnotationEditor extends LitElement {
   }
 
   /** Open it; resolves when it is closed */
-  edit(request: AnnotationEditorRequest): Promise<AnnotationEditorResult> {
+  edit(request: CueEditorRequest): Promise<CueEditorResult> {
     this.#settle?.(null)
     this._request = request
     this._text = request.text
@@ -215,7 +215,7 @@ export class AnnotationEditor extends LitElement {
     dialog.style.left = `${Math.max(frame.left + 8, Math.min(target.left, frame.right - width - 8))}px`
   }
 
-  #finish(result: AnnotationEditorResult) {
+  #finish(result: CueEditorResult) {
     this.#answer = result
     this.#popup.close()
   }
@@ -241,14 +241,14 @@ export class AnnotationEditor extends LitElement {
     const request = this._request
     if (!request) return html``
     const hint = !request.canShare
-      ? t('annotation-hint-cannot-share')
+      ? t('cue-hint-cannot-share')
       : this._kind === 'shared'
-        ? t('annotation-hint-shared')
+        ? t('cue-hint-shared')
         : ''
     return html`
       <dialog
         ${ref(this.#popup.ref)}
-        aria-label=${t(request.isSongNote ? 'song-note-label' : 'annotation-label')}
+        aria-label=${t(request.isSongNote ? 'song-note-label' : 'cue-label')}
         @click=${this.#popup.onClick}
         @close=${this.#closed}
       >
@@ -257,8 +257,8 @@ export class AnnotationEditor extends LitElement {
           class="field"
           rows="3"
           maxlength=${LONGEST_SONG_NOTE}
-          aria-label=${t(request.isSongNote ? 'song-note-text-label' : 'annotation-text-label')}
-          placeholder=${t(request.isSongNote ? 'song-note-example' : 'annotation-example')}
+          aria-label=${t(request.isSongNote ? 'song-note-text-label' : 'cue-text-label')}
+          placeholder=${t(request.isSongNote ? 'song-note-example' : 'cue-example')}
           .value=${this._text}
           @input=${(event: Event) => {
             this._text = (event.target as HTMLTextAreaElement).value
@@ -271,10 +271,10 @@ export class AnnotationEditor extends LitElement {
           request.everyoneOnly
             ? ''
             : html`<fieldset>
-                <legend>${t('annotation-seen-by')}</legend>
+                <legend>${t('cue-seen-by')}</legend>
                 <div class="choices">
-                  ${this.#radio('private', t('annotation-seen-me'))}
-                  ${this.#radio('shared', t('annotation-seen-everyone'), !request.canShare)}
+                  ${this.#radio('private', t('cue-seen-me'))}
+                  ${this.#radio('shared', t('cue-seen-everyone'), !request.canShare)}
                 </div>
               </fieldset>`
         }
@@ -294,12 +294,12 @@ export class AnnotationEditor extends LitElement {
     `
   }
 
-  #heading({ isSongNote, isNew, about }: AnnotationEditorRequest): string {
+  #heading({ isSongNote, isNew, about }: CueEditorRequest): string {
     if (isSongNote) return t(isNew ? 'song-note-heading-new' : 'song-note-heading')
-    return t(isNew ? 'annotation-heading-new' : 'annotation-heading', { about })
+    return t(isNew ? 'cue-heading-new' : 'cue-heading', { about })
   }
 
-  #radio(kind: AnnotationKind, label: string, disabled = false) {
+  #radio(kind: CueKind, label: string, disabled = false) {
     return html`<label>
       <input
         type="radio"
@@ -316,10 +316,10 @@ export class AnnotationEditor extends LitElement {
   }
 }
 
-customElements.define('annotation-editor', AnnotationEditor)
+customElements.define('cue-editor', CueEditor)
 
 declare global {
   interface HTMLElementTagNameMap {
-    'annotation-editor': AnnotationEditor
+    'cue-editor': CueEditor
   }
 }

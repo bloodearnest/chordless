@@ -93,7 +93,7 @@ edit its charts.
 - **A chord printed once and sung more than once** changes in all of them, and the editor names them. **"Just this verse" is next** (below).
 - **The changes are in view in the editor**, marked and counted, and undone one at a time; the page is as it was until they are saved. They are kept until the tab is closed (`sessionStorage`; `src/js/library/chord-session.ts`).
 - **Saving** asks for a name, and whether it is to be the default; it says and undoes what the text editor does (`src/js/library/chart-edited.ts`), and the setlist plays the version.
-- **Annotations** are on lines and bars, and not on chords (ANNOTATIONS.md), so one stays where it is whatever becomes of the chords, and goes with the song to the version that is
+- **Cues** are on lines and bars, and not on chords (CUES.md), so one stays where it is whatever becomes of the chords, and goes with the song to the version that is
   saved.
 - The code: `<song-editor>` is the dialog, one for each page, and `<line-chords>` a line of it. Finding the chords
   is `src/js/score/sheet-chords.ts`, saving them `saveOnSheet` (`src/js/library/edited-chart.ts`).
@@ -106,8 +106,8 @@ edit its charts.
 
 ### The song editor (the owner, 2026-12-28; built)
 
-**Changing a song and annotating it are two things, in two places.** An annotation is a setlist's, and a change of the words or the chords is of the library, for everyone: they were in one
-editor for a day, and that was not a good idea (the owner). So holding a line in a setlist annotates it, and nothing else (ANNOTATIONS.md), and a song is changed in an editor of its own.
+**Changing a song and writing on it are two things, in two places.** A cue is a setlist's, and a change of the words or the chords is of the library, for everyone: they were in one
+editor for a day, and that was not a good idea (the owner). So holding a line in a setlist writes a cue on it, and nothing else (CUES.md), and a song is changed in an editor of its own.
 
 - **"Edit song"** is in the bar under the header in edit mode in the library, and beside each version in the song's details. In a setlist it is seldom wanted, so it is not on the bar: it is under the versions that the Version button
   opens (the owner, 2027-01-01), which is there for a song with only one version too. Whoever may not choose the setlist's version has it in the song's details. For whoever may edit the church's charts.
@@ -122,7 +122,7 @@ editor for a day, and that was not a good idea (the owner). So holding a line in
 - What is not saved is kept until the tab is closed (`src/js/library/chord-session.ts`), and said when the song is opened again.
 - **Later: download the text** (the owner, 2026-12-29). Beside the box to edit it as text, offer the chart as a ChordPro file, to change in another app and import again, with a directive of our own that says which song and
   version it is, so that importing finds it.
-- **Everything on the chart that is annotated is pressed and held** (`src/js/long-press.ts`), never tapped: swipes and stray taps opened the editors. A right click does the same, and Enter on
+- **Everything on the chart that takes a cue is pressed and held** (`src/js/long-press.ts`), never tapped: swipes and stray taps opened the editors. A right click does the same, and Enter on
   the keyboard. As a hold cannot be seen, a toast says so ("Right-click", on a device used with a mouse) each time edit mode is turned on, with "Don’t show again", which is kept on the device (`src/js/setlist/edit-hint.ts`).
 - **It asks first what one is doing**: *fixing a mistake*, or *making a new version*. A version that an edit made is itself changed, and nothing is asked.
 - **Then**: "just this verse" (below), which is asked there too.
@@ -201,9 +201,9 @@ marked as sections, and a chart is not left with none, as at import (`src/js/cha
 
 (What follows is from before 2026-12-28: see "The song editor" above for what a hold does.)
 
-**Long press** is the annotation press (`docs/ANNOTATIONS.md`, "Making annotations": about half a second, right-click,
-Enter or the context-menu key; the same targets, and `snapOffset` to find the word). Its menu becomes: *Annotate*, *Edit
-chord*, *Edit line*, *Edit section*. Annotating stays in edit mode; so do the section pencil and the long press, to keep
+**Long press** is the cue press (`docs/CUES.md`, "Making cues": about half a second, right-click,
+Enter or the context-menu key; the same targets, and `snapOffset` to find the word). Its menu becomes: *Cue*, *Edit
+chord*, *Edit line*, *Edit section*. Writing cues stays in edit mode; so do the section pencil and the long press, to keep
 live mode minimal. "Edit chart" in the song info dialog is available live (the friction is the dialog
 and the cancel confirmation, not edit mode).
 
@@ -218,8 +218,8 @@ adding it is the first piece of work.
 - **Raw metadata is identity.** A change to `{ccli}` or `{title}` changes the song's id (`ccli-…` or `title-…`, shared by
   its versions); a change to `{key}` breaks the transposition of every setlist entry. The whole-file editor says so before
   saving. (As built, a change of the id is refused, whoever makes it.)
-- **A renamed section** can lose its hidden or collapsed state and move annotations anchored by name. Annotations find their
-  place again (`annotations/anchor.ts`); the keying of section state is to be checked when the editor is built.
+- **A renamed section** can lose its hidden or collapsed state and move cues anchored by name. Cues find their
+  place again (`cues/anchor.ts`); the keying of section state is to be checked when the editor is built.
 - **A chart with a lead sheet.** An edit can make a section disagree with its sheet. The detector runs again on each save
   (`refreshDetection`), the notation and bar grid follow it section by section, and the save says which section lost them.
 - **Undo.** A save is followed by a toast with Undo (fifteen seconds): `resetEdit` for an edit in place (the `base` is kept),
@@ -227,7 +227,7 @@ adding it is the first piece of work.
 
 ## Where the edit is kept: the scope
 
-Four reaches, from the widest. The person chooses (as the annotation editor chooses "Just me" or "Everyone"); **only the
+Four reaches, from the widest. The person chooses (as the cue editor chooses "Just me" or "Everyone"); **only the
 scopes the person may use are offered, and the widest of them is never a dead end**: whoever cannot fix a chart for
 everyone can always keep the change for a setlist, and the last slice (below) is for those who cannot even do that.
 

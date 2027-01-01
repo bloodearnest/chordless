@@ -393,7 +393,7 @@ describe('syncing what a person keeps for themselves', () => {
     expect(one.storage.getItem('state-set')).to.equal(null)
   })
 
-  it('keeps the annotations on the server when a device set up again wrote the setlist’s state before its first sync', async () => {
+  it('keeps the cues on the server when a device set up again wrote the setlist’s state before its first sync', async () => {
     const server = new Server()
     const one = await device(server)
     const note = { id: 'n1', modified: '2026-11-01T00:00:00Z', text: 'drop out' }
@@ -437,7 +437,7 @@ describe('syncing what a person keeps for themselves', () => {
     expect(JSON.parse(one.storage.getItem('state-set') ?? '')).to.deep.equal(both)
   })
 
-  it('keeps the annotations of two devices that each kept some before either synced, the later where both changed one', async () => {
+  it('keeps the cues of two devices that each kept some before either synced, the later where both changed one', async () => {
     const server = new Server()
     const one = await device(server)
     const two = await device(server)

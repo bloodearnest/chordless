@@ -1,4 +1,4 @@
-// Annotations on a line, and on a bar of the grid (docs/ANNOTATIONS.md): made with a tap in edit mode, and at the same place in the song whichever way
+// Cues on a line, and on a bar of the grid (docs/CUES.md): made with a tap in edit mode, and at the same place in the song whichever way
 // a section is shown
 import type { Locator, Page } from '@playwright/test'
 import { makeEntry, makeSetlist, makeSong } from './builders.ts'
@@ -79,7 +79,7 @@ async function seed(page: Page): Promise<void> {
 }
 
 const section = (page: Page, label: string) => page.locator(`song-section[data-label="${label}"]`)
-const editor = (page: Page) => page.locator('annotation-editor dialog')
+const editor = (page: Page) => page.locator('cue-editor dialog')
 async function write(page: Page, about: string, text: string) {
   await expect(editor(page)).toContainText(about)
   await editor(page).getByRole('textbox').fill(text)
@@ -95,7 +95,7 @@ const boxOf = async (locator: Locator) =>
   (await locator.boundingBox()) as { x: number; y: number; width: number; height: number }
 
 for (const width of [320, 375, 1100])
-  test(`a line, a bar and a section are annotated by holding them, and are where they were in the other view, at ${width}`, async ({
+  test(`a line, a bar and a section take a cue by being held, and are where they were in the other view, at ${width}`, async ({
     page,
   }) => {
     await page.setViewportSize({ width, height: 800 })
@@ -125,7 +125,7 @@ for (const width of [320, 375, 1100])
 
     // The short one takes no height where there is room for it at the end of its first row, which on a phone goes by the font. Else it has a row above, as
     // the long one has
-    const note = lines.nth(1).locator('.annotation')
+    const note = lines.nth(1).locator('.cue')
     await expect(note).toHaveText('drums in')
     await expect(async () => {
       const taller = (await boxOf(lines.nth(1))).height - before.height
@@ -148,13 +148,13 @@ for (const width of [320, 375, 1100])
     }
     await expect(clear).toPass()
     if (width < 400) {
-      const long = await boxOf(lines.nth(0).locator('.annotation'))
+      const long = await boxOf(lines.nth(0).locator('.cue'))
       const chord = await boxOfChord(lines.nth(0).locator('.chord:not(.chord-empty)').first())
       expect(long.y + long.height).toBeLessThanOrEqual(chord.y + 4)
     }
     const overBar = async (grid: Locator, bar: number, text: string) => {
       const [a, b] = [
-        await boxOf(grid.locator('.annotation', { hasText: text })),
+        await boxOf(grid.locator('.cue', { hasText: text })),
         await boxOf(grid.locator('.bar').nth(bar)),
       ]
       expect(a.y + a.height).toBeLessThanOrEqual(b.y + 2)
@@ -181,15 +181,15 @@ for (const width of [320, 375, 1100])
     await verse
       .getByRole('button', { name: /^Show (all|lyrics and chords|everything).* in VERSE/i })
       .click()
-    await expect(lines.nth(1).locator('.annotation')).toHaveText(['drums in', 'stop'])
+    await expect(lines.nth(1).locator('.cue')).toHaveText(['drums in', 'stop'])
     await expect(clear).toPass()
     await shot('both')
 
     // Holding one changes it, and nothing else opens
-    await hold(lines.nth(1).locator('.annotation', { hasText: 'drums' }), editor(page))
+    await hold(lines.nth(1).locator('.cue', { hasText: 'drums' }), editor(page))
     await expect(editor(page).getByRole('textbox')).toHaveValue('drums in')
     await editor(page).getByRole('button', { name: 'Delete' }).click()
-    await expect(lines.nth(1).locator('.annotation')).toHaveText(['stop'])
+    await expect(lines.nth(1).locator('.cue')).toHaveText(['stop'])
     await hold(lines.nth(1).locator('.chord-text').first(), editor(page))
     await expect(editor(page)).toContainText('New cue')
   })

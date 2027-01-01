@@ -6,16 +6,16 @@
 import type { PrintSong, SetlistPrint } from '../../components/setlist-print.ts'
 import { callWorker } from '../account/worker-call.ts'
 import { workerConnection } from '../account/worker-connection.ts'
-import type { ChartAnnotations } from '../annotations/shown.ts'
 import { licenceOfChart } from '../chart/ccli-licence.ts'
 import { currentDisplayPreferences } from '../chart/display-preferences.ts'
 import type { PitchId } from '../chart/instrument-pitch.ts'
 import { orderLine, type ViewerEntry } from '../chart/structure-viewer.ts'
 import { sungOrderOf } from '../chart/sung-order.ts'
 import type { Tuning } from '../chart/tuning.ts'
+import type { ChartCues } from '../cues/shown.ts'
 import type { SectionState } from '../data-types.ts'
 import type { Score } from '../score/score.ts'
-import { songCues } from '../score/score-section.ts'
+import { barPlacements } from '../score/score-section.ts'
 import { traced } from '../telemetry/telemetry.ts'
 import {
   DEFAULT_PRINT_CONTENT,
@@ -28,6 +28,7 @@ import {
   printNotice,
   printsSheet,
 } from './print-plan.ts'
+import { toSentSong } from './print-wire.ts'
 import type { RuntimeSong } from './runtime-songs.ts'
 
 /** What the printing asks of the page it is in */
@@ -45,7 +46,7 @@ export interface PrintHost {
   capo(song: RuntimeSong): number
   tuning(): Tuning | null
   pitch(song: RuntimeSong): PitchId | null
-  annotations(songIndex: number): ChartAnnotations | null
+  cues(songIndex: number): ChartCues | null
   /** The church's CCLI licence number, or '' */
   licence(): Promise<string>
   /** How the person has a part of a song on the page now, whether or not the leader's structure sings it */
@@ -130,8 +131,8 @@ export async function buildPrintSongs(
         capo,
         tuning: host.tuning(),
         pitch: host.pitch(song),
-        annotations: host.annotations(song.songIndex),
-        cues: songCues(found, song.parsed),
+        cues: host.cues(song.songIndex),
+        bars: barPlacements(found, song.parsed),
         content,
         sheet:
           asSheet && found
@@ -190,7 +191,7 @@ export function makePdf(
   )
 }
 
-/** What a song's cues carry in place of its lead sheet where it is sent to the Worker, which draws charts only */
+/** What a song's bar placements carry in place of its lead sheet where it is sent to the Worker, which draws charts only */
 const NO_MELODY = { title: null, notice: [], measures: [] }
 
 async function makePdfNow(
@@ -234,12 +235,14 @@ async function makePdfNow(
         columns: (options.layout ?? DEFAULT_PRINT_LAYOUT).columns,
         setlistName: options.setlistName,
         display: currentDisplayPreferences(),
-        songs: charts.map(song => ({
-          ...song,
-          // (the bars each part is drawn in, and not the lead sheet they come from: a few kilobytes, and not a song's whole score)
-          cues: song.cues && { ...song.cues, melody: NO_MELODY, measures: [] },
-          states: states[song.songIndex],
-        })),
+        songs: charts.map(song =>
+          toSentSong({
+            ...song,
+            // (the bars each part is drawn in, and not the lead sheet they come from: a few kilobytes, and not a song's whole score)
+            bars: song.bars && { ...song.bars, melody: NO_MELODY, measures: [] },
+            states: states[song.songIndex],
+          })
+        ),
       },
     },
     workerConnection()

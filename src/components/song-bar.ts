@@ -7,7 +7,7 @@ import type { BarMenuChooseEvent, BarOption } from './bar-menu.ts'
 import './bar-menu.ts'
 import type { OptionPicker } from './option-picker.ts'
 import { barStyles } from './shared-styles.ts'
-import { AnnotationRequestEvent } from './song-section.ts'
+import { CueRequestEvent } from './song-section.ts'
 import { type SongDisplay, SongDisplayChangeEvent } from './song-settings-popover.ts'
 
 /** The song structure button was pressed (a leader's: docs/RECONCILE.md, "Structures") */
@@ -63,7 +63,7 @@ type Picker = OptionPicker<string | number>
 /**
  * The bar under a song's header, in edit mode: what is about the whole song and is not its key. On the left, what
  * everyone has: for a leader (one who controls the setlist) the song's structure in the setlist (docs/RECONCILE.md, "Structures"),
- * its version (and, from there, the song itself) and an annotation on the whole song. In the library, the song itself. On the right, each
+ * its version (and, from there, the song itself) and a cue on the whole song. In the library, the song itself. On the right, each
  * person's own: how the song is shown, and their capo and instrument pitch where those are turned on. Each is a <bar-button>, and each
  * person's own a <bar-menu>, which opens a list of its choices. (The pads a song plays with are chosen in the media player.)
  *
@@ -76,7 +76,7 @@ type Picker = OptionPicker<string | number>
  * @fires SongBarStructureEvent - The structure button was pressed
  * @fires SongBarVersionEvent - The version button was pressed
  * @fires SongBarEditEvent - The edit button was pressed
- * @fires AnnotationRequestEvent - The annotation button was pressed (for the song: sectionIndex 0, place 'song')
+ * @fires CueRequestEvent - The cue button was pressed (for the song: sectionIndex 0, place 'song')
  * @fires SongDisplayChangeEvent - Another way to show the song was chosen
  */
 export class SongBar extends LitElement {
@@ -90,7 +90,7 @@ export class SongBar extends LitElement {
     hasVersions: { attribute: false },
     editable: { attribute: false },
     editsInVersions: { attribute: false },
-    annotated: { attribute: false },
+    hasNote: { attribute: false },
     leader: { attribute: false },
     team: { attribute: false },
     forEveryone: { attribute: false },
@@ -100,7 +100,7 @@ export class SongBar extends LitElement {
   }
 
   declare editMode: boolean
-  /** The song shown, by its place in the setlist (for its annotation) */
+  /** The song shown, by its place in the setlist (for its cue) */
   declare songIndex: number
   /** How the song is shown: '' where its sections are shown different ways */
   declare display: SongDisplay | ''
@@ -116,13 +116,13 @@ export class SongBar extends LitElement {
   declare editable: boolean
   /** The same where it is offered with the song's versions: their button is there for a song with only one */
   declare editsInVersions: boolean
-  /** The song has an annotation on the whole of it for everyone: the button to add one is not offered */
-  declare annotated: boolean
-  /** The person controls the setlist: its structure, and an annotation on the whole song, are theirs to set */
+  /** The song has a cue on the whole of it for everyone: the button to add one is not offered */
+  declare hasNote: boolean
+  /** The person controls the setlist: its structure, and a cue on the whole song, are theirs to set */
   declare leader: boolean
   /** Other people have the setlist too: the lists of what is each person's own say so */
   declare team: boolean
-  /** What is changed of the song in the setlist (its structure, its version, an annotation on the whole of it), others have too */
+  /** What is changed of the song in the setlist (its structure, its version, a cue on the whole of it), others have too */
   declare forEveryone: boolean
   /** What is changed of the song itself, others with the library have too */
   declare editForEveryone: boolean
@@ -138,7 +138,7 @@ export class SongBar extends LitElement {
     this.sheetUnavailable = false
     this.structure = null
     this.hasForm = false
-    this.annotated = false
+    this.hasNote = false
     this.hasVersions = false
     this.editable = false
     this.editsInVersions = false
@@ -290,16 +290,16 @@ export class SongBar extends LitElement {
               : nothing
           }
           ${
-            this.leader && !this.annotated
+            this.leader && !this.hasNote
               ? html`<bar-button
-                data-menu="annotation"
-                icon="annotation-add"
+                data-menu="note"
+                icon="note-add"
                 ?everyone=${this.forEveryone}
-                .label=${t('song-bar-annotation-label')}
-                .words=${t('song-bar-annotation')}
+                .label=${t('song-bar-note-label')}
+                .words=${t('song-bar-note')}
                 @click=${(event: Event) =>
                   this.dispatchEvent(
-                    new AnnotationRequestEvent(
+                    new CueRequestEvent(
                       { songIndex: this.songIndex, sectionIndex: 0 },
                       { place: 'song' },
                       event.currentTarget as HTMLElement

@@ -556,9 +556,9 @@ const song = (): HelpPage => ({
           text: t('help-song-edit-mode-the-bar-show-text'),
         },
         {
-          image: 'song-bar-annotation',
-          label: t('help-song-edit-mode-the-bar-annotation-label'),
-          text: t('help-song-edit-mode-the-bar-annotation-text'),
+          image: 'song-bar-note',
+          label: t('help-song-edit-mode-the-bar-note-label'),
+          text: t('help-song-edit-mode-the-bar-note-text'),
         },
         {
           label: t('help-song-edit-mode-the-bar-structure-label'),
@@ -618,28 +618,28 @@ const song = (): HelpPage => ({
       ],
     },
     {
-      heading: t('help-song-edit-mode-annotations-heading'),
-      intro: t('help-song-edit-mode-annotations-intro'),
+      heading: t('help-song-edit-mode-cues-heading'),
+      intro: t('help-song-edit-mode-cues-intro'),
       items: [
         {
-          image: 'song-annotation',
+          image: 'song-cue',
           wide: true,
-          label: t('help-song-edit-mode-annotations-tap-label'),
-          text: t('help-song-edit-mode-annotations-tap-text'),
+          label: t('help-song-edit-mode-cues-tap-label'),
+          text: t('help-song-edit-mode-cues-tap-text'),
         },
         {
-          image: 'annotation-editor',
+          image: 'cue-editor',
           wide: true,
-          label: t('help-song-edit-mode-annotations-the-annotation-label'),
-          text: t('help-song-edit-mode-annotations-the-annotation-text'),
+          label: t('help-song-edit-mode-cues-the-cue-label'),
+          text: t('help-song-edit-mode-cues-the-cue-text'),
         },
         {
-          label: t('help-song-edit-mode-annotations-change-or-delete-an-annotation-label'),
-          text: t('help-song-edit-mode-annotations-change-or-delete-an-annotation-text'),
+          label: t('help-song-edit-mode-cues-change-or-delete-a-cue-label'),
+          text: t('help-song-edit-mode-cues-change-or-delete-a-cue-text'),
         },
         {
-          label: t('help-song-edit-mode-annotations-an-annotation-for-the-whole-song-label'),
-          text: t('help-song-edit-mode-annotations-an-annotation-for-the-whole-song-text'),
+          label: t('help-song-edit-mode-cues-a-note-for-the-whole-song-label'),
+          text: t('help-song-edit-mode-cues-a-note-for-the-whole-song-text'),
         },
       ],
     },

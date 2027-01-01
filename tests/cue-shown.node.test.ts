@@ -1,17 +1,17 @@
 /**
- * Annotations as they are drawn: placed on sections, lines and bars (src/js/annotations/shown.ts), and where each is in the view a section is
+ * Cues as they are drawn: placed on sections, lines and bars (src/js/cues/shown.ts), and where each is in the view a section is
  * shown in (views.ts).
  */
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import * as fc from 'fast-check'
-import { barAnchor, lineAnchor, sectionAnchor } from '../src/js/annotations/anchor.ts'
-import { annotationsBySection } from '../src/js/annotations/shown.ts'
-import { noSources, putAnnotation } from '../src/js/annotations/store.ts'
-import { annotationsInView, barsOfLines, type SectionView } from '../src/js/annotations/views.ts'
 import type { PlacedBar } from '../src/js/chart/section-bars.ts'
+import { barAnchor, lineAnchor, sectionAnchor } from '../src/js/cues/anchor.ts'
+import { cuesBySection } from '../src/js/cues/shown.ts'
+import { noSources, putCue } from '../src/js/cues/store.ts'
+import { barsOfLines, cuesInView, type SectionView } from '../src/js/cues/views.ts'
 import type { ChartLine, ChartSection } from '../src/js/data-types.ts'
-import { makeAnnotation } from './builders.ts'
+import { makeCue } from './builders.ts'
 
 const line = (...parts: [string, string][]): ChartLine => ({
   segments: parts.map(([chord, lyrics]) => ({ chord, lyrics })),
@@ -22,42 +22,38 @@ const sections: ChartSection[] = [
   { type: 'section', label: 'Chorus', lines: [line(['', 'Oh how']), line(['D', 'free'])] },
 ]
 
-test('annotations are placed on titles, lines, the song and (when their place is gone) the song, marked', () => {
-  let s = putAnnotation(noSources(), makeAnnotation('title', sectionAnchor(sections, 1)), 'shared')
-  s = putAnnotation(s, makeAnnotation('spot', lineAnchor(sections, 1, 1)), 'private')
-  s = putAnnotation(s, makeAnnotation('hit', barAnchor(sections, 1, 2)), 'private')
-  s = putAnnotation(s, makeAnnotation('whole', { kind: 'song' }), 'private')
-  s = putAnnotation(
-    s,
-    makeAnnotation('lost', { kind: 'section', label: 'Bridge', nth: 0 }),
-    'private'
-  )
-  const placed = annotationsBySection(sections, s)
+test('cues are placed on titles, lines, the song and (when their place is gone) the song, marked', () => {
+  let s = putCue(noSources(), makeCue('title', sectionAnchor(sections, 1)), 'shared')
+  s = putCue(s, makeCue('spot', lineAnchor(sections, 1, 1)), 'private')
+  s = putCue(s, makeCue('hit', barAnchor(sections, 1, 2)), 'private')
+  s = putCue(s, makeCue('whole', { kind: 'song' }), 'private')
+  s = putCue(s, makeCue('lost', { kind: 'section', label: 'Bridge', nth: 0 }), 'private')
+  const placed = cuesBySection(sections, s)
   assert.deepEqual(placed.sections[1].title, [shown('title', true)])
-  assert.deepEqual(placed.sections[1].lines, [{ line: 1, annotation: shown('spot') }])
-  assert.deepEqual(placed.sections[1].bars, [{ bar: 2, annotation: shown('hit') }])
+  assert.deepEqual(placed.sections[1].lines, [{ line: 1, cue: shown('spot') }])
+  assert.deepEqual(placed.sections[1].bars, [{ bar: 2, cue: shown('hit') }])
   assert.deepEqual(placed.sections[0], { title: [], lines: [], bars: [] })
   assert.deepEqual(placed.song, [shown('whole'), { ...shown('lost'), orphan: true }])
 })
 
-test('annotations can be left out by who they are from, and drawings are not drawn yet', () => {
-  let s = putAnnotation(noSources(), makeAnnotation('team', { kind: 'song' }), 'shared')
-  s = putAnnotation(s, makeAnnotation('mine', { kind: 'song' }), 'private')
-  s = putAnnotation(
+test('cues can be left out by who they are from, and drawings are not drawn yet', () => {
+  let s = putCue(noSources(), makeCue('team', { kind: 'song' }), 'shared')
+  s = putCue(s, makeCue('mine', { kind: 'song' }), 'private')
+  s = putCue(
     s,
-    { ...makeAnnotation('ink', { kind: 'song' }), body: { kind: 'ink', strokes: [], w: 1, h: 1 } },
+    { ...makeCue('ink', { kind: 'song' }), body: { kind: 'ink', strokes: [], w: 1, h: 1 } },
     'private'
   )
   assert.deepEqual(
-    annotationsBySection(sections, s).song.map(n => n.id),
+    cuesBySection(sections, s).song.map(n => n.id),
     ['team', 'mine']
   )
   assert.deepEqual(
-    annotationsBySection(sections, s, { shared: false, mine: true }).song.map(n => n.id),
+    cuesBySection(sections, s, { shared: false, mine: true }).song.map(n => n.id),
     ['mine']
   )
   assert.deepEqual(
-    annotationsBySection(sections, s, { shared: true, mine: false }).song.map(n => n.id),
+    cuesBySection(sections, s, { shared: true, mine: false }).song.map(n => n.id),
     ['team']
   )
 })
@@ -104,16 +100,16 @@ const LINES = [
 ]
 const BARS = bars('C', 'G', 'F', 'F')
 
-/** Where each annotation is in a view: by its text, the place, or 'title' */
+/** Where each cue is in a view: by its text, the place, or 'title' */
 function whereIn(
   view: SectionView,
   { lines = LINES, grid = BARS, on = [], over = [] }: { lines?: ChartLine[]; grid?: PlacedBar[]; on?: number[]; over?: number[] } // biome-ignore format: one line
 ) {
-  const { title, at } = annotationsInView(
+  const { title, at } = cuesInView(
     {
       title: [],
-      lines: on.map(each => ({ line: each, annotation: shown(`line ${each}`) })),
-      bars: over.map(each => ({ bar: each, annotation: shown(`bar ${each}`) })),
+      lines: on.map(each => ({ line: each, cue: shown(`line ${each}`) })),
+      bars: over.map(each => ({ bar: each, cue: shown(`bar ${each}`) })),
     },
     view,
     { lines, bars: grid, firstBar: 4 }
@@ -122,7 +118,7 @@ function whereIn(
   return Object.fromEntries([...places, ...title.map(({ id }) => [id, 'title'])])
 }
 
-test('an annotation on a line is over the bar the line starts in, and one on a bar is on the line that bar is in', () => {
+test('a cue on a line is over the bar the line starts in, and one on a bar is on the line that bar is in', () => {
   const both = { on: [0, 2], over: [1, 2, 3] }
   assert.deepEqual(whereIn('lines', both), {
     'line 0': 0,
@@ -163,7 +159,7 @@ test('one that has no place in a view is with the section’s own', () => {
   })
 })
 
-test('whatever the chart and the sheet, every annotation is drawn once in every view, and lines start in the order they are in', async () => {
+test('whatever the chart and the sheet, every cue is drawn once in every view, and lines start in the order they are in', async () => {
   const chord = fc.constantFrom('C', 'G', 'F', 'Am', 'x')
   const linesArb = fc.array(
     fc

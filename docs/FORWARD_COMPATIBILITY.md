@@ -11,7 +11,7 @@ everyone. (#926 found this for songs; the other ways were found and closed on 20
 2. **Left out is not deleted.** A new field that can be taken away says so (`null`, or `{}` for an overlay), and the Worker keeps one that a
    sender does not mention.
 3. **Refuse only what is broken, too big or not allowed**, never what is unfamiliar. A field, a setting, a part of a document or a kind of
-   annotation that is not known is stored.
+   cue that is not known is stored.
 4. **One record that cannot be read does not stop the others.** It is left as it is on both sides, is not taken for deleted, and is told of at the
    end (`PartlySynced`), once the setlists and what the person keeps for themselves have synced too.
 5. **A version number is not raised for a field that is added.** `v`, `format` and the like say that the old readers cannot read it at all, which
@@ -56,7 +56,7 @@ Versions already out keep a new field in some places and lose it in others. `jus
 
 | In | Kept by versions |
 | --- | --- |
-| a setlist's `body`, an entry's `extra`, an annotation | all still in use: **put it here** |
+| a setlist's `body`, an entry's `extra`, a cue | all still in use: **put it here** |
 | a song's bundle | from 2026.12.29.2 |
 | an entry itself, inside `extra.structure`, a setlist's overlay beside `state` and `local` | from the release with this page; for older ones the Worker puts it back |
 | a setlist itself | the same; the Worker keeps it in `unknown`, and gives it a column only if it has to read it |

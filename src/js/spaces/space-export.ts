@@ -54,7 +54,7 @@ export interface ExportManifest {
   space: string
   /** (`scores` is not in an export made before lead sheets were) */
   counts: { songs: number; setlists: number; padSets: number; scores?: number }
-  /** Whether the file holds the person's own settings and annotations (`personal.json`) */
+  /** Whether the file holds the person's own settings and cues (`personal.json`) */
   personal?: boolean
   /** Whether the file holds the church the library belongs to: its teams and its people (`church.json`) */
   church?: boolean

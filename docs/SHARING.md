@@ -42,7 +42,7 @@ is nothing to update when a key or a chart changes, and nothing to clean up in R
 - **It ends** at the end of the day two weeks after the setlist's date, and never less than a day after it was made (for an old setlist). Moving the setlist later
   extends it; moving it earlier does not shorten it.
 - **The Worker decides on every read**: 404 if there never was one, 410 if it ended. The daily run only removes rows a week after they end.
-- **What is sent:** the setlist's date, time, type, name, leader's name, note and songs, with their notes and shared annotations, and each chart and lead sheet. Not who made it, any address or account, or private annotations.
+- **What is sent:** the setlist's date, time, type, name, leader's name, note and songs, with their notes and shared cues, and each chart and lead sheet. Not who made it, any address or account, or private cues.
 - An `ETag` of the setlist's and songs' versions makes asking again cheap (304).
 
 ## On the device that receives it

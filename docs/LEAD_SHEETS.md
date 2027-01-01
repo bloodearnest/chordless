@@ -224,7 +224,7 @@ choice in the part's Show options (All, Lyrics, Chords, **Lead sheet**, None; ea
 - **The default.** Instrumental parts show their chords. In a setlist, the lyrics-only preference
   collapses a chords-only part, and so does choosing Lyrics for the whole song in the bar (Chords, or Lyrics
   and chords, opens it again). Choose Melody in the part's Show options to see its notes.
-- **Where it is wired.** `<song-content>`, in a setlist and in the library, works out the `cues` from the chart and the sheet, and gives `<song-display>` them and so each
+- **Where it is wired.** `<song-content>`, in a setlist and in the library, works out the `bars` from the chart and the sheet, and gives `<song-display>` them and so each
   `<song-section>` its `melody` and `melodyMeasures`; it runs where the song's sheet is asked for (the
   setlist's `applyMelodyMode`, the library’s `#findScore`).
 - **Seen in the chart.** A part the sheet has notes for has a music note by its title (in every mode: dimmed, and lit

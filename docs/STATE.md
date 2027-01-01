@@ -8,7 +8,7 @@ heard that there was a newer one.
 1. **The library's local IndexedDB database** (`ChordlessDB`; DATA_MODEL.md): setlists, songs, charts. This
    is the authority for what the person sees. What the sync needs to know is kept beside them.
 2. **What a person keeps for themselves** (localStorage; `setlist/local-state.ts`, `song-user-prefs.ts`): the capo,
-   which sections are shown, private annotations, preferences. Most of it syncs through their account (PERSONAL_LAYER.md).
+   which sections are shown, private cues, preferences. Most of it syncs through their account (PERSONAL_LAYER.md).
 3. **A view's own state**: where it is (current song, scroll, edit mode), and what is tried on a song in the library. Thrown away with the view.
 
 ## The rule

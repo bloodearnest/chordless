@@ -277,14 +277,14 @@ describe('the library view, with a song open', function () {
       expect(section(2).shadowRoot?.querySelector('details')?.open).to.equal(true)
     })
 
-    it('takes no annotations, as there is no setlist to keep them in', async () => {
+    it('takes no cues, as there is no setlist to keep them in', async () => {
       await open()
       toggleEditMode()
       await section(0).updateComplete
-      expect(section(0).annotatable).to.equal(false)
-      expect(
-        section(0).shadowRoot?.querySelector('[data-annotation-target="text"][tabindex]')
-      ).to.equal(null)
+      expect(section(0).cueable).to.equal(false)
+      expect(section(0).shadowRoot?.querySelector('[data-cue-target="text"][tabindex]')).to.equal(
+        null
+      )
     })
 
     it('is collapsed, and opened again, by the collapse action', async () => {

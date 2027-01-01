@@ -338,12 +338,12 @@ describe('import-steps', () => {
     expect(has('input[name="default"]'), 'the two agree: nothing to choose').to.equal(false)
     expect($('#tab-sheet').getAttribute('aria-selected')).to.equal('true')
     // (drawn with the bars of its lead sheet, as it will be once it is saved; the ChordPro has none)
-    const cuesOf = () => ($('song-display') as SongDisplay).cues?.placements.filter(Boolean).length
-    expect(cuesOf()).to.be.greaterThan(1)
+    const barsOf = () => ($('song-display') as SongDisplay).bars?.placements.filter(Boolean).length
+    expect(barsOf()).to.be.greaterThan(1)
     await press('#tab-music')
     expect(has('score-view')).to.equal(true)
     await press('#tab-chart')
-    expect(cuesOf()).to.equal(undefined)
+    expect(barsOf()).to.equal(undefined)
 
     expect(text()).to.not.contain('It is saved in C')
     await press('.next')
@@ -556,8 +556,8 @@ describe('import-steps', () => {
       expect(text()).to.contain('CHORUS has “ever”, which may be part of a word')
       expect(text()).to.contain('Which should be the default?')
       const notes = () => {
-        const { annotations } = $('song-display') as SongDisplay
-        return annotations?.sections.map(({ title }) => title.map(each => each.text).join())
+        const { cues } = $('song-display') as SongDisplay
+        return cues?.sections.map(({ title }) => title.map(each => each.text).join())
       }
       expect(notes()).to.deep.equal(['', 'Check “ever”', ''])
       await press('#tab-chart')

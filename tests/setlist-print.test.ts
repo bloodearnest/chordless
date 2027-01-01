@@ -2,13 +2,13 @@ import { expect, fixture, html } from '@open-wc/testing'
 import '../src/components/setlist-print.ts'
 import type { PrintSong, SetlistPrint } from '../src/components/setlist-print.ts'
 import type { SongDisplay } from '../src/components/song-display.ts'
-import { AnnotationRequestEvent, type SongSection } from '../src/components/song-section.ts'
-import { sectionAnchor } from '../src/js/annotations/anchor.ts'
-import { annotationsBySection } from '../src/js/annotations/shown.ts'
-import { noSources, putAnnotation } from '../src/js/annotations/store.ts'
+import { CueRequestEvent, type SongSection } from '../src/components/song-section.ts'
 import { ChordProParser } from '../src/js/chart/parser.ts'
+import { sectionAnchor } from '../src/js/cues/anchor.ts'
+import { cuesBySection } from '../src/js/cues/shown.ts'
+import { noSources, putCue } from '../src/js/cues/store.ts'
 import type { PrintContent } from '../src/js/setlist/print-plan.ts'
-import { makeAnnotation } from './builders.ts'
+import { makeCue } from './builders.ts'
 
 const { describe, it, afterEach } = window
 
@@ -25,8 +25,8 @@ function song(index: number, set: Partial<PrintSong> = {}): PrintSong {
     capo: 0,
     tuning: null,
     pitch: null,
-    annotations: null,
     cues: null,
+    bars: null,
     content: 'both' as PrintContent,
     sheet: null,
     notice: ['CCLI Song # 1', 'CCLI License # 2'],
@@ -70,7 +70,7 @@ describe('setlist-print', () => {
     const withBars = (): PrintSong =>
       song(0, {
         parsed: new ChordProParser().parse(BARS),
-        cues: {
+        bars: {
           melody: { title: null, notice: [], measures: [] },
           key: 'G',
           measures: [],
@@ -324,30 +324,26 @@ describe('setlist-print', () => {
     })
   })
 
-  describe('annotations', () => {
-    const annotated = () => {
+  describe('cues', () => {
+    const withCues = () => {
       const parsed = new ChordProParser().parse(CHART)
-      const sources = putAnnotation(
-        putAnnotation(
-          noSources(),
-          makeAnnotation('softly', sectionAnchor(parsed.sections, 0)),
-          'shared'
-        ),
-        makeAnnotation('capo 2', { kind: 'song' }),
+      const sources = putCue(
+        putCue(noSources(), makeCue('softly', sectionAnchor(parsed.sections, 0)), 'shared'),
+        makeCue('capo 2', { kind: 'song' }),
         'private'
       )
-      return song(0, { parsed, annotations: annotationsBySection(parsed.sections, sources) })
+      return song(0, { parsed, cues: cuesBySection(parsed.sections, sources) })
     }
     const shown = (paper: SetlistPrint) => {
       const display = paper.renderRoot.querySelector<SongDisplay>('song-display')
       return {
-        song: [
-          ...(display?.shadowRoot?.querySelectorAll('.song-annotations .annotation') ?? []),
-        ].map(each => each.textContent?.trim()),
+        song: [...(display?.shadowRoot?.querySelectorAll('.song-cues .cue') ?? [])].map(each =>
+          each.textContent?.trim()
+        ),
         section: [
           ...(display?.shadowRoot
             ?.querySelector('song-section')
-            ?.shadowRoot?.querySelectorAll('.section-title-wrapper .annotation') ?? []),
+            ?.shadowRoot?.querySelectorAll('.section-title-wrapper .cue') ?? []),
         ].map(each => each.textContent?.trim()),
       }
     }
@@ -355,36 +351,36 @@ describe('setlist-print', () => {
     afterEach(() => document.body.classList.remove('edit-mode'))
 
     it('are printed with the chart: the one on the whole song, and the one on a part', async () => {
-      const paper = await show({ songs: [annotated()] })
+      const paper = await show({ songs: [withCues()] })
       expect(shown(paper)).to.deep.equal({ song: ['capo 2'], section: ['softly'] })
     })
 
     it('are printed in black and white too (that they are black is the print stylesheet’s: setlist-print.playwright)', async () => {
-      const paper = await show({ songs: [annotated()], blackAndWhite: true })
+      const paper = await show({ songs: [withCues()], blackAndWhite: true })
       expect(shown(paper).song).to.deep.equal(['capo 2'])
     })
 
     it('print with no controls of edit mode, though it was on when the page was printed', async () => {
       document.body.classList.add('edit-mode')
-      const paper = await show({ songs: [annotated()] })
+      const paper = await show({ songs: [withCues()] })
       const display = paper.renderRoot.querySelector<SongDisplay>('song-display')
-      expect(display?.shadowRoot?.querySelector('.add-song-annotation')).to.equal(null)
-      expect(display?.shadowRoot?.querySelector('.song-annotations.editing')).to.equal(null)
+      expect(display?.shadowRoot?.querySelector('.add-song-cue')).to.equal(null)
+      expect(display?.shadowRoot?.querySelector('.song-cues.editing')).to.equal(null)
       expect(display?.shadowRoot?.textContent).to.not.contain('Note on the whole song')
       for (const section of display?.shadowRoot?.querySelectorAll('song-section') ?? [])
         expect(section.hasAttribute('edit-mode')).to.equal(false)
-      // (the annotations themselves are still there)
+      // (the cues themselves are still there)
       expect(shown(paper).song).to.deep.equal(['capo 2'])
     })
 
     it('are tapped for nothing: the page of paper has no editor to open', async () => {
       document.body.classList.add('edit-mode')
-      const paper = await show({ songs: [annotated()] })
+      const paper = await show({ songs: [withCues()] })
       let asked = 0
-      paper.addEventListener(AnnotationRequestEvent.type, () => asked++)
+      paper.addEventListener(CueRequestEvent.type, () => asked++)
       paper.renderRoot
         .querySelector<SongDisplay>('song-display')
-        ?.shadowRoot?.querySelector<HTMLElement>('.song-annotations .annotation')
+        ?.shadowRoot?.querySelector<HTMLElement>('.song-cues .cue')
         ?.click()
       expect(asked).to.equal(0)
     })

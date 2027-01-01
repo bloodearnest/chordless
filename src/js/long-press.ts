@@ -1,5 +1,5 @@
 /**
- * Pressing and holding what a tap would be too easy to do by accident (docs/ANNOTATIONS.md, "Making annotations"): scrolling, swiping and stray
+ * Pressing and holding what a tap would be too easy to do by accident (docs/CUES.md, "Making cues"): scrolling, swiping and stray
  * taps do nothing. The hold is given up on moving more than a few pixels, a second finger, or lifting early. A right click is one too.
  *
  * What is held is then clicked (`click()`), as the keyboard clicks it: its own listener does the rest, and leaves alone a click that a

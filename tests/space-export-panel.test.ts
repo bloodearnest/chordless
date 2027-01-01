@@ -171,7 +171,7 @@ describe('the export panel', () => {
     expect(text(el)).to.contain('1 charts and 1 setlists were already there')
   })
 
-  it('puts a person’s own settings and annotations in an export unless that is unticked, and back from one if they choose', async () => {
+  it('puts a person’s own settings and cues in an export unless that is unticked, and back from one if they choose', async () => {
     localStorage.setItem('state-set-9', JSON.stringify({ v: 2, sections: {}, capos: { a: 2 } }))
     try {
       const el = await mount()

@@ -1,6 +1,6 @@
 /**
  * What a person keeps for themselves, synced through their account (docs/PERSONAL_LAYER.md, docs/CENTRAL_STORAGE.md):
- * the overlay of each setlist (its state and private annotations, the songs added for oneself), of each
+ * the overlay of each setlist (its state and private cues, the songs added for oneself), of each
  * song (the sections and pad set chosen for it: a capo is the setlist's, in its state) and the settings that describe the person, as
  * `personal-layer.ts` lists them for an export. The media player's state is not here, nor is anything of the device.
  *
@@ -14,7 +14,7 @@
  *
  * An item this device has never sent or taken, which it keeps and the server has too (a device wiped and set up again,
  * which wrote a setlist's state before its first sync of what the person keeps), is neither sent over what is there nor
- * replaced: the two are put together (`combined`), the annotations of both kept, and what both have is this device's.
+ * replaced: the two are put together (`combined`), the cues of both kept, and what both have is this device's.
  *
  * What an item has that this version of the app does not know is kept beside it (`overlay-unknown-<space>`) and goes back with it
  * (docs/FORWARD_COMPATIBILITY.md).
@@ -287,13 +287,13 @@ function place(document: Document, key: ItemKey, body: Record<string, unknown> |
   }
 }
 
-/** An array of things each with an id (annotations): put together by id */
+/** An array of things each with an id (cues): put together by id */
 const byId = (value: unknown): value is { id: string; modified?: unknown }[] =>
   Array.isArray(value) && value.every(each => isRecord(each) && typeof each.id === 'string')
 
 /**
  * Two versions of an item, neither seen before by this device, put together: what is in either, the things with ids
- * (annotations) of both (the one changed later where both have it), and this device's where the two differ otherwise
+ * (cues) of both (the one changed later where both have it), and this device's where the two differ otherwise
  */
 function combined(there: unknown, here: unknown): unknown {
   if (isRecord(there) && isRecord(here)) {

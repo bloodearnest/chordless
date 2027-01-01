@@ -1,13 +1,10 @@
 import { expect, fixture, html } from '@open-wc/testing'
-import '../src/components/annotation-editor.ts'
-import type {
-  AnnotationEditor,
-  AnnotationEditorRequest,
-} from '../src/components/annotation-editor.ts'
+import '../src/components/cue-editor.ts'
+import type { CueEditor, CueEditorRequest } from '../src/components/cue-editor.ts'
 
 const { describe, it } = window
 
-const request = (set: Partial<AnnotationEditorRequest> = {}): AnnotationEditorRequest => ({
+const request = (set: Partial<CueEditorRequest> = {}): CueEditorRequest => ({
   anchorElement: document.body,
   about: '“grace”',
   text: '',
@@ -17,9 +14,9 @@ const request = (set: Partial<AnnotationEditorRequest> = {}): AnnotationEditorRe
   ...set,
 })
 
-describe('annotation-editor', () => {
-  async function open(set: Partial<AnnotationEditorRequest> = {}) {
-    const editor = await fixture<AnnotationEditor>(html`<annotation-editor></annotation-editor>`)
+describe('cue-editor', () => {
+  async function open(set: Partial<CueEditorRequest> = {}) {
+    const editor = await fixture<CueEditor>(html`<cue-editor></cue-editor>`)
     const answer = editor.edit(request(set))
     await editor.updateComplete
     const root = editor.shadowRoot as ShadowRoot
@@ -49,7 +46,7 @@ describe('annotation-editor', () => {
     expect(text.getAttribute('aria-label')).to.equal('Note text')
   })
 
-  it('opens on a new annotation for this setlist and just the user, and answers with what was written', async () => {
+  it('opens on a new cue for this setlist and just the user, and answers with what was written', async () => {
     const { answer, dialog, text, radio, button } = await open()
     expect(dialog.open).to.equal(true)
     expect(dialog.getAttribute('aria-label')).to.equal('Cue')
@@ -74,7 +71,7 @@ describe('annotation-editor', () => {
     expect(await second.answer).to.equal(null)
   })
 
-  it('edits an existing annotation as it is, and can delete it', async () => {
+  it('edits an existing cue as it is, and can delete it', async () => {
     const { answer, text, radio, button } = await open({
       isNew: false,
       text: 'repeat 4×',
@@ -128,7 +125,7 @@ describe('annotation-editor', () => {
     expect(await answer).to.deep.equal({ action: 'save', text: 'quietly', kind: 'shared' })
   })
 
-  it('has no choice of where it is shown: an annotation is for this song in this setlist', async () => {
+  it('has no choice of where it is shown: a cue is for this song in this setlist', async () => {
     const { dialog, button } = await open()
     expect(dialog.textContent).to.not.contain('Shown in')
     expect(dialog.textContent).to.not.contain('Always')
@@ -195,7 +192,7 @@ describe('annotation-editor', () => {
     })
   })
 
-  describe('with an annotation to delete', () => {
+  describe('with a cue to delete', () => {
     it('keeps all three buttons inside the dialog, which does not overflow sideways', async () => {
       const { dialog } = await open({ isNew: false, text: 'repeat 4×', kind: 'shared' })
       const box = dialog.getBoundingClientRect()

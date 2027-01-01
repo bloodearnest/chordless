@@ -7,7 +7,7 @@ import './app-modal.ts'
 import { buttonStyles, fieldStyles } from './shared-styles.ts'
 
 /**
- * Writes the note on a whole setlist (docs/ANNOTATIONS.md, "A note on the whole setlist"). It saves nothing itself.
+ * Writes the note on a whole setlist (docs/CUES.md, "A note on the whole setlist"). It saves nothing itself.
  *
  * Usage:
  *   <setlist-note-dialog id="setlist-note-dialog"></setlist-note-dialog>

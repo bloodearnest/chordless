@@ -374,7 +374,7 @@ describe('the setlist page', () => {
       expect(await savedTitles(setlist.id)).to.deep.equal(['Alpha', 'Bravo'])
     })
 
-    it('cannot reorder, remove, re-key or annotate for everyone the songs everyone has', async () => {
+    it('cannot reorder, remove, re-key or write a cue for everyone on the songs everyone has', async () => {
       const setlist = await open(3)
       page.access.isFor = 'me'
       const before = await saved(setlist.id)
@@ -382,7 +382,7 @@ describe('the setlist page', () => {
       await page.moveSong(0, 2)
       await page.deleteSongFromSetlist(1)
       await page.changeSongKeyInSetlist(0, 'F')
-      await page.setAnnotations(0, [
+      await page.setCues(0, [
         { id: 'a', anchor: { kind: 'song' }, body: { kind: 'text', text: 'Slowly' } } as never,
       ])
 

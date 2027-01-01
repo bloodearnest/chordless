@@ -7,13 +7,13 @@
 
 import type { FormDocumentSection } from '../src/js/chart/song-form-document.ts'
 import type {
-  ChartAnnotation,
+  ChartCue,
   ChartSection,
   ParsedChart,
   Setlist,
   SetlistEntry,
   SetlistLocalState,
-  SharedChartAnnotation,
+  SharedChartCue,
   SongInput,
 } from '../src/js/data-types.ts'
 import type { ImportedSong } from '../src/js/import/email-setlist.ts'
@@ -117,12 +117,12 @@ export const makeImportedSong = (
   ...over,
 })
 
-/** An annotation saying `text` (its id unless given), on the whole song unless `anchor` puts it somewhere */
-export const makeAnnotation = (
+/** A cue saying `text` (its id unless given), on the whole song unless `anchor` puts it somewhere */
+export const makeCue = (
   id: string,
-  anchor: ChartAnnotation['anchor'] = { kind: 'song' },
+  anchor: ChartCue['anchor'] = { kind: 'song' },
   text = id
-): SharedChartAnnotation => ({ id, anchor, body: { kind: 'text', text }, modified: NOW })
+): SharedChartCue => ({ id, anchor, body: { kind: 'text', text }, modified: NOW })
 
 /**
  * A section of a song's form (`FormDocument`, v3), written once in the chart and boxed once on the lead sheet: its chart's part has the

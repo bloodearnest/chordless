@@ -271,17 +271,15 @@ for (const [width, height] of [
     expect(xml).toMatch(/<root-step>E<\/root-step>\s*<\/root>\s*<kind[^>]*>minor</)
   })
 
-test('an annotation stays on its line in the version that a change of the song makes', async ({
-  page,
-}) => {
+test('a cue stays on its line in the version that a change of the song makes', async ({ page }) => {
   await seedSheet(page)
   await openApp(page, '/setlist/sheet-setlist/song/0')
   await enterEditMode(page)
   const verse = page.locator('song-section[data-label="VERSE 1"]')
-  const annotating = page.locator('annotation-editor dialog')
-  await hold(verse.locator('.lyrics', { hasText: 'light' }), annotating)
-  await annotating.getByRole('textbox').fill('quietly here')
-  await annotating.getByRole('button', { name: 'Done' }).click()
+  const writing = page.locator('cue-editor dialog')
+  await hold(verse.locator('.lyrics', { hasText: 'light' }), writing)
+  await writing.getByRole('textbox').fill('quietly here')
+  await writing.getByRole('button', { name: 'Done' }).click()
   await expect(verse.locator('.chord-line')).toContainText('quietly here')
 
   await editSong(page)
@@ -354,10 +352,10 @@ for (const width of [320, 1100])
     ).toBe(true)
 
     // It goes when a line is held, and is back the next time
-    const annotating = page.locator('annotation-editor dialog')
-    await hold(page.locator('song-section .lyrics', { hasText: 'light' }), annotating)
+    const writing = page.locator('cue-editor dialog')
+    await hold(page.locator('song-section .lyrics', { hasText: 'light' }), writing)
     await expect(hint).toBeHidden()
-    await annotating.getByRole('button', { name: 'Cancel' }).click()
+    await writing.getByRole('button', { name: 'Cancel' }).click()
     const pencil = page.locator('#app-header').getByRole('button', { name: 'Toggle edit mode' })
     await pencil.click()
     await pencil.click()

@@ -1,5 +1,5 @@
 /**
- * A tint behind chords or annotations (Preferences, Accessibility): a coloured background for them
+ * A tint behind chords or cues (Preferences, Accessibility): a coloured background for them
  * only, never the lyrics, which helps some readers with dyslexia or visual stress find them.
  *
  * A tint is a preset's id ('yellow'), a colour of the reader's own ('#ffe08a') or nothing (''),

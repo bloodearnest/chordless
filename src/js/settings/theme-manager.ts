@@ -68,9 +68,9 @@ export class ThemeManager {
       'color-danger': '#e74c3c',
       'color-info': '#2980b9',
       'chord-color': '#1d6a9c',
-      // Annotations on a chart: private in pencil, shared in ink (docs/ANNOTATIONS.md)
-      'annotation-private-color': '#4f5b66',
-      'annotation-shared-color': '#b8431f',
+      // Cues on a chart: private in pencil, shared in ink (docs/CUES.md)
+      'cue-private-color': '#4f5b66',
+      'cue-shared-color': '#b8431f',
       // A control in the header that changes something for everyone (the header is navy in both themes)
       'header-everyone': '#ff9f7a',
       // A lead sheet is dark ink on a light page, as musicians read one, in either theme
@@ -130,8 +130,8 @@ export class ThemeManager {
       'color-danger': '#e74c3c',
       'color-info': '#3498db',
       'chord-color': '#22d3ee',
-      'annotation-private-color': '#aab4c0',
-      'annotation-shared-color': '#ff9f7a',
+      'cue-private-color': '#aab4c0',
+      'cue-shared-color': '#ff9f7a',
       'header-everyone': '#ff9f7a',
       // Still dark ink on a light page (light notes on a dark one read as a negative), but the page
       // dimmed: the header's blue (hue 249) as the faintest tint, at 75% lightness, which is about

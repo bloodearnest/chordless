@@ -29,7 +29,7 @@ The stores of a library (`src/js/db-schema.ts` makes them, `src/js/db.ts` reads 
 | `pad_sets` | `padSetId` | the pad sets there are, without the audio |
 | `pending_deletions` | `ref` | nothing: from Google Drive, and no longer used |
 
-Pad audio is in the Cache API. The sections shown, capos and private annotations of a setlist's songs are in local storage (`setlist/local-state.ts`, STATE.md), and sync through the person's account (PERSONAL_LAYER.md).
+Pad audio is in the Cache API. The sections shown, capos and private cues of a setlist's songs are in local storage (`setlist/local-state.ts`, STATE.md), and sync through the person's account (PERSONAL_LAYER.md).
 
 A record from before December 2026 can still carry fields of its Google Drive file (`fileRef`, `syncedContentHash` and others). Nothing reads them.
 
@@ -49,7 +49,7 @@ A score is derived: it can be read again from its PDF or MusicXML. It is kept as
 
 - **`teamId`** says which of a church's teams it is of. A Personal one has none.
 - **`leaderId`** is a person, or `leaderName` is a name in words; never both (IDENTITIES.md). `owner` and `ownerId` are from before people, and read once.
-- **`note`** is the leader's note on the whole setlist, for everyone (ANNOTATIONS.md). Read it with `setlistNote`.
+- **`note`** is the leader's note on the whole setlist, for everyone (CUES.md). Read it with `setlistNote`.
 - **`createdBy`** is who made it, which is not who leads it. Nothing decides by it.
 
 An entry names a song (`songId`), the version chosen (`songUuid`), and what is this setlist's own: its place, key, tempo, `structure` and shared `annotations`. A song's chart is never copied into it.
@@ -60,6 +60,6 @@ An entry names a song (`songId`), the version chosen (`songUuid`), and what is t
   An entry whose id has no song is played by its uuid (`songOfEntry`).
 
 - `title` and `ccli` are copied from the song, so that a setlist can be read on a device without it.
-- `notes` is what an email said of the song, shown as an annotation for everyone until it is made one (ANNOTATIONS.md).
+- `notes` is what an email said of the song, shown as a cue for everyone until it is made one (CUES.md).
 - `local` marks a song a person added for themselves. It never leaves their account.
 - The capo is the person's, not the entry's.

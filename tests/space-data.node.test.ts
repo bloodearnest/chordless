@@ -64,18 +64,18 @@ const SLOWLY = {
   modified: '2026-12-01T00:00:00Z',
 }
 
-test('keeps an annotation as it is, and one of a kind it does not know, for the newer version that made it', () => {
-  const annotations = [
+test('keeps a cue as it is, and one of a kind it does not know, for the newer version that made it', () => {
+  const cues = [
     SLOWLY,
     { ...SLOWLY, id: 'b', anchor: { kind: 'phrase', phrase: 4 }, colour: 'red' },
     { ...SLOWLY, id: 'c', body: { kind: 'picture', of: 'a hand' } },
     { ...SLOWLY, id: 'd', anchor: { kind: 'bar', label: 'Intro', nth: 0, bar: -1 } },
   ]
-  const parsed = parseSetlist(setlist({ songs: [song({ annotations })] }), 'sl-1')
-  assert.deepEqual(parsed.songs[0].annotations, annotations)
+  const parsed = parseSetlist(setlist({ songs: [song({ annotations: cues })] }), 'sl-1')
+  assert.deepEqual(parsed.songs[0].annotations, cues)
 })
 
-test('refuses a broken annotation, saying which song it is on and the way out, and a drawing', () => {
+test('refuses a broken cue, saying which song it is on and the way out, and a drawing', () => {
   for (const broken of [
     null,
     { a: 1 },
@@ -87,13 +87,13 @@ test('refuses a broken annotation, saying which song it is on and the way out, a
   ])
     refused(
       setlist({ songs: [song({ annotations: [SLOWLY, broken] })] }),
-      /An annotation on “A” is broken: take the song out/
+      /A cue on “A” is broken: take the song out/
     )
   const ink = { ...SLOWLY, body: { kind: 'ink', strokes: [], w: 1, h: 1 } }
   refused(setlist({ songs: [song({ annotations: [ink] })] }), /drawing on “A” cannot be shared/)
 })
 
-test('takes tempo, notes, annotations and extra when they are right', () => {
+test('takes tempo, notes, cues and extra when they are right', () => {
   const parsed = parseSetlist(
     setlist({
       songs: [song({ tempo: 72, notes: 'slow\nbuild', annotations: [SLOWLY], extra: { x: 1 } })],

@@ -8,7 +8,7 @@
 
 import { normalizePitch, type PitchId } from '../chart/instrument-pitch.ts'
 import { normalizeTuning, type Tuning } from '../chart/tuning.ts'
-import type { ChartAnnotation, SectionState } from '../data-types.ts'
+import type { ChartCue, SectionState } from '../data-types.ts'
 import { reportError } from '../telemetry/telemetry.ts'
 
 /** Per song index, then by the number each section is kept under (`ChartSection.place`) */
@@ -35,12 +35,12 @@ export interface StoredState {
   sections: Record<string, Record<number, SectionState>>
   capos: Record<string, unknown>
   /**
-   * This setlist's private annotations on each song (docs/ANNOTATIONS.md). An optional field of
-   * version 2, so a build from before annotations keeps it when it saves
+   * This setlist's private cues on each song (docs/CUES.md). An optional field of
+   * version 2, so a build from before cues keeps it when it saves
    */
-  annotations?: Record<string, ChartAnnotation[]>
+  annotations?: Record<string, ChartCue[]>
   /** What `annotations` was called until 2026-11-06: read, and moved to `annotations` when saved */
-  notes?: Record<string, ChartAnnotation[]>
+  notes?: Record<string, ChartCue[]>
   /** How the guitar is tuned for this setlist (docs/PERSONAL_LAYER.md); none: the device's */
   tuning?: number
   /** The instrument pitch for this setlist; none: the device's */
@@ -259,8 +259,8 @@ export function saveSongPitch(
   }
 }
 
-/** The private annotations kept for one song in this setlist (by song, so a reordered setlist keeps them) */
-export function loadSetlistAnnotations(setlistId: string | null, song: SongRef): ChartAnnotation[] {
+/** The private cues kept for one song in this setlist (by song, so a reordered setlist keeps them) */
+export function loadSetlistCues(setlistId: string | null, song: SongRef): ChartCue[] {
   const saved = readSaved(setlistId)
   if (!isBySong(saved)) return []
   const stored = saved as unknown as StoredState
@@ -268,24 +268,24 @@ export function loadSetlistAnnotations(setlistId: string | null, song: SongRef):
 }
 
 /**
- * Keep these as the private annotations for one song in this setlist (none: forget them). `songs` are
+ * Keep these as the private cues for one song in this setlist (none: forget them). `songs` are
  * the setlist's, as they are now, for state still kept by place to be moved to by song.
  */
-export function saveSetlistAnnotations(
+export function saveSetlistCues(
   setlistId: string | null,
   song: SongRef,
-  annotations: ChartAnnotation[],
+  cues: ChartCue[],
   songs: SongRef[]
 ) {
   try {
     const stored = bySong(readSaved(setlistId), songs)
     stored.annotations ??= stored.notes ?? {}
     delete stored.notes
-    if (annotations.length) stored.annotations[songKey(song)] = annotations
+    if (cues.length) stored.annotations[songKey(song)] = cues
     else delete stored.annotations[songKey(song)]
     localStorage.setItem(keyFor(setlistId), JSON.stringify(stored))
   } catch (error) {
-    console.error('Failed to save the annotations:', error)
+    console.error('Failed to save the cues:', error)
     reportError(error, { 'chordless.error.where': 'local-state.annotations' })
   }
 }
@@ -340,7 +340,7 @@ export function saveSongSections(
 }
 
 /**
- * What a person keeps for a song (its capo, its pitch, their private annotations), moved to the version of it the setlist plays now, where
+ * What a person keeps for a song (its capo, its pitch, their private cues), moved to the version of it the setlist plays now, where
  * that is another than it was kept for and has nothing kept of its own. How its sections are shown stays with the version it was set on:
  * those are kept by their number, which is another section in another version.
  * @param songIdOf The song a version is of, by the version's uuid

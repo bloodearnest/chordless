@@ -1,29 +1,24 @@
 /**
- * Annotations that arrive from outside (src/js/annotations/validate.ts): the well formed text ones are kept, the
+ * Cues that arrive from outside (src/js/cues/validate.ts): the well formed text ones are kept, the
  * rest left out, and a drawing never gets in. Whatever arrives, what is kept can be drawn: properties, seeded
  * (docs/TESTING.md, "Property tests"). To look further:
- *   CHORDLESS_FUZZ_RUNS=20000 CHORDLESS_FUZZ_SEED=$RANDOM just test-node tests/annotation-validate.node.test.ts
+ *   CHORDLESS_FUZZ_RUNS=20000 CHORDLESS_FUZZ_SEED=$RANDOM just test-node tests/cue-validate.node.test.ts
  */
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import * as fc from 'fast-check'
-import { healSources } from '../src/js/annotations/heal.ts'
-import { annotationsBySection } from '../src/js/annotations/shown.ts'
+import { healSources } from '../src/js/cues/heal.ts'
+import { cuesBySection } from '../src/js/cues/shown.ts'
 import {
-  allAnnotations,
-  hasSongAnnotation,
-  putAnnotation,
-  removeAnnotation,
-  sharedAnnotations,
-  withAnnotations,
-} from '../src/js/annotations/store.ts'
-import { isAnnotation, readSharedAnnotations } from '../src/js/annotations/validate.ts'
-import type {
-  ChartAnnotation,
-  ChartSection,
-  Setlist,
-  SharedChartAnnotation,
-} from '../src/js/data-types.ts'
+  allCues,
+  hasSongNote,
+  putCue,
+  removeCue,
+  sharedCues,
+  withCues,
+} from '../src/js/cues/store.ts'
+import { isCue, readSharedCues } from '../src/js/cues/validate.ts'
+import type { ChartCue, ChartSection, Setlist, SharedChartCue } from '../src/js/data-types.ts'
 import { describeSetlistChange } from '../src/js/sync/setlist-diff.ts'
 import { makeEntry, makeSetlist } from './builders.ts'
 
@@ -35,13 +30,12 @@ const text = (id: string, anchor: unknown, extra: object = {}) => ({
   ...extra,
 })
 
-test('anything that is not a list is no annotations', () => {
-  for (const value of [undefined, null, 'x', 5, {}])
-    assert.deepEqual(readSharedAnnotations(value), [])
+test('anything that is not a list is no cues', () => {
+  for (const value of [undefined, null, 'x', 5, {}]) assert.deepEqual(readSharedCues(value), [])
 })
 
-test('keeps annotations of every kind of anchor, and who made them', () => {
-  const read = readSharedAnnotations([
+test('keeps cues of every kind of anchor, and who made them', () => {
+  const read = readSharedCues([
     text('a', { kind: 'song' }),
     text('b', { kind: 'section', label: null, nth: 0 }, { createdBy: 'ann' }),
     text('c', {
@@ -55,17 +49,14 @@ test('keeps annotations of every kind of anchor, and who made them', () => {
     }),
   ])
   assert.deepEqual(
-    read.map(annotation => [annotation.id, annotation.anchor.kind, annotation.createdBy]),
+    read.map(cue => [cue.id, cue.anchor.kind, cue.createdBy]),
     [
       ['a', 'song', undefined],
       ['b', 'section', 'ann'],
       ['c', 'text', undefined],
     ]
   )
-  assert.equal(
-    readSharedAnnotations([{ ...text('a', { kind: 'song' }), modified: 5 }])[0]?.modified,
-    ''
-  )
+  assert.equal(readSharedCues([{ ...text('a', { kind: 'song' }), modified: 5 }])[0]?.modified, '')
 })
 
 test('leaves out what is not well formed', () => {
@@ -83,12 +74,12 @@ test('leaves out what is not well formed', () => {
     { id: 'no-body', anchor: { kind: 'song' } },
     { id: 'no-words', anchor: { kind: 'song' }, body: { kind: 'text' } },
   ]
-  assert.deepEqual(readSharedAnnotations(bad), [])
+  assert.deepEqual(readSharedCues(bad), [])
 })
 
 test('keeps the snapshot of an anchor, cut short, and leaves out what is not text', () => {
   const long = 'x'.repeat(500)
-  const [read] = readSharedAnnotations([
+  const [read] = readSharedCues([
     text('a', {
       kind: 'text',
       label: 'Verse',
@@ -110,7 +101,7 @@ test('keeps the snapshot of an anchor, cut short, and leaves out what is not tex
   assert.equal('nextLine' in anchor, false)
   assert.equal(anchor.occ, 2)
   assert.equal(anchor.sectionHead, 'first line')
-  const [section] = readSharedAnnotations([
+  const [section] = readSharedCues([
     text('b', { kind: 'section', label: null, nth: 0, sectionHead: 'head' }),
   ])
   assert.equal(((section?.anchor ?? {}) as Record<string, unknown>).sectionHead, 'head')
@@ -176,8 +167,8 @@ const damagedArb = fc
     fc.constantFrom('id', 'anchor', 'body', 'modified', 'anchor.kind', 'anchor.nth', 'anchor.lineText', 'body.kind', 'body.text'), // biome-ignore format: one line
     fc.oneof(fc.constant(undefined), fc.jsonValue())
   )
-  .map(([annotation, path, value]) => {
-    const copy = structuredClone(annotation) as Record<string, unknown>
+  .map(([cue, path, value]) => {
+    const copy = structuredClone(cue) as Record<string, unknown>
     const [outer, inner] = path.split('.') as [string, string?]
     if (inner) (copy[outer] as Record<string, unknown>)[inner] = value
     else copy[outer] = value
@@ -196,12 +187,12 @@ const sectionsArb: fc.Arbitrary<ChartSection[]> = fc.array(
   { maxLength: 4 }
 )
 
-test('a well formed annotation is kept as it is, and reading what was kept changes nothing', async () => {
+test('a well formed cue is kept as it is, and reading what was kept changes nothing', async () => {
   await fc.assert(
-    fc.property(fc.array(wellFormedArb), annotations => {
-      const read = readSharedAnnotations(annotations)
-      assert.deepEqual(JSON.parse(JSON.stringify(read)), JSON.parse(JSON.stringify(annotations)))
-      assert.deepEqual(readSharedAnnotations(read), read)
+    fc.property(fc.array(wellFormedArb), cues => {
+      const read = readSharedCues(cues)
+      assert.deepEqual(JSON.parse(JSON.stringify(read)), JSON.parse(JSON.stringify(cues)))
+      assert.deepEqual(readSharedCues(read), read)
     }),
     params
   )
@@ -211,15 +202,15 @@ test('whatever arrives, what is kept can be placed on any chart, drawn and heale
   const anything = fc.oneof(damagedArb, wellFormedArb, fc.jsonValue())
   await fc.assert(
     fc.property(fc.oneof(fc.array(anything), fc.jsonValue()), sectionsArb, (value, sections) => {
-      // (an id is given to one annotation: two with the same are not what is asked about here)
-      const read = [...new Map(readSharedAnnotations(value).map(a => [a.id, a])).values()]
+      // (an id is given to one cue: two with the same are not what is asked about here)
+      const read = [...new Map(readSharedCues(value).map(a => [a.id, a])).values()]
       const sources = { shared: read, private: [] }
-      const shown = annotationsBySection(sections, sources)
+      const shown = cuesBySection(sections, sources)
       const drawn = [
         ...shown.song,
         ...shown.sections.flatMap(({ title, lines, bars }) => [
           ...title,
-          ...[...lines, ...bars].map(({ annotation }) => annotation),
+          ...[...lines, ...bars].map(({ cue }) => cue),
         ]),
       ]
       assert.deepEqual(drawn.map(({ id }) => id).sort(), read.map(({ id }) => id).sort())
@@ -229,14 +220,14 @@ test('whatever arrives, what is kept can be placed on any chart, drawn and heale
   )
 })
 
-test('an annotation of a kind this version does not know is one, and one with a part missing or something else is not', () => {
+test('a cue of a kind this version does not know is one, and one with a part missing or something else is not', () => {
   const song = { kind: 'song' }
   for (const newer of [
     text('a', { kind: 'phrase', phrase: 4 }),
     { id: 'a', anchor: song, body: { kind: 'picture', of: 'a hand' } },
     { id: 'a', anchor: song, body: { kind: 'ink', strokes: [], w: 1, h: 1 } },
   ])
-    assert.equal(isAnnotation(newer), true)
+    assert.equal(isCue(newer), true)
   for (const broken of [
     null,
     'x',
@@ -252,48 +243,48 @@ test('an annotation of a kind this version does not know is one, and one with a 
     { id: 'a', anchor: song, body: {} },
     { id: 'a', anchor: song, body: { kind: 'text' } },
   ])
-    assert.equal(isAnnotation(broken), false, JSON.stringify(broken))
+    assert.equal(isCue(broken), false, JSON.stringify(broken))
 })
 
 test('the place of a kind this version does not know is shown as gone, with its text, and what is kept is left alone', () => {
-  const newer = text('a', { kind: 'phrase', phrase: 4 }) as unknown as SharedChartAnnotation
+  const newer = text('a', { kind: 'phrase', phrase: 4 }) as unknown as SharedChartCue
   // (a section with no label is not taken for it)
   const sections: ChartSection[] = [{ type: 'section', label: null, lines: [] }]
   const sources = { shared: [newer], private: [] }
-  const { song } = annotationsBySection(sections, sources)
+  const { song } = cuesBySection(sections, sources)
   assert.deepEqual(song, [{ id: 'a', text: 'a', shared: true, orphan: true }])
   assert.equal(healSources(sections, sources, ['shared']), null)
 })
 
 /** A setlist's list as any version of the app, or a bug in one, could have written it */
 const listArb = fc.array(fc.oneof(damagedArb, wellFormedArb, fc.jsonValue()), { maxLength: 6 })
-const unreadable = (list: unknown[]) => list.filter(each => !isAnnotation(each))
+const unreadable = (list: unknown[]) => list.filter(each => !isCue(each))
 
 test('whatever is in a setlist, the rest of it is drawn, and edited, and what cannot be read stays as it came', async () => {
   const mine = { id: 'mine', anchor: { kind: 'song' }, body: { kind: 'text', text: 'Slowly' }, modified: '' } as const // biome-ignore format: one line
   await fc.assert(
     fc.property(listArb, listArb, sectionsArb, (shared, own, sections) => {
       const sources = {
-        shared: [...shared, mine] as SharedChartAnnotation[],
-        private: own as ChartAnnotation[],
+        shared: [...shared, mine] as SharedChartCue[],
+        private: own as ChartCue[],
       }
       const before = JSON.stringify(sources)
-      const { song } = annotationsBySection(sections, sources)
+      const { song } = cuesBySection(sections, sources)
       assert.ok(song.some(each => each.text === 'Slowly'))
-      assert.equal(hasSongAnnotation(sources), true)
-      const [first] = allAnnotations(sources)
-      const { id } = (first as { annotation: ChartAnnotation }).annotation
+      assert.equal(hasSongNote(sources), true)
+      const [first] = allCues(sources)
+      const { id } = (first as { cue: ChartCue }).cue
       for (const after of [
         healSources(sections, sources, ['shared', 'private']) ?? sources,
-        putAnnotation(sources, { ...mine, body: { kind: 'text', text: 'Faster' } }, 'shared'),
-        putAnnotation(sources, mine, 'private'),
-        removeAnnotation(sources, 'mine'),
-        removeAnnotation(sources, id),
+        putCue(sources, { ...mine, body: { kind: 'text', text: 'Faster' } }, 'shared'),
+        putCue(sources, mine, 'private'),
+        removeCue(sources, 'mine'),
+        removeCue(sources, id),
       ]) {
         assert.deepEqual(unreadable(after.shared), unreadable(shared))
         assert.deepEqual(unreadable(after.private), unreadable(own))
         const entry = makeEntry({ notes: 'From the email' })
-        withAnnotations(entry, after.shared)
+        withCues(entry, after.shared)
         assert.deepEqual(unreadable(entry.annotations ?? []), unreadable(shared))
       }
       assert.equal(JSON.stringify(sources), before)
@@ -302,16 +293,16 @@ test('whatever is in a setlist, the rest of it is drawn, and edited, and what ca
   )
 })
 
-test('two setlists are compared, and a note read beside the annotations, whatever is among them', async () => {
-  const holding = (annotations: unknown[]): Setlist =>
-    makeSetlist({ songs: [makeEntry({ annotations: annotations as SharedChartAnnotation[] })] })
+test('two setlists are compared, and a note read beside the cues, whatever is among them', async () => {
+  const holding = (cues: unknown[]): Setlist =>
+    makeSetlist({ songs: [makeEntry({ annotations: cues as SharedChartCue[] })] })
   await fc.assert(
     fc.property(listArb, listArb, (one, other) => {
       const title = () => 'Song'
       assert.deepEqual(describeSetlistChange(holding(one), holding(one), title), [])
       assert.doesNotThrow(() => describeSetlistChange(holding(one), holding(other), title))
-      const annotations = one as SharedChartAnnotation[]
-      const read = sharedAnnotations({ notes: 'From the email', annotations })
+      const cues = one as SharedChartCue[]
+      const read = sharedCues({ notes: 'From the email', annotations: cues })
       assert.deepEqual(read.slice(-one.length || read.length), one)
     }),
     params

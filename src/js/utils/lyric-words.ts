@@ -1,5 +1,5 @@
 /**
- * Lyrics as they are compared, by the annotations finding their line again and the melody
+ * Lyrics as they are compared, by the cues finding their line again and the melody
  * finding its chart section: the words, whatever the case, the spaces, and the marks between them
  * (an apostrophe, straight or curly, a comma, a dash).
  */

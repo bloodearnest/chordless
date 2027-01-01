@@ -3,7 +3,7 @@
  * space's personal-setlists.ts): a record that is not one is refused with what is wrong. Nothing here is song content:
  * no chart, lyrics or chords (CLAUDE.md, "Churches, spaces and copyright").
  */
-import { isAnnotation } from '../../src/js/annotations/validate.ts'
+import { isCue } from '../../src/js/cues/validate.ts'
 import {
   ENTRY_FIELDS,
   SETLIST_FIELDS,
@@ -14,9 +14,9 @@ import { unknownIn, withUnknown } from '../../src/js/sync/unknown-fields.ts'
 import { isRecord, limitedJson } from './http.ts'
 import { MAX_KEPT_BYTES, toKeep } from './kept-fields.ts'
 
-/** The most songs one setlist holds, and the most annotations one song of it */
+/** The most songs one setlist holds, and the most cues one song of it */
 const MAX_SONGS = 300
-const MAX_ANNOTATIONS = 100
+const MAX_CUES = 100
 /** The most JSON a record may carry in a free-form field */
 const MAX_JSON_BYTES = 64 * 1024
 
@@ -81,21 +81,21 @@ function list(value: unknown, what: string, max: number): unknown[] {
 }
 
 /**
- * The annotations on a song that everyone sees, by the app's own rule of what one is. One of a kind that is not known here is kept as it is: a newer
- * version made it, and refusing it would stop every other change to the setlist (decided 2026-12-27, docs/ANNOTATIONS.md). A broken one is refused,
+ * The cues on a song that everyone sees, by the app's own rule of what one is. One of a kind that is not known here is kept as it is: a newer
+ * version made it, and refusing it would stop every other change to the setlist (decided 2026-12-27, docs/CUES.md). A broken one is refused,
  * with the way out in words, as the app that sent it cannot show it to be taken away. A drawing is only ever the person's own
  */
-function sharedAnnotations(value: unknown, title: string): unknown[] {
-  const annotations = list(value, 'annotations', MAX_ANNOTATIONS)
-  for (const each of annotations) {
-    if (!isAnnotation(each))
+function sharedCues(value: unknown, title: string): unknown[] {
+  const cues = list(value, 'annotations', MAX_CUES)
+  for (const each of cues) {
+    if (!isCue(each))
       throw new Invalid(
-        `An annotation on “${title}” is broken: take the song out of the setlist and add it again`
+        `A cue on “${title}” is broken: take the song out of the setlist and add it again`
       )
     if (each.body.kind === 'ink')
-      throw new Invalid(`A drawing on “${title}” cannot be shared: only typed annotations can`)
+      throw new Invalid(`A drawing on “${title}” cannot be shared: only typed cues can`)
   }
-  return annotations
+  return cues
 }
 
 /** (a field that this Worker does not know, of a newer app's, is kept with the rest: the songs are one JSON document) */
@@ -121,7 +121,7 @@ function parseSetlistSong(value: unknown): SpaceSetlistSong {
       value.notes === undefined
         ? ''
         : text(value.notes, 'notes', 4000, { empty: true, multiline: true }),
-    annotations: value.annotations === undefined ? [] : sharedAnnotations(value.annotations, title),
+    annotations: value.annotations === undefined ? [] : sharedCues(value.annotations, title),
     extra: value.extra === undefined ? {} : object(value.extra, 'extra'),
   }
   return withUnknown(song, unknownIn(value, ENTRY_FIELDS))

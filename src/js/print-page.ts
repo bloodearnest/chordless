@@ -6,9 +6,9 @@
  * It is not for people: it needs a headless browser to call it, and shows nothing on a screen.
  */
 import '../components/setlist-print.ts'
-import type { PrintSong } from '../components/setlist-print.ts'
 import { type DisplayPreferences, setDisplayPreferences } from './chart/display-preferences.ts'
 import type { PrintMode } from './setlist/print-plan.ts'
+import { fromSentSong, type SentPrintSong } from './setlist/print-wire.ts'
 
 /** What the page is asked to draw (`PrintPayload` in the Worker checks the body that carries it) */
 export interface PrintRequest {
@@ -19,7 +19,7 @@ export interface PrintRequest {
   setlistName: string
   /** How the person has chords shown */
   display: DisplayPreferences
-  songs: PrintSong[]
+  songs: SentPrintSong[]
 }
 
 declare global {
@@ -31,7 +31,7 @@ declare global {
 window.renderPrint = async request => {
   setDisplayPreferences(request.display)
   const paper = document.createElement('setlist-print')
-  paper.songs = request.songs
+  paper.songs = request.songs.map(fromSentSong)
   paper.mode = request.mode
   paper.blackAndWhite = request.blackAndWhite
   paper.landscape = request.landscape

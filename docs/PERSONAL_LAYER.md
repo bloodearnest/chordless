@@ -12,7 +12,7 @@ makes both true.
 A setlist has two layers.
 
 - **The shared setlist** is on the server. It is the leader's plan for the day: which songs, in which order, in
-  which key and at which tempo, the notes on them, and the annotations meant for everyone.
+  which key and at which tempo, the notes on them, and the cues meant for everyone.
 - **The personal layer** is on each device and synced only through the person's own account (`overlay-sync.ts`; never to anyone else): how this person plays it. It is kept in the
   setlist's local state (`setlist_local`), which a pull never touches.
 
@@ -30,7 +30,7 @@ A song in the library is there to be looked at, mostly by a leader choosing song
   not, and none of it is saved. (Before, leaving edit mode saved the key to the library's song, for the whole church, and the sections as the
   person's own for the song, which every setlist started from. Sections saved then are ignored, and dropped from the device and the account at the next save or
   sync, as a song's own capo was: `withoutRetired`, `song-user-prefs.ts`.) `tests/library-tries-model.test.ts` holds this through random edits.
-- **A section's controls do what they do in a setlist** (`section-rules.ts`), and there are no annotations: they are kept with a song in a setlist.
+- **A section's controls do what they do in a setlist** (`section-rules.ts`), and there are no cues: they are kept with a song in a setlist.
 - **"Add to setlist" takes it as it was tried** (`add-to-setlist-dialog.ts`, `add-library-song.ts`; the plus in the header, in edit mode or not, as adding a song
   is never behind edit mode). It goes at the end, in the key it is in, which everyone has. The sections the person changed are kept as their own in that setlist, as they are
   when set there; the rest start there as they do here. Every setlist that reads the same library is offered, so any of a church's teams', with the next to come
@@ -69,7 +69,7 @@ the tuning, which sections show), and it offers the rest as it does to the leade
   left as they are) or **Change it for everyone**.
 
 "Everyone" holds while the page is open; anything else is asked again the next time. The one who leads it is asked nothing, and
-nobody is about a song they added for themselves. A **shared annotation** is not asked about either: it takes nothing away, and
+nobody is about a song they added for themselves. A **shared cue** is not asked about either: it takes nothing away, and
 "Everyone" is chosen for it in its editor, where "Just me" is the default.
 
 The Worker refuses a change from anyone else (`worker/src/team-setlists.ts`); it cannot know whether the person was asked.
@@ -85,7 +85,7 @@ Only the people above change these:
 - the songs in the setlist, their order, and removing one;
 - each song's **key** and **tempo**, and which **version** of the song it uses;
 - the setlist's details (date, type, name, leader);
-- **shared annotations**: those made with "Everyone" (`SetlistEntry.annotations`).
+- **shared cues**: those made with "Everyone" (`SetlistEntry.annotations`).
 
 The point is **protection against accidents**, not a question of trust: a key knocked while someone tries
 to scroll should not reach the whole band. So the controls are not offered to anyone else, and those who may
@@ -104,7 +104,7 @@ Synced only through the person's own account (`overlay-sync.ts`), never to anyon
   member starting a song a cappella, offline. It is kept in the layer, shown after the song it was added
   after, and never sent. Its key and tempo are the person's own. They can remove it, and only
   what they added: the shared songs are not theirs to remove.
-- **Private annotations** ("Just me"), as now (`annotations/store.ts`). Only the people who control a
+- **Private cues** ("Just me"), as now (`cues/store.ts`). Only the people who control a
   setlist can make one "Everyone".
 - **Section display**, as now: which sections show chords or lyrics, which are hidden or collapsed, and which of those a leader's structure leaves out are shown anyway.
   A section a person folds opens again to what it showed, and stays folded when they show the whole song another way (it then opens
@@ -116,7 +116,7 @@ Synced only through the person's own account (`overlay-sync.ts`), never to anyon
 Through the account (`overlay-sync.ts`, the Worker's `/api/account/overlays`, one document the account owns; a deletion is said in
 it, as `{}` or a setting's `null`, docs/SYNC_ARCHITECTURE.md):
 
-- the **overlay of each setlist**: its local state (sections shown, tuning, pitch, capos, private annotations) and the
+- the **overlay of each setlist**: its local state (sections shown, tuning, pitch, capos, private cues) and the
   songs added for oneself. A church team's space syncs these and nothing else of the layer;
 - the **overlay of each song**: the sections and pad set chosen for it. Synced from the Personal space, as a church's
   songs are shared by its teams and would be sent by each;
@@ -139,7 +139,7 @@ changed elsewhere; an item changed in both keeps this device's, the person's lat
 The personal layer syncs between a person's devices; an export is the other way to keep it (a backup), or to carry it to a
 device that is not signed in. It is the space's export (docs/SPACES.md, "Export and import"). The export zip holds a `personal.json` when the
 person leaves "Include my own settings and cues" ticked: for each exported setlist what the device
-keeps (capo, sections shown, tuning, pitch, private annotations) and the songs added for the person alone,
+keeps (capo, sections shown, tuning, pitch, private cues) and the songs added for the person alone,
 the per-song settings of the space, and the settings that describe the person and not the device (what they
 play, the chart's colours and how it is written: `PERSONAL_PREFERENCE_KEYS`). The theme, text size, screen and media settings
 and the choice of spaces are the device's, and stay out. It is private: leave it off for a file to share.

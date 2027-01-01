@@ -125,11 +125,11 @@ export class ScoreView extends LitElement {
       font-weight: normal;
     }
     /* Real Book style: the words are lettered by hand, in the text font that goes with the music font
-       (Caveat, which the annotations use, if it has not loaded) */
+       (Caveat, which the cues use, if it has not loaded) */
     :host([data-real-book]) .page text,
     :host([data-real-book]) .credits,
     :host([data-real-book]) .notice {
-      font-family: 'Petaluma Script', var(--font-family-annotation, 'Caveat', cursive);
+      font-family: 'Petaluma Script', var(--font-family-cue, 'Caveat', cursive);
     }
     /* (one weight only, so no bold, which the browser would smear; the title is big instead, as on a
        Real Book's page) */

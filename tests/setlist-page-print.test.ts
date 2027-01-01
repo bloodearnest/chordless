@@ -10,10 +10,10 @@ import {
   type SetlistPrintDialog,
 } from '../src/components/setlist-print-dialog.ts'
 import type { SetlistShare } from '../src/components/setlist-share.ts'
-import type { SharedChartAnnotation } from '../src/js/data-types.ts'
+import type { SharedChartCue } from '../src/js/data-types.ts'
 import { setCapoPreference } from '../src/js/settings/preferences.ts'
 import { t } from '../src/js/text.ts'
-import { makeAnnotation, makeEntry, makeFormSection } from './builders.ts'
+import { makeCue, makeEntry, makeFormSection } from './builders.ts'
 import { installFakeAuthWorker, sessionFor } from './fake-auth-worker.ts'
 import { sampleRecord } from './score-sample.ts'
 import { must, useSetlistPage } from './setlist-page-harness.ts'
@@ -162,7 +162,7 @@ describe('the setlist page: printing', () => {
     expect(songs[0]?.parsed).to.equal(song.parsed)
   })
 
-  it('prints the annotations the setlist has for a song, drawn with it', async () => {
+  it('prints the cues the setlist has for a song, drawn with it', async () => {
     const first = rig.songs[0]
     await rig.open(0, {
       songs: [
@@ -171,7 +171,7 @@ describe('the setlist page: printing', () => {
           songId: first.id,
           songUuid: first.uuid,
           key: 'G',
-          annotations: [makeAnnotation('Twice through', { kind: 'song' }) as SharedChartAnnotation],
+          annotations: [makeCue('Twice through', { kind: 'song' }) as SharedChartCue],
         }),
       ],
     })
@@ -184,10 +184,10 @@ describe('the setlist page: printing', () => {
     dialog().dispatchEvent(new PrintRequestEvent('everything', {}))
     await waitUntil(() => printed === 1, 'it printed')
     const [song] = must(seen as SetlistPrint | null).songs
-    expect(song.annotations?.song.map(each => each.text)).to.deep.equal(['Twice through'])
+    expect(song.cues?.song.map(each => each.text)).to.deep.equal(['Twice through'])
     const drawn = paper()
       ?.renderRoot.querySelector('song-display')
-      ?.shadowRoot?.querySelectorAll('.song-annotations .annotation')
+      ?.shadowRoot?.querySelectorAll('.song-cues .cue')
     expect([...(drawn ?? [])].map(each => each.textContent?.trim())).to.deep.equal([
       'Twice through',
     ])

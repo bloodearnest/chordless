@@ -18,7 +18,7 @@ with the chords of the verse was given the verse's bars too), and it took a tent
 
 The matching is for the other charts: a ChordPro of the song's own, which says nothing of where its sections are on the sheet.
 
-**The sheet has to be handed to the song wherever it is drawn** (`<song-content>`'s `score`, which gives the chart its `cues`), or its sections have no bars and are lines of chords. A setlist gave it only to a song that
+**The sheet has to be handed to the song wherever it is drawn** (`<song-content>`'s `score`, which gives the chart its `bars`), or its sections have no bars and are lines of chords. A setlist gave it only to a song that
 was opened, and not to one that was swiped to, and the import's preview never did. `tests/bar-grid.playwright.ts` swipes through a setlist. A setlist received by link has no lead sheets
 (SHARING.md), and so no bars.
 
@@ -276,4 +276,4 @@ on the cell edges) is part of the grid, in either notation.
 - Whether N is also a per-song choice.
 - How well the two chord sequences line up on real songs: not measured yet; step 1 finds out.
 - Where a difference between the chart and the score is shown: quietly in live use; in edit mode a marker on the bar; and a count in the traces (`docs/OBSERVABILITY.md`) are the proposal.
-- How an annotation anchors to a cell (`docs/ANNOTATIONS.md`): in chords only they are anchored to a lyric offset today (`has-annotation`).
+- How a cue anchors to a cell (`docs/CUES.md`): in chords only they are anchored to a lyric offset today (`has-cue`).
