@@ -33,7 +33,6 @@ export class BarMenu extends LitElement {
   static override properties = {
     icon: { type: String },
     label: { type: String },
-    name: { type: String },
     value: { type: String },
     words: { type: String },
     heading: { type: String },
@@ -45,7 +44,6 @@ export class BarMenu extends LitElement {
   /** The button's (<bar-button>) */
   declare icon: IconName
   declare label: string
-  declare name: string
   declare value: string
   declare words: string
   /** What the list is called */
@@ -60,7 +58,6 @@ export class BarMenu extends LitElement {
     super()
     this.icon = 'edit'
     this.label = ''
-    this.name = ''
     this.value = ''
     this.words = ''
     this.heading = ''
@@ -192,7 +189,6 @@ export class BarMenu extends LitElement {
         list
         .icon=${this.icon}
         .label=${this.label}
-        .name=${this.name}
         .value=${this.value}
         .words=${this.words}
         @click=${this._open}
