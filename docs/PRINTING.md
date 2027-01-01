@@ -55,7 +55,7 @@ it is asked again each time the dialog opens, like the rest.
 - The layout goes to the Worker with the rest (`landscape`, `columns`), which prints the same page: `print-page.ts` sets it on the paper.
 
 
-A **Black and white** box (off each time the dialog opens) makes the chords, annotations, grey text and small print all black, for a
+A **Black and white** box (off each time the dialog opens) makes the chords, cues, grey text and small print all black, for a
 printer with no colour or a page to be copied (`black-and-white` on `<setlist-print>`).
 
 ## The notice
@@ -81,17 +81,17 @@ its own (`<score-view>`), and the setlist's name and the song's place are at the
 - `style.css` (the `@media print` block) hides everything in `<body>` but the paper and removes the app's fixed height. `@page` (no margin: see below)
   is there too.
 - **Always light.** The paper sets the light theme's colours, a fixed text size in points, and `color-scheme: light` on itself, so
-  neither the dark theme, the reader's own chord and annotation colours, their tints (chord and annotation highlights) nor the screen's
+  neither the dark theme, the reader's own chord and cue colours, their tints (chord and cue highlights) nor the screen's
   text size reaches the page. Tints are for the screen: they are reset on the paper, and a test checks it. Custom properties inherit into the charts'
   shadow roots, which is how it reaches them.
 - A part is not cut across two pages: `song-section` is `display: block` in print with `break-inside: avoid` (a custom element is inline by default, and an inline box is never kept whole), so a part that does not fit goes to the next page whole. A part longer than a page has to be cut. A song's title is kept with its first part.
 - **No browser header or footer.** A browser prints its own line (the date, the address, "1/16") in the page's margin, and none where the page has no margin. So `@page` has a margin of 0 (`style.css`) and the margin is the padding of the cells of each song's table (14mm), which repeat with it on every page. The person can still turn the browser's line on in the print window, which then prints over the padding.
 
-## Annotations, and edit mode
+## Cues, and edit mode
 
-The annotations a person has on a song (docs/ANNOTATIONS.md: the setlist's for everyone, and their own) are printed with the chart: the
-page gives `PrintSong.annotations` (`AnnotationsController.chartAnnotations`), which the Worker is sent too, and in "Black and white" they
-are black like everything else. Edit mode is `<body>`'s, so a page printed while editing would print the editor's controls ("+ Annotation on
+The cues a person has on a song (docs/CUES.md: the setlist's for everyone, and their own) are printed with the chart: the
+page gives `PrintSong.cues` (`CuesController.chartCues`), which the Worker is sent too, and in "Black and white" they
+are black like everything else. Edit mode is `<body>`'s, so a page printed while editing would print the editor's controls ("+ Cue on
 the whole song"): `<song-display>` has none until it is given `editMode`, which `<setlist-print>` never gives it, so the paper has none whatever the page was doing.
 `tests/setlist-print.test.ts` and `tests/setlist-print.playwright.ts` cover both.
 

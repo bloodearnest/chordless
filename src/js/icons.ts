@@ -73,10 +73,10 @@ export const icons = {
   music:
     '<path d="M9 18V5l12-2v13" /><circle cx="6" cy="18" r="3" /><circle cx="18" cy="16" r="3" />', // music
   'treble-clef': leadSheetIcon,
-  // A song's structure and its annotation, in the bar under the song's header
+  // A song's structure and its cue, in the bar under the song's header
   structure:
     '<path d="M10 12h11" /><path d="M10 18h11" /><path d="M10 6h11" /><path d="M4 10h2" /><path d="M4 6h1v4" /><path d="M6 18H4c0-1 2-2 2-3s-1-1.5-2-1" />', // list-ordered
-  'annotation-add':
+  'note-add':
     '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" /><path d="M12 7v6" /><path d="M9 10h6" />', // message-square-plus
   // How a song is shown: its lyrics (lines), its chords (a chord as written, in the text's colour), both (the chord over the lines)
   lyrics: '<path d="M15 12H3" /><path d="M17 18H3" /><path d="M21 6H3" />', // align-left

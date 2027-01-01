@@ -422,7 +422,7 @@ const chartColoursByTheme: Record<ChartTheme, ReturnType<typeof chartColours>> =
 const fontUi = textPreference('font_ui', 'default')
 const fontLyrics = textPreference('font_lyrics', 'default')
 const fontChords = textPreference('font_chords', 'default')
-const fontAnnotations = textPreference('font_annotations', 'default')
+const fontCues = textPreference('font_annotations', 'default')
 
 const setupDone = definePreference<boolean>({
   keys: ['setup-done'],
@@ -443,7 +443,7 @@ const fontChoices = {
   ui: fontUi,
   lyrics: fontLyrics,
   chords: fontChords,
-  annotations: fontAnnotations,
+  cues: fontCues,
 }
 export const getFontChoice = (area: FontArea): string => fontChoices[area].get()
 export const setFontChoice = (area: FontArea, id: string) => fontChoices[area].set(id)

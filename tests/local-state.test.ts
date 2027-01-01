@@ -2,21 +2,21 @@ import { expect } from '@open-wc/testing'
 import {
   carryToVersions,
   clearSetlistLocalState,
-  loadSetlistAnnotations,
+  loadSetlistCues,
   loadSetlistLocalState,
   loadSetlistPitch,
   loadSetlistTuning,
   loadSongCapo,
   loadSongPitches,
   sameSong,
-  saveSetlistAnnotations,
+  saveSetlistCues,
   saveSetlistLocalState,
   saveSetlistPitch,
   saveSetlistTuning,
   saveSongPitch,
   saveSongSections,
 } from '../src/js/setlist/local-state.ts'
-import { makeAnnotation } from './builders.ts'
+import { makeCue } from './builders.ts'
 
 const songs = [
   { songId: 'a', songUuid: 'ua' },
@@ -116,7 +116,7 @@ describe('what a setlist keeps on this device', () => {
       looked.length = 0
     })
 
-    it('its capo, pitch and annotations, but not how its sections are shown', async () => {
+    it('its capo, pitch and cues, but not how its sections are shown', async () => {
       const sections = { ua: { 0: hidden } }
       keep({ sections, capos: { ua: 3, ub: 1 }, pitches: { ua: 'Bb' }, annotations: { ua: ['x'] } })
       await carryToVersions('s1', now, songIdOf)
@@ -182,14 +182,14 @@ describe('what a setlist keeps on this device', () => {
   it('follows a song whose entry named it by id alone, when the entry is given its uuid', () => {
     const before = [{ songId: 'a' }, { songId: 'b', songUuid: 'ub' }]
     const after = [{ songId: 'a', songUuid: 'ua' }, before[1]]
-    const note = makeAnnotation('n1')
+    const note = makeCue('n1')
     saveSetlistLocalState(
       's1',
       { sectionState: { 0: { 1: hidden } }, capoValues: { 0: 3 } },
       before
     )
     saveSongPitch('s1', before[0], 'eb', before)
-    saveSetlistAnnotations('s1', before[0], [note], before)
+    saveSetlistCues('s1', before[0], [note], before)
     // (read before the next save, from where it was kept)
     expect(loadSetlistLocalState('s1', after)).to.deep.equal({
       sectionState: { 0: { 1: hidden } },
@@ -197,12 +197,12 @@ describe('what a setlist keeps on this device', () => {
     })
     expect(loadSongCapo('s1', after[0], 0)).to.equal(3)
     expect(loadSongPitches('s1', after)).to.deep.equal({ 0: 'eb' })
-    expect(loadSetlistAnnotations('s1', after[0])).to.deep.equal([note])
+    expect(loadSetlistCues('s1', after[0])).to.deep.equal([note])
     // (and moved at it, so that what is cleared stays cleared)
     saveSetlistLocalState('s1', { sectionState: {}, capoValues: {} }, after)
     expect(loadSetlistLocalState('s1', after)).to.deep.equal({ sectionState: {}, capoValues: {} })
     expect(loadSongCapo('s1', after[0], 0)).to.equal(undefined)
-    expect(loadSetlistAnnotations('s1', after[0])).to.deep.equal([note])
+    expect(loadSetlistCues('s1', after[0])).to.deep.equal([note])
     const kept = JSON.parse(localStorage.getItem('state-s1') ?? '{}')
     expect(Object.keys(kept.pitches)).to.deep.equal(['ua'])
     expect(Object.keys(kept.annotations)).to.deep.equal(['ua'])
@@ -358,8 +358,8 @@ describe('what a setlist keeps on this device', () => {
     })
   })
 
-  describe('private annotations', () => {
-    const annotation = {
+  describe('private cues', () => {
+    const cue = {
       id: 'n1',
       anchor: { kind: 'song' },
       body: { kind: 'text', text: 'drop out' },
@@ -372,16 +372,16 @@ describe('what a setlist keeps on this device', () => {
         { sectionState: { 1: { 0: hidden } }, capoValues: { 0: 2 } },
         songs
       )
-      saveSetlistAnnotations('s1', songs[1], [annotation], songs)
-      expect(loadSetlistAnnotations('s1', songs[1])).to.deep.equal([annotation])
-      expect(loadSetlistAnnotations('s1', songs[0])).to.deep.equal([])
+      saveSetlistCues('s1', songs[1], [cue], songs)
+      expect(loadSetlistCues('s1', songs[1])).to.deep.equal([cue])
+      expect(loadSetlistCues('s1', songs[0])).to.deep.equal([])
       expect(loadSetlistLocalState('s1', songs)).to.deep.equal({
         sectionState: { 1: { 0: hidden } },
         capoValues: { 0: 2 },
       })
       // and the sections saved after do not lose them
       saveSetlistLocalState('s1', { sectionState: {}, capoValues: {} }, songs)
-      expect(loadSetlistAnnotations('s1', songs[1])).to.deep.equal([annotation])
+      expect(loadSetlistCues('s1', songs[1])).to.deep.equal([cue])
     })
 
     it('carry on when they cannot be kept, as when storage is full', () => {
@@ -390,7 +390,7 @@ describe('what a setlist keeps on this device', () => {
         throw new DOMException('full', 'QuotaExceededError')
       }
       try {
-        expect(() => saveSetlistAnnotations('s1', songs[0], [annotation], songs)).to.not.throw()
+        expect(() => saveSetlistCues('s1', songs[0], [cue], songs)).to.not.throw()
       } finally {
         Storage.prototype.setItem = realSetItem
       }
@@ -399,19 +399,19 @@ describe('what a setlist keeps on this device', () => {
     it('are read from the field they had before they were called annotations, and moved when saved', () => {
       localStorage.setItem(
         'state-s1',
-        JSON.stringify({ v: 2, sections: {}, capos: {}, notes: { ub: [annotation] } })
+        JSON.stringify({ v: 2, sections: {}, capos: {}, notes: { ub: [cue] } })
       )
-      expect(loadSetlistAnnotations('s1', songs[1])).to.deep.equal([annotation])
-      saveSetlistAnnotations('s1', songs[0], [annotation], songs)
+      expect(loadSetlistCues('s1', songs[1])).to.deep.equal([cue])
+      saveSetlistCues('s1', songs[0], [cue], songs)
       const stored = JSON.parse(localStorage.getItem('state-s1') as string)
       expect('notes' in stored).to.equal(false)
       expect(Object.keys(stored.annotations).sort()).to.deep.equal(['ua', 'ub'])
     })
 
     it('are forgotten for a song when none are left', () => {
-      saveSetlistAnnotations('s1', songs[0], [annotation], songs)
-      saveSetlistAnnotations('s1', songs[0], [], songs)
-      expect(loadSetlistAnnotations('s1', songs[0])).to.deep.equal([])
+      saveSetlistCues('s1', songs[0], [cue], songs)
+      saveSetlistCues('s1', songs[0], [], songs)
+      expect(loadSetlistCues('s1', songs[0])).to.deep.equal([])
     })
 
     it('keep what was kept by place when the state is first saved by song', () => {
@@ -419,7 +419,7 @@ describe('what a setlist keeps on this device', () => {
         'state-s1',
         JSON.stringify({ sectionState: { 1: { 0: hidden } }, capo: { 2: 5 } })
       )
-      saveSetlistAnnotations('s1', songs[0], [annotation], songs)
+      saveSetlistCues('s1', songs[0], [cue], songs)
       expect(loadSetlistLocalState('s1', songs)).to.deep.equal({
         sectionState: { 1: { 0: hidden } },
         capoValues: { 2: 5 },

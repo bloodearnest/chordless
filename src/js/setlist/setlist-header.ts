@@ -61,8 +61,8 @@ export interface HeaderHost {
   _routeFor(songIndex: number): Route
   /** The overview: whether it is in edit mode, and to have it show what has changed */
   readonly overview: { readonly editMode: boolean; refresh(): void }
-  /** The annotations on its songs */
-  readonly annotations: { hasForSong(index: number): boolean }
+  /** The cues on its songs */
+  readonly cues: { hasForSong(index: number): boolean }
 }
 
 /** How long the header's controls take to fade, as app-header has it */
@@ -202,7 +202,7 @@ export class SetlistHeader {
   }
 
   #songShown(song: RuntimeSong): SongShown {
-    const { access, annotations, instrument, songs } = this.host
+    const { access, cues, instrument, songs } = this.host
     const index = songs.indexOf(song)
     const key = song.currentKey ?? ''
     const tuning = instrument.tuning()
@@ -231,7 +231,7 @@ export class SetlistHeader {
         this.#mayEditCharts &&
         !song.missing &&
         this.#find('#song-editor') !== null,
-      annotated: annotations.hasForSong(index),
+      hasNote: cues.hasForSong(index),
     }
   }
 

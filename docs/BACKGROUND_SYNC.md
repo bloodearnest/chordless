@@ -69,7 +69,7 @@ only opens an existing library at the expected version. The Cloudflare Worker ch
 
 One wake-up considers up to 100 pending setlist changes, regardless of date. It sends one batch
 with a 15-second request timeout. A song already in the base setlist needs no lookup. Newly added
-songs need a previously synced version. Shared annotations go with the setlist. Private annotations,
+songs need a previously synced version. Shared cues go with the setlist. Private cues,
 imports and new song uploads wait for the page.
 
 Accepted writes update the local revision and broadcast data changes to open pages. Newer edits
@@ -91,7 +91,7 @@ complete snapshot can remove a synced upcoming set. A pending edit, even one que
 request, protects its setlist. Past-only changes, people and private overlays wait for the page.
 
 The worker commits playable changes before asking for the song index. A key change, reorder
-or shared annotation can arrive even if a large chart download stalls. For each setlist that
+or shared cue can arrive even if a large chart download stalls. For each setlist that
 needs a missing chart, the worker keeps the last playable copy and remembers the first missing
 song for this wake. As each verified chart commits, it rechecks the affected setlists, including
 any newly queued edits, in the local IndexedDB database. An unrelated slow download can carry on.

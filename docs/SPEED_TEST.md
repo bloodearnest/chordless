@@ -193,7 +193,7 @@ song is scrolled, with no slower compositing on the later songs.
 
 Look first at the line for each pass. If the second pass has many more long frames than the first, the page slows down
 the longer it runs: compare the elements, shadow roots and heap from song to song (does the page grow?), and look for
-syncs. If both passes are slow on the same songs, it is those songs: how tall they are, a lead sheet, annotations. Then
+syncs. If both passes are slow on the same songs, it is those songs: how tall they are, a lead sheet, cues. Then
 the frames: a median near the refresh rate with a few long frames is a device that is mostly fine and sometimes drops
 one; a median over 30 ms is a device that is throttled (Low Power Mode) or overloaded by what it has open. A long move
 to a song is its drawing; a long scroll is its painting.

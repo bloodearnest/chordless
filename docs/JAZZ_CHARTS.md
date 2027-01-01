@@ -276,4 +276,4 @@ on the cell edges) is part of the grid, in either notation.
 - Whether N is also a per-song choice.
 - How well the two chord sequences line up on real songs: not measured yet; step 1 finds out.
 - Where a difference between the chart and the score is shown: quietly in live use; in edit mode a marker on the bar; and a count in the traces (`docs/OBSERVABILITY.md`) are the proposal.
-- How an annotation anchors to a cell (`docs/ANNOTATIONS.md`): in chords only they are anchored to a lyric offset today (`has-annotation`).
+- How a cue anchors to a cell (`docs/CUES.md`): in chords only they are anchored to a lyric offset today (`has-cue`).

@@ -27,35 +27,35 @@ The variables (the full list, with both themes' values, is `ThemeManager.themes`
 - **Header and buttons:** `--header-bg`, `--header-text`, `--button-bg`, `--button-hover`, `--button-text`.
   The header is the same navy in light and dark on purpose.
 - **State colours:** `--color-primary`, `--color-success`, `--color-warning`, `--color-danger`, `--color-info`.
-- **The chart:** `--chord-color`, `--annotation-private-color` (pencil), `--annotation-shared-color` (ink:
-  docs/ANNOTATIONS.md), `--sheet-background`, `--sheet-text`, `--sheet-notice` (a lead sheet drawn as music:
+- **The chart:** `--chord-color`, `--cue-private-color` (pencil), `--cue-shared-color` (ink:
+  docs/CUES.md), `--sheet-background`, `--sheet-text`, `--sheet-notice` (a lead sheet drawn as music:
   docs/LEAD_SHEETS.md).
 - **Overlays and dialogs:** `--overlay-bg`, `--overlay-light`, `--modal-backdrop`, `--modal-bg`, `--modal-border`,
   `--modal-shadow`, `--hover-bg`, `--active-bg`, `--focus-ring`.
 - **Tints** (a wash of the current text colour, for rows and borders): `--tint-subtle`, `--tint`, `--tint-strong`,
   `--tint-border`.
-- **Type:** `--font-family-base`, `--font-family-lyrics`, `--font-family-chords`, `--font-family-annotation`, and the sizes below.
+- **Type:** `--font-family-base`, `--font-family-lyrics`, `--font-family-chords`, `--font-family-cue`, and the sizes below.
 - **The reader's chart colours** (below): `--lyrics-color` (set only while chosen; lyrics read
   `var(--lyrics-color, inherit)`), and the reader's colour in place of the theme's on `--chord-color`,
-  `--annotation-private-color` and `--annotation-shared-color` while chosen.
-- **Tints:** `--chord-tint-bg` and `--chord-tint-ink`; `--annotation-tint-bg`, `--annotation-tint-ink` (private) and
-  `--annotation-shared-tint-ink`, set only while a tint is chosen (below).
+  `--cue-private-color` and `--cue-shared-color` while chosen.
+- **Tints:** `--chord-tint-bg` and `--chord-tint-ink`; `--cue-tint-bg`, `--cue-tint-ink` (private) and
+  `--cue-shared-tint-ink`, set only while a tint is chosen (below).
 
 ## Who a change is for, and what is active
 
 Two things a control in the header says, in two ways that are never mixed (decided 2026-12-30):
 
 - **Who has the change** is its *edge*. A warm edge under a button (`--header-everyone`, `forEveryoneStyles` in `shared-styles.ts`) means that what it
-  changes is changed for everyone; it is the colour and the underline of a shared annotation. What is the person's own has no mark. It is never by
+  changes is changed for everyone; it is the colour and the underline of a shared cue. What is the person's own has no mark. It is never by
   colour alone: the button's name ends "for everyone", the key's settings say "For everyone" over them, and a list of the person's own says "Just you". It is a
-  token of its own, as the colours of annotations are the reader's to choose.
+  token of its own, as the colours of cues are the reader's to choose.
 - **Active** (a filled button) is for a *mode* that is on: edit mode (white) and the live icon (blue), and on the page the one chosen of several (blue). A value
   that is set is not active: a capo or a structure is read on its button.
 
 It is marked only where there is somebody else: not in a Personal space, a setlist received by link, or on a song added for oneself, nor for someone who cannot
 change the setlist (`AccessController.changesForEveryone`). In a library, only what is saved is marked ("Edit song", which a setlist has in the dialog of the song's variants): a key there is only tried.
 
-**Still to do:** the setlist's cards (key, order, removing), its details and note, and "Everyone" in the annotation editor. They are on the page and
+**Still to do:** the setlist's cards (key, order, removing), its details and note, and "Everyone" in the cue editor. They are on the page and
 not the navy header, so they need a value for each theme.
 
 ## Text size
@@ -63,7 +63,7 @@ not the navy header, so they need a value for each theme.
 `--font-base-auto` is the device's choice: fluid between 16pt on a phone and 24pt on a tablet or desktop frame
 (`clamp(16pt, min(3vw, 0.03 * var(--app-width)), 24pt)`). `--font-scale` is the user's own multiplier
 (Preferences; `setFontScale`, 0.8 to 1.5, saved on the device). `--font-base` is their product, and the
-semantic sizes derive from it: `--font-lyrics`, `--font-chords`, `--font-annotation`, `--font-ui`,
+semantic sizes derive from it: `--font-lyrics`, `--font-chords`, `--font-cue`, `--font-ui`,
 `--font-ui-small`, `--font-icon`. Spacing that should keep the device's proportions is built on
 `--font-base-auto`, so a larger text setting does not eat the screen.
 
@@ -90,8 +90,8 @@ The media player's settings, Preferences, the usage reports checkbox (the privac
 
 The theme keeps the brand: backgrounds, the header and the app's own text are always the theme's. What is
 read on a chart is the reader's to change (Preferences, "Appearance and accessibility", `readability-settings.ts`): the
-colour of the lyrics, the chords, private and shared annotations, a tint behind the chords and one behind
-annotations (never the lyrics), and a typeface for the lyrics, the chords and annotations. The app's own
+colour of the lyrics, the chords, private and shared cues, a tint behind the chords and one behind
+cues (never the lyrics), and a typeface for the lyrics, the chords and cues. The app's own
 typeface (menus, buttons) is chosen with the theme and text size, in the same panel.
 
 - **Colours are per theme** (`chart-colours.ts`): a JSON document for each, `chart_colours_light` and
@@ -105,18 +105,18 @@ typeface (menus, buttons) is chosen with the theme and text size, in the same pa
 - The colours are stored on the device and synced as the person's (`PERSONAL_PREFERENCE_KEYS`); the fonts and sizes
   are the device's and are not synced (a phone and a tablet are read at different distances), with
   `font_ui`, `font_lyrics`, `font_chords` and `font_annotations` (`preferences.ts`), which are the same in
-  both themes; "default" leaves the stylesheet's (for annotations, the handwriting). `applyAppearance()` (`appearance.ts`) puts
+  both themes; "default" leaves the stylesheet's (for cues, the handwriting). `applyAppearance()` (`appearance.ts`) puts
   the shown theme's on `<html>` as the variables above, at once and without a reload. The theme manager
   calls it whenever it sets a theme, with the theme's values, which a colour taken off goes back to.
 - **Contrast** (`chord-tint.ts`, `tintColours`): text in the theme's own colour on a tint keeps that colour
   if it has 4.5:1 (WCAG AA), otherwise it is a dark or light ink that does. A colour the reader chose is
   kept as it is: the settings say when it is hard to read, but the choice is theirs.
-- Private and shared annotations differ in more than colour (`docs/ANNOTATIONS.md`), and the dialog says
+- Private and shared cues differ in more than colour (`docs/CUES.md`), and the dialog says
   when the two colours are alike (`tooAlike`).
 - **Changing them:** the panel has the app font, then the shown theme's colours in a row and a button to
   `chart-colours-dialog.ts`. It shows a section of a chart (a title, two lines of chords and lyrics, an
-  annotation of each kind), drawn with the page's own variables so it is what the charts show, and then a
-  part each: Lyrics (colour, font), Chords (colour, highlight, font) and Annotations (a colour for each
+  cue of each kind), drawn with the page's own variables so it is what the charts show, and then a
+  part each: Lyrics (colour, font), Chords (colour, highlight, font) and Cues (a colour for each
   kind, highlight, font). A colour is a swatch that opens the device's picker, with a reset icon after
   it (greyed while the colour is the theme's); a highlight is a swatch too, which shows the default
   (yellow) while there is none and turns it on when tapped, and None beside it turns it off. The pickers

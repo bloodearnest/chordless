@@ -1,14 +1,14 @@
 import { css, html, LitElement, nothing, type PropertyValues, type TemplateResult } from 'lit'
 import { classMap } from 'lit/directives/class-map.js'
-import { placeLineNote } from '../js/annotations/line-note.ts'
-import type { SectionAnnotations } from '../js/annotations/shown.ts'
-import { type AnnotationsInView, annotationsInView } from '../js/annotations/views.ts'
 import { collapseEmptyChordRows } from '../js/chart/chord-rows.ts'
 import {
   DEFAULT_NASHVILLE_MINOR,
   type NashvilleMinor,
   transposeKeyName,
 } from '../js/chart/transpose.ts'
+import { placeLineCue } from '../js/cues/line-cue.ts'
+import type { SectionCues } from '../js/cues/shown.ts'
+import { type CuesInView, cuesInView } from '../js/cues/views.ts'
 import type { ChartLine, ChartSegment, HideMode } from '../js/data-types.ts'
 import type { IconName } from '../js/icons.ts'
 import { isTap, listenForLongPress } from '../js/long-press.ts'
@@ -27,7 +27,7 @@ import type { Placement } from '../js/chart/section-bars.ts'
 import { chordsAndWords } from '../js/chart/section-content.ts'
 import { isFolded } from '../js/chart/section-rules.ts'
 import './bar-grid.ts'
-import { annotationStyles, renderAnnotations } from './chart-annotation.ts'
+import { cueStyles, renderCues } from './chart-cue.ts'
 import { renderChord } from './chord-text.ts'
 import './icon.ts'
 
@@ -45,35 +45,35 @@ export class SectionActionEvent extends Event {
   }
 }
 
-/** Where on a song an annotation is, or is to be: the song itself, or a section's title, a line or a bar of it */
-export type AnnotationSpot =
+/** Where on a song a cue is, or is to be: the song itself, or a section's title, a line or a bar of it */
+export type CueSpot =
   | { place: 'song' }
   | { place: 'title' }
   | { place: 'line'; line: number }
-  /** (counted as its anchor counts it: `AnnotationAnchor`) */
+  /** (counted as its anchor counts it: `CueAnchor`) */
   | { place: 'bar'; bar: number }
 
-/** In edit mode, a place on the chart that takes an annotation was pressed and held, or an annotation on it (`annotationId`), to change it */
-export class AnnotationRequestEvent extends Event {
-  static readonly type = 'song-section:annotation-request'
+/** In edit mode, a place on the chart that takes a cue was pressed and held, or a cue on it (`cueId`), to change it */
+export class CueRequestEvent extends Event {
+  static readonly type = 'song-section:cue-request'
   readonly songIndex: number
   readonly sectionIndex: number
-  readonly spot: AnnotationSpot
-  readonly annotationId: string | undefined
+  readonly spot: CueSpot
+  readonly cueId: string | undefined
   /** What was pressed, to open the editor beside */
   readonly element: HTMLElement
   constructor(
     section: { songIndex: number; sectionIndex: number },
-    spot: AnnotationSpot,
+    spot: CueSpot,
     element: HTMLElement,
-    annotationId?: string
+    cueId?: string
   ) {
-    super(AnnotationRequestEvent.type, { bubbles: true, composed: true })
+    super(CueRequestEvent.type, { bubbles: true, composed: true })
     this.songIndex = section.songIndex
     this.sectionIndex = section.sectionIndex
     this.spot = spot
     this.element = element
-    this.annotationId = annotationId
+    this.cueId = cueId
   }
 }
 
@@ -105,7 +105,7 @@ type ContentBlock =
   | { type: 'line'; line: ChartLine; lineIndex: number }
 
 /** (one for every section with none, so that it is not drawn again for being given another) */
-export const NO_ANNOTATIONS: SectionAnnotations = { title: [], lines: [], bars: [] }
+export const NO_CUES: SectionCues = { title: [], lines: [], bars: [] }
 
 /** A segment as rendered; hiding chords marks which join the word before them */
 type RenderedSegment = ChartSegment & { __joinWithPrev?: boolean }
@@ -127,8 +127,8 @@ export class SongSection extends LitElement {
     sectionIndex: { type: Number, attribute: 'section-index', reflect: true },
     /** @type {boolean} Whether edit mode is active */
     editMode: { type: Boolean, reflect: true, attribute: 'edit-mode' },
-    /** In edit mode, whether a line, a bar or the title can be tapped for an annotation: where the song is one of a setlist */
-    annotatable: { type: Boolean, reflect: true },
+    /** In edit mode, whether a line, a bar or the title can be tapped for a cue: where the song is one of a setlist */
+    cueable: { type: Boolean, reflect: true },
     /** @type {string} Hide mode: 'none', 'collapse', 'chords', or 'lyrics' */
     hideMode: { type: String, attribute: 'hide-mode' },
     /** @type {boolean} Whether the section is collapsed */
@@ -140,8 +140,8 @@ export class SongSection extends LitElement {
     /** @type {string} Text shown after the label, e.g. "(first time a cappella)" */
     note: { type: String, attribute: 'note' },
     keyChange: { type: String, attribute: 'key-change' },
-    /** Its annotations (docs/ANNOTATIONS.md), and the bar of the lead sheet that those on its bars count from */
-    annotations: { attribute: false },
+    /** Its cues (docs/CUES.md), and the bar of the lead sheet that those on its bars count from */
+    cues: { attribute: false },
     firstBar: { type: Number, attribute: false },
     /** @type {Array<{segments: Array<{chord: string, lyrics: string}>}>} Parsed chord/lyric lines */
     lines: { attribute: false },
@@ -176,7 +176,7 @@ export class SongSection extends LitElement {
   declare songIndex: number
   declare sectionIndex: number
   declare editMode: boolean
-  declare annotatable: boolean
+  declare cueable: boolean
   declare hideMode: HideMode
   declare isCollapsed: boolean
   declare isHidden: boolean
@@ -184,7 +184,7 @@ export class SongSection extends LitElement {
   declare note: string
   /** The key the song changes to at this section (a `{keychange}`), as it is played: empty where it does not change */
   declare keyChange: string
-  declare annotations: SectionAnnotations
+  declare cues: SectionCues
   declare firstBar: number
   declare displayAsNashville: boolean
   declare nashvilleMinor: NashvilleMinor
@@ -210,7 +210,7 @@ export class SongSection extends LitElement {
   _hasAnyLyrics: boolean
 
   static override styles = [
-    annotationStyles,
+    cueStyles,
     css`
     .song-section-wrapper {
       padding: 0;
@@ -531,21 +531,21 @@ export class SongSection extends LitElement {
       flex-wrap: wrap;
     }
 
-    /* The annotations of a line are at the end of its first row, or in a row above it (line-note.ts): they take no width of it */
+    /* The cues of a line are at the end of its first row, or in a row above it (line-cue.ts): they take no width of it */
     .song-section-wrapper .chord-line {
       position: relative;
     }
 
-    .song-section-wrapper .chord-line.annotated {
-      padding-top: var(--note-above, 0);
+    .song-section-wrapper .chord-line.has-cues {
+      padding-top: var(--cue-above, 0);
     }
 
-    .song-section-wrapper .line-annotations {
+    .song-section-wrapper .line-cues {
       position: absolute;
       left: 0;
       top: 0;
-      /* (a line box of the annotations' own, not the line's) */
-      font-size: var(--font-annotation);
+      /* (a line box of the cues' own, not the line's) */
+      font-size: var(--font-cue);
       line-height: 1.05;
       white-space: nowrap;
       visibility: hidden;
@@ -553,33 +553,33 @@ export class SongSection extends LitElement {
       z-index: 1;
     }
 
-    .song-section-wrapper .line-annotations.wrap,
-    .song-section-wrapper .line-annotations.wrap .annotation {
+    .song-section-wrapper .line-cues.wrap,
+    .song-section-wrapper .line-cues.wrap .cue {
       white-space: normal;
     }
 
-    /* In edit mode a line, a bar or a title is held to annotate it, and an annotation to change it */
-    :host([edit-mode][annotatable]) .chord-line,
-    :host([edit-mode][annotatable]) bar-grid,
-    :host([edit-mode][annotatable]) .bar-lines,
-    :host([edit-mode][annotatable]) .section-title,
-    :host([edit-mode]) .annotation {
+    /* In edit mode a line, a bar or a title is held to write a cue on it, and a cue to change it */
+    :host([edit-mode][cueable]) .chord-line,
+    :host([edit-mode][cueable]) bar-grid,
+    :host([edit-mode][cueable]) .bar-lines,
+    :host([edit-mode][cueable]) .section-title,
+    :host([edit-mode]) .cue {
       -webkit-touch-callout: none;
       -webkit-user-select: none;
       user-select: none;
       cursor: pointer;
     }
 
-    :host([edit-mode][annotatable]) .chord-line:hover,
-    :host([edit-mode][annotatable]) .bar-lines:hover,
-    :host([edit-mode][annotatable]) .section-title:hover {
-      outline: 1px dashed var(--annotation-private-color);
+    :host([edit-mode][cueable]) .chord-line:hover,
+    :host([edit-mode][cueable]) .bar-lines:hover,
+    :host([edit-mode][cueable]) .section-title:hover {
+      outline: 1px dashed var(--cue-private-color);
       outline-offset: 2px;
       border-radius: 3px;
     }
 
-    :host([edit-mode][annotatable]) .chord-line:focus-visible,
-    :host([edit-mode][annotatable]) .bar-lines:focus-visible {
+    :host([edit-mode][cueable]) .chord-line:focus-visible,
+    :host([edit-mode][cueable]) .bar-lines:focus-visible {
       outline: 2px solid var(--focus-ring, #3498db);
       outline-offset: 2px;
       border-radius: 3px;
@@ -634,7 +634,7 @@ export class SongSection extends LitElement {
       background: color-mix(in srgb, var(--color-warning, #f1c40f) 22%, transparent);
     }
 
-    .song-section-wrapper .plain-annotations {
+    .song-section-wrapper .plain-cues {
       margin-bottom: 0.1rem;
     }
 
@@ -743,14 +743,14 @@ export class SongSection extends LitElement {
     this.songIndex = 0
     this.sectionIndex = 0
     this.editMode = false
-    this.annotatable = true
+    this.cueable = true
     this.hideMode = 'none'
     this.isCollapsed = false
     this.isHidden = false
     this.label = ''
     this.note = ''
     this.keyChange = ''
-    this.annotations = NO_ANNOTATIONS
+    this.cues = NO_CUES
     this.firstBar = 0
     this._lines = undefined // Private storage for lines
     this._contentBlocks = []
@@ -803,26 +803,26 @@ export class SongSection extends LitElement {
   }
 
   /**
-   * In edit mode: a line, a bar or the title that is pressed and held asks for an annotation on it, and an
-   * annotation to change that. (What is beside a title folds it)
+   * In edit mode: a line, a bar or the title that is pressed and held asks for a cue on it, and an
+   * cue to change that. (What is beside a title folds it)
    */
   override firstUpdated() {
     const root = this.renderRoot
-    const requestAt = (path: HTMLElement[]): AnnotationRequestEvent | null => {
-      if (!this.editMode || !this.annotatable) return null
-      const annotation = path.find(({ dataset }) => dataset.annotationId !== undefined)
+    const requestAt = (path: HTMLElement[]): CueRequestEvent | null => {
+      if (!this.editMode || !this.cueable) return null
+      const cue = path.find(({ dataset }) => dataset.cueId !== undefined)
       const element = path.find(node =>
-        node.matches('[data-line], [data-bar], .section-title, .plain-annotations')
+        node.matches('[data-line], [data-bar], .section-title, .plain-cues')
       )
-      const pressed = annotation ?? element
+      const pressed = cue ?? element
       if (!pressed) return null
       const { line, bar } = element?.dataset ?? {}
-      const spot: AnnotationSpot = line
+      const spot: CueSpot = line
         ? { place: 'line', line: Number(line) }
         : bar
           ? { place: 'bar', bar: Number(bar) - this.firstBar }
           : { place: 'title' }
-      return new AnnotationRequestEvent(this, spot, pressed, annotation?.dataset.annotationId)
+      return new CueRequestEvent(this, spot, pressed, cue?.dataset.cueId)
     }
     const ask = (event: Event, path: HTMLElement[]) => {
       const request = requestAt(path)
@@ -914,13 +914,13 @@ export class SongSection extends LitElement {
     void document.fonts?.ready.then(() => this.#arrangeLines())
   }
 
-  /** The rows of a line that have no chord have no room for any (`collapseEmptyChordRows`), and then its annotations have their place */
+  /** The rows of a line that have no chord have no room for any (`collapseEmptyChordRows`), and then its cues have their place */
   #arrangeLines() {
     cancelAnimationFrame(this.#chordRowsFrame)
     this.#chordRowsFrame = requestAnimationFrame(() => {
       for (const line of this.renderRoot.querySelectorAll<HTMLElement>('.chord-line')) {
         collapseEmptyChordRows(line)
-        if (line.classList.contains('annotated')) placeLineNote(line)
+        if (line.classList.contains('has-cues')) placeLineCue(line)
       }
     })
   }
@@ -952,12 +952,12 @@ export class SongSection extends LitElement {
     return clone
   }
 
-  /** Its annotations where they are in what it is shown as: worked out for each time it is drawn */
-  #notes: AnnotationsInView = { title: [], at: new Map() }
+  /** Its cues where they are in what it is shown as: worked out for each time it is drawn */
+  #cues: CuesInView = { title: [], at: new Map() }
 
   override render() {
     const view = this._showsMelody() ? 'neither' : this._showsGrid() ? 'bars' : 'lines'
-    this.#notes = annotationsInView(this.annotations, view, {
+    this.#cues = cuesInView(this.cues, view, {
       lines: this._lines ?? [],
       bars: this.placement?.bars ?? [],
       firstBar: this.firstBar,
@@ -1017,7 +1017,7 @@ export class SongSection extends LitElement {
               ${this.note ? html`<span class="section-note">${this.note}</span>` : ''}
               ${this._renderKeyChange()}
               ${this._renderMelodyMark()}
-              ${renderAnnotations(this.#notes.title)}
+              ${renderCues(this.#cues.title)}
               ${this._renderCollapseToggle()}
             </div>
             ${this._renderControls()}
@@ -1033,7 +1033,7 @@ export class SongSection extends LitElement {
   _renderPlainSection() {
     return html`
       <div class="song-section">
-        ${this.#notes.title.length ? html`<div class="plain-annotations">${renderAnnotations(this.#notes.title)}</div>` : nothing}
+        ${this.#cues.title.length ? html`<div class="plain-cues">${renderCues(this.#cues.title)}</div>` : nothing}
         <div class="section-content">${this._renderContent()}</div>
       </div>
     `
@@ -1147,9 +1147,9 @@ export class SongSection extends LitElement {
     return (this.hideMode === 'lyrics' || wordless) && Boolean(this.placement?.bars.length)
   }
 
-  /** Whether its lines and bars can be held, and reached with the keyboard, for an annotation */
+  /** Whether its lines and bars can be held, and reached with the keyboard, for a cue */
   get #canBeHeld(): boolean {
-    return this.editMode && this.annotatable
+    return this.editMode && this.cueable
   }
 
   _renderContent() {
@@ -1166,8 +1166,8 @@ export class SongSection extends LitElement {
     if (this.placement && this._showsGrid()) {
       const grid = html`<bar-grid
         .bars=${this.placement.bars}
-        .notes=${this.#notes.at}
-        .annotatable=${this.#canBeHeld}
+        .cues=${this.#cues.at}
+        .cueable=${this.#canBeHeld}
         .meter=${this.time}
         .displayAsNashville=${this.displayAsNashville}
         .nashvilleMinor=${this.nashvilleMinor}
@@ -1186,12 +1186,12 @@ export class SongSection extends LitElement {
 
     return this._contentBlocks.map((block, index) => {
       if (block.type === 'bar-group') {
-        const notes = Array.from(
+        const cues = Array.from(
           { length: block.to - block.from },
           (_, i) => block.from + i
-        ).flatMap(line => this.#notes.at.get(line) ?? [])
-        const above = notes.length
-          ? html`<div class="plain-annotations">${renderAnnotations(notes)}</div>`
+        ).flatMap(line => this.#cues.at.get(line) ?? [])
+        const above = cues.length
+          ? html`<div class="plain-cues">${renderCues(cues)}</div>`
           : nothing
         if (this.hideMode === 'chords') return above
         const bars = html`<div
@@ -1275,10 +1275,10 @@ export class SongSection extends LitElement {
       ? groupSegmentsIntoUnits(shown, { reserveChords: this.hideMode !== 'chords' })
       : shown.map(segment => [segment])
 
-    const notes = this.#notes.at.get(lineIndex)
+    const cues = this.#cues.at.get(lineIndex)
     return html`
       <div
-        class=${classMap({ 'chord-line': true, annotated: notes !== undefined })}
+        class=${classMap({ 'chord-line': true, 'has-cues': cues !== undefined })}
         data-line-index=${index}
         data-line=${lineIndex}
         tabindex=${this.#canBeHeld ? '0' : nothing}
@@ -1297,7 +1297,7 @@ export class SongSection extends LitElement {
               )
             )}</span>`
         )}
-        ${notes ? html`<span class="line-annotations">${renderAnnotations(notes)}</span>` : nothing}
+        ${cues ? html`<span class="line-cues">${renderCues(cues)}</span>` : nothing}
       </div>
     `
   }
@@ -1541,6 +1541,6 @@ declare global {
 declare global {
   interface GlobalEventHandlersEventMap {
     [SectionActionEvent.type]: SectionActionEvent
-    [AnnotationRequestEvent.type]: AnnotationRequestEvent
+    [CueRequestEvent.type]: CueRequestEvent
   }
 }

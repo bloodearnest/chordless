@@ -1,4 +1,4 @@
-// The leader's note on a whole setlist (docs/ANNOTATIONS.md): written in edit mode, on the narrowest phone we hold to, and there
+// The leader's note on a whole setlist (docs/CUES.md): written in edit mode, on the narrowest phone we hold to, and there
 // for everyone, out of edit mode and after a reload.
 import { expect, openApp, seedSetlist, test } from './fixtures.ts'
 

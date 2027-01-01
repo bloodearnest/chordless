@@ -555,7 +555,7 @@ export class SongEditor extends LitElement {
         .parsed=${parsed}
         .bars=${bars}
         .order=${editing.order ?? null}
-        .annotatable=${false}
+        .cueable=${false}
         .tuning=${0}
         .pitch=${'concert'}
         .choosing=${{ changed: this.#changedLines(editing), open }}

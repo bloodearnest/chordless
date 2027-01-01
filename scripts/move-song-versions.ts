@@ -25,14 +25,14 @@ import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
-import { resolveAnchor } from '../src/js/annotations/anchor.ts'
 import { type Derived, deriveFromLeadSheet } from '../src/js/chart/derived-chart.ts'
 import { ChordProParser } from '../src/js/chart/parser.ts'
 import { type FormDocument, formDocument, isCurrent } from '../src/js/chart/song-form-document.ts'
+import { resolveAnchor } from '../src/js/cues/anchor.ts'
 import type {
-  AnnotationAnchor,
   ChartSection,
   ChordProRecord,
+  CueAnchor,
   ScoreRecord,
   SectionState,
   SongRecord,
@@ -552,7 +552,7 @@ for (const songId of songIds) {
   }
 }
 
-// What people keep for the songs: annotations are found again by the app where they are shown, so are only counted here; hidden and folded
+// What people keep for the songs: cues are found again by the app where they are shown, so are only counted here; hidden and folded
 // sections are kept by number, so are moved by the form
 
 const teamSetlists = db
@@ -563,15 +563,15 @@ const teamSetlists = db
   .all(library) as { setlist_id: string; name: string; date: string; songs: string }[]
 const inChurch = new Set(teamSetlists.map(({ setlist_id }) => setlist_id))
 
-const annotations = { found: 0, already: 0, lost: [] as string[] }
-/** Whether an annotation that has its place on the old text has one on the new */
-function count(uuid: string, all: { anchor: AnnotationAnchor }[] | undefined, whose: string) {
+const cues = { found: 0, already: 0, lost: [] as string[] }
+/** Whether a cue that has its place on the old text has one on the new */
+function count(uuid: string, all: { anchor: CueAnchor }[] | undefined, whose: string) {
   const song = moved.get(uuid)
   if (!song) return
   for (const { anchor } of all ?? []) {
-    if (!resolveAnchor(song.was.sections, anchor).sure) annotations.already++
-    else if (resolveAnchor(song.now.sections, anchor).sure) annotations.found++
-    else annotations.lost.push(`${song.title} (${whose})`)
+    if (!resolveAnchor(song.was.sections, anchor).sure) cues.already++
+    else if (resolveAnchor(song.now.sections, anchor).sure) cues.found++
+    else cues.lost.push(`${song.title} (${whose})`)
   }
 }
 for (const setlist of teamSetlists)
@@ -615,7 +615,7 @@ const isSet = (state: SectionState | undefined) =>
 const sections = { kept: 0, cleared: [] as string[], moved: [] as string[], people: 0 }
 interface Kept {
   sections?: Record<string, Record<number, SectionState>>
-  annotations?: Record<string, { anchor: AnnotationAnchor }[]>
+  annotations?: Record<string, { anchor: CueAnchor }[]>
 }
 for (const overlay of db
   .prepare('SELECT account_id, body, version FROM account_overlays')
@@ -740,10 +740,8 @@ list('Their lead sheet version becomes the default', report.defaults)
 console.log(
   `\nOther rows: ${report.forms} to have the form worked out again, ${report.untouched} as they are`
 )
-console.log(
-  `\nAnnotations found again: ${annotations.found}; with no sure place before: ${annotations.already}`
-)
-list('Annotations that lose their place', annotations.lost)
+console.log(`\nCues found again: ${cues.found}; with no sure place before: ${cues.already}`)
+list('Cues that lose their place', cues.lost)
 console.log(`\nHidden or folded sections kept: ${sections.kept}, for ${sections.people} people`)
 list('  where each went', sections.moved)
 list('Hidden or folded sections cleared', sections.cleared)

@@ -1,8 +1,8 @@
 /**
- * Where an annotation sits on a chart, and finding that place again (docs/ANNOTATIONS.md).
+ * Where a cue sits on a chart, and finding that place again (docs/CUES.md).
  *
  * A chart is fixed in place, and the fix reaches every device by sync (with no record of what it was
- * before), so an annotation finds its place again from what it keeps plus the chart as it is. An
+ * before), so a cue finds its place again from what it keeps plus the chart as it is. An
  * anchor names a section by label and a line by its words, and keeps a snapshot of the
  * line, the lines either side and the section's first line. Found again, by how alike the lines are,
  * its stored anchor is rebuilt from the chart as it now is ("healed"), so the next edit starts from
@@ -10,7 +10,7 @@
  * (never dropped), and a guess that is not sure leaves what is stored alone, so undoing the edit
  * finds it again.
  */
-import type { AnnotationAnchor, ChartAnnotation, ChartSection } from '../data-types.ts'
+import type { ChartCue, ChartSection, CueAnchor } from '../data-types.ts'
 import { normalLyrics } from '../utils/lyric-words.ts'
 
 /** How many characters of lyrics either side of a spot an anchor remembers */
@@ -98,7 +98,7 @@ function findSection(
 }
 
 /** The anchor for a section's title */
-export function sectionAnchor(sections: ChartSection[], section: number): AnnotationAnchor {
+export function sectionAnchor(sections: ChartSection[], section: number): CueAnchor {
   const here = sections[section] as ChartSection
   return {
     kind: 'section',
@@ -114,7 +114,7 @@ export function lineAnchor(
   section: number,
   line: number,
   offset = 0
-): AnnotationAnchor {
+): CueAnchor {
   const here = sections[section] as ChartSection
   const text = lineLyrics(here, line)
   const at = Math.max(0, Math.min(offset, text.length))
@@ -135,11 +135,7 @@ export function lineAnchor(
 }
 
 /** The anchor for a bar of a section, counted from the first of its part of the lead sheet */
-export function barAnchor(
-  sections: ChartSection[],
-  section: number,
-  bar: number
-): AnnotationAnchor {
+export function barAnchor(sections: ChartSection[], section: number, bar: number): CueAnchor {
   const here = sections[section] as ChartSection
   return {
     kind: 'bar',
@@ -150,19 +146,19 @@ export function barAnchor(
   }
 }
 
-/** Where an annotation has been placed on the chart as it is now */
+/** Where a cue has been placed on the chart as it is now */
 export type Placement =
   | { place: 'song' }
   | { place: 'section'; section: number }
   | { place: 'line'; section: number; line: number }
   | { place: 'bar'; section: number; bar: number }
-  /** Its place is gone from the chart: shown with the song's annotations, marked */
+  /** Its place is gone from the chart: shown with the song's cues, marked */
   | { place: 'orphan' }
 
 /** A placement, and whether it was found for sure (a guess at the section, or none, is not) */
 export type Resolved = Placement & { sure: boolean }
 
-type TextAnchor = Extract<AnnotationAnchor, { kind: 'text' }>
+type TextAnchor = Extract<CueAnchor, { kind: 'text' }>
 
 /**
  * How much a line that was split, or joined to another, is still the line it was: one of them
@@ -247,7 +243,7 @@ function sectionFor(
   return near ? { index: near.i, sure: false } : null
 }
 
-export function resolveAnchor(sections: ChartSection[], anchor: AnnotationAnchor): Resolved {
+export function resolveAnchor(sections: ChartSection[], anchor: CueAnchor): Resolved {
   if (anchor.kind === 'song') return { place: 'song', sure: true }
   if (anchor.kind === 'section' || anchor.kind === 'bar') {
     const found = sectionFor(sections, anchor)
@@ -288,32 +284,32 @@ export function resolveAnchor(sections: ChartSection[], anchor: AnnotationAnchor
     : { place: 'orphan', sure: false }
 }
 
-export interface PlacedAnnotation {
-  annotation: ChartAnnotation
+export interface PlacedCue {
+  cue: ChartCue
   placement: Placement
   /** Where it is stored, if that is not where it is now: the anchor to keep instead (see healedAnchor) */
-  healed?: AnnotationAnchor
+  healed?: CueAnchor
 }
 
 /** Anchors are equal when every field is, whatever the order they were written in */
-function sameAnchor(a: AnnotationAnchor, b: AnnotationAnchor): boolean {
-  const flat = (anchor: AnnotationAnchor) =>
+function sameAnchor(a: CueAnchor, b: CueAnchor): boolean {
+  const flat = (anchor: CueAnchor) =>
     JSON.stringify(Object.entries(anchor).sort(([x], [y]) => (x < y ? -1 : 1)))
   return flat(a) === flat(b)
 }
 
 /**
- * The anchor to keep for an annotation found for sure: rebuilt from the chart as it is now, if
+ * The anchor to keep for a cue found for sure: rebuilt from the chart as it is now, if
  * that differs from what is kept (it moved, or the line changed, or what is kept is from before
  * snapshots). Nothing for one that was not found for sure.
  */
 export function healedAnchor(
   sections: ChartSection[],
-  anchor: AnnotationAnchor,
+  anchor: CueAnchor,
   resolved: Resolved
-): AnnotationAnchor | undefined {
+): CueAnchor | undefined {
   if (!resolved.sure) return undefined
-  let rebuilt: AnnotationAnchor
+  let rebuilt: CueAnchor
   if (resolved.place === 'line') {
     const { section, line } = resolved
     // (one made on a word keeps it as long as the line says the same)
@@ -325,18 +321,15 @@ export function healedAnchor(
   else if (resolved.place === 'section') rebuilt = sectionAnchor(sections, resolved.section)
   else return undefined
   // (over the one it had, for what a newer app keeps in it. An anchor made here has every field that is known)
-  const kept = { ...anchor, ...rebuilt } as AnnotationAnchor
+  const kept = { ...anchor, ...rebuilt } as CueAnchor
   return sameAnchor(kept, anchor) ? undefined : kept
 }
 
-export function placeAnnotations(
-  sections: ChartSection[],
-  annotations: ChartAnnotation[]
-): PlacedAnnotation[] {
-  return annotations.map(annotation => {
-    const resolved = resolveAnchor(sections, annotation.anchor)
+export function placeCues(sections: ChartSection[], cues: ChartCue[]): PlacedCue[] {
+  return cues.map(cue => {
+    const resolved = resolveAnchor(sections, cue.anchor)
     const { sure: _sure, ...placement } = resolved
-    const healed = healedAnchor(sections, annotation.anchor, resolved)
-    return { annotation, placement: placement as Placement, ...(healed && { healed }) }
+    const healed = healedAnchor(sections, cue.anchor, resolved)
+    return { cue, placement: placement as Placement, ...(healed && { healed }) }
   })
 }

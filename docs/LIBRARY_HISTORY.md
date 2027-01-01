@@ -21,7 +21,7 @@ generator.
 **And a church's people**: who was invited, joined, was removed or left, and by whom (the user, 2026-12-05). Roles and licence changes are **not** part
 of it unless the user says so.
 
-Not covered: setlists, annotations, preferences, pads.
+Not covered: setlists, cues, preferences, pads.
 
 ## What is there already
 

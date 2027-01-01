@@ -1,6 +1,6 @@
 /**
- * Where annotations sit on a chart and finding the place again (src/js/annotations/anchor.ts). A
- * chart is fixed in place and the fix arrives by sync, so an annotation finds its place from what it
+ * Where cues sit on a chart and finding the place again (src/js/cues/anchor.ts). A
+ * chart is fixed in place and the fix arrives by sync, so a cue finds its place from what it
  * keeps and the chart as it is, and is healed (its anchor rebuilt) so a run of edits does not lose it.
  */
 import assert from 'node:assert/strict'
@@ -9,15 +9,15 @@ import {
   barAnchor,
   healedAnchor,
   lineAnchor,
-  placeAnnotations,
+  placeCues,
   resolveAnchor,
   sectionAnchor,
   similarity,
-} from '../src/js/annotations/anchor.ts'
-import { healSources } from '../src/js/annotations/heal.ts'
-import { noSources } from '../src/js/annotations/store.ts'
-import type { AnnotationAnchor, ChartSection } from '../src/js/data-types.ts'
-import { makeAnnotation } from './builders.ts'
+} from '../src/js/cues/anchor.ts'
+import { healSources } from '../src/js/cues/heal.ts'
+import { noSources } from '../src/js/cues/store.ts'
+import type { ChartSection, CueAnchor } from '../src/js/data-types.ts'
+import { makeCue } from './builders.ts'
 
 /** A section of lines, each a list of lyric pieces (a chord over each) */
 const section = (label: string | null, ...lines: (string | string[])[]): ChartSection => ({
@@ -38,12 +38,11 @@ const chart = [
 ]
 
 /** Where an anchor is placed, without how sure that is */
-const placed = (sections: ChartSection[], anchor: AnnotationAnchor) => {
+const placed = (sections: ChartSection[], anchor: CueAnchor) => {
   const { sure: _sure, ...placement } = resolveAnchor(sections, anchor)
   return placement
 }
-const sure = (sections: ChartSection[], anchor: AnnotationAnchor) =>
-  resolveAnchor(sections, anchor).sure
+const sure = (sections: ChartSection[], anchor: CueAnchor) => resolveAnchor(sections, anchor).sure
 
 test('a line is remembered by its lyrics, not by its chords, with a snapshot of its line', () => {
   const anchor = lineAnchor(chart, 0, 0, 8)
@@ -75,14 +74,14 @@ test('the second section with the same label is found as the second', () => {
   assert.deepEqual(placed(chart, sectionAnchor(chart, 2)), { place: 'section', section: 2 })
 })
 
-test('a song annotation is the song', () => {
+test('a song cue is the song', () => {
   assert.deepEqual(placed(chart, { kind: 'song' }), { place: 'song' })
 })
 
 test('an unchanged chart leaves nothing to heal', () => {
-  const found = placeAnnotations(chart, [
-    makeAnnotation('a', lineAnchor(chart, 0, 1, 4)),
-    makeAnnotation('b', sectionAnchor(chart, 1)),
+  const found = placeCues(chart, [
+    makeCue('a', lineAnchor(chart, 0, 1, 4)),
+    makeCue('b', sectionAnchor(chart, 1)),
   ])
   assert.deepEqual(
     found.map(each => each.healed),
@@ -90,7 +89,7 @@ test('an unchanged chart leaves nothing to heal', () => {
   )
 })
 
-test('lines added above, or taken away above, move the annotation with its line', () => {
+test('lines added above, or taken away above, move the cue with its line', () => {
   const anchor = lineAnchor(chart, 0, 1, 4)
   const added = [
     section(
@@ -107,7 +106,7 @@ test('lines added above, or taken away above, move the annotation with its line'
   assert.deepEqual(placed(gone, anchor), { place: 'line', section: 0, line: 0 })
 })
 
-test('a line reworded: a word changed, added or taken away, the annotation stays on it', () => {
+test('a line reworded: a word changed, added or taken away, the cue stays on it', () => {
   const anchor = lineAnchor(chart, 0, 0, 14) // on "how"
   for (const line of [
     'Amazing grace how sour',
@@ -121,7 +120,7 @@ test('a line reworded: a word changed, added or taken away, the annotation stays
   }
 })
 
-test('a line split in two, or two joined, keeps the annotation on the part or whole that is most like it', () => {
+test('a line split in two, or two joined, keeps the cue on the part or whole that is most like it', () => {
   const anchor = lineAnchor(chart, 0, 1, 4)
   const joined = [
     section('Verse', ['Amazing grace how sweet the sound that saved']),
@@ -196,11 +195,11 @@ test('a line that is gone falls back to its section, not for sure, and is found 
   assert.deepEqual(placed(rewritten, anchor), { place: 'section', section: 1 })
   assert.equal(sure(rewritten, anchor), false)
   // (nothing is rebuilt from a guess, so what is kept still finds the line when it is restored)
-  assert.equal(placeAnnotations(rewritten, [makeAnnotation('a', anchor)])[0]?.healed, undefined)
+  assert.equal(placeCues(rewritten, [makeCue('a', anchor)])[0]?.healed, undefined)
   assert.deepEqual(placed(chart, anchor), { place: 'line', section: 1, line: 0 })
 })
 
-test('an annotation whose section and lines are both gone is orphaned, not dropped', () => {
+test('a cue whose section and lines are both gone is orphaned, not dropped', () => {
   const only = [chart[0] as ChartSection]
   assert.deepEqual(placed(only, lineAnchor(chart, 1, 0, 3)), { place: 'orphan' })
   assert.deepEqual(placed(only, sectionAnchor(chart, 1)), { place: 'orphan' })
@@ -210,14 +209,14 @@ test('an annotation whose section and lines are both gone is orphaned, not dropp
 test('a title whose section was one of several with its name, and one went, is on the nearest', () => {
   const anchor = sectionAnchor(chart, 2) // the second Verse
   const one = [chart[0] as ChartSection, chart[1] as ChartSection]
-  assert.deepEqual(placed(one, { ...anchor, sectionHead: 'something else' } as AnnotationAnchor), {
+  assert.deepEqual(placed(one, { ...anchor, sectionHead: 'something else' } as CueAnchor), {
     place: 'section',
     section: 0,
   })
 })
 
-test('an annotation made before snapshots is found by the text around it, and healed to have one', () => {
-  const full = lineAnchor(chart, 0, 0, 8) as Extract<AnnotationAnchor, { kind: 'text' }>
+test('a cue made before snapshots is found by the text around it, and healed to have one', () => {
+  const full = lineAnchor(chart, 0, 0, 8) as Extract<CueAnchor, { kind: 'text' }>
   const { lineText: _l, prevLine: _p, nextLine: _n, occ: _o, sectionHead: _s, ...old } = full
   assert.deepEqual(placed(chart, old), { place: 'line', section: 0, line: 0 })
   const added = [
@@ -225,7 +224,7 @@ test('an annotation made before snapshots is found by the text around it, and he
     ...chart.slice(1),
   ]
   assert.deepEqual(placed(added, old), { place: 'line', section: 0, line: 1 })
-  const [found] = placeAnnotations(added, [makeAnnotation('a', old)])
+  const [found] = placeCues(added, [makeCue('a', old)])
   assert.deepEqual(found?.healed, lineAnchor(added, 0, 1, 8))
   // and a legacy anchor that does not hold anywhere is the section, not for sure
   assert.deepEqual(placed([section('Verse', 'nothing alike')], old), {
@@ -257,8 +256,8 @@ test('healSources rebuilds only the kinds it is asked to, and says nothing when 
     ...chart.slice(1),
   ]
   const sources = {
-    shared: [makeAnnotation('s', anchor) as never],
-    private: [makeAnnotation('p', anchor)],
+    shared: [makeCue('s', anchor) as never],
+    private: [makeCue('p', anchor)],
   }
   const privateOnly = healSources(added, sources, ['private'])
   assert.equal(privateOnly?.shared, sources.shared)
@@ -317,13 +316,13 @@ test('similarity is 1 for the same words, whatever the case and marks, and falls
   assert.ok(similarity('Amazing grace how sweet', 'something else entirely') < 0.4)
 })
 
-test('every annotation is placed, in the order given', () => {
-  const found = placeAnnotations(chart, [
-    makeAnnotation('a', sectionAnchor(chart, 1)),
-    makeAnnotation('b', { kind: 'song' }),
+test('every cue is placed, in the order given', () => {
+  const found = placeCues(chart, [
+    makeCue('a', sectionAnchor(chart, 1)),
+    makeCue('b', { kind: 'song' }),
   ])
   assert.deepEqual(
-    found.map(({ annotation: each, placement }) => [each.id, placement.place]),
+    found.map(({ cue: each, placement }) => [each.id, placement.place]),
     [
       ['a', 'section'],
       ['b', 'song'],
@@ -331,15 +330,15 @@ test('every annotation is placed, in the order given', () => {
   )
 })
 
-test('an offset past the end is clamped, and a blank line still holds its annotation', () => {
+test('an offset past the end is clamped, and a blank line still holds its cue', () => {
   const blank = [section('Intro', '')]
   const anchor = lineAnchor(blank, 0, 0, 40)
   assert.equal(anchor.kind === 'text' && anchor.offset, 0)
   assert.deepEqual(placed(blank, anchor), { place: 'line', section: 0, line: 0 })
 })
 
-test('an annotation kept with a line but no neighbours (from a share) is found by the line alone', () => {
-  const anchor: AnnotationAnchor = {
+test('a cue kept with a line but no neighbours (from a share) is found by the line alone', () => {
+  const anchor: CueAnchor = {
     kind: 'text',
     label: 'Chorus',
     nth: 0,
@@ -362,8 +361,8 @@ test('a line moved into another section is found there, though its old section i
   assert.deepEqual(placed(edited, anchor), { place: 'line', section: 0, line: 0 })
 })
 
-test('a legacy annotation in the second of several sections is looked for there first', () => {
-  const full = lineAnchor(chart, 1, 0, 3) as Extract<AnnotationAnchor, { kind: 'text' }>
+test('a legacy cue in the second of several sections is looked for there first', () => {
+  const full = lineAnchor(chart, 1, 0, 3) as Extract<CueAnchor, { kind: 'text' }>
   const { lineText: _l, prevLine: _p, nextLine: _n, occ: _o, sectionHead: _s, ...old } = full
   const edited = [
     chart[0] as ChartSection,
@@ -378,7 +377,7 @@ test('a title for the fifth of a name there are two of, whose first line is gone
   assert.deepEqual(found, { place: 'section', section: 2 })
 })
 
-test('healing keeps the annotations that did not move as they are', () => {
+test('healing keeps the cues that did not move as they are', () => {
   const anchor = lineAnchor(chart, 0, 1, 4)
   const still = lineAnchor(chart, 1, 0, 0)
   const added = [
@@ -387,7 +386,7 @@ test('healing keeps the annotations that did not move as they are', () => {
   ]
   const sources = {
     shared: [],
-    private: [makeAnnotation('moved', anchor), makeAnnotation('still', still)],
+    private: [makeCue('moved', anchor), makeCue('still', still)],
   }
   const healed = healSources(added, sources, ['private'])
   assert.equal(healed?.private[1], sources.private[1])
@@ -426,7 +425,7 @@ test('a section is found in a version of the song that has its name in capitals'
   )
 })
 
-test('an annotation on a line of chords alone goes to its section’s title once the line is gone, not to such a line of another section', () => {
+test('a cue on a line of chords alone goes to its section’s title once the line is gone, not to such a line of another section', () => {
   const intro = section('Intro', ['', ' ', ' '])
   const before = [intro, section('Chorus', 'My chains are gone', [' ', ' ', ' '])]
   const anchor = lineAnchor(before, 1, 1, 1)

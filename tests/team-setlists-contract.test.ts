@@ -114,7 +114,7 @@ it('syncs a church team between devices, preserving offline edits and local song
       })
     expect(await storeB.pending()).to.deep.equal([])
 
-    // A broken annotation gets no further than the device it is on, and the way out that the refusal says is one
+    // A broken cue gets no further than the device it is on, and the way out that the refusal says is one
     await d1
       .prepare(
         `INSERT INTO library_songs (library_id, song_uuid, song_id, title, is_default, modified_at)
@@ -137,7 +137,7 @@ it('syncs a church team between devices, preserving offline edits and local song
     const [refused] = await storeA.pending()
     expect(refused.refusal).to.deep.equal({
       status: 'invalid',
-      reason: 'An annotation on “Local chart” is broken: take the song out of the setlist and add it again', // biome-ignore format: one line
+      reason: 'A cue on “Local chart” is broken: take the song out of the setlist and add it again', // biome-ignore format: one line
     })
     expect(must(await b.getSetlist('service')).songs).to.deep.equal([])
     await a.updateSetlist('service', setlist => {

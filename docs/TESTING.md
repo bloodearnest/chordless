@@ -24,7 +24,7 @@ Flaky tests, and what has fixed them so far (December 2026), since the same caus
   done (`SpacePeople.whenIdle()`), and the test waits for that; a test where the work is made slow on purpose fails with the
   old wait.
 - **A press measured before the layout stops moving** (a resized window, text fitted to the screen). Wait until the element's
-  box is the same twice, measure then, and make the gesture again if it opens nothing (`hold` in `chart-annotations`).
+  box is the same twice, measure then, and make the gesture again if it opens nothing (`hold` in `chart-cues`).
 - **Asserting what depends on the machine** (how many songs were drawn at first: the window tuner steps in when frames run long).
   Assert what must hold for every machine.
 - **The library's one second for `waitUntil`**, which a page that saves to IndexedDB, fetches and then draws outlasts on a busy
@@ -61,11 +61,11 @@ writes files); `tests/help-images.node.test.ts` checks every picture the help na
 
 Tests are TypeScript, type-checked by `tsc -b` (part of `just lint`) with `strict` on, except
 `noImplicitAny` (`tsconfig.tests.json`, `tsconfig.node.json`): helper parameters and `let`s need no
-annotations, but everything the tests call is checked against the app's types, including null
+cues, but everything the tests call is checked against the app's types, including null
 safety. To keep it that way:
 
 - Build records with `tests/builders.ts` (`makeSetlist({ date })`, `makeSong`, `makeEntry`,
-  `makePadSet`, `makeChart`, `makeLocalState`, `makeAnnotation`) rather than partial literals cast with `as any`.
+  `makePadSet`, `makeChart`, `makeLocalState`, `makeCue`) rather than partial literals cast with `as any`.
   A test that needs a record the app would never hold says so with `as unknown as T`.
 - Build lead sheets with `tests/score-build.ts`: `measure(1, ['C4:1:Ho-', 'r:1'])` for the short form,
   and `note('B', 4, { alter: -1 })`, `rest()` and `bar(events, { fifths: 1 })` for what it cannot
@@ -430,7 +430,7 @@ It is for two things the random-edit model tests cannot do:
   second fault in the fix for the 5 Dec one (a device's own deletion raises the library's version, which was taken for the
   library having moved on).
 - **The setlist model.** `space-data-model.test.ts` also runs the setlists of a realistic library (`churchArb`): three weeks of
-  them, with their times and names, entries with keys, tempos, notes and annotations, and edits over the songs that library has.
+  them, with their times and names, entries with keys, tempos, notes and cues, and edits over the songs that library has.
   A setlist holds a song once, by its id (the versions of a song share it, and sync merges entries by it), so the generator
   does too.
 - **Size.** A library of a few hundred songs and a year of setlists, for what a sync, a search or a list costs.

@@ -2,7 +2,7 @@
 
 import { ContextEvent } from '@lit/context'
 import { expect } from '@open-wc/testing'
-import type { PrintSong, SetlistPrint } from '../src/components/setlist-print.ts'
+import type { SetlistPrint } from '../src/components/setlist-print.ts'
 import {
   currentDisplayPreferences,
   type DisplayPreferences,
@@ -10,10 +10,11 @@ import {
 } from '../src/js/chart/display-preferences.ts'
 import { ChordProParser } from '../src/js/chart/parser.ts'
 import '../src/js/print-page.ts'
+import type { SentPrintSong } from '../src/js/setlist/print-wire.ts'
 
 const { describe, it, afterEach } = window
 
-const song = (index: number): PrintSong => ({
+const song = (index: number): SentPrintSong => ({
   songIndex: index,
   title: `Song ${index + 1}`,
   author: 'A. Writer',
@@ -68,6 +69,33 @@ describe('the print page', () => {
       display: before,
       songs: [song(0)],
     })
+  })
+
+  // (the names are those of the request, which a page from before an update sends too: never changed with the code's)
+  it('draws the cues of a song, on the song, a title and a line', async () => {
+    const cue = (text: string) => ({ id: text, text, shared: true })
+    const written = {
+      song: [cue('Capo off')],
+      sections: [
+        { title: [cue('Quietly')], lines: [{ line: 0, annotation: cue('Drums in') }], bars: [] },
+      ],
+    }
+    await window.renderPrint({
+      mode: 'everything',
+      blackAndWhite: false,
+      landscape: false,
+      columns: 1,
+      setlistName: '',
+      display: currentDisplayPreferences(),
+      songs: [{ ...song(0), annotations: written }],
+    })
+    const chart = document
+      .querySelector('setlist-print')
+      ?.renderRoot.querySelector('song-display')?.shadowRoot
+    const section = chart?.querySelector('song-section')?.shadowRoot
+    expect(chart?.querySelector('.song-cues .cue')?.textContent).to.equal('Capo off')
+    expect(section?.querySelector('.line-cues .cue')?.textContent).to.equal('Drums in')
+    expect(section?.textContent).to.contain('Quietly')
   })
 
   it('has the order a song is sung in under its title', async () => {

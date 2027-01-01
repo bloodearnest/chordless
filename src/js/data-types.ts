@@ -247,14 +247,14 @@ export interface ChordProRecord {
 /** What an edited chart keeps of the text before the edit: both, or neither */
 export type ChartEdit = Required<Pick<ChordProRecord, 'base' | 'editedFrom'>>
 
-// ==================== Annotations on a chart (docs/ANNOTATIONS.md) ====================
+// ==================== Cues on a chart (docs/CUES.md) ====================
 
 /**
- * Where on a song an annotation sits: its structure, never a pixel and never a chord, so it survives
+ * Where on a song a cue sits: its structure, never a pixel and never a chord, so it survives
  * transposing, hidden chords, other screen sizes, and (found again by the text around it, see
- * annotations/anchor.ts) a chart that is edited
+ * cues/anchor.ts) a chart that is edited
  */
-export type AnnotationAnchor =
+export type CueAnchor =
   | { kind: 'song' }
   /**
    * A section's title: `nth` counts the sections with the same label, from 0. `sectionHead` is the
@@ -262,7 +262,7 @@ export type AnnotationAnchor =
    */
   | { kind: 'section'; label: string | null; nth: number; sectionHead?: string }
   /**
-   * A line of a section. (`offset` is how far into its lyrics the word is that it was made on, before 2026-12-28, when an annotation could be on a
+   * A line of a section. (`offset` is how far into its lyrics the word is that it was made on, before 2026-12-28, when a cue could be on a
    * word: 0 since then, and it is drawn on its line whatever it is.) `before` and `after` are the text either side of that. So that the place can be found again after the chart is edited (it is fixed in place
    * and the fix arrives by sync, on devices that never saw the old text), it also keeps a snapshot:
    * the whole line (`lineText`), the lines just above and below it, which of several identical lines
@@ -290,28 +290,28 @@ export type AnnotationAnchor =
   | { kind: 'bar'; label: string | null; nth: number; bar: number; sectionHead?: string }
 
 /** Typed text, or (not built yet) a drawing, which is private to one musician and never synced or shared */
-export type AnnotationBody =
+export type CueBody =
   { kind: 'text'; text: string } | { kind: 'ink'; strokes: number[][]; w: number; h: number }
 
-export interface ChartAnnotation {
+export interface ChartCue {
   id: string
-  anchor: AnnotationAnchor
-  body: AnnotationBody
-  /** The person (an id in `people`) who made a shared annotation */
+  anchor: CueAnchor
+  body: CueBody
+  /** The person (an id in `people`) who made a shared cue */
   createdBy?: string
   /** ISO time of the last change */
   modified: string
 }
 
-/** An annotation as it is drawn: its text, and whether it is shared with the team (else private, drawn in pencil) */
-export interface ShownAnnotation {
+/** A cue as it is drawn: its text, and whether it is shared with the team (else private, drawn in pencil) */
+export interface ShownCue {
   id: string
   text: string
   shared: boolean
 }
 
-/** An annotation that can travel with a setlist: text only */
-export type SharedChartAnnotation = ChartAnnotation & { body: { kind: 'text'; text: string } }
+/** A cue that can travel with a setlist: text only */
+export type SharedChartCue = ChartCue & { body: { kind: 'text'; text: string } }
 
 /** A song in a setlist: a reference, with this setlist's key and tempo for it */
 export interface SetlistEntry {
@@ -335,8 +335,8 @@ export interface SetlistEntry {
   /** The tempo it is played at here, copied and null as the key is */
   tempo: number | null
   notes: string
-  /** Annotations on the chart that everyone with the setlist sees (docs/ANNOTATIONS.md) */
-  annotations?: SharedChartAnnotation[]
+  /** Cues on the chart that everyone with the setlist sees (docs/CUES.md) */
+  annotations?: SharedChartCue[]
   /**
    * The order the song is sung in, in this setlist: a copy of one of the song's structures in the library, which the setlist's
    * author may edit (docs/RECONCILE.md, "Structures"). None in a setlist from before them: the library's default is used

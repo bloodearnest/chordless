@@ -413,7 +413,7 @@ export async function syncSpaceDataFor(
   if (!isClash) clashTelling.forget(spaceId)
   // (the account page says when a space last synced: the every-minute sync counts)
   recordSync(spaceId)
-  // (a church team's setlists' overlays too: what the person keeps for them, their own annotations among it)
+  // (a church team's setlists' overlays too: what the person keeps for them, their own cues among it)
   if (personal || church)
     await syncOverlaysOf(spaceId, connection, personal ? undefined : 'setlists')
   if (left) throw left

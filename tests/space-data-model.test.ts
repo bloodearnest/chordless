@@ -26,7 +26,7 @@ import { sameContent, sharedRecord } from '../src/js/sync/space-data-records.ts'
 import { SpaceDataStore } from '../src/js/sync/space-data-store.ts'
 import type { SpaceSetlist } from '../src/js/sync/space-data-types.ts'
 import { pushSpaceBatch } from '../src/js/sync/space-push.ts'
-import { makeAnnotation, makeEntry, makeSetlist } from './builders.ts'
+import { makeCue, makeEntry, makeSetlist } from './builders.ts'
 import { modelParams } from './model-params.ts'
 import { generateLibrary } from './realistic-library.ts'
 import {
@@ -663,7 +663,7 @@ describe('one upload batch followed by a restart', () => {
               for (const step of during) await edit(device, 'L1', step)
               await device.db.updateSetlist('L1', row => {
                 row.name = 'latest'
-                if (row.songs.length) row.songs[0].annotations = [makeAnnotation('repeat')]
+                if (row.songs.length) row.songs[0].annotations = [makeCue('repeat')]
               })
               expected = await held(device)
             }

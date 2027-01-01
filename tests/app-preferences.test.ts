@@ -63,7 +63,7 @@ describe('app-preferences', () => {
       expect(panels?.[0]?.querySelector('theme-settings')).to.not.equal(null)
     })
 
-    it('has neither the annotations nor the usage reports', async () => {
+    it('has neither the cues nor the usage reports', async () => {
       const el = await show()
       expect(el.shadowRoot?.querySelector('#toggle-my-annotations')).to.equal(null)
       expect(el.shadowRoot?.querySelector('#toggle-telemetry')).to.equal(null)

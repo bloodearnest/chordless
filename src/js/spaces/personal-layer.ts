@@ -1,7 +1,7 @@
 /**
  * What a person keeps for themselves, taken into an export and put back from one (docs/PERSONAL_LAYER.md,
  * "Export"): their capo, tuning and pitch for each setlist and song, the sections they show, their own
- * annotations and the songs they added for themselves, and the settings that describe them and not the
+ * cues and the songs they added for themselves, and the settings that describe them and not the
  * device (what they play, how the chart looks). It is a file they carry; nothing of it is synced.
  *
  * Putting it back only fills what the device lacks: it never overwrites what is kept here.

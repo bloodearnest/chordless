@@ -167,7 +167,7 @@ leaves out a section). Where a leader has **edited** a song's structure for a se
 
 **In every other case the song is drawn as its chart is written** (the owner, 2026-12-24), with its structure as a list beside it. Drawing a song in its structure was built (2026-12-23: each
 section again wherever it is sung, or once where it is first sung, from the chart or from the lead sheet) and taken out before it was used. The list says the
-order in one look, the words stay where people know them, and what came with the drawing goes: annotations placed in two texts, a lead sheet that did not
+order in one look, the words stay where people know them, and what came with the drawing goes: cues placed in two texts, a lead sheet that did not
 agree with the page, and a corrected chart whose correction was not seen.
 
 An instrumental part with words (a singer's ad-libs on the recording the sheet was written from) keeps them in the chart made from the lead sheet, but is shown as its

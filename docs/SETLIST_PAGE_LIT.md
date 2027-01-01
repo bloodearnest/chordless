@@ -25,7 +25,7 @@ Each is of use alone, and the work can stop after any of them.
    another place with all that is drawn of it, and no other out of the page. A place has a key of its own and not its song's, as another version of a song is put in the place of the one there.
    What the overview shows is worked out in one place (`OverviewController.shown`).
 6. **A lint rule** (done): `lint/no-hand-changed-ui.grit` refuses an element's text, class or `hidden` set from outside it, and elements moved by hand. A component may say these of itself. Seven places
-   say why they are left, and three files are left out in `biome.json`: dragging a song in the overview, placing the annotations of a line by measuring it, and the editor of the app's words, which is for developers.
+   say why they are left, and three files are left out in `biome.json`: dragging a song in the overview, placing the cues of a line by measuring it, and the editor of the app's words, which is for developers.
 
 ## What must not change
 
@@ -35,7 +35,7 @@ Each is of use alone, and the work can stop after any of them.
 
 Before and after 4 and 5: the speed of 16 and 32 songs, and a preview on a real iPad or iPhone with `/speed-test`, by the owner. No test here makes a real finger swipe on iOS.
 
-- **The library's song page has the same parts** (`<app-header>`, `<musical-metadata-display>`, `<song-settings-popover>` with the key picker, `<song-bar>`) and the same margins, with a template of its own (`library-view.ts`). It has no tempo, capo, pads or annotations to change, and an Add to Setlist button. The two are kept alike (the owner, 2026-12-30): a change to
+- **The library's song page has the same parts** (`<app-header>`, `<musical-metadata-display>`, `<song-settings-popover>` with the key picker, `<song-bar>`) and the same margins, with a template of its own (`library-view.ts`). It has no tempo, capo, pads or cues to change, and an Add to Setlist button. The two are kept alike (the owner, 2026-12-30): a change to
   how a part looks or works is made in the part, and one to what the header offers is looked at in both. Pictures of both are compared before and after.
 
 ## Decided

@@ -1,5 +1,5 @@
 /**
- * The bar under a song's header, in edit mode (song-bar.ts): a leader's structure, version and annotation, and each person's way
+ * The bar under a song's header, in edit mode (song-bar.ts): a leader's structure, version and note, and each person's way
  * of showing the song, capo and instrument pitch, each a box opening a list
  */
 import { expect, fixture, html } from '@open-wc/testing'
@@ -14,7 +14,7 @@ import {
   SongBarVersionEvent,
 } from '../src/components/song-bar.ts'
 import '../src/components/song-bar.ts'
-import { AnnotationRequestEvent } from '../src/components/song-section.ts'
+import { CueRequestEvent } from '../src/components/song-section.ts'
 import { SongDisplayChangeEvent } from '../src/components/song-settings-popover.ts'
 import { must } from './must.ts'
 
@@ -125,7 +125,7 @@ describe('song-bar', () => {
       { leader: true, hasForm: true, hasVersions: true, editable: true },
       true
     )
-    const names = ['structure', 'version', 'annotation', 'edit', 'show']
+    const names = ['structure', 'version', 'note', 'edit', 'show']
     const marked = () => names.filter(name => box(element, name).classList.contains('for-everyone'))
     const said = () =>
       names.filter(name => box(element, name).getAttribute('aria-label')?.endsWith('for everyone'))
@@ -133,7 +133,7 @@ describe('song-bar', () => {
     const height = element.offsetHeight
     element.forEveryone = true
     await settled(element)
-    expect(marked()).to.deep.equal(['structure', 'version', 'annotation'])
+    expect(marked()).to.deep.equal(['structure', 'version', 'note'])
     element.editForEveryone = true
     await settled(element)
     expect([marked(), said()]).to.deep.equal([names.slice(0, 4), names.slice(0, 4)])
@@ -164,7 +164,7 @@ describe('song-bar', () => {
       )
       expect(new Set(tops).size).to.equal(1)
       // (the others are whole)
-      const words = must(box(element, 'annotation').querySelector<HTMLElement>('.words'))
+      const words = must(box(element, 'note').querySelector<HTMLElement>('.words'))
       expect(words.scrollWidth).to.be.at.most(words.clientWidth)
     } finally {
       await setViewport({ width: before[0], height: before[1] })
@@ -180,25 +180,23 @@ describe('song-bar', () => {
     expect(heading()?.replace(/\s+/g, '')).to.equal('ShowJustyou')
   })
 
-  it('asks for an annotation on the whole song, for a leader alone, with what is everyone’s', async () => {
+  it('asks for a note on the whole song, for a leader alone, with what is everyone’s', async () => {
     const element = await show({ songIndex: 3 })
-    expect(root(element).querySelector('[data-menu="annotation"]')).to.equal(null)
+    expect(root(element).querySelector('[data-menu="note"]')).to.equal(null)
     element.leader = true
     await settled(element)
-    expect(part(element, 'annotation').closest('.mine')).to.equal(null)
-    const asked: AnnotationRequestEvent[] = []
-    element.addEventListener(AnnotationRequestEvent.type, event =>
-      asked.push(event as AnnotationRequestEvent)
-    )
-    box(element, 'annotation').click()
+    expect(part(element, 'note').closest('.mine')).to.equal(null)
+    const asked: CueRequestEvent[] = []
+    element.addEventListener(CueRequestEvent.type, event => asked.push(event as CueRequestEvent))
+    box(element, 'note').click()
     expect(
       asked.map(event => [event.songIndex, event.sectionIndex, event.spot.place])
     ).to.deep.equal([[3, 0, 'song']])
   })
 
-  it('does not offer another annotation on a song that has one', async () => {
-    const element = await show({ songIndex: 3, leader: true, annotated: true })
-    expect(root(element).querySelector('[data-menu="annotation"]')).to.equal(null)
+  it('does not offer another note on a song that has one', async () => {
+    const element = await show({ songIndex: 3, leader: true, hasNote: true })
+    expect(root(element).querySelector('[data-menu="note"]')).to.equal(null)
   })
 
   it('shows how the song is shown, and offers the four ways, the lead sheet only where it has one', async () => {

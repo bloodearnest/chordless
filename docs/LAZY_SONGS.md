@@ -29,7 +29,7 @@ When songs are drawn and taken away is `src/js/setlist/drawing-controller.ts` (`
   The ones that are not the song in view are drawn one a frame, nearest first, so that no frame draws
   more than a song; a new call drops what the last left to do, as the person has gone elsewhere.
 - **One way to draw a song.** `draw(index)` has the song's place show it (`<setlist-song>`, which puts a `<song-content>` in the page) with everything it is shown with, as
-  the page has it now: its chart, sections, capo, tuning, pitch, annotations, lead sheet and the order beside it. It then puts back how far
+  the page has it now: its chart, sections, capo, tuning, pitch, cues, lead sheet and the order beside it. It then puts back how far
   the song was scrolled if the page was restored with that (`keptScrolls`), and looks for its lead sheet. The page's `refreshSong(index)` gives a
   drawn song the same again after any change to one of them (an edit, a key, edit mode, a preference), and does nothing for one that is not
   drawn, which gets what is current when it is. What has not changed draws nothing again, so coming to a song costs nothing but the look for its lead sheet.
@@ -152,5 +152,5 @@ still the total.
 - A song reached before it is drawn: the cases are the page opening on a song (`/setlist/<id>/song/9`
   draws 7 to 9 before it scrolls there), a tap in the overview, a swipe, and the route changing.
 - Melody mode (a song shown as its lead sheet) draws the song first if it is not drawn.
-- Lazily drawn songs have the same section states, capo, tuning, pitch and annotations as the others
+- Lazily drawn songs have the same section states, capo, tuning, pitch and cues as the others
   (`tests/setlist-page-lazy.test.ts`).

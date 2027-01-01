@@ -83,31 +83,23 @@ describe('describing what a setlist changed', () => {
     assert.deepEqual(describe_(setlist([], { name: '' }), noName), [])
   })
 
-  describe('annotations', () => {
-    const annotation = (id: string, text: string) => ({
+  describe('cues', () => {
+    const cue = (id: string, text: string) => ({
       id,
       anchor: { kind: 'song' as const },
       body: { kind: 'text' as const, text },
       modified: '',
     })
-    const withAnnotations = (...annotations: ReturnType<typeof annotation>[]) =>
-      setlist([song('a', { annotations }), song('b')])
+    const withCues = (...cues: ReturnType<typeof cue>[]) =>
+      setlist([song('a', { annotations: cues }), song('b')])
 
-    it('says when a song’s annotations changed: added, edited or removed; and when its older note text did', () => {
-      const none = withAnnotations()
-      assert.deepEqual(describe_(none, withAnnotations(annotation('1', 'softly'))), [
+    it('says when a song’s cues changed: added, edited or removed; and when its older note text did', () => {
+      const none = withCues()
+      assert.deepEqual(describe_(none, withCues(cue('1', 'softly'))), ['A: note changed'])
+      assert.deepEqual(describe_(withCues(cue('1', 'softly')), withCues(cue('1', 'loudly'))), [
         'A: note changed',
       ])
-      assert.deepEqual(
-        describe_(
-          withAnnotations(annotation('1', 'softly')),
-          withAnnotations(annotation('1', 'loudly'))
-        ),
-        ['A: note changed']
-      )
-      assert.deepEqual(describe_(withAnnotations(annotation('1', 'softly')), none), [
-        'A: note changed',
-      ])
+      assert.deepEqual(describe_(withCues(cue('1', 'softly')), none), ['A: note changed'])
       assert.deepEqual(
         describe_(setlist([song('a', { notes: 'x' })]), setlist([song('a', { notes: 'y' })])),
         ['A: note changed']
@@ -116,12 +108,12 @@ describe('describing what a setlist changed', () => {
 
     it('says cues for those on a line, a bar or a section, apart from the note on the whole song', () => {
       const onSection = {
-        ...annotation('2', 'drums in'),
+        ...cue('2', 'drums in'),
         anchor: { kind: 'section' as const, label: 'Chorus', nth: 0 },
       }
       const withCue = setlist([song('a', { annotations: [onSection] }), song('b')])
-      assert.deepEqual(describe_(withAnnotations(), withCue), ['A: cues changed'])
-      assert.deepEqual(describe_(withCue, withAnnotations(annotation('1', 'softly'))), [
+      assert.deepEqual(describe_(withCues(), withCue), ['A: cues changed'])
+      assert.deepEqual(describe_(withCue, withCues(cue('1', 'softly'))), [
         'A: note changed',
         'A: cues changed',
       ])
@@ -153,20 +145,17 @@ describe('describing what a setlist changed', () => {
       ])
     })
 
-    it('treats a song with no annotations as one with none', () => {
+    it('treats a song with no cues as one with none', () => {
       const bare = { ...song('a'), annotations: undefined } as unknown as SetlistEntry
       assert.deepEqual(describe_(setlist([bare]), setlist([{ ...song('a'), annotations: [] }])), [])
     })
 
-    it('says nothing for the same annotations in another order, or for none to none', () => {
+    it('says nothing for the same cues in another order, or for none to none', () => {
       assert.deepEqual(
-        describe_(
-          withAnnotations(annotation('1', 'a'), annotation('2', 'b')),
-          withAnnotations(annotation('2', 'b'), annotation('1', 'a'))
-        ),
+        describe_(withCues(cue('1', 'a'), cue('2', 'b')), withCues(cue('2', 'b'), cue('1', 'a'))),
         []
       )
-      assert.deepEqual(describe_(withAnnotations(), setlist([song('a'), song('b')])), [])
+      assert.deepEqual(describe_(withCues(), setlist([song('a'), song('b')])), [])
     })
   })
 })

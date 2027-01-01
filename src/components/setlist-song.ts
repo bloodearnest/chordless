@@ -15,7 +15,7 @@ export type ContentShown = Pick<
   | 'order'
   | 'states'
   | 'editMode'
-  | 'annotations'
+  | 'cues'
   | 'capo'
   | 'tuning'
   | 'pitch'
@@ -132,8 +132,8 @@ export class SetlistSongPlace extends LitElement {
         .order=${content.order}
         .states=${content.states}
         .editMode=${content.editMode}
-        .annotatable=${true}
-        .annotations=${content.annotations}
+        .cueable=${true}
+        .cues=${content.cues}
         .capo=${content.capo}
         .tuning=${content.tuning}
         .pitch=${content.pitch}

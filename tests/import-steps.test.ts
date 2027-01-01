@@ -556,8 +556,8 @@ describe('import-steps', () => {
       expect(text()).to.contain('CHORUS has “ever”, which may be part of a word')
       expect(text()).to.contain('Which should be the default?')
       const notes = () => {
-        const { annotations } = $('song-display') as SongDisplay
-        return annotations?.sections.map(({ title }) => title.map(each => each.text).join())
+        const { cues } = $('song-display') as SongDisplay
+        return cues?.sections.map(({ title }) => title.map(each => each.text).join())
       }
       expect(notes()).to.deep.equal(['', 'Check “ever”', ''])
       await press('#tab-chart')

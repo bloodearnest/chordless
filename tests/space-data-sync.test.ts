@@ -21,7 +21,7 @@ import type {
 import { pushSpaceBatch } from '../src/js/sync/space-push.ts'
 import { CHURCH_TEAM } from '../src/js/sync/space-sync-rules.ts'
 import { transactionDone } from '../src/js/utils/idb.ts'
-import { makeAnnotation, makeEntry, makeLocalState, makeSetlist, makeSong } from './builders.ts'
+import { makeCue, makeEntry, makeLocalState, makeSetlist, makeSong } from './builders.ts'
 import { must } from './must.ts'
 import { deleteDatabase } from './test-helpers.ts'
 
@@ -1357,18 +1357,18 @@ describe('acknowledgements in a live chart', () => {
   })
 })
 
-describe('shared annotations and private sync metadata', () => {
-  it('applies annotations and their removal while excluding retained metadata from content', async () => {
-    const annotation = makeAnnotation('repeat')
+describe('shared cues and private sync metadata', () => {
+  it('applies cues and their removal while excluding retained metadata from content', async () => {
+    const cue = makeCue('repeat')
     const row = remote({
-      songs: [{ ...entry('song-1'), annotations: [annotation], extra: { future: true } }],
+      songs: [{ ...entry('song-1'), annotations: [cue], extra: { future: true } }],
     })
     const { db, store } = await ready(spaceData([row]))
-    const annotated = must(await db.getSetlist('setlist-1'))
-    expect(annotated.songs[0].annotations).to.deep.equal([annotation])
+    const withCue = must(await db.getSetlist('setlist-1'))
+    expect(withCue.songs[0].annotations).to.deep.equal([cue])
     const { setlistContent } = await import('../src/js/sync/setlist-hash.ts')
-    expect(setlistContent(annotated).songs[0]).not.to.have.property('spaceDataExtra')
-    expect(annotated.songs[0].spaceDataExtra).to.deep.equal({ future: true })
+    expect(setlistContent(withCue).songs[0]).not.to.have.property('spaceDataExtra')
+    expect(withCue.songs[0].spaceDataExtra).to.deep.equal({ future: true })
     await store.apply(
       spaceData([{ ...row, version: 2, songs: [{ ...entry('song-1') }] }]),
       'etag-2'

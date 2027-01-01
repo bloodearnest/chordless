@@ -33,7 +33,7 @@ describe('bar-grid', () => {
   const bars = (el: BarGrid) =>
     [...(el.shadowRoot?.querySelectorAll('.bar') ?? [])] as HTMLElement[]
 
-  describe('annotations over its bars', () => {
+  describe('cues over its bars', () => {
     const SONG = ['C', 'G', 'Am', 'F', 'C', 'G'].map((chord, i) =>
       bar([[0, chord]], { measure: 10 + i })
     )
@@ -43,16 +43,16 @@ describe('bar-grid', () => {
     async function noted(notes: [number, string][]) {
       const el = await show(SONG)
       // (as a page has it, where the test page has no stylesheet)
-      el.style.setProperty('--font-annotation', '18px')
-      el.notes = new Map(notes.map(([at, text]) => [at, [{ id: text, text, shared: false }]]))
-      el.annotatable = true
+      el.style.setProperty('--font-cue', '18px')
+      el.cues = new Map(notes.map(([at, text]) => [at, [{ id: text, text, shared: false }]]))
+      el.cueable = true
       await el.updateComplete
       await frames()
       const rectOf = (text: string) =>
-        [...(el.shadowRoot?.querySelectorAll('.notes > span') ?? [])]
+        [...(el.shadowRoot?.querySelectorAll('.cues > span') ?? [])]
           .find(each => each.textContent?.trim() === text)
           ?.getBoundingClientRect() as DOMRect
-      return { el, rectOf, rows: el.shadowRoot?.querySelectorAll('.notes').length }
+      return { el, rectOf, rows: el.shadowRoot?.querySelectorAll('.cues').length }
     }
     const barRect = (el: BarGrid, at: number) =>
       (bars(el)[at] as HTMLElement).getBoundingClientRect()
@@ -88,7 +88,7 @@ describe('bar-grid', () => {
       expect(rectOf(long).bottom).to.be.at.most(rectOf('stop').top + 1)
       expect(rectOf('stop').left).to.be.closeTo(barRect(el, 1).left, 1)
       // (and beside it again once it is short)
-      el.notes = new Map([
+      el.cues = new Map([
         [0, [{ id: 'a', text: 'soft', shared: false }]],
         [1, [{ id: 'b', text: 'stop', shared: false }]],
       ])

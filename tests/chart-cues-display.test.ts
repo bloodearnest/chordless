@@ -3,16 +3,16 @@ import type { BarGrid } from '../src/components/bar-grid.ts'
 import '../src/components/song-display.ts'
 import type { SongDisplay } from '../src/components/song-display.ts'
 import {
-  AnnotationRequestEvent,
+  CueRequestEvent,
   SectionActionEvent,
   type SongSection,
 } from '../src/components/song-section.ts'
-import { barAnchor, lineAnchor, sectionAnchor } from '../src/js/annotations/anchor.ts'
-import { annotationsBySection } from '../src/js/annotations/shown.ts'
-import { noSources, putAnnotation } from '../src/js/annotations/store.ts'
 import { ChordProParser } from '../src/js/chart/parser.ts'
-import type { ChartAnnotation, HideMode } from '../src/js/data-types.ts'
-import { makeAnnotation } from './builders.ts'
+import { barAnchor, lineAnchor, sectionAnchor } from '../src/js/cues/anchor.ts'
+import { cuesBySection } from '../src/js/cues/shown.ts'
+import { noSources, putCue } from '../src/js/cues/store.ts'
+import type { ChartCue, HideMode } from '../src/js/data-types.ts'
+import { makeCue } from './builders.ts'
 
 const { describe, it } = window
 
@@ -20,10 +20,10 @@ const parsed = new ChordProParser().parse(
   '{title: A}\n{key: G}\n\n{comment: Verse}\n[G]Amazing [C]grace how sweet\n\n{comment: Chorus}\n[D]Oh how free'
 )
 
-async function show(annotations: ReturnType<typeof annotationsBySection>, hideMode?: string) {
+async function show(cues: ReturnType<typeof cuesBySection>, hideMode?: string) {
   const display = await fixture<SongDisplay>(html`<song-display></song-display>`)
   display.parsed = parsed
-  display.annotations = annotations
+  display.cues = cues
   await display.updateComplete
   const sections = Array.from(
     display.shadowRoot?.querySelectorAll<SongSection>('song-section') ?? []
@@ -37,53 +37,49 @@ async function show(annotations: ReturnType<typeof annotationsBySection>, hideMo
 
 const text = (el: Element | null | undefined) => el?.textContent?.trim()
 
-describe('annotations on a chart', () => {
+describe('cues on a chart', () => {
   it('sit right of a section’s title, in the title row', async () => {
-    const sources = putAnnotation(
+    const sources = putCue(
       noSources(),
-      makeAnnotation('softly', sectionAnchor(parsed.sections, 1)),
+      makeCue('softly', sectionAnchor(parsed.sections, 1)),
       'shared'
     )
-    const { sections } = await show(annotationsBySection(parsed.sections, sources))
+    const { sections } = await show(cuesBySection(parsed.sections, sources))
     const title = sections[1].shadowRoot?.querySelector('.section-title')
-    const shown = sections[1].shadowRoot?.querySelector('.section-title-wrapper .annotation')
+    const shown = sections[1].shadowRoot?.querySelector('.section-title-wrapper .cue')
     expect(text(shown)).to.equal('softly')
     expect(shown?.classList.contains('shared')).to.equal(true)
     expect(shown?.getBoundingClientRect().left).to.be.greaterThan(
       title?.getBoundingClientRect().right ?? 0
     )
-    expect(sections[0].shadowRoot?.querySelector('.annotation')).to.equal(null)
+    expect(sections[0].shadowRoot?.querySelector('.cue')).to.equal(null)
   })
 
   it('on a section with no name are above its lines', async () => {
     const plain = new ChordProParser().parse('{title: A}\n{key: G}\n\n[G]Amazing grace')
-    const sources = putAnnotation(
+    const sources = putCue(
       noSources(),
-      makeAnnotation('intro', sectionAnchor(plain.sections, 0)),
+      makeCue('intro', sectionAnchor(plain.sections, 0)),
       'private'
     )
     const display = await fixture<SongDisplay>(html`<song-display></song-display>`)
     display.parsed = plain
-    display.annotations = annotationsBySection(plain.sections, sources)
+    display.cues = cuesBySection(plain.sections, sources)
     await display.updateComplete
     const section = display.shadowRoot?.querySelector('song-section') as SongSection
     await section.updateComplete
-    expect(text(section.shadowRoot?.querySelector('.plain-annotations .annotation'))).to.equal(
-      'intro'
-    )
+    expect(text(section.shadowRoot?.querySelector('.plain-cues .cue'))).to.equal('intro')
   })
 
   it('for the whole song, or whose place is gone, show above the sections, the latter marked', async () => {
-    let sources = putAnnotation(noSources(), makeAnnotation('slowly', { kind: 'song' }), 'private')
-    sources = putAnnotation(
+    let sources = putCue(noSources(), makeCue('slowly', { kind: 'song' }), 'private')
+    sources = putCue(
       sources,
-      makeAnnotation('lost', { kind: 'section', label: 'Bridge', nth: 0 }),
+      makeCue('lost', { kind: 'section', label: 'Bridge', nth: 0 }),
       'private'
     )
-    const { display } = await show(annotationsBySection(parsed.sections, sources))
-    const strip = Array.from(
-      display.shadowRoot?.querySelectorAll('.song-annotations .annotation') ?? []
-    )
+    const { display } = await show(cuesBySection(parsed.sections, sources))
+    const strip = Array.from(display.shadowRoot?.querySelectorAll('.song-cues .cue') ?? [])
     expect(strip.map(each => [text(each), each.classList.contains('orphan')])).to.deep.equal([
       ['slowly', false],
       ['lost', true],
@@ -98,7 +94,7 @@ describe('annotations on a chart', () => {
       new ChordProParser().parse(`{title: A}\n{key: G}\n\n{comment: Verse}\n${line}`)
     const wide = verse('[G]Amazing [C]grace how sweet the sound')
 
-    /** The chart laid out at `width` with its text sizes (the test page has no stylesheet), with these annotations on its line */
+    /** The chart laid out at `width` with its text sizes (the test page has no stylesheet), with these cues on its line */
     async function laidOut(
       chart: typeof wide,
       notes: string[],
@@ -107,18 +103,18 @@ describe('annotations on a chart', () => {
       let sources = noSources()
       for (const words of notes) {
         const made = {
-          ...makeAnnotation(words, lineAnchor(chart.sections, 0, 0)),
+          ...makeCue(words, lineAnchor(chart.sections, 0, 0)),
           body: { kind: 'text', text: words },
-        } as ChartAnnotation
-        sources = putAnnotation(sources, made, 'private')
+        } as ChartCue
+        sources = putCue(sources, made, 'private')
       }
       const wrapper = await fixture<HTMLElement>(
-        html`<div style="width: ${width}px; --font-lyrics: 21px; --font-chords: 19px; --font-annotation: 18px"></div>`
+        html`<div style="width: ${width}px; --font-lyrics: 21px; --font-chords: 19px; --font-cue: 18px"></div>`
       )
       const display = document.createElement('song-display') as SongDisplay
       wrapper.append(display)
       display.parsed = chart
-      display.annotations = annotationsBySection(chart.sections, sources)
+      display.cues = cuesBySection(chart.sections, sources)
       await display.updateComplete
       const section = display.shadowRoot?.querySelector('song-section') as SongSection
       section.hideMode = hide
@@ -129,7 +125,7 @@ describe('annotations on a chart', () => {
         [...root.querySelectorAll(selector)].map(each => each.getBoundingClientRect())
       const now = () => ({
         line: rects('.chord-line')[0] as DOMRect,
-        note: rects('.line-annotations')[0] as DOMRect,
+        note: rects('.line-cues')[0] as DOMRect,
         chords: rects('.chord:not(.chord-empty) .chord-text'),
         lyrics: rects('.lyrics'),
       })
@@ -146,10 +142,7 @@ describe('annotations on a chart', () => {
         Math.abs(note.top + note.height / 2 - (first(chords).top + first(chords).height / 2))
       ).to.be.below(5)
       expect(line.height).to.equal(plain.line.height)
-      expect([...root.querySelectorAll('.annotation')].map(text)).to.deep.equal([
-        'softly',
-        'then build',
-      ])
+      expect([...root.querySelectorAll('.cue')].map(text)).to.deep.equal(['softly', 'then build'])
     })
 
     it('are over its words, past the last chord, where there is no room past them', async () => {
@@ -221,47 +214,42 @@ describe('annotations on a chart', () => {
       const typed = verse('[|] [G] [|] [C] [|]')
       for (const hide of ['none', 'chords'] as HideMode[]) {
         const { root } = await laidOut(typed, ['softly'], { hide })
-        expect(text(root.querySelector('.plain-annotations .annotation'))).to.equal('softly')
+        expect(text(root.querySelector('.plain-cues .cue'))).to.equal('softly')
         expect(root.querySelectorAll('bar-group')).to.have.length(hide === 'none' ? 1 : 0)
       }
     })
   })
 
   it('on a bar of a section that shows none are on its title', async () => {
-    const sources = putAnnotation(
-      noSources(),
-      makeAnnotation('hit', barAnchor(parsed.sections, 0, 1)),
-      'private'
+    const sources = putCue(noSources(), makeCue('hit', barAnchor(parsed.sections, 0, 1)), 'private')
+    const { sections } = await show(cuesBySection(parsed.sections, sources))
+    expect(text(sections[0].shadowRoot?.querySelector('.section-title-wrapper .cue'))).to.equal(
+      'hit'
     )
-    const { sections } = await show(annotationsBySection(parsed.sections, sources))
-    expect(
-      text(sections[0].shadowRoot?.querySelector('.section-title-wrapper .annotation'))
-    ).to.equal('hit')
   })
 
   describe('in edit mode', () => {
     const labelled = new ChordProParser().parse(
       '{title: A}\n{key: G}\n\n{comment: Verse}\n[G]Amazing [C]grace how sweet'
     )
-    async function editing(withAnnotations = noSources()) {
+    async function editing(withCues = noSources()) {
       const display = await fixture<SongDisplay>(html`<song-display></song-display>`)
       display.parsed = labelled
       display.songIndex = 3
-      display.annotations = annotationsBySection(labelled.sections, withAnnotations)
+      display.cues = cuesBySection(labelled.sections, withCues)
       display.editMode = true
       await display.updateComplete
       const section = display.shadowRoot?.querySelector('song-section') as SongSection
-      const requests: AnnotationRequestEvent[] = []
-      display.addEventListener(AnnotationRequestEvent.type, event =>
-        requests.push(event as AnnotationRequestEvent)
+      const requests: CueRequestEvent[] = []
+      display.addEventListener(CueRequestEvent.type, event =>
+        requests.push(event as CueRequestEvent)
       )
       return { display, section, root: section.shadowRoot as ShadowRoot, requests }
     }
 
     const click = (root: ShadowRoot, selector: string) =>
       (root.querySelector(selector) as HTMLElement).click()
-    const said = (requests: AnnotationRequestEvent[]) =>
-      requests.map(({ spot, annotationId }) => [spot, annotationId])
+    const said = (requests: CueRequestEvent[]) => requests.map(({ spot, cueId }) => [spot, cueId])
     const key = (target: Element | null, name: string, shiftKey = false) =>
       target?.dispatchEvent(
         new KeyboardEvent('keydown', {
@@ -294,15 +282,11 @@ describe('annotations on a chart', () => {
     })
 
     it('asks for nothing on a tap, which folds a title as it does out of edit mode', async () => {
-      const sources = putAnnotation(
-        noSources(),
-        makeAnnotation('whole', { kind: 'song' }),
-        'private'
-      )
+      const sources = putCue(noSources(), makeCue('whole', { kind: 'song' }), 'private')
       const { display, root, section, requests } = await editing(sources)
       let folded = 0
       section.addEventListener(SectionActionEvent.type, () => folded++)
-      const strip = display.shadowRoot?.querySelector('.song-annotations .annotation')
+      const strip = display.shadowRoot?.querySelector('.song-cues .cue')
       for (const on of [root.querySelector('.lyrics'), root.querySelector('.section-title'), strip])
         on?.dispatchEvent(
           new MouseEvent('click', { detail: 1, bubbles: true, composed: true, cancelable: true })
@@ -311,14 +295,10 @@ describe('annotations on a chart', () => {
       expect(folded).to.equal(1)
     })
 
-    it('asks on a right click, of a line or an annotation of the song, but not of one that takes none', async () => {
-      const sources = putAnnotation(
-        noSources(),
-        makeAnnotation('whole', { kind: 'song' }),
-        'private'
-      )
+    it('asks on a right click, of a line or a cue of the song, but not of one that takes none', async () => {
+      const sources = putCue(noSources(), makeCue('whole', { kind: 'song' }), 'private')
       const { display, root, section, requests } = await editing(sources)
-      const strip = display.shadowRoot?.querySelector('.song-annotations .annotation')
+      const strip = display.shadowRoot?.querySelector('.song-cues .cue')
       const rightClick = (on: Element | null | undefined) =>
         on?.dispatchEvent(
           new MouseEvent('contextmenu', { bubbles: true, composed: true, cancelable: true })
@@ -329,7 +309,7 @@ describe('annotations on a chart', () => {
         [line, undefined],
         [{ place: 'song' }, 'whole'],
       ])
-      section.annotatable = false
+      section.cueable = false
       rightClick(root.querySelector('.lyrics'))
       section.editMode = false
       rightClick(root.querySelector('.lyrics'))
@@ -401,19 +381,15 @@ describe('annotations on a chart', () => {
     })
 
     it('asks to change one that is tapped, and not for another on its line', async () => {
-      let sources = putAnnotation(
+      let sources = putCue(
         noSources(),
-        makeAnnotation('spot', lineAnchor(labelled.sections, 0, 0)),
+        makeCue('spot', lineAnchor(labelled.sections, 0, 0)),
         'private'
       )
-      sources = putAnnotation(
-        sources,
-        makeAnnotation('head', sectionAnchor(labelled.sections, 0)),
-        'private'
-      )
+      sources = putCue(sources, makeCue('head', sectionAnchor(labelled.sections, 0)), 'private')
       const { root, requests } = await editing(sources)
-      click(root, '.line-annotations .annotation')
-      click(root, '.section-title-wrapper .annotation')
+      click(root, '.line-cues .cue')
+      click(root, '.section-title-wrapper .cue')
       expect(said(requests)).to.deep.equal([
         [line, 'spot'],
         [title, 'head'],
@@ -427,50 +403,38 @@ describe('annotations on a chart', () => {
       click(root, '.lyrics')
       key(root.querySelector('.chord-line'), 'Enter')
       section.editMode = true
-      section.annotatable = false
+      section.cueable = false
       await section.updateComplete
       click(root, '.lyrics')
       expect(requests).to.deep.equal([])
       expect(root.querySelector('.chord-line')?.hasAttribute('tabindex')).to.equal(false)
     })
 
-    it('has a place in the song’s strip for an annotation on the whole song, which opens it (a new one starts from the bar)', async () => {
-      const sources = putAnnotation(
-        noSources(),
-        makeAnnotation('whole', { kind: 'song' }),
-        'private'
-      )
+    it('has a place in the song’s strip for a cue on the whole song, which opens it (a new one starts from the bar)', async () => {
+      const sources = putCue(noSources(), makeCue('whole', { kind: 'song' }), 'private')
       const { display, requests } = await editing(sources)
       await display.updateComplete
       const strip = display.shadowRoot as ShadowRoot
-      ;(strip.querySelector('.song-annotations .annotation') as HTMLElement).click()
-      // (what is in the strip but is not an annotation does nothing, and nothing in it starts a new one)
-      ;(strip.querySelector('.song-annotations') as HTMLElement).click()
-      expect(strip.querySelector('.add-song-annotation')).to.equal(null)
-      expect(
-        requests.map(each => [each.spot.place, each.annotationId, each.songIndex])
-      ).to.deep.equal([['song', 'whole', 3]])
+      ;(strip.querySelector('.song-cues .cue') as HTMLElement).click()
+      // (what is in the strip but is not a cue does nothing, and nothing in it starts a new one)
+      ;(strip.querySelector('.song-cues') as HTMLElement).click()
+      expect(strip.querySelector('.add-song-cue')).to.equal(null)
+      expect(requests.map(each => [each.spot.place, each.cueId, each.songIndex])).to.deep.equal([
+        ['song', 'whole', 3],
+      ])
     })
 
-    it('leaves a song’s strip alone when not editing: taps do nothing, and with no annotations there is none', async () => {
-      const sources = putAnnotation(
-        noSources(),
-        makeAnnotation('whole', { kind: 'song' }),
-        'private'
-      )
+    it('leaves a song’s strip alone when not editing: taps do nothing, and with no cues there is none', async () => {
+      const sources = putCue(noSources(), makeCue('whole', { kind: 'song' }), 'private')
       const { display, requests } = await editing(sources)
       display.editMode = false
       await display.updateComplete
-      ;(
-        (display.shadowRoot as ShadowRoot).querySelector(
-          '.song-annotations .annotation'
-        ) as HTMLElement
-      ).click()
+      ;((display.shadowRoot as ShadowRoot).querySelector('.song-cues .cue') as HTMLElement).click()
       expect(requests).to.deep.equal([])
-      expect(display.shadowRoot?.querySelector('.add-song-annotation')).to.equal(null)
-      display.annotations = annotationsBySection(labelled.sections, noSources())
+      expect(display.shadowRoot?.querySelector('.add-song-cue')).to.equal(null)
+      display.cues = cuesBySection(labelled.sections, noSources())
       await display.updateComplete
-      expect(display.shadowRoot?.querySelector('.song-annotations')).to.equal(null)
+      expect(display.shadowRoot?.querySelector('.song-cues')).to.equal(null)
     })
   })
 })

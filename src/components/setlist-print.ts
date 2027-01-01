@@ -1,8 +1,8 @@
 import { css, html, LitElement, nothing, type PropertyValues } from 'lit'
-import type { ChartAnnotations } from '../js/annotations/shown.ts'
 import type { PitchId } from '../js/chart/instrument-pitch.ts'
 import type { SungOrder } from '../js/chart/sung-order.ts'
 import type { Tuning } from '../js/chart/tuning.ts'
+import type { ChartCues } from '../js/cues/shown.ts'
 import type { ParsedChart, SectionState } from '../js/data-types.ts'
 import type { BarPlacements } from '../js/score/score-section.ts'
 import type { ShownScore } from '../js/score/score-shown.ts'
@@ -33,9 +33,9 @@ export interface PrintSong {
   capo: number
   tuning: Tuning | null
   pitch: PitchId | null
-  annotations: ChartAnnotations | null
-  /** The bars its parts are drawn in (called `cues` in what the Worker is sent) */
-  cues: BarPlacements | null
+  cues: ChartCues | null
+  /** The bars its parts are drawn in */
+  bars: BarPlacements | null
   /** In `everything` mode, what of the song is printed */
   content: PrintContent
   /** The lead sheet, for a song that is printed as one; null: the chart */
@@ -70,8 +70,8 @@ const PAPER = css`
     --text-muted: #777;
     --lyrics-color: #000;
     --chord-color: #0d4a75;
-    --annotation-private-color: #333;
-    --annotation-shared-color: #8a2d10;
+    --cue-private-color: #333;
+    --cue-shared-color: #8a2d10;
     --border-color: #bbb;
     --border-light: #ddd;
     --sheet-background: #fff;
@@ -79,13 +79,13 @@ const PAPER = css`
     --sheet-notice: #333;
     --chord-tint-bg: initial;
     --chord-tint-ink: initial;
-    --annotation-tint-bg: initial;
-    --annotation-tint-ink: initial;
+    --cue-tint-bg: initial;
+    --cue-tint-ink: initial;
     --font-scale: 1;
     --font-base: 12pt;
     --font-lyrics: 12pt;
     --font-chords: 11pt;
-    --font-annotation: 12pt;
+    --font-cue: 12pt;
     --font-ui: 10pt;
     --font-ui-small: 9pt;
     --song-margin: 0;
@@ -96,7 +96,7 @@ const PAPER = css`
 const TWO_COLUMN_TEXT = css`
   --font-lyrics: 10.5pt;
   --font-chords: 9.5pt;
-  --font-annotation: 10.5pt;
+  --font-cue: 10.5pt;
 `
 
 /** The grids of bars under a node, through the shadow roots of the charts */
@@ -229,13 +229,13 @@ export class SetlistPrint extends LitElement {
       ${TWO_COLUMN_TEXT}
     }
 
-    /* Black and white: every colour the charts take from the page is black (the chords, annotations,
+    /* Black and white: every colour the charts take from the page is black (the chords, cues,
        titles and the small print), for a printer that has no colour or a page that is to be copied */
     @media print {
       :host([black-and-white]) {
         --chord-color: #000;
-        --annotation-private-color: #000;
-        --annotation-shared-color: #000;
+        --cue-private-color: #000;
+        --cue-shared-color: #000;
         --text-secondary: #000;
         --text-tertiary: #000;
         --text-muted: #000;
@@ -459,8 +459,8 @@ export class SetlistPrint extends LitElement {
                             .capo=${song.capo}
                             .tuning=${song.tuning}
                             .pitch=${song.pitch}
-                            .annotations=${song.annotations}
-                            .bars=${song.cues}
+                            .cues=${song.cues}
+                            .bars=${song.bars}
                           ></song-display>
                         </div>`
                   }

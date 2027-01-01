@@ -222,7 +222,7 @@
         "**/src/js/**",
         "!**/*.test.ts",
         "!**/src/js/setlist/overview-reorder.ts",
-        "!**/src/js/annotations/line-note.ts",
+        "!**/src/js/cues/line-cue.ts",
         "!**/src/js/app/copy-editor.ts"
       ]
     },

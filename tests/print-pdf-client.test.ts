@@ -29,8 +29,8 @@ const song = (index: number, set: Partial<PrintSong> = {}): PrintSong => ({
   capo: 0,
   tuning: null,
   pitch: null,
-  annotations: null,
   cues: null,
+  bars: null,
   content: 'both',
   sheet: null,
   notice: [],
@@ -126,13 +126,13 @@ describe('making a PDF through the Worker', () => {
 
   it('sends the bars each part is drawn in, and not the lead sheet they come from', async () => {
     const placement = { bars: [], matched: 0, total: 0 }
-    const cues = {
+    const bars = {
       melody: { title: 'T', notice: [], measures: new Array(50).fill({}) },
       key: 'G',
       measures: [[0], null],
       placements: [null, placement],
-    } as unknown as PrintSong['cues']
-    await makePdf([song(0, { cues }), song(1)], options())
+    } as unknown as PrintSong['bars']
+    await makePdf([song(0, { bars }), song(1)], options())
     const body = sent[0].body as { songs: { cues: Record<string, unknown> | null }[] }
     expect(body.songs[0].cues).to.deep.equal({
       melody: { title: null, notice: [], measures: [] },
@@ -141,6 +141,34 @@ describe('making a PDF through the Worker', () => {
       placements: [null, placement],
     })
     expect(body.songs[1].cues).to.equal(null)
+  })
+
+  it('sends what is written on the chart by the names of the request, which an earlier Worker knows too', async () => {
+    const cue = (text: string) => ({ id: text, text, shared: false })
+    const cues = {
+      song: [cue('On the song')],
+      sections: [
+        {
+          title: [cue('On a title')],
+          lines: [{ line: 1, cue: cue('On a line') }],
+          bars: [{ bar: 2, cue: cue('On a bar') }],
+        },
+      ],
+    }
+    await makePdf([song(0, { cues })], options())
+    const [body] = (sent[0].body as { songs: Record<string, unknown>[] }).songs
+    expect(body.cues).to.equal(null)
+    expect(body).not.to.have.property('bars')
+    expect(body.annotations).to.deep.equal({
+      song: [cue('On the song')],
+      sections: [
+        {
+          title: [cue('On a title')],
+          lines: [{ line: 1, annotation: cue('On a line') }],
+          bars: [{ bar: 2, annotation: cue('On a bar') }],
+        },
+      ],
+    })
   })
 
   it('as shown now: sends the state the page has for each part, hidden ones too', async () => {

@@ -1,12 +1,12 @@
 /**
  * The setlist page through random edits, as a person makes them: a song's key, tempo and capo changed, on the song and in the
- * overview, songs moved and taken out, annotations shared, edit mode left, and a change that another device made arriving in
+ * overview, songs moved and taken out, cues shared, edit mode left, and a change that another device made arriving in
  * the middle. The page keeps a song in three places (the setlist as it is stored, the page's copy of that, and each song as it is
  * drawn), which is where its bugs have been: one of them left behind by an edit to another.
  *
  * What must hold after every step, whatever came before it:
  * - what is stored is what was asked for, of the songs it was asked of, and nothing else;
- * - what the page shows of each song (its key, tempo, capo, annotations and chart) is what is stored;
+ * - what the page shows of each song (its key, tempo, capo, cues and chart) is what is stored;
  * - each section is as the person has it, wherever the song has gone and however often it was drawn again;
  * - a song shown as its lead sheet is that song still, in the key it is played in, and one with no lead sheet never is;
  * - a page opened now on what is stored would show the same.
@@ -22,7 +22,7 @@ import type { ScoreView } from '../src/components/score-view.ts'
 import type { SongDisplay } from '../src/components/song-display.ts'
 import type { SongSection } from '../src/components/song-section.ts'
 import { ChordProParser } from '../src/js/chart/parser.ts'
-import type { ParsedChart, SharedChartAnnotation } from '../src/js/data-types.ts'
+import type { ParsedChart, SharedChartCue } from '../src/js/data-types.ts'
 import { setBodyEditMode } from '../src/js/setlist/edit-mode-ui.ts'
 import { buildRuntimeSongs } from '../src/js/setlist/runtime-songs.ts'
 import { setCapoPreference } from '../src/js/settings/preferences.ts'
@@ -50,7 +50,7 @@ type Action =
   | { do: 'tempo'; tempo: number }
   | { do: 'capo'; capo: number }
   | { do: 'overview-key'; at: number; key: string }
-  | { do: 'annotate'; at: number; text: string }
+  | { do: 'cue'; at: number; text: string }
   | { do: 'move'; from: number; to: number }
   | { do: 'remove'; at: number }
   | { do: 'section'; section: number; action: string }
@@ -96,7 +96,7 @@ const actionArb: fc.Arbitrary<Action> = fc.oneof(
   { weight: 2, arbitrary: fc.record({ do: is('tempo'), tempo }) },
   { weight: 2, arbitrary: fc.record({ do: is('capo'), capo: fc.nat(3) }) },
   { weight: 2, arbitrary: fc.record({ do: is('overview-key'), at, key }) },
-  { weight: 2, arbitrary: fc.record({ do: is('annotate'), at, text: fc.constantFrom('', 'Slowly') }) }, // biome-ignore format: one line
+  { weight: 2, arbitrary: fc.record({ do: is('cue'), at, text: fc.constantFrom('', 'Slowly') }) }, // biome-ignore format: one line
   { weight: 2, arbitrary: fc.record({ do: is('move'), from: at, to: at }) },
   { weight: 1, arbitrary: fc.record({ do: is('remove'), at }) },
   { weight: 4, arbitrary: sectionArb },
@@ -115,7 +115,7 @@ interface Wanted {
   key: string | null
   tempo: number | null
   capo: number
-  annotations: string[]
+  cues: string[]
   /** Whether it is shown as its lead sheet */
   sheet: boolean
   /** How this person has each section: the verse and the chorus of every chart (none, for the song that is not here) */
@@ -144,7 +144,7 @@ function lookAfter(look: Look, action: string): Look {
 const seen = ({ hidden, folded, without }: Look) =>
   hidden ? 'hidden' : folded ? 'folded' : `without ${without}`
 
-const note = (text: string): SharedChartAnnotation[] =>
+const note = (text: string): SharedChartCue[] =>
   text
     ? [{ id: 'a', anchor: { kind: 'song' }, body: { kind: 'text', text }, modified: '2026-12-27' }]
     : []
@@ -191,7 +191,7 @@ describe('the setlist page, through any edits', () => {
       songId,
       ...(own[order] as (typeof own)[number]),
       capo: 0,
-      annotations: [],
+      cues: [],
       sheet: false,
       // (the chorus of a chart has only words, so its chords are what is left out)
       sections:
@@ -264,11 +264,11 @@ describe('the setlist page, through any edits', () => {
       if (action.do === 'overview-key') {
         await page.changeSongKeyInSetlist(index, action.key)
         changed.key = action.key
-      } else if (action.do === 'annotate') {
-        await page.setAnnotations(index, note(action.text))
+      } else if (action.do === 'cue') {
+        await page.setCues(index, note(action.text))
         // (the page gives the controller what it was asked to keep: as the editor does)
-        await page.annotations.load()
-        changed.annotations = action.text ? [action.text] : []
+        await page.cues.load()
+        changed.cues = action.text ? [action.text] : []
       } else {
         await page.deleteSongFromSetlist(index)
         wanted.splice(index, 1)
@@ -279,14 +279,14 @@ describe('the setlist page, through any edits', () => {
   async function check(wanted: Wanted[], trail: string): Promise<void> {
     const { page } = rig
     const stored = must(await rig.db.getSetlist(must(page.currentSetlistId)))
-    const shared = ({ songId, key, tempo, annotations }: Wanted) =>
-      ({ songId, key, tempo, annotations }) // biome-ignore format: one line
+    const shared = ({ songId, key, tempo, cues }: Wanted) =>
+      ({ songId, key, tempo, cues }) // biome-ignore format: one line
     expect(
       stored.songs.map(({ songId, key, tempo, annotations = [] }) => ({
         songId,
         key,
         tempo,
-        annotations: annotations.map(({ body }) => (body.kind === 'text' ? body.text : '')),
+        cues: annotations.map(({ body }) => (body.kind === 'text' ? body.text : '')),
       })),
       `${trail}: what is stored`
     ).to.deep.equal(wanted.map(shared))
@@ -297,7 +297,7 @@ describe('the setlist page, through any edits', () => {
         key: song.currentKey,
         tempo: song.currentBPM,
         capo: song.currentCapo,
-        annotations: page.annotations.chartAnnotations(index)?.song.map(({ text }) => text) ?? [],
+        cues: page.cues.chartCues(index)?.song.map(({ text }) => text) ?? [],
       })),
       `${trail}: what the page shows`
     ).to.deep.equal(

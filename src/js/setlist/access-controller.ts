@@ -3,7 +3,7 @@
  * change it, but does not lead it, is asked before a change that everyone would have.
  */
 import type { EditScope, EditScopeDialog } from '../../components/edit-scope-dialog.ts'
-import { canShareAnnotations } from '../annotations/store.ts'
+import { canShareCues } from '../cues/store.ts'
 import type { Setlist, SetlistEntry, Space } from '../data-types.ts'
 import type { ChordlessDB } from '../db.ts'
 import { leaderName, resolvePerson } from '../spaces/leaders.ts'
@@ -128,13 +128,11 @@ export class AccessController {
   }
 
   /**
-   * Whether they can share an annotation on this setlist with everyone (docs/ANNOTATIONS.md). It is not asked about on someone
+   * Whether they can share a cue on this setlist with everyone (docs/CUES.md). It is not asked about on someone
    * else's setlist: it takes nothing away, and the editor has them choose "Everyone" for it
    */
   async mayShare(): Promise<boolean> {
-    return (
-      this.mayControl && canShareAnnotations(await this.#host._space(), this.#host.currentSetlist)
-    )
+    return this.mayControl && canShareCues(await this.#host._space(), this.#host.currentSetlist)
   }
 
   /** Who can change this setlist, for those who cannot */

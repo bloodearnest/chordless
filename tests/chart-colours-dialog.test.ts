@@ -100,7 +100,7 @@ describe('chart-colours-dialog', () => {
     expect(root.style.getPropertyValue('--lyrics-color')).to.equal('')
   })
 
-  it('chooses a highlight for chords and for annotations each', async () => {
+  it('chooses a highlight for chords and for cues each', async () => {
     const el = await show()
     // (None is pressed while there is no highlight)
     const none = (part: string) =>
@@ -117,7 +117,7 @@ describe('chart-colours-dialog', () => {
       annotation_tint: '#ffe08a',
     })
     expect(root.style.getPropertyValue('--chord-tint-bg')).to.equal('#fff4a3')
-    expect(root.style.getPropertyValue('--annotation-tint-bg')).to.equal('#ffe08a')
+    expect(root.style.getPropertyValue('--cue-tint-bg')).to.equal('#ffe08a')
     expect(none('Chord highlight')).to.equal('false')
     // (a tap on a highlight already on changes nothing until a colour is picked)
     swatch('Cue highlight').click()
@@ -161,7 +161,7 @@ describe('chart-colours-dialog', () => {
     expect(first('Lyrics font')).to.equal('Serif (default)')
   })
 
-  it('chooses a font for the lyrics, the chords and annotations each, in both themes', async () => {
+  it('chooses a font for the lyrics, the chords and cues each, in both themes', async () => {
     const el = await show()
     await choose(el, 'Lyrics font', 'clear')
     await choose(el, 'Chords font', 'mono')
@@ -170,7 +170,7 @@ describe('chart-colours-dialog', () => {
     expect(getFontChoice('ui')).to.equal('default')
     expect(root.style.getPropertyValue('--font-family-lyrics')).to.contain('Verdana')
     expect(root.style.getPropertyValue('--font-family-chords')).to.contain('monospace')
-    expect(root.style.getPropertyValue('--font-family-annotation')).to.contain('Georgia')
+    expect(root.style.getPropertyValue('--font-family-cue')).to.contain('Georgia')
     // (the preview draws in them)
     const words = $<HTMLElement>(el, '.preview .words')
     expect(getComputedStyle(words).fontFamily).to.contain('Verdana')
@@ -179,7 +179,7 @@ describe('chart-colours-dialog', () => {
     expect($<HTMLSelectElement>(el, 'select[aria-label="Lyrics font"]').value).to.equal('clear')
     await choose(el, 'Cues and notes font', 'default')
     // (back to the handwriting of the stylesheet)
-    expect(root.style.getPropertyValue('--font-family-annotation')).to.equal('')
+    expect(root.style.getPropertyValue('--font-family-cue')).to.equal('')
   })
 
   it('says when a chosen colour is hard to read, and keeps it', async () => {
@@ -196,7 +196,7 @@ describe('chart-colours-dialog', () => {
     expect(root.style.getPropertyValue('--chord-tint-ink')).to.equal('#202020')
   })
 
-  it('says when the two kinds of annotation look alike', async () => {
+  it('says when the two kinds of cue look alike', async () => {
     const el = await show()
     expect(row(el, 'annotation_shared').querySelector('.warning')).to.equal(null)
     await pick(el, 'Your own cues colour', '#b8431f')
@@ -217,9 +217,9 @@ describe('chart-colours-dialog', () => {
     resetButton().click()
     await el.updateComplete
     expect(getChartColours('light')).to.deep.equal({})
-    expect(getFontChoice('annotations')).to.equal('default')
-    expect(root.style.getPropertyValue('--font-family-annotation')).to.equal('')
-    expect(root.style.getPropertyValue('--annotation-tint-bg')).to.equal('')
+    expect(getFontChoice('cues')).to.equal('default')
+    expect(root.style.getPropertyValue('--font-family-cue')).to.equal('')
+    expect(root.style.getPropertyValue('--cue-tint-bg')).to.equal('')
   })
 
   it('follows the theme, and a change made elsewhere', async () => {

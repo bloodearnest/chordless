@@ -1,5 +1,5 @@
 import { expect } from '@open-wc/testing'
-import { AnnotationRequestEvent } from '../src/components/song-section.ts'
+import { CueRequestEvent } from '../src/components/song-section.ts'
 import { hideEditHint, showEditHint } from '../src/js/setlist/edit-hint.ts'
 import { getEditHint } from '../src/js/settings/preferences.ts'
 import { toast } from '../src/js/toast.ts'
@@ -47,7 +47,7 @@ describe('what edit mode says as it is turned on', () => {
   it('goes once something was held', () => {
     showEditHint()
     const song = { songIndex: 0, sectionIndex: 0 }
-    window.dispatchEvent(new AnnotationRequestEvent(song, { place: 'title' }, document.body))
+    window.dispatchEvent(new CueRequestEvent(song, { place: 'title' }, document.body))
     expect(says()).to.equal(null)
   })
 

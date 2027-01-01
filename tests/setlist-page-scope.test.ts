@@ -181,7 +181,7 @@ describe('the setlist page: a setlist someone else leads', () => {
     expect((await songsOf(setlist.id))[0].key).to.equal(rig.page.songs[0].originalKey)
   })
 
-  it('does not ask about a song they added for themselves, nor about an annotation for everyone', async () => {
+  it('does not ask about a song they added for themselves, nor about a cue for everyone', async () => {
     const setlist = await open()
     await rig.addedForOneself(1)
     rig.page.showSong(1, true)
@@ -190,7 +190,7 @@ describe('the setlist page: a setlist someone else leads', () => {
     await rig.page.resetCurrentSong()
     expect((await songsOf(setlist.id))[1].key).to.equal(rig.page.songs[1].originalKey)
     expect(await rig.page.access.mayShare()).to.equal(true)
-    await rig.page.setAnnotations(0, [
+    await rig.page.setCues(0, [
       { id: 'a', anchor: { kind: 'song' }, body: { kind: 'text', text: 'Slowly' } } as never,
     ])
     expect((await songsOf(setlist.id))[0].annotations?.length).to.equal(1)

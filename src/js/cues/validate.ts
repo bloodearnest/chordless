@@ -1,8 +1,8 @@
 /**
- * What an annotation is, for those that this version of the app did not make (docs/ANNOTATIONS.md, "One that cannot be read"): in a setlist
- * that another version wrote (`isAnnotation`), or in a share link (`readSharedAnnotations`). Pure.
+ * What a cue is, for those that this version of the app did not make (docs/CUES.md, "One that cannot be read"): in a setlist
+ * that another version wrote (`isCue`), or in a share link (`readSharedCues`). Pure.
  */
-import type { AnnotationAnchor, ChartAnnotation, SharedChartAnnotation } from '../data-types.ts'
+import type { ChartCue, CueAnchor, SharedChartCue } from '../data-types.ts'
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null
@@ -16,7 +16,7 @@ const optionalText = (value: unknown, name = 'sectionHead') =>
 const isCount = (value: unknown): value is number =>
   Number.isInteger(value) && (value as number) >= 0
 
-function readAnchor(value: unknown): AnnotationAnchor | null {
+function readAnchor(value: unknown): CueAnchor | null {
   if (!isRecord(value)) return null
   if (value.kind === 'song') return { kind: 'song' }
   if (!isLabel(value.label) || !isCount(value.nth)) return null
@@ -57,7 +57,7 @@ function readAnchor(value: unknown): AnnotationAnchor | null {
 const SNAPSHOT = ['sectionHead', 'lineText', 'prevLine', 'nextLine']
 
 /** An anchor of a kind this version knows has all of it; of one it does not, there is only its kind to ask of */
-function isAnchor(value: unknown): value is AnnotationAnchor {
+function isAnchor(value: unknown): value is CueAnchor {
   if (!isRecord(value) || typeof value.kind !== 'string') return false
   if (!['song', 'section', 'text', 'bar'].includes(value.kind)) return true
   return (
@@ -67,11 +67,11 @@ function isAnchor(value: unknown): value is AnnotationAnchor {
 }
 
 /**
- * Whether this is an annotation, and so can be shown, moved with its chart and edited without a second look. One of a kind this version
+ * Whether this is a cue, and so can be shown, moved with its chart and edited without a second look. One of a kind this version
  * does not know (a newer one's) is: it is told by its `kind`, and passed over by what does not know it. One with a part missing, or
  * something else in its place, is not: whoever has a list with one in it leaves it be, and sends it back as it came
  */
-export function isAnnotation(value: unknown): value is ChartAnnotation {
+export function isCue(value: unknown): value is ChartCue {
   if (!isRecord(value) || typeof value.id !== 'string' || !value.id) return false
   const { anchor, body } = value
   if (!isAnchor(anchor) || !isRecord(body) || typeof body.kind !== 'string') return false
@@ -79,18 +79,18 @@ export function isAnnotation(value: unknown): value is ChartAnnotation {
 }
 
 /**
- * The shared annotations in `value` that came with a share link: text, with an anchor this version knows. Any other is left out, which is not
+ * The shared cues in `value` that came with a share link: text, with an anchor this version knows. Any other is left out, which is not
  * a reason to refuse the whole share; a drawing never arrives this way. */
-export function readSharedAnnotations(value: unknown): SharedChartAnnotation[] {
+export function readSharedCues(value: unknown): SharedChartCue[] {
   if (!Array.isArray(value)) return []
-  const annotations: SharedChartAnnotation[] = []
+  const cues: SharedChartCue[] = []
   for (const each of value) {
     if (!isRecord(each) || typeof each.id !== 'string' || !each.id) continue
     const anchor = readAnchor(each.anchor)
     const body = each.body
     if (!anchor || !isRecord(body) || body.kind !== 'text' || typeof body.text !== 'string')
       continue
-    annotations.push({
+    cues.push({
       id: each.id,
       anchor,
       body: { kind: 'text', text: body.text },
@@ -98,5 +98,5 @@ export function readSharedAnnotations(value: unknown): SharedChartAnnotation[] {
       modified: typeof each.modified === 'string' ? each.modified : '',
     })
   }
-  return annotations
+  return cues
 }

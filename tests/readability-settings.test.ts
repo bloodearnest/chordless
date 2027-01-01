@@ -120,20 +120,20 @@ describe('readability-settings', () => {
     setChartColours('dark', { chords: '#ff00ff', lyrics: '#00ff00', annotation_tint: 'yellow' })
     expect(root.style.getPropertyValue('--chord-color')).to.equal(light['chord-color'])
     expect(root.style.getPropertyValue('--lyrics-color')).to.equal('')
-    expect(root.style.getPropertyValue('--annotation-tint-bg')).to.equal('')
+    expect(root.style.getPropertyValue('--cue-tint-bg')).to.equal('')
 
     themeManager.setTheme('dark')
     expect(root.style.getPropertyValue('--chord-color')).to.equal('#ff00ff')
     expect(root.style.getPropertyValue('--lyrics-color')).to.equal('#00ff00')
-    expect(root.style.getPropertyValue('--annotation-tint-bg')).to.equal('#5c5212')
-    expect(root.style.getPropertyValue('--annotation-tint-ink')).to.not.equal('')
-    expect(root.style.getPropertyValue('--annotation-shared-tint-ink')).to.not.equal('')
+    expect(root.style.getPropertyValue('--cue-tint-bg')).to.equal('#5c5212')
+    expect(root.style.getPropertyValue('--cue-tint-ink')).to.not.equal('')
+    expect(root.style.getPropertyValue('--cue-shared-tint-ink')).to.not.equal('')
 
     setChartColours('dark', { chord_tint: '#ffffff' })
     const dark = ThemeManager.themes.dark as Record<string, string>
     expect(root.style.getPropertyValue('--chord-color')).to.equal(dark['chord-color'])
     expect(root.style.getPropertyValue('--lyrics-color')).to.equal('')
-    expect(root.style.getPropertyValue('--annotation-tint-bg')).to.equal('')
+    expect(root.style.getPropertyValue('--cue-tint-bg')).to.equal('')
     // (the theme's chord colour does not read on white, so an ink that does is used)
     expect(root.style.getPropertyValue('--chord-tint-ink')).to.not.equal(dark['chord-color'])
 

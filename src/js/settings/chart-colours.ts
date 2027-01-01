@@ -1,6 +1,6 @@
 /**
  * The reader's own colours for a chart (Preferences, Accessibility): the lyrics, the chords, private and
- * shared annotations, and a tint behind the chords and behind annotations. Each theme has its own set,
+ * shared cues, and a tint behind the chords and behind cues. Each theme has its own set,
  * because a colour that reads on the light paper rarely reads on the dark. Anything not chosen is the
  * theme's own (a tint: none). The backgrounds, the header and the app's own text stay the theme's.
  *
@@ -25,8 +25,8 @@ export type ChartColours = Partial<Record<TextColour | Tint, string>>
 export const TEXT_VARIABLES: Record<TextColour, string> = {
   lyrics: 'lyrics-color',
   chords: 'chord-color',
-  annotation_private: 'annotation-private-color',
-  annotation_shared: 'annotation-shared-color',
+  annotation_private: 'cue-private-color',
+  annotation_shared: 'cue-shared-color',
 }
 
 /** The preference key a theme's colours are kept under */
@@ -96,7 +96,7 @@ export const readsOn = (text: string, background: string): boolean =>
 /**
  * Whether two colours are so near each other that they look the same (the "redmean" distance, a
  * cheap stand-in for how far apart the eye sees them). The defaults are well apart; the shape of a
- * shared annotation tells the two kinds apart even where the colours do not.
+ * shared cue tells the two kinds apart even where the colours do not.
  */
 export function tooAlike(a: string, b: string): boolean {
   const rgb = (hex: string) => [1, 3, 5].map(at => parseInt(hex.slice(at, at + 2), 16))

@@ -27,7 +27,7 @@ interface PadSetChoice {
 interface PendingImport {
   exported: SpaceExport
   pads: boolean
-  /** Whether to put back what the file holds of the person's own settings and annotations */
+  /** Whether to put back what the file holds of the person's own settings and cues */
   personal: boolean
 }
 

@@ -7,7 +7,7 @@ import { ADDED_IN } from '../../src/js/sync/data-version.ts'
 import { isRecord } from './http.ts'
 import { annotateRequest } from './trace.ts'
 
-/** The thing in a list that is the same as `item`: a song of a setlist, an annotation */
+/** The thing in a list that is the same as `item`: a song of a setlist, a cue */
 function sameIn(list: unknown[], item: unknown): unknown {
   if (!isRecord(item)) return undefined
   const name = typeof item.songId === 'string' ? 'songId' : 'id'

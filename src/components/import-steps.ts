@@ -1,5 +1,4 @@
 import { css, html, LitElement, nothing, type PropertyValues } from 'lit'
-import type { ChartAnnotations } from '../js/annotations/shown.ts'
 import { goTo } from '../js/app/navigation.ts'
 import type { Fault } from '../js/chart/chart-audit.ts'
 import { keyOfChart } from '../js/chart/chart-details.ts'
@@ -8,6 +7,7 @@ import { ownOf } from '../js/chart/credits.ts'
 import { markSections, nameStanzas } from '../js/chart/mark-sections.ts'
 import { type ShownStructure, songStructures, stepsOf } from '../js/chart/song-structures.ts'
 import { getAvailableKeys } from '../js/chart/transpose.ts'
+import type { ChartCues } from '../js/cues/shown.ts'
 import type { Space } from '../js/data-types.ts'
 import { type ChordlessDB, openSpace } from '../js/db.ts'
 import { sayDifferences } from '../js/import/chart-differs.ts'
@@ -943,8 +943,8 @@ export class ImportSteps extends LitElement {
             : html`<song-display
               .parsed=${(this._tab === 'sheet' && sheet ? sheet : chart).parsed}
               .bars=${this._tab === 'sheet' ? this.#bars : null}
-              .annotations=${this._tab === 'sheet' ? this.#faultNotes : null}
-              .annotatable=${false}
+              .cues=${this._tab === 'sheet' ? this.#faultNotes : null}
+              .cueable=${false}
             ></song-display>`
         }
       </div>
@@ -979,7 +979,7 @@ export class ImportSteps extends LitElement {
   }
 
   /** The same, as notes on the sections of the lead sheet's chart (null for none: the chart is drawn as it is) */
-  get #faultNotes(): ChartAnnotations | null {
+  get #faultNotes(): ChartCues | null {
     const { faults, sheet } = this._preview as ImportPreview
     if (!faults.length || !sheet) return null
     const note = ({ kind, words }: Fault, i: number) => ({

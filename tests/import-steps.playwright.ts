@@ -259,7 +259,7 @@ for (const { width, height } of MOBILE_VIEWPORTS) {
       'VERSE 1 has “Almighty”, which may be part of a word'
     )
     // (and on the song itself)
-    await expect(steps.locator('song-display .annotation').first()).toHaveText('Check “Almighty”')
+    await expect(steps.locator('song-display .cue').first()).toHaveText('Check “Almighty”')
     expect(
       await steps.evaluate(host => {
         const body = host.shadowRoot?.querySelector('.body') as HTMLElement

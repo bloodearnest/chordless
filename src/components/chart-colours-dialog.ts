@@ -32,7 +32,7 @@ import { ThemeChangeEvent, ThemeManager } from '../js/settings/theme-manager.ts'
 import { t } from '../js/text.ts'
 import type { AppModal } from './app-modal.ts'
 import './app-modal.ts'
-import { annotationStyles, renderAnnotations } from './chart-annotation.ts'
+import { cueStyles, renderCues } from './chart-cue.ts'
 import './icon.ts'
 import { buttonStyles, fieldStyles } from './shared-styles.ts'
 
@@ -70,15 +70,15 @@ const SAMPLE: readonly (readonly (readonly [string, string])[])[] = [
 
 /** The fonts the chart has (the app's own is chosen with the theme) */
 type ChartFont = Exclude<FontArea, 'ui'>
-const CHART_FONTS: readonly ChartFont[] = ['lyrics', 'chords', 'annotations']
+const CHART_FONTS: readonly ChartFont[] = ['lyrics', 'chords', 'cues']
 
 const LABELS: Record<TextColour | Tint, () => string> = {
   lyrics: () => t('colours-lyrics'),
   chords: () => t('colours-chords'),
   chord_tint: () => t('colours-chord-tint'),
-  annotation_private: () => t('colours-annotation-private'),
-  annotation_shared: () => t('colours-annotation-shared'),
-  annotation_tint: () => t('colours-annotation-tint'),
+  annotation_private: () => t('colours-cue-private'),
+  annotation_shared: () => t('colours-cue-shared'),
+  annotation_tint: () => t('colours-cue-tint'),
 }
 
 /** What is behind a part of the chart: its tint, or the page */
@@ -95,8 +95,8 @@ function behind(theme: ChartTheme, colours: ChartColours, field: TextColour): st
 
 /**
  * The reader's chart colours and fonts (Preferences, Appearance and accessibility). A part each, the
- * lyrics, the chords and annotations, with its colour (each kind of annotation its own), its font,
- * and for chords and annotations a highlight behind them. The colours are for the theme on show only
+ * lyrics, the chords and cues, with its colour (each kind of cue its own), its font,
+ * and for chords and cues a highlight behind them. The colours are for the theme on show only
  * (each theme has its own); the fonts are the same in both. A section of a chart at the top is drawn
  * with the page's own variables, so it shows what the charts will. Each change is applied at once,
  * with no reload; a colour that is hard to read is said so, and kept.
@@ -120,7 +120,7 @@ export class ChartColoursDialog extends LitElement {
   static override styles = [
     buttonStyles,
     fieldStyles,
-    annotationStyles,
+    cueStyles,
     css`
       :host {
         display: contents;
@@ -200,7 +200,7 @@ export class ChartColoursDialog extends LitElement {
         font-family: var(--font-family-lyrics);
       }
 
-      .preview .annotation {
+      .preview .cue {
         font-size: var(--font-ui);
       }
 
@@ -481,7 +481,7 @@ export class ChartColoursDialog extends LitElement {
       <div class="preview" aria-hidden="true">
         <div class="title">
           <strong>${t('colours-sample-section')}</strong>
-          ${renderAnnotations([
+          ${renderCues([
             { id: 'sample-private', text: t('colours-sample-private'), shared: false },
           ])}
         </div>
@@ -499,9 +499,7 @@ export class ChartColoursDialog extends LitElement {
             </div>
           `
         )}
-        ${renderAnnotations([
-          { id: 'sample-shared', text: t('colours-sample-shared'), shared: true },
-        ])}
+        ${renderCues([{ id: 'sample-shared', text: t('colours-sample-shared'), shared: true }])}
       </div>
     `
   }
@@ -645,7 +643,7 @@ export class ChartColoursDialog extends LitElement {
     const expanded = matchMedia('(min-width: 40rem) and (min-height: 50rem)').matches
     const lyrics = t('colours-lyrics')
     const chords = t('colours-chords')
-    const annotations = t('colours-annotations')
+    const cues = t('colours-cues')
     return html`
       <app-modal ${ref(this._modal)} size="medium" heading=${t('colours-dialog-heading')}>
         <p class="editing">
@@ -662,10 +660,10 @@ export class ChartColoursDialog extends LitElement {
           ${this._renderFont('chords', chords)}
         </details>
         <details ?open=${expanded}>
-          <summary>${annotations}</summary>
-          ${this._renderColour('annotation_private', t('colours-annotation-private'))}
-          ${this._renderColour('annotation_shared', t('colours-annotation-shared'))}
-          ${this._renderTint('annotation_tint')} ${this._renderFont('annotations', annotations)}
+          <summary>${cues}</summary>
+          ${this._renderColour('annotation_private', t('colours-cue-private'))}
+          ${this._renderColour('annotation_shared', t('colours-cue-shared'))}
+          ${this._renderTint('annotation_tint')} ${this._renderFont('cues', cues)}
         </details>
         <div class="actions" slot="actions">
           <button

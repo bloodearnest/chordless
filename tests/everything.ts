@@ -5,7 +5,7 @@
  */
 
 import type { SetlistStructure } from '../src/js/chart/setlist-structure.ts'
-import type { ChartAnnotation, SectionState, SetlistEntry } from '../src/js/data-types.ts'
+import type { ChartCue, SectionState, SetlistEntry } from '../src/js/data-types.ts'
 import type { SongUserPrefs } from '../src/js/library/song-user-prefs.ts'
 import type { StoredState } from '../src/js/setlist/local-state.ts'
 import type { SongBundle } from '../src/js/sync/library-song-sync.ts'
@@ -14,7 +14,7 @@ import type { SpaceSetlist, SpaceSetlistSong, SpaceSong } from '../src/js/sync/s
 
 const T = '2026-12-01T10:00:00.000Z'
 
-const annotation = (id: string): Required<ChartAnnotation> => ({
+const cue = (id: string): Required<ChartCue> => ({
   id,
   anchor: {
     kind: 'text',
@@ -40,7 +40,7 @@ const song = (songId: string): Required<SpaceSetlistSong> => ({
   key: 'G',
   tempo: 72,
   notes: '',
-  annotations: [annotation(`on-${songId}`)],
+  annotations: [cue(`on-${songId}`)],
   extra: { structure } satisfies Record<(typeof IN_EXTRA)[number], unknown>,
 })
 
@@ -73,7 +73,7 @@ const state: Required<Omit<StoredState, 'notes'>> = {
   v: 2,
   sections: { 'uuid-a': { 0: section } },
   capos: { 'uuid-a': 2 },
-  annotations: { 'uuid-a': [annotation('mine')] },
+  annotations: { 'uuid-a': [cue('mine')] },
   tuning: 1,
   pitch: 'bb',
   pitches: { 'uuid-a': 'f' },

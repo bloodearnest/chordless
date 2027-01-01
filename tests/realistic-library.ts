@@ -239,7 +239,7 @@ export function generateLibrary(seed: number, shape: LibraryShape = {}): Generat
       notes: rng.chance(0.25) ? 'Repeat the chorus twice' : '',
       title: entry.song.title,
       ccli: entry.song.ccliNumber,
-      // what the leader writes on the chart for everyone (docs/ANNOTATIONS.md)
+      // what the leader writes on the chart for everyone (docs/CUES.md)
       ...(rng.chance(0.2)
         ? {
             annotations: [

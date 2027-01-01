@@ -22,12 +22,7 @@ test.describe('Printing a setlist', () => {
     // (a reader's tints and colours are for the screen: none is on the paper)
     await page.evaluate(() => {
       const style = document.documentElement.style
-      for (const name of [
-        'chord-tint-bg',
-        'chord-tint-ink',
-        'annotation-tint-bg',
-        'annotation-tint-ink',
-      ])
+      for (const name of ['chord-tint-bg', 'chord-tint-ink', 'cue-tint-bg', 'cue-tint-ink'])
         style.setProperty(`--${name}`, 'yellow')
       style.setProperty('--chord-color', 'red')
     })
@@ -62,12 +57,9 @@ test.describe('Printing a setlist', () => {
     expect(foot.page - foot.bottom).toBeLessThan(4)
     const tints = await paper.evaluate(element => {
       const style = getComputedStyle(element)
-      return [
-        '--chord-tint-bg',
-        '--chord-tint-ink',
-        '--annotation-tint-bg',
-        '--annotation-tint-ink',
-      ].map(name => style.getPropertyValue(name).trim())
+      return ['--chord-tint-bg', '--chord-tint-ink', '--cue-tint-bg', '--cue-tint-ink'].map(name =>
+        style.getPropertyValue(name).trim()
+      )
     })
     expect(tints).toEqual(['', '', '', ''])
     const chord = (element: Element) =>
@@ -105,7 +97,7 @@ test.describe('Printing a setlist', () => {
     await page.emulateMedia({ media: 'print' })
     const colours = await page.locator('setlist-print').evaluate(element => {
       const style = getComputedStyle(element)
-      return ['--chord-color', '--annotation-private-color', '--text-secondary'].map(name =>
+      return ['--chord-color', '--cue-private-color', '--text-secondary'].map(name =>
         style.getPropertyValue(name).trim()
       )
     })
@@ -425,7 +417,7 @@ test.describe('Printing a setlist', () => {
     await expect(paper.locator('.where')).toHaveText(['Song 1 of 3', 'Song 3 of 3'])
   })
 
-  test('the annotations are on the paper, black in black and white, and carry no edit controls', async ({
+  test('the cues are on the paper, black in black and white, and carry no edit controls', async ({
     page,
     browserName,
   }) => {
@@ -435,11 +427,11 @@ test.describe('Printing a setlist', () => {
     const draw = (blackAndWhite: boolean) =>
       page.evaluate(async blackAndWhite => {
         const { ChordProParser } = await import('/js/chart/parser.ts')
-        const { annotationsBySection } = await import('/js/annotations/shown.ts')
-        const { noSources, putAnnotation } = await import('/js/annotations/store.ts')
-        const { sectionAnchor } = await import('/js/annotations/anchor.ts')
+        const { cuesBySection } = await import('/js/cues/shown.ts')
+        const { noSources, putCue } = await import('/js/cues/store.ts')
+        const { sectionAnchor } = await import('/js/cues/anchor.ts')
         const parsed = new ChordProParser().parse(
-          '{title: Annotated}\n{key: G}\n\n{comment: Verse 1}\n[G]Words of the verse'
+          '{title: With cues}\n{key: G}\n\n{comment: Verse 1}\n[G]Words of the verse'
         )
         const note = (id: string, text: string, anchor: unknown) => ({
           id,
@@ -447,16 +439,12 @@ test.describe('Printing a setlist', () => {
           body: { kind: 'text', text },
           modified: 'then',
         })
-        let sources = putAnnotation(
+        let sources = putCue(
           noSources(),
           note('a', 'Drop out here', sectionAnchor(parsed.sections, 0)) as never,
           'shared'
         )
-        sources = putAnnotation(
-          sources,
-          note('b', 'Repeat 4 times', { kind: 'song' }) as never,
-          'private'
-        )
+        sources = putCue(sources, note('b', 'Repeat 4 times', { kind: 'song' }) as never, 'private')
         const { renderPrint } = window as unknown as {
           renderPrint(request: unknown): Promise<void>
         }
@@ -468,14 +456,14 @@ test.describe('Printing a setlist', () => {
           songs: [
             {
               songIndex: 0,
-              title: 'Annotated',
+              title: 'With cues',
               author: '',
               meta: '',
               parsed,
               capo: 0,
               tuning: null,
               pitch: null,
-              annotations: annotationsBySection(parsed.sections, sources),
+              annotations: cuesBySection(parsed.sections, sources),
               cues: null,
               content: 'both',
               sheet: null,
@@ -485,24 +473,24 @@ test.describe('Printing a setlist', () => {
           ],
         })
       }, blackAndWhite)
-    /** What the annotations of the printed song are: their text, colour and whether edit mode shows controls */
+    /** What the cues of the printed song are: their text, colour and whether edit mode shows controls */
     const printed = () =>
       page.evaluate(() => {
         const display = document
           .querySelector('setlist-print')
           ?.shadowRoot?.querySelector('song-display')
         const notes = [
-          ...(display?.shadowRoot?.querySelectorAll('.song-annotations .annotation') ?? []),
+          ...(display?.shadowRoot?.querySelectorAll('.song-cues .cue') ?? []),
           ...(display?.shadowRoot
             ?.querySelector('song-section')
-            ?.shadowRoot?.querySelectorAll('.section-title-wrapper .annotation') ?? []),
+            ?.shadowRoot?.querySelectorAll('.section-title-wrapper .cue') ?? []),
         ]
         return {
           notes: notes.map(each => ({
             text: each.textContent?.trim(),
             colour: getComputedStyle(each).color,
           })),
-          controls: display?.shadowRoot?.querySelector('.add-song-annotation') !== null,
+          controls: display?.shadowRoot?.querySelector('.add-song-cue') !== null,
         }
       })
     await page.emulateMedia({ media: 'print' })

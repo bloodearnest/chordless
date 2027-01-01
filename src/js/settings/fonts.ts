@@ -1,12 +1,12 @@
 /**
  * The typeface choices (Preferences): for the app (the UI, with the theme), and for the lyrics, the
- * chords and annotations (with the chart colours), each on its own. The same in both themes. They are the fonts a device already has, so they work offline and
+ * chords and cues (with the chart colours), each on its own. The same in both themes. They are the fonts a device already has, so they work offline and
  * cost nothing to load; where one is missing the next in its list is used.
  */
 
 import { t } from '../text.ts'
 
-export const FONT_AREAS = ['ui', 'lyrics', 'chords', 'annotations'] as const
+export const FONT_AREAS = ['ui', 'lyrics', 'chords', 'cues'] as const
 export type FontArea = (typeof FONT_AREAS)[number]
 
 export interface FontChoice {
@@ -86,7 +86,7 @@ export const FONT_CHOICES: readonly FontChoice[] = [
 const DEFAULT_NAMES: Record<Exclude<FontArea, 'lyrics'>, () => string> = {
   ui: () => t('font-default-ui'),
   chords: () => t('font-default-chords'),
-  annotations: () => t('font-default-annotations'),
+  cues: () => t('font-default-cues'),
 }
 
 /**

@@ -225,7 +225,7 @@ test.describe('what the leader wrote beside the songs', () => {
     await expect(note).toHaveValue(`${structure}\nPiano intro`)
     await createButton(page).click()
     await page.locator('setlist-overview song-card').first().click()
-    const shown = page.locator('#song-0 .song-annotations .annotation')
+    const shown = page.locator('#song-0 .song-cues .cue')
     await expect(shown).toHaveText(`${structure}\nPiano intro`)
     await expect(shown).toBeInViewport({ ratio: 1 })
   })

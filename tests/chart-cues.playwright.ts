@@ -1,12 +1,12 @@
-// Annotations on a chart (docs/ANNOTATIONS.md): made in edit mode by holding a line, kept as the
+// Cues on a chart (docs/CUES.md): made in edit mode by holding a line, kept as the
 // editor says (this setlist or the song, just the user or the team), and drawn when not editing.
-// How they are laid out is in chart-annotations-display.test.ts; where they are kept in annotation-store.node.test.ts.
+// How they are laid out is in chart-cues-display.test.ts; where they are kept in cue-store.node.test.ts.
 
 import type { Page } from '@playwright/test'
 import { enterEditMode, expect, fromDB, hold, openSeededSong, seedSong, test } from './fixtures.ts'
 import { must } from './must.ts'
 
-const SETLIST = 'annotations-setlist'
+const SETLIST = 'cues-setlist'
 
 async function openSong(page: Page) {
   await seedSong(page, { setlistId: SETLIST })
@@ -20,36 +20,34 @@ const lyrics = (page: Page, text: string) =>
   page.locator('song-section .lyrics', { hasText: text }).first()
 const holdLine = (page: Page, text: string) => hold(lyrics(page, text), editor(page))
 
-const editor = (page: Page) => page.locator('annotation-editor dialog')
-const shownAnnotations = (page: Page) => page.locator('song-section .annotation')
+const editor = (page: Page) => page.locator('cue-editor dialog')
+const shownCues = (page: Page) => page.locator('song-section .cue')
 
-async function writeAnnotation(page: Page, words: string) {
+async function writeCue(page: Page, words: string) {
   await expect(editor(page)).toBeVisible()
   await editor(page).getByLabel('Cue text').fill(words)
 }
 
-test.describe('Annotations on a chart', () => {
-  test('an annotation is made by holding a line in edit mode, and is just the user’s, for this setlist', async ({
+test.describe('Cues on a chart', () => {
+  test('a cue is made by holding a line in edit mode, and is just the user’s, for this setlist', async ({
     page,
   }) => {
     await openSong(page)
     await enterEditMode(page)
     await holdLine(page, 'grace')
-    await writeAnnotation(page, 'softly')
+    await writeCue(page, 'softly')
     await expect(editor(page).getByLabel('Just me')).toBeChecked()
     await editor(page).getByRole('button', { name: 'Done' }).click()
     await expect(editor(page)).toBeHidden()
 
-    await expect(shownAnnotations(page)).toHaveText(['softly'])
+    await expect(shownCues(page)).toHaveText(['softly'])
     // Past the end of the words, level with the chords (it is placed a frame after it is drawn), and not in the setlist that is shared
     await expect(async () => {
       const words = must(await line(page, 'grace').locator('.lyrics').last().boundingBox())
       const chord = must(await line(page, 'grace').locator('.chord-text').last().boundingBox())
-      const annotation = must(await shownAnnotations(page).first().boundingBox())
-      expect(annotation.x).toBeGreaterThanOrEqual(words.x + words.width)
-      expect(
-        Math.abs(annotation.y + annotation.height / 2 - (chord.y + chord.height / 2))
-      ).toBeLessThan(6)
+      const cue = must(await shownCues(page).first().boundingBox())
+      expect(cue.x).toBeGreaterThanOrEqual(words.x + words.width)
+      expect(Math.abs(cue.y + cue.height / 2 - (chord.y + chord.height / 2))).toBeLessThan(6)
     }).toPass()
     const setlist = await fromDB(page, 'getSetlist', SETLIST)
     expect(JSON.stringify(setlist)).not.toContain('softly')
@@ -60,9 +58,9 @@ test.describe('Annotations on a chart', () => {
     // It is there after leaving edit mode and after a reload
     await page.locator('#app-header').getByRole('button', { name: 'Toggle edit mode' }).click()
     await expect(page.locator('#app-header')).not.toHaveAttribute('edit-mode', '')
-    await expect(shownAnnotations(page)).toHaveText(['softly'])
+    await expect(shownCues(page)).toHaveText(['softly'])
     await page.reload()
-    await expect(shownAnnotations(page)).toHaveText(['softly'])
+    await expect(shownCues(page)).toHaveText(['softly'])
   })
 
   test('holding a line does nothing outside edit mode, and a tap or a swipe nothing in it', async ({
@@ -85,51 +83,49 @@ test.describe('Annotations on a chart', () => {
     await held(60)
   })
 
-  test('an annotation for everyone is in the setlist, and one just for the user is not', async ({
+  test('a cue for everyone is in the setlist, and one just for the user is not', async ({
     page,
   }) => {
     await openSong(page)
     await enterEditMode(page)
 
     await holdLine(page, 'Amazing')
-    await writeAnnotation(page, 'every time')
+    await writeCue(page, 'every time')
     await editor(page).getByRole('button', { name: 'Done' }).click()
     let setlist = await fromDB(page, 'getSetlist', SETLIST)
     expect(setlist.songs[0].annotations).toBe(undefined)
 
     await holdLine(page, 'grace')
-    await writeAnnotation(page, 'band drops')
+    await writeCue(page, 'band drops')
     await editor(page).getByText('Everyone', { exact: true }).click()
     await editor(page).getByRole('button', { name: 'Done' }).click()
     setlist = await fromDB(page, 'getSetlist', SETLIST)
     expect(setlist.songs[0].annotations).toHaveLength(1)
     expect(setlist.songs[0].annotations[0].body.text).toBe('band drops')
-    await expect(shownAnnotations(page)).toHaveText(['band drops', 'every time'])
+    await expect(shownCues(page)).toHaveText(['band drops', 'every time'])
     // (the one for everyone is drawn as shared)
-    await expect(shownAnnotations(page).nth(0)).toHaveClass(/shared/)
-    await expect(shownAnnotations(page).nth(1)).not.toHaveClass(/shared/)
+    await expect(shownCues(page).nth(0)).toHaveClass(/shared/)
+    await expect(shownCues(page).nth(1)).not.toHaveClass(/shared/)
   })
 
-  test('an annotation is changed by tapping it, and deleting it can be undone', async ({
-    page,
-  }) => {
+  test('a cue is changed by tapping it, and deleting it can be undone', async ({ page }) => {
     await openSong(page)
     await enterEditMode(page)
     await holdLine(page, 'grace')
-    await writeAnnotation(page, 'softly')
+    await writeCue(page, 'softly')
     await editor(page).getByRole('button', { name: 'Done' }).click()
 
-    await hold(shownAnnotations(page).first(), editor(page))
+    await hold(shownCues(page).first(), editor(page))
     await expect(editor(page).getByLabel('Cue text')).toHaveValue('softly')
     await editor(page).getByLabel('Cue text').fill('very softly')
     await editor(page).getByRole('button', { name: 'Done' }).click()
-    await expect(shownAnnotations(page)).toHaveText(['very softly'])
+    await expect(shownCues(page)).toHaveText(['very softly'])
 
-    await hold(shownAnnotations(page).first(), editor(page))
+    await hold(shownCues(page).first(), editor(page))
     await editor(page).getByRole('button', { name: 'Delete' }).click()
-    await expect(shownAnnotations(page)).toHaveCount(0)
+    await expect(shownCues(page)).toHaveCount(0)
     await page.getByRole('button', { name: 'Undo' }).click()
-    await expect(shownAnnotations(page)).toHaveText(['very softly'])
+    await expect(shownCues(page)).toHaveText(['very softly'])
   })
 
   for (const width of [320, 360, 390]) {
@@ -138,9 +134,9 @@ test.describe('Annotations on a chart', () => {
       await openSong(page)
       await enterEditMode(page)
       await holdLine(page, 'grace')
-      await writeAnnotation(page, 'softly')
+      await writeCue(page, 'softly')
       await editor(page).getByRole('button', { name: 'Done' }).click()
-      await hold(shownAnnotations(page).first(), editor(page))
+      await hold(shownCues(page).first(), editor(page))
       const dialog = editor(page)
       await expect(dialog.getByRole('button', { name: 'Delete' })).toBeVisible()
 
@@ -157,15 +153,15 @@ test.describe('Annotations on a chart', () => {
     })
   }
 
-  test('an annotation stays on its line when the chart is fixed, even after several fixes', async ({
+  test('a cue stays on its line when the chart is fixed, even after several fixes', async ({
     page,
   }) => {
     await openSong(page)
     await enterEditMode(page)
     await holdLine(page, 'grace')
-    await writeAnnotation(page, 'softly')
+    await writeCue(page, 'softly')
     await editor(page).getByRole('button', { name: 'Done' }).click()
-    await expect(shownAnnotations(page)).toHaveText(['softly'])
+    await expect(shownCues(page)).toHaveText(['softly'])
 
     const fix = (change: string) =>
       page.evaluate(
@@ -183,18 +179,18 @@ test.describe('Annotations on a chart', () => {
     // a line goes in above, then the line is reworded, then another goes above: each is a fix of the chart
     await fix('[G]Amazing =>[D]Something first\n[G]Amazing ')
     await page.reload()
-    await expect(shownAnnotations(page)).toHaveText(['softly'])
+    await expect(shownCues(page)).toHaveText(['softly'])
     await fix('grace=>grace, oh grace')
     await page.reload()
     await fix('[D]Something first=>[D]Something first\n[C]And one more')
     await page.reload()
 
     await expect(
-      page.locator('song-section .chord-line', { has: page.locator('.annotation') })
+      page.locator('song-section .chord-line', { has: page.locator('.cue') })
     ).toContainText(/Amazing[\s\S]*grace,[\s\S]*oh[\s\S]*grace/)
   })
 
-  test('an annotation that is over the words of its line is held anywhere along it to change it', async ({
+  test('a cue that is over the words of its line is held anywhere along it to change it', async ({
     page,
   }) => {
     await page.setViewportSize({ width: 390, height: 700 })
@@ -215,19 +211,19 @@ test.describe('Annotations on a chart', () => {
     await page.reload()
     await enterEditMode(page)
     await holdLine(page, 'Amazing')
-    await writeAnnotation(page, 'softly at first')
+    await writeCue(page, 'softly at first')
     await editor(page).getByRole('button', { name: 'Done' }).click()
     await expect(editor(page)).toBeHidden()
     await page.waitForTimeout(300)
 
     // there is no room for it past the words, so it is over them, after the chord
-    const box = must(await shownAnnotations(page).first().boundingBox())
-    await hold(shownAnnotations(page).first(), editor(page), {
+    const box = must(await shownCues(page).first().boundingBox())
+    await hold(shownCues(page).first(), editor(page), {
       x: box.width * 0.9,
       y: box.height / 2,
     })
     await expect(editor(page).getByLabel('Cue text')).toHaveValue('softly at first')
     await editor(page).getByRole('button', { name: 'Delete' }).click()
-    await expect(shownAnnotations(page)).toHaveCount(0)
+    await expect(shownCues(page)).toHaveCount(0)
   })
 })

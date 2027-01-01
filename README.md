@@ -140,14 +140,14 @@ Use it for home practice, team rehearsal, or live.
 - **Older hardware is a goal, not an afterthought.** Churches don't replace their iPads every
   two years. Chordless runs on devices up to about five years old (iOS and iPadOS 17,
   Chrome and Edge 120), which can all update to that for free.
-- **Your own chart colours.** The colour of the lyrics, the chords and annotations, and a
-  highlight behind chords or annotations (not the lyrics), to help with dyslexia or visual
+- **Your own chart colours.** The colour of the lyrics, the chords and cues, and a
+  highlight behind chords or cues (not the lyrics), to help with dyslexia or visual
   stress: each theme keeps its own. The highlight is yellow (pale in the light theme, deep in the
   dark) or your own colour. Preferences shows a verse as you change them, and says when a colour
   you choose is hard to read.
-- **Annotations you can tell apart without colour.** Your own notes and the team's differ in weight,
+- **Cues you can tell apart without colour.** Your own notes and the team's differ in weight,
   underline and a bullet, not only in colour.
-- **Fonts.** A typeface for the app, the lyrics, the chords and annotations, each on its own
+- **Fonts.** A typeface for the app, the lyrics, the chords and cues, each on its own
   (fonts your device already has, so they work offline), set beside their colours.
 
 ### Your songs stay yours
@@ -196,7 +196,7 @@ components, no framework on top, and native browser features wherever possible.
 - [docs/SONG_VERSIONS.md](docs/SONG_VERSIONS.md): versions of a song
 - [docs/TRANSPOSING.md](docs/TRANSPOSING.md): changing key, and the conventions for writing chords
 - [docs/LEAD_SHEETS.md](docs/LEAD_SHEETS.md) and [docs/RANGE.md](docs/RANGE.md): lead sheets kept as music, and the range of a song
-- [docs/ANNOTATIONS.md](docs/ANNOTATIONS.md): notes on a chart
+- [docs/CUES.md](docs/CUES.md): notes on a chart
 - [docs/SEARCH.md](docs/SEARCH.md): finding a song
 - [docs/EMAIL_IMPORT.md](docs/EMAIL_IMPORT.md): making a setlist from an email
 - [docs/PRINTING.md](docs/PRINTING.md): printing a setlist

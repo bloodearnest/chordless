@@ -1,4 +1,4 @@
-/* The handwriting annotations on a chart are set in (docs/ANNOTATIONS.md); bundled, so it works offline */
+/* The handwriting cues on a chart are set in (docs/CUES.md); bundled, so it works offline */
 @import '@fontsource/caveat/latin-500.css';
 @import '@fontsource/caveat/latin-ext-500.css';
 
@@ -73,8 +73,8 @@ app-modal:not(:defined) {
   --color-danger: #e74c3c;
   --color-info: #2980b9;
   --chord-color: #1d6a9c;
-  --annotation-private-color: #4f5b66;
-  --annotation-shared-color: #b8431f;
+  --cue-private-color: #4f5b66;
+  --cue-shared-color: #b8431f;
   --header-everyone: #ff9f7a;
   --sheet-background: #ffffff;
   --sheet-text: #1a1a1a;
@@ -129,8 +129,8 @@ app-modal:not(:defined) {
   /* Semantic font sizes for different content types */
   --font-lyrics: var(--font-base);
   --font-chords: calc(var(--font-base) * 0.9);
-  --font-annotation: calc(var(--font-base) * 1.05);
-  --font-family-annotation: 'Caveat', 'Segoe Print', 'Bradley Hand', cursive;
+  --font-cue: calc(var(--font-base) * 1.05);
+  --font-family-cue: 'Caveat', 'Segoe Print', 'Bradley Hand', cursive;
   --font-ui: calc(var(--font-base) * 0.8);
   --font-ui-small: calc(var(--font-base) * 0.7);
   --font-icon: var(--font-ui); /* Icon/symbol text (buttons, etc.) */

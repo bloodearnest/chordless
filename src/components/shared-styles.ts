@@ -380,7 +380,7 @@ export const edgeTabStyles = css`
 
 /**
  * A control in the header whose change everyone has (docs/THEME_SYSTEM.md, "Who a change is for"): class="… for-everyone" on its box,
- * which has a 2px border. A warm edge under it, as a shared annotation is underlined; one for the person alone has no mark. The edge
+ * which has a 2px border. A warm edge under it, as a shared cue is underlined; one for the person alone has no mark. The edge
  * takes no room, and is not a state: hovering and focus change the rest of the box, not this.
  */
 export const forEveryoneStyles = css`

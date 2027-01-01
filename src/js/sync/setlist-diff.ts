@@ -1,19 +1,19 @@
 /**
  * What differs between two versions of a setlist, in words, for a message: the songs added and
- * removed, a different order, and a song's version, key, tempo, notes, annotations or structure. Pure, so a setlist that arrives some
+ * removed, a different order, and a song's version, key, tempo, notes, cues or structure. Pure, so a setlist that arrives some
  * other way (a future live push from the leader) can be described the same way.
  */
-import { isAnnotation } from '../annotations/validate.ts'
+import { isCue } from '../cues/validate.ts'
 import type { Setlist, SetlistEntry } from '../data-types.ts'
 import { setlistNote } from '../setlist/setlist-note.ts'
 
-/** A song's notes (annotations on the whole of it) or its cues (the others) as one string, so the same ones in any order are the same */
-const annotationsOf = (entry: SetlistEntry, which: 'notes' | 'cues') =>
+/** A song's notes (cues on the whole of it) or its cues (the others) as one string, so the same ones in any order are the same */
+const cuesOf = (entry: SetlistEntry, which: 'notes' | 'cues') =>
   JSON.stringify(
     (entry.annotations ?? [])
-      .filter(each => (isAnnotation(each) && each.anchor.kind === 'song') === (which === 'notes'))
+      .filter(each => (isCue(each) && each.anchor.kind === 'song') === (which === 'notes'))
       .map(each =>
-        isAnnotation(each)
+        isCue(each)
           ? [each.id, JSON.stringify(each.anchor), JSON.stringify(each.body)]
           : JSON.stringify(each)
       )
@@ -67,11 +67,11 @@ export function describeSetlistChange(
     }
     if (
       (earlier.notes ?? '') !== (entry.notes ?? '') ||
-      annotationsOf(earlier, 'notes') !== annotationsOf(entry, 'notes')
+      cuesOf(earlier, 'notes') !== cuesOf(entry, 'notes')
     ) {
       changes.push(`${titleOf(entry)}: note changed`)
     }
-    if (annotationsOf(earlier, 'cues') !== annotationsOf(entry, 'cues')) {
+    if (cuesOf(earlier, 'cues') !== cuesOf(entry, 'cues')) {
       changes.push(`${titleOf(entry)}: cues changed`)
     }
     if (structureOf(earlier) !== structureOf(entry)) {

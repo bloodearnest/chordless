@@ -3,7 +3,7 @@
  * (worker/src/shares.ts); this is its shape on the device, once the receiver has put it together.
  */
 
-import type { SharedChartAnnotation } from '../data-types.ts'
+import type { SharedChartCue } from '../data-types.ts'
 
 export interface ShareSong {
   deletedChart?: boolean
@@ -14,8 +14,8 @@ export interface ShareSong {
   notes: string
   /** The chart's text, including this setlist's edits to it */
   chordpro: string
-  /** The annotations on the chart shared with everyone (docs/ANNOTATIONS.md); left out when there are none */
-  annotations?: SharedChartAnnotation[]
+  /** The cues on the chart shared with everyone (docs/CUES.md); left out when there are none */
+  annotations?: SharedChartCue[]
 }
 
 export interface ShareBundle {

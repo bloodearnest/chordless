@@ -9,9 +9,9 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import * as fc from 'fast-check'
-import { healSources } from '../src/js/annotations/heal.ts'
-import { putAnnotation, withAnnotations, withText } from '../src/js/annotations/store.ts'
 import { editedStructure } from '../src/js/chart/setlist-structure.ts'
+import { healSources } from '../src/js/cues/heal.ts'
+import { putCue, withCues, withText } from '../src/js/cues/store.ts'
 import type { ChartSection, Setlist, SetlistEntry } from '../src/js/data-types.ts'
 import { setSongUserPref } from '../src/js/library/song-user-prefs.ts'
 import {
@@ -73,20 +73,17 @@ const EDITS: Record<string, (setlist: Setlist) => void> = {
       { id: 'c', uuid: 'uuid-c', key: 'C', originalKey: null, tempo: null, originalTempo: null },
       { key: null }
     ),
-  'the words of an annotation': setlist => {
+  'the words of a cue': setlist => {
     const sources = { shared: first(setlist).annotations ?? [], private: [] }
-    const [annotation] = sources.shared
-    assert.ok(annotation)
-    withAnnotations(
-      first(setlist),
-      putAnnotation(sources, withText(annotation, 'Quickly'), 'shared').shared
-    )
+    const [cue] = sources.shared
+    assert.ok(cue)
+    withCues(first(setlist), putCue(sources, withText(cue, 'Quickly'), 'shared').shared)
   },
-  'annotations put where they are on a chart that changed': setlist => {
+  'cues put where they are on a chart that changed': setlist => {
     const sources = { shared: first(setlist).annotations ?? [], private: [] }
     const healed = healSources(SECTIONS, sources, ['shared'])
     // (none where it was done already)
-    if (healed) withAnnotations(first(setlist), healed.shared)
+    if (healed) withCues(first(setlist), healed.shared)
   },
   'the order a song is sung in': setlist => {
     const { structure } = first(setlist)
@@ -137,8 +134,8 @@ test('an edit made offline is merged into what a newer app wrote meanwhile, with
       const base = received(before)
       const mine = toSend(change(name, base))
       const merged = mergeSpaceRecord('setlist', toSend(base), mine, sent(meanwhile))
-      // (an annotation, or the structure, that both changed is the one changed here: they are merged whole)
-      const whole = /annotation|sung in/.test(name) ? /^songs\.0\.(annotations|extra)/ : /^$/
+      // (a cue, or the structure, that both changed is the one changed here: they are merged whole)
+      const whole = /cue|sung in/.test(name) ? /^songs\.0\.(annotations|extra)/ : /^$/
       const lost = lostFrom(meanwhile, sent(merged.record)).filter(path => !whole.test(path))
       assert.deepEqual(lost, [])
     }),

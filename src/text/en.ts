@@ -86,10 +86,10 @@ toast-queue-remove-failed = Couldn't remove { $title } from the list.
 # A song's structure (the order its sections are sung in) could not be saved on this device.
 toast-structure-save-failed = Couldn't save the structure.
 
-toast-annotation-save-failed = Couldn't save the cue. It is as it was.
+toast-cue-save-failed = Couldn't save the cue. It is as it was.
 
 # A cue was deleted; the message offers Undo.
-toast-annotation-deleted = Cue deleted
+toast-cue-deleted = Cue deleted
 # The same two, for the note on a whole song.
 toast-song-note-save-failed = Couldn't save the note. It is as it was.
 toast-song-note-deleted = Note deleted
@@ -355,8 +355,8 @@ help-song-edit-mode-the-bar-heading = Edit mode: the bar under the header
 help-song-edit-mode-the-bar-intro = Buttons for the song as a whole. You see the ones that apply to you and to this song. On a larger screen each has its name, or what is chosen, beside its icon. In a team’s setlist, a button with an orange edge under it changes the song for everyone. The others change it just for you.
 help-song-edit-mode-the-bar-show-label = Show
 help-song-edit-mode-the-bar-show-text = Show the whole song as lyrics, chords, both, or its lead sheet if it has one. Sections with no words are folded up when you choose lyrics.
-help-song-edit-mode-the-bar-annotation-label = Note
-help-song-edit-mode-the-bar-annotation-text = For whoever leads the setlist: write a note on the whole song, for everyone. It is described below.
+help-song-edit-mode-the-bar-note-label = Note
+help-song-edit-mode-the-bar-note-text = For whoever leads the setlist: write a note on the whole song, for everyone. It is described below.
 help-song-edit-mode-the-bar-structure-label = Structure
 help-song-edit-mode-the-bar-structure-text = For whoever leads the setlist: the order the song’s sections are sung in, in this setlist only. The song is shown in that order, and a section you leave out is hidden. Anyone can show it again for themselves in edit mode.
 help-song-edit-mode-the-bar-version-label = Version
@@ -381,16 +381,16 @@ help-song-edit-mode-chords-tap-label = Tap a line
 help-song-edit-mode-chords-tap-text = The whole song opens, and a tap on a line opens that. Type its words: a hyphen is where a word moves to the next note, so new words need as many syllables. Tap a chord to change it, in the key you are playing in. Verses that share a line of music on the lead sheet share their chords, so they change together. A song with no lead sheet is edited as text.
 help-song-edit-mode-chords-save-label = Save
 help-song-edit-mode-chords-save-text = It asks first what you are doing. Fixing a mistake puts it right in the song itself, in every setlist that has it, and you can go back to the original in the song’s details. Making a new version leaves the song as it is, and the setlist you are in can play yours. Press Next to look over what you changed before you save it.
-help-song-edit-mode-annotations-heading = Edit mode: cues and notes
-help-song-edit-mode-annotations-intro = Write a cue on the chart: how to play a part, where to drop out, when to come in. It is set in handwriting, at the end of its line, over a bar, or beside the name of a section. Cues are shown when you are not editing too. A cue belongs to this song in this setlist.
-help-song-edit-mode-annotations-tap-label = Press and hold a line, a bar or a name
-help-song-edit-mode-annotations-tap-text = Press and hold (or, on a computer, right-click) the words of a line, a bar where only the chords are shown, or the name of a section, to write a cue there. One on a line is over its bar for someone who sees only the chords, and the other way round.
-help-song-edit-mode-annotations-the-annotation-label = The cue
-help-song-edit-mode-annotations-the-annotation-text = Type the cue. “Seen by” is just you (the usual), or everyone: a cue for everyone goes with the setlist, so everyone who has it sees it. Only people who can edit the setlist can share a cue with everyone.
-help-song-edit-mode-annotations-change-or-delete-an-annotation-label = Change or delete a cue
-help-song-edit-mode-annotations-change-or-delete-an-annotation-text = Press and hold a cue to change it. Delete takes it off, and you can bring it back with Undo.
-help-song-edit-mode-annotations-an-annotation-for-the-whole-song-label = A note on the whole song
-help-song-edit-mode-annotations-an-annotation-for-the-whole-song-text = Whoever leads the setlist can use Note in the bar under the header. It is always for everyone. A song needs only one: once it has one, press and hold that to change it.
+help-song-edit-mode-cues-heading = Edit mode: cues and notes
+help-song-edit-mode-cues-intro = Write a cue on the chart: how to play a part, where to drop out, when to come in. It is set in handwriting, at the end of its line, over a bar, or beside the name of a section. Cues are shown when you are not editing too. A cue belongs to this song in this setlist.
+help-song-edit-mode-cues-tap-label = Press and hold a line, a bar or a name
+help-song-edit-mode-cues-tap-text = Press and hold (or, on a computer, right-click) the words of a line, a bar where only the chords are shown, or the name of a section, to write a cue there. One on a line is over its bar for someone who sees only the chords, and the other way round.
+help-song-edit-mode-cues-the-cue-label = The cue
+help-song-edit-mode-cues-the-cue-text = Type the cue. “Seen by” is just you (the usual), or everyone: a cue for everyone goes with the setlist, so everyone who has it sees it. Only people who can edit the setlist can share a cue with everyone.
+help-song-edit-mode-cues-change-or-delete-a-cue-label = Change or delete a cue
+help-song-edit-mode-cues-change-or-delete-a-cue-text = Press and hold a cue to change it. Delete takes it off, and you can bring it back with Undo.
+help-song-edit-mode-cues-a-note-for-the-whole-song-label = A note on the whole song
+help-song-edit-mode-cues-a-note-for-the-whole-song-text = Whoever leads the setlist can use Note in the bar under the header. It is always for everyone. A song needs only one: once it has one, press and hold that to change it.
 
 ### The song library
 
@@ -1116,14 +1116,14 @@ colours-editing-light = Colours for the light theme. Switch to dark to edit its 
 colours-editing-dark = Colours for the dark theme. Switch to light to edit its colours. Fonts apply to both.
 colours-lyrics = Lyrics
 colours-chords = Chords
-colours-annotations = Cues and notes
+colours-cues = Cues and notes
 colours-colour = Colour
 colours-highlight = Highlight
 colours-font = Font
 colours-chord-tint = Chord highlight
-colours-annotation-private = Your own cues
-colours-annotation-shared = Cues and notes for everyone
-colours-annotation-tint = Cue highlight
+colours-cue-private = Your own cues
+colours-cue-shared = Cues and notes for everyone
+colours-cue-tint = Cue highlight
 # { $part } is one of the parts above ("Lyrics").
 colours-pick-label = { $part } colour
 colours-reset-label = Back to the theme's colour for { $part }
@@ -1149,7 +1149,7 @@ font-default-named = { $name } (default)
 # The fonts the app asks for (style.css): System UI is the device's own interface font.
 font-default-ui = System UI
 font-default-chords = Source Sans Pro
-font-default-annotations = Caveat
+font-default-cues = Caveat
 font-default-note = the app's own
 font-clear = Clear sans
 font-clear-note = wide, open letters (Verdana, Tahoma)
@@ -2596,7 +2596,7 @@ song-settings-open = Open song settings
 song-bar-label = This song
 # On a tablet, beside the icons: the song's structure (where it has none), and a cue on the whole song.
 song-bar-structure = Structure
-song-bar-annotation = Note
+song-bar-note = Note
 # The button that opens the song's versions, to choose which one this setlist has.
 song-bar-version = Version
 # For a screen reader, and as a tooltip: the version button.
@@ -2604,7 +2604,7 @@ song-bar-version-label = Choose the version for this setlist
 # The same, for someone who can edit the song from there too.
 song-bar-version-edit-label = Choose the version for this setlist, or edit the song
 # For a screen reader, and as a tooltip: the cue button.
-song-bar-annotation-label = Note on the whole song
+song-bar-note-label = Note on the whole song
 # Each person's own, for a screen reader and as a tooltip: { $value } is what is chosen ("Lyrics and chords", "2", "B♭").
 song-bar-show = Show: { $value }
 song-bar-capo = Capo: { $value }
@@ -2765,29 +2765,29 @@ card-version-found = Version
 card-from = From { $source }
 
 # What a cue is about ("on “grace”", "on this line"), and its form.
-annotation-label = Cue
-annotation-heading-new = New cue on { $about }
-annotation-heading = Cue on { $about }
-annotation-text-label = Cue text
-annotation-example = e.g. drums in, drop out
+cue-label = Cue
+cue-heading-new = New cue on { $about }
+cue-heading = Cue on { $about }
+cue-text-label = Cue text
+cue-example = e.g. drums in, drop out
 # The same form, for the one on the whole song: a note
 song-note-label = Note
 song-note-heading-new = New note on this song
 song-note-heading = Note on this song
 song-note-text-label = Note text
 song-note-example = e.g. acoustic only, build slowly
-annotation-seen-by = Seen by
-annotation-seen-me = Just me
-annotation-seen-everyone = Everyone
-annotation-hint-cannot-share = Only people who can edit the setlist can share a cue with everyone.
-annotation-hint-shared = Everyone who has this setlist sees it.
-annotation-about-section = this section
-annotation-about-line = this line
-annotation-about-bar = this bar
+cue-seen-by = Seen by
+cue-seen-me = Just me
+cue-seen-everyone = Everyone
+cue-hint-cannot-share = Only people who can edit the setlist can share a cue with everyone.
+cue-hint-shared = Everyone who has this setlist sees it.
+cue-about-section = this section
+cue-about-line = this line
+cue-about-bar = this bar
 # $section: the section's name
-annotation-about-bar-of = a bar of { $section }
+cue-about-bar-of = a bar of { $section }
 # { $text } is the word or the section's name.
-annotation-about-quoted = “{ $text }”
+cue-about-quoted = “{ $text }”
 
 diff-label = Songs to compare
 
@@ -3025,8 +3025,8 @@ live-status-lead-others = { $count ->
    *[other] Move everyone to this song ({ $count } other devices)
 }
 live-lead-failed = Could not reach the other devices
-annotation-shared-title = Shared with everyone
-annotation-private-title = Just you
+cue-shared-title = Shared with everyone
+cue-private-title = Just you
 card-last-played = Last played { $when }
 leader-email-invalid = That does not look like an email address.
 leader-email-theirs = They have that address already.

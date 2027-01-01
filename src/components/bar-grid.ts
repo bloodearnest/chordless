@@ -1,6 +1,5 @@
 import { css, html, LitElement, nothing } from 'lit'
 import { classMap } from 'lit/directives/class-map.js'
-import { stackBarNotes } from '../js/annotations/line-note.ts'
 import {
   type BarLayout,
   barLines,
@@ -18,8 +17,9 @@ import {
   type PlacedChord,
 } from '../js/chart/section-bars.ts'
 import { DEFAULT_NASHVILLE_MINOR, type NashvilleMinor } from '../js/chart/transpose.ts'
-import type { ShownAnnotation } from '../js/data-types.ts'
-import { annotationStyles, renderAnnotations } from './chart-annotation.ts'
+import { stackBarCues } from '../js/cues/line-cue.ts'
+import type { ShownCue } from '../js/data-types.ts'
+import { cueStyles, renderCues } from './chart-cue.ts'
 import { renderChord } from './chord-text.ts'
 
 /** Where a bar is in its line of bars */
@@ -67,9 +67,9 @@ export class BarGrid extends LitElement implements Columned {
     /** The time signature of the song ("4/4"): a bar shows its own where it is not that of the bar before */
     meter: { type: String },
     /** Which chord of the lead sheet the nth of a bar is, where those can be pressed to change them */
-    /** The annotations over its bars, by the bar's place among them, and whether a bar can be tapped for one */
-    notes: { attribute: false },
-    annotatable: { type: Boolean },
+    /** The cues over its bars, by the bar's place among them, and whether a bar can be tapped for one */
+    cues: { attribute: false },
+    cueable: { type: Boolean },
     columns: { state: true },
     scale: { state: true },
     cell: { state: true },
@@ -87,8 +87,8 @@ export class BarGrid extends LitElement implements Columned {
   declare capo: number
   declare capoKey: string
   declare meter: string
-  declare notes: Map<number, ShownAnnotation[]>
-  declare annotatable: boolean
+  declare cues: Map<number, ShownCue[]>
+  declare cueable: boolean
   declare columns: number
   declare scale: number
   /** The width of a cell, in pixels */
@@ -101,7 +101,7 @@ export class BarGrid extends LitElement implements Columned {
   private resize: ResizeObserver | null = null
 
   static override styles = [
-    annotationStyles,
+    cueStyles,
     css`
     :host {
       display: block;
@@ -134,39 +134,39 @@ export class BarGrid extends LitElement implements Columned {
       grid-column: span var(--span, 1);
     }
 
-    /* The annotations over a line of bars: a row across it, with the same cells, where each has the room as far as the next */
-    .notes {
+    /* The cues over a line of bars: a row across it, with the same cells, where each has the room as far as the next */
+    .cues {
       grid-column: 1 / -1;
       display: grid;
       grid-template-columns: subgrid;
-      font-size: var(--font-annotation);
+      font-size: var(--font-cue);
       line-height: 1.05;
     }
 
-    .notes > span {
+    .cues > span {
       min-width: 0;
       padding-left: var(--bar-pad);
     }
 
-    .notes > .own-row {
+    .cues > .own-row {
       grid-column-end: -1 !important;
     }
 
-    .notes .annotation {
+    .cues .cue {
       white-space: normal;
       overflow-wrap: anywhere;
     }
 
     .bar[tabindex],
-    .bar[tabindex] ~ .notes .annotation,
-    :host([annotatable]) .annotation {
+    .bar[tabindex] ~ .cues .cue,
+    :host([cueable]) .cue {
       cursor: pointer;
       -webkit-user-select: none;
       user-select: none;
     }
 
     .bar[tabindex]:hover {
-      background: color-mix(in srgb, var(--annotation-private-color) 10%, transparent);
+      background: color-mix(in srgb, var(--cue-private-color) 10%, transparent);
     }
 
     .bar[tabindex]:focus-visible {
@@ -382,8 +382,8 @@ export class BarGrid extends LitElement implements Columned {
     this.capo = 0
     this.capoKey = ''
     this.meter = ''
-    this.notes = new Map()
-    this.annotatable = false
+    this.cues = new Map()
+    this.cueable = false
     this.columns = 4
     this.scale = 1
     this.cell = 0
@@ -435,14 +435,14 @@ export class BarGrid extends LitElement implements Columned {
 
   override updated(): void {
     void this.measure()
-    // (how long an annotation is goes by its font)
-    if (this.notes.size) void document.fonts?.ready.then(() => this.measure())
+    // (how long a cue is goes by its font)
+    if (this.cues.size) void document.fonts?.ready.then(() => this.measure())
   }
 
   /** Measured once the grids that are drawn with this one are too: each measure has the page laid out */
   private async measure(): Promise<void> {
     await this.updateComplete
-    for (const row of this.renderRoot.querySelectorAll<HTMLElement>('.notes')) stackBarNotes(row)
+    for (const row of this.renderRoot.querySelectorAll<HTMLElement>('.cues')) stackBarCues(row)
     if (this.isConnected) this.report()
   }
 
@@ -514,7 +514,7 @@ export class BarGrid extends LitElement implements Columned {
     const span = this.cell ? Math.max(1, ...this.bars.map(bar => spanOf(need(bar), layout))) : 1
     // (where each bar is in its line: the first of the section, the first and the last of its line)
     const places = new Map<PlacedBar, Place>()
-    /** The annotations over each line of bars, by its first bar */
+    /** The cues over each line of bars, by its first bar */
     const over = new Map<PlacedBar, unknown>()
     barLines(this.bars, this.columns, span).forEach((line, r) => {
       over.set((line[0] as { bar: PlacedBar }).bar, this.renderNotes(line))
@@ -554,23 +554,23 @@ export class BarGrid extends LitElement implements Columned {
     return ''
   }
 
-  /** A row of the annotations over the bars of a line, each at its bar and as wide as there is room for before the next: none where there are none */
+  /** A row of the cues over the bars of a line, each at its bar and as wide as there is room for before the next: none where there are none */
   private renderNotes(line: { bar: PlacedBar; span: number }[]) {
     let cell = 0
     const starts = line.map(({ bar, span }) => {
       const at = cell
       cell += span
-      return { bar, at, notes: this.notes.get(this.bars.indexOf(bar)) }
+      return { bar, at, cues: this.cues.get(this.bars.indexOf(bar)) }
     })
-    const noted = starts.filter(({ notes }) => notes)
-    if (!noted.length) return nothing
-    return html`<div class="notes">
-      ${noted.map(
-        ({ bar, at, notes }, i) =>
+    const withCues = starts.filter(({ cues }) => cues)
+    if (!withCues.length) return nothing
+    return html`<div class="cues">
+      ${withCues.map(
+        ({ bar, at, cues }, i) =>
           html`<span
             data-bar=${bar.measure}
-            style="grid-column: ${at + 1} / ${noted[i + 1] ? (noted[i + 1] as { at: number }).at + 1 : -1}"
-          >${renderAnnotations(notes)}</span>`
+            style="grid-column: ${at + 1} / ${withCues[i + 1] ? (withCues[i + 1] as { at: number }).at + 1 : -1}"
+          >${renderCues(cues)}</span>`
       )}
     </div>`
   }
@@ -630,7 +630,7 @@ export class BarGrid extends LitElement implements Columned {
         'opens-repeat': rowStart && bar.repeatStart,
       })}
       data-bar=${bar.measure}
-      tabindex=${this.annotatable ? '0' : nothing}
+      tabindex=${this.cueable ? '0' : nothing}
       style="--units: ${units}; --span: ${span}; --bar-fit: ${fit}; --bar-squeeze: ${squeeze}"
     >
       ${rowStart ? html`<i class="bl left ${opening}"></i>` : nothing}${sig ? html`<span class="sig"><span>${sig.split('/')[0]}</span><span>${sig.split('/')[1]}</span></span>` : nothing}<i class="bl right ${lineEnd ? closing(bar) : 'single'}"></i>${body}
