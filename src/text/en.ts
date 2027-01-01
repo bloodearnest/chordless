@@ -1836,11 +1836,17 @@ player-toggle-pads = Toggle pads on/off
 # The list of pad sets to choose from for the song in view, and the button that opens it ({ $value } is what is chosen).
 player-song-pads = Pads for this song
 player-song-pads-label = Pads for this song: { $value }
-# What a song plays with where none is chosen for it: the set chosen for every song, in the player's settings ({ $name }).
-player-song-pads-default = Default ({ $name })
-player-song-pads-default-none = Default (none)
+player-song-pads-label-default = Pads for this song: { $value } (the default)
+# In small letters on the button, over the name of the pad set: whose choice it is. There is room for about 13 letters.
+player-song-pads-own = Song’s pads
+player-song-pads-by-default = Default pads
+# In the list, beside the set a song plays with where none is chosen for it: the one chosen for every song, in the player's settings.
+player-song-pads-default = default
+# In the list, where no set has been chosen for every song.
+player-song-pads-no-set = None
 # In place of the button, for a song that changes key: a pad is in one key.
-player-song-pads-key-change = None: it changes key
+player-song-pads-none = No pads
+player-song-pads-key-change = It changes key
 # The last of the list: it opens the player's settings.
 player-song-pads-change-default = Change the default…
 # A pad set this person chose that is no longer on the device.
