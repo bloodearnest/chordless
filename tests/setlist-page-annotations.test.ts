@@ -151,7 +151,7 @@ describe('the setlist page: annotations', () => {
     const setlist = await rig.open(2)
     ask(line)
     await inEditor(root => {
-      expect(root.querySelector('h2')?.textContent).to.contain('New annotation on “Amazing grace”')
+      expect(root.querySelector('h2')?.textContent).to.contain('New cue on “Amazing grace”')
       write(root, 'softly')
       press(root, 'Done')
     })
@@ -290,6 +290,7 @@ describe('the setlist page: annotations', () => {
     ask({ place: 'song' }, {}, id)
     await inEditor(root => press(root, 'Delete'))
     await waitUntil(() => !bar().annotated, 'the button to be offered again')
+    await waitUntil(() => shownToast()?.message === 'Note deleted', 'it to say so')
   })
 
   it('edits an annotation that is there, and moves it between kinds keeping its place', async () => {
@@ -301,7 +302,7 @@ describe('the setlist page: annotations', () => {
     ask(line, {}, id)
     await inEditor(root => {
       expect(must(root.querySelector('textarea')).value).to.equal('softly')
-      expect(root.querySelector('h2')?.textContent).to.contain('Annotation on')
+      expect(root.querySelector('h2')?.textContent).to.contain('Cue on')
       write(root, 'very softly')
       choose(root, 'Everyone')
       press(root, 'Done')
@@ -328,7 +329,7 @@ describe('the setlist page: annotations', () => {
     ask(line, {}, id)
     await inEditor(root => press(root, 'Delete'))
     await waitUntil(() => shown().length === 0)
-    expect(shownToast()?.message).to.equal('Annotation deleted')
+    expect(shownToast()?.message).to.equal('Cue deleted')
 
     must(shownToast()?.action).run()
     await rig.flush()
@@ -385,7 +386,12 @@ describe('the setlist page: annotations', () => {
     try {
       await make(line, 'softly', root => choose(root, 'Everyone'))
       await waitUntil(() => shownToast()?.kind === 'error')
+      expect(shownToast()?.message).to.contain("Couldn't save the cue")
       expect(shownToast()?.details).to.contain('the disk is full')
+      expect(shown()).to.deep.equal([])
+      // (on the whole song, it is a note)
+      await make({ place: 'song' }, 'acoustic only')
+      await waitUntil(() => shownToast()?.message.includes("Couldn't save the note"))
       expect(shown()).to.deep.equal([])
     } finally {
       rig.page.setAnnotations = real
@@ -464,7 +470,7 @@ describe('the setlist page: annotations', () => {
       return text
     }
     expect(await heading({ place: 'title' })).to.contain('“Verse 1”')
-    expect(await heading({ place: 'song' })).to.contain('the whole song')
+    expect(await heading({ place: 'song' })).to.equal('New note on this song')
     expect(await heading({ place: 'line', line: 0 })).to.contain('“Amazing grace”')
     expect(await heading({ place: 'line', line: 9 })).to.contain('this line')
     expect(await heading({ place: 'bar', bar: 0 })).to.contain('a bar of Verse 1')

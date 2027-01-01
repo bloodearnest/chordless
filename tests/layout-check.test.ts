@@ -282,7 +282,9 @@ describe('watchLayout', () => {
   it('does not move a row that is being scrolled, and says what is still wrong when it cannot mend it', async () => {
     build('450px', ['52px', '40px'])
     watch()
-    row.scrollLeft = 200 // (a scroll: the row is moving)
+    const scrolled = new Promise(resolve => row.addEventListener('scroll', resolve, { once: true }))
+    row.scrollLeft = 200 // (a scroll: the row is moving, once the browser has said so)
+    await scrolled
     window.dispatchEvent(new Event('resize'))
     await wait(25)
     const [settled] = reports()

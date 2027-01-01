@@ -125,7 +125,7 @@ for (const [width, height] of [
     await expect(bar.getByRole('button', { name: /^Choose the version/ })).toHaveClass(
       /for-everyone/
     )
-    await expect(bar.getByRole('button', { name: /^Annotation/ })).toHaveClass(/for-everyone/)
+    await expect(bar.getByRole('button', { name: /^Note/ })).toHaveClass(/for-everyone/)
     // (one row, on a phone and beside the buttons' words)
     expect((await bar.boundingBox())?.height).toBeLessThan(70)
     const shot = async (name: string) => {

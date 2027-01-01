@@ -19,6 +19,8 @@ export interface AnnotationEditorRequest {
   canShare: boolean
   /** It is for everyone, and who sees it is not asked */
   everyoneOnly?: boolean
+  /** It is on the whole song, and is called a note; any other is a cue */
+  isSongNote?: boolean
   /** An annotation that is not made yet: there is nothing to delete */
   isNew: boolean
 }
@@ -246,17 +248,17 @@ export class AnnotationEditor extends LitElement {
     return html`
       <dialog
         ${ref(this.#popup.ref)}
-        aria-label=${t('annotation-label')}
+        aria-label=${t(request.isSongNote ? 'song-note-label' : 'annotation-label')}
         @click=${this.#popup.onClick}
         @close=${this.#closed}
       >
-        <h2>${t(request.isNew ? 'annotation-heading-new' : 'annotation-heading', { about: request.about })}</h2>
+        <h2>${this.#heading(request)}</h2>
         <textarea
           class="field"
           rows="3"
           maxlength=${LONGEST_SONG_NOTE}
-          aria-label=${t('annotation-text-label')}
-          placeholder=${t('annotation-example')}
+          aria-label=${t(request.isSongNote ? 'song-note-text-label' : 'annotation-text-label')}
+          placeholder=${t(request.isSongNote ? 'song-note-example' : 'annotation-example')}
           .value=${this._text}
           @input=${(event: Event) => {
             this._text = (event.target as HTMLTextAreaElement).value
@@ -290,6 +292,11 @@ export class AnnotationEditor extends LitElement {
         </div>
       </dialog>
     `
+  }
+
+  #heading({ isSongNote, isNew, about }: AnnotationEditorRequest): string {
+    if (isSongNote) return t(isNew ? 'song-note-heading-new' : 'song-note-heading')
+    return t(isNew ? 'annotation-heading-new' : 'annotation-heading', { about })
   }
 
   #radio(kind: AnnotationKind, label: string, disabled = false) {

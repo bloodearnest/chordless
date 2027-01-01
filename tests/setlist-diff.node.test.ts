@@ -96,22 +96,35 @@ describe('describing what a setlist changed', () => {
     it('says when a song’s annotations changed: added, edited or removed; and when its older note text did', () => {
       const none = withAnnotations()
       assert.deepEqual(describe_(none, withAnnotations(annotation('1', 'softly'))), [
-        'A: annotations changed',
+        'A: note changed',
       ])
       assert.deepEqual(
         describe_(
           withAnnotations(annotation('1', 'softly')),
           withAnnotations(annotation('1', 'loudly'))
         ),
-        ['A: annotations changed']
+        ['A: note changed']
       )
       assert.deepEqual(describe_(withAnnotations(annotation('1', 'softly')), none), [
-        'A: annotations changed',
+        'A: note changed',
       ])
       assert.deepEqual(
         describe_(setlist([song('a', { notes: 'x' })]), setlist([song('a', { notes: 'y' })])),
-        ['A: notes changed']
+        ['A: note changed']
       )
+    })
+
+    it('says cues for those on a line, a bar or a section, apart from the note on the whole song', () => {
+      const onSection = {
+        ...annotation('2', 'drums in'),
+        anchor: { kind: 'section' as const, label: 'Chorus', nth: 0 },
+      }
+      const withCue = setlist([song('a', { annotations: [onSection] }), song('b')])
+      assert.deepEqual(describe_(withAnnotations(), withCue), ['A: cues changed'])
+      assert.deepEqual(describe_(withCue, withAnnotations(annotation('1', 'softly'))), [
+        'A: note changed',
+        'A: cues changed',
+      ])
     })
 
     it('says when a song’s structure changed: copied, edited or taken out', () => {
@@ -136,7 +149,7 @@ describe('describing what a setlist changed', () => {
       assert.deepEqual(describe_(setlist([bare]), setlist([{ ...song('a'), notes: '' }])), [])
       assert.deepEqual(describe_(setlist([{ ...song('a'), notes: '' }]), setlist([bare])), [])
       assert.deepEqual(describe_(setlist([bare]), setlist([{ ...song('a'), notes: 'x' }])), [
-        'A: notes changed',
+        'A: note changed',
       ])
     })
 

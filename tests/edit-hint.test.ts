@@ -25,11 +25,11 @@ describe('what edit mode says as it is turned on', () => {
 
   it('is to press and hold, each time, until it is told not to on this device', async () => {
     showEditHint()
-    expect(says()).to.equal('Press and hold any line to write an annotation.')
+    expect(says()).to.equal('Press and hold any line to write a cue.')
     hideEditHint()
     expect(says()).to.equal(null)
     showEditHint()
-    expect(says()).to.equal('Press and hold any line to write an annotation.')
+    expect(says()).to.equal('Press and hold any line to write a cue.')
     await bar()?.updateComplete
     bar()?.shadowRoot?.querySelector<HTMLElement>('.btn')?.click()
     expect(says()).to.equal(null)
@@ -41,7 +41,7 @@ describe('what edit mode says as it is turned on', () => {
   it('is to right-click, where there is a mouse', () => {
     withMouse(true)
     showEditHint()
-    expect(says()).to.equal('Right-click any line to write an annotation.')
+    expect(says()).to.equal('Right-click any line to write a cue.')
   })
 
   it('goes once something was held', () => {

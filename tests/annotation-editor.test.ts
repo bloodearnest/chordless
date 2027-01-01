@@ -42,10 +42,17 @@ describe('annotation-editor', () => {
     text.dispatchEvent(new Event('input'))
   }
 
+  it('calls one on the whole song a note', async () => {
+    const { dialog, text } = await open({ isSongNote: true })
+    expect(dialog.getAttribute('aria-label')).to.equal('Note')
+    expect(dialog.querySelector('h2')?.textContent).to.equal('New note on this song')
+    expect(text.getAttribute('aria-label')).to.equal('Note text')
+  })
+
   it('opens on a new annotation for this setlist and just the user, and answers with what was written', async () => {
     const { answer, dialog, text, radio, button } = await open()
     expect(dialog.open).to.equal(true)
-    expect(dialog.getAttribute('aria-label')).to.equal('Annotation')
+    expect(dialog.getAttribute('aria-label')).to.equal('Cue')
     expect(radio('Just me').checked).to.equal(true)
     expect(button('Delete')).to.equal(undefined)
     type(text, '  softly ')
@@ -83,7 +90,7 @@ describe('annotation-editor', () => {
     const reader = await open({ canShare: false })
     expect(reader.radio('Everyone').disabled).to.equal(true)
     expect(reader.dialog.textContent).to.contain(
-      'Only people who can edit the setlist can share an annotation with everyone.'
+      'Only people who can edit the setlist can share a cue with everyone.'
     )
     reader.button('Cancel')?.click()
 

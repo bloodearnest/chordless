@@ -7,10 +7,11 @@ import { isAnnotation } from '../annotations/validate.ts'
 import type { Setlist, SetlistEntry } from '../data-types.ts'
 import { setlistNote } from '../setlist/setlist-note.ts'
 
-/** A song's annotations as one string, so the same annotations in any order are the same */
-const annotationsOf = (entry: SetlistEntry) =>
+/** A song's notes (annotations on the whole of it) or its cues (the others) as one string, so the same ones in any order are the same */
+const annotationsOf = (entry: SetlistEntry, which: 'notes' | 'cues') =>
   JSON.stringify(
     (entry.annotations ?? [])
+      .filter(each => (isAnnotation(each) && each.anchor.kind === 'song') === (which === 'notes'))
       .map(each =>
         isAnnotation(each)
           ? [each.id, JSON.stringify(each.anchor), JSON.stringify(each.body)]
@@ -29,8 +30,8 @@ const keyOf = (entry: SetlistEntry) => entry.songId
 
 /**
  * What `after` has that `before` does not, as short phrases: "+ Song" (added), "− Song"
- * (removed), "order changed", "Song: key G → A", "Song: 90 → 100 BPM", "Song: notes changed",
- * "Song: annotations changed", "Song: structure changed", "Song: version changed", "details changed", "note changed".
+ * (removed), "order changed", "Song: key G → A", "Song: 90 → 100 BPM", "Song: note changed",
+ * "Song: cues changed", "Song: structure changed", "Song: version changed", "details changed", "note changed".
  * Empty if the two are the same.
  */
 export function describeSetlistChange(
@@ -64,10 +65,14 @@ export function describeSetlistChange(
     if ((earlier.tempo ?? null) !== (entry.tempo ?? null)) {
       changes.push(`${titleOf(entry)}: ${earlier.tempo ?? '—'} → ${entry.tempo ?? '—'} BPM`)
     }
-    if ((earlier.notes ?? '') !== (entry.notes ?? ''))
-      changes.push(`${titleOf(entry)}: notes changed`)
-    if (annotationsOf(earlier) !== annotationsOf(entry)) {
-      changes.push(`${titleOf(entry)}: annotations changed`)
+    if (
+      (earlier.notes ?? '') !== (entry.notes ?? '') ||
+      annotationsOf(earlier, 'notes') !== annotationsOf(entry, 'notes')
+    ) {
+      changes.push(`${titleOf(entry)}: note changed`)
+    }
+    if (annotationsOf(earlier, 'cues') !== annotationsOf(entry, 'cues')) {
+      changes.push(`${titleOf(entry)}: cues changed`)
     }
     if (structureOf(earlier) !== structureOf(entry)) {
       changes.push(`${titleOf(entry)}: structure changed`)

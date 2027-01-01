@@ -1,5 +1,8 @@
 # ANNOTATIONS
 
+**The app says "cue" for one on a line, a bar or a section, and "note" for the one on the whole song** (the owner, 2027-01-01). The code and this page still say
+"annotation" for both.
+
 Typed annotations on a chart: dynamics, stops, "drums in", "drop out here". (How many times a section is repeated is the song's structure, and is not suggested as an annotation: the owner, 2026-12-28.) ("Note" is
 confusing in a musical context, so these are annotations.) Status: built in #97, reworked since.
 
@@ -148,14 +151,14 @@ scales with the font on that musician's own devices.
 
 - Shared annotations are part of the setlist file, so they sync, hash and go over live sync exactly as the
   rest of the setlist does. The Worker checks that each is one ("One that cannot be read", above).
-- A reader whose setlist is reset to the leader's is told "<song>: annotations changed" (`describeSetlistChange`).
+- A reader whose setlist is reset to the leader's is told "<song>: cues changed" (`describeSetlistChange`).
 - Share links carry the shared annotations (`ShareSong.annotations`, only when a song has some, so older shares
   keep their hash). A receiver keeps the well formed text annotations (`annotations/validate.ts`) and leaves out
   the rest. Private annotations go to no one else: they sync only to the person's own devices, through their
   account (`overlay-sync.ts`). A device that has never synced a setlist's overlay, and has some of its own (set up
   again, and written before the first sync), keeps both: the annotations of each, by id, the later where both have one.
 - The export zip carries shared annotations (they are in the setlist JSON). Private ones are in it only when the
-  person leaves "Include my own settings and annotations" ticked (docs/PERSONAL_LAYER.md, "Export").
+  person leaves "Include my own settings and cues" ticked (docs/PERSONAL_LAYER.md, "Export").
 - Two people can change shared annotations at once only if both control the setlist (docs/PERSONAL_LAYER.md), so
   it is rare; it is merged as any field of an entry is (`SYNC_ARCHITECTURE.md`). Every annotation keeps an id and a
   `modified` stamp. Private annotations are never in the setlist, so a conflict cannot touch them.
