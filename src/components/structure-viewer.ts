@@ -70,7 +70,8 @@ export class StructureViewer extends LitElement {
         position: absolute;
         top: 0.25rem;
         right: calc(-1 * var(--song-margin, 0px));
-        font-size: 0.875rem;
+        /* (in proportion to the lyrics, on any screen and at any text size a person sets) */
+        font-size: var(--font-ui-small);
       }
 
       /* The top of the tab, on a phone: the list folds out under it, as its arrow says */
