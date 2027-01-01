@@ -21,6 +21,7 @@ import {
   listEverything,
   mirror,
   missingReferences,
+  waitingWhenLimited,
   writePrivate,
 } from './backup-lib.ts'
 
@@ -45,8 +46,13 @@ const argument = (name: string) => {
 const TOKEN = token()
 const out = argument('--out') ?? '.backups/server'
 
+const ask = waitingWhenLimited(fetch, {
+  say: seconds =>
+    console.log(`  Cloudflare's limit on requests was reached: carrying on in ${seconds} s`),
+})
+
 async function cloudflare(path: string, init: RequestInit = {}): Promise<Response> {
-  const response = await fetch(`${API}${path}`, {
+  const response = await ask(`${API}${path}`, {
     ...init,
     headers: { Authorization: `Bearer ${TOKEN}`, ...init.headers },
   })
@@ -105,6 +111,36 @@ try {
   problems.push(`the database was not saved: ${reason}`)
 }
 
+// What the database refers to, for the check at the end: read before the bucket, as copying that can use up Cloudflare's
+// limit on requests, and as a song added in between is then in the bucket's list and not a gap
+let referenced: string[] | null = null
+try {
+  referenced = JSON.parse(
+    execFileSync(
+      'npx',
+      [
+        'wrangler',
+        'd1',
+        'execute',
+        DATABASE,
+        '--remote',
+        '--json',
+        '--command',
+        'SELECT bundle_ref FROM library_songs WHERE bundle_ref IS NOT NULL',
+      ],
+      {
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'pipe'],
+      }
+    )
+  )[0].results.map((row: { bundle_ref: string }) => row.bundle_ref) as string[]
+} catch {
+  console.error(
+    '  check: NOT DONE: the database could not be read, so what it refers to cannot be compared with the bucket'
+  )
+  problems.push('the copy was not checked against the database')
+}
+
 // 2. The bucket
 const account = await accountId()
 const bucket = `/accounts/${account}/r2/buckets/${BUCKET}/objects`
@@ -139,37 +175,11 @@ console.log(
 )
 
 // 3. Is it whole: every object the database refers to is in the bucket's list, and each copy is the size it was said to be
-let missing: string[] = []
-try {
-  const referenced = JSON.parse(
-    execFileSync(
-      'npx',
-      [
-        'wrangler',
-        'd1',
-        'execute',
-        DATABASE,
-        '--remote',
-        '--json',
-        '--command',
-        'SELECT bundle_ref FROM library_songs WHERE bundle_ref IS NOT NULL',
-      ],
-      {
-        encoding: 'utf8',
-        stdio: ['ignore', 'pipe', 'pipe'],
-      }
-    )
-  )[0].results.map((row: { bundle_ref: string }) => row.bundle_ref) as string[]
-  missing = missingReferences(listed, referenced)
+const missing = referenced ? missingReferences(listed, referenced) : []
+if (referenced)
   console.log(
     `  check: ${referenced.length} song bundles the database refers to, ${missing.length} missing from the bucket`
   )
-} catch {
-  console.error(
-    '  check: NOT DONE: the database could not be read, so what it refers to was not compared with the bucket'
-  )
-  problems.push('the copy was not checked against the database')
-}
 for (const gap of missing.slice(0, 10)) console.error(`    missing: ${gap}`)
 for (const failure of report.failed.slice(0, 10))
   console.error(`    failed: ${failure.key}: ${failure.reason}`)

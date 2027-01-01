@@ -12,6 +12,7 @@ import {
   mirror,
   mirrorPath,
   missingReferences,
+  waitingWhenLimited,
   writePrivate,
 } from '../scripts/backup-lib.ts'
 
@@ -155,7 +156,8 @@ test('an object the database refers to that the bucket does not list is a gap in
 })
 
 test('what the objects are is told by where they are kept', () => {
-  assert.equal(kindOf('library/L/songs/S/pdf/9999-abc.pdf'), 'pdf')
+  assert.equal(kindOf('library/L/song-pdfs/ccli-1234/9999-abc.pdf'), 'pdf')
+  assert.equal(kindOf('library/L/staging/0123.pdf'), 'pdf')
   assert.equal(kindOf('library/L/pads/P/C#.mp3'), 'pad')
   assert.equal(kindOf('library/L/songs/S/0123abcd.json'), 'song')
   assert.equal(kindOf('shares/x/bundle.json'), 'other')
@@ -170,4 +172,59 @@ test('a file of people’s data is written readable by its owner alone', () => {
   } finally {
     rmSync(root, { recursive: true, force: true })
   }
+})
+
+/** Cloudflare as `answers` says (a status, and the wait it asks for), on a clock that only waiting moves */
+function limited(answers: (asked: number) => { status: number; wait?: string }) {
+  const seen = { asked: 0, said: [] as number[], clock: 0 }
+  const ask = waitingWhenLimited(
+    async () => {
+      const { status, wait } = answers(++seen.asked)
+      return new Response('', { status, headers: wait ? { 'retry-after': wait } : {} })
+    },
+    {
+      say: seconds => seen.said.push(seconds),
+      now: () => seen.clock,
+      // (requests that wait at the same time wait together: the clock moves once all of them are waiting)
+      sleep: async ms => {
+        const end = seen.clock + ms
+        await new Promise(done => setImmediate(done))
+        seen.clock = Math.max(seen.clock, end)
+      },
+    }
+  )
+  return { ask, seen }
+}
+
+test('at Cloudflare’s limit it waits as long as it is told, and asks again', async () => {
+  const { ask, seen } = limited(asked =>
+    asked === 1 ? { status: 429, wait: '120' } : { status: 200 }
+  )
+  assert.equal((await ask('x')).status, 200)
+  assert.deepEqual(seen, { asked: 2, said: [120], clock: 120_000 })
+})
+
+test('requests under way together that reach the limit wait once, and say so once', async () => {
+  const { ask, seen } = limited(asked =>
+    asked <= 4 ? { status: 429, wait: '30' } : { status: 200 }
+  )
+  const answers = await Promise.all(['a', 'b', 'c', 'd'].map(url => ask(url)))
+  assert.deepEqual(
+    answers.map(answer => answer.status),
+    [200, 200, 200, 200]
+  )
+  assert.deepEqual(seen, { asked: 8, said: [30], clock: 30_000 })
+})
+
+test('a limit that does not lift is waited out past its five minutes, then given as the answer', async () => {
+  const { ask, seen } = limited(() => ({ status: 429, wait: '1' }))
+  assert.equal((await ask('x')).status, 429)
+  assert.ok(seen.clock > 300_000, `${seen.clock} ms`)
+  assert.equal(seen.asked, 7)
+})
+
+test('any other answer is given at once', async () => {
+  const { ask, seen } = limited(() => ({ status: 404 }))
+  assert.equal((await ask('x')).status, 404)
+  assert.deepEqual(seen, { asked: 1, said: [], clock: 0 })
 })

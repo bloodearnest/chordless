@@ -24,6 +24,9 @@ It only reads on the server. It ends by checking the copy is whole: each object 
 chart the database refers to (`library_songs.bundle_ref`) is in the bucket. It prints what it found, and exits with an error if
 anything is missing.
 
+Cloudflare allows 1,200 requests in five minutes, and each object is one: a first copy of a larger bucket reaches that, says so,
+waits as long as Cloudflare asks and carries on, so it takes some minutes. Later runs fetch only what is new.
+
 A backup on the computer that runs it is a backup against the server losing things, not against the computer: copy `.backups/`
 somewhere else now and then (an external disk, another machine). Run it before any change that deletes or rewrites data, and now and then.
 

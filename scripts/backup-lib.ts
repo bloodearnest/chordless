@@ -120,12 +120,51 @@ export function missingReferences(listed: Listed[], referenced: string[]): strin
   return referenced.filter(key => !keys.has(key))
 }
 
-/** What the objects are, by where they are kept (library/<id>/songs/…/pdf/…, …/pads/…, a song bundle), for the summary */
+/** What the objects are, by where they are kept (docs/CENTRAL_STORAGE.md), for the summary */
 export function kindOf(key: string): 'pdf' | 'pad' | 'song' | 'other' {
-  if (/^library\/[^/]+\/songs\/[^/]+\/pdf\//.test(key)) return 'pdf'
+  // (staging: a PDF that was uploaded and is not yet a song's)
+  if (/^library\/[^/]+\/(song-pdfs|staging)\/.+\.pdf$/.test(key)) return 'pdf'
   if (/^library\/[^/]+\/pads\//.test(key)) return 'pad'
   if (/^library\/[^/]+\/songs\/[^/]+\/[^/]+\.json$/.test(key)) return 'song'
   return 'other'
+}
+
+/** How long to wait when Cloudflare does not say, and at least how long once its answer was too short */
+const WAIT_SECONDS = 60
+/** Enough waits of a minute to outlast Cloudflare's window of five */
+const TRIES = 7
+
+/**
+ * Ask Cloudflare, and when it says "too many requests" (429: 1,200 in five minutes, which a first copy of a bucket goes
+ * over) wait as long as it says and ask again. The wait holds back everything asked through the same function. After the
+ * last try the 429 is the answer.
+ */
+export function waitingWhenLimited(
+  ask: (url: string, init?: RequestInit) => Promise<Response>,
+  {
+    say,
+    now = Date.now,
+    sleep = ms => new Promise<void>(done => setTimeout(done, ms)),
+  }: {
+    say: (seconds: number) => void
+    now?: () => number
+    sleep?: (ms: number) => Promise<void>
+  }
+): (url: string, init?: RequestInit) => Promise<Response> {
+  let until = 0
+  return async (url, init) => {
+    for (let attempt = 1; ; attempt++) {
+      while (now() < until) await sleep(until - now())
+      const response = await ask(url, init)
+      if (response.status !== 429 || attempt === TRIES) return response
+      await response.body?.cancel()
+      const told = Number(response.headers.get('retry-after')) || WAIT_SECONDS
+      const seconds = attempt === 1 ? told : Math.max(told, WAIT_SECONDS)
+      // (said once, not by each of the requests that were under way)
+      if (until <= now()) say(seconds)
+      until = Math.max(until, now() + seconds * 1000)
+    }
+  }
 }
 
 /** The write of a file that holds a person's data: readable by its owner alone */
