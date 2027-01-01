@@ -9,14 +9,7 @@ import { test } from 'node:test'
 import * as fc from 'fast-check'
 import { healSources } from '../src/js/cues/heal.ts'
 import { cuesBySection } from '../src/js/cues/shown.ts'
-import {
-  allCues,
-  hasSongNote,
-  putCue,
-  removeCue,
-  sharedCues,
-  withCues,
-} from '../src/js/cues/store.ts'
+import { allCues, putCue, removeCue, sharedCues, songNote, withCues } from '../src/js/cues/store.ts'
 import { isCue, readSharedCues } from '../src/js/cues/validate.ts'
 import type { ChartCue, ChartSection, Setlist, SharedChartCue } from '../src/js/data-types.ts'
 import { describeSetlistChange } from '../src/js/sync/setlist-diff.ts'
@@ -271,7 +264,7 @@ test('whatever is in a setlist, the rest of it is drawn, and edited, and what ca
       const before = JSON.stringify(sources)
       const { song } = cuesBySection(sections, sources)
       assert.ok(song.some(each => each.text === 'Slowly'))
-      assert.equal(hasSongNote(sources), true)
+      assert.equal(Boolean(songNote(sources)), true)
       const [first] = allCues(sources)
       const { id } = (first as { cue: ChartCue }).cue
       for (const after of [

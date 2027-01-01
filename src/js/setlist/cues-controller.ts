@@ -14,10 +14,10 @@ import {
   type CueSources,
   changedSources,
   DEFAULT_CUE_KIND,
-  hasSongNote,
   putCue,
   removeCue,
   sharedCues,
+  songNote,
   withText,
 } from '../cues/store.ts'
 import { isCue } from '../cues/validate.ts'
@@ -157,7 +157,7 @@ export class CuesController {
   hasForSong(index: number): boolean {
     const song = this.#host.songs[index]
     const sources = song && this.#sources.get(song)
-    return Boolean(sources && hasSongNote(sources))
+    return Boolean(sources && songNote(sources))
   }
 
   #refresh(index: number) {
@@ -180,9 +180,12 @@ export class CuesController {
     const sources = song && this.#sources.get(song)
     if (!song || !sources) return
 
+    // (the bar's button names none: a song has one for everyone, so where there is one, that is what is changed)
     const existing = event.cueId
       ? allCues(sources).find(({ cue }) => cue.id === event.cueId)
-      : undefined
+      : event.spot.place === 'song'
+        ? songNote(sources)
+        : undefined
     const cue: ChartCue = existing?.cue ?? {
       id: ulid(),
       anchor: this.#anchorFor(event, song),

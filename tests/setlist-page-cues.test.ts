@@ -258,7 +258,7 @@ describe('the setlist page: cues', () => {
     expect(await shared()).to.deep.equal(['quiet start'])
   })
 
-  it('offers the bar’s button until the song has a cue for everyone, and again once that is deleted', async () => {
+  it('opens the cue a song has for everyone from the bar’s button, and a new one once that is deleted', async () => {
     await rig.open(2)
     rig.page.showSong(0, true)
     const bar = () => must(rig.$<SongBar>('#song-bar'))
@@ -274,12 +274,21 @@ describe('the setlist page: cues', () => {
     rig.page.showSong(0, true)
     await waitUntil(() => bar().hasNote, 'the song to have its cue')
 
-    const id = must(cueElements().find(each => each.textContent === 'capo 2')).getAttribute(
-      'data-cue-id'
-    ) as string
-    ask({ place: 'song' }, {}, id)
+    // (asked for as the button does, with no cue named: the one there is changed, not joined by another)
+    ask({ place: 'song' })
+    await inEditor(root => {
+      expect(must(root.querySelector('textarea, input')) as HTMLInputElement)
+        .to.have.property('value')
+        .that.equals('capo 2')
+      write(root, 'capo 3')
+      press(root, 'Done')
+    })
+    await waitUntil(() => shown().some(each => each.text === 'capo 3'))
+    expect(shown().filter(each => each.text.startsWith('capo'))).to.have.length(1)
+
+    ask({ place: 'song' })
     await inEditor(root => press(root, 'Delete'))
-    await waitUntil(() => !bar().hasNote, 'the button to be offered again')
+    await waitUntil(() => !bar().hasNote, 'the song to have none')
     await waitUntil(() => shownToast()?.message === 'Note deleted', 'it to say so')
   })
 

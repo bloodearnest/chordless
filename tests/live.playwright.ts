@@ -282,7 +282,7 @@ test.describe('Editing a setlist', () => {
     expect(await sideways()).toBeLessThanOrEqual(0)
     await structure.click()
     const dialog = page.locator('song-structure-dialog')
-    await dialog.getByRole('button', { name: 'Start from this' }).click()
+    await dialog.getByRole('button', { name: 'Edit structure' }).click()
     await dialog.locator('structure-editor').getByRole('button', { name: 'Save' }).click()
     // (saved, and still in edit mode on the same song: the bar says the song has one)
     await expect(structure).toHaveAttribute('aria-label', 'Song structure: Verse 1 · Chorus ×2')
@@ -328,7 +328,7 @@ test.describe('Editing a setlist', () => {
       .getByRole('button', { name: /^Choose the version/ })
       .click()
     const dialog = page.locator('#song-version-dialog')
-    await expect(dialog.locator('.version', { hasText: 'In this setlist' })).toHaveCount(1)
+    await expect(dialog.locator('.version[aria-current="true"]')).toHaveCount(1)
     const sideways = () =>
       page.evaluate(
         () => document.documentElement.scrollWidth - document.documentElement.clientWidth

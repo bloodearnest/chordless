@@ -194,9 +194,22 @@ describe('song-bar', () => {
     ).to.deep.equal([[3, 0, 'song']])
   })
 
-  it('does not offer another note on a song that has one', async () => {
-    const element = await show({ songIndex: 3, leader: true, hasNote: true })
-    expect(root(element).querySelector('[data-menu="note"]')).to.equal(null)
+  it('keeps the button on a song that has a note, and says that it changes it', async () => {
+    const element = await show({ songIndex: 3, leader: true })
+    expect(box(element, 'note').getAttribute('aria-label')).to.contain('Add a note')
+    element.hasNote = true
+    await settled(element)
+    expect(box(element, 'note').getAttribute('aria-label')).to.contain('Change the note')
+  })
+
+  it('has the version first, then the structure, then the note', async () => {
+    const element = await show({ leader: true, hasVersions: true, hasForm: true })
+    const shared = [...root(element).querySelectorAll('.group:not(.mine) [data-menu]')]
+    expect(shared.map(each => each.getAttribute('data-menu'))).to.deep.equal([
+      'version',
+      'structure',
+      'note',
+    ])
   })
 
   it('shows how the song is shown, and offers the four ways, the lead sheet only where it has one', async () => {

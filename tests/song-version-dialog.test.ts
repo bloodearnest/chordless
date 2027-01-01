@@ -174,13 +174,13 @@ describe('song-version-dialog', () => {
   it('says which one the setlist has now, and shows a chart that is not listed if it is that', async () => {
     const versions = [version('sheet', SHEET), version('chart', CHART)]
     const marked = (dialog: SongVersionDialog) =>
-      rows(dialog).map(row => [row.dataset.uuid, words(row.querySelector('.playing')) ?? null])
+      rows(dialog).map(row => [row.dataset.uuid, row.getAttribute('aria-current')])
     const { dialog } = await open(versions, { playing: 'sheet' })
-    expect(marked(dialog)).to.deep.equal([['sheet', 'In this setlist']])
+    expect(marked(dialog)).to.deep.equal([['sheet', 'true']])
     const { dialog: behind } = await open(versions, { playing: 'chart' })
     expect(marked(behind)).to.deep.equal([
       ['sheet', null],
-      ['chart', 'In this setlist'],
+      ['chart', 'true'],
     ])
     await expect(behind).to.be.accessible(A11Y)
   })

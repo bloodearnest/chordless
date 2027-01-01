@@ -132,7 +132,7 @@ opened the editor). In the editor: text, who sees it
 not edited. Deleting shows a toast with Undo. **A note on the whole song is the leader's, for everyone** (the owner, 2027-01-01): it is made with the Note button
 (a speech bubble with +) in the bar under the song's header in edit mode, among what is everyone's, by whoever controls the setlist, and the editor does not ask who sees it. It is shown with the cues whose place is
 gone, above the sections (nothing is added above them in edit mode, so the song does not move). One is enough: once the song has one
-for everyone the button is not offered, and that one is edited. Anyone else writes theirs on a line, a bar or a section. Someone's own on the whole song, from before this,
+for everyone, the button stays and opens that one (the owner, 2027-01-01: a button that went away was confusing). Anyone else writes theirs on a line, a bar or a section. Someone's own on the whole song, from before this,
 stays theirs, and can still be changed, deleted or shared. Cues are always shown:
 there is no preference to hide them.
 

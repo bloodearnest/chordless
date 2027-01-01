@@ -59,9 +59,9 @@ export function allCues(sources: CueSources): { cue: ChartCue; kind: CueKind }[]
   return out
 }
 
-/** Whether the whole song has a cue for everyone, and so needs no other (one of the person's own, from before those were only for everyone, does not count) */
-export function hasSongNote(sources: CueSources): boolean {
-  return allCues(sources).some(
+/** The note on the whole song, which is for everyone: it needs no other (one of the person's own, from before those were only for everyone, does not count) */
+export function songNote(sources: CueSources): { cue: ChartCue; kind: CueKind } | undefined {
+  return allCues(sources).find(
     ({ cue, kind }) => kind === 'shared' && cue.anchor.kind === 'song' && cue.body.kind === 'text'
   )
 }

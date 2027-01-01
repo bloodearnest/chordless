@@ -28,7 +28,7 @@ export class SongVersionEditEvent extends Event {
  * Usage:
  *   <song-version-dialog></song-version-dialog>
  *   const version = await dialog.choose(song, db) // a song of findSongs(); undefined where none was chosen
- *   await dialog.choose(song, db, { playing: uuid }) // says which one the setlist has now
+ *   await dialog.choose(song, db, { playing: uuid }) // shows which one the setlist has now as chosen
  *   await dialog.choose(song, db, { playing: uuid, edit: 'everyone' }) // offers to change the song itself too, which others then have
  *
  * @fires SongVersionEditEvent - The song itself is to be changed: the dialog has closed
@@ -90,20 +90,18 @@ export class SongVersionDialog extends LitElement {
       .version:disabled {
         cursor: default;
       }
-      .playing,
+      /* The one the setlist plays: the chosen one of a list. (Its edge is a shadow too, so that the text is where it is in the others) */
+      .version[aria-current] {
+        border-color: var(--color-info);
+        box-shadow: inset 0 0 0 2px var(--color-info);
+        background: color-mix(in srgb, var(--color-info) 12%, transparent);
+      }
       .found {
         padding: 0.05rem 0.5rem;
         border-radius: 1em;
-        border: 1px solid var(--color-info);
+        border: 1px dashed var(--color-info);
         font-size: var(--font-ui-small);
         font-weight: 400;
-      }
-      .found {
-        border-style: dashed;
-      }
-      .playing {
-        background: var(--color-info);
-        color: var(--button-text, #fff);
       }
       .edit {
         display: flex;
@@ -193,17 +191,12 @@ export class SongVersionDialog extends LitElement {
   _renderVersion(version: SongWithContent, song: SongWithContent) {
     const about = this._about(version)
     return html`<li>
-      <button class="btn version" data-uuid=${version.uuid} ?disabled=${version.missing} @click=${() => this._choose(version)}>
+      <button class="btn version" data-uuid=${version.uuid} aria-current=${version.uuid === this._playing ? 'true' : nothing} ?disabled=${version.missing} @click=${() => this._choose(version)}>
         ${renderVersionName(version, this._versions(song), {
           hasSheet: this._withSheet.has(version.uuid),
-          more: [
-            version.uuid === this._playing
-              ? html`<span class="playing">${t('version-choose-playing')}</span>`
-              : nothing,
-            song.versions?.found.includes(version.uuid)
-              ? html`<span class="found">${t('version-choose-found')}</span>`
-              : nothing,
-          ],
+          more: song.versions?.found.includes(version.uuid)
+            ? html`<span class="found">${t('version-choose-found')}</span>`
+            : nothing,
         })}
         ${about ? html`<div class="about">${about}</div>` : nothing}
         ${version.arranger ? html`<div class="about">${t('versions-arranger', { name: version.arranger })}</div>` : nothing}

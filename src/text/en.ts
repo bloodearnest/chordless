@@ -356,7 +356,7 @@ help-song-edit-mode-the-bar-intro = Buttons for the song as a whole. You see the
 help-song-edit-mode-the-bar-show-label = Show
 help-song-edit-mode-the-bar-show-text = Show the whole song as lyrics, chords, both, or its lead sheet if it has one. Sections with no words are folded up when you choose lyrics.
 help-song-edit-mode-the-bar-note-label = Note
-help-song-edit-mode-the-bar-note-text = For whoever leads the setlist: write a note on the whole song, for everyone. It is described below.
+help-song-edit-mode-the-bar-note-text = For whoever leads the setlist: write a note on the whole song, for everyone, or change the one it has. It is described below.
 help-song-edit-mode-the-bar-structure-label = Structure
 help-song-edit-mode-the-bar-structure-text = For whoever leads the setlist: the order the song’s sections are sung in, in this setlist only. The song is shown in that order, and a section you leave out is hidden. Anyone can show it again for themselves in edit mode.
 help-song-edit-mode-the-bar-version-label = Version
@@ -390,7 +390,7 @@ help-song-edit-mode-cues-the-cue-text = Type the cue. “Seen by” is just you 
 help-song-edit-mode-cues-change-or-delete-a-cue-label = Change or delete a cue
 help-song-edit-mode-cues-change-or-delete-a-cue-text = Press and hold a cue to change it. Delete takes it off, and you can bring it back with Undo.
 help-song-edit-mode-cues-a-note-for-the-whole-song-label = A note on the whole song
-help-song-edit-mode-cues-a-note-for-the-whole-song-text = Whoever leads the setlist can use Note in the bar under the header. It is always for everyone. A song needs only one: once it has one, press and hold that to change it.
+help-song-edit-mode-cues-a-note-for-the-whole-song-text = Whoever leads the setlist can use Note in the bar under the header. It is always for everyone. A song has only one: once it has one, Note opens it to change or delete, and so does pressing and holding it.
 
 ### The song library
 
@@ -2519,8 +2519,6 @@ toast-chart-undo-failed = Could not undo the change to the chart.
 version-choose-heading = Versions of { $title }
 version-choose-key = Key { $key }
 version-choose-found = Matches your search
-# Beside the version of the song that the setlist has now, where another can be chosen for it.
-version-choose-playing = In this setlist
 # Under the list: a button to edit the song itself, and a link to rename, delete or merge the versions.
 version-choose-edit = Edit this song’s words and chords
 version-choose-manage = Manage this song in the library
@@ -2603,8 +2601,9 @@ song-bar-version = Version
 song-bar-version-label = Choose the version for this setlist
 # The same, for someone who can edit the song from there too.
 song-bar-version-edit-label = Choose the version for this setlist, or edit the song
-# For a screen reader, and as a tooltip: the cue button.
-song-bar-note-label = Note on the whole song
+# For a screen reader, and as a tooltip: the note button, and the same where the song has a note already.
+song-bar-note-label = Add a note on the whole song
+song-bar-note-change-label = Change the note on the whole song
 # Each person's own, for a screen reader and as a tooltip: { $value } is what is chosen ("Lyrics and chords", "2", "B♭").
 song-bar-show = Show: { $value }
 song-bar-capo = Capo: { $value }
@@ -2650,11 +2649,14 @@ song-structure = Song structure
 song-structure-heading = Song structure: { $title }
 # On a song in a setlist's edit mode, where it has one, for a screen reader: { $summary } is its sections in order ("Verse 1, Chorus ×2").
 song-structure-label = Song structure: { $summary }
-song-structure-intro = The order this song's sections are sung in, in this setlist only. Start from one of these, then change it as you need. Sections you leave out are hidden.
-song-structure-start = Start from this
-song-structure-again = Start again from the song's structures
-song-structure-remove = Remove the song structure
-song-structure-removed-note = Without one, this setlist goes by the song’s structure in the library.
+song-structure-intro = The order this song's sections are sung in. What you change is for this setlist only. Sections you leave out are hidden.
+# Under each of the song's structures: opens it to be edited, for this setlist.
+song-structure-start = Edit structure
+# While editing one, where the song has several in the library: back to the list of them.
+song-structure-again = Choose another structure
+# Takes away this setlist's own structure for the song.
+song-structure-remove = Use the library’s structure
+song-structure-removed-note = This setlist has its own structure for the song. If you use the library’s, what was changed here is lost.
 
 ## A song's history: what changed, by whom, and putting an earlier version back
 history-heading = History

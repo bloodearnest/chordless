@@ -9,12 +9,12 @@ import {
   canShareCues,
   changedSources,
   DEFAULT_CUE_KIND,
-  hasSongNote,
   kindAllowed,
   noSources,
   putCue,
   removeCue,
   sharedCues,
+  songNote,
   withCues,
 } from '../src/js/cues/store.ts'
 import type { ChartCue, Setlist, SetlistEntry } from '../src/js/data-types.ts'
@@ -50,14 +50,14 @@ test('a song has its cue when there is one on the whole of it for everyone', () 
   const onSong = makeCue('a', { kind: 'song' })
   const mine = putCue(noSources(), onSong, 'private')
   const everyones = putCue(noSources(), onSong, 'shared')
-  assert.equal(hasSongNote(noSources()), false)
-  assert.equal(hasSongNote(everyones), true)
+  assert.equal(Boolean(songNote(noSources())), false)
+  assert.equal(Boolean(songNote(everyones)), true)
   // (one of their own, from when there could be one, leaves everyone's to be written)
-  assert.equal(hasSongNote(mine), false)
+  assert.equal(Boolean(songNote(mine)), false)
   // (one on a section is not on the song, and a drawing is not edited as text)
   const drawn: ChartCue = { ...ink, anchor: { kind: 'song' } }
   const onTitle = makeCue('b', { kind: 'section', label: 'Chorus', nth: 0 })
-  assert.equal(hasSongNote({ shared: [onTitle], private: [drawn] }), false)
+  assert.equal(Boolean(songNote({ shared: [onTitle], private: [drawn] })), false)
 })
 
 test('the place a cue is not moved from is left as it was (same array), so only changes are written', () => {

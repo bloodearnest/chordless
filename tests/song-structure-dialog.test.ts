@@ -131,7 +131,7 @@ describe('song-structure-dialog', () => {
     expect(await second.chosen).to.equal(undefined)
   })
 
-  it('edits a structure the song has, starts again from the library, or removes it', async () => {
+  it('edits a structure the song has, chooses another of several, or removes it', async () => {
     const set = { steps: ['sc', 'sv'], from: 'sheet' as const, edited: true }
     const kept = await open(set)
     expect(
@@ -144,8 +144,13 @@ describe('song-structure-dialog', () => {
     // (saved as it was: still edited)
     must(editor(kept.element).querySelector<HTMLButtonElement>('.save')).click()
     expect(await kept.chosen).to.deep.equal(set)
+    // (the song has one structure in the library: there is no other to choose)
+    expect(kept.element.shadowRoot?.querySelector('.again')).to.equal(null)
 
-    const again = await open(set)
+    const again = await open(set, {
+      ...FORM,
+      structures: { ...FORM.structures, edited: { steps: ['sc', 'sv'] } },
+    })
     await press(again.element, '.again')
     await press(again.element, '[data-structure="sheet"] .start-from')
     must(editor(again.element).querySelector<HTMLButtonElement>('.save')).click()
@@ -156,7 +161,7 @@ describe('song-structure-dialog', () => {
     })
 
     const removed = await open(set)
-    expect(inside(removed.element, '.note').textContent).to.contain('structure in the library')
+    expect(inside(removed.element, '.note').textContent).to.contain('what was changed here is lost')
     await press(removed.element, '.remove')
     expect(await removed.chosen).to.equal(null)
   })

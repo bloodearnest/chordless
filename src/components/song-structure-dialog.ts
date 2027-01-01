@@ -31,8 +31,8 @@ export interface StructuredSong {
 
 /**
  * A song's structure in a setlist (docs/RECONCILE.md, "Structures"), set by a leader: the order its sections are sung in, here only.
- * With none, the leader starts from one of the song's structures in the library (its default first); with one, they edit it, start
- * again from the library, or remove it (the song is sung as its chart is written). It changes nothing in the library.
+ * With none, the leader starts from one of the song's structures in the library (its default first); with one, they edit it, choose
+ * another of the library's (where it has several), or remove it (the setlist goes by the library's). It changes nothing in the library.
  *
  * Usage:
  *   <song-structure-dialog id="song-structure-dialog"></song-structure-dialog>
@@ -145,9 +145,13 @@ export class SongStructureDialog extends LitElement {
         @structure-editor:cancel=${() => this._modal.value?.close()}
       ></structure-editor>
       <div class="actions">
-        <button class="btn again" @click=${() => {
-          this._editing = null
-        }}>${t('song-structure-again')}</button>
+        ${
+          (this._structures?.structures.length ?? 0) > 1
+            ? html`<button class="btn again" @click=${() => {
+                this._editing = null
+              }}>${t('song-structure-again')}</button>`
+            : nothing
+        }
         ${
           had
             ? html`<button class="btn danger remove" @click=${() => this._done(null)}>${t('song-structure-remove')}</button>`
