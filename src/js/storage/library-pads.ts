@@ -28,7 +28,7 @@ export class LibraryPads implements PadStorage {
 
   async replaceSet(
     name: string,
-    files: Map<string, Uint8Array<ArrayBuffer>>,
+    read: (key: string) => Promise<Uint8Array<ArrayBuffer>>,
     progress?: (done: number, total: number) => void
   ): Promise<string> {
     const { at, scopeId } = this.#root
@@ -36,11 +36,9 @@ export class LibraryPads implements PadStorage {
     const hashes: string[] = []
     progress?.(0, PAD_FILE_KEYS.length)
     for (const key of PAD_FILE_KEYS) {
-      const data = files.get(key)
-      if (!data) throw new Error(`Missing pad file: ${key}`)
       const { hash } = await callApi(
         `POST ${at}/pads/stage`,
-        { params: { scopeId }, body: new Blob([data], { type: 'audio/mpeg' }) },
+        { params: { scopeId }, body: new Blob([await read(key)], { type: 'audio/mpeg' }) },
         this.#connection
       )
       hashes.push(hash)

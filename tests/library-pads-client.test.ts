@@ -66,21 +66,32 @@ describe('a moved space’s pads, through the Worker', () => {
       if (one.path.endsWith('/publish')) return Response.json({ ref: 'SET1' })
       return Response.json([{ ref: 'SET1', name: 'Warm', modified }])
     })
-    const files = new Map(PAD_FILE_KEYS.map(key => [key, new Uint8Array([42])]))
+    // (a pad is read only when those before it have been sent, so that a device holds one at a time)
+    const staged = () => seen.filter(call => call.path.endsWith('/stage')).length
+    const sentBefore: number[] = []
+    const read = async () => {
+      sentBefore.push(staged())
+      return new Uint8Array([42])
+    }
     const progress: number[] = []
-    expect(await storage.replaceSet('Warm', files, done => progress.push(done))).to.equal('SET1')
+    expect(await storage.replaceSet('Warm', read, done => progress.push(done))).to.equal('SET1')
     expect(progress).to.deep.equal(Array.from({ length: PAD_FILE_KEYS.length + 1 }, (_, n) => n))
+    expect(sentBefore).to.deep.equal(PAD_FILE_KEYS.map((_, n) => n))
     expect(JSON.parse(seen.at(-1)?.body ?? '')).to.deep.equal({
       name: 'Warm',
       expected: modified,
       files: PAD_FILE_KEYS.map(() => 'stage-hash'),
     })
-    await storage.replaceSet('Warm', new Map()).then(
-      () => expect.fail('a missing pad should prevent publication'),
-      error => expect(error.message).to.contain('Missing pad file')
+    const unreadable = async (key: string) => {
+      if (key === 'D') throw new Error('Cannot read D')
+      return new Uint8Array([42])
+    }
+    await storage.replaceSet('Warm', unreadable).then(
+      () => expect.fail('a pad that cannot be read should prevent publication'),
+      error => expect(error.message).to.equal('Cannot read D')
     )
     expect(seen.filter(call => call.path.endsWith('/publish'))).to.have.length(1)
-    await storage.replaceSet('New', files)
+    await storage.replaceSet('New', read)
     expect(JSON.parse(seen.at(-1)?.body ?? '').expected).to.equal(null)
   })
 

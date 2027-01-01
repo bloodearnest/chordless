@@ -7,7 +7,7 @@ import type { PadStorage } from '../storage/types.ts'
 import { t } from '../text.ts'
 import { formatBytes } from '../utils/bytes.ts'
 import { UserError } from '../utils/errors.ts'
-import { readZip, type ZipArchive } from '../utils/zip.ts'
+import { checkCompression, readZip, type ZipEntry } from '../utils/zip.ts'
 import { wantsPads } from './media-player-loader.ts'
 import {
   extractPadKeyFromFilename,
@@ -224,7 +224,8 @@ export async function uploadPadSet(
     throw new UserError(t('pads-no-name'))
   }
 
-  const padFiles = await extractPadFiles(await readZip(zipFile))
+  const zip = await readZip(zipFile)
+  const padFiles = findPadFiles(zip.entries)
 
   // Validate key coverage
   const missingKeys = PAD_FILE_KEYS.filter(key => !padFiles.has(key))
@@ -234,7 +235,7 @@ export async function uploadPadSet(
 
   // (said before any is sent: the Worker would refuse it after the ones before it had gone)
   const tooBig = PAD_FILE_KEYS.filter(
-    key => (padFiles.get(key) as Uint8Array).length > MAX_SET_PAD_BYTES
+    key => (padFiles.get(key) as ZipEntry).uncompressedSize > MAX_SET_PAD_BYTES
   )
   if (tooBig.length > 0) {
     throw new UserError(
@@ -242,12 +243,16 @@ export async function uploadPadSet(
     )
   }
 
+  for (const entry of padFiles.values()) checkCompression(entry)
+  // (one pad at a time, each let go once it is sent: every key is there, checked above)
+  const readPad = (key: string) => zip.read(padFiles.get(key) as ZipEntry)
+
   const source = await sourceOf(spaceId)
   const padStorage = source.storage
 
   let folderId: string
   if (padStorage.replaceSet)
-    folderId = await padStorage.replaceSet(normalizedName, padFiles, onProgress)
+    folderId = await padStorage.replaceSet(normalizedName, readPad, onProgress)
   else {
     // Ensure folder exists
     folderId = await padStorage.ensureSet(normalizedName)
@@ -258,9 +263,7 @@ export async function uploadPadSet(
     // Upload each file
     onProgress?.(0, PAD_FILE_KEYS.length)
     for (const [index, key] of PAD_FILE_KEYS.entries()) {
-      // (every key is there: checked above)
-      const data = padFiles.get(key) as Uint8Array<ArrayBuffer>
-      const blob = new Blob([data], { type: 'audio/mpeg' })
+      const blob = new Blob([await readPad(key)], { type: 'audio/mpeg' })
       await padStorage.addFile(folderId, key, blob)
       onProgress?.(index + 1, PAD_FILE_KEYS.length)
     }
@@ -553,10 +556,11 @@ async function invalidatePadSetCache(padSetId: string): Promise<void> {
   }
 }
 
-async function extractPadFiles(zip: ZipArchive): Promise<Map<string, Uint8Array<ArrayBuffer>>> {
-  const padFiles = new Map<string, { data: Uint8Array<ArrayBuffer>; pathLength: number }>()
+/** The entry of a zip for each key: the one nearest the top, where there are two */
+function findPadFiles(entries: ZipEntry[]): Map<string, ZipEntry> {
+  const padFiles = new Map<string, ZipEntry>()
 
-  for (const entry of zip.entries) {
+  for (const entry of entries) {
     if (!entry.fileName || entry.fileName.endsWith('/')) continue
     if (!entry.fileName.toLowerCase().endsWith('.mp3')) continue
     if (entry.flags & 0x01) {
@@ -566,18 +570,11 @@ async function extractPadFiles(zip: ZipArchive): Promise<Map<string, Uint8Array<
     const key = normalizePadKey(extractPadKeyFromFilename(entry.fileName))
     if (!key) continue
 
-    const data = await zip.read(entry)
     const existing = padFiles.get(key)
-    if (!existing || entry.fileName.length < existing.pathLength) {
-      padFiles.set(key, { data, pathLength: entry.fileName.length })
-    }
+    if (!existing || entry.fileName.length < existing.fileName.length) padFiles.set(key, entry)
   }
 
-  const normalized = new Map<string, Uint8Array<ArrayBuffer>>()
-  for (const [key, value] of padFiles.entries()) {
-    normalized.set(key, value.data)
-  }
-  return normalized
+  return padFiles
 }
 
 function readLocalStorage(key: string): string | null {

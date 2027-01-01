@@ -8,6 +8,8 @@ They sync with the Worker now: CENTRAL_STORAGE.md.)
 A library keeps pad audio in R2 and its published list of sets in the Cloudflare D1 database (`libraries.pad_sets`).
 The browser stages each key as an immutable object under `library/<library>/pad-audio/<hash>`. Publishing checks that all keys
 have arrived and writes the new manifest in one conditional update. A failed upload leaves the published set readable.
+The browser unpacks the zip, and holds one pad at a time: it reads the zip's list, then each key's part of the file as it is sent
+(a set is hundreds of megabytes, more than a phone can hold).
 Older sets still use `library/<library>/pads/<set>/<key>.mp3`. Unreferenced audio objects from interrupted uploads and replacements
 are retained pending storage cleanup.
 
@@ -16,7 +18,7 @@ are retained pending storage cleanup.
 | Call | What it is for |
 |---|---|
 | `listSets()` | the sets, with when each last changed (what the device's cached copy is checked against) |
-| `replaceSet(name, files, progress)` | stage every key (up to `MAX_SET_PAD_BYTES` each) and publish the complete set: how the app uploads |
+| `replaceSet(name, read, progress)` | stage every key (up to `MAX_SET_PAD_BYTES` each) and publish the complete set: how the app uploads |
 | `ensureSet(name)` | the set of this name, made if there is none |
 | `listFiles(setRef)` | the files of a set (none for a set that is not there) |
 | `addFile(setRef, padKey, audio)` | one key's audio (`audio/mpeg`, up to `MAX_PAD_BYTES`) |

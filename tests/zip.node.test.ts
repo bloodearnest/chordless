@@ -135,12 +135,50 @@ describe('zip files', () => {
     assert.equal(asked?.compressedSize, 1000)
   })
 
+  it('reads only the list of a zip, then only the part an entry is in', async () => {
+    const pads = Array.from({ length: 12 }, (_, n) => ({
+      name: `${n}.mp3`,
+      data: new Uint8Array(200_000).fill(n),
+      compress: false,
+    }))
+    const file = await writeZip(pads)
+    /** The sizes of the parts read, as the browser reads a file from the disk */
+    const reads: number[] = []
+    const watched = (blob: Blob) =>
+      ({
+        size: blob.size,
+        slice: (from?: number, to?: number) => watched(blob.slice(from, to)),
+        arrayBuffer: () => {
+          reads.push(blob.size)
+          return blob.arrayBuffer()
+        },
+      }) as Blob
+    const zip = await readZip(watched(file))
+    assert.ok(reads.reduce((sum, size) => sum + size, 0) < 70_000, `listing read ${reads}`)
+    for (const [n, entry] of zip.entries.entries()) {
+      reads.length = 0
+      assert.deepEqual(await zip.read(entry), pads[n]?.data)
+      assert.deepEqual(reads, [30, 200_000])
+    }
+  })
+
+  it('finds the list of a zip with a comment after it', async () => {
+    const bytes = new Uint8Array(
+      await (await writeZip([{ name: 'a', data: 'hello' }])).arrayBuffer()
+    )
+    const comment = new Uint8Array(0xffff).fill(0x20)
+    new DataView(bytes.buffer).setUint16(bytes.length - 2, comment.length, true)
+    const zip = await readZip(new Blob([bytes, comment]))
+    assert.equal(text(await zip.read(zip.entries[0] as never)), 'hello')
+  })
+
   it('refuses what is not a zip file, and a local header that is not there', async () => {
     await assert.rejects(readZip(new Blob(['not a zip at all, just text'])), /Invalid ZIP/)
     const zip = await readZip(await writeZip([{ name: 'a', data: 'hello' }]))
     const entry = zip.entries[0]
     assert.ok(entry)
     await assert.rejects(zip.read({ ...entry, localHeaderOffset: 5 }), /local header/)
+    await assert.rejects(zip.read({ ...entry, localHeaderOffset: 1e6 }), /local header/)
     await assert.rejects(zip.read({ ...entry, compression: 12 }), /compression method/)
   })
 
