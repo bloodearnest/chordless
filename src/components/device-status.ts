@@ -354,6 +354,14 @@ export class DeviceStatus extends LitElement {
           label: t('about-install-done'),
           detail: t('about-install-done-detail'),
         }
+      case 'elsewhere':
+        return {
+          state: 'elsewhere',
+          look: 'good',
+          icon: 'check',
+          label: t('about-install-done'),
+          detail: t('about-install-elsewhere-detail'),
+        }
       case 'prompt':
         return {
           state: 'prompt',

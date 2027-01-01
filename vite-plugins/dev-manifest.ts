@@ -22,6 +22,8 @@ export function devManifest(): Plugin {
           manifest.name = 'Chordless (dev)'
           manifest.short_name = 'Chordless dev'
           manifest.theme_color = '#7d3c98'
+          // The app names itself by its full address, so that a tab can ask whether it is installed (install.ts)
+          manifest.related_applications[0].id = `http://${req.headers.host}/`
           res.setHeader('Content-Type', 'application/manifest+json')
           res.setHeader('Cache-Control', 'no-cache')
           res.end(JSON.stringify(manifest))

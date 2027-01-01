@@ -8,19 +8,23 @@
 export type InstallMode =
   /** Already running as an installed app */
   | 'installed'
+  /** A browser tab, on a device that has the app installed (Chrome, Edge: they then have no prompt) */
+  | 'elsewhere'
   /** The browser has an install prompt to show (Chrome, Edge) */
   | 'prompt'
   /** iPhone and iPad: Share, then Add to Home Screen (there is no API) */
   | 'ios'
   /** Safari on a Mac: File, then Add to Dock (there is no API) */
   | 'mac-safari'
-  /** No way to install from here (Firefox, say) */
+  /** No way to install from here that we know of (Firefox, say) */
   | 'none'
 
 /** What the mode is worked out from, so it can be tested */
 export interface InstallEnvironment {
   standalone: boolean
   hasPrompt: boolean
+  /** The browser says the app is installed on this device */
+  installedHere: boolean
   userAgent: string
   maxTouchPoints: number
 }
@@ -46,7 +50,9 @@ export function isIosApp(env: InstallEnvironment): boolean {
 
 export function installModeFor(env: InstallEnvironment): InstallMode {
   if (env.standalone) return 'installed'
+  // (a prompt is only offered while the app is not installed, so it is the newer word of the two)
   if (env.hasPrompt) return 'prompt'
+  if (env.installedHere) return 'elsewhere'
   const { userAgent } = env
   if (isIos(env)) return 'ios'
   const isSafari =
@@ -59,27 +65,54 @@ export function installModeFor(env: InstallEnvironment): InstallMode {
 export const INSTALL_CHANGE_EVENT = 'chordless:install-change'
 
 let deferredPrompt: BeforeInstallPromptEvent | null = null
-let installed = false
+let installedHere = false
 
 window.addEventListener('beforeinstallprompt', event => {
   event.preventDefault()
   deferredPrompt = event as BeforeInstallPromptEvent
+  installedHere = false
   window.dispatchEvent(new Event(INSTALL_CHANGE_EVENT))
 })
 
 window.addEventListener('appinstalled', () => {
   deferredPrompt = null
-  installed = true
+  installedHere = true
   window.dispatchEvent(new Event(INSTALL_CHANGE_EVENT))
 })
+
+/** Lists the installed apps the manifest names in `related_applications`: this one (not in the DOM types) */
+interface RelatedAppsNavigator {
+  getInstalledRelatedApps?(): Promise<unknown[]>
+}
+
+/**
+ * Ask the browser whether the app is installed on this device. A tab is not told any other way: what it sees is only
+ * that no prompt comes, as in a browser that cannot install. Chrome and Edge answer (Android, and from version 140 on
+ * a computer), and only if the manifest names the app by its full id, so not at another address than the real one.
+ */
+export async function checkInstalledHere(
+  browser: RelatedAppsNavigator = navigator as RelatedAppsNavigator
+): Promise<void> {
+  try {
+    const apps = await browser.getInstalledRelatedApps?.()
+    if (!apps?.length) return
+  } catch (error) {
+    // (it refuses in a frame, say)
+    console.warn('Could not ask whether the app is installed:', error)
+    return
+  }
+  installedHere = true
+  window.dispatchEvent(new Event(INSTALL_CHANGE_EVENT))
+}
+void checkInstalledHere()
 
 function currentEnvironment(): InstallEnvironment {
   return {
     standalone:
-      installed ||
       window.matchMedia('(display-mode: standalone)').matches ||
       (navigator as Navigator & { standalone?: boolean }).standalone === true,
     hasPrompt: deferredPrompt !== null,
+    installedHere,
     userAgent: navigator.userAgent,
     maxTouchPoints: navigator.maxTouchPoints,
   }

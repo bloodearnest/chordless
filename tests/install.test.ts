@@ -1,5 +1,6 @@
 import { expect } from '@open-wc/testing'
 import {
+  checkInstalledHere,
   currentInstallMode,
   INSTALL_CHANGE_EVENT,
   type InstallEnvironment,
@@ -23,6 +24,7 @@ const FIREFOX = 'Mozilla/5.0 (X11; Linux x86_64; rv:126.0) Gecko/20100101 Firefo
 const env = (overrides: Partial<InstallEnvironment>): InstallEnvironment => ({
   standalone: false,
   hasPrompt: false,
+  installedHere: false,
   userAgent: FIREFOX,
   maxTouchPoints: 0,
   ...overrides,
@@ -36,6 +38,14 @@ describe('installModeFor', () => {
 
   it('offers the browser prompt when it has one', () => {
     expect(installModeFor(env({ hasPrompt: true, userAgent: MAC_CHROME }))).to.equal('prompt')
+  })
+
+  it('says the app is on the device in a tab of a browser that has it installed', () => {
+    const tab = env({ installedHere: true, userAgent: MAC_CHROME })
+    expect(installModeFor(tab)).to.equal('elsewhere')
+    expect(installModeFor({ ...tab, standalone: true })).to.equal('installed')
+    // A prompt is only offered when it is not installed (any more)
+    expect(installModeFor({ ...tab, hasPrompt: true })).to.equal('prompt')
   })
 
   it('gives the Share instructions on an iPhone, and on an iPad that calls itself a Mac', () => {
@@ -98,13 +108,34 @@ describe('the install prompt', () => {
     expect(await promptInstall()).to.equal(false)
   })
 
-  it('is installed once the browser says so, whatever the prompt', async () => {
+  it('is on the device once the browser says so, whatever the prompt, but this is still a tab', async () => {
     window.dispatchEvent(promptEvent('accepted'))
     const seen = changes()
     window.dispatchEvent(new Event('appinstalled'))
     expect(seen).to.have.length(1)
-    expect(currentInstallMode()).to.equal('installed')
+    expect(currentInstallMode()).to.equal('elsewhere')
     expect(await promptInstall()).to.equal(false)
+  })
+
+  it('asks the browser whether the app is installed', async () => {
+    // (the prompt says it is not, and turning it down leaves no prompt)
+    window.dispatchEvent(promptEvent('dismissed'))
+    await promptInstall()
+    const before = currentInstallMode()
+    expect(before).to.not.equal('elsewhere')
+
+    const seen = changes()
+    await checkInstalledHere({})
+    await checkInstalledHere({ getInstalledRelatedApps: async () => [] })
+    await checkInstalledHere({
+      getInstalledRelatedApps: () => Promise.reject(new Error('in a frame')),
+    })
+    expect(currentInstallMode()).to.equal(before)
+    expect(seen).to.have.length(0)
+
+    await checkInstalledHere({ getInstalledRelatedApps: async () => [{ platform: 'webapp' }] })
+    expect(currentInstallMode()).to.equal('elsewhere')
+    expect(seen).to.have.length(1)
   })
 })
 
