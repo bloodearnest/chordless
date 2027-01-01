@@ -13,6 +13,7 @@ import { readBody, readBodyAsSent } from './request.ts'
 import { notifySongShares } from './share-notify.ts'
 import { metadata, SONG_WORDS, songState, songUpload } from './song-contract.ts'
 import { insertInto, query, setting, sql } from './sql.ts'
+import { type VersionColumns, versionColumns, versionIn } from './version-columns.ts'
 
 const MAX_BUNDLE_BYTES = 8 * 1024 * 1024
 
@@ -22,7 +23,7 @@ export interface LibraryAccess {
   account_id: string | null
   role: string | null
 }
-export interface SongRow {
+interface SongColumns {
   song_uuid: string
   song_id: string
   title: string
@@ -30,8 +31,6 @@ export interface SongRow {
   song_key: string | null
   licence: string | null
   is_default: number
-  variant_of: string | null
-  variant_label: string
   import_source: string | null
   has_score: number | null
   generator: number | null
@@ -45,6 +44,7 @@ export interface SongRow {
   modified_at: string
   deleted_at: string | null
 }
+export type SongRow = SongColumns & VersionColumns
 export function song(row: SongRow) {
   const known = {
     songUuid: row.song_uuid,
@@ -54,8 +54,7 @@ export function song(row: SongRow) {
     key: row.song_key,
     licence: row.licence,
     isDefault: row.is_default === 1,
-    variantOf: row.variant_of,
-    variantLabel: row.variant_label,
+    ...versionIn(row),
     importSource: row.import_source,
     hasScore: row.has_score === null ? null : row.has_score === 1,
     generator: row.generator,
@@ -94,8 +93,7 @@ export function sideOf(row: SongRow): WriteSide {
     key: row.song_key,
     licence: row.licence,
     isDefault: row.is_default === 1,
-    variantOf: row.variant_of,
-    variantLabel: row.variant_label,
+    ...versionIn(row),
     generator: row.generator,
     contentHash: row.content_hash,
   }
@@ -401,8 +399,8 @@ export async function putSong(
     current.song_key === meta.key &&
     current.licence === meta.licence &&
     current.is_default === (meta.isDefault ? 1 : 0) &&
-    current.variant_of === meta.variantOf &&
-    current.variant_label === meta.variantLabel &&
+    versionIn(current).variantOf === meta.variantOf &&
+    versionIn(current).variantLabel === meta.variantLabel &&
     current.import_source === importSource &&
     current.has_score === hasScore &&
     current.generator === generator &&
@@ -432,8 +430,7 @@ export async function putSong(
     song_key: meta.key,
     licence: meta.licence,
     is_default: meta.isDefault ? 1 : 0,
-    variant_of: meta.variantOf,
-    variant_label: meta.variantLabel,
+    ...(await versionColumns(db, current, meta)),
     import_source: importSource,
     has_score: hasScore,
     generator,
