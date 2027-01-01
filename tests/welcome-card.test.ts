@@ -121,6 +121,9 @@ describe('welcome-card', () => {
     card._installMode = 'installed'
     await card.updateComplete
     expect(install()).to.equal(null)
+    card._installMode = 'elsewhere'
+    await card.updateComplete
+    expect(install()).to.equal(null)
     card._installMode = 'none'
     await card.updateComplete
     expect(install()).to.equal(null)

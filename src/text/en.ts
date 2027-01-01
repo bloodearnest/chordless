@@ -994,13 +994,15 @@ about-install-heading = Install
 about-install-button = Install Chordless
 about-install-done = Installed
 about-install-done-detail = Running as an installed app.
+# In a browser tab, on a device that has the app installed.
+about-install-elsewhere-detail = The app is on this device, and this is a browser tab. Open Chordless from your apps to use it full screen.
 about-install-not = Not installed
 about-install-not-detail = Install it to open full screen and keep its data safe.
 # For an iPhone or iPad.
 about-install-ios-detail = Tap the Share button, then Add to Home Screen. The installed app keeps its own data, so you will sign in again in it.
 about-install-mac-detail = In the menu bar, choose File, then Add to Dock.
 about-install-cannot = Can't install here
-about-install-cannot-detail = This browser has no way to install the app.
+about-install-cannot-detail = This browser does not offer to install the app. If you have installed it already, open it from your apps.
 
 about-storage-heading = Storage on this device
 about-data-heading = Your data on this device

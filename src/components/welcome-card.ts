@@ -165,7 +165,7 @@ export class WelcomeCard extends LitElement {
 
   _renderInstall() {
     const mode = this._installMode
-    if (mode === 'installed' || mode === 'none') return nothing
+    if (mode === 'installed' || mode === 'elsewhere' || mode === 'none') return nothing
 
     const separateData = mode === 'prompt' ? '' : ` ${t('welcome-install-separate-data')}`
 

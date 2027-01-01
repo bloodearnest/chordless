@@ -254,7 +254,14 @@ describe('device-status', () => {
   describe('install', () => {
     it('says each way it can be, and offers to install when the browser can', async () => {
       const el = await show()
-      for (const mode of ['installed', 'prompt', 'ios', 'mac-safari', 'none'] as const) {
+      for (const mode of [
+        'installed',
+        'elsewhere',
+        'prompt',
+        'ios',
+        'mac-safari',
+        'none',
+      ] as const) {
         el._installMode = mode
         expect(el._installStatus().state, mode).to.equal(mode)
       }

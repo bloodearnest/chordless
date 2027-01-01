@@ -24,6 +24,13 @@ test('every shortcut goes to a page of the app, and has a real icon', () => {
   }
 })
 
+test('names itself as a related app, by its full id, so that a tab can ask whether it is installed', () => {
+  const [itself] = manifest.related_applications
+  assert.equal(itself.platform, 'webapp')
+  assert.ok(existsSync(`public${itself.url}`))
+  assert.equal(itself.id, new URL(manifest.id, 'https://chordless.app').href)
+})
+
 test('opening a ChordPro file goes to the import page, for the extensions a chart has', () => {
   const [handler] = manifest.file_handlers
   assert.equal(handler.action, '/import-song')

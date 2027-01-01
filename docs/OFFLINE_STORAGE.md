@@ -34,7 +34,8 @@ opened in Safari until it is installed. Allow "Continue in Safari anyway" for th
 (people borrow an iPad, or are mid-rota). Never over a setlist (the home page only). Detect
 iOS with the user agent or, for iPadOS (which reports as a Mac), maxTouchPoints > 1.
 The platform detection, the Chromium prompt and the instructions already exist in
-src/js/app/install.ts and the welcome card: reuse them. Skip when already installed. Installing
+src/js/app/install.ts and the welcome card: reuse them. Skip when already installed (a tab in Chrome or Edge
+is told so by `getInstalledRelatedApps()`; Safari has no way to tell). Installing
 also lets Chrome grant persistent storage.
 
 ## Recovering after the storage has been cleared
