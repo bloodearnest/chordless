@@ -41,6 +41,16 @@ test('no message is in the catalogue twice (Fluent keeps the first and logs an e
   assert.deepEqual(twice, [])
 })
 
+test('a version of a song is not called a variant (docs/COPY.md)', () => {
+  const said = catalogue.split('\n').filter(line => !line.startsWith('#'))
+  // (the names of messages and of what is put in them still say it)
+  const words = said.map(line => line.replace(/^[a-z][\w-]* =/, '').replace(/\{ *\$[^}]*\}/g, ''))
+  assert.deepEqual(
+    words.filter(line => /variant/i.test(line)),
+    []
+  )
+})
+
 test('every message the code asks for is in the catalogue', () => {
   const ids = new Set(listMessages(MODULE).map(message => message.id))
   const missing: string[] = []

@@ -105,7 +105,7 @@ describe('song-bar', () => {
     element.hasVersions = true
     await settled(element)
     const button = box(element, 'version')
-    expect(button.getAttribute('aria-label')).to.equal('Choose the variant for this setlist')
+    expect(button.getAttribute('aria-label')).to.equal('Choose the version for this setlist')
     let asked = 0
     element.addEventListener(SongBarVersionEvent.type, () => asked++)
     button.click()
@@ -115,7 +115,7 @@ describe('song-bar', () => {
   it('offers them for a song with only one, to whoever may edit it from there', async () => {
     const element = await show({ editsInVersions: true })
     expect(box(element, 'version').getAttribute('aria-label')).to.equal(
-      'Choose the variant for this setlist, or edit the song'
+      'Choose the version for this setlist, or edit the song'
     )
     expect(root(element).querySelector('[data-menu="edit"]')).to.equal(null)
   })

@@ -17,7 +17,7 @@ for (const [width, height] of [
     await expect(song).toContainText('Bravo')
     await page.getByRole('button', { name: 'Edit chart' }).click()
     const question = page.locator('song-editor app-modal[open]')
-    await question.getByRole('radio', { name: 'Making a new variant' }).check()
+    await question.getByRole('radio', { name: 'Making a new version' }).check()
     await question.getByRole('button', { name: 'Next' }).click()
 
     const editor = page.locator('chart-editor')
@@ -26,7 +26,7 @@ for (const [width, height] of [
     // It fits: nothing runs off the side, and Save can be got to
     const body = editor.locator('.modal-body')
     expect(await body.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0)
-    const button = editor.getByRole('button', { name: 'Save as a variant' })
+    const button = editor.getByRole('button', { name: 'Save as a new version' })
     // (nor does it scroll, on the smallest phone that runs iOS 17)
     if (width >= 375)
       expect(await body.evaluate(el => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(0)
@@ -36,7 +36,7 @@ for (const [width, height] of [
       await page.screenshot({ path: `${process.env.EDITOR_SHOTS}/editor-${width}.png` })
 
     await text.fill((await text.inputValue()).replace('Bravo [G]verse', 'Bravo [Em7]refrain'))
-    await editor.getByRole('textbox', { name: 'Variant name' }).fill('Evening')
+    await editor.getByRole('textbox', { name: 'Version name' }).fill('Evening')
     await button.click()
 
     // The library shows the new variant, and the one it was made from is as it was

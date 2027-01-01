@@ -308,7 +308,7 @@ describe('the library view', () => {
       })
       await open()
       expect(titles()).to.have.length(1)
-      expect(titles()[0]).to.contain('2 variants')
+      expect(titles()[0]).to.contain('2 versions')
 
       searchBox().value = 'acoustic'
       searchBox().dispatchEvent(new Event('input'))

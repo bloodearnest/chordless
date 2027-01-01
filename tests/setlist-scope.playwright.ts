@@ -122,7 +122,7 @@ for (const [width, height] of [
     await enterEditMode(page)
     await expect(key).toHaveClass(/for-everyone/)
     const bar = page.locator('#song-bar')
-    await expect(bar.getByRole('button', { name: /^Choose the variant/ })).toHaveClass(
+    await expect(bar.getByRole('button', { name: /^Choose the version/ })).toHaveClass(
       /for-everyone/
     )
     await expect(bar.getByRole('button', { name: /^Annotation/ })).toHaveClass(/for-everyone/)

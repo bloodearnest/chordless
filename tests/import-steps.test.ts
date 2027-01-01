@@ -651,7 +651,7 @@ describe('import-steps', () => {
           .map(({ variantLabel }) => variantLabel)
       const first = await mine('Named new')
       const one = await steps(own('Named new'))
-      expect(one.$('.name').getAttribute('aria-label')).to.equal('Name for the new variant')
+      expect(one.$('.name').getAttribute('aria-label')).to.equal('Name for the new version')
       type(one.$('.name'), ' Acoustic ')
       await one.press('.next')
       await one.save('.skip')

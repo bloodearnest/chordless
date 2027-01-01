@@ -115,7 +115,7 @@ the support details in Contact, the warning about a doubtful date in an email (`
 Where a list of options has its words in a module (`PLAYS`, `PITCHES`, `TUNINGS`, `FONT_CHOICES`, `TINT_PRESETS`), each `label` is a getter that asks for its message, so that an edit in the
 dev editor shows at once.
 
-**The words chosen** for the things the app is about: a song's alternatives are its **variants**, never "versions" (a version is the same song at another time); a church's
+**The words chosen** for the things the app is about: a song's alternatives are its **versions** (the owner, 2027-01-01; they were "variants"). The same song at another time is never called a version: it is an earlier **chart** in its history, or this device's **copy** and the library's where both were changed; a church's
 people are **team members**, worship leaders and admins; and "space" is kept off the screen, but for **Personal Space**.
 
 New messages go in the catalogue, not in a template. Keep what only the developer needs (an error's

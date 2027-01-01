@@ -157,7 +157,9 @@ for (const { width, height } of MOBILE_VIEWPORTS) {
     )
     const songs = songsList(page)
     await expect(songs.nth(0)).toContainText('The emailed chart:')
-    await expect(songs.nth(0).getByRole('button', { name: 'Import it as a variant' })).toBeVisible()
+    await expect(
+      songs.nth(0).getByRole('button', { name: 'Import it as a new version' })
+    ).toBeVisible()
     await expect(songs.nth(1)).toContainText('Not in your library')
     const fits = async () =>
       expect(

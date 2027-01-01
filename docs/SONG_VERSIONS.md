@@ -1,7 +1,7 @@
 # Song versions: one source each, chosen by song first
 
 **Built**, but for the editor (CHART_EDITOR.md) and some tidying ("Slices", below). Settled with the user on 2026-12-23; the decisions are at the end.
-**This page says "version" for what the app calls a variant** (the user, 2026-12-25: "variant" everywhere). In the app a "version" is only the same song at another time, in its history. (`VARIANTS.md`, which came before this page, is in the git history.)
+**The app says "version" too** (the owner, 2027-01-01; from 2026-12-25 until then it said "variant", and some of the code still does). The same song at another time is an earlier "chart" in its history, or a "copy" (COPY.md). (`VARIANTS.md`, which came before this page, is in the git history.)
 
 ## Why
 
@@ -180,7 +180,7 @@ In a song's details (`src/components/song-versions.ts`, `src/js/library/song-ver
   all of them play a deleted one, what is in its place: a version with its CCLI number, if there is one. A setlist that plays the default is listed when another is chosen, but not ticked. The key and tempo stay as they were shown, a structure is taken off, and Undo puts them back. Setlists that have been are never offered: they say what was
   played. Only those the person may change are listed, another team's by their role in it.
 - **A deleted song in a setlist** says so over its chart (`<deleted-song-note>`), and offers whoever may change it what the library has instead: another version of it, or the same song that came again, by its CCLI number
-  or title (`replacementFor`). It suggests one with the CCLI number of the one deleted, or else the default, and "Choose another variant" opens the list of them (`<song-version-dialog>`). It is changed as by the version button, with the same Undo.
+  or title (`replacementFor`). It suggests one with the CCLI number of the one deleted, or else the default, and "Choose another version" opens the list of them (`<song-version-dialog>`). It is changed as by the version button, with the same Undo.
 - **Merge another song into this one** (`linkSong`): all of it is one write (`saveTogether`; IMPORT_WIZARD.md, "Saved whole"), so one that is broken off leaves the two songs as they were. every version of the other takes this song's id and title, and its CCLI number if it has none. Their details (artist, copyright, tempo, time) are shared unless that is unticked: each fills in what the other lacks. A chart from
   SongSelect is the authority on them and is never changed by this.
 - **Making another version the default** (`makeDefault`) is one write too, so that a song is never left without one.
@@ -276,4 +276,4 @@ Edits make a lead sheet version, by the same rules as above. Chords and words ar
 4. **When an edited version is made the default**, the app says how many upcoming setlists still play the import and offers to change them; never
    silently.
 5. ~~The names people see: "SongSelect ChordPro" and "SongSelect Leadsheet".~~ Replaced on 2026-12-26: see "What people see". An edited version has the name its maker gives it.
-6. **People see "variant"**, not "version" (2026-12-25).
+6. **People see "version"** (2027-01-01), where they saw "variant" from 2026-12-25.

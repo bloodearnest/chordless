@@ -51,7 +51,7 @@ test('the toast names the song when it is one, and takes the person to its page'
   const [message, options] = clashToast([song('a b', 1, 'Amazing Grace')], url => went.push(url))
   assert.equal(
     message,
-    '"Amazing Grace" was changed in two places. This device keeps its own version until you choose.'
+    '"Amazing Grace" was changed in two places. This device keeps its own copy until you choose.'
   )
   assert.equal(options.action?.label, 'Choose')
   options.action?.run()
@@ -63,7 +63,7 @@ test('the toast counts the songs when they are several, and takes the person to 
   const [message, options] = clashToast([song('a'), song('b'), song('c')], url => went.push(url))
   assert.equal(
     message,
-    '3 songs were changed in two places. This device keeps its own versions until you choose.'
+    '3 songs were changed in two places. This device keeps its own copies until you choose.'
   )
   options.action?.run()
   assert.deepEqual(went, ['/songs?clash'])

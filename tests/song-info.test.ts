@@ -383,11 +383,11 @@ describe('song-info', () => {
     const only = await show({ song: song(), appearances: [play], songPlays: 1 })
     expect(all(only)).to.equal(null)
     const some = text(await show({ song: song(), appearances: [play], songPlays: 9 }))
-    expect(some).to.contain('Times Played 1 The song, in any variant: 9 times')
+    expect(some).to.contain('Times Played 1 The song, in any version: 9 times')
     expect(some).to.not.contain("hasn't been played")
     const never = text(await show({ song: song(), appearances: [], songPlays: 1 }))
-    expect(never).to.contain('Times Played 0 The song, in any variant: once')
-    expect(never).to.contain("Recent Plays This variant hasn't been played yet.")
+    expect(never).to.contain('Times Played 0 The song, in any version: once')
+    expect(never).to.contain("Recent Plays This version hasn't been played yet.")
   })
 
   it('shows a play with nothing to say of leader or key without a meta line', async () => {

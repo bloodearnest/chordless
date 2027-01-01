@@ -82,7 +82,7 @@ describe('song-clash', () => {
     const { element } = await page(data())
     expect(text(element)).to.contain('"Song" was changed in two places')
     expect(text(element)).to.contain(
-      "This device and Grace Church's library each have their own version"
+      "This device and Grace Church's library each have their own copy"
     )
     const lines = [...(element.shadowRoot?.querySelectorAll('.lines') ?? [])]
     expect(lines.map(group => group.querySelector('h3')?.textContent)).to.deep.equal([
@@ -105,7 +105,7 @@ describe('song-clash', () => {
   it("sends this device's version when that is chosen, and then goes to the song", async () => {
     routed()
     const { element, chosen } = await page(data())
-    expect(buttons(element)[0].textContent?.trim()).to.equal('Use the version on this device')
+    expect(buttons(element)[0].textContent?.trim()).to.equal('Use the copy on this device')
     buttons(element)[0].click()
     await new Promise(resolve => setTimeout(resolve, 20))
     expect(chosen).to.deep.equal([{ choice: 'device', keepDevice: true }])
@@ -116,7 +116,7 @@ describe('song-clash', () => {
     routed()
     const { element, chosen } = await page(data())
     const [, library] = buttons(element)
-    expect(library.textContent?.trim()).to.equal("Use the version in Grace Church's library")
+    expect(library.textContent?.trim()).to.equal("Use the copy in Grace Church's library")
     const [keep, discard] = [...(element.shadowRoot?.querySelectorAll('input[type=radio]') ?? [])] as HTMLInputElement[] // biome-ignore format: one line
     expect(keep.checked, 'keeping is the default').to.equal(true)
     expect(text(element)).to.not.contain("can't be undone")
@@ -136,7 +136,7 @@ describe('song-clash', () => {
     await element.updateComplete
     const [, library] = buttons(element)
     expect(library.textContent?.trim()).to.equal(
-      "Discard and use the version in Grace Church's library"
+      "Discard and use the copy in Grace Church's library"
     )
     expect(library.classList.contains('danger')).to.equal(true)
     expect(text(element)).to.contain(
@@ -175,7 +175,7 @@ describe('song-clash', () => {
   it("offers only the library's version to someone who may not write to it", async () => {
     const { element } = await page(data({ canSend: false }))
     expect(buttons(element).map(button => button.textContent?.trim())).to.deep.equal([
-      "Use the version in Grace Church's library",
+      "Use the copy in Grace Church's library",
     ])
   })
 
@@ -205,7 +205,7 @@ describe('song-clash', () => {
     )
     expect(rows).to.deep.equal([
       ['Title', 'Old name', 'New name'],
-      ['Name of this variant', 'None', 'Acoustic'],
+      ['Name of this version', 'None', 'Acoustic'],
       ['Shown first', 'No', 'Yes'],
       ['Where it came from', 'SongSelect lead sheet', 'None'],
     ])
@@ -238,7 +238,7 @@ describe('song-clash', () => {
     await element.updateComplete
     expect(text(element)).to.not.contain("can't be undone")
     expect(buttons(element)[1].textContent?.trim()).to.equal(
-      "Use the version in Grace Church's library"
+      "Use the copy in Grace Church's library"
     )
   })
 
@@ -332,7 +332,7 @@ describe('song-clash', () => {
     })
     const link = listed.element.shadowRoot?.querySelector('li a')
     expect(link?.getAttribute('href')).to.equal('/songs/a%20b?clash')
-    expect(link?.textContent).to.contain('Choose a version of "Song"')
+    expect(link?.textContent).to.contain('Choose a copy of "Song"')
     expect(link?.textContent).to.contain('your library')
     const empty = await page(undefined, { uuid: '', list: [] })
     expect(text(empty.element)).to.contain('No songs are waiting for a choice.')

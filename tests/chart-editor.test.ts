@@ -100,7 +100,7 @@ describe('chart-editor', () => {
     list.addEventListener(SongVersionsChangedEvent.type, () => changed++)
     await edit()
     expect($<HTMLTextAreaElement>('textarea')?.value).to.equal(CHART)
-    expect(text()).to.contain('The chart is in G. Your changes are saved as a new variant')
+    expect(text()).to.contain('The chart is in G. Your changes are saved as a new version')
     expect(text()).to.not.contain('no sheet music')
     // (with nothing changed there is nothing to save)
     expect($<HTMLButtonElement>('.save')?.disabled).to.equal(true)
@@ -142,7 +142,7 @@ describe('chart-editor', () => {
     // Edited again, it is that variant that changes, and there is no asking whether to make it the default
     await waitUntil(() => inList('.edit').length === 2, 'the list to have it')
     await edit(0)
-    expect(text()).to.contain('saved to this variant')
+    expect(text()).to.contain('saved to this version')
     expect($('.default')).to.equal(null)
     await type(CHART.replace('[C]', '[D]'))
     save()
@@ -177,7 +177,7 @@ describe('chart-editor', () => {
     await db.saveScore(scoreRecord(song.uuid, xml, 'G'))
     await open()
     await edit()
-    expect(text()).to.contain('The new variant will have no sheet music and no bar grid.')
+    expect(text()).to.contain('The new version will have no sheet music and no bar grid.')
   })
 
   it('refuses what is not a chart of the song, says why, and keeps what was typed', async () => {
@@ -335,7 +335,7 @@ describe('chart-editor', () => {
     must($<HTMLInputElement>('.default input')).click()
     save()
     await waitUntil(() => shownToast()?.message.includes('setlist to come'), 'the message')
-    expect(shownToast()?.message).to.contain('1 setlist to come plays another variant')
+    expect(shownToast()?.message).to.contain('1 setlist to come plays another version')
   })
 
   it('says so when the chart is not there to be edited, or an edit cannot be undone', async () => {

@@ -120,7 +120,7 @@ describe('song-card', () => {
       const label = async (over: Partial<SongCardSong>) =>
         text(await show({ song: song(over) }), '.variant-label')
       expect(await label({ variantLabel: 'Acoustic', versions: versions(3) })).to.equal(
-        '3 variants'
+        '3 versions'
       )
       expect(await label({ variantLabel: 'Acoustic', versions: versions(1) })).to.equal('Acoustic')
       expect(await label({ variantLabel: 'Original', versions: versions(1) })).to.equal(undefined)
@@ -418,13 +418,13 @@ describe('song-card', () => {
         text(await show({ song: song({ versions, foundIn }), search }), '.match')
       const same = { title: 'Amazing Grace', artist: 'John Newton' }
       expect(await found({ ...same, variantLabel: 'Acoustic' }, 'acoustic')).to.equal(
-        'VariantAcoustic'
+        'VersionAcoustic'
       )
       expect(await found({ ...same, title: 'New Britain' }, 'britain')).to.equal(
-        'VariantNew Britain'
+        'VersionNew Britain'
       )
       expect(await found({ ...same, artist: 'Chris Tomlin' }, 'tomlin')).to.equal(
-        'VariantChris Tomlin'
+        'VersionChris Tomlin'
       )
       expect(await found({ ...same, parsed }, 'blind')).to.contain('Was blind but now I see')
       // (the card's own title says why it was found)

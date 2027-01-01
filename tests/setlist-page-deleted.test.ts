@@ -43,7 +43,7 @@ describe('a setlist with a song that was deleted', () => {
       const setlist = await rig.open(2, {}, { songIndex: 0 })
       const playing = async () => must(must(await rig.db.getSetlist(setlist.id)).songs[0]).songUuid
       await waitUntil(() => button(), 'It offers nothing')
-      expect(said()).to.contain('This variant was deleted from the library.')
+      expect(said()).to.contain('This version was deleted from the library.')
       expect(must(button()).textContent).to.contain('Play “Leadsheet” instead, still in G')
       expect(note(1)).to.equal(null)
       const keyOf = async () => must(must(await rig.db.getSetlist(setlist.id)).songs[0]).key
@@ -119,7 +119,7 @@ describe('a setlist with a song that was deleted', () => {
         proto.getSong = getSong
       }
       await waitUntil(() => shownToast())
-      expect(must(shownToast()).message).to.contain("Couldn't change the variant")
+      expect(must(shownToast()).message).to.contain("Couldn't change the version")
       must(must(shownToast()).action).run()
       await waitUntil(() => rig.page.songs[0]?._setlistEntry.songUuid === now)
       // (what is not there cannot be played)

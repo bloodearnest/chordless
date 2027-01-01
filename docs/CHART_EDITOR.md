@@ -124,7 +124,7 @@ editor for a day, and that was not a good idea (the owner). So holding a line in
   variant it is, so that importing finds it.
 - **Everything on the chart that is annotated is pressed and held** (`src/js/long-press.ts`), never tapped: swipes and stray taps opened the editors. A right click does the same, and Enter on
   the keyboard. As a hold cannot be seen, a toast says so ("Right-click", on a device used with a mouse) each time edit mode is turned on, with "Don’t show again", which is kept on the device (`src/js/setlist/edit-hint.ts`).
-- **It asks first what one is doing**: *fixing a mistake*, or *making a new variant*. A variant that an edit made is itself changed, and nothing is asked.
+- **It asks first what one is doing**: *fixing a mistake*, or *making a new version*. A variant that an edit made is itself changed, and nothing is asked.
 - **Then**: "just this verse" (below), which is asked there too.
 
 ### Fixing a mistake (the owner, 2026-12-28; built 2026-12-29)

@@ -10,7 +10,7 @@ describe('song-clash-view', () => {
     const view = await fixture<SongClashView>(
       html`<song-clash-view .route=${{ name: 'song-clash', songUuid: 's1' }}></song-clash-view>`
     )
-    expect(view.querySelector('app-header')?.getAttribute('heading')).to.equal('Choose a version')
+    expect(view.querySelector('app-header')?.getAttribute('heading')).to.equal('Choose a copy')
     expect((view.querySelector('song-clash') as SongClash).uuid).to.equal('s1')
   })
 
