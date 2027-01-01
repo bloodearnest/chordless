@@ -19,6 +19,7 @@ export class BarButton extends LitElement {
   static override properties = {
     icon: { type: String },
     label: { type: String },
+    name: { type: String },
     value: { type: String },
     words: { type: String },
     everyone: { type: Boolean },
@@ -28,6 +29,8 @@ export class BarButton extends LitElement {
   declare icon: IconName
   /** What it is, and what is chosen, in full: for a screen reader, and on hover */
   declare label: string
+  /** What the value is of ("Capo"), before it where there is room */
+  declare name: string
   /** What is chosen, short enough to be there on a phone too */
   declare value: string
   /** What it is, or what is chosen, shown only where there is room */
@@ -41,6 +44,7 @@ export class BarButton extends LitElement {
     super()
     this.icon = 'edit'
     this.label = ''
+    this.name = ''
     this.value = ''
     this.words = ''
     this.everyone = false
@@ -83,13 +87,19 @@ export class BarButton extends LitElement {
     app-icon {
       flex: none;
     }
+    .value,
+    .name,
     .words {
-      display: none;
       min-width: 0;
       overflow: hidden;
       text-overflow: ellipsis;
     }
+    .name,
+    .words {
+      display: none;
+    }
     @media (min-width: 48rem) {
+      .name,
       .words {
         display: inline;
       }
@@ -108,7 +118,7 @@ export class BarButton extends LitElement {
       aria-haspopup=${this.list ? 'listbox' : nothing}
       aria-label=${label}
       title=${label}
-    ><app-icon name=${this.icon} size="20"></app-icon>${this.value ? html`<span>${this.value}</span>` : nothing}${this.words ? html`<span class="words">${this.words}</span>` : nothing}</button>`
+    ><app-icon name=${this.icon} size="20"></app-icon>${this.name ? html`<span class="name">${this.name}</span>` : nothing}${this.value ? html`<span class="value">${this.value}</span>` : nothing}${this.words ? html`<span class="words">${this.words}</span>` : nothing}</button>`
   }
 }
 

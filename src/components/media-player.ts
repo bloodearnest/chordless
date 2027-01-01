@@ -5,7 +5,7 @@ import { t } from '../js/text.ts'
 import './help-tooltip.ts'
 import './app-modal.ts'
 import './icon.ts'
-import { DoubleClickToggleEvent, SongChangeEvent } from '../js/app/app-events.ts'
+import { DoubleClickToggleEvent, PadSetChoiceEvent, SongChangeEvent } from '../js/app/app-events.ts'
 import { RouteChangeEvent } from '../js/app/app-router.ts'
 import { loadMediaPlayerState, saveMediaPlayerState } from '../js/media/media-player-state.ts'
 import {
@@ -22,12 +22,18 @@ import {
   listPadSets,
   type PadSet,
   PadSetChangedEvent,
+  PadSetListUpdatedEvent,
 } from '../js/media/pad-set-service.ts'
 import { isInModalDialog, isTypingInField } from '../js/utils/keyboard.ts'
 import { pointerPosition, trackPointer } from '../js/utils/pointer-drag.ts'
+import type { BarMenuChooseEvent } from './bar-menu.ts'
+import './bar-menu.ts'
 import { MediaSettingsChangeEvent } from './media-player-settings.ts'
 import { mediaPlayerStyles } from './media-player-styles.ts'
 import { edgeTabStyles } from './shared-styles.ts'
+
+/** What the list of a song's pads has for a value to change the default (no pad set has this id) */
+const CHANGE_DEFAULT = 'change-the-default'
 
 type AudioWindow = Window & { webkitAudioContext?: typeof AudioContext }
 
@@ -86,6 +92,7 @@ export class MediaPlayer extends LitElement {
     _padLoadFailed: { state: true },
     _isPadLoading: { state: true },
     _activePadSet: { state: true },
+    _padSets: { state: true },
   }
 
   declare currentKey: string | null
@@ -133,6 +140,8 @@ export class MediaPlayer extends LitElement {
   declare _padLoadFailed: boolean
   declare _isPadLoading: boolean
   declare _activePadSet: PadSet | null
+  /** The pad sets there are to choose from for a song, once the deck has been open (null before) */
+  declare _padSets: PadSet[] | null
 
   bpm: number
   tempoNote: string
@@ -143,6 +152,7 @@ export class MediaPlayer extends LitElement {
   _boundHandleRouteChange?: () => void
   _boundHandleSettingsChange?: (event: MediaSettingsChangeEvent) => void
   _boundHandleSongChange?: (event: SongChangeEvent) => void
+  _boundListPadSets?: () => void
   _boundHandlePadSetChange?: (event?: PadSetChangedEvent) => void
   _activeVolumeControl: 'pad' | 'click' | null
   _sliderX: number
@@ -186,6 +196,7 @@ export class MediaPlayer extends LitElement {
     this._activeDoubleClick = false
     this._activeSongTitle = null
     this._activePadSet = getActivePadSet()
+    this._padSets = null
 
     this._collapsed = saved.collapsed
     this._showingSettings = false
@@ -233,6 +244,8 @@ export class MediaPlayer extends LitElement {
     document.addEventListener(MediaSettingsChangeEvent.type, settingsChange)
     document.addEventListener(SongChangeEvent.type, songChange)
     window.addEventListener(PadSetChangedEvent.type, padSetChange)
+    this._boundListPadSets = () => void this._listPadSets()
+    window.addEventListener(PadSetListUpdatedEvent.type, this._boundListPadSets)
     // Loaded after the page showed its song (a reload straight onto one): catch up
     if (SongChangeEvent.latest) songChange(SongChangeEvent.latest)
   }
@@ -257,6 +270,9 @@ export class MediaPlayer extends LitElement {
     }
     if (this._boundHandleSongChange) {
       document.removeEventListener(SongChangeEvent.type, this._boundHandleSongChange)
+    }
+    if (this._boundListPadSets) {
+      window.removeEventListener(PadSetListUpdatedEvent.type, this._boundListPadSets)
     }
     if (this._boundHandlePadSetChange) {
       window.removeEventListener(PadSetChangedEvent.type, this._boundHandlePadSetChange)
@@ -372,6 +388,12 @@ export class MediaPlayer extends LitElement {
     this._activePadSet = padSet
   }
 
+  /** The pad sets to choose from: only looked for once they can be seen */
+  async _listPadSets(): Promise<void> {
+    if (this._collapsed || !this._padsEnabled) return
+    this._padSets = await listPadSets()
+  }
+
   async _handlePadSetChange(_event?: PadSetChangedEvent): Promise<void> {
     await this._updatePadSetForSong()
     this._padLoadFailed = false
@@ -391,6 +413,8 @@ export class MediaPlayer extends LitElement {
   override updated(changedProperties: PropertyValues<this>): void {
     super.updated(changedProperties)
     this.toggleAttribute('active', this.isActive)
+    if (changedProperties.has('_collapsed') || changedProperties.has('_padsEnabled'))
+      void this._listPadSets()
 
     // Handle key changes - just update the source, don't auto-switch
     if (changedProperties.has('currentKey') && this.currentKey && !this._padsOn) {
@@ -1097,6 +1121,52 @@ export class MediaPlayer extends LitElement {
     `
   }
 
+  /**
+   * The pads for the song being viewed, if not the usual: remembered for this person, by the page. Only where there is a song that has pads (one
+   * that changes key has none), and another set to choose. A set chosen that is no longer on the device is there, so it can be seen and undone
+   */
+  _renderSongPads() {
+    const own = this._currentPadSetId ?? ''
+    const sets = this._padSets ?? []
+    const usual = getActivePadSet()
+    const anyOther = Boolean(own) || sets.some(set => set.id !== usual?.id)
+    if (!this._currentSongId || this._isOffSetlist() || this._currentChangesKey || !anyOther)
+      return ''
+    const byDefault = usual
+      ? t('player-song-pads-default', { name: usual.name })
+      : t('player-song-pads-default-none')
+    const options = [
+      { value: '', label: byDefault },
+      ...sets.map(({ id, name }) => ({ value: id, label: name })),
+    ]
+    // (not said to be missing before they have been looked for)
+    if (this._padSets && own && !sets.some(({ id }) => id === own))
+      options.push({ value: own, label: t('player-song-pads-missing') })
+    const chosen = options.find(({ value }) => value === own)?.label ?? ''
+    // (the default is every song's, so it is not changed here but in the settings, which this opens)
+    options.push({ value: CHANGE_DEFAULT, label: t('player-song-pads-change-default') })
+    return html`<div class="song-pads">
+      <span aria-hidden="true">${t('player-song-pads')}</span>
+      <bar-menu
+        icon="music"
+        .label=${t('player-song-pads-label', { value: chosen })}
+        .value=${chosen}
+        .heading=${t('player-song-pads')}
+        .current=${own}
+        .options=${options}
+        @bar-menu:choose=${this._chooseSongPads}
+      ></bar-menu>
+    </div>`
+  }
+
+  async _chooseSongPads({ value }: BarMenuChooseEvent): Promise<void> {
+    if (value === CHANGE_DEFAULT) {
+      this._toggleSettings()
+      await this.updateComplete
+      await this.renderRoot.querySelector('media-player-settings')?.showPads()
+    } else document.dispatchEvent(new PadSetChoiceEvent(value || undefined))
+  }
+
   override render() {
     // With neither the pads nor the click on offer, there are only the keys and the settings
     const anything = this._padsEnabled || this._metronomeGlobalEnabled
@@ -1121,7 +1191,7 @@ export class MediaPlayer extends LitElement {
               ${this._renderDisplay()}
               <div class="mixer">
                 ${this._metronomeGlobalEnabled ? this._renderClickChannel() : ''}
-                ${this._padsEnabled ? this._renderPadsChannel() : ''}
+                ${this._padsEnabled ? [this._renderPadsChannel(), this._renderSongPads()] : ''}
               </div>
             `
             : ''

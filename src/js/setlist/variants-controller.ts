@@ -9,6 +9,7 @@ import type { ChordlessDB } from '../db.ts'
 import { findSongs } from '../library/song-choice.ts'
 import { getLibrarySongs } from '../library/song-read.ts'
 import { entryPlaying, namesOf } from '../library/song-versions.ts'
+import { mayEditCharts } from '../spaces/team-roles.ts'
 import { t } from '../text.ts'
 import { toast } from '../toast.ts'
 import { errorMessage } from '../utils/errors.ts'
@@ -57,7 +58,7 @@ export class VariantsController {
 
   /**
    * Ask which variant the setlist is to play, whoever may change the song. `songId` is the song to choose from, where the setlist's own
-   * was deleted and came again as another
+   * was deleted and came again as another. Whoever may edit the library's charts is offered that there too
    */
   async choose(index: number, songId = this.#host.songs[index]?.songId): Promise<void> {
     const song = this.#host.songs[index]
@@ -74,7 +75,11 @@ export class VariantsController {
       })
       const [choice] = findSongs(versions)
       if (!choice) return
-      const chosen = await dialog.choose(choice, db, { playing })
+      const space = await this.#host._space()
+      const edits =
+        mayEditCharts(space) && versions.some(({ uuid, missing }) => uuid === playing && !missing)
+      const edit = edits ? (space.team ? 'everyone' : 'me') : undefined
+      const chosen = await dialog.choose(choice, db, edit ? { playing, edit } : { playing })
       if (!chosen || chosen.uuid === playing) return
       await this.#playInstead(song, chosen.uuid)
     } catch (error) {

@@ -335,7 +335,7 @@ help-song-about-this-song-key-capo-and-tempo-text = What you are playing at the 
 help-song-about-this-song-information-label = Information
 help-song-about-this-song-information-text = More about the song, such as who wrote it.
 help-song-about-this-song-player-label = Player
-help-song-about-this-song-player-text = Play a pad or a click track in the song’s key, to help the band start together. Stop it, or expand it for its settings. It can be turned off in its [settings](/media).
+help-song-about-this-song-player-text = Play a pad or a click track in the song’s key, to help the band start together. Stop it, or expand it for its settings, and to choose which of your pad sets plays for this song alone. The default for every song is in its settings. It can be turned off in its [settings](/media).
 help-song-edit-mode-heading = Edit mode
 help-song-edit-mode-intro = Changes to the song are kept behind edit mode, so they cannot happen by accident while you are playing. Turn it on, and the page gets controls for each section of the song, a bar of buttons under the header, and settings for the song. They are described next. Turn it off again to play.
 help-song-edit-mode-edit-label = Edit
@@ -351,17 +351,15 @@ help-song-edit-mode-the-bar-intro = Buttons for the song as a whole. You see the
 help-song-edit-mode-the-bar-show-label = Show
 help-song-edit-mode-the-bar-show-text = Show the whole song as lyrics, chords, both, or its lead sheet if it has one. Sections with no words are folded up when you choose lyrics.
 help-song-edit-mode-the-bar-annotation-label = Annotation
-help-song-edit-mode-the-bar-annotation-text = Write an annotation on the whole song, for yourself or for everyone. Annotations are described below.
+help-song-edit-mode-the-bar-annotation-text = For whoever leads the setlist: write an annotation on the whole song, for everyone. Annotations are described below.
 help-song-edit-mode-the-bar-structure-label = Structure
 help-song-edit-mode-the-bar-structure-text = For whoever leads the setlist: the order the song’s sections are sung in, in this setlist only. The song is shown in that order, and a section you leave out is hidden. Anyone can show it again for themselves in edit mode.
 help-song-edit-mode-the-bar-version-label = Variant
-help-song-edit-mode-the-bar-version-text = When your library has more than one variant of the song, choose which of them this setlist plays.
+help-song-edit-mode-the-bar-version-text = When your library has more than one variant of the song, choose which of them this setlist plays. If you can edit your library’s songs, it is also where you edit this one’s words and chords.
 help-song-edit-mode-the-bar-capo-label = Capo
 help-song-edit-mode-the-bar-capo-text = Choose where your capo goes, with the key the chords are played in at each fret. It is there once you have said you play guitar in [Preferences](/preferences), or turned on the capo there.
 help-song-edit-mode-the-bar-instrument-label = Instrument
 help-song-edit-mode-the-bar-instrument-text = Choose the pitch of your instrument (B♭, E♭ or F), and the chords are written for it. It is there once you have said you play one in [Preferences](/preferences).
-help-song-edit-mode-the-bar-pads-label = Pads
-help-song-edit-mode-the-bar-pads-text = Choose which of your pad sets plays for this song. It is there when the player’s pads are on.
 help-song-edit-mode-the-whole-song-heading = Edit mode: the song’s key and tempo
 help-song-edit-mode-the-whole-song-intro = The key at the top of the page becomes a button. Tap it to open the song’s settings.
 help-song-edit-mode-the-whole-song-song-settings-label = Song settings
@@ -373,7 +371,7 @@ help-song-edit-mode-the-whole-song-tempo-bpm-text = Slow the song down or speed 
 help-song-edit-mode-the-whole-song-reset-label = Reset to Defaults
 help-song-edit-mode-the-whole-song-reset-text = Put the song back as it was: its key, tempo, capo and which sections are shown. It asks first.
 help-song-edit-mode-chords-heading = Edit mode: the song itself
-help-song-edit-mode-chords-intro = Change a song’s words and chords in the library, if you are a worship leader, or the song is in your own space. Edit song is in the bar under the header, and in the song’s details.
+help-song-edit-mode-chords-intro = Change a song’s words and chords in the library, if you are a worship leader, or the song is in your own space. In a setlist, press Variant in the bar under the header. In the library it is Edit song there. It is in the song’s details too.
 help-song-edit-mode-chords-tap-label = Tap a line
 help-song-edit-mode-chords-tap-text = The whole song opens, and a tap on a line opens that. Type its words: a hyphen is where a word moves to the next note, so new words need as many syllables. Tap a chord to change it, in the key you are playing in. Verses that share a line of music on the lead sheet share their chords, so they change together. A song with no lead sheet is edited as text.
 help-song-edit-mode-chords-save-label = Save
@@ -387,7 +385,7 @@ help-song-edit-mode-annotations-the-annotation-text = Type the annotation. “Se
 help-song-edit-mode-annotations-change-or-delete-an-annotation-label = Change or delete an annotation
 help-song-edit-mode-annotations-change-or-delete-an-annotation-text = Press and hold an annotation to change it. Delete takes it off, and you can bring it back with Undo.
 help-song-edit-mode-annotations-an-annotation-for-the-whole-song-label = An annotation for the whole song
-help-song-edit-mode-annotations-an-annotation-for-the-whole-song-text = Use Annotation in the bar under the header. A song needs only one: once it has one, press and hold that to change it.
+help-song-edit-mode-annotations-an-annotation-for-the-whole-song-text = Whoever leads the setlist can use Annotation in the bar under the header. It is always for everyone. A song needs only one: once it has one, press and hold that to change it.
 
 ### The song library
 
@@ -1801,8 +1799,6 @@ settings-label = Song settings
 settings-bpm = BPM:
 settings-bpm-down = Decrease BPM
 settings-bpm-up = Increase BPM
-# A pad set this person chose that is no longer on the device.
-settings-pad-missing = Not on this device
 settings-display-lyrics = Lyrics
 settings-display-chords = Chords
 settings-display-sheet = Lead sheet
@@ -1836,6 +1832,16 @@ player-volume-pad = Pad Volume
 player-volume-click = Click Volume
 player-toggle-click = Toggle click on/off
 player-toggle-pads = Toggle pads on/off
+# The list of pad sets to choose from for the song in view, and the button that opens it ({ $value } is what is chosen).
+player-song-pads = Pads for this song
+player-song-pads-label = Pads for this song: { $value }
+# What a song plays with where none is chosen for it: the set chosen for every song, in the player's settings ({ $name }).
+player-song-pads-default = Default ({ $name })
+player-song-pads-default-none = Default (none)
+# The last of the list: it opens the player's settings.
+player-song-pads-change-default = Change the default…
+# A pad set this person chose that is no longer on the device.
+player-song-pads-missing = Not on this device
 
 ## A setlist's details (the form, and what the dialog says of a setlist)
 
@@ -2501,7 +2507,8 @@ version-choose-key = Key { $key }
 version-choose-found = Matches your search
 # Beside the version of the song that the setlist has now, where another can be chosen for it.
 version-choose-playing = In this setlist
-# A link under the list, to rename, delete or merge the versions.
+# Under the list: a button to edit the song itself, and a link to rename, delete or merge the versions.
+version-choose-edit = Edit this song’s words and chords
 version-choose-manage = Manage this song in the library
 
 ## A song's structures, in its info dialog: the orders its sections are sung in (docs/RECONCILE.md, "Structures")
@@ -2580,22 +2587,20 @@ song-bar-annotation = Annotation
 song-bar-version = Variant
 # For a screen reader, and as a tooltip: the version button.
 song-bar-version-label = Choose the variant for this setlist
+# The same, for someone who can edit the song from there too.
+song-bar-version-edit-label = Choose the variant for this setlist, or edit the song
 # For a screen reader, and as a tooltip: the annotation button.
 song-bar-annotation-label = Annotation on the whole song
 # Each person's own, for a screen reader and as a tooltip: { $value } is what is chosen ("Lyrics and chords", "2", "B♭").
 song-bar-show = Show: { $value }
 song-bar-capo = Capo: { $value }
 song-bar-pitch = Instrument: { $value }
-song-bar-pads = Pads: { $value }
 # The headings of the bar's lists.
 song-bar-show-heading = Show
-song-bar-pads-heading = Pads
 # How the song is shown, in full in the list (the short ones are settings-display-*).
 song-bar-show-both = Lyrics and chords
 # How the song is shown, where its sections are shown different ways (some with chords, some without).
 song-bar-show-mixed = Mixed
-# The pads a song plays with where none is chosen for it: the set chosen in Preferences (named beside it).
-song-bar-pads-usual = Your usual pads
 
 ## The bar under the header of a setlist's overview, in edit mode: how the person plays this setlist
 

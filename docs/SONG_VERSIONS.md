@@ -77,7 +77,7 @@ in the library (`/songs/<uuid>?versions`), whose details then open with its vers
 
 **Changing the version a setlist has (built).** A collapsed song is added to a setlist at once, as its lead sheet version: nothing is asked of
 every song added. To have another version, whoever may change the song presses the version button in the bar under its header, in edit mode
-(`src/components/song-bar.ts`; shown only where the song lists another version on the device), and chooses from the same dialog, which marks the
+(`src/components/song-bar.ts`; shown where the song lists another version on the device, or the person may edit the song, which is offered in the same dialog), and chooses from the same dialog, which marks the
 one the setlist has now.
 
 - The key and tempo stay as they were shown (`entryPlaying`, `src/js/library/song-versions.ts`). The structure is taken off: it names sections of

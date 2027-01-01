@@ -88,7 +88,7 @@ levels pads are used at. What is kept is how loud they are, not where the knob i
 pads quieter if they were above it.
 
 **A song that changes key has no pads** (the owner, 2026-12-30): a pad is in one key, and the app does not know which section is being sung. The pads of the song
-before fade out as it starts, the click plays as ever, and the display marks its key ("C!") and says why. No pad is fetched for it and its bar offers no pad set; one chosen for
+before fade out as it starts, the click plays as ever, and the display marks its key ("C!") and says why. No pad is fetched for it and the player offers no pad set for it; one chosen for
 it is kept for when it has no key change (`changesKey`, `src/js/chart/key-changes.ts`).
 
 The player is optional: setlist navigation is the core, and the player may be off on an older

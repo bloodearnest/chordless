@@ -1,8 +1,9 @@
 /**
- * The bar under a song's header, in edit mode (song-bar.ts): a leader's structure, the song's annotation, and each person's way
- * of showing the song, capo, instrument pitch and pads, each a box opening a list
+ * The bar under a song's header, in edit mode (song-bar.ts): a leader's structure, variant and annotation, and each person's way
+ * of showing the song, capo and instrument pitch, each a box opening a list
  */
 import { expect, fixture, html } from '@open-wc/testing'
+import { setViewport } from '@web/test-runner-commands'
 import type { BarButton } from '../src/components/bar-button.ts'
 import type { BarMenu } from '../src/components/bar-menu.ts'
 import { CapoChangeEvent, type CapoSelector } from '../src/components/capo-selector.ts'
@@ -14,20 +15,15 @@ import {
 } from '../src/components/song-bar.ts'
 import '../src/components/song-bar.ts'
 import { AnnotationRequestEvent } from '../src/components/song-section.ts'
-import {
-  PadSetChoiceEvent,
-  SongDisplayChangeEvent,
-} from '../src/components/song-settings-popover.ts'
+import { SongDisplayChangeEvent } from '../src/components/song-settings-popover.ts'
 import { must } from './must.ts'
 
-const { describe, it, afterEach } = window
+const { describe, it } = window
 
 const v = { id: 'v', name: 'Verse 1', kind: 'verse' }
 const c = { id: 'c', name: 'Chorus', kind: 'chorus' }
 
 describe('song-bar', () => {
-  afterEach(() => localStorage.removeItem('padset-selection'))
-
   const show = async (set: Partial<SongBar> = {}, capo = false) => {
     const element = await fixture<SongBar>(
       html`<song-bar edit-mode>${capo ? html`<capo-selector slot="capo" .value=${2} reference-key="G" edit-mode></capo-selector>` : ''}</song-bar>`
@@ -116,12 +112,20 @@ describe('song-bar', () => {
     expect(asked).to.equal(1)
   })
 
+  it('offers them for a song with only one, to whoever may edit it from there', async () => {
+    const element = await show({ editsInVersions: true })
+    expect(box(element, 'version').getAttribute('aria-label')).to.equal(
+      'Choose the variant for this setlist, or edit the song'
+    )
+    expect(root(element).querySelector('[data-menu="edit"]')).to.equal(null)
+  })
+
   it('marks what everyone has, by an edge and in words, and nothing where there is nobody else', async () => {
     const element = await show(
       { leader: true, hasForm: true, hasVersions: true, editable: true },
       true
     )
-    const names = ['structure', 'version', 'edit', 'annotation', 'show']
+    const names = ['structure', 'version', 'annotation', 'edit', 'show']
     const marked = () => names.filter(name => box(element, name).classList.contains('for-everyone'))
     const said = () =>
       names.filter(name => box(element, name).getAttribute('aria-label')?.endsWith('for everyone'))
@@ -129,19 +133,42 @@ describe('song-bar', () => {
     const height = element.offsetHeight
     element.forEveryone = true
     await settled(element)
-    expect(marked()).to.deep.equal(['structure', 'version'])
+    expect(marked()).to.deep.equal(['structure', 'version', 'annotation'])
     element.editForEveryone = true
     await settled(element)
-    expect([marked(), said()]).to.deep.equal([names.slice(0, 3), names.slice(0, 3)])
+    expect([marked(), said()]).to.deep.equal([names.slice(0, 4), names.slice(0, 4)])
     // (the edge takes no room)
     expect(element.offsetHeight).to.equal(height)
     expect(getComputedStyle(box(element, 'edit')).borderBottomColor).to.equal('rgb(255, 159, 122)')
   })
 
-  it('has an annotation with what is each person’s own', async () => {
-    const element = await show({ leader: true, hasForm: true })
-    expect(part(element, 'annotation').closest('.group')?.classList.contains('mine')).to.equal(true)
-    expect(part(element, 'structure').closest('.group')?.classList.contains('mine')).to.equal(false)
+  it('is in one row where its buttons have their words, with the longest structure cut short', async () => {
+    const before = [innerWidth, innerHeight] as const
+    await setViewport({ width: 800, height: 700 })
+    try {
+      const element = await show(
+        { leader: true, hasVersions: true, hasForm: true, capo: true, display: 'both' },
+        true
+      )
+      const height = element.offsetHeight
+      element.structure = Array.from({ length: 24 }, (_, at) => ({
+        section: at % 2 ? v : c,
+        times: 2,
+      }))
+      await settled(element)
+      expect(element.offsetHeight).to.equal(height)
+      const bar = must(root(element).querySelector('.bar'))
+      expect(bar.scrollWidth).to.be.at.most(bar.clientWidth)
+      const tops = [...root(element).querySelectorAll('[data-menu]')].map(
+        each => each.getBoundingClientRect().top
+      )
+      expect(new Set(tops).size).to.equal(1)
+      // (the others are whole)
+      const words = must(box(element, 'annotation').querySelector<HTMLElement>('.words'))
+      expect(words.scrollWidth).to.be.at.most(words.clientWidth)
+    } finally {
+      await setViewport({ width: before[0], height: before[1] })
+    }
   })
 
   it('says in its lists that a choice is the person’s own, where others have the setlist too', async () => {
@@ -153,8 +180,12 @@ describe('song-bar', () => {
     expect(heading()?.replace(/\s+/g, '')).to.equal('ShowJustyou')
   })
 
-  it('asks for an annotation on the whole song, for anyone', async () => {
+  it('asks for an annotation on the whole song, for a leader alone, with what is everyone’s', async () => {
     const element = await show({ songIndex: 3 })
+    expect(root(element).querySelector('[data-menu="annotation"]')).to.equal(null)
+    element.leader = true
+    await settled(element)
+    expect(part(element, 'annotation').closest('.mine')).to.equal(null)
     const asked: AnnotationRequestEvent[] = []
     element.addEventListener(AnnotationRequestEvent.type, event =>
       asked.push(event as AnnotationRequestEvent)
@@ -166,7 +197,7 @@ describe('song-bar', () => {
   })
 
   it('does not offer another annotation on a song that has one', async () => {
-    const element = await show({ songIndex: 3, annotated: true })
+    const element = await show({ songIndex: 3, leader: true, annotated: true })
     expect(root(element).querySelector('[data-menu="annotation"]')).to.equal(null)
   })
 
@@ -235,35 +266,13 @@ describe('song-bar', () => {
     expect(box(element, 'show').getAttribute('aria-label')).to.equal('Show: Mixed')
   })
 
-  it('offers the pads only where they are on: the usual (named), each set, and one no longer there', async () => {
-    const element = await show()
-    expect(root(element).querySelector('[data-menu="pads"]')).to.equal(null)
-    localStorage.setItem(
-      'padset-selection',
-      JSON.stringify({ id: 'a', name: 'Warm', spaceId: 's', spaceName: 'S' })
-    )
-    element.pads = true
-    element.padSets = [
-      { id: 'a', name: 'Warm' },
-      { id: 'b', name: 'Cool' },
-    ]
-    element.padSetId = 'gone'
-    await settled(element)
-    expect(
-      options(element, 'pads').map(option => option.textContent?.replace(/\s+/g, ' ').trim())
-    ).to.deep.equal(['Your usual pads Warm', 'Warm', 'Cool', 'Not on this device'])
-    expect(box(element, 'pads').getAttribute('aria-label')).to.equal('Pads: Not on this device')
-    const chosen: Array<string | undefined> = []
-    element.addEventListener(PadSetChoiceEvent.type, event => chosen.push(event.value))
-    must(options(element, 'pads')[1]).click()
-    must(options(element, 'pads')[0]).click()
-    expect(chosen).to.deep.equal(['a', undefined])
-  })
-
   it('offers the capo where it is on, through the page’s own selector, and shows it again when it changes', async () => {
     const element = await show({ capo: true }, true)
     const selector = must(element.querySelector<CapoSelector>('capo-selector'))
-    expect(box(element, 'capo').textContent?.trim()).to.equal('2')
+    const shownOn = () => box(element, 'capo').querySelector('.value')?.textContent
+    expect(shownOn()).to.equal('2')
+    // (said where there is room: a number alone does not say of what)
+    expect(box(element, 'capo').querySelector('.name')?.textContent).to.equal('Capo')
     expect(box(element, 'capo').getAttribute('aria-label')).to.contain('Capo:')
     const chosen: number[] = []
     selector.addEventListener(CapoChangeEvent.type, event => chosen.push(event.value))
@@ -275,7 +284,7 @@ describe('song-bar', () => {
     selector.value = 3
     await selector.updateComplete
     await settled(element)
-    expect(box(element, 'capo').textContent?.trim()).to.equal('3')
+    expect(shownOn()).to.equal('3')
     // (turned off: not offered)
     element.capo = false
     await settled(element)

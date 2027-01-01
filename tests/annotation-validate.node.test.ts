@@ -280,7 +280,7 @@ test('whatever is in a setlist, the rest of it is drawn, and edited, and what ca
       const before = JSON.stringify(sources)
       const { song } = annotationsBySection(sections, sources)
       assert.ok(song.some(each => each.text === 'Slowly'))
-      assert.equal(hasSongAnnotation(sources, true), true)
+      assert.equal(hasSongAnnotation(sources), true)
       const [first] = allAnnotations(sources)
       const { id } = (first as { annotation: ChartAnnotation }).annotation
       for (const after of [

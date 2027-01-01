@@ -41,11 +41,10 @@ export interface SongShown {
   structure: Run[] | null
   hasForm: boolean
   hasVersions: boolean
+  /** The song itself may be changed, from where its variant is chosen */
   editable: boolean
-  /** A change of the song itself is for everyone with the library */
-  editForEveryone: boolean
+  /** It has an annotation on the whole of it for everyone */
   annotated: boolean
-  padSetId: string | undefined
 }
 
 /** Everything the header of a setlist shows, as `SetlistHeader` (js/setlist/setlist-header.ts) works it out from the page */
@@ -88,7 +87,6 @@ export interface HeaderShown {
     pitch: PitchId | null
     devicePitch: PitchId
   }
-  pads: { enabled: boolean; sets: { id: string; name: string }[] }
 }
 
 /** The tempo the settings show for a song that has none */
@@ -226,7 +224,7 @@ export class SetlistHeaderView extends LitElement {
   }
 
   /**
-   * The bar under the header, in edit mode: the song's structure, variant and edit, and each person's own (an annotation, how it is shown, capo, instrument pitch, pads)
+   * The bar under the header, in edit mode: the song's structure, variant and annotation, and each person's own (how it is shown, capo, instrument pitch)
    */
   #renderSongBar(shown: HeaderShown | null, song: SongShown | null, isEditing: boolean) {
     return html`
@@ -241,17 +239,13 @@ export class SetlistHeaderView extends LitElement {
         .structure=${song?.structure ?? null}
         .hasForm=${song?.hasForm ?? false}
         .hasVersions=${song?.hasVersions ?? false}
-        .editable=${song?.editable ?? false}
+        .editsInVersions=${song?.editable ?? false}
         .annotated=${song?.annotated ?? false}
         .leader=${shown?.controls ?? false}
         .team=${shown?.team ?? false}
         .forEveryone=${song?.forEveryone ?? false}
-        .editForEveryone=${song?.editForEveryone ?? false}
         .capo=${shown?.capoEnabled ?? false}
         .pitch=${shown?.pitchEnabled ?? false}
-        .pads=${shown?.pads.enabled ?? false}
-        .padSets=${shown?.pads.sets ?? []}
-        .padSetId=${song?.padSetId}
       >
         <capo-selector
           id="capo-selector"

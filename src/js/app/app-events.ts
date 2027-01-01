@@ -39,9 +39,20 @@ export class DoubleClickToggleEvent extends Event {
   }
 }
 
+/** Pads were chosen for the song being viewed, or undefined for the device's own (sent on document by the media player, as the last is) */
+export class PadSetChoiceEvent extends Event {
+  static readonly type = 'media-player:pad-set-choice'
+  readonly value: string | undefined
+  constructor(value: string | undefined) {
+    super(PadSetChoiceEvent.type, { bubbles: true, composed: true })
+    this.value = value
+  }
+}
+
 declare global {
   interface GlobalEventHandlersEventMap {
     [SongChangeEvent.type]: SongChangeEvent
     [DoubleClickToggleEvent.type]: DoubleClickToggleEvent
+    [PadSetChoiceEvent.type]: PadSetChoiceEvent
   }
 }

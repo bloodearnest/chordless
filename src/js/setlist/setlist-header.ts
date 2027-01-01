@@ -9,15 +9,11 @@ import type { HeaderShown, SetlistHeaderView, SongShown } from '../../components
 import type { SetlistShare } from '../../components/setlist-share.ts'
 import { buildUrl, type Route } from '../app/router.ts'
 import { pitchShort } from '../chart/instrument-pitch.ts'
-import { changesKey } from '../chart/key-changes.ts'
 import { runsFor, songStructures } from '../chart/song-structures.ts'
 import { getAvailableKeys, transposeKeyName } from '../chart/transpose.ts'
 import type { Setlist, Space } from '../data-types.ts'
 import type { ChordlessDB } from '../db.ts'
 import { listVersions } from '../library/song-choice.ts'
-import { getSongUserPrefs } from '../library/song-user-prefs.ts'
-import { wantsPads } from '../media/media-player-loader.ts'
-import { listPadSets } from '../media/pad-set-service.ts'
 import { leaderName } from '../spaces/leaders.ts'
 import { mayEditCharts } from '../spaces/team-roles.ts'
 import {
@@ -90,10 +86,6 @@ export class SetlistHeader {
   #hasVersions = false
   /** Whether the person may change the library's songs */
   #mayEditCharts = false
-  /** Whether others have the library too: a change of its song is for them as well */
-  #libraryIsTeams = false
-  /** The pad sets there are, once they are asked for */
-  #padSets: { id: string; name: string }[] | null = null
   /** The chart whose range the key picker was given */
   #rangeOf: unknown = null
 
@@ -163,7 +155,6 @@ export class SetlistHeader {
     // (the button stays as it is while the same song is looked at again: it may have the focus)
     if (this.#song?.songId !== song?.songId) this.#hasVersions = false
     this.#song = song
-    this.#padSets = null
     this.refresh()
     this.refreshSubheader()
     if (!song) return
@@ -175,7 +166,6 @@ export class SetlistHeader {
   refresh(options?: { instant?: boolean }): void {
     this.#find<SetlistHeaderView>('setlist-header')?.show(this.#shown(), options)
     this.#showRange()
-    this.#listPads()
   }
 
   #shown(): HeaderShown {
@@ -208,8 +198,6 @@ export class SetlistHeader {
       instrument: this.instrumentSaid(this.#song),
       followedPitch: instrument.pitchOf(this.#song).followed,
       setlist: instrument.onSetlist(),
-      // (a song that changes key has none)
-      pads: { enabled: wantsPads() && !changesKey(this.#song?.parsed), sets: this.#padSets ?? [] },
     }
   }
 
@@ -237,10 +225,13 @@ export class SetlistHeader {
       hasForm: Boolean(songStructures(song.form)),
       hasVersions: this.#hasVersions,
       // (a received share has no editor, and a song that is not there nothing to edit)
-      editable: this.#mayEditCharts && !song.missing && this.#find('#song-editor') !== null,
-      editForEveryone: this.#libraryIsTeams,
+      // It is offered with the variants, to whoever may choose one: for anyone else it is in the song's details
+      editable:
+        access.mayChangeSong(song) &&
+        this.#mayEditCharts &&
+        !song.missing &&
+        this.#find('#song-editor') !== null,
       annotated: annotations.hasForSong(index),
-      padSetId: getSongUserPrefs(song.songId, this.host._database().spaceId)?.padSetId,
     }
   }
 
@@ -280,24 +271,10 @@ export class SetlistHeader {
     this.refresh()
   }
 
-  /** The edit button: for whoever may change the library's songs */
+  /** Editing the song: for whoever may change the library's songs */
   async #lookForRole(): Promise<void> {
-    const space = await this.host._space()
-    this.#mayEditCharts = mayEditCharts(space)
-    this.#libraryIsTeams = Boolean(space.team)
+    this.#mayEditCharts = mayEditCharts(await this.host._space())
     this.refresh()
-  }
-
-  /** This user's pads for the song are chosen in the bar, where the media player and its pads are on */
-  #listPads(): void {
-    if (this.#padSets || !this.#song || !wantsPads()) return
-    this.#padSets = []
-    listPadSets()
-      .then(sets => {
-        this.#padSets = sets
-        this.refresh()
-      })
-      .catch(error => console.warn('[SongSettings] Could not list the pad sets:', error))
   }
 
   /** The key picker marks each key by the chart's range, in its own key, or the melody's when it has none: given again only for another chart */

@@ -48,13 +48,17 @@ describe('the setlist page: changing a song itself', () => {
     return setlist
   }
 
-  it('is in the bar in edit mode, in the key it has there', async () => {
+  it('is offered with the song’s variants, and opens in the key it has there', async () => {
     await open()
-    await waitUntil(() => bar().editable, 'the button is there')
+    await waitUntil(() => bar().editsInVersions, 'the button is there')
     await bar().updateComplete
     const asked: unknown[] = []
     editor().edit = async ({ uuid }, _db, from) => void asked.push([uuid, from])
-    must(bar().shadowRoot?.querySelector<HTMLElement>('[data-menu="edit"]')).click()
+    must(bar().shadowRoot?.querySelector<HTMLElement>('[data-menu="version"]')).click()
+    const edit = () =>
+      $('#song-version-dialog')?.shadowRoot?.querySelector<HTMLElement>('button.edit')
+    await waitUntil(edit, 'it is offered under the variants')
+    must(edit()).click()
     await waitUntil(() => asked.length, 'the editor is asked for')
     expect(asked).to.deep.equal([[song.uuid, { key: 'A', inSetlist: true, order: null }]])
     rig.page.currentSongIndex = -1
@@ -65,7 +69,7 @@ describe('the setlist page: changing a song itself', () => {
   it('is not for someone who may not change the library’s songs', async () => {
     await setSpaceReadOnly(rig.db.spaceId, true)
     await open()
-    expect(bar().editable).to.equal(false)
+    expect(bar().editsInVersions).to.equal(false)
   })
 
   it('has the setlist play the variant that was made', async () => {

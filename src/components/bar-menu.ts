@@ -33,6 +33,7 @@ export class BarMenu extends LitElement {
   static override properties = {
     icon: { type: String },
     label: { type: String },
+    name: { type: String },
     value: { type: String },
     words: { type: String },
     heading: { type: String },
@@ -44,6 +45,7 @@ export class BarMenu extends LitElement {
   /** The button's (<bar-button>) */
   declare icon: IconName
   declare label: string
+  declare name: string
   declare value: string
   declare words: string
   /** What the list is called */
@@ -58,6 +60,7 @@ export class BarMenu extends LitElement {
     super()
     this.icon = 'edit'
     this.label = ''
+    this.name = ''
     this.value = ''
     this.words = ''
     this.heading = ''
@@ -144,12 +147,14 @@ export class BarMenu extends LitElement {
     return this.renderRoot.querySelector('[popover]') as HTMLElement
   }
 
-  /** Open the list under the button, kept on the screen, at the current choice */
+  /** Open the list under the button, or over it where there is no room under it, kept on the screen, at the current choice */
   _open(event: Event): void {
     const list = this._list
     const at = (event.currentTarget as HTMLElement).getBoundingClientRect()
     list.showPopover()
-    list.style.top = `${at.bottom + 4}px`
+    const under = at.bottom + 4
+    const fits = under + list.offsetHeight <= innerHeight
+    list.style.top = `${fits ? under : Math.max(8, at.top - 4 - list.offsetHeight)}px`
     list.style.left = `${Math.max(8, Math.min(at.left, innerWidth - list.offsetWidth - 8))}px`
     list.querySelector<HTMLButtonElement>('[aria-selected="true"]')?.focus()
   }
@@ -187,6 +192,7 @@ export class BarMenu extends LitElement {
         list
         .icon=${this.icon}
         .label=${this.label}
+        .name=${this.name}
         .value=${this.value}
         .words=${this.words}
         @click=${this._open}

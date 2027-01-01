@@ -109,7 +109,8 @@ edit its charts.
 **Changing a song and annotating it are two things, in two places.** An annotation is a setlist's, and a change of the words or the chords is of the library, for everyone: they were in one
 editor for a day, and that was not a good idea (the owner). So holding a line in a setlist annotates it, and nothing else (ANNOTATIONS.md), and a song is changed in an editor of its own.
 
-- **"Edit song"** is in the bar under the header in edit mode, in a setlist and in the library, and beside each variant in the song's details. For whoever may edit the church's charts.
+- **"Edit song"** is in the bar under the header in edit mode in the library, and beside each variant in the song's details. In a setlist it is seldom wanted, so it is not on the bar: it is under the variants that the Variant button
+  opens (the owner, 2027-01-01), which is there for a song with only one variant too. Whoever may not choose the setlist's variant has it in the song's details. For whoever may edit the church's charts.
 - **It is a dialog over the page** (`<song-editor>`), not a move to the library: closing it is to be where one was, and what plays goes on. It is the same from everywhere.
 - **It is drawn as the page draws it** (the owner, 2026-12-29: his first fix was made in one that "didn't look like the normal rendering"): by `<song-display>`, with its sections in the setlist's order, instrumentals in
   the bars of the sheet, and what was changed in it. None is hidden there. What differs is `choosing`: **each line is in a box with a pencil**, as it was not clear that one is pressed, and the line that is open has what

@@ -124,11 +124,11 @@ annotation editor (the arrow beside a title folds the section; the song itself i
 the context-menu key on a title. Holding an annotation opens it. A tap does nothing (the owner, 2026-12-28, having tried it for a day: swipes and stray taps
 opened the editor). In the editor: text, who sees it
 (Just me or Everyone), delete. Changing who sees it keeps the annotation's id. Outside edit mode annotations are shown,
-not edited. Deleting shows a toast with Undo. An annotation for the whole song is made with the annotation button
-(a speech bubble with +) in the bar under the song's header in edit mode, and shown with the annotations whose place is
-gone, above the sections (nothing is added above them in edit mode, so the song does not move). One is enough: once the song has one that the
-person can change (their own, or everyone's where they control the setlist), the button is not offered, and they edit that
-one. Somebody who can only read the leader's may still write their own. They are always shown:
+not edited. Deleting shows a toast with Undo. **An annotation for the whole song is the leader's, for everyone** (the owner, 2027-01-01): it is made with the annotation button
+(a speech bubble with +) in the bar under the song's header in edit mode, among what is everyone's, by whoever controls the setlist, and the editor does not ask who sees it. It is shown with the annotations whose place is
+gone, above the sections (nothing is added above them in edit mode, so the song does not move). One is enough: once the song has one
+for everyone the button is not offered, and that one is edited. Anyone else writes theirs on a line, a bar or a section. Someone's own on the whole song, from before this,
+stays theirs, and can still be changed, deleted or shared. Annotations are always shown:
 there is no preference to hide them.
 
 ## Handwriting

@@ -119,7 +119,7 @@ test.describe('Song settings', () => {
     const bar = page.locator('song-bar')
     await bar.getByRole('button', { name: /^Capo:/ }).click()
     await bar.getByRole('option', { name: /^2\b/ }).click()
-    await expect(bar.getByRole('button', { name: /^Capo:/ })).toHaveText('2')
+    await expect(bar.getByRole('button', { name: /^Capo:/ })).toHaveText(/2$/)
     const capoShown = () =>
       page.locator('#musical-metadata').evaluate(m => (m as MusicalMetadataDisplay).capoValue)
     await expect.poll(capoShown).toBe(2)

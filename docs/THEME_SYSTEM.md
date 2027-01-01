@@ -53,7 +53,7 @@ Two things a control in the header says, in two ways that are never mixed (decid
   that is set is not active: a capo or a structure is read on its button.
 
 It is marked only where there is somebody else: not in a Personal space, a setlist received by link, or on a song added for oneself, nor for someone who cannot
-change the setlist (`AccessController.changesForEveryone`). In a library, only what is saved is marked ("Edit song"): a key there is only tried.
+change the setlist (`AccessController.changesForEveryone`). In a library, only what is saved is marked ("Edit song", which a setlist has in the dialog of the song's variants): a key there is only tried.
 
 **Still to do:** the setlist's cards (key, order, removing), its details and note, and "Everyone" in the annotation editor. They are on the page and
 not the navy header, so they need a value for each theme.
