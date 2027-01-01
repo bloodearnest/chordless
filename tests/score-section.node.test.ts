@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { chartTexts, cueMeasures, sliceMeasures, songCues } from '../src/js/score/score-section.ts'
+import {
+  barPlacements,
+  chartTexts,
+  cueMeasures,
+  sliceMeasures,
+} from '../src/js/score/score-section.ts'
 import { bar, melodyOf, note, rest } from './score-build.ts'
 
 /** An intro of two cue-size bars, a verse of sung bars, an instrumental of one bar, a chorus */
@@ -206,7 +211,7 @@ describe('the notes of a chart section', () => {
   })
 })
 
-describe('the cues of a song', () => {
+describe('where the bars of a song are', () => {
   const parsed = {
     metadata: {},
     sections: [
@@ -228,7 +233,7 @@ describe('the cues of a song', () => {
         ],
       },
     ],
-  } as unknown as Parameters<typeof songCues>[1]
+  } as unknown as Parameters<typeof barPlacements>[1]
 
   it('reads the words of each chart section', () => {
     assert.deepEqual(chartTexts(parsed as NonNullable<typeof parsed>), [
@@ -238,13 +243,13 @@ describe('the cues of a song', () => {
   })
 
   it('has the measures of each section of the chart, and none for a song with nothing to show', () => {
-    const cues = songCues({ melody: sheet, key: 'C' }, parsed)
-    assert.equal(cues?.key, 'C')
-    assert.deepEqual(cues?.measures, [[0, 1], null])
-    assert.equal(songCues(null, parsed), null)
-    assert.equal(songCues({ melody: sheet, key: 'C' }, null), null)
+    const found = barPlacements({ melody: sheet, key: 'C' }, parsed)
+    assert.equal(found?.key, 'C')
+    assert.deepEqual(found?.measures, [[0, 1], null])
+    assert.equal(barPlacements(null, parsed), null)
+    assert.equal(barPlacements({ melody: sheet, key: 'C' }, null), null)
     const bare = melodyOf('Song', [bar([note('C', 4, { duration: 4 })])])
-    assert.equal(songCues({ melody: bare, key: 'C' }, parsed), null)
+    assert.equal(barPlacements({ melody: bare, key: 'C' }, parsed), null)
   })
 
   it('shows the notes of a part only where they are about as many bars as the chart writes for it', () => {
@@ -265,10 +270,10 @@ describe('the cues of a song', () => {
       ],
     })
     const chartOf = (n: number) =>
-      ({ metadata: {}, sections: [bars(n)] }) as unknown as Parameters<typeof songCues>[1]
-    assert.deepEqual(songCues({ melody: sheet, key: 'C' }, chartOf(2))?.measures, [[0, 1]])
-    assert.deepEqual(songCues({ melody: sheet, key: 'C' }, chartOf(3))?.measures, [[0, 1]])
-    assert.deepEqual(songCues({ melody: sheet, key: 'C' }, chartOf(1))?.measures, [[0, 1]])
-    assert.deepEqual(songCues({ melody: sheet, key: 'C' }, chartOf(5))?.measures, [null])
+      ({ metadata: {}, sections: [bars(n)] }) as unknown as Parameters<typeof barPlacements>[1]
+    assert.deepEqual(barPlacements({ melody: sheet, key: 'C' }, chartOf(2))?.measures, [[0, 1]])
+    assert.deepEqual(barPlacements({ melody: sheet, key: 'C' }, chartOf(3))?.measures, [[0, 1]])
+    assert.deepEqual(barPlacements({ melody: sheet, key: 'C' }, chartOf(1))?.measures, [[0, 1]])
+    assert.deepEqual(barPlacements({ melody: sheet, key: 'C' }, chartOf(5))?.measures, [null])
   })
 })

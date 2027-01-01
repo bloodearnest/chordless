@@ -13,7 +13,7 @@ import type { ParsedChart, SongRecord } from '../js/data-types.ts'
 import type { ChordlessDB } from '../js/db.ts'
 import { tellEdited } from '../js/library/chart-edited.ts'
 import type { ChangedLine, ChordSession, EditedSong } from '../js/library/chord-session.ts'
-import { type SongCues, songCues } from '../js/score/score-section.ts'
+import { type BarPlacements, barPlacements } from '../js/score/score-section.ts'
 import { reportError } from '../js/telemetry/telemetry.ts'
 import { t } from '../js/text.ts'
 import { toast } from '../js/toast.ts'
@@ -112,7 +112,8 @@ export class SongEditor extends LitElement {
   #text: Ref<ChartEditor> = createRef()
   #line: Ref<LineChordsEditor> = createRef()
   #display: Ref<SongDisplay> = createRef()
-  #drawn: { of: EditedSong; key: string; parsed: ParsedChart; cues: SongCues | null } | null = null
+  #drawn: { of: EditedSong; key: string; parsed: ParsedChart; bars: BarPlacements | null } | null =
+    null
 
   static override styles = [
     buttonStyles,
@@ -473,15 +474,15 @@ export class SongEditor extends LitElement {
   }
 
   /** The song as the page draws it: in the key it is shown in, with the bars of its sheet. Worked out once for each change */
-  #draw(editing: Editing): { parsed: ParsedChart; cues: SongCues | null } {
+  #draw(editing: Editing): { parsed: ParsedChart; bars: BarPlacements | null } {
     const { session } = editing
     const [of, key] = [session.shown, this.#keyOf(editing)]
     if (this.#drawn?.of !== of || this.#drawn.key !== key) {
       const parsed = structuredClone(of.parsed)
       transposeSong(parsed, session.key, key)
       parsed.metadata.key = key
-      const cues = songCues({ melody: of.score, key: session.key }, parsed)
-      this.#drawn = { of, key, parsed, cues }
+      const bars = barPlacements({ melody: of.score, key: session.key }, parsed)
+      this.#drawn = { of, key, parsed, bars }
     }
     return this.#drawn
   }
@@ -536,7 +537,7 @@ export class SongEditor extends LitElement {
 
   #song(editing: Editing) {
     const { session, resumed } = editing
-    const { parsed, cues } = this.#draw(editing)
+    const { parsed, bars } = this.#draw(editing)
     const open = this._open
     return html`
       <p class="hint">${t('song-editor-hint')}</p>
@@ -552,7 +553,7 @@ export class SongEditor extends LitElement {
       <song-display
         ${ref(this.#display)}
         .parsed=${parsed}
-        .cues=${cues}
+        .bars=${bars}
         .order=${editing.order ?? null}
         .annotatable=${false}
         .tuning=${0}

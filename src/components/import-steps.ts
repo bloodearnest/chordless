@@ -42,7 +42,7 @@ import {
 } from '../js/library/song-versions.ts'
 import { givenName } from '../js/library/version-name.ts'
 import { describeNumber } from '../js/library/version-views.ts'
-import { type SongCues, songCues } from '../js/score/score-section.ts'
+import { type BarPlacements, barPlacements } from '../js/score/score-section.ts'
 import { importTargetOf } from '../js/spaces/default-space.ts'
 import { getSignedInUser } from '../js/spaces/people.ts'
 import { ensureDefaultSpace, isOneOfMine, listSpaces } from '../js/spaces/space.ts'
@@ -139,7 +139,7 @@ export class ImportSteps extends LitElement {
   #whole: (WaitingImport & { chordpro: string }) | null = null
   #db: ChordlessDB | null = null
   /** The bars and the notes the lead sheet's version is drawn with, as it will be once it is saved */
-  #cues: SongCues | null = null
+  #bars: BarPlacements | null = null
   /** The CCLI numbers a chart with none of its own can be reported as */
   #numbers: ReportedAs[] = []
 
@@ -473,7 +473,7 @@ export class ImportSteps extends LitElement {
         : new Map<string, OwnDetails>()
     this.#numbers = numbersOf(own)
     this._reportedAs = (existing && own.get(existing.song.uuid)?.ccliNumber) ?? null
-    this.#cues = sheet && songCues({ melody: sheet.score, key: sheet.key }, sheet.parsed)
+    this.#bars = sheet && barPlacements({ melody: sheet.score, key: sheet.key }, sheet.parsed)
     this._preview = preview
   }
 
@@ -942,7 +942,7 @@ export class ImportSteps extends LitElement {
             ? html`<score-view .melody=${sheet.score} melody-key=${sheet.key} song-key=${sheet.key}></score-view>`
             : html`<song-display
               .parsed=${(this._tab === 'sheet' && sheet ? sheet : chart).parsed}
-              .cues=${this._tab === 'sheet' ? this.#cues : null}
+              .bars=${this._tab === 'sheet' ? this.#bars : null}
               .annotations=${this._tab === 'sheet' ? this.#faultNotes : null}
               .annotatable=${false}
             ></song-display>`

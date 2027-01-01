@@ -4,7 +4,7 @@ import type { PitchId } from '../js/chart/instrument-pitch.ts'
 import type { SungOrder } from '../js/chart/sung-order.ts'
 import type { Tuning } from '../js/chart/tuning.ts'
 import type { ParsedChart, SectionState } from '../js/data-types.ts'
-import type { SongCues } from '../js/score/score-section.ts'
+import type { BarPlacements } from '../js/score/score-section.ts'
 import type { ShownScore } from '../js/score/score-shown.ts'
 import {
   DEFAULT_PRINT_LAYOUT,
@@ -34,7 +34,8 @@ export interface PrintSong {
   tuning: Tuning | null
   pitch: PitchId | null
   annotations: ChartAnnotations | null
-  cues: SongCues | null
+  /** The bars its parts are drawn in (called `cues` in what the Worker is sent) */
+  cues: BarPlacements | null
   /** In `everything` mode, what of the song is printed */
   content: PrintContent
   /** The lead sheet, for a song that is printed as one; null: the chart */
@@ -459,7 +460,7 @@ export class SetlistPrint extends LitElement {
                             .tuning=${song.tuning}
                             .pitch=${song.pitch}
                             .annotations=${song.annotations}
-                            .cues=${song.cues}
+                            .bars=${song.cues}
                           ></song-display>
                         </div>`
                   }

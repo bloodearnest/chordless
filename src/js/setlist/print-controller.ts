@@ -15,7 +15,7 @@ import { sungOrderOf } from '../chart/sung-order.ts'
 import type { Tuning } from '../chart/tuning.ts'
 import type { SectionState } from '../data-types.ts'
 import type { Score } from '../score/score.ts'
-import { songCues } from '../score/score-section.ts'
+import { barPlacements } from '../score/score-section.ts'
 import { traced } from '../telemetry/telemetry.ts'
 import {
   DEFAULT_PRINT_CONTENT,
@@ -131,7 +131,7 @@ export async function buildPrintSongs(
         tuning: host.tuning(),
         pitch: host.pitch(song),
         annotations: host.annotations(song.songIndex),
-        cues: songCues(found, song.parsed),
+        cues: barPlacements(found, song.parsed),
         content,
         sheet:
           asSheet && found
@@ -190,7 +190,7 @@ export function makePdf(
   )
 }
 
-/** What a song's cues carry in place of its lead sheet where it is sent to the Worker, which draws charts only */
+/** What a song's bar placements carry in place of its lead sheet where it is sent to the Worker, which draws charts only */
 const NO_MELODY = { title: null, notice: [], measures: [] }
 
 async function makePdfNow(

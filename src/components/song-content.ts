@@ -7,7 +7,7 @@ import type { SungOrder } from '../js/chart/sung-order.ts'
 import type { Tuning } from '../js/chart/tuning.ts'
 import type { ParsedChart, SectionState } from '../js/data-types.ts'
 import type { Score } from '../js/score/score.ts'
-import { type SongCues, songCues } from '../js/score/score-section.ts'
+import { type BarPlacements, barPlacements } from '../js/score/score-section.ts'
 import type { SongDisplay } from './song-display.ts'
 import './song-display.ts'
 import './structure-viewer.ts'
@@ -77,7 +77,7 @@ export class SongContent extends LitElement {
   /** What draws lead sheets is large: it is loaded the first time one is shown, and the chart stays until it is */
   declare _engraver: boolean
 
-  #cues: SongCues | null = null
+  #bars: BarPlacements | null = null
   #loading: Promise<void> | undefined
 
   constructor() {
@@ -105,7 +105,7 @@ export class SongContent extends LitElement {
   override willUpdate(changed: PropertyValues<this>) {
     // (the notes of the lead sheet that its sections have: docs/LEAD_SHEETS.md, "In the chart")
     if (changed.has('parsed') || changed.has('score'))
-      this.#cues = songCues(this.score, this.parsed)
+      this.#bars = barPlacements(this.score, this.parsed)
     if (this.asSheet && this.score && !this._engraver)
       this.#loading ??= import('./score-view.ts').then(() => {
         this._engraver = true
@@ -140,7 +140,7 @@ export class SongContent extends LitElement {
         .capo=${this.capo}
         .tuning=${this.tuning}
         .pitch=${this.pitch}
-        .cues=${this.#cues}
+        .bars=${this.#bars}
       ></song-display>
       ${
         // (kept once it has been shown: it is engraved again at a cost, and shows the key it had until it has the new one)

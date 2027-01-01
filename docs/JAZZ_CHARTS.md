@@ -18,7 +18,7 @@ with the chords of the verse was given the verse's bars too), and it took a tent
 
 The matching is for the other charts: a ChordPro of the song's own, which says nothing of where its sections are on the sheet.
 
-**The sheet has to be handed to the song wherever it is drawn** (`<song-content>`'s `score`, which gives the chart its `cues`), or its sections have no bars and are lines of chords. A setlist gave it only to a song that
+**The sheet has to be handed to the song wherever it is drawn** (`<song-content>`'s `score`, which gives the chart its `bars`), or its sections have no bars and are lines of chords. A setlist gave it only to a song that
 was opened, and not to one that was swiped to, and the import's preview never did. `tests/bar-grid.playwright.ts` swipes through a setlist. A setlist received by link has no lead sheets
 (SHARING.md), and so no bars.
 

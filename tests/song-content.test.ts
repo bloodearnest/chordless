@@ -89,10 +89,10 @@ describe('a song’s content', () => {
 
   it('gives the sections the notes of the lead sheet they have, and takes them away', async () => {
     const content = await show({ score: { melody, key: 'C' } })
-    expect(chart(content).cues?.measures[0]).to.deep.equal([0])
+    expect(chart(content).bars?.measures[0]).to.deep.equal([0])
     content.score = null
     await content.updateComplete
-    expect(chart(content).cues).to.equal(null)
+    expect(chart(content).bars).to.equal(null)
   })
 
   it('draws no section again for a lead sheet it has, as a song that is come to again is given', async () => {

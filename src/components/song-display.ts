@@ -11,7 +11,7 @@ import { DEFAULT_NASHVILLE_MINOR, transposeKeyName } from '../js/chart/transpose
 import { shapesFor, type Tuning } from '../js/chart/tuning.ts'
 import type { ChartSection, ParsedChart, SectionState } from '../js/data-types.ts'
 import { isTap, listenForLongPress } from '../js/long-press.ts'
-import type { SongCues } from '../js/score/score-section.ts'
+import type { BarPlacements } from '../js/score/score-section.ts'
 import { t } from '../js/text.ts'
 import { annotationStyles, renderAnnotations } from './chart-annotation.ts'
 import { AnnotationRequestEvent, NO_ANNOTATIONS, type SongSection } from './song-section.ts'
@@ -56,7 +56,7 @@ export class SongDisplay extends LitElement {
     /** The song's annotations, placed on its sections (docs/ANNOTATIONS.md) */
     annotations: { attribute: false },
     /** The notes of the song's lead sheet that its sections show (docs/LEAD_SHEETS.md, "In the chart") */
-    cues: { attribute: false },
+    bars: { attribute: false },
     /** How each section is shown, by its place in `parsed`: the page's to say, which hears what is pressed in one (`SectionActionEvent`) */
     sectionStates: { attribute: false },
     /** Whether its controls are shown, to change it */
@@ -77,7 +77,7 @@ export class SongDisplay extends LitElement {
   declare tuning: Tuning | null
   declare pitch: PitchId | null
   declare annotations: ChartAnnotations | null
-  declare cues: SongCues | null
+  declare bars: BarPlacements | null
   declare sectionStates: SectionState[]
   declare editMode: boolean
   declare annotatable: boolean
@@ -143,7 +143,7 @@ export class SongDisplay extends LitElement {
     this.tuning = null
     this.pitch = null
     this.annotations = null
-    this.cues = null
+    this.bars = null
     this.sectionStates = []
     this.editMode = false
     this.annotatable = true
@@ -264,7 +264,7 @@ export class SongDisplay extends LitElement {
       <song-section
         .lines=${section.lines}
         .annotations=${annotations}
-        .firstBar=${section.part ? section.part.bar - 1 : (this.cues?.placements[index]?.bars[0]?.measure ?? 0)}
+        .firstBar=${section.part ? section.part.bar - 1 : (this.bars?.placements[index]?.bars[0]?.measure ?? 0)}
         .hideMode=${hideMode}
         .isCollapsed=${isCollapsed}
         .isHidden=${isHidden}
@@ -284,10 +284,10 @@ export class SongDisplay extends LitElement {
         .capo=${shapes.capo}
         .capoKey=${shapes.key}
         .pitchUp=${pitchSemitones(this.pitch ?? pitch)}
-        .melody=${this.cues?.measures[index] ? this.cues.melody : null}
-        .melodyKey=${this.cues?.key ?? ''}
-        .melodyMeasures=${this.cues?.measures[index] ?? null}
-        .placement=${this.cues?.placements[index] ?? null}
+        .melody=${this.bars?.measures[index] ? this.bars.melody : null}
+        .melodyKey=${this.bars?.key ?? ''}
+        .melodyMeasures=${this.bars?.measures[index] ?? null}
+        .placement=${this.bars?.placements[index] ?? null}
         .time=${String(this.parsed?.metadata?.time ?? '')}
         song-index=${this.songIndex}
         section-index=${index}
