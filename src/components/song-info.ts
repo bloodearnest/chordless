@@ -364,36 +364,8 @@ export class SongInfo extends LitElement {
                 `
                 : ''
             }
-            ${
-              this.song.metadata?.key
-                ? html`
-                  <div class="modal-info-item">
-                    <div class="modal-info-label">${t('song-info-key-tempo')}</div>
-                    <div class="modal-info-value">
-                      ${
-                        this.song.metadata.tempo
-                          ? t('song-info-key-and-tempo', {
-                              key: this.song.metadata.key,
-                              tempo: this.song.metadata.tempo,
-                            })
-                          : t('song-info-key', { key: this.song.metadata.key })
-                      }
-                    </div>
-                  </div>
-                `
-                : ''
-            }
+            ${this._renderPlayedAt()}
             ${this._renderRange()}
-            ${
-              this.song.metadata?.timeSignature
-                ? html`
-                  <div class="modal-info-item">
-                    <div class="modal-info-label">${t('song-info-time-signature')}</div>
-                    <div class="modal-info-value">${this.song.metadata.timeSignature}</div>
-                  </div>
-                `
-                : ''
-            }
             ${
               this.song.metadata?.copyright && !this._copyrightIsInTrailer()
                 ? html`
@@ -447,6 +419,24 @@ export class SongInfo extends LitElement {
 
         <!-- CCLI section -->
         ${this._renderCCLI()}
+      </div>
+    `
+  }
+
+  /** The chart's key, time and tempo on one line, in the order of a song's header */
+  _renderPlayedAt() {
+    const { key, timeSignature, tempo } = this.song?.metadata ?? {}
+    const said = [
+      key && t('song-info-key', { key }),
+      timeSignature,
+      // (a chart may say "61 bpm")
+      tempo && t('song-info-tempo', { tempo: String(tempo).replace(/\s*bpm$/i, '') }),
+    ].filter(Boolean)
+    if (said.length === 0) return ''
+    return html`
+      <div class="modal-info-item">
+        <div class="modal-info-label">${t('song-info-played-at')}</div>
+        <div class="modal-info-value">${said.join(' • ')}</div>
       </div>
     `
   }

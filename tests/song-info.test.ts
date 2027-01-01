@@ -35,13 +35,14 @@ describe('song-info', () => {
     const info = await show({
       song: song({
         artist: 'John Newton',
+        arranger: 'Edwin Excell',
         metadata: { key: 'G', tempo: 90, timeSignature: '3/4', copyright: '© Public domain' },
       }),
     })
     const shown = text(info)
-    expect(shown).to.contain('John Newton')
-    expect(shown).to.contain('Key: G • 90 BPM')
-    expect(shown).to.contain('3/4')
+    expect(shown).to.contain('Written by John Newton')
+    expect(shown).to.contain('Arranged by Edwin Excell')
+    expect(shown).to.contain('Key: G • 3/4 • 90 BPM')
     expect(shown).to.contain('Copyright')
     expect(shown).to.not.contain('Times Played')
     expect(shown).to.not.contain('Recent Plays')
@@ -335,8 +336,13 @@ describe('song-info', () => {
     const shown = text(await show({ song: song({ metadata: { key: 'D' } }) }))
     expect(shown).to.contain('Key: D')
     expect(shown).to.not.contain('BPM')
-    expect(shown).to.not.contain('Artist')
-    expect(shown).to.not.contain('Time Signature')
+    expect(shown).to.not.contain('Written by')
+    expect(shown).to.not.contain('Arranged by')
+    expect(shown).to.not.contain('•')
+    const unkeyed = await show({
+      song: song({ metadata: { timeSignature: '4/4', tempo: '61 bpm' } }),
+    })
+    expect(text(unkeyed)).to.contain('4/4 • 61 BPM')
     expect(shown).to.not.contain('CCLI')
   })
 

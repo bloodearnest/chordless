@@ -209,7 +209,7 @@ describe('song-info-dialog', () => {
     for (const which of [{ open: 'arranged' }, { uuid: 'arranged' }]) {
       await dialog.show('fast', which)
       await loaded()
-      expect(said()).to.contain('Artist A. Writer Arranged by B. Other')
+      expect(said()).to.contain('Written by A. Writer Arranged by B. Other')
     }
     await dialog.show('fast')
     await loaded()
