@@ -227,7 +227,9 @@ own, not synced), turns it off.
   2026-12-24): scrolling, choosing a section or a touch elsewhere does not. The device remembers it (`structure-viewer-open` in localStorage). It takes no room from the song.
   A list too long for the screen (a phone on its side) scrolls by itself, without the song going on from its end, and fades at an end that has more. Its background is a little see-through (75%), open or closed, so that the
   words and chords under it can be read, with no blur (the owner, 2026-12-24).
-  Its text is small, light and grey, so that it does not draw the eye from the words and chords (the owner), and its rows are close together (28px; 24px was a little too close), so that a long order is
+  Its text is small, light and grey, so that it does not draw the eye from the words and chords (the owner). It is 70% of the lyrics' size (`--font-ui-small`), so it grows with
+  them on a tablet and with the text size a person sets: at a fixed 14px it was too small to read on a tablet (the owner, 2027-01-01). Its rows are close together (28px, more where the text is
+  larger; 24px was a little too close), so that a long order is
   seen whole and covers less of the song: less exact to tap than 44px, but one section off is near the place (the owner, 2026-12-24).
 - **Where the song changes key** (`{keychange}` in its chart) the list says so, before the section that is first in the new key: "↑D" ("↓D" where that is the nearer way), also in the line of codes
   on paper; and a setlist's card says "Key: C → D". It is read from the key each section of the chart is in (`viewerEntries`), and not stored. A part that is on the lead sheet only is taken to be in the key of the one before. What is planned is in KEY_CHANGES.md.

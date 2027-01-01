@@ -106,6 +106,32 @@ test('on a tablet the order is listed beside the song, stays as it scrolls, and 
   await expect(viewer).toBeHidden()
 })
 
+test('its text keeps its proportion to the lyrics, on a phone, on a tablet and at a larger text size', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await openHymn(page)
+  const size = (selector: string) =>
+    page
+      .locator(`#song-0 ${selector}`)
+      .first()
+      .evaluate(each => Number.parseFloat(getComputedStyle(each).fontSize))
+  const proportion = async () =>
+    (await size('structure-viewer li button')) / (await size('song-section .lyrics'))
+  expect(await proportion()).toBeCloseTo(0.7, 2)
+  const onPhone = await size('structure-viewer li button')
+
+  await page.setViewportSize({ width: 1180, height: 820 })
+  expect(await proportion()).toBeCloseTo(0.7, 2)
+  const onTablet = await size('structure-viewer li button')
+  // (less than on a real one: with a mouse, the app is in a frame as wide as a tablet held upright)
+  expect(onTablet).toBeGreaterThan(onPhone * 1.2)
+
+  await page.evaluate(() => document.documentElement.style.setProperty('--font-scale', '1.3'))
+  expect(await proportion()).toBeCloseTo(0.7, 2)
+  expect(await size('structure-viewer li button')).toBeCloseTo(onTablet * 1.3, 1)
+})
+
 test('on a 320px phone a button in the corner opens the order, which stays open until it closes it', async ({
   page,
 }) => {
