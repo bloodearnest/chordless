@@ -135,7 +135,7 @@ export class SongStructureDialog extends LitElement {
     `
   }
 
-  _renderEditor(editing: SetlistStructure) {
+  _renderEditor(editing: SetlistStructure, { structures }: SongStructures) {
     const had = this._song?.structure
     return html`
       <structure-editor
@@ -146,7 +146,7 @@ export class SongStructureDialog extends LitElement {
       ></structure-editor>
       <div class="actions">
         ${
-          (this._structures?.structures.length ?? 0) > 1
+          structures.length > 1
             ? html`<button class="btn again" @click=${() => {
                 this._editing = null
               }}>${t('song-structure-again')}</button>`
@@ -175,7 +175,7 @@ export class SongStructureDialog extends LitElement {
         ${
           structures
             ? this._editing
-              ? this._renderEditor(this._editing)
+              ? this._renderEditor(this._editing, structures)
               : this._renderStarts(structures)
             : nothing
         }
