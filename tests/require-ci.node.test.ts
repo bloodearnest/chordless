@@ -82,9 +82,18 @@ describe('require-ci hook', () => {
     commit('.github/pull_request_template.md')
     assert.equal(ask('git push origin work').status, 0)
     commit('docs/sub/b.ts')
+    commit('.agent-vm/setup.sh')
+    commit('infra/README.md')
+    commit('infra/honeycomb/notes.md')
     assert.equal(ask('git push origin work').status, 0)
     // (but a Markdown file in a folder may be shipped)
     commit('src/readme.md')
+    assert.equal(ask('git push origin work').status, 2)
+  })
+
+  it('refuses a change to the Terraform itself', () => {
+    commit('infra/README.md')
+    commit('infra/google-ci/main.tf')
     assert.equal(ask('git push origin work').status, 2)
   })
 

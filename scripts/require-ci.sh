@@ -2,7 +2,7 @@
 # A Claude Code PreToolUse hook (.claude/settings.json): refuses `git push` and `gh pr create` until `just ci` has passed on the commit
 # being sent (docs/CI.md). `just ci` leaves the commit's SHA in `ci-passed` in the checkout's git directory when it passes with nothing
 # uncommitted; a new commit makes the stamp stale. A change that is only notes or settings of the repository (docs/, Markdown at the
-# root, TODO, .github/) goes without it, though CI checks some of those (docs/CI.md);
+# root or in infra/, TODO, .agent-vm/, .github/) goes without it, though CI checks some of those (docs/CI.md);
 # but one with a workflow, or anything else in .github/ that is not Markdown, needs `just lint-actions` to have passed on it, which leaves
 # `lint-actions-passed` in the same way. Exit 2 refuses, and what is on stderr is what Claude is told.
 set -uo pipefail
@@ -24,7 +24,7 @@ passed ci && exit 0
 base=$(git merge-base HEAD origin/main 2>/dev/null || true)
 if [ -n "$base" ]; then
   changed=$(git diff --name-only "$base" HEAD)
-  if [ -n "$changed" ] && ! grep -Evq '^(docs/|\.github/|TODO$|[^/]+\.md$)' <<<"$changed"; then
+  if [ -n "$changed" ] && ! grep -Evq '^(docs/|\.github/|\.agent-vm/|TODO$|[^/]+\.md$|infra/.*\.md$)' <<<"$changed"; then
     if ! grep -E '^\.github/' <<<"$changed" | grep -Evq '\.md$' || passed lint-actions; then
       exit 0
     fi
