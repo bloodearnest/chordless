@@ -3,7 +3,7 @@
  * and every object in the R2 bucket, kept by key. It reads with a Cloudflare token, never writes, and never deletes
  * anything on either side or in the copy. It holds people's email addresses and charts: `.backups/` is git-ignored and
  * private to its owner, and goes nowhere. It ends by checking the copy is whole (every object the database refers to is in
- * it, and each is the size the bucket said), and exits with an error if it is not.
+ * it, and each is what the bucket said), and exits with an error if it is not.
  *
  *   node scripts/backup.ts [--out .backups/server]
  *
@@ -11,13 +11,12 @@
  * exported by wrangler, with `wrangler login` or CLOUDFLARE_API_TOKEN, which must be allowed to read D1 (as `just db-backup` is).
  */
 import { execFileSync } from 'node:child_process'
-import { existsSync, mkdirSync, readdirSync, readFileSync, statSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import {
   type BackupDeps,
   heldOnDisk,
   kindOf,
-  type Listed,
   listEverything,
   mirror,
   missingReferences,
@@ -66,22 +65,6 @@ async function accountId(): Promise<string> {
   if (result.length !== 1)
     throw new Error('The token sees more than one account: set CLOUDFLARE_ACCOUNT_ID')
   return result[0].id
-}
-
-/** The mirror's etags, from the manifests of earlier runs (newest wins) */
-function knownEtags(root: string): Map<string, string> {
-  const etags = new Map<string, string>()
-  if (!existsSync(root)) return etags
-  const runs = readdirSync(root)
-    .filter(name => /^\d{8}T\d{6}Z$/.test(name))
-    .sort()
-  for (const run of runs) {
-    const file = join(root, run, 'manifest.json')
-    if (!existsSync(file)) continue
-    for (const object of JSON.parse(readFileSync(file, 'utf8')) as Listed[])
-      etags.set(object.key, object.etag)
-  }
-  return etags
 }
 
 const started = new Date()
@@ -145,7 +128,6 @@ try {
 const account = await accountId()
 const bucket = `/accounts/${account}/r2/buckets/${BUCKET}/objects`
 const root = join(out, 'r2')
-const etags = knownEtags(out)
 const deps: BackupDeps = {
   async page(cursor) {
     const query = new URLSearchParams({ per_page: '1000', ...(cursor ? { cursor } : {}) })
@@ -162,7 +144,7 @@ const deps: BackupDeps = {
     const encoded = key.split('/').map(encodeURIComponent).join('/')
     return new Uint8Array(await (await cloudflare(`${bucket}/${encoded}`)).arrayBuffer())
   },
-  held: heldOnDisk(root, etags),
+  held: heldOnDisk(root),
 }
 const listed = await listEverything(deps)
 const report = await mirror(root, listed, deps)
@@ -174,7 +156,7 @@ console.log(
     `${report.saved} saved (${Math.round(report.bytes / 1024)} KB), ${report.unchanged} already there, ${report.replaced} changed since the last backup`
 )
 
-// 3. Is it whole: every object the database refers to is in the bucket's list, and each copy is the size it was said to be
+// 3. Is it whole: every object the database refers to is in the bucket's list, and each copy is what it was said to be (mirror)
 const missing = referenced ? missingReferences(listed, referenced) : []
 if (referenced)
   console.log(

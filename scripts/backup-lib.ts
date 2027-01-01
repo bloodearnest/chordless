@@ -1,10 +1,12 @@
 /**
  * What `just backup` does with R2 (docs/BACKUP.md), apart from talking to Cloudflare, so that it is tested: the mirror of the
- * bucket on this computer, kept by key, that never loses an object. An object already there with the same etag and size is
+ * bucket on this computer, kept by key, that never loses an object. What is there already is told from the files themselves (an
+ * etag is the MD5 of the bytes), so a run that was stopped or failed part way leaves nothing to put right. One that is the same is
  * left alone; one that changed is kept beside as `<key>.replaced-<old etag>`, and the new one saved; nothing is deleted
  * because the bucket no longer lists it (it may have been deleted by mistake: that is what this is for).
  */
-import { mkdirSync, renameSync, statSync, writeFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { dirname, resolve, sep } from 'node:path'
 
 export interface Listed {
@@ -18,8 +20,8 @@ export interface BackupDeps {
   page(cursor: string | null): Promise<{ objects: Listed[]; next: string | null }>
   /** An object's bytes */
   fetch(key: string): Promise<Uint8Array>
-  /** What the mirror holds already for a key: its etag and size, or null */
-  held(key: string): { etag: string; size: number } | null
+  /** The etag of what the mirror holds already for a key, or null */
+  held(key: string): string | null
 }
 
 /** Every object in the bucket, following the cursor */
@@ -48,9 +50,13 @@ export interface MirrorReport {
   unchanged: number
   replaced: number
   bytes: number
-  /** Objects whose bytes were not the size the bucket said, or that could not be fetched */
+  /** Objects whose bytes were not what the bucket said, or that could not be fetched */
   failed: { key: string; reason: string }[]
 }
+
+/** The etag R2 gives these bytes when they are put in one piece, as all of Chordless's are (in parts, it is not an MD5) */
+export const etagOf = (bytes: Uint8Array): string => createHash('md5').update(bytes).digest('hex')
+const isMd5 = (etag: string) => /^[0-9a-f]{32}$/.test(etag)
 
 /** Bring the mirror up to what the bucket lists, a few at a time */
 export async function mirror(
@@ -72,7 +78,7 @@ export async function mirror(
     while (next < listed.length) {
       const object = listed[next++]
       const have = deps.held(object.key)
-      if (have && have.etag === object.etag && have.size === object.size) {
+      if (have === object.etag) {
         report.unchanged++
         continue
       }
@@ -80,13 +86,23 @@ export async function mirror(
         const bytes = await deps.fetch(object.key)
         if (bytes.byteLength !== object.size)
           throw new Error(`${bytes.byteLength} bytes, not the ${object.size} listed`)
+        const etag = etagOf(bytes)
+        if (isMd5(object.etag) && etag !== object.etag)
+          throw new Error('not the bytes that were listed (damaged on the way, or changed since)')
+        // (an etag that is not an MD5 cannot be compared before it is fetched)
+        if (have === etag) {
+          report.unchanged++
+          continue
+        }
         const path = mirrorPath(root, object.key)
         mkdirSync(dirname(path), { recursive: true, mode: 0o700 })
+        // Written beside and then moved, so that a run stopped here leaves no half of an object under its key
+        writeFileSync(`${path}.part`, bytes, { mode: 0o600 })
         if (have) {
-          renameSync(path, `${path}.replaced-${have.etag}`)
+          renameSync(path, `${path}.replaced-${have}`)
           report.replaced++
         }
-        writeFileSync(path, bytes, { mode: 0o600 })
+        renameSync(`${path}.part`, path)
         report.saved++
         report.bytes += bytes.byteLength
       } catch (error) {
@@ -101,16 +117,11 @@ export async function mirror(
   return report
 }
 
-/** What the mirror holds under a key, read from disk, for `held` (the etag is kept in a file beside it) */
-export function heldOnDisk(root: string, etags: Map<string, string>) {
-  return (key: string): { etag: string; size: number } | null => {
-    const etag = etags.get(key)
-    if (!etag) return null
-    try {
-      return { etag, size: statSync(mirrorPath(root, key)).size }
-    } catch {
-      return null
-    }
+/** What the mirror holds under a key, read from disk, for `held` */
+export function heldOnDisk(root: string) {
+  return (key: string): string | null => {
+    const path = mirrorPath(root, key)
+    return existsSync(path) ? etagOf(readFileSync(path)) : null
   }
 }
 

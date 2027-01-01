@@ -1,10 +1,19 @@
 import assert from 'node:assert/strict'
-import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs'
+import {
+  existsSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import {
   type BackupDeps,
+  etagOf,
   heldOnDisk,
   kindOf,
   type Listed,
@@ -17,7 +26,7 @@ import {
 } from '../scripts/backup-lib.ts'
 
 const bytes = (text: string) => new TextEncoder().encode(text)
-const object = (key: string, text: string, etag = `e-${text}`): Listed => ({
+const object = (key: string, text: string, etag = etagOf(bytes(text))): Listed => ({
   key,
   etag,
   size: bytes(text).byteLength,
@@ -65,19 +74,17 @@ test('the mirror saves what is new, leaves what is the same, and keeps what chan
       ['library/l/pads/p/C.mp3', 'one'],
       ['library/l/songs/s/h.json', '{"a":1}'],
     ])
-    const etags = new Map<string, string>()
     const listed = (): Listed[] => [...data].map(([key, text]) => object(key, text))
     const deps = (): BackupDeps => ({
       page: async () => ({ objects: listed(), next: null }),
       fetch: async key => bytes(data.get(key) as string),
-      held: heldOnDisk(root, etags),
+      held: heldOnDisk(root),
     })
     const first = await mirror(root, listed(), deps())
     assert.deepEqual(
       { ...first, bytes: undefined },
       { listed: 2, saved: 2, unchanged: 0, replaced: 0, bytes: undefined, failed: [] }
     )
-    for (const each of listed()) etags.set(each.key, each.etag)
     // (readable by its owner alone)
     assert.equal(statSync(join(root, 'library/l/songs/s/h.json')).mode & 0o077, 0)
 
@@ -98,7 +105,10 @@ test('the mirror saves what is new, leaves what is the same, and keeps what chan
     const changed = await mirror(root, listed(), deps())
     assert.equal(changed.replaced, 1)
     assert.equal(readFileSync(join(root, 'library/l/pads/p/C.mp3'), 'utf8'), 'two-longer')
-    assert.equal(readFileSync(join(root, 'library/l/pads/p/C.mp3.replaced-e-one'), 'utf8'), 'one')
+    assert.equal(
+      readFileSync(join(root, `library/l/pads/p/C.mp3.replaced-${etagOf(bytes('one'))}`), 'utf8'),
+      'one'
+    )
 
     // an object that is no longer listed is not removed from the mirror
     data.delete('library/l/songs/s/h.json')
@@ -138,6 +148,78 @@ test('an object that comes back the wrong size, or cannot be fetched, is reporte
       /3 bytes, not the 8 listed/
     )
     assert.equal(existsSync(join(root, 'short')), false, 'a cut object is not kept as if whole')
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('a change that could not be fetched is fetched by the next run, even at the same size', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'mirror-'))
+  try {
+    const held = heldOnDisk(root)
+    await mirror(root, [object('pad', 'old')], { fetch: async () => bytes('old'), held })
+    const changed = [object('pad', 'new')]
+    const failed = await mirror(root, changed, {
+      fetch: async () => {
+        throw new Error('Cloudflare 500')
+      },
+      held,
+    })
+    assert.equal(failed.failed.length, 1)
+    assert.equal(readFileSync(join(root, 'pad'), 'utf8'), 'old', 'the old one is kept meanwhile')
+    const next = await mirror(root, changed, { fetch: async () => bytes('new'), held })
+    assert.equal(next.replaced, 1)
+    assert.equal(readFileSync(join(root, 'pad'), 'utf8'), 'new')
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('a run that was stopped is carried on from: what it saved is not fetched again', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'mirror-'))
+  try {
+    const fetched: string[] = []
+    const deps = {
+      fetch: async (key: string) => {
+        fetched.push(key)
+        return bytes(key)
+      },
+      held: heldOnDisk(root),
+    }
+    await mirror(root, [object('a', 'a')], deps)
+    // (stopped while writing the second)
+    writeFileSync(join(root, 'b.part'), 'half')
+    const report = await mirror(root, [object('a', 'a'), object('b', 'b')], deps)
+    assert.deepEqual(fetched, ['a', 'b'])
+    assert.deepEqual([report.saved, report.unchanged, report.replaced], [1, 1, 0])
+    assert.deepEqual(readdirSync(root).sort(), ['a', 'b'])
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('bytes that are not the ones listed are not kept, at the right size or not', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'mirror-'))
+  try {
+    const report = await mirror(root, [object('a', 'right')], {
+      fetch: async () => bytes('wrong'),
+      held: heldOnDisk(root),
+    })
+    assert.match(report.failed[0].reason, /not the bytes that were listed/)
+    assert.deepEqual(readdirSync(root), [])
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('an object put in parts, whose etag is not an MD5, is kept once and not replaced by itself', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'mirror-'))
+  try {
+    const listed = [object('big', 'same', `${etagOf(bytes('x'))}-2`)]
+    const deps = { fetch: async () => bytes('same'), held: heldOnDisk(root) }
+    assert.equal((await mirror(root, listed, deps)).saved, 1)
+    assert.equal((await mirror(root, listed, deps)).unchanged, 1)
+    assert.deepEqual(readdirSync(root), ['big'])
   } finally {
     rmSync(root, { recursive: true, force: true })
   }
