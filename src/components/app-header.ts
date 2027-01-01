@@ -154,8 +154,9 @@ export class AppHeader extends LitElement {
       /* The space between things follows the device's text size (--font-base-auto), not the browser's rem
          and not the user's text setting, which would crowd the header */
       --gap: calc(var(--font-base-auto) * 0.4);
-      /* The page's bar (slot="bar") has its ends in line with the header's, as wide as it is here */
-      --bar-padding: 0 1.5rem 0.5rem;
+      /* The page's bar (slot="bar") has its ends in line with the header's, as wide as it is here: on the left, the menu icon's drawing
+         (which is 13px in from its button's edge) */
+      --bar-padding: 0 1.5rem 0.5rem calc(0.5rem + 13px);
     }
 
     header {
@@ -179,9 +180,14 @@ export class AppHeader extends LitElement {
     /* Larger padding and gap on tablet/desktop */
     @media (min-width: 48rem) {
       header {
-        padding: 0.5rem 1.5rem;
+        padding: 0.5rem 1.5rem 0.5rem 0.5rem;
         gap: 1.5rem;
         flex-wrap: nowrap;
+      }
+
+      /* (the button is wider than its drawing, which is room enough round it) */
+      .nav-menu-button {
+        margin-right: -1rem;
       }
     }
 
@@ -257,6 +263,13 @@ export class AppHeader extends LitElement {
       display: flex;
       align-items: center;
       gap: var(--gap);
+    }
+
+    /* (the words are what is cut short, with "…") */
+    .title > span {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
 
     .title.fade-out {
@@ -385,14 +398,18 @@ export class AppHeader extends LitElement {
         display: contents;
       }
 
+      /* (as wide as its words where there is room; what is said of the song has its one line first, and the title is cut short for it,
+         but never to less than this: then that wraps) */
       .header-row-1 .title {
-        flex: 0 1 auto;
+        flex: 1000 0 6rem;
+        max-width: max-content;
       }
 
       .header-row-2 {
         order: 1;
         justify-content: flex-end;
-        flex: 1;
+        flex: 1 1 auto;
+        min-width: 0;
         flex-wrap: nowrap;
         white-space: nowrap;
       }
