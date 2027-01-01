@@ -246,7 +246,7 @@ test('a library song keeps one source PDF, private, replaced by the next, and re
 
   // The PDF is the song's, not one chart's: another chart of the same song reaches it, and another song does not
   sql
-    .prepare(`INSERT INTO library_songs (library_id, song_uuid, song_id, title, is_default, variant_of, modified_at)
+    .prepare(`INSERT INTO library_songs (library_id, song_uuid, song_id, title, is_default, version_of, modified_at)
       VALUES ('library-church-a', 'song-1-sheet', 'ccli-1', 'A song', 0, 'song-1', ?),
              ('library-church-a', 'song-2', 'title-a/b c', 'A/B C', 1, NULL, ?)`)
     .run(now, now)

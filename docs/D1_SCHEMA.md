@@ -1,6 +1,6 @@
 # The D1 schema
 
-![The schema of the Cloudflare D1 database](D1_SCHEMA_0041.svg)
+![The schema of the Cloudflare D1 database](D1_SCHEMA_0042.svg)
 
 Every table as the migrations leave it, drawn from them (SCHEMA_RULES.md, "The diagram"), with what the newest change added in orange. The migrations are what counts; earlier pictures are in the git history.
 
