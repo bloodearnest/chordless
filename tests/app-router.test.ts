@@ -202,6 +202,8 @@ describe('AppRouter', () => {
 
     it('goes back to the view it is on when back is pressed as another is swapping in', async function () {
       if (!document.startViewTransition) this.skip()
+      // (longer than the wait below, which is what says that it failed)
+      this.timeout(10_000)
       const title = document.title
       window.history.replaceState(null, '', '/account')
       makeRouter({ transitions: true })
