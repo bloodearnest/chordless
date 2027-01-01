@@ -1927,6 +1927,8 @@ info-modified = Last Modified
 ## A song's details (the dialog on a song, and how long ago it was played)
 
 song-info-heading = Song info
+# Where the version shown is from, and its kind: followed by the tags “SongSelect®” and “Lead sheet”, or only “ChordPro”.
+song-info-source = Source
 song-info-artist = Artist
 song-info-arranger = Arranged by
 song-info-key-tempo = Original Key / Tempo

@@ -10,7 +10,7 @@ import {
   octaveNearGreen,
   rangeStatus,
 } from '../js/chart/voice-range.ts'
-import type { SongWithContent } from '../js/data-types.ts'
+import type { Badge, SongWithContent } from '../js/data-types.ts'
 import { churchChangeWords } from '../js/library/library-change.ts'
 import { formatBeats, type SongMelody } from '../js/score/melody-analysis.ts'
 import { t } from '../js/text.ts'
@@ -18,6 +18,7 @@ import { formatSetlistDate, getWeeksAgo } from '../js/utils/date-utils.ts'
 import { rangeBadge, rangeBadgeStyles } from './range-badge.ts'
 import { rangePickers } from './range-pickers.ts'
 import { buttonStyles } from './shared-styles.ts'
+import { renderSourceTags, tagStyles } from './version-name.ts'
 
 /**
  * The person set the song's melody range, or took it away (null). `key` is the key the range is
@@ -61,6 +62,7 @@ export interface Appearance {
 export class SongInfo extends LitElement {
   static override properties = {
     song: { type: Object, attribute: false },
+    badge: { attribute: false },
     appearances: { type: Array, attribute: false },
     songPlays: { attribute: false },
     loading: { type: Boolean },
@@ -72,6 +74,8 @@ export class SongInfo extends LitElement {
   }
 
   declare song: SongWithContent | null
+  /** Whether the version is SongSelect's, or made from what is (version-views.ts) */
+  declare badge: Badge | null
   declare appearances: Appearance[]
   declare songPlays: number
   declare loading: boolean
@@ -87,6 +91,7 @@ export class SongInfo extends LitElement {
   static override styles = [
     buttonStyles,
     rangeBadgeStyles,
+    tagStyles,
     css`
     :host {
       display: block;
@@ -200,6 +205,12 @@ export class SongInfo extends LitElement {
       border-top: 1px solid var(--border-color, #ecf0f1);
     }
 
+    .source {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.25rem 0.5rem;
+    }
+
     .ccli-link {
       display: inline-flex;
       align-items: center;
@@ -297,6 +308,7 @@ export class SongInfo extends LitElement {
     this.song = null
     this.melody = null
     this.church = ''
+    this.badge = null
     this.appearances = []
     this.songPlays = 0
     this.loading = false
@@ -328,6 +340,10 @@ export class SongInfo extends LitElement {
         <div class="modal-columns-container">
           <!-- Left column: Metadata -->
           <div class="modal-left-column">
+            <div class="modal-info-item">
+              <div class="modal-info-label">${t('song-info-source')}</div>
+              <div class="modal-info-value source">${renderSourceTags(this.badge, this.song)}</div>
+            </div>
             ${
               this.song.artist
                 ? html`

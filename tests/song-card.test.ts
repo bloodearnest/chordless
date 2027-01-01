@@ -134,8 +134,9 @@ describe('song-card', () => {
       const tags = async (over: Partial<SongCardSong>, variant = 'library') =>
         text(await show({ song: song(over), variant }), '.tags')
       const sheet = { importSource: 'songselect-lead-sheet', badge: 'songselect' as const }
-      for (const version of ['library', 'setlist'])
-        expect(await tags(sheet, version)).to.equal('SongSelect® Lead sheet')
+      expect(await tags(sheet)).to.equal('SongSelect® Lead sheet')
+      // (a setlist's card has no room to say whose it is: the song's info does)
+      expect(await tags(sheet, 'setlist')).to.equal('Lead sheet')
       expect(await tags({ importSource: 'file', badge: 'based-on' })).to.equal(
         'Based on SongSelect® ChordPro'
       )

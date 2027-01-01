@@ -15,7 +15,9 @@ const song = (over: Record<string, unknown> = {}) =>
 
 describe('song-info', () => {
   async function show(
-    set: Partial<Pick<SongInfo, 'song' | 'appearances' | 'songPlays' | 'loading' | 'melody'>>
+    set: Partial<
+      Pick<SongInfo, 'song' | 'badge' | 'appearances' | 'songPlays' | 'loading' | 'melody'>
+    >
   ) {
     const info = await fixture<SongInfo>(html`<song-info></song-info>`)
     Object.assign(info, set)
@@ -43,6 +45,17 @@ describe('song-info', () => {
     expect(shown).to.contain('Copyright')
     expect(shown).to.not.contain('Times Played')
     expect(shown).to.not.contain('Recent Plays')
+  })
+
+  it('says where the version is from, and its kind', async () => {
+    const source = async (importSource: string, badge: SongInfo['badge']) =>
+      (await show({ song: song({ importSource }), badge })).shadowRoot
+        ?.querySelector('.source')
+        ?.textContent?.replace(/\s+/g, ' ')
+        .trim()
+    expect(await source('songselect-lead-sheet', 'songselect')).to.equal('SongSelect® Lead sheet')
+    expect(await source('edited', 'based-on')).to.equal('Based on SongSelect® ChordPro')
+    expect(await source('file', null)).to.equal('ChordPro')
   })
 
   describe('the melody range', () => {

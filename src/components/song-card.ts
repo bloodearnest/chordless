@@ -25,7 +25,7 @@ export interface SongCardSong {
   artist?: string | null
   /** What is stored as the version's name: shown where a person gave it (version-name.ts) */
   versionLabel?: string | null
-  /** Where the version is from, and whether that is SongSelect, or something made from what is (version-views.ts) */
+  /** Where the version is from, and whether that is SongSelect, or something made from what is (version-views.ts): said in the library, not in a setlist */
   importSource?: string
   badge?: Badge | null
   /** The chart, to show where a search matched its lyrics */
@@ -503,7 +503,7 @@ export class SongCard extends LitElement {
                 this.song.missing
                   ? ''
                   : html`<div class="tags" part="tags">
-                      ${renderSourceTags(this.song.badge, { importSource: this.song.importSource ?? '' })}
+                      ${renderSourceTags(this.variant === 'setlist' ? null : this.song.badge, { importSource: this.song.importSource ?? '' })}
                     </div>`
               }
               ${this.variant !== 'setlist' ? this._renderLastPlayed() : ''}

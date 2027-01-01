@@ -159,7 +159,7 @@ describe('buildRuntimeSongs', () => {
     expect(song.versionLabel).to.equal('Simon, acoustic')
   })
 
-  it('says where the version it plays is from, followed to what it was made from', async () => {
+  it('says where the version it plays is from', async () => {
     const text = (words: string) => `{title: From ${name}}\n{key: G}\n[G]${words}`
     const name = crypto.randomUUID().slice(0, 8)
     const original = await createSong(text('Theirs'), { importSource: 'songselect' })
@@ -170,8 +170,11 @@ describe('buildRuntimeSongs', () => {
       { songId: original.id, songUuid: mine.uuid, order: 1 },
       { songId: own.id, songUuid: own.uuid, order: 2 },
     ])
-    expect(songs.map(({ badge }) => badge)).to.deep.equal(['songselect', 'based-on', null])
-    expect(songs[0].importSource).to.equal('songselect')
+    expect(songs.map(({ importSource }) => importSource)).to.deep.equal([
+      'songselect',
+      mine.importSource,
+      'file',
+    ])
   })
 
   it("transposes to the setlist's key, keeping the original", async () => {
