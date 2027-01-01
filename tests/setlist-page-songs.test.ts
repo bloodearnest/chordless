@@ -21,11 +21,14 @@ import type { SongInfoDialog } from '../src/components/song-info-dialog.ts'
 import { SectionActionEvent, type SongSection } from '../src/components/song-section.ts'
 import {
   BpmChangeEvent,
-  PadSetChoiceEvent,
   SongResetClickEvent,
   type SongSettingsPopover,
 } from '../src/components/song-settings-popover.ts'
-import { DoubleClickToggleEvent, SongChangeEvent } from '../src/js/app/app-events.ts'
+import {
+  DoubleClickToggleEvent,
+  PadSetChoiceEvent,
+  SongChangeEvent,
+} from '../src/js/app/app-events.ts'
 import { formOf } from '../src/js/chart/song-structures.ts'
 import { keepForm } from '../src/js/import/save-waiting.ts'
 import { ChartEditedEvent } from '../src/js/library/chart-edited.ts'
@@ -674,13 +677,13 @@ describe('the setlist page: sections, key, tempo and capo', () => {
     it('keep the pad set chosen for the song, and tell the media player', async () => {
       await rig.open()
       rig.page.showSong(0, true)
-      // (chosen in the bar under the header)
-      const bar = must($<SongBar>('#song-bar'))
-      bar.dispatchEvent(new PadSetChoiceEvent('drive-warm'))
+      // (chosen in the media player)
+      document.dispatchEvent(new PadSetChoiceEvent('drive-warm'))
       expect(getSongUserPrefs(rig.page.songs[0].songId, rig.db.spaceId)?.padSetId).to.equal(
         'drive-warm'
       )
-      bar.dispatchEvent(new PadSetChoiceEvent(undefined))
+      expect(SongChangeEvent.latest?.mediaPrefs.padSetId).to.equal('drive-warm')
+      document.dispatchEvent(new PadSetChoiceEvent(undefined))
       expect(getSongUserPrefs(rig.page.songs[0].songId, rig.db.spaceId)).to.equal(null)
     })
 
@@ -698,16 +701,6 @@ describe('the setlist page: sections, key, tempo and capo', () => {
       expect(popover().bpmValue).to.equal(7)
       rig.root.querySelector('#song-settings-popover')?.remove()
       rig.page.header.refresh()
-    })
-
-    it('offer the pad sets in the bar where the media player and its pads are on, and say so when they cannot be listed', async () => {
-      await rig.open()
-      rig.page.showSong(0, true)
-      localStorage.removeItem('media-settings')
-      rig.page.header.refresh()
-      const bar = must(rig.root.querySelector<SongBar>('#song-bar'))
-      await waitUntil(() => typeof bar.pads === 'boolean', 'the media player looked for')
-      expect(bar.pads).to.be.a('boolean')
     })
 
     it('can be reset after asking, and are left alone when not confirmed', async () => {
@@ -1006,7 +999,7 @@ describe('the setlist page: sections, key, tempo and capo', () => {
         const asked = choose(made)
         bar.dispatchEvent(new SongBarVersionEvent())
         await waitUntil(() => text().includes('Another'), 'it is drawn')
-        expect(asked).to.deep.equal([{ playing: was }])
+        expect(asked).to.deep.equal([{ playing: was, edit: 'me' }])
         const entry = await stored()
         expect(entry).to.deep.include({ songUuid: made, key: 'G', tempo: 90 })
         expect(entry.structure).to.equal(undefined)

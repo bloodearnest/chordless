@@ -8,8 +8,17 @@ import { describeUse, viewsOf } from '../js/library/version-views.ts'
 import { t } from '../js/text.ts'
 import type { AppModal, ModalCloseEvent } from './app-modal.ts'
 import './app-modal.ts'
-import { buttonStyles } from './shared-styles.ts'
+import './icon.ts'
+import { buttonStyles, forEveryoneStyles } from './shared-styles.ts'
 import { renderVariantName, variantNameStyles } from './variant-name.ts'
+
+/** The song itself is to be changed (its words and chords), not which version is played */
+export class SongVersionEditEvent extends Event {
+  static readonly type = 'song-version-dialog:edit'
+  constructor() {
+    super(SongVersionEditEvent.type, { bubbles: true, composed: true })
+  }
+}
 
 /**
  * Which version of a song to open, to add to a setlist, or to have a setlist play instead of another (docs/SONG_VERSIONS.md, "Finding a song"): asked after the song is chosen, and
@@ -20,12 +29,16 @@ import { renderVariantName, variantNameStyles } from './variant-name.ts'
  *   <song-version-dialog></song-version-dialog>
  *   const version = await dialog.choose(song, db) // a song of findSongs(); undefined where none was chosen
  *   await dialog.choose(song, db, { playing: uuid }) // says which one the setlist has now
+ *   await dialog.choose(song, db, { playing: uuid, edit: 'everyone' }) // offers to change the song itself too, which others then have
+ *
+ * @fires SongVersionEditEvent - The song itself is to be changed: the dialog has closed
  */
 export class SongVersionDialog extends LitElement {
   static override properties = {
     _song: { state: true },
     _withSheet: { state: true },
     _playing: { state: true },
+    _edit: { state: true },
   }
 
   /** The song, as song-choice.ts gives it: with its versions */
@@ -34,6 +47,8 @@ export class SongVersionDialog extends LitElement {
   declare _withSheet: Set<string>
   /** The version the setlist plays now, where it is asked which it is to play instead */
   declare _playing: string | undefined
+  /** Changing the song itself is offered, and who then has the change */
+  declare _edit: 'me' | 'everyone' | undefined
 
   _modal: Ref<AppModal> = createRef()
   /** Settles the open choose() */
@@ -45,10 +60,12 @@ export class SongVersionDialog extends LitElement {
     this._song = null
     this._withSheet = new Set()
     this._playing = undefined
+    this._edit = undefined
   }
 
   static override styles = [
     buttonStyles,
+    forEveryoneStyles,
     variantNameStyles,
     css`
       /* A phone's room goes to the versions, not to the space round them: narrower text takes more lines, and the dialog has to fit */
@@ -88,6 +105,13 @@ export class SongVersionDialog extends LitElement {
         background: var(--color-info);
         color: var(--button-text, #fff);
       }
+      .edit {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        max-width: 100%;
+        margin: 1rem auto 0;
+      }
       .manage {
         margin: 0.25rem 0 0;
         text-align: center;
@@ -110,7 +134,7 @@ export class SongVersionDialog extends LitElement {
   async choose(
     song: SongWithContent,
     db: ChordlessDB,
-    { playing }: { playing?: string } = {}
+    { playing, edit }: { playing?: string; edit?: 'me' | 'everyone' } = {}
   ): Promise<SongWithContent | undefined> {
     this.#settle?.(undefined)
     this.#chosen = undefined
@@ -120,6 +144,7 @@ export class SongVersionDialog extends LitElement {
     this._song = song
     this._withSheet = new Set()
     this._playing = playing
+    this._edit = edit
     void this._findSheets(song, db)
     await this.updateComplete
     this._modal.value?.show()
@@ -198,6 +223,21 @@ export class SongVersionDialog extends LitElement {
     return html`<ul>${shown.map(version => this._renderVersion(version, song))}</ul>`
   }
 
+  /** The song itself, changed in the library: seldom wanted, so it is here and not on the page's bar */
+  _renderEdit() {
+    if (!this._edit) return nothing
+    const everyone = this._edit === 'everyone'
+    const label = t('version-choose-edit')
+    return html`<button
+      class="btn edit ${everyone ? 'for-everyone' : ''}"
+      aria-label=${everyone ? t('label-for-everyone', { label }) : label}
+      @click=${() => {
+        this._modal.value?.close()
+        this.dispatchEvent(new SongVersionEditEvent())
+      }}
+    ><app-icon name="edit" size="20"></app-icon>${label}</button>`
+  }
+
   /** The way to rename, delete or merge them: the library, at the version playing. Not for a song of another space's, which is not in it */
   _renderManage(song: SongWithContent) {
     const versions = this._versions(song).filter(({ missing }) => !missing)
@@ -219,7 +259,7 @@ export class SongVersionDialog extends LitElement {
           if (event.target === this._modal.value) this._closed()
         }}
       >
-        ${song ? [this._renderVersions(song), this._renderManage(song)] : nothing}
+        ${song ? [this._renderVersions(song), this._renderEdit(), this._renderManage(song)] : nothing}
       </app-modal>
     `
   }
@@ -230,5 +270,8 @@ customElements.define('song-version-dialog', SongVersionDialog)
 declare global {
   interface HTMLElementTagNameMap {
     'song-version-dialog': SongVersionDialog
+  }
+  interface GlobalEventHandlersEventMap {
+    [SongVersionEditEvent.type]: SongVersionEditEvent
   }
 }

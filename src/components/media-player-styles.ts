@@ -199,6 +199,26 @@ export const mediaPlayerStyles = css`
     padding: 0.625rem;
   }
 
+  /* (under them both: what it is, and the button, which is cut short for a long name) */
+  .song-pads {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    flex: 1 0 100%;
+    min-width: 0;
+    max-width: 100%;
+    font-size: var(--font-ui-small);
+  }
+
+  .song-pads > span {
+    flex: none;
+  }
+
+  .song-pads > bar-menu {
+    min-width: 0;
+  }
+
   .channel {
     display: grid;
     grid-template-columns: repeat(2, auto);

@@ -13,13 +13,12 @@ import { SongChangeEvent } from '../src/js/app/app-events.ts'
 import { changesKey } from '../src/js/chart/key-changes.ts'
 import type { FormDocument } from '../src/js/chart/song-form-document.ts'
 import { orderLine } from '../src/js/chart/structure-viewer.ts'
-import { wantsPads } from '../src/js/media/media-player-loader.ts'
 import { buildPrintSongs, printChoices } from '../src/js/setlist/print-controller.ts'
 import { setStructureViewer } from '../src/js/settings/preferences.ts'
 import { makeEntry } from './builders.ts'
 import { must, useSetlistPage } from './setlist-page-harness.ts'
 import { CHANGES_KEY, saveStructuredSong } from './structured-song.ts'
-import { clearToasts, shownToast, waitUntil } from './test-helpers.ts'
+import { clearToasts, shownToast } from './test-helpers.ts'
 
 const { describe, it, beforeEach } = window
 
@@ -215,9 +214,6 @@ describe('the setlist page: the order a song is sung in', () => {
   })
 
   it('says where the key changes, on paper and on the overview’s card too, in whatever key the song is moved to', async () => {
-    await open()
-    const bar = () => must(rig.$<SongBar>('#song-bar'))
-    await waitUntil(() => bar().pads === wantsPads())
     ;({ uuid, form } = await saveStructuredSong(rig.db, CHANGES_KEY))
     await open()
     expect(codes()).to.equal('Intro V1 ↑D C')
@@ -229,7 +225,6 @@ describe('the setlist page: the order a song is sung in', () => {
     await card.updateComplete
     expect(card.shadowRoot?.querySelector('.meta')?.textContent).to.contain('G → A')
     // (it has no pads, so there are none to choose; the player is told of the song)
-    await waitUntil(() => bar().pads === false)
     expect(changesKey(SongChangeEvent.latest?.song?.parsed)).to.equal(true)
   })
 

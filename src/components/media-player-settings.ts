@@ -19,6 +19,9 @@ type OnOffSetting = {
 /** The choices for the loudest the pads can be, in percent */
 const MAX_PAD_VOLUMES = [10, 20, 30, 40, 50, 60, 70, 80, 90, 100]
 
+/** A screen tall enough for every setting, with none folded away */
+const hasRoom = () => matchMedia('(min-height: 60rem)').matches
+
 /** The media player settings changed; settings is the new settings */
 export class MediaSettingsChangeEvent extends Event {
   static readonly type = 'media-player-settings:change'
@@ -56,6 +59,7 @@ export class MediaPlayerSettings extends LitElement {
     maxPadVolume: { type: Number, attribute: false },
     folds: { type: Boolean },
     _uploadOpen: { state: true },
+    _padsUnfolded: { state: true },
   }
 
   declare mediaPlayerEnabled: boolean
@@ -63,6 +67,8 @@ export class MediaPlayerSettings extends LitElement {
   declare folds: boolean
   /** The upload form is open, under the select */
   declare _uploadOpen: boolean
+  /** The pads' own settings are not folded away */
+  declare _padsUnfolded: boolean
   declare padsEnabled: boolean
   declare metronomeEnabled: boolean
   declare stereoSplitEnabled: boolean
@@ -104,6 +110,7 @@ export class MediaPlayerSettings extends LitElement {
     Object.assign(this, loadMediaSettings())
     this.folds = false
     this._uploadOpen = false
+    this._padsUnfolded = hasRoom()
 
     this._padSets = new PadSetsController(this)
   }
@@ -351,10 +358,21 @@ export class MediaPlayerSettings extends LitElement {
     `
   }
 
+  /** Have the choice of pads in view: somebody came for it */
+  async showPads(): Promise<void> {
+    this._padsUnfolded = true
+    await this.updateComplete
+    this.renderRoot.querySelector('#padset-select')?.scrollIntoView({ block: 'center' })
+  }
+
   /** The rows that belong to the one above, folded away behind a line of their own where that is asked for */
-  _fold(summary: string, rows: unknown) {
+  _fold(summary: string, rows: unknown, open = hasRoom(), toggled?: (open: boolean) => void) {
     if (!this.folds) return rows
-    return html`<details class="setting-fold" ?open=${matchMedia('(min-height: 60rem)').matches}>
+    return html`<details
+      class="setting-fold"
+      ?open=${open}
+      @toggle=${(event: Event) => toggled?.((event.target as HTMLDetailsElement).open)}
+    >
       <summary>${summary}</summary>
       ${rows}
     </details>`
@@ -393,7 +411,14 @@ export class MediaPlayerSettings extends LitElement {
           this.padsEnabled,
           on => this._turn('padsEnabled', on)
         )}
-        ${this._fold(t('mps-pads-more'), this._renderPadSettings(noPads))}
+        ${this._fold(
+          t('mps-pads-more'),
+          this._renderPadSettings(noPads),
+          this._padsUnfolded,
+          open => {
+            this._padsUnfolded = open
+          }
+        )}
       </div>
     `
   }

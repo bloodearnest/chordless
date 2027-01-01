@@ -107,6 +107,20 @@ describe('annotation-editor', () => {
     expect(await writer.answer).to.deep.equal({ action: 'save', text: '', kind: 'shared' })
   })
 
+  it('asks nothing of who sees one that is for everyone, and says that they do', async () => {
+    const { answer, dialog, text, radio, button } = await open({
+      kind: 'shared',
+      everyoneOnly: true,
+    })
+    expect(radio('Just me')).to.equal(undefined)
+    expect(dialog.querySelector('.hint')?.textContent).to.equal(
+      'Everyone who has this setlist sees it.'
+    )
+    type(text, 'quietly')
+    button('Done')?.click()
+    expect(await answer).to.deep.equal({ action: 'save', text: 'quietly', kind: 'shared' })
+  })
+
   it('has no choice of where it is shown: an annotation is for this song in this setlist', async () => {
     const { dialog, button } = await open()
     expect(dialog.textContent).to.not.contain('Shown in')

@@ -429,4 +429,22 @@ export const barStyles = css`
     margin-left: auto;
     justify-content: flex-end;
   }
+
+  /* Where the buttons have their words, they are in one row whatever those say: the longest (a song's structure) is cut short */
+  @media (min-width: 48rem) {
+    .bar,
+    .group {
+      flex-wrap: nowrap;
+    }
+    .mine {
+      flex: none;
+    }
+    .group > * {
+      flex: none;
+    }
+    .group > [data-menu='structure'] {
+      flex: 0 1 auto;
+      min-width: 0;
+    }
+  }
 `

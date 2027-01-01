@@ -87,7 +87,8 @@ export const icons = {
   // Nothing of it: a section that is not shown
   hidden:
     '<path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49" /><path d="M14.084 14.158a3 3 0 0 1-4.242-4.242" /><path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143" /><path d="m2 2 20 20" />', // eye-off
-  capo: '<path d="m20 7 1.7-1.7a1 1 0 0 0 0-1.4l-1.6-1.6a1 1 0 0 0-1.4 0L17 4v3Z" /><path d="m17 7-5.1 5.1" /><circle cx="11.5" cy="12.5" r=".5" fill="currentColor" /><path d="M6 12a2 2 0 0 0 1.8-1.2l.4-.9C8.7 8.8 9.8 8 11 8c2.8 0 5 2.2 5 5 0 1.2-.8 2.3-1.9 2.8l-.9.4A2 2 0 0 0 12 18a4 4 0 0 1-4 4c-3.3 0-6-2.7-6-6a4 4 0 0 1 4-4" /><path d="m6 16 2 2" />', // guitar
+  // (our own: a bar over the strings. A guitar did not say "capo")
+  capo: '<path d="M6 2v20M12 2v20M18 2v20" stroke-width="1.5" /><rect x="2" y="7" width="20" height="5" rx="2.5" fill="currentColor" />',
   pitch: '<circle cx="8" cy="18" r="4" /><path d="M12 18V2l7 4" />', // music-2
   // (drawn for Chordless: Lucide has none)
   'tuning-fork': '<path d="M8 2v7a4 4 0 0 0 8 0V2" /><path d="M12 13v9" />',

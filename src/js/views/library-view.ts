@@ -843,7 +843,6 @@ export class LibraryView extends PageView {
           slot="bar"
           ?hidden=${!this._songOpen}
           .editMode=${this._editing}
-          .annotatable=${false}
           .editable=${this._mayEdit}
           .editForEveryone=${this._isTeams}
           .display=${asSheet ? 'sheet' : songShownAs(parsed?.sections ?? [], states)}

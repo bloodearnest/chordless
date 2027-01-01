@@ -17,6 +17,8 @@ export interface AnnotationEditorRequest {
   kind: AnnotationKind
   /** The user can share an annotation with everyone (else "Everyone" is off, with the reason) */
   canShare: boolean
+  /** It is for everyone, and who sees it is not asked */
+  everyoneOnly?: boolean
   /** An annotation that is not made yet: there is nothing to delete */
   isNew: boolean
 }
@@ -263,14 +265,18 @@ export class AnnotationEditor extends LitElement {
             if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) this.#save()
           }}
         ></textarea>
-        <fieldset>
-          <legend>${t('annotation-seen-by')}</legend>
-          <div class="choices">
-            ${this.#radio('private', t('annotation-seen-me'))}
-            ${this.#radio('shared', t('annotation-seen-everyone'), !request.canShare)}
-          </div>
-          ${hint ? html`<p class="hint">${hint}</p>` : ''}
-        </fieldset>
+        ${
+          request.everyoneOnly
+            ? ''
+            : html`<fieldset>
+                <legend>${t('annotation-seen-by')}</legend>
+                <div class="choices">
+                  ${this.#radio('private', t('annotation-seen-me'))}
+                  ${this.#radio('shared', t('annotation-seen-everyone'), !request.canShare)}
+                </div>
+              </fieldset>`
+        }
+        ${hint ? html`<p class="hint">${hint}</p>` : ''}
         <div class="actions">
           ${
             request.isNew

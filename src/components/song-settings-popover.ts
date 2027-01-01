@@ -15,16 +15,6 @@ export class BpmChangeEvent extends Event {
   }
 }
 
-/** A pad set was chosen for the song, or undefined for the device's own */
-export class PadSetChoiceEvent extends Event {
-  static readonly type = 'song-settings:pad-set-choice'
-  readonly value: string | undefined
-  constructor(value: string | undefined) {
-    super(PadSetChoiceEvent.type, { bubbles: true, composed: true })
-    this.value = value
-  }
-}
-
 /** Reset was pressed */
 export class SongResetClickEvent extends Event {
   static readonly type = 'song-settings:reset-click'
@@ -364,7 +354,6 @@ declare global {
   interface GlobalEventHandlersEventMap {
     [BpmChangeEvent.type]: BpmChangeEvent
     [SongDisplayChangeEvent.type]: SongDisplayChangeEvent
-    [PadSetChoiceEvent.type]: PadSetChoiceEvent
     [SongResetClickEvent.type]: SongResetClickEvent
   }
 }

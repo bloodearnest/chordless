@@ -3,15 +3,21 @@
  * knobs, and what it shows. (Starting and stopping songs is in media-player-playback.test.ts.)
  */
 import { expect } from '@open-wc/testing'
+import { type BarMenu, BarMenuChooseEvent } from '../src/components/bar-menu.ts'
 import '../src/components/media-player.ts'
 import type { MediaPlayer } from '../src/components/media-player.ts'
 import { MediaSettingsChangeEvent } from '../src/components/media-player-settings.ts'
-import { SongChangeEvent } from '../src/js/app/app-events.ts'
+import { PadSetChoiceEvent, SongChangeEvent } from '../src/js/app/app-events.ts'
 import { RouteChangeEvent } from '../src/js/app/app-router.ts'
 import { loadMediaSettings } from '../src/js/media/media-settings.ts'
 import { normalizeTempoNote } from '../src/js/media/metronome-controller.ts'
 import { PadAudioController } from '../src/js/media/pad-audio-controller.ts'
-import { listPadSets, PadSetChangedEvent, setPadSources } from '../src/js/media/pad-set-service.ts'
+import {
+  listPadSets,
+  PadSetChangedEvent,
+  PadSetListUpdatedEvent,
+  setPadSources,
+} from '../src/js/media/pad-set-service.ts'
 import { MemoryStorage, padSources } from './memory-storage.ts'
 import { nothingFor, suppressConsoleLogs, waitUntil } from './test-helpers.ts'
 
@@ -116,6 +122,96 @@ describe('the media player', () => {
   afterEach(() => {
     player?.remove()
     for (const key of STORAGE) localStorage.removeItem(key)
+  })
+
+  describe('the pads for a song', () => {
+    const WARM = { id: 'warm', name: 'Warm', spaceId: 's' }
+    const menu = () => $('.song-pads bar-menu') as BarMenu | null
+    const view = async (padSetId?: string) => {
+      player._currentSongId = 'a-song'
+      player._currentPadSetId = padSetId
+      await player.updateComplete
+    }
+
+    it('are chosen from the sets there are, for the song in view, and told to the page', async () => {
+      await show()
+      localStorage.setItem('padset-selection', JSON.stringify(WARM))
+      player._padSets = [WARM, { id: 'cool', name: 'Cool' }]
+      await player.updateComplete
+      // (the overview: there is no song)
+      expect(menu()).to.equal(null)
+      await view()
+      expect(menu()?.label).to.equal('Pads for this song: Default (Warm)')
+      expect(menu()?.options).to.deep.equal([
+        { value: '', label: 'Default (Warm)' },
+        { value: 'warm', label: 'Warm' },
+        { value: 'cool', label: 'Cool' },
+        { value: 'change-the-default', label: 'Change the default…' },
+      ])
+      const chosen: (string | undefined)[] = []
+      const hear = (event: PadSetChoiceEvent) => void chosen.push(event.value)
+      document.addEventListener(PadSetChoiceEvent.type, hear)
+      try {
+        menu()?.dispatchEvent(new BarMenuChooseEvent('cool'))
+        menu()?.dispatchEvent(new BarMenuChooseEvent(''))
+      } finally {
+        document.removeEventListener(PadSetChoiceEvent.type, hear)
+      }
+      expect(chosen).to.deep.equal(['cool', undefined])
+    })
+
+    it('have a way to the default, which is in the settings and not chosen for the song', async () => {
+      await show()
+      player._padSets = [WARM]
+      await view()
+      // (with no default there is a set to choose)
+      expect(menu()?.value).to.equal('Default (none)')
+      let chosen = 0
+      const hear = () => chosen++
+      document.addEventListener(PadSetChoiceEvent.type, hear)
+      menu()?.dispatchEvent(new BarMenuChooseEvent('change-the-default'))
+      document.removeEventListener(PadSetChoiceEvent.type, hear)
+      expect(player._showingSettings).to.equal(true)
+      expect(chosen).to.equal(0)
+    })
+
+    it('are not offered with nothing else to choose, for a song that changes key, or with pads off', async () => {
+      await show()
+      localStorage.setItem('padset-selection', JSON.stringify(WARM))
+      player._padSets = [WARM]
+      await view()
+      expect(menu()).to.equal(null)
+      player._padSets = [WARM, { id: 'cool', name: 'Cool' }]
+      await player.updateComplete
+      expect(menu()).to.not.equal(null)
+      player._currentChangesKey = true
+      await player.updateComplete
+      expect(menu()).to.equal(null)
+      player._currentChangesKey = false
+      document.dispatchEvent(settings({ padsEnabled: false }))
+      await player.updateComplete
+      expect(menu()).to.equal(null)
+    })
+
+    it('say when the one chosen is no longer there, once they have been looked for', async () => {
+      await show()
+      player._padSets = null
+      await view('gone')
+      expect(menu()?.value).to.equal('')
+      player._padSets = []
+      await player.updateComplete
+      expect(menu()?.value).to.equal('Not on this device')
+    })
+
+    it('are looked for only while the player is open', async () => {
+      await show({ collapsed: true })
+      expect(player._padSets).to.equal(null)
+      player._toggleCollapse()
+      await waitUntil(() => player._padSets, 'they are looked for')
+      player._padSets = null
+      window.dispatchEvent(new PadSetListUpdatedEvent())
+      await waitUntil(() => player._padSets, 'and again when one is added')
+    })
   })
 
   describe('the settings', () => {

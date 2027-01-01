@@ -29,6 +29,17 @@ describe('bar-button', () => {
 })
 
 describe('bar-menu', () => {
+  it('opens over its button where there is no room under it', async () => {
+    const menu = await show()
+    Object.assign(menu.style, { position: 'fixed', bottom: '4px', left: '4px' })
+    const opener = must(menu.shadowRoot?.querySelector('bar-button'))
+    button(opener).click()
+    const list = must(menu.shadowRoot?.querySelector<HTMLElement>('[popover]'))
+    const { top, bottom } = list.getBoundingClientRect()
+    expect(bottom).to.be.at.most(button(opener).getBoundingClientRect().top)
+    expect(top).to.be.at.least(0)
+  })
+
   const show = () =>
     fixture<BarMenu>(html`<bar-menu
       icon="pitch"

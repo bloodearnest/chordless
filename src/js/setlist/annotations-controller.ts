@@ -39,8 +39,8 @@ export interface AnnotationsHost {
   readonly currentSetlistId: string | null
   /** Keep these as the annotations everyone with the setlist sees on the song at `index` */
   setAnnotations(index: number, annotations: SharedChartAnnotation[]): Promise<void>
-  /** Whether the user may change the setlist for everyone, its shared annotations too, and share one with everyone */
-  readonly access: Pick<AccessController, 'mayControl' | 'mayShare'>
+  /** Whether the user may share an annotation with everyone */
+  readonly access: Pick<AccessController, 'mayShare'>
   /** Have a song shown as everything is for it now, if it is drawn */
   refreshSong(index: number): Promise<void>
   /** The annotations drawn have changed: the bar under the header says whether the song has one */
@@ -156,11 +156,11 @@ export class AnnotationsController {
     return annotationsBySection(chart.sections, sources)
   }
 
-  /** Whether the song at `index` has an annotation on the whole of it that the user can change (one is enough) */
+  /** Whether the song at `index` has an annotation on the whole of it for everyone (one is enough) */
   hasForSong(index: number): boolean {
     const song = this.#host.songs[index]
     const sources = song && this.#sources.get(song)
-    return Boolean(sources && hasSongAnnotation(sources, this.#host.access.mayControl))
+    return Boolean(sources && hasSongAnnotation(sources))
   }
 
   #refresh(index: number) {
@@ -195,13 +195,22 @@ export class AnnotationsController {
     // (a drawing is not edited as text)
     if (annotation.body.kind !== 'text') return
 
+    // (one on the whole song is the leader's, for everyone. Someone's own from before that was so stays theirs, until they say otherwise)
+    const canShare = await this.#host.access.mayShare()
+    const everyoneOnly =
+      canShare &&
+      (existing
+        ? existing.kind === 'shared' && annotation.anchor.kind === 'song'
+        : event.spot.place === 'song')
+
     this.#editor ??= this.#host.root.appendChild(document.createElement('annotation-editor'))
     const result = await this.#editor.edit({
       anchorElement: event.element,
       about: this.#about(event, song),
       text: annotation.body.text,
-      kind: existing?.kind ?? DEFAULT_ANNOTATION_KIND,
-      canShare: await this.#host.access.mayShare(),
+      kind: everyoneOnly ? 'shared' : (existing?.kind ?? DEFAULT_ANNOTATION_KIND),
+      canShare,
+      everyoneOnly,
       isNew: !existing,
     })
     if (!result) return

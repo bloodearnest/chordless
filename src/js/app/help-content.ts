@@ -577,11 +577,6 @@ const song = (): HelpPage => ({
           label: t('help-song-edit-mode-the-bar-instrument-label'),
           text: t('help-song-edit-mode-the-bar-instrument-text'),
         },
-        {
-          image: 'song-bar-pads',
-          label: t('help-song-edit-mode-the-bar-pads-label'),
-          text: t('help-song-edit-mode-the-bar-pads-text'),
-        },
       ],
     },
     {

@@ -70,6 +70,17 @@ async function seedSheet(page: Page): Promise<void> {
   )
 }
 
+/** Edit the song of a setlist: it is offered where its variant is chosen */
+async function editSong(page: Page) {
+  await page
+    .locator('#song-bar')
+    .getByRole('button', { name: /^Choose the variant/ })
+    .click()
+  await page
+    .locator('#song-version-dialog')
+    .getByRole('button', { name: /words and chords/ })
+    .click()
+}
 const editor = (page: Page) => page.locator('song-editor app-modal[open]')
 const line = (page: Page, nth: number) => editor(page).locator('.choice').nth(nth)
 const words = (page: Page) => editor(page).getByRole('textbox', { name: 'Words', exact: true })
@@ -106,10 +117,7 @@ for (const [width, height] of [
     await openApp(page, '/setlist/sheet-setlist/song/0')
     await expect(page.locator('song-display')).toContainText('Morning')
     await enterEditMode(page)
-    await page
-      .locator('#song-bar')
-      .getByRole('button', { name: /words and chords/ })
-      .click()
+    await editSong(page)
     await expect(editor(page)).toContainText('What are you doing?')
     await shot(page, `ask-${width}`)
     expect(await fits(page)).toBe(true)
@@ -192,10 +200,7 @@ for (const width of [320, 1100])
     await seedSheet(page)
     await openApp(page, '/setlist/sheet-setlist/song/0')
     await enterEditMode(page)
-    await page
-      .locator('#song-bar')
-      .getByRole('button', { name: /words and chords/ })
-      .click()
+    await editSong(page)
     await choose(page, 'Fixing a mistake')
     await line(page, 1).click()
     await words(page).fill('Morn-ing glory comes')
@@ -214,10 +219,7 @@ for (const width of [320, 1100])
     await expect(verse).toContainText('light')
 
     // Put right again, it is given back from its details in the library
-    await page
-      .locator('#song-bar')
-      .getByRole('button', { name: /words and chords/ })
-      .click()
+    await editSong(page)
     await choose(page, 'Fixing a mistake')
     await line(page, 1).click()
     await words(page).fill('Morn-ing glory comes')
@@ -245,10 +247,7 @@ for (const [width, height] of [
     await seedSheet(page)
     await openApp(page, '/setlist/sheet-setlist/song/0')
     await enterEditMode(page)
-    await page
-      .locator('#song-bar')
-      .getByRole('button', { name: /words and chords/ })
-      .click()
+    await editSong(page)
     await choose(page, 'Fixing a mistake')
     await line(page, 1).click()
     await button(page, 'Add a chord').click()
@@ -285,10 +284,7 @@ test('an annotation stays on its line in the variant that a change of the song m
   await annotating.getByRole('button', { name: 'Done' }).click()
   await expect(verse.locator('.chord-line')).toContainText('quietly here')
 
-  await page
-    .locator('#song-bar')
-    .getByRole('button', { name: /words and chords/ })
-    .click()
+  await editSong(page)
   await choose(page, 'Making a new variant')
   await line(page, 1).click()
   await words(page).fill('Morn-ing glory comes')

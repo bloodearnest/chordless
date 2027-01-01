@@ -1,5 +1,7 @@
 // The media player's place on the page (docs/ROUTING.md, "The media player"): a tab of keys in the bottom right corner, and the deck,
 // which slides up from the bottom behind them. (What its settings do is in song-settings.playwright.ts, and playing across pages in views.playwright.ts)
+import type { MediaPlayer } from '../src/components/media-player.ts'
+import type { PadSet } from '../src/js/media/pad-set-service.ts'
 import { expect, seedSetlist, test } from './fixtures.ts'
 
 const SCREENS = {
@@ -59,4 +61,49 @@ for (const [screen, { width, height }] of Object.entries(SCREENS))
         () => document.documentElement.scrollWidth - document.documentElement.clientWidth
       )
     ).toBeLessThanOrEqual(0)
+  })
+
+for (const { width, height } of [SCREENS['the smallest phone'], SCREENS['a desktop']])
+  test(`the pads for a song are chosen in the player, from a list that is on the screen, at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height })
+    await page.goto(await seedSetlist(page))
+    await expect(page.locator('#app-header')).toContainText(/11 Oct/)
+    await page.keyboard.press('ArrowRight')
+    await expect(page.locator('#app-header')).toContainText('Alpha Song')
+    const player = page.locator('media-player')
+    await player.getByRole('button', { name: 'Expand player' }).click()
+    const pads = player.getByRole('button', { name: /^Pads for this song/ })
+    // (there are no pad sets here, so there is nothing to choose)
+    await expect.poll(() => player.evaluate((el: MediaPlayer) => el._padSets)).toEqual([])
+    await expect(pads).toHaveCount(0)
+    await player.evaluate((el: MediaPlayer) => {
+      el._padSets = [
+        { id: 'warm', name: 'Warm Pads - Churchfront, the long name of one' },
+        { id: 'cool', name: 'Cool' },
+      ] as PadSet[]
+    })
+    await pads.click()
+    const list = player.getByRole('listbox')
+    await expect(list).toBeInViewport({ ratio: 1 })
+    const shot = async (name: string) => {
+      if (process.env.PLAYER_SHOTS)
+        await page.screenshot({ path: `${process.env.PLAYER_SHOTS}/pads-${name}-${width}.png` })
+    }
+    await shot('list')
+    await list.getByRole('option', { name: /^Warm/ }).click()
+    await expect(pads).toHaveAccessibleName(/Warm Pads/)
+    await shot('chosen')
+    const deck = player.locator('.deck')
+    expect(await deck.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0)
+    // (the arrows still go through the setlist, and the next song has its own)
+    await page.keyboard.press('ArrowRight')
+    await expect(page.locator('#app-header')).toContainText('Bravo Song')
+    await expect(pads).toHaveAccessibleName(/Default/)
+    // The default is every song's: the list goes to where it is
+    await pads.click()
+    await list.getByRole('option', { name: 'Change the default…' }).click()
+    await expect(player.getByRole('combobox', { name: 'Pad Sound Set' })).toBeInViewport()
+    await shot('default')
   })

@@ -244,7 +244,31 @@ describe('the setlist page: annotations', () => {
     expect(shown(1)).to.deep.equal([])
   })
 
-  it('offers the bar’s button until the song has an annotation of its own, and again once that is deleted', async () => {
+  it('makes one on the whole song for everyone, with no choice, and leaves someone’s own from before as it is', async () => {
+    const setlist = await rig.open(1)
+    const song = { songId: rig.songs[0].id, songUuid: rig.songs[0].uuid }
+    saveSetlistAnnotations(setlist.id, song, [makeAnnotation('before', { kind: 'song' })], [song])
+    await rig.page.renderSetlist(setlist.id)
+    await drawAll()
+    const choices = (root: ShadowRoot) => root.querySelectorAll('input[type="radio"]').length
+    await make({ place: 'song' }, 'quiet start', root => expect(choices(root)).to.equal(0))
+    const shared = async () =>
+      must(await rig.db.getSetlist(setlist.id)).songs[0].annotations?.map(each => each.body.text)
+    await waitUntil(async () => (await shared())?.length)
+    expect(await shared()).to.deep.equal(['quiet start'])
+
+    ask({ place: 'song' }, {}, 'before')
+    await inEditor(root => {
+      expect(choices(root)).to.equal(2)
+      write(root, 'mine still')
+      press(root, 'Done')
+    })
+    await waitUntil(() => shown().some(each => each.text === 'mine still'))
+    expect(shown()).to.deep.include({ text: 'mine still', shared: false })
+    expect(await shared()).to.deep.equal(['quiet start'])
+  })
+
+  it('offers the bar’s button until the song has an annotation for everyone, and again once that is deleted', async () => {
     await rig.open(2)
     rig.page.showSong(0, true)
     const bar = () => must(rig.$<SongBar>('#song-bar'))
@@ -510,7 +534,7 @@ describe('the setlist page: annotations', () => {
   it('keeps a song’s annotations with it when it is moved, and edits them where it is now', async () => {
     const setlist = await rig.open(2)
     await make({ place: 'title' }, 'team', root => choose(root, 'Everyone'))
-    await make({ place: 'song' }, 'mine')
+    await make({ place: 'title' }, 'mine')
     await rig.page.moveSong(0, 1)
     await drawAll()
     // (as when edit mode ends: each display is given its song's annotations again)
@@ -525,7 +549,7 @@ describe('the setlist page: annotations', () => {
     ])
 
     // An edit after the move is the moved song's, and so is its Undo
-    await make({ place: 'song' }, 'later', () => {}, { song: 1 })
+    await make({ place: 'title' }, 'later', () => {}, { song: 1 })
     const id = must(annotationElements(1).find(each => each.textContent === 'team')).getAttribute(
       'data-annotation-id'
     ) as string

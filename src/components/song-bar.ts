@@ -1,7 +1,6 @@
 import { css, html, LitElement, nothing } from 'lit'
 import { type Run, shortSummaryOf, summaryOf } from '../js/chart/song-structures.ts'
 import type { IconName } from '../js/icons.ts'
-import { getActivePadSet } from '../js/media/pad-set-service.ts'
 import { t } from '../js/text.ts'
 import './bar-button.ts'
 import type { BarMenuChooseEvent, BarOption } from './bar-menu.ts'
@@ -9,11 +8,7 @@ import './bar-menu.ts'
 import type { OptionPicker } from './option-picker.ts'
 import { barStyles } from './shared-styles.ts'
 import { AnnotationRequestEvent } from './song-section.ts'
-import {
-  PadSetChoiceEvent,
-  type SongDisplay,
-  SongDisplayChangeEvent,
-} from './song-settings-popover.ts'
+import { type SongDisplay, SongDisplayChangeEvent } from './song-settings-popover.ts'
 
 /** The song structure button was pressed (a leader's: docs/RECONCILE.md, "Structures") */
 export class SongBarStructureEvent extends Event {
@@ -54,7 +49,9 @@ interface Menu {
   heading: string
   /** The button's name, with what is chosen */
   label: (value: string) => string
-  /** What is chosen, on the button whatever the room (the capo's and pitch's); the rest's is beside it where there is room */
+  /** What it is, before what is chosen where there is room: for one whose value does not say */
+  name?: string
+  /** What is chosen, on the button whatever the room (the capo's and pitch's); how it is shown is beside it where there is room */
   shown?: string
   current: string
   options: BarOption[]
@@ -65,10 +62,10 @@ type Picker = OptionPicker<string | number>
 
 /**
  * The bar under a song's header, in edit mode: what is about the whole song and is not its key. On the left, what
- * everyone has: for a leader (one who controls the setlist) the song's structure in the setlist (docs/RECONCILE.md, "Structures") and
- * its variant, and the song itself. On the right, each person's own: an annotation on the whole song (theirs alone unless its editor is
- * told otherwise), how the song is shown, and their capo, instrument pitch and pads where those are turned on. Each is a <bar-button>,
- * and each person's own a <bar-menu>, which opens a list of its choices.
+ * everyone has: for a leader (one who controls the setlist) the song's structure in the setlist (docs/RECONCILE.md, "Structures"),
+ * its variant (and, from there, the song itself) and an annotation on the whole song. In the library, the song itself. On the right, each
+ * person's own: how the song is shown, and their capo and instrument pitch where those are turned on. Each is a <bar-button>, and each
+ * person's own a <bar-menu>, which opens a list of its choices. (The pads a song plays with are chosen in the media player.)
  *
  * The capo and pitch are the page's own selectors, slotted in (and not shown): their choices are offered here, and a choice is made
  * through them, so the page hears it as it always has.
@@ -81,7 +78,6 @@ type Picker = OptionPicker<string | number>
  * @fires SongBarEditEvent - The edit button was pressed
  * @fires AnnotationRequestEvent - The annotation button was pressed (for the song: sectionIndex 0, place 'song')
  * @fires SongDisplayChangeEvent - Another way to show the song was chosen
- * @fires PadSetChoiceEvent - Other pads were chosen for the song (undefined: the usual)
  */
 export class SongBar extends LitElement {
   static override properties = {
@@ -93,17 +89,14 @@ export class SongBar extends LitElement {
     hasForm: { attribute: false },
     hasVersions: { attribute: false },
     editable: { attribute: false },
+    editsInVersions: { attribute: false },
     annotated: { attribute: false },
-    annotatable: { attribute: false },
     leader: { attribute: false },
     team: { attribute: false },
     forEveryone: { attribute: false },
     editForEveryone: { attribute: false },
     capo: { attribute: false },
     pitch: { attribute: false },
-    pads: { attribute: false },
-    padSets: { attribute: false },
-    padSetId: { attribute: false },
   }
 
   declare editMode: boolean
@@ -121,24 +114,21 @@ export class SongBar extends LitElement {
   declare hasVersions: boolean
   /** The person may change the song's words and chords: the edit button is offered */
   declare editable: boolean
-  /** The song has an annotation on the whole of it that the person can change: the button to add one is not offered */
+  /** The same where it is offered with the song's versions: their button is there for a song with only one */
+  declare editsInVersions: boolean
+  /** The song has an annotation on the whole of it for everyone: the button to add one is not offered */
   declare annotated: boolean
-  /** The song takes annotations: one of a setlist does, and one looked at in the library has nowhere to keep them */
-  declare annotatable: boolean
-  /** The person controls the setlist: its structure is theirs to set */
+  /** The person controls the setlist: its structure, and an annotation on the whole song, are theirs to set */
   declare leader: boolean
   /** Other people have the setlist too: the lists of what is each person's own say so */
   declare team: boolean
-  /** What is changed of the song in the setlist (its structure, its variant), others have too */
+  /** What is changed of the song in the setlist (its structure, its variant, an annotation on the whole of it), others have too */
   declare forEveryone: boolean
   /** What is changed of the song itself, others with the library have too */
   declare editForEveryone: boolean
-  /** Each shown only where turned on (preferences; the media player and its pads) */
+  /** Each shown only where turned on (preferences) */
   declare capo: boolean
   declare pitch: boolean
-  declare pads: boolean
-  declare padSets: { id: string; name: string }[]
-  declare padSetId: string | undefined
 
   constructor() {
     super()
@@ -149,18 +139,15 @@ export class SongBar extends LitElement {
     this.structure = null
     this.hasForm = false
     this.annotated = false
-    this.annotatable = true
     this.hasVersions = false
     this.editable = false
+    this.editsInVersions = false
     this.leader = false
     this.team = false
     this.forEveryone = false
     this.editForEveryone = false
     this.capo = false
     this.pitch = false
-    this.pads = false
-    this.padSets = []
-    this.padSetId = undefined
   }
 
   static override styles = [
@@ -231,34 +218,13 @@ export class SongBar extends LitElement {
     const capo = this.capo
       ? this._pickerMenu('capo', t('selector-capo'), value => t('song-bar-capo', { value }))
       : null
-    if (capo) menus.push(capo)
+    // (a number alone does not say what it is of)
+    if (capo) menus.push({ ...capo, name: t('selector-capo') })
     const pitch = this.pitch
       ? this._pickerMenu('pitch', t('selector-instrument'), value => t('song-bar-pitch', { value }))
       : null
     if (pitch) menus.push(pitch)
-    if (this.pads) {
-      menus.push({
-        id: 'pads',
-        icon: 'music',
-        heading: t('song-bar-pads-heading'),
-        label: value => t('song-bar-pads', { value }),
-        current: this.padSetId ?? '',
-        options: [
-          { value: '', label: t('song-bar-pads-usual'), hint: getActivePadSet()?.name ?? '' },
-          ...this._padSets().map(set => ({ value: set.id, label: set.name })),
-        ],
-        choose: value => this.dispatchEvent(new PadSetChoiceEvent(value || undefined)),
-      })
-    }
     return menus
-  }
-
-  /** The pad sets to choose from: one chosen that is no longer on the device is still there, so it can be seen and undone */
-  _padSets(): { id: string; name: string }[] {
-    const missing = this.padSetId && !this.padSets.some(set => set.id === this.padSetId)
-    return missing
-      ? [...this.padSets, { id: this.padSetId as string, name: t('settings-pad-missing') }]
-      : this.padSets
   }
 
   _renderMenu(menu: Menu) {
@@ -268,6 +234,7 @@ export class SongBar extends LitElement {
       data-menu=${menu.id}
       .icon=${menu.icon}
       .label=${menu.label(said)}
+      .name=${menu.name ?? ''}
       .value=${menu.shown ?? ''}
       .words=${menu.shown === undefined ? said : ''}
       .heading=${menu.heading}
@@ -299,12 +266,12 @@ export class SongBar extends LitElement {
               : nothing
           }
           ${
-            this.hasVersions
+            this.hasVersions || this.editsInVersions
               ? html`<bar-button
                 data-menu="version"
                 icon="versions"
                 ?everyone=${this.forEveryone}
-                .label=${t('song-bar-version-label')}
+                .label=${t(this.editsInVersions ? 'song-bar-version-edit-label' : 'song-bar-version-label')}
                 .words=${t('song-bar-version')}
                 @click=${() => this.dispatchEvent(new SongBarVersionEvent())}
               ></bar-button>`
@@ -322,14 +289,12 @@ export class SongBar extends LitElement {
               ></bar-button>`
               : nothing
           }
-        </div>
-        <div class="group mine">
           ${
-            this.annotated || !this.annotatable
-              ? nothing
-              : html`<bar-button
+            this.leader && !this.annotated
+              ? html`<bar-button
                 data-menu="annotation"
                 icon="annotation-add"
+                ?everyone=${this.forEveryone}
                 .label=${t('song-bar-annotation-label')}
                 .words=${t('song-bar-annotation')}
                 @click=${(event: Event) =>
@@ -341,7 +306,10 @@ export class SongBar extends LitElement {
                     )
                   )}
               ></bar-button>`
+              : nothing
           }
+        </div>
+        <div class="group mine">
           ${this._menus().map(menu => this._renderMenu(menu))}
         </div>
       </div>

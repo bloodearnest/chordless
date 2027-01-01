@@ -46,21 +46,18 @@ test('an annotation goes where its kind says, and moves between kinds keeping it
   )
 })
 
-test('a song has its annotation when there is one on the whole of it that the person can change', () => {
+test('a song has its annotation when there is one on the whole of it for everyone', () => {
   const onSong = makeAnnotation('a', { kind: 'song' })
   const mine = putAnnotation(noSources(), onSong, 'private')
   const everyones = putAnnotation(noSources(), onSong, 'shared')
-  for (const mayShare of [true, false]) {
-    assert.equal(hasSongAnnotation(noSources(), mayShare), false)
-    assert.equal(hasSongAnnotation(mine, mayShare), true)
-  }
-  assert.equal(hasSongAnnotation(everyones, true), true)
-  // (somebody who can only read the leader's may still write their own)
-  assert.equal(hasSongAnnotation(everyones, false), false)
+  assert.equal(hasSongAnnotation(noSources()), false)
+  assert.equal(hasSongAnnotation(everyones), true)
+  // (one of their own, from when there could be one, leaves everyone's to be written)
+  assert.equal(hasSongAnnotation(mine), false)
   // (one on a section is not on the song, and a drawing is not edited as text)
   const drawn: ChartAnnotation = { ...ink, anchor: { kind: 'song' } }
   const onTitle = makeAnnotation('b', { kind: 'section', label: 'Chorus', nth: 0 })
-  assert.equal(hasSongAnnotation({ shared: [], private: [onTitle, drawn] }, true), false)
+  assert.equal(hasSongAnnotation({ shared: [onTitle], private: [drawn] }), false)
 })
 
 test('the place an annotation is not moved from is left as it was (same array), so only changes are written', () => {

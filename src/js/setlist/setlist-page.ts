@@ -41,7 +41,6 @@ import {
 import type { SheetShown, SongInPlace } from '../../components/setlist-song.ts'
 import {
   type SongBar,
-  SongBarEditEvent,
   SongBarStructureEvent,
   SongBarVersionEvent,
 } from '../../components/song-bar.ts'
@@ -50,16 +49,19 @@ import type { SongEditor } from '../../components/song-editor.ts'
 import { type SongInfoDialog, SongRangeChangedEvent } from '../../components/song-info-dialog.ts'
 import {
   BpmChangeEvent,
-  PadSetChoiceEvent,
   SongDisplayChangeEvent,
   SongResetClickEvent,
   type SongSettingsPopover,
 } from '../../components/song-settings-popover.ts'
 import type { SongStructureDialog } from '../../components/song-structure-dialog.ts'
 import type { SongTwiceDialog } from '../../components/song-twice-dialog.ts'
+import {
+  type SongVersionDialog,
+  SongVersionEditEvent,
+} from '../../components/song-version-dialog.ts'
 import { StructureJumpEvent } from '../../components/structure-viewer.ts'
 import { withAnnotations } from '../annotations/store.ts'
-import { DoubleClickToggleEvent, SongChangeEvent } from '../app/app-events.ts'
+import { DoubleClickToggleEvent, PadSetChoiceEvent, SongChangeEvent } from '../app/app-events.ts'
 import { runningAsIosApp } from '../app/install.ts'
 import { goTo, setPageTitle } from '../app/navigation.ts'
 import { buildUrl, type Route } from '../app/router.ts'
@@ -352,7 +354,7 @@ export class SetlistPage {
         signal: this._abort.signal,
       })
     }
-    this.setupDoubleClickToggle()
+    this.setupSongMediaPrefs()
     this.setupNavigationMenu()
 
     const { signal } = this._abort
@@ -1414,13 +1416,8 @@ export class SetlistPage {
         { signal }
       )
 
-      // The bar under the header, in edit mode: each person's pads and how they show the song, and a leader's structure
+      // The bar under the header, in edit mode: how each person shows the song, and a leader's structure and variant
       const bar = this.root.querySelector<SongBar>('#song-bar')
-      bar?.addEventListener(
-        PadSetChoiceEvent.type,
-        event => this.saveSongMediaPref('padSetId', event.value),
-        { signal }
-      )
       bar?.addEventListener(
         SongBarStructureEvent.type,
         () => void this.chooseSongStructure(this.currentSongIndex),
@@ -1431,7 +1428,9 @@ export class SetlistPage {
         () => void this.variants.choose(this.currentSongIndex),
         { signal }
       )
-      bar?.addEventListener(SongBarEditEvent.type, () => void this.editSong(), { signal })
+      this.root
+        .querySelector<SongVersionDialog>('#song-version-dialog')
+        ?.addEventListener(SongVersionEditEvent.type, () => void this.editSong(), { signal })
       this.root
         .querySelector<SongEditor>('#song-editor')
         ?.addEventListener(ChartEditedEvent.type, event => this.chartEdited(event), { signal })
@@ -1875,12 +1874,18 @@ export class SetlistPage {
     )
   }
 
-  /** The media player's speed button remembers the choice for the song being viewed */
-  setupDoubleClickToggle() {
+  /** What is chosen in the media player for the song being viewed (its speed button, its pads) is remembered */
+  setupSongMediaPrefs() {
+    const { signal } = this._abort
     document.addEventListener(
       DoubleClickToggleEvent.type,
       e => this.saveSongMediaPref('doubleClick', e.value),
-      { signal: this._abort.signal }
+      { signal }
+    )
+    document.addEventListener(
+      PadSetChoiceEvent.type,
+      e => this.saveSongMediaPref('padSetId', e.value),
+      { signal }
     )
   }
 

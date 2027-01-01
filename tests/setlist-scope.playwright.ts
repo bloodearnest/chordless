@@ -122,10 +122,12 @@ for (const [width, height] of [
     await enterEditMode(page)
     await expect(key).toHaveClass(/for-everyone/)
     const bar = page.locator('#song-bar')
-    await expect(
-      bar.getByRole('button', { name: /words and chords in the library, for everyone$/ })
-    ).toBeVisible()
-    await expect(bar.getByRole('button', { name: /^Annotation/ })).not.toHaveClass(/for-everyone/)
+    await expect(bar.getByRole('button', { name: /^Choose the variant/ })).toHaveClass(
+      /for-everyone/
+    )
+    await expect(bar.getByRole('button', { name: /^Annotation/ })).toHaveClass(/for-everyone/)
+    // (one row, on a phone and beside the buttons' words)
+    expect((await bar.boundingBox())?.height).toBeLessThan(70)
     const shot = async (name: string) => {
       if (process.env.SCOPE_SHOTS)
         await page.screenshot({ path: `${process.env.SCOPE_SHOTS}/${name}-${width}.png` })

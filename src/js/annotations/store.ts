@@ -70,16 +70,11 @@ export function allAnnotations(
   return out
 }
 
-/**
- * Whether the whole song has an annotation the person can change, and so need not add another: one of their own, or, for one
- * who may share, everyone's. (Another's does not count for somebody who can only read it: they may still write their own.)
- */
-export function hasSongAnnotation(sources: AnnotationSources, mayShare: boolean): boolean {
+/** Whether the whole song has an annotation for everyone, and so needs no other (one of the person's own, from before those were only for everyone, does not count) */
+export function hasSongAnnotation(sources: AnnotationSources): boolean {
   return allAnnotations(sources).some(
     ({ annotation, kind }) =>
-      annotation.anchor.kind === 'song' &&
-      annotation.body.kind === 'text' &&
-      (kind === 'private' || mayShare)
+      kind === 'shared' && annotation.anchor.kind === 'song' && annotation.body.kind === 'text'
   )
 }
 

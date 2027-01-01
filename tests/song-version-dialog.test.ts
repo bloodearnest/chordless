@@ -1,7 +1,10 @@
 /** Which version of a song to open or add (song-version-dialog.ts): what each says of itself, and what choosing or closing gives */
 import { expect, fixture, html } from '@open-wc/testing'
 import '../src/components/song-version-dialog.ts'
-import type { SongVersionDialog } from '../src/components/song-version-dialog.ts'
+import {
+  type SongVersionDialog,
+  SongVersionEditEvent,
+} from '../src/components/song-version-dialog.ts'
 import type { SongWithContent } from '../src/js/data-types.ts'
 import type { ChordlessDB } from '../src/js/db.ts'
 import { findSongs } from '../src/js/library/song-choice.ts'
@@ -50,13 +53,14 @@ describe('song-version-dialog', () => {
       search = '',
       db = dbWith(),
       playing,
-    }: { search?: string; db?: ChordlessDB; playing?: string } = {}
+      edit,
+    }: { search?: string; db?: ChordlessDB; playing?: string; edit?: 'me' | 'everyone' } = {}
   ) {
     const dialog = await fixture<SongVersionDialog>(
       html`<song-version-dialog></song-version-dialog>`
     )
     const song = must(findSongs(versions, search)[0])
-    const chosen = dialog.choose(song, db, playing ? { playing } : {})
+    const chosen = dialog.choose(song, db, { ...(playing && { playing }), ...(edit && { edit }) })
     await waitUntil(() => modal(dialog).hasAttribute('open'), 'it opens')
     await dialog.updateComplete
     return { dialog, song, chosen }
@@ -67,6 +71,26 @@ describe('song-version-dialog', () => {
   ]
   const words = (element: Element | null | undefined) =>
     element?.textContent?.replace(/\s+/g, ' ').trim()
+
+  it('offers to edit the song itself only where it may be, says if that is for everyone, and closes for it', async () => {
+    const versions = [version('Only')]
+    const button = (dialog: SongVersionDialog) =>
+      dialog.shadowRoot?.querySelector<HTMLButtonElement>('button.edit')
+    expect(button((await open(versions)).dialog)).to.equal(null)
+    const mine = must(button((await open(versions, { edit: 'me' })).dialog))
+    expect(mine.getAttribute('aria-label')).to.equal('Edit this song’s words and chords')
+    expect(mine.classList.contains('for-everyone')).to.equal(false)
+
+    const { dialog, chosen } = await open(versions, { edit: 'everyone' })
+    const everyones = must(button(dialog))
+    expect(everyones.getAttribute('aria-label')).to.contain('for everyone')
+    expect(everyones.classList.contains('for-everyone')).to.equal(true)
+    let asked = 0
+    dialog.addEventListener(SongVersionEditEvent.type, () => asked++)
+    everyones.click()
+    expect(await chosen).to.equal(undefined)
+    expect(asked).to.equal(1)
+  })
 
   it('lists the versions, the default first and marked, then the last used, with what each offers, who added it and when it was used', async () => {
     const { dialog } = await open(
