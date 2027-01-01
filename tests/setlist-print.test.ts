@@ -370,7 +370,7 @@ describe('setlist-print', () => {
       const display = paper.renderRoot.querySelector<SongDisplay>('song-display')
       expect(display?.shadowRoot?.querySelector('.add-song-annotation')).to.equal(null)
       expect(display?.shadowRoot?.querySelector('.song-annotations.editing')).to.equal(null)
-      expect(display?.shadowRoot?.textContent).to.not.contain('Annotation on the whole song')
+      expect(display?.shadowRoot?.textContent).to.not.contain('Note on the whole song')
       for (const section of display?.shadowRoot?.querySelectorAll('song-section') ?? [])
         expect(section.hasAttribute('edit-mode')).to.equal(false)
       // (the annotations themselves are still there)

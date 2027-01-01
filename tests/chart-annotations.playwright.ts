@@ -25,7 +25,7 @@ const shownAnnotations = (page: Page) => page.locator('song-section .annotation'
 
 async function writeAnnotation(page: Page, words: string) {
   await expect(editor(page)).toBeVisible()
-  await editor(page).getByLabel('Annotation text').fill(words)
+  await editor(page).getByLabel('Cue text').fill(words)
 }
 
 test.describe('Annotations on a chart', () => {
@@ -120,8 +120,8 @@ test.describe('Annotations on a chart', () => {
     await editor(page).getByRole('button', { name: 'Done' }).click()
 
     await hold(shownAnnotations(page).first(), editor(page))
-    await expect(editor(page).getByLabel('Annotation text')).toHaveValue('softly')
-    await editor(page).getByLabel('Annotation text').fill('very softly')
+    await expect(editor(page).getByLabel('Cue text')).toHaveValue('softly')
+    await editor(page).getByLabel('Cue text').fill('very softly')
     await editor(page).getByRole('button', { name: 'Done' }).click()
     await expect(shownAnnotations(page)).toHaveText(['very softly'])
 
@@ -226,7 +226,7 @@ test.describe('Annotations on a chart', () => {
       x: box.width * 0.9,
       y: box.height / 2,
     })
-    await expect(editor(page).getByLabel('Annotation text')).toHaveValue('softly at first')
+    await expect(editor(page).getByLabel('Cue text')).toHaveValue('softly at first')
     await editor(page).getByRole('button', { name: 'Delete' }).click()
     await expect(shownAnnotations(page)).toHaveCount(0)
   })

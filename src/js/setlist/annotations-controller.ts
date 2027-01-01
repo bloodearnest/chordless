@@ -196,12 +196,9 @@ export class AnnotationsController {
     if (annotation.body.kind !== 'text') return
 
     // (one on the whole song is the leader's, for everyone. Someone's own from before that was so stays theirs, until they say otherwise)
+    const isSongNote = existing ? annotation.anchor.kind === 'song' : event.spot.place === 'song'
     const canShare = await this.#host.access.mayShare()
-    const everyoneOnly =
-      canShare &&
-      (existing
-        ? existing.kind === 'shared' && annotation.anchor.kind === 'song'
-        : event.spot.place === 'song')
+    const everyoneOnly = canShare && isSongNote && (!existing || existing.kind === 'shared')
 
     this.#editor ??= this.#host.root.appendChild(document.createElement('annotation-editor'))
     const result = await this.#editor.edit({
@@ -211,24 +208,20 @@ export class AnnotationsController {
       kind: everyoneOnly ? 'shared' : (existing?.kind ?? DEFAULT_ANNOTATION_KIND),
       canShare,
       everyoneOnly,
+      isSongNote,
       isNew: !existing,
     })
     if (!result) return
 
     if (result.action === 'delete' || !result.text) {
       if (existing)
-        await this.#apply(
-          song,
-          removeAnnotation(sources, annotation.id),
-          t('toast-annotation-deleted'),
-          sources
-        )
+        await this.#apply(song, removeAnnotation(sources, annotation.id), isSongNote, sources)
       return
     }
     // (it was left as it is)
     if (existing && result.text === annotation.body.text && result.kind === existing.kind) return
     const next = putAnnotation(sources, withText(annotation, result.text), result.kind)
-    await this.#apply(song, next)
+    await this.#apply(song, next, isSongNote)
   }
 
   #anchorFor(
@@ -242,10 +235,10 @@ export class AnnotationsController {
     return sectionAnchor(sections, index)
   }
 
-  /** What the annotation is on, for the editor's heading: “Amazing grace”, a bar of Intro, Chorus, the song */
+  /** What the annotation is on, for the editor's heading: “Amazing grace”, a bar of Intro, Chorus (a note on the whole song has a heading of its own) */
   #about({ spot, sectionIndex }: AnnotationRequestEvent, song: RuntimeSong): string {
     const section = song.parsed.sections[sectionIndex]
-    if (spot.place === 'song') return t('annotation-about-song')
+    if (spot.place === 'song') return ''
     const label = section?.label
     if (spot.place === 'bar')
       return label ? t('annotation-about-bar-of', { section: label }) : t('annotation-about-bar')
@@ -255,11 +248,11 @@ export class AnnotationsController {
     return text ? t('annotation-about-quoted', { text }) : t('annotation-about-line')
   }
 
-  /** Keep what changed (only the places that differ), show it, and for a deletion offer Undo */
+  /** Keep what changed (only the places that differ), show it, and for a deletion (`before`: what was there) offer Undo */
   async #apply(
     song: RuntimeSong,
     next: AnnotationSources,
-    deleted?: string,
+    isSongNote: boolean,
     before?: AnnotationSources
   ) {
     // (where the song is now: an Undo can come after it has been moved; none once the setlist is drawn again)
@@ -282,15 +275,15 @@ export class AnnotationsController {
     } catch (error) {
       this.#sources.set(song, previous)
       this.#refresh(index)
-      toast(t('toast-annotation-save-failed'), {
+      toast(t(isSongNote ? 'toast-song-note-save-failed' : 'toast-annotation-save-failed'), {
         kind: 'error',
         details: errorMessage(error),
       })
       return
     }
-    if (deleted && before) {
-      toast(deleted, {
-        action: { label: t('action-undo'), run: () => void this.#apply(song, before) },
+    if (before) {
+      toast(t(isSongNote ? 'toast-song-note-deleted' : 'toast-annotation-deleted'), {
+        action: { label: t('action-undo'), run: () => void this.#apply(song, before, isSongNote) },
       })
     }
   }

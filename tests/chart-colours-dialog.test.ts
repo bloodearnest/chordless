@@ -111,7 +111,7 @@ describe('chart-colours-dialog', () => {
     expect(swatch('Chord highlight').value).to.equal('#fff4a3')
     swatch('Chord highlight').click()
     await el.updateComplete
-    await pick(el, 'Annotation highlight colour', '#ffe08a')
+    await pick(el, 'Cue highlight colour', '#ffe08a')
     expect(getChartColours('light')).to.deep.equal({
       chord_tint: 'yellow',
       annotation_tint: '#ffe08a',
@@ -120,7 +120,7 @@ describe('chart-colours-dialog', () => {
     expect(root.style.getPropertyValue('--annotation-tint-bg')).to.equal('#ffe08a')
     expect(none('Chord highlight')).to.equal('false')
     // (a tap on a highlight already on changes nothing until a colour is picked)
-    swatch('Annotation highlight').click()
+    swatch('Cue highlight').click()
     expect(getChartColours('light').annotation_tint).to.equal('#ffe08a')
 
     await press(el, 'None for Chord highlight')
@@ -154,7 +154,7 @@ describe('chart-colours-dialog', () => {
     // (the lyrics follow the app's font, so their default is named after it)
     expect(first('Lyrics font')).to.equal('System UI (default)')
     expect(first('Chords font')).to.equal('Source Sans Pro (default)')
-    expect(first('Annotations font')).to.equal('Caveat (default)')
+    expect(first('Cues and notes font')).to.equal('Caveat (default)')
 
     setFontChoice('ui', 'serif')
     await el.updateComplete
@@ -165,7 +165,7 @@ describe('chart-colours-dialog', () => {
     const el = await show()
     await choose(el, 'Lyrics font', 'clear')
     await choose(el, 'Chords font', 'mono')
-    await choose(el, 'Annotations font', 'serif')
+    await choose(el, 'Cues and notes font', 'serif')
     expect(getFontChoice('lyrics')).to.equal('clear')
     expect(getFontChoice('ui')).to.equal('default')
     expect(root.style.getPropertyValue('--font-family-lyrics')).to.contain('Verdana')
@@ -177,7 +177,7 @@ describe('chart-colours-dialog', () => {
     themeManager.setTheme('dark')
     await el.updateComplete
     expect($<HTMLSelectElement>(el, 'select[aria-label="Lyrics font"]').value).to.equal('clear')
-    await choose(el, 'Annotations font', 'default')
+    await choose(el, 'Cues and notes font', 'default')
     // (back to the handwriting of the stylesheet)
     expect(root.style.getPropertyValue('--font-family-annotation')).to.equal('')
   })
@@ -199,8 +199,8 @@ describe('chart-colours-dialog', () => {
   it('says when the two kinds of annotation look alike', async () => {
     const el = await show()
     expect(row(el, 'annotation_shared').querySelector('.warning')).to.equal(null)
-    await pick(el, 'Your own annotations colour', '#b8431f')
-    expect(row(el, 'annotation_shared').textContent).to.contain('look like your own annotations')
+    await pick(el, 'Your own cues colour', '#b8431f')
+    expect(row(el, 'annotation_shared').textContent).to.contain('look like your own cues')
   })
 
   it('puts all the theme colours back at once', async () => {
@@ -211,8 +211,8 @@ describe('chart-colours-dialog', () => {
       ) as HTMLButtonElement
     expect(resetButton().disabled).to.equal(true)
     await pick(el, 'Chords colour', '#aa0000')
-    await pick(el, 'Annotation highlight colour', '#ffe08a')
-    await choose(el, 'Annotations font', 'clear')
+    await pick(el, 'Cue highlight colour', '#ffe08a')
+    await choose(el, 'Cues and notes font', 'clear')
     expect(resetButton().disabled).to.equal(false)
     resetButton().click()
     await el.updateComplete

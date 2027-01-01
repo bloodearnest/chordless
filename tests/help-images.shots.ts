@@ -115,7 +115,7 @@ test('the pictures of the setlist pages and the library', async ({ page }, testI
   const chorus = page.locator('#song-0 song-section[data-label="Chorus"]')
   const annotationEditor = page.locator('annotation-editor dialog')
   await hold(chorus.locator('.lyrics', { hasText: 'chorus' }), annotationEditor)
-  const annotationText = annotationEditor.getByLabel('Annotation text')
+  const annotationText = annotationEditor.getByLabel('Cue text')
   await annotationText.fill('big finish, all in')
   await annotationText.blur()
   await shot(annotationEditor, 'annotation-editor')

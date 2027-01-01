@@ -138,7 +138,7 @@ changed elsewhere; an item changed in both keeps this device's, the person's lat
 
 The personal layer syncs between a person's devices; an export is the other way to keep it (a backup), or to carry it to a
 device that is not signed in. It is the space's export (docs/SPACES.md, "Export and import"). The export zip holds a `personal.json` when the
-person leaves "Include my own settings and annotations" ticked: for each exported setlist what the device
+person leaves "Include my own settings and cues" ticked: for each exported setlist what the device
 keeps (capo, sections shown, tuning, pitch, private annotations) and the songs added for the person alone,
 the per-song settings of the space, and the settings that describe the person and not the device (what they
 play, the chart's colours and how it is written: `PERSONAL_PREFERENCE_KEYS`). The theme, text size, screen and media settings
