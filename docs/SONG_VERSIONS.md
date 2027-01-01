@@ -191,7 +191,7 @@ In a song's details (`src/components/song-versions.ts`, `src/js/library/song-ver
 **An import is changed by a person only to put a mistake right** (the owner, 2026-12-28; CHART_EDITOR.md, "Fixing a mistake"): the original is kept with it to go back to, and the fixes are put on again
 when it is imported again, or its chart is made again. Anything else makes a version, so importing again cannot overwrite anyone's work, and the original is always there.
 
-- **The first edit makes a version**, named by the person, `variant_of` the one it was made from.
+- **The first edit makes a version**, named by the person, `version_of` the one it was made from.
 - **Later edits change that version in place**, for those who may (the roles in `docs/CHART_EDITOR.md`). For someone who may make versions but not
   change that one, an edit makes another.
 - **On saving, the app offers where to use it**: "Use in this setlist" when opened from one, and "Make this the default" for those who

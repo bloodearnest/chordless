@@ -109,7 +109,7 @@ The song info dialog has a **History** section under Versions (`<song-history>`)
 *Before*), and, for an admin or a Personal library's owner, **Restore this chart**, asked once, with a toast to **Undo** (a restore of
 the entry the song was at: one more line, nothing rewritten). A restore may **keep the chart as it is now as a separate version** (a checkbox, off,
 with a name defaulting to "Edited by <who>, <date>"): the same Worker batch writes the version as a new song of the same `song_id`,
-not the default, `variant_of` the default, with its own R2 object and its own history. A deleted song's newest entry offers **Restore
+not the default, `version_of` the default, with its own R2 object and its own history. A deleted song's newest entry offers **Restore
 song**, which is #520's restore. It needs the network (a library kept on the device alone has no history); a restore reaches the
 device's copy by the ordinary sync, which the section asks for at once.
 

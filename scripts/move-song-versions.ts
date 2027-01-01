@@ -84,8 +84,8 @@ interface Row {
   song_key: string | null
   licence: string | null
   is_default: number
-  variant_of: string | null
-  variant_label: string
+  version_of: string | null
+  version_label: string
   content_hash: string
   bundle_ref: string
   source_history: string
@@ -190,9 +190,9 @@ function recordOf(row: Row, importSource: string | null): SongRecord {
   return {
     uuid: row.song_uuid,
     id: row.song_id,
-    versionOf: row.variant_of,
+    versionOf: row.version_of,
     isDefault: row.is_default === 1,
-    versionLabel: row.variant_label,
+    versionLabel: row.version_label,
     chordproFileId: `file-${row.song_uuid}`,
     ccliNumber: row.ccli,
     title: row.title,
@@ -342,8 +342,8 @@ function change(row: Row, song: SongRecord, bundle: Bundle, form: FormDocument) 
   const values = {
     song_key: song.key,
     is_default: Number(song.isDefault),
-    variant_of: song.versionOf,
-    variant_label: song.versionLabel,
+    version_of: song.versionOf,
+    version_label: song.versionLabel,
     import_source: song.importSource || null,
     has_score: Number(bundle.musicxml !== null),
     generator,
@@ -380,8 +380,8 @@ function add(row: Row, song: SongRecord, bundle: Bundle, form: FormDocument) {
     song_key: song.key,
     licence: song.licence ?? null,
     is_default: Number(song.isDefault),
-    variant_of: song.versionOf,
-    variant_label: song.versionLabel,
+    version_of: song.versionOf,
+    version_label: song.versionLabel,
     content_hash: hash,
     bundle_ref: ref,
     source_history: row.source_history,
@@ -700,7 +700,7 @@ for (const songId of songIds) {
     problems.push(`${title}: not one default`)
   // (what it is a version of can have been deleted since: it is there still, to be restored)
   for (const row of versions)
-    if (row.variant_of && !everyRow.has(row.variant_of))
+    if (row.version_of && !everyRow.has(row.version_of))
       problems.push(`${title}: a version of a song that is not there`)
 }
 for (const row of after) {

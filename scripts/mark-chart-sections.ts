@@ -71,8 +71,8 @@ interface Row {
   song_uuid: string
   song_id: string
   title: string
-  variant_of: string | null
-  variant_label: string
+  version_of: string | null
+  version_label: string
   is_default: number
   bundle_ref: string
   version: number
@@ -100,7 +100,7 @@ const recordOf = (row: Row) =>
   ({
     uuid: row.song_uuid,
     id: row.song_id,
-    variantOf: row.variant_of,
+    variantOf: row.version_of,
     isDefault: row.is_default === 1,
     importSource: row.import_source,
     detection: row.detection ? JSON.parse(row.detection) : null,
@@ -160,7 +160,7 @@ for (const row of rows) {
     ? nameParts(row, markSections(bundle.chordpro), names)
     : withSections(bundle.chordpro, score)
   named.delete(row.song_uuid)
-  const title = `${row.title}${row.variant_label ? ` (${row.variant_label})` : ''}`
+  const title = `${row.title}${row.version_label ? ` (${row.version_label})` : ''}`
   if (!hasSections(chordpro))
     unnamed.push(`${title}: ${stanzasOf(chordpro).length} parts, ${row.song_uuid}`)
   if (chordpro === bundle.chordpro) continue

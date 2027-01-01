@@ -249,7 +249,7 @@ direction: the person asks again, with their role checked).
 
 ### The hidden version (this setlist only)
 
-A "this setlist only" edit is a **row of `library_songs` that is scoped to a setlist**: a version (`variant_of` names the
+A "this setlist only" edit is a **row of `library_songs` that is scoped to a setlist**: a version (`version_of` names the
 chart it was made from, the label is made by the app) that belongs to one setlist and is not listed anywhere else. The
 entry names it with `songUuid`, as it names any version, so what already works for a version works for it with no new
 path: the bundle in R2, sync, the detector and the lead-sheet gate, share links (which read a setlist's songs by uuid),
@@ -310,7 +310,7 @@ shapes:
   change songs for their own use. What they may not do is give them to another church. So the copy stays in the person's
   own library and account, is never offered to a church library except by the existing explicit promotion
   (`docs/CENTRAL_STORAGE.md`, where the receiving church's own licence is the question), and its provenance
-  (`import_source`, CCLI number, `variant_of`) is kept so the rule can be applied. **Leaving the church:** removing
+  (`import_source`, CCLI number, `version_of`) is kept so the rule can be applied. **Leaving the church:** removing
   any personal copies is the person's own responsibility (user, 2026-12-05). The app does not remove them when a membership
   ends, and says so where it makes the copy ("a copy for your own use while you have access through your church's licence;
   remove it if you leave").
