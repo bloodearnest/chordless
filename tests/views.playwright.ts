@@ -267,7 +267,7 @@ test.describe('The setlist view', () => {
     await expect(player).toBeVisible()
   })
 
-  test('a song goes on playing when edit mode is left with Esc, and back on the overview', async ({
+  test('a song goes on playing when edit mode is left with Esc, on the overview and in the library', async ({
     page,
   }) => {
     await page.goto(await seedSetlist(page))
@@ -292,11 +292,16 @@ test.describe('The setlist view', () => {
     await page.keyboard.press('ArrowLeft')
     await expect(page.locator('#app-header')).toContainText(/11 Oct/)
     expect(await isRunning()).toBe(true)
-    await expect(player).toHaveAttribute('active', '')
+
+    // (and off the setlist the player is there, to stop it with)
+    await chooseFromMenu(page, 'Song Library')
+    await expect(page.locator('library-view')).toBeVisible()
+    await expect(player.locator('.tab')).toBeInViewport({ ratio: 1 })
+    expect(await isRunning()).toBe(true)
 
     await player.locator('.tab').getByRole('button', { name: 'Stop' }).click()
     await expect.poll(isRunning).toBe(false)
-    await expect(player).not.toHaveAttribute('active')
+    await expect(player).toBeHidden()
   })
 
   test('a URL that is no page shows the not-found view', { tag: '@logic' }, async ({ page }) => {

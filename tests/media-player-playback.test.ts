@@ -287,6 +287,25 @@ describe('the media player starting a song', () => {
     })
   })
 
+  it('is still the active song when the pads are put back on while a stop fades them out', async () => {
+    await view('a', 'G')
+    await player._startSong()
+    player._padsOn = false
+    let faded: () => void = () => undefined
+    pads.stop = () =>
+      new Promise<void>(resolve => {
+        faded = resolve
+      })
+    const stopping = player._stop()
+    player._togglePads()
+    faded()
+    await stopping
+    await player.updateComplete
+    expect(pads.isPlaying).to.equal(true)
+    expect(player._activeSongId).to.equal('a')
+    expect(player.hasAttribute('active')).to.equal(true)
+  })
+
   describe('a song that changes key', () => {
     /** Show a song that goes up to E for its chorus */
     const viewChanging = (songId: string, key: string, tempo?: number) => {

@@ -415,9 +415,9 @@ export class MediaPlayer extends LitElement {
     }
   }
 
-  /** True from starting a song until it is stopped (shown as the `active` attribute) */
+  /** True from starting a song until it is stopped, and while anything sounds (shown as the `active` attribute) */
   get isActive(): boolean {
-    return Boolean(this._activeSongId || this._metronomeRunning)
+    return Boolean(this._activeSongId || this._isPlaying())
   }
 
   override updated(changedProperties: PropertyValues<this>): void {
@@ -769,7 +769,8 @@ export class MediaPlayer extends LitElement {
     // If a song is active, immediately start/stop pads
     if (this._activeSongKey) {
       if (this._padsOn) {
-        // Turn pads on - fade in
+        // Turn pads on - fade in (the song plays on, if it was being stopped)
+        this.#starts++
         void this._fadeIn()
       } else {
         // Turn pads off - fade out
@@ -994,7 +995,7 @@ export class MediaPlayer extends LitElement {
           @click=${this._stop}
           aria-label=${t('player-stop')}
           title=${t('player-stop')}
-          ?disabled=${!this.isActive && !this._isPlaying()}
+          ?disabled=${!this.isActive}
         >
           <app-icon name="stop" size="24"></app-icon>
         </button>
