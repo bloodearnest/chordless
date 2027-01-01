@@ -6,7 +6,6 @@ import { signAccessToken } from '../worker/src/session-tokens.ts'
 import { removeEndedShares } from '../worker/src/shares.ts'
 import { contractRequest, modelRequest } from './contract-request.ts'
 import { d1Db } from './d1-db.ts'
-import { nameVersionColumns } from './rename-version-columns.ts'
 
 /** A song of a setlist as the Worker keeps it: `parseSetlist` gives it every field */
 const entry = (songUuid: string, title: string, key: string, tempo: number | null = null) => ({
@@ -469,27 +468,22 @@ test('a leader shares a setlist by a link anyone can open, until it ends', async
   )
 })
 
-// (migration 0042 renames the columns, and the Worker is out before it: worker/src/version-columns.ts)
-test('a share says which version a song is, before and after the columns of it are renamed', async () => {
+test('a share says which version a song is, and what it is called', async () => {
   const { sql, send } = rig()
-  nameVersionColumns(sql, 'variant')
   sql.exec(
-    "UPDATE library_songs SET variant_of = 'first', variant_label = 'Acoustic', version = version + 1 WHERE song_uuid = 'holy'"
+    "UPDATE library_songs SET version_of = 'first', version_label = 'Acoustic', version = version + 1 WHERE song_uuid = 'holy'"
   )
   const made = await send('writer', 'POST', '/api/shares', { setlistId: 'team-set' })
   const { shareId } = (await made.json()) as { shareId: string }
-  for (const name of ['variant', 'version'] as const) {
-    nameVersionColumns(sql, name)
-    const read = await send(null, 'GET', `/api/shares/${shareId}`)
-    assert.equal(read.status, 200)
-    const { songs } = (await read.json()) as { songs: Record<string, unknown>[] }
-    const holy = songs.find(({ songUuid }) => songUuid === 'holy')
-    assert.deepEqual([holy?.variantOf, holy?.variantLabel], ['first', 'Acoustic'])
-    assert.equal(
-      Object.keys(holy ?? {}).some(each => each.includes('_')),
-      false
-    )
-  }
+  const read = await send(null, 'GET', `/api/shares/${shareId}`)
+  assert.equal(read.status, 200)
+  const { songs } = (await read.json()) as { songs: Record<string, unknown>[] }
+  const holy = songs.find(({ songUuid }) => songUuid === 'holy')
+  assert.deepEqual([holy?.variantOf, holy?.variantLabel], ['first', 'Acoustic'])
+  assert.equal(
+    Object.keys(holy ?? {}).some(each => each.includes('_')),
+    false
+  )
 })
 
 test('the daily cleanup removes the rows of shares that ended a week ago', async () => {
