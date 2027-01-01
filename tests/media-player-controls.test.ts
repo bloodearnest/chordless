@@ -164,7 +164,6 @@ describe('the media player', () => {
       await show()
       player._padSets = [WARM]
       await view()
-      // (with no default there is a set to choose)
       expect(menu()?.value).to.equal('Default (none)')
       let chosen = 0
       const hear = () => chosen++
@@ -175,22 +174,23 @@ describe('the media player', () => {
       expect(chosen).to.equal(0)
     })
 
-    it('are not offered with nothing else to choose, for a song that changes key, or with pads off', async () => {
+    it('are there with nothing else to choose, say why there are none for a song that changes key, and go with pads off', async () => {
       await show()
       localStorage.setItem('padset-selection', JSON.stringify(WARM))
-      player._padSets = [WARM]
+      player._padSets = []
       await view()
-      expect(menu()).to.equal(null)
-      player._padSets = [WARM, { id: 'cool', name: 'Cool' }]
-      await player.updateComplete
-      expect(menu()).to.not.equal(null)
+      expect(menu()?.options.map(option => option.label)).to.deep.equal([
+        'Default (Warm)',
+        'Change the default…',
+      ])
       player._currentChangesKey = true
       await player.updateComplete
       expect(menu()).to.equal(null)
+      expect($('.song-pads')?.textContent).to.contain('None: it changes key')
       player._currentChangesKey = false
       document.dispatchEvent(settings({ padsEnabled: false }))
       await player.updateComplete
-      expect(menu()).to.equal(null)
+      expect($('.song-pads')).to.equal(null)
     })
 
     it('say when the one chosen is no longer there, once they have been looked for', async () => {

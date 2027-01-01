@@ -211,7 +211,7 @@ export const mediaPlayerStyles = css`
     font-size: var(--font-ui-small);
   }
 
-  .song-pads > span {
+  .song-pads > span:first-child {
     flex: none;
   }
 

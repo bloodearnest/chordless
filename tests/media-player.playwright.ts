@@ -75,9 +75,9 @@ for (const { width, height } of [SCREENS['the smallest phone'], SCREENS['a deskt
     const player = page.locator('media-player')
     await player.getByRole('button', { name: 'Expand player' }).click()
     const pads = player.getByRole('button', { name: /^Pads for this song/ })
-    // (there are no pad sets here, so there is nothing to choose)
+    // (there are no pad sets here: it is there all the same)
     await expect.poll(() => player.evaluate((el: MediaPlayer) => el._padSets)).toEqual([])
-    await expect(pads).toHaveCount(0)
+    await expect(pads).toHaveAccessibleName(/Default \(none\)/)
     await player.evaluate((el: MediaPlayer) => {
       el._padSets = [
         { id: 'warm', name: 'Warm Pads - Churchfront, the long name of one' },
