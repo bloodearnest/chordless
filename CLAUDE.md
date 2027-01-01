@@ -123,6 +123,13 @@ device: `ChordlessDB`, `db.ts`) and the **Cloudflare D1 database** (the server's
 Worker). Never "the device database" or "the server database" for one and a bare "the DB" for the other.
 Names of stores and tables say which they are in (an IndexedDB *store*, a D1 *table*).
 
+## Data that is kept but not committed
+
+Backups, real charts and emails to test on, the preview's export and the log of test catches are in **one folder that every worktree
+shares** (`docs/DATA_FOLDER.md`): `just data-dir` says where (`/data` in an agent VM), and the recipes use it by themselves. Put such files there, never in a
+worktree. In code ask `scripts/data-dir.ts`, never a path of your own. Others are using it at the same time: do not delete or rewrite what you did not make.
+It holds personal data and copyrighted charts: never commit, upload or publish any of it.
+
 ## Tech Stack
 
 - we are using an offline first approach, with proper url navigation and page reload, handled by a service worker
@@ -196,7 +203,7 @@ When the user wants to try a branch on a phone or tablet, serve it (`docs/PREVIE
 - If the script says its port is in use, something else is on it (or an earlier preview did not stop).
   Tell the user, and do not kill a process you did not start.
 - Give the user the address, and what to look at in the branch. Sign-in is Google, each time site data is
-  cleared. A Personal space with no songs imports `test-export.zip` (the primary checkout's root; git-ignored,
+  cleared. A Personal space with no songs imports `test-data/test-export.zip` (in the data folder, `docs/DATA_FOLDER.md`;
   the user keeps it up to date): never commit it, upload it, or put it anywhere but that disk.
 - Leave it running when you finish (the user is testing on it); stop it only if asked. A branch that raises
   `DB_VERSION` can break an older branch's data on that origin: say so if yours does.

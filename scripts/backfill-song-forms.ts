@@ -3,11 +3,11 @@
  * database (`library_songs.form`: docs/RECONCILE.md, "Storage and sync"). A one-off move from before forms were kept, run by hand;
  * after it, import works a song's form out, and a stale one is worked out again when the song is opened.
  *
- *   node scripts/backfill-song-forms.ts --library <id> [--backup .backups/server] [--flows] [--apply]
+ *   node scripts/backfill-song-forms.ts --library <id> [--backup <folder>] [--flows] [--apply]
  *
  * It reads the newest run of a backup (`just backup`): the database's rows, and each song's current bundle from the copy of the
  * bucket. Without `--apply` it changes nothing: it prints the report (the songs bound with no question, the questions song by song,
- * the sections only the sheet has, "one song or two?") and writes the SQL it would run to `<backup>/<run>/backfill-song-forms.sql`.
+ * the sections only the sheet has, "one song or two?") and writes the SQL it would run to `.work/backfill-song-forms/backfill-song-forms.sql`.
  * With `--apply` it runs that SQL on the remote database (`wrangler d1 execute --remote`). Each update names the version it was worked
  * out from, so a song changed since the backup is left as it is (run a backup and this again for it); each takes the song's
  * version up, so every device takes the form at its next sync.
@@ -15,11 +15,12 @@
  * It prints titles and the names of sections and of the sheet's boxes only: never words or chords.
  */
 import { execFileSync } from 'node:child_process'
-import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { type FormDocument, formDocument, isCurrent } from '../src/js/chart/song-form-document.ts'
 import { readMusicXml } from '../src/js/score/score-musicxml-read.ts'
+import { serverBackup, workDir } from './data-dir.ts'
 
 const args = process.argv.slice(2)
 const option = (name: string) => {
@@ -27,11 +28,11 @@ const option = (name: string) => {
   return at >= 0 ? args[at + 1] : undefined
 }
 const library = option('--library')
-const backup = option('--backup') ?? '.backups/server'
+const backup = option('--backup') ?? serverBackup()
 const apply = args.includes('--apply')
 if (!library) {
   console.error(
-    'usage: node scripts/backfill-song-forms.ts --library <id> [--backup .backups/server] [--apply]'
+    'usage: node scripts/backfill-song-forms.ts --library <id> [--backup <folder>] [--apply]'
   )
   process.exit(2)
 }
@@ -187,7 +188,9 @@ if (args.includes('--flows')) {
   list('The default structure of each song', flows)
 }
 
-const file = join(backup, run, 'backfill-song-forms.sql')
+const out = workDir('backfill-song-forms')
+mkdirSync(out, { recursive: true, mode: 0o700 })
+const file = join(out, 'backfill-song-forms.sql')
 writeFileSync(file, `${statements.join('\n')}\n`)
 console.log(`\n${statements.length} updates written to ${file}`)
 if (!apply) {

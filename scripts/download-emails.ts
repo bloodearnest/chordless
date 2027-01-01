@@ -1,6 +1,6 @@
 /**
  * Downloads emails with PDFs attached from Gmail as .eml files, to try the email importer on
- * (docs/TESTING.md, "Real emails"). They go in tests/fixtures/private/emails/, which git ignores:
+ * (docs/TESTING.md, "Real emails"). They go in test-data/private/emails/ of the data folder (docs/DATA_FOLDER.md), never in git:
  * the charts are copyrighted, and the emails have other people's addresses in them.
  *
  *   GMAIL_TOKEN=ya29... node scripts/download-emails.ts --from a@example.com,b@example.com
@@ -12,7 +12,7 @@
  *   --min-pdfs 3         Keep emails with at least this many PDFs (default 3)
  *   --after YYYY/MM/DD   Only emails after this date
  *   --max N              Look at no more than N emails from the search
- *   --out dir            Where to save (default tests/fixtures/private/emails)
+ *   --out dir            Where to save (default test-data/private/emails in the data folder)
  *   --dry-run            Say what would be saved, and save nothing
  *
  * The token goes in the environment, not an argument, so it is not left in your shell history.
@@ -21,6 +21,7 @@
  */
 import { readFileSync } from 'node:fs'
 import { parseArgs } from 'node:util'
+import { dataPath } from './data-dir.ts'
 import { downloadEmails } from './gmail-download.ts'
 
 const { values } = parseArgs({
@@ -30,7 +31,7 @@ const { values } = parseArgs({
     'min-pdfs': { type: 'string', default: '3' },
     after: { type: 'string' },
     max: { type: 'string' },
-    out: { type: 'string', default: 'tests/fixtures/private/emails' },
+    out: { type: 'string', default: dataPath('test-data', 'private', 'emails') },
     'dry-run': { type: 'boolean', default: false },
   },
 })

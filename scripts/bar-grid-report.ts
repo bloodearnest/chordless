@@ -3,7 +3,7 @@
  * sheet, each section of the ChordPro that has chords, whether it is found in the sheet's bars or keeps the line of chords. Run on the owner's
  * computer: the exports are copyrighted and never in the repository, so this is not a test and CI does not run it.
  *
- *   node scripts/bar-grid-report.ts ~/chordless/export
+ *   node scripts/bar-grid-report.ts "$(just data-dir)/test-data/export"
  */
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'

@@ -4,10 +4,10 @@
  * backfill: nobody chose those. A song with no structure in a setlist is unstructured, as a leader who has not chosen one expects. A
  * one-off, run by hand.
  *
- *   node scripts/clear-setlist-structures.ts --library <id> [--backup .backups/server] [--apply]
+ *   node scripts/clear-setlist-structures.ts --library <id> [--backup <folder>] [--apply]
  *
  * It reads the newest run of a backup (`just backup`): the setlists of the teams of the library's church. Without `--apply` it changes
- * nothing: it prints what it would take out and writes the SQL it would run to `<backup>/<run>/clear-setlist-structures.sql`. With
+ * nothing: it prints what it would take out and writes the SQL it would run to `.work/clear-setlist-structures/clear-setlist-structures.sql`. With
  * `--apply` it runs that SQL on the remote database (`wrangler d1 execute --remote`). Each update names the version of the setlist it
  * was worked out from, so a setlist changed since the backup is left as it is (run a backup and this again for it); each takes the
  * setlist's version up, so every device takes it at its next sync.
@@ -15,9 +15,10 @@
  * It prints dates and names of setlists, and counts, only.
  */
 import { execFileSync } from 'node:child_process'
-import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
+import { serverBackup, workDir } from './data-dir.ts'
 
 const args = process.argv.slice(2)
 const option = (name: string) => {
@@ -25,11 +26,11 @@ const option = (name: string) => {
   return at >= 0 ? args[at + 1] : undefined
 }
 const library = option('--library')
-const backup = option('--backup') ?? '.backups/server'
+const backup = option('--backup') ?? serverBackup()
 const apply = args.includes('--apply')
 if (!library) {
   console.error(
-    'usage: node scripts/clear-setlist-structures.ts --library <id> [--backup .backups/server] [--apply]'
+    'usage: node scripts/clear-setlist-structures.ts --library <id> [--backup <folder>] [--apply]'
   )
   process.exit(2)
 }
@@ -89,7 +90,9 @@ for (const setlist of setlists) {
 }
 console.log(`Structures to take out: ${taken}, in ${statements.length} setlists`)
 
-const file = join(backup, run, 'clear-setlist-structures.sql')
+const out = workDir('clear-setlist-structures')
+mkdirSync(out, { recursive: true, mode: 0o700 })
+const file = join(out, 'clear-setlist-structures.sql')
 writeFileSync(file, `${statements.join('\n')}\n`)
 console.log(`\n${statements.length} setlist updates written to ${file}`)
 if (!apply) {

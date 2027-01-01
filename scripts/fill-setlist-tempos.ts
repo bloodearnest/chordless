@@ -4,26 +4,27 @@
  * A one-off, run by hand. It is not a migration as the tempo is in the song's chart in R2, and no column of the Cloudflare D1 database
  * holds it (the keys were: migrations/0040_setlist_keys.sql).
  *
- *   node scripts/fill-setlist-tempos.ts [--backup .backups/server] [--apply]
+ *   node scripts/fill-setlist-tempos.ts [--backup <folder>] [--apply]
  *
  * It reads the newest run of a backup (`just backup`): every setlist, and the charts of the songs in them from the copy of the bucket.
  * Without `--apply` it changes nothing: it prints what it would fill and writes the SQL it would run to
- * `<backup>/<run>/fill-setlist-tempos.sql`. With `--apply` it runs that SQL on the remote database (`wrangler d1 execute --remote`). Each
+ * `.work/fill-setlist-tempos/fill-setlist-tempos.sql`. With `--apply` it runs that SQL on the remote database (`wrangler d1 execute --remote`). Each
  * update names the version of the setlist it was worked out from, so a setlist changed since the backup is left as it is (run a backup
  * and this again for it); each takes the setlist's version up, so every device takes it at its next sync.
  *
  * It prints counts only.
  */
 import { execFileSync } from 'node:child_process'
-import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { mirrorPath } from './backup-lib.ts'
+import { serverBackup, workDir } from './data-dir.ts'
 import { fillTempos, type StoredSetlist, tempoOfChart } from './setlist-tempos.ts'
 
 const args = process.argv.slice(2)
 const at = args.indexOf('--backup')
-const backup = (at >= 0 && args[at + 1]) || '.backups/server'
+const backup = (at >= 0 && args[at + 1]) || serverBackup()
 const apply = args.includes('--apply')
 
 const run = readdirSync(backup)
@@ -78,7 +79,9 @@ console.log(`Backup run ${run}: ${setlists.length} setlists`)
 console.log(`Tempos to fill in: ${filled}, in ${statements.length} setlists`)
 console.log(`Left with none, as the song's chart gives none: ${left}`)
 
-const file = join(backup, run, 'fill-setlist-tempos.sql')
+const out = workDir('fill-setlist-tempos')
+mkdirSync(out, { recursive: true, mode: 0o700 })
+const file = join(out, 'fill-setlist-tempos.sql')
 writeFileSync(file, `${statements.join('\n')}\n`)
 console.log(`\n${statements.length} setlist updates written to ${file}`)
 if (!apply) {

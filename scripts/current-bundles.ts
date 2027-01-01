@@ -4,19 +4,20 @@
  * of `docs/RECONCILE.md` read a folder of bundles: given the whole bucket they read old revisions too (older readings of a lead
  * sheet among them), so they are given this folder.
  *
- *   node scripts/current-bundles.ts [.backups/server] [--out .backups/current]
+ *   node scripts/current-bundles.ts [<backup folder>] [--out <folder>]
  *
  * It reads the newest run's `database.sql` and copies each current bundle to `<out>/<library>/songs/<song>.json`. Run on the
- * owner's computer: the bundles hold copyrighted charts, and `.backups/` is git-ignored.
+ * owner's computer: the bundles hold copyrighted charts. Both are in the data folder (docs/DATA_FOLDER.md) unless given.
  */
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
+import { dataPath, serverBackup } from './data-dir.ts'
 
 const args = process.argv.slice(2)
 const outAt = args.indexOf('--out')
-const out = outAt >= 0 ? (args[outAt + 1] as string) : '.backups/current'
-const backup = args.find((arg, i) => !arg.startsWith('--') && i !== outAt + 1) ?? '.backups/server'
+const out = outAt >= 0 ? (args[outAt + 1] as string) : dataPath('backups', 'current')
+const backup = args.find((arg, i) => !arg.startsWith('--') && i !== outAt + 1) ?? serverBackup()
 
 const runs = readdirSync(backup)
   .filter(name => existsSync(join(backup, name, 'database.sql')))

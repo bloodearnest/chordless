@@ -11,7 +11,8 @@ protects the database and nothing in the bucket.
 just backup        # the bucket: CLOUDFLARE_API_TOKEN or the file .cloudflare-token (R2 read); the database: `wrangler login`, or a token with D1
 ```
 
-It makes, under `.backups/server/` (git-ignored, readable by its owner alone: it holds people's addresses and charts):
+It makes, under `backups/server/` of the data folder (`just data-dir` says where; every worktree has the same one: DATA_FOLDER.md),
+readable by its owner alone, as it holds people's addresses and charts:
 
 - `<time>/database.sql`: the whole database (`wrangler d1 export --remote`), one per run;
 - `<time>/manifest.json`: the bucket's objects as they were listed (key, etag, size), one per run;
@@ -28,7 +29,7 @@ anything is missing.
 Cloudflare allows 1,200 requests in five minutes, and each object is one: a first copy of a larger bucket reaches that, says so,
 waits as long as Cloudflare asks and carries on, so it takes some minutes. Later runs fetch only what is new.
 
-A backup on the computer that runs it is a backup against the server losing things, not against the computer: copy `.backups/`
+A backup on the computer that runs it is a backup against the server losing things, not against the computer: copy `backups/`
 somewhere else now and then (an external disk, another machine). Run it before any change that deletes or rewrites data, and now and then.
 
 ## Restoring
@@ -36,7 +37,7 @@ somewhere else now and then (an external disk, another machine). Run it before a
 **The database** (into an emptied database; the file is SQL):
 
 ```
-npx wrangler d1 execute chordless-teams --remote --file .backups/server/<time>/database.sql
+npx wrangler d1 execute chordless-teams --remote --file "$(just data-dir)/backups/server/<time>/database.sql"
 ```
 
 (or, to look first, into a local one: `--local --file …`). Within 30 days of a mistake, D1's own Time Travel restores a point in
@@ -45,7 +46,7 @@ time without this file: `npx wrangler d1 time-travel restore chordless-teams --t
 **The bucket**, an object at a time, or all of them:
 
 ```
-cd .backups/server/r2 && find library account -type f ! -name '*.replaced-*' ! -name '*.part' | while read -r key; do
+cd "$(just data-dir)/backups/server/r2" && find library account -type f ! -name '*.replaced-*' ! -name '*.part' | while read -r key; do
   npx wrangler r2 object put "chordless-songs/$key" --remote --file "$key"
 done
 ```
@@ -69,7 +70,7 @@ backup to refresh: the church's setlists and songs are cleared and written again
 
 To sign in, use a Google account that is a member of the church, through the dev project's client (its consent screen's test
 users, docs/ENVIRONMENTS.md); a private window gives a second person. The people's emails are in the local database: it is on
-this computer only, like `.backups/`.
+this computer only, like the backups.
 
 ## Not yet
 

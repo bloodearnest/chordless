@@ -2,14 +2,14 @@
  * Mark the sections of the charts of a library that were saved with none: those whose names were typed as words, or that came from
  * SongSelect with no names (docs/IMPORT_WIZARD.md, "A chart with no sections"). By hand, for songs from before an import saw to it.
  *
- *   node scripts/mark-chart-sections.ts --library <id> [--names <song uuid>=Verse,Chorus,+,Verse]… [--by <account id>] [--backup .backups/server] [--apply]
+ *   node scripts/mark-chart-sections.ts --library <id> [--names <song uuid>=Verse,Chorus,+,Verse]… [--by <account id>] [--backup <folder>] [--apply]
  *
  * It reads the newest run of a backup (`just backup`): the Cloudflare D1 database's rows, and each song's current bundle from the copy of
  * the bucket. A chart is marked by the code an import uses (`mark-sections.ts`), with the lead sheet it is the chart of. One that names no
  * section is listed, with how many parts it has, and is left alone unless `--names` says what each part is (`+` for more of the one before).
  * The order it is sung in, and how it compares with its lead sheet, are worked out again.
  *
- * It writes the SQL and the bundles to `<backup>/<run>/sections/`, and tries the SQL on its own copy of the database. Without `--apply` that is
+ * It writes the SQL and the bundles to `.work/mark-chart-sections/`, and tries the SQL on its own copy of the database. Without `--apply` that is
  * all: with it, the bundles are stored in R2 and then the SQL is run on the Cloudflare D1 database. A row that has changed since the backup is
  * left alone. `--by` is whose change the song's history says it is, and is needed to apply it. The chart as it was stays in the song's history, to go back to.
  *
@@ -37,6 +37,7 @@ import { chartOf } from '../src/js/library/derived-rows.ts'
 import { LEAD_SHEET_SOURCE } from '../src/js/library/song-source.ts'
 import { readMusicXml } from '../src/js/score/score-musicxml-read.ts'
 import { ulid } from '../src/js/ulid.ts'
+import { serverBackup, workDir } from './data-dir.ts'
 
 const args = process.argv.slice(2)
 const options = (name: string) =>
@@ -44,7 +45,7 @@ const options = (name: string) =>
 const [library] = options('--library')
 const [by] = options('--by')
 const apply = args.includes('--apply')
-const backup = options('--backup')[0] ?? '.backups/server'
+const backup = options('--backup')[0] ?? serverBackup()
 const named = new Map(
   options('--names').map(given => {
     const [uuid = '', names = ''] = given.split('=')
@@ -53,7 +54,7 @@ const named = new Map(
 )
 if (!library || (apply && !by)) {
   console.error(
-    'usage: node scripts/mark-chart-sections.ts --library <id> [--names <song uuid>=Verse,Chorus,+]… [--by <account id>] [--backup .backups/server] [--apply]'
+    'usage: node scripts/mark-chart-sections.ts --library <id> [--names <song uuid>=Verse,Chorus,+]… [--by <account id>] [--backup <folder>] [--apply]'
   )
   process.exit(2)
 }
@@ -122,7 +123,7 @@ const fail = (reason: string): never => {
   console.error(reason)
   process.exit(1)
 }
-const out = join(backup, run, 'sections')
+const out = workDir('mark-chart-sections')
 rmSync(out, { recursive: true, force: true })
 mkdirSync(out, { recursive: true })
 const now = new Date().toISOString()

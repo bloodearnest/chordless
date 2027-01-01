@@ -1,7 +1,7 @@
 /**
  * Hymns in the public domain, as ChordPro, for trying the library search on a library of songs
  * that can be committed (tests/search.node.test.ts). The real thing is tried on real charts
- * where they are (tests/fixtures/private/charts). Two stanzas of each, which is enough words:
+ * where they are (the data folder's test-data/private/charts). Two stanzas of each, which is enough words:
  * the endings of words (praise, praising, praised), titles that are words in others, and artists.
  */
 export const HYMNS = [

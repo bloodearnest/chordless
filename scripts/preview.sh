@@ -21,6 +21,8 @@ port=${CHORDLESS_PREVIEW_PORT:-8790}
 common=$(git rev-parse --path-format=absolute --git-common-dir)
 root=$(dirname "$common")
 home="$root/.preview"
+# What the worktrees share and git does not hold (docs/DATA_FOLDER.md): the export a preview starts from
+export_zip="$(node "$(dirname "${BASH_SOURCE[0]}")/data-dir.ts")/test-data/test-export.zip"
 state="$home/state"
 pidfile="$home/pid"
 branchfile="$home/branch"
@@ -101,7 +103,7 @@ case "${1:-}" in
     npx wrangler d1 migrations apply DB --local --env dev >/dev/null
     # The export the preview starts from (an empty Personal space imports it), if there is one
     seed=()
-    [[ -f "$root/test-export.zip" ]] && seed=(CHORDLESS_SEED_ZIP="$root/test-export.zip")
+    [[ -f "$export_zip" ]] && seed=(CHORDLESS_SEED_ZIP="$export_zip")
     env "${seed[@]}" CHORDLESS_PORT="$port" CHORDLESS_ALLOWED_HOSTS="$(tailscale status --json | jq -r '.Self.DNSName' | sed 's/\.$//')" \
       setsid npm run dev >"$log" 2>&1 &
     echo $! >"$pidfile"

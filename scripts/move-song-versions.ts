@@ -2,12 +2,12 @@
  * Move the songs of a library to two versions each: SongSelect's ChordPro, and the one made from its lead sheet (docs/SONG_VERSIONS.md,
  * "How the songs there were got two versions"). A one-off, run by hand; a new import makes the two itself.
  *
- *   node scripts/move-song-versions.ts --library <id> --export <folder> [--backup .backups/server] [--names] [--songselect <ccli>,…] [--apply]
- *   node scripts/move-song-versions.ts --library <id> --remake [--read-pdfs] [--backup .backups/server] [--apply]
+ *   node scripts/move-song-versions.ts --library <id> --export <folder> [--backup <folder>] [--names] [--songselect <ccli>,…] [--apply]
+ *   node scripts/move-song-versions.ts --library <id> --remake [--read-pdfs] [--backup <folder>] [--apply]
  *
  * It reads the newest run of a backup (`just backup`): the Cloudflare D1 database's rows, and each song's current bundle from the copy of the
  * bucket. The rows are made by the code an import uses (`derived-rows.ts`). It prints what would change, writes the SQL and the
- * bundles it would store to `<backup>/<run>/move/`, and tries the SQL on its own copy of the database. Without `--apply` that is all: with it,
+ * bundles it would store to `.work/move-song-versions/`, and tries the SQL on its own copy of the database. Without `--apply` that is all: with it,
  * the bundles are stored in R2 and then the SQL is run on the Cloudflare D1 database, and a row that has changed since the backup is left alone.
  *
  * `--export` is a folder of SongSelect's own ChordPro files (`<ccli>-<title>.cho`): most songs came from before a song said where it was
@@ -49,6 +49,7 @@ import { readMusicXml } from '../src/js/score/score-musicxml-read.ts'
 import { readScorePdf } from '../src/js/score/score-pdfjs.ts'
 import { originalSheet } from '../src/js/score/sheet-original.ts'
 import { ulid } from '../src/js/ulid.ts'
+import { serverBackup, workDir } from './data-dir.ts'
 
 const args = process.argv.slice(2)
 const option = (name: string) => {
@@ -59,10 +60,10 @@ const library = option('--library')
 const exported = option('--export')
 const remake = args.includes('--remake')
 const readPdfs = remake && args.includes('--read-pdfs')
-const backup = option('--backup') ?? '.backups/server'
+const backup = option('--backup') ?? serverBackup()
 if (!library || !(exported || remake)) {
   console.error(
-    'usage: node scripts/move-song-versions.ts --library <id> (--export <folder> | --remake [--read-pdfs]) [--backup .backups/server] [--names] [--songselect <ccli>,…] [--apply]'
+    'usage: node scripts/move-song-versions.ts --library <id> (--export <folder> | --remake [--read-pdfs]) [--backup <folder>] [--names] [--songselect <ccli>,…] [--apply]'
   )
   process.exit(2)
 }
@@ -267,7 +268,7 @@ function memory(records: SongRecord[], scores: Map<string, string>) {
   }
 }
 
-const out = join(backup, run, 'move')
+const out = workDir('move-song-versions')
 rmSync(out, { recursive: true, force: true })
 mkdirSync(out, { recursive: true })
 const now = new Date().toISOString()

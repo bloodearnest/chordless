@@ -218,6 +218,7 @@ components, no framework on top, and native browser features wherever possible.
 - [docs/SYNC_ARCHITECTURE.md](docs/SYNC_ARCHITECTURE.md): how devices sync with Chordless
 - [docs/MIGRATIONS.md](docs/MIGRATIONS.md) and [docs/SCHEMA_RULES.md](docs/SCHEMA_RULES.md): changing stored data, and how the D1 schema is written
 - [docs/BACKUP.md](docs/BACKUP.md): backing up what Chordless holds
+- [docs/DATA_FOLDER.md](docs/DATA_FOLDER.md): the folder for backups and test data that all the worktrees share
 
 **How the app works**
 

@@ -1,7 +1,7 @@
 /**
  * Reading a forwarded email as a setlist (src/js/import/email-setlist.ts). The emails here are made up,
  * in the shapes real ones come in: the songs are invented, as charts are copyrighted and must
- * not be committed. (A real email can be tried in tests/fixtures/private/, which is ignored.)
+ * not be committed. (A real email can be tried in test-data/private/ of the data folder: docs/DATA_FOLDER.md.)
  */
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
