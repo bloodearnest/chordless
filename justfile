@@ -17,14 +17,22 @@ default:
 test: && coverage-check
     scripts/test-all.sh
 
-# Compare the charts made from lead sheets with SongSelect's ChordPro, over a folder of exports: before and after a change to how a chart
+# Compare the charts made from lead sheets with SongSelect's ChordPro, over a folder of exports (the data folder's test-data/export/, unless another is given): before and after a change to how a chart
 # is made (docs/DERIVED_CHARTS.md, "The audit"). It says what is new; --all what is known too, --accept takes what there is as known
-chart-audit folder *args:
-    @node scripts/chart-audit.ts {{quote(folder)}} {{args}}
+chart-audit *args:
+    @node scripts/chart-audit.ts {{args}}
 
 # Add a line to the log of what the tests catch, one file for every worktree (docs/TESTING.md); with nothing, say where it is
 test-catch entry="":
     @node scripts/test-catch.ts {{quote(entry)}}
+
+# Where the backups, real charts and emails, and the preview's export are kept: one folder for every worktree (docs/DATA_FOLDER.md)
+data-dir:
+    @node scripts/data-dir.ts
+
+# Move what the worktrees of this clone each kept of their own to that folder; says what it would do, and does it with --apply
+gather-data *args:
+    @node scripts/gather-data.ts {{args}}
 
 # A tidy-up for now and then: fast-forward the primary checkout's main to origin, and list the worktrees
 # and branches whose PR has merged (`just wrap-up --prune` removes them). Run it in your own shell
@@ -213,16 +221,16 @@ db-local:
 # A copy of the register of teams' database (members' addresses and all) before a migration changes it:
 # run it before merging a pull request that adds a file to migrations/, as the deploy applies it by itself
 # (docs/MIGRATIONS.md, "Backing up first"). Needs a Cloudflare login (wrangler login, or a token in the
-# environment). .backups/ is git-ignored: it holds email addresses, so it is never committed or uploaded.
+# environment). It goes in the data folder (docs/DATA_FOLDER.md): it holds email addresses, so it is never committed or uploaded.
 db-backup:
-    mkdir -p .backups
-    npx wrangler d1 export chordless-teams --remote --output ".backups/chordless-teams-$(date -u +%Y%m%dT%H%M%SZ).sql"
+    @dir="$(node scripts/data-dir.ts)/backups" && mkdir -p -m 700 "$dir" && \
+      npx wrangler d1 export chordless-teams --remote --output "$dir/chordless-teams-$(date -u +%Y%m%dT%H%M%SZ).sql"
 
 # A copy of everything Chordless holds on the server, on this computer (docs/BACKUP.md): the database as SQL, and every
 # object in the R2 bucket (song charts, PDFs, pads), kept by key and never deleted from the copy. Read-only on the server.
 # Ends by checking it is whole. The bucket needs a Cloudflare token (CLOUDFLARE_API_TOKEN, or the file .cloudflare-token),
 # the database `wrangler login` or a token with D1 (as `just db-backup`).
-# .backups/ is git-ignored: it holds people's addresses and charts, so it is never committed or uploaded.
+# It goes in the data folder (docs/DATA_FOLDER.md): it holds people's addresses and charts, so it is never committed or uploaded.
 backup:
     node scripts/backup.ts
 

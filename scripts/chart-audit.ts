@@ -3,11 +3,11 @@
  * before and after a change to how a chart is made. Run on the owner's computer: the exports are copyrighted and are never in the
  * repository, so this is not a test and CI does not run it.
  *
- *   node scripts/chart-audit.ts ~/chordless/export            what is new since the last `--accept`, and exits with 1 where there is any
- *   node scripts/chart-audit.ts ~/chordless/export --all      what is known too
- *   node scripts/chart-audit.ts ~/chordless/export --accept   take what there is now as known
+ *   node scripts/chart-audit.ts [folder]            what is new since the last `--accept`, and exits with 1 where there is any
+ *   node scripts/chart-audit.ts [folder] --all      what is known too
+ *   node scripts/chart-audit.ts [folder] --accept   take what there is now as known
  *
- * The folder holds `<id>-<title>.cho` and `<id>-lead-<key>.pdf`. What is known is in `scripts/chart-audit-known.json`, as hashes: the words
+ * The folder is `test-data/export/` of the data folder (docs/DATA_FOLDER.md) unless given. It holds `<id>-<title>.cho` and `<id>-lead-<key>.pdf`. What is known is in `scripts/chart-audit-known.json`, as hashes: the words
  * are not in the repository. Known is not checked: it is what was there when it was last accepted.
  */
 import { createHash } from 'node:crypto'
@@ -16,14 +16,19 @@ import { join } from 'node:path'
 import { auditChart, type Flag } from '../src/js/chart/chart-audit.ts'
 import { deriveFromLeadSheet } from '../src/js/chart/derived-chart.ts'
 import { readScorePdf } from '../src/js/score/score-pdfjs.ts'
+import { dataPath } from './data-dir.ts'
 
 const KNOWN = join(import.meta.dirname, 'chart-audit-known.json')
 /** How many words of a flag are printed */
 const SHOWN = 6
 
-const [folder, option] = process.argv.slice(2)
-if (!folder || (option && option !== '--all' && option !== '--accept')) {
-  console.error('usage: node scripts/chart-audit.ts <folder of exports> [--all | --accept]')
+const args = process.argv.slice(2)
+const folder = args[0]?.startsWith('--')
+  ? dataPath('test-data', 'export')
+  : (args.shift() ?? dataPath('test-data', 'export'))
+const [option] = args
+if (option && option !== '--all' && option !== '--accept') {
+  console.error('usage: node scripts/chart-audit.ts [folder of exports] [--all | --accept]')
   process.exit(2)
 }
 const hashOf = ({ section, kind, words }: Flag) =>

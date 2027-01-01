@@ -44,8 +44,8 @@ When a test fails, and the cause is known, add a line for it:
 just test-catch '{"suite": "node|unit|e2e", "test": "file › name", "kind": "regression|existing-bug|test-bug|flaky", "summary": "one sentence", "caught_by": "new-test|existing-test"}'
 ```
 
-- It is one file, `test-catches.jsonl` in the git directory that every worktree of a clone shares (`just test-catch` says where), so
-  it outlives the worktree. It is not committed. (Until 2026-12-30 each worktree had its own in `docs/`, which went with it.)
+- It is one file, `test-catches.jsonl` in the data folder that every worktree shares (`just test-catch` says where; DATA_FOLDER.md), so
+  it outlives the worktree, and an agent's VM. It is not committed. (Until 2026-12-30 each worktree had its own in `docs/`, which went with it.)
 - `regression` is a bug in code being changed at the time, work in progress too; `existing-bug` was already there. `test-bug` and
   `flaky` are failures where the test was at fault, to see which tests cost more than they catch.
 - `caught_by`, for the two kinds of bug only, is `existing-test` when a test that was already there failed, and `new-test` when one
@@ -114,7 +114,7 @@ For code that doesn't run in a page:
 - `songselect-link.node.test.ts`: the SongSelect search link for a missing song.
 - `download-emails.node.test.ts`: the Gmail downloader (`scripts/`), against a fake Gmail.
 - `email-setlist.node.test.ts`: reading a forwarded email as a setlist, on made-up emails.
-- `emails-private.node.test.ts`: the importer over the real emails in `tests/fixtures/private/emails/` (skips when there are none): checks that every one reads as a well formed setlist.
+- `emails-private.node.test.ts`: the importer over the real emails in the data folder's `test-data/private/emails/` (skips when there are none): checks that every one reads as a well formed setlist.
 - `import-setlist-update.node.test.ts`: what an email changes in a setlist that has its date already (added, removed, keys, order).
 - `check-import.node.test.ts`: a setlist read from an email, cut down to what the page can trust.
 - `email-worker.node.test.ts`: the email Worker's handler (`worker/src/email.ts`), with a fake message: the reply goes to the sender, with a link; no songs, too big, and header injection.
@@ -456,7 +456,7 @@ break the rule on purpose to see that a property fails (a check that cannot fail
 
 It runs on made-up hymns (public domain, `fixtures/search-hymns.ts`) everywhere, and on real
 charts if you have some, as the emails do (above): unpack the `songs/` of a Chordless export into
-`tests/fixtures/private/charts/` (copyrighted, so git ignores them) and run
+the data folder's `test-data/private/charts/` (DATA_FOLDER.md; copyrighted, so never in git) and run
 `CHORDLESS_REAL_CHARTS=1 node --test tests/search.node.test.ts`. That takes ~12 s;
 `CHORDLESS_SEARCH_WORDS=600` draws more words (~30 s), as you should when the search changes. It is
 opt-in because real charts take other paths through the parser than the made-up ones, which moves
@@ -466,7 +466,7 @@ the coverage `just ci` checks (the coverage of what CI has).
 
 The email importer (`src/js/import/email-setlist.ts`) is tuned on real emails from other leaders. They
 can't be committed: the PDFs are copyrighted, and the emails have other people's addresses in
-them. So they live in `tests/fixtures/private/`, which git ignores. Tests that read them skip when
+them. So they live in `test-data/private/` of the data folder (`just data-dir`, DATA_FOLDER.md), outside git. Tests that read them skip when
 it is empty, and committed tests use made-up emails of the same shapes.
 `emails-private.node.test.ts` reads only the newest 5 (reading every PDF takes ~8s); set
 `CHORDLESS_ALL_EMAILS=1` to read them all, as you should when the importer changes.
@@ -493,7 +493,7 @@ A Google Workspace account may block this; use a personal Gmail account, or ask 
 ### Downloading
 
 Put the senders' addresses in a file, one per line (`#` starts a comment), outside the repository
-or in `tests/fixtures/private/`, so the list is not committed either:
+or in the data folder's `test-data/private/`, so the list is not committed either:
 
 ```
 # worship leaders
@@ -505,12 +505,12 @@ Then, with the token in the environment (not on the command line, where your she
 keep it):
 
 ```
-GMAIL_TOKEN='ya29.…' node scripts/download-emails.ts --senders-file tests/fixtures/private/senders.txt --dry-run
-GMAIL_TOKEN='ya29.…' node scripts/download-emails.ts --senders-file tests/fixtures/private/senders.txt
+GMAIL_TOKEN='ya29.…' node scripts/download-emails.ts --senders-file "$(just data-dir)/test-data/private/senders.txt" --dry-run
+GMAIL_TOKEN='ya29.…' node scripts/download-emails.ts --senders-file "$(just data-dir)/test-data/private/senders.txt"
 ```
 
 It keeps emails from those senders with at least three PDFs attached (`--min-pdfs`), and saves
-each, whole, as `tests/fixtures/private/emails/<date>-<id>.eml`. Run again later to fetch new
+each, whole, as `test-data/private/emails/<date>-<id>.eml`. Run again later to fetch new
 ones: those already saved are skipped. `--from a@x.com,b@x.com` gives addresses on the command
 line instead, `--after 2025/01/01` limits the dates, and `--dry-run` lists what it would save.
 The options are documented at the top of the script.

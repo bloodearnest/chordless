@@ -61,7 +61,7 @@ four at a time. `unpdf` stays a dependency (the Worker and the email Worker read
 
 ## The audit
 
-`just chart-audit ~/chordless/export` compares each chart, as it is shown, with SongSelect's ChordPro of the song, section by section (`src/js/chart/chart-audit.ts`): words a section has more or
+`just chart-audit` (over `test-data/export/` of the data folder, DATA_FOLDER.md, or the folder given) compares each chart, as it is shown, with SongSelect's ChordPro of the song, section by section (`src/js/chart/chart-audit.ts`): words a section has more or
 less, one word too, and where (its start, middle or end), words the ChordPro has nowhere, brackets and full stops. **Run it before and after every change to how a chart is made**, and raise nothing with
 the owner that it could have said. It exits with 1 where there is anything that is not known.
 

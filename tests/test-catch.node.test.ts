@@ -12,7 +12,12 @@ describe('the log of what the tests catch', () => {
   let folder: string
   const at = (name: string) => join(folder, name)
   const run = (cwd: string, command: string, ...args: string[]) =>
-    spawnSync(command, args, { cwd, encoding: 'utf8' })
+    spawnSync(command, args, {
+      cwd,
+      encoding: 'utf8',
+      // (a data folder of its own: never the real log)
+      env: { ...process.env, CHORDLESS_DATA: at('data') },
+    })
   const log = (cwd: string, entry: unknown) =>
     run(cwd, process.execPath, script, typeof entry === 'string' ? entry : JSON.stringify(entry))
   const flaky = { suite: 'e2e', test: 'a › b', kind: 'flaky', summary: 'It was slow.' }
@@ -29,7 +34,7 @@ describe('the log of what the tests catch', () => {
   it('is one file for the primary checkout and a worktree', () => {
     assert.equal(log(at('repo'), { ...flaky, fix: '#1' }).status, 0)
     assert.equal(log(at('tree'), flaky).status, 0)
-    const lines = readFileSync(at('repo/.git/test-catches.jsonl'), 'utf8').trim().split('\n')
+    const lines = readFileSync(at('data/test-catches.jsonl'), 'utf8').trim().split('\n')
     // (the branch, when no fix is named)
     assert.deepEqual(
       lines.map(line => JSON.parse(line).fix),
@@ -41,7 +46,7 @@ describe('the log of what the tests catch', () => {
 
   it('says where the file is when given nothing', () => {
     const answer = run(at('tree'), process.execPath, script)
-    assert.equal(resolve(answer.stdout.trim()), at('repo/.git/test-catches.jsonl'))
+    assert.equal(resolve(answer.stdout.trim()), at('data/test-catches.jsonl'))
   })
 
   it('refuses what is not an entry, and says why', () => {
@@ -57,6 +62,6 @@ describe('the log of what the tests catch', () => {
       assert.equal(answer.status, 1)
       assert.match(answer.stderr, why)
     }
-    assert.equal(existsSync(at('repo/.git/test-catches.jsonl')), false)
+    assert.equal(existsSync(at('data/test-catches.jsonl')), false)
   })
 })

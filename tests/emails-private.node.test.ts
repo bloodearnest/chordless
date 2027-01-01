@@ -1,5 +1,5 @@
 /**
- * The email importer over real emails (tests/fixtures/private/emails/*.eml, downloaded with
+ * The email importer over real emails (test-data/private/emails/*.eml in the data folder, docs/DATA_FOLDER.md, downloaded with
  * scripts/download-emails.ts; docs/TESTING.md, "Real emails"). They are not committed, as their
  * charts are copyrighted and the emails have other people's addresses in them, so this skips
  * when there are none.
@@ -12,12 +12,14 @@
  */
 import assert from 'node:assert/strict'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { test } from 'node:test'
+import { dataPath } from '../scripts/data-dir.ts'
 import { readEmail } from '../src/js/import/email-mime.ts'
 import { importFromEmail } from '../src/js/import/email-setlist.ts'
 import { readPdfText } from '../src/js/import/pdf-text.ts'
 
-const DIR = new URL('./fixtures/private/emails/', import.meta.url)
+const DIR = dataPath('test-data', 'private', 'emails')
 const everyEmail = existsSync(DIR)
   ? readdirSync(DIR)
       .filter(name => name.endsWith('.eml'))
@@ -30,13 +32,13 @@ const SAMPLE = 5
 const files = process.env.CHORDLESS_ALL_EMAILS ? everyEmail : everyEmail.slice(-SAMPLE)
 
 test('real emails: every one reads as a well formed setlist', {
-  skip: !files.length && 'no real emails in tests/fixtures/private/emails',
+  skip: !files.length && `no real emails in ${DIR}`,
 }, async () => {
   const problems: string[] = []
   let songs = 0
   let withoutKey = 0
   for (const file of files) {
-    const email = await readEmail(readFileSync(new URL(file, DIR)), readPdfText)
+    const email = await readEmail(readFileSync(join(DIR, file)), readPdfText)
     const result = importFromEmail(email)
     const check = (ok: boolean, what: string) => ok || problems.push(`${file}: ${what}`)
 

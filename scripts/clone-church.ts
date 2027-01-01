@@ -5,7 +5,7 @@
  * the local simulation under .wrangler/state. Members are kept as they are (names and emails), but sessions, login codes and
  * Drive credentials are not copied. Run `just db-local` first, so the local database has its tables.
  *
- *   node scripts/clone-church.ts [--church <id or part of its name>] [--backup .backups/server]
+ *   node scripts/clone-church.ts [--church <id or part of its name>] [--backup <folder>]
  *
  * A clone can be made again: rows with the same key are replaced. Sign in locally with a Google account that is a member
  * (the dev project's client; its test users), in a private window if you want to be someone else.
@@ -16,6 +16,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { fileURLToPath } from 'node:url'
 import { getPlatformProxy } from 'wrangler'
 import { chooseChurch, churchesOf, clearOf, cloneOf, insertOf } from './clone-church-lib.ts'
+import { serverBackup } from './data-dir.ts'
 
 const argument = (name: string) => {
   const at = process.argv.indexOf(`--${name}`)
@@ -38,7 +39,7 @@ function files(directory: string): string[] {
   })
 }
 
-const root = argument('backup') ?? '.backups/server'
+const root = argument('backup') ?? serverBackup()
 const directory = existsSync(join(root, 'database.sql')) ? root : latest(root)
 console.log(`Backup: ${directory}`)
 

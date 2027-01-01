@@ -1,11 +1,11 @@
 /**
  * `just backup`: a copy of what Chordless holds on the server, on this computer (docs/BACKUP.md): the D1 database, as SQL,
  * and every object in the R2 bucket, kept by key. It reads with a Cloudflare token, never writes, and never deletes
- * anything on either side or in the copy. It holds people's email addresses and charts: `.backups/` is git-ignored and
- * private to its owner, and goes nowhere. It ends by checking the copy is whole (every object the database refers to is in
+ * anything on either side or in the copy. It holds people's email addresses and charts: it is in the data
+ * folder all the worktrees share (docs/DATA_FOLDER.md), private to its owner, and goes nowhere. It ends by checking the copy is whole (every object the database refers to is in
  * it, and each is what the bucket said), and exits with an error if it is not.
  *
- *   node scripts/backup.ts [--out .backups/server]
+ *   node scripts/backup.ts [--out <folder>]
  *
  * The bucket is read with a Cloudflare token: CLOUDFLARE_API_TOKEN, or the file `.cloudflare-token` (R2 read). The database is
  * exported by wrangler, with `wrangler login` or CLOUDFLARE_API_TOKEN, which must be allowed to read D1 (as `just db-backup` is).
@@ -23,6 +23,7 @@ import {
   waitingWhenLimited,
   writePrivate,
 } from './backup-lib.ts'
+import { serverBackup } from './data-dir.ts'
 
 const BUCKET = 'chordless-songs'
 const DATABASE = 'chordless-teams'
@@ -43,7 +44,7 @@ const argument = (name: string) => {
 }
 
 const TOKEN = token()
-const out = argument('--out') ?? '.backups/server'
+const out = argument('--out') ?? serverBackup()
 
 const ask = waitingWhenLimited(fetch, {
   say: seconds =>

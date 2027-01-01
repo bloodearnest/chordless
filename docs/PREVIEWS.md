@@ -34,8 +34,8 @@ primary checkout. `.preview/` is git-ignored.
    client (`docs/ENVIRONMENTS.md`; Terraform cannot).
 3. The test account and church: sign in on the preview with a dedicated test account and make a church,
    or seed from a dev database that has one (`just branch-preview-snapshot`; `just clone-church` puts a real church in one: BACKUP.md).
-4. Songs: keep an export (Account and Teams, "Export and import") as `test-export.zip` at the top of the
-   primary checkout; it is git-ignored, and updating it is all it takes. The preview's dev server hands it
+4. Songs: keep an export (Account and Teams, "Export and import") as `test-data/test-export.zip` in the
+   data folder (`just data-dir`, DATA_FOLDER.md); updating it is all it takes. The preview's dev server hands it
    to the page (`vite-plugins/preview-seed.ts`), and a Personal space with no songs imports it at
    start-up (`src/js/app/preview-seed.ts`), so clearing the site's data brings the songs back. Nothing else
    is touched: not a Team, and not a space that already has songs. It is dev-server only (a build has no

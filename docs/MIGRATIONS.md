@@ -128,9 +128,9 @@ is green: `wrangler d1 execute chordless-teams --remote --command "SELECT name F
 
 **Backing up first.** The deploy applies a migration by itself, so the database is backed up before a pull
 request that adds one is merged:
-- `just db-backup` writes the whole database to `.backups/` (`wrangler d1 export --remote`; git-ignored,
-  because it holds email addresses: never committed, never uploaded as a CI artifact). Restoring it is
-  `wrangler d1 execute chordless-teams --remote --file .backups/<file>.sql` into an emptied database, or
+- `just db-backup` writes the whole database to `backups/` of the data folder (`wrangler d1 export --remote`; `docs/DATA_FOLDER.md`;
+  it holds email addresses, so it is never committed, never uploaded as a CI artifact). Restoring it is
+  `wrangler d1 execute chordless-teams --remote --file "$(just data-dir)/backups/<file>.sql"` into an emptied database, or
   into the local one to rehearse a migration on real data (`just db-local` first).
 - The deploy also notes a restore point just before it migrates: `wrangler d1 time-travel info` in the
   job's summary gives the bookmark, and `wrangler d1 time-travel restore chordless-teams --bookmark <it>`

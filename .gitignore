@@ -59,7 +59,11 @@ tests/fixtures/private/
 # Terraform plans CI makes (scripts/terraform-ci.sh)
 /plans/
 
-# Copies of the register of teams' database (just db-backup): they hold email addresses
+# What is kept and never committed, for all the worktrees: backups, real charts and emails (docs/DATA_FOLDER.md)
+/data/
+# What the scripts that change the server's data write before they run it
+/.work/
+# Where those were before `just gather-data` (docs/DATA_FOLDER.md): still private if they are still there
 .backups/
-# The export `just branch-preview` is seeded from: kept up to date by hand, never committed (docs/PREVIEWS.md)
+/export/
 /test-export.zip

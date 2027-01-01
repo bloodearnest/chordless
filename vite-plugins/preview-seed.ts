@@ -6,7 +6,7 @@ export const SEED_PATH = '/__preview-seed.zip'
 
 /**
  * The export a branch preview starts from (docs/PREVIEWS.md): `just branch-preview` sets
- * CHORDLESS_SEED_ZIP to the file (test-export.zip at the top of the primary checkout), and the dev
+ * CHORDLESS_SEED_ZIP to the file (test-data/test-export.zip in the data folder, docs/DATA_FOLDER.md), and the dev
  * server hands it to the page, which imports it into an empty Personal space. The file is read at
  * each request, so keeping it up to date is all it takes.
  *

@@ -3,7 +3,7 @@
  * (`docs/DERIVED_CHARTS.md`, "The generator"). Run on the owner's computer: the exports are copyrighted and are never in the
  * repository, so this is not a test and CI does not run it.
  *
- *   node scripts/derived-charts-report.ts ~/chordless/export
+ *   node scripts/derived-charts-report.ts "$(just data-dir)/test-data/export"
  *
  * The folder holds `<id>-<title>.cho` (a SongSelect ChordPro) and `<id>-lead-<key>.pdf` (its lead sheet): a song with both is
  * measured. It prints the layout scores of the chart made from the lead sheet alone, then with the ChordPro's layout taken
