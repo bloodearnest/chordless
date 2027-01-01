@@ -140,7 +140,7 @@ intro's box, gone back to by a D.C.).
 the song's header (with the edge that says it is for everyone, and once the song has one its short codes on a tablet: "V1 PreC1 C×2 B"; `src/components/song-bar.ts`;
 not from the overview, which offers a song's key alone, as a convenience: the owner). It opens a dialog (`src/components/song-structure-dialog.ts`): with none,
 the leader starts from one of the song's structures (the default marked) and edits it in the same editor as the library's
-(`src/components/structure-editor.ts`); with one, they edit it, start again from the song's structures, or remove it. Saving it
+(`src/components/structure-editor.ts`); with one, they edit it, choose another of the song's where it has several, or remove it ("Use the library’s structure"). Saving it
 is a change to the setlist, as a key is, and it is `"edited": true` once its steps differ from the copy. The live setlist
 lists it beside the song at once. Having the setlist play another version of the song takes its structure off (`docs/SONG_VERSIONS.md`).
 

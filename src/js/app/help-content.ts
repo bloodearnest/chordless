@@ -561,12 +561,12 @@ const song = (): HelpPage => ({
           text: t('help-song-edit-mode-the-bar-note-text'),
         },
         {
-          label: t('help-song-edit-mode-the-bar-structure-label'),
-          text: t('help-song-edit-mode-the-bar-structure-text'),
-        },
-        {
           label: t('help-song-edit-mode-the-bar-version-label'),
           text: t('help-song-edit-mode-the-bar-version-text'),
+        },
+        {
+          label: t('help-song-edit-mode-the-bar-structure-label'),
+          text: t('help-song-edit-mode-the-bar-structure-text'),
         },
         {
           image: 'song-bar-capo',

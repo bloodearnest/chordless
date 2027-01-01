@@ -62,8 +62,8 @@ type Picker = OptionPicker<string | number>
 
 /**
  * The bar under a song's header, in edit mode: what is about the whole song and is not its key. On the left, what
- * everyone has: for a leader (one who controls the setlist) the song's structure in the setlist (docs/RECONCILE.md, "Structures"),
- * its version (and, from there, the song itself) and a cue on the whole song. In the library, the song itself. On the right, each
+ * everyone has: the song's version (and, from there, the song itself), and for a leader (one who controls the setlist) its structure in the
+ * setlist (docs/RECONCILE.md, "Structures") and the note on the whole song. In the library, the song itself. On the right, each
  * person's own: how the song is shown, and their capo and instrument pitch where those are turned on. Each is a <bar-button>, and each
  * person's own a <bar-menu>, which opens a list of its choices. (The pads a song plays with are chosen in the media player.)
  *
@@ -116,7 +116,7 @@ export class SongBar extends LitElement {
   declare editable: boolean
   /** The same where it is offered with the song's versions: their button is there for a song with only one */
   declare editsInVersions: boolean
-  /** The song has a cue on the whole of it for everyone: the button to add one is not offered */
+  /** The song has a note on the whole of it: the button changes it, and does not add another */
   declare hasNote: boolean
   /** The person controls the setlist: its structure, and a cue on the whole song, are theirs to set */
   declare leader: boolean
@@ -254,18 +254,6 @@ export class SongBar extends LitElement {
       <div class="bar" role="toolbar" aria-label=${t('song-bar-label')}>
         <div class="group">
           ${
-            this.leader && this.hasForm
-              ? html`<bar-button
-                data-menu="structure"
-                icon="structure"
-                ?everyone=${this.forEveryone}
-                .label=${structure ? t('song-structure-label', { summary: summaryOf(structure) }) : t('song-structure')}
-                .words=${structure ? shortSummaryOf(structure) : t('song-bar-structure')}
-                @click=${() => this.dispatchEvent(new SongBarStructureEvent())}
-              ></bar-button>`
-              : nothing
-          }
-          ${
             this.hasVersions || this.editsInVersions
               ? html`<bar-button
                 data-menu="version"
@@ -274,6 +262,18 @@ export class SongBar extends LitElement {
                 .label=${t(this.editsInVersions ? 'song-bar-version-edit-label' : 'song-bar-version-label')}
                 .words=${t('song-bar-version')}
                 @click=${() => this.dispatchEvent(new SongBarVersionEvent())}
+              ></bar-button>`
+              : nothing
+          }
+          ${
+            this.leader && this.hasForm
+              ? html`<bar-button
+                data-menu="structure"
+                icon="structure"
+                ?everyone=${this.forEveryone}
+                .label=${structure ? t('song-structure-label', { summary: summaryOf(structure) }) : t('song-structure')}
+                .words=${structure ? shortSummaryOf(structure) : t('song-bar-structure')}
+                @click=${() => this.dispatchEvent(new SongBarStructureEvent())}
               ></bar-button>`
               : nothing
           }
@@ -290,12 +290,12 @@ export class SongBar extends LitElement {
               : nothing
           }
           ${
-            this.leader && !this.hasNote
+            this.leader
               ? html`<bar-button
                 data-menu="note"
                 icon="note-add"
                 ?everyone=${this.forEveryone}
-                .label=${t('song-bar-note-label')}
+                .label=${t(this.hasNote ? 'song-bar-note-change-label' : 'song-bar-note-label')}
                 .words=${t('song-bar-note')}
                 @click=${(event: Event) =>
                   this.dispatchEvent(

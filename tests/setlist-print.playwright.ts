@@ -518,7 +518,7 @@ test.describe('Printing a setlist', () => {
       )
       expect(text).toContain('Drop out here')
       expect(text).toContain('Repeat 4 times')
-      expect(text).not.toContain('Note on the whole song')
+      expect(text).not.toContain('note on the whole song')
     }
   })
 
