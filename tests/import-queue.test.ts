@@ -45,6 +45,8 @@ function fakeApi(songs: WaitingSong[] = []) {
     added: [] as SongFileToAdd[],
     removed: [] as string[],
     failing: null as Error | null,
+    /** A file that is sent waits for this, so that what is said meanwhile can be looked at */
+    held: null as Promise<void> | null,
     async list() {
       if (api.failing) throw api.failing
       return [...api.songs]
@@ -53,6 +55,7 @@ function fakeApi(songs: WaitingSong[] = []) {
       throw new Error('No song is opened in these tests')
     },
     async add(file: SongFileToAdd) {
+      await api.held
       if (api.failing) throw api.failing
       api.added.push(file)
       const before = api.songs.find(({ id }) => id === file.into)
@@ -191,6 +194,10 @@ describe('import-queue', () => {
 
   it('sends the charts before the lead sheets, and says what is not a song', async () => {
     const { $, api, choose, idle, text, element } = await queue()
+    let release = () => {}
+    api.held = new Promise(resolve => {
+      release = resolve
+    })
     choose($('.other .files input'), [
       pdf('b.pdf'),
       cho('b.cho'),
@@ -200,6 +207,7 @@ describe('import-queue', () => {
     ])
     await element.updateComplete
     expect(await text()).to.contain('Reading file 1 of 3')
+    release()
     await idle()
     expect(api.added.map(({ part }) => part)).to.deep.equal(['chart', 'chart', 'sheet'])
     const said = await text()
