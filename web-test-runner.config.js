@@ -74,6 +74,9 @@ export default {
   hostname: '127.0.0.1',
   // (a free one, as another worktree's run may be serving its own; CHORDLESS_WTR_PORT for one that is known)
   port: Number(process.env.CHORDLESS_WTR_PORT || execFileSync('node', ['scripts/free-port.ts'])),
+  // (for all the tests of a file together: two minutes, its default, is what some of them may take alone, and a busy machine went over it.
+  // A test that hangs still fails at a limit of its own)
+  testsFinishTimeout: 300_000,
   testFramework: {
     config: {
       ui: 'bdd',
