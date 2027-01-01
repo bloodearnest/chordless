@@ -1,7 +1,7 @@
 /** The pitch of a transposing instrument (src/js/chart/instrument-pitch.ts) */
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
-import fc from 'fast-check'
+import * as fc from 'fast-check'
 import {
   normalizePitch,
   PITCHES,
@@ -38,7 +38,7 @@ describe('instrument pitch', () => {
   })
 })
 
-test('an instrument reads up as far as its name is below C, and anything stored is one of the four', () => {
+test('an instrument reads up as far as its name is below C, and anything stored is one of the four', async () => {
   // (a B♭ instrument's C sounds B♭, two below: so it reads two up. Worked out from the name, not the table)
   for (const option of PITCHES) {
     const name = pitchShort(option.id).replace('♭', 'b')
@@ -46,7 +46,7 @@ test('an instrument reads up as far as its name is below C, and anything stored 
     assert.equal(option.semitones, below, option.id)
     assert.equal(pitchSemitones(option.id), below, option.id)
   }
-  fc.assert(
+  await fc.assert(
     fc.property(
       fc.oneof(fc.anything(), fc.constantFrom(...PITCHES.map(each => each.id))),
       value => {

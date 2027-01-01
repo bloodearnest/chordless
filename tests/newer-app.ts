@@ -3,7 +3,7 @@
  * a field that no version has yet, in every object there is, of any kind of value. The empty ones are the ones that are lost by a
  * test for truth.
  */
-import fc from 'fast-check'
+import * as fc from 'fast-check'
 
 /** No field of the app is called this, or may be */
 export const NEWER = 'newerApp'
@@ -35,7 +35,7 @@ export function withNewFields<T>(value: T, make: () => unknown, except: string[]
 
 /** `value` as a newer app would write it */
 export const newerThan = <T>(value: T, except?: string[]): fc.Arbitrary<T> =>
-  fc.infiniteStream(newValue).map(values =>
+  fc.iterator(newValue, { minLength: Number.POSITIVE_INFINITY }).map(values =>
     withNewFields(
       value,
       () => {

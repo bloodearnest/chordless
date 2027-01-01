@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import zlib from 'node:zlib'
-import fc from 'fast-check'
+import * as fc from 'fast-check'
 import { crc32, readZip, writeZip } from '../src/js/utils/zip.ts'
 
 const params = {
@@ -37,8 +37,8 @@ const bytesOf = (data: Uint8Array | string) =>
 const text = (bytes: Uint8Array) => new TextDecoder().decode(bytes)
 
 describe('zip files', () => {
-  it('has the CRC-32 of zlib, for any bytes', () => {
-    fc.assert(
+  it('has the CRC-32 of zlib, for any bytes', async () => {
+    await fc.assert(
       fc.property(fc.uint8Array({ maxLength: 1000 }), bytes => {
         assert.equal(crc32(bytes), zlib.crc32(bytes))
       }),

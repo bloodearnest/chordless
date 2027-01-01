@@ -4,7 +4,7 @@
  */
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import fc from 'fast-check'
+import * as fc from 'fast-check'
 import { barAnchor, lineAnchor, sectionAnchor } from '../src/js/annotations/anchor.ts'
 import { annotationsBySection } from '../src/js/annotations/shown.ts'
 import { noSources, putAnnotation } from '../src/js/annotations/store.ts'
@@ -163,7 +163,7 @@ test('one that has no place in a view is with the section’s own', () => {
   })
 })
 
-test('whatever the chart and the sheet, every annotation is drawn once in every view, and lines start in the order they are in', () => {
+test('whatever the chart and the sheet, every annotation is drawn once in every view, and lines start in the order they are in', async () => {
   const chord = fc.constantFrom('C', 'G', 'F', 'Am', 'x')
   const linesArb = fc.array(
     fc
@@ -172,7 +172,7 @@ test('whatever the chart and the sheet, every annotation is drawn once in every 
   )
   const barsArb = fc.array(fc.array(chord, { maxLength: 3 }).map(chords => chords.join(' ')))
   const places = fc.uniqueArray(fc.integer({ min: -1, max: 12 }))
-  fc.assert(
+  await fc.assert(
     fc.property(
       linesArb,
       barsArb.map(chords => bars(...chords)),

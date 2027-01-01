@@ -1,7 +1,7 @@
 /** How a guitar is tuned (src/js/chart/tuning.ts), and how that joins the capo */
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
-import fc from 'fast-check'
+import * as fc from 'fast-check'
 import { PITCHES, pitchSemitones } from '../src/js/chart/instrument-pitch.ts'
 import {
   noteToSemitone,
@@ -106,8 +106,8 @@ describe('shapes, over every tuning, pitch and capo', () => {
   const ROOTS = ['C', 'C#', 'Db', 'D', 'Eb', 'E', 'F', 'F#', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B']
   const pc = (n: number) => ((n % 12) + 12) % 12
 
-  test('a chord shown as a shape sounds as the song’s chord, named by the scale or plainly, and the capo is a fret', () => {
-    fc.assert(
+  test('a chord shown as a shape sounds as the song’s chord, named by the scale or plainly, and the capo is a fret', async () => {
+    await fc.assert(
       fc.property(
         fc.constantFrom(...KEYS),
         fc.constantFrom(...ROOTS),
@@ -156,8 +156,8 @@ describe('shapes, over every tuning, pitch and capo', () => {
     assert.equal(normalizeCapo('2'), 2)
   })
 
-  test('a capo from anything stored is a whole fret from 0 to 11, and stays one', () => {
-    fc.assert(
+  test('a capo from anything stored is a whole fret from 0 to 11, and stays one', async () => {
+    await fc.assert(
       fc.property(
         fc.oneof(fc.anything(), fc.double(), fc.integer({ min: -5, max: 20 }).map(String)),
         value => {

@@ -5,7 +5,7 @@
  */
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import fc from 'fast-check'
+import * as fc from 'fast-check'
 import { afterAction, asSongShown, type SectionFacts } from '../src/js/chart/section-rules.ts'
 import type { HideMode, SectionState } from '../src/js/data-types.ts'
 
@@ -37,8 +37,8 @@ const isOut = (state: SectionState, { notSung }: SectionFacts) =>
 /** Whether it is drawn folded, as song-section has it (`_shouldDetailsBeOpen`): not asked of the rules, which are what is tested */
 const isFolded = ({ isCollapsed, hideMode }: SectionState) => isCollapsed || hideMode === 'collapse'
 
-test('showing a section in any way has it seen, open, and as was asked, whatever it was', () => {
-  fc.assert(
+test('showing a section in any way has it seen, open, and as was asked, whatever it was', async () => {
+  await fc.assert(
     fc.property(stateArb, showArb, factsArb, (state, action, facts) => {
       const next = afterAction(state, action, facts)
       assert.equal(isOut(next, facts), false)
@@ -49,8 +49,8 @@ test('showing a section in any way has it seen, open, and as was asked, whatever
   )
 })
 
-test('showing none of it has it out of sight, and showing it again is as if it never was', () => {
-  fc.assert(
+test('showing none of it has it out of sight, and showing it again is as if it never was', async () => {
+  await fc.assert(
     fc.property(stateArb, showArb, factsArb, (state, action, facts) => {
       const none = afterAction(state, 'show-none', facts)
       assert.equal(isOut(none, facts), true)
@@ -60,8 +60,8 @@ test('showing none of it has it out of sight, and showing it again is as if it n
   )
 })
 
-test('hiding one that is not sung is no choice of the person’s: it is seen once it is sung', () => {
-  fc.assert(
+test('hiding one that is not sung is no choice of the person’s: it is seen once it is sung', async () => {
+  await fc.assert(
     fc.property(stateArb, showArb, factsArb, (state, action, facts) => {
       const shown = afterAction(state, action, { ...facts, notSung: true })
       const none = afterAction(shown, 'show-none', { ...facts, notSung: true })
@@ -71,8 +71,8 @@ test('hiding one that is not sung is no choice of the person’s: it is seen onc
   )
 })
 
-test('folding turns over whether it is open, each time, hides nothing, and forgets nothing of how it was shown', () => {
-  fc.assert(
+test('folding turns over whether it is open, each time, hides nothing, and forgets nothing of how it was shown', async () => {
+  await fc.assert(
     fc.property(stateArb, factsArb, (state, facts) => {
       const once = afterAction(state, 'collapse', facts)
       const twice = afterAction(once, 'collapse', facts)
@@ -87,8 +87,8 @@ test('folding turns over whether it is open, each time, hides nothing, and forge
   )
 })
 
-test('changes nothing for an action that is not one, and never the state it was given', () => {
-  fc.assert(
+test('changes nothing for an action that is not one, and never the state it was given', async () => {
+  await fc.assert(
     fc.property(stateArb, fc.string(), factsArb, (state, action, facts) => {
       const before = JSON.stringify(state)
       assert.equal(afterAction(state, `not-${action}`, facts), state)
@@ -104,8 +104,8 @@ const SONG_SHOWN = { lyrics: 'chords', chords: 'lyrics', both: 'none' } as const
 const songShownArb = fc.constantFrom(...(Object.keys(SONG_SHOWN) as (keyof typeof SONG_SHOWN)[]))
 const hasArb = fc.constantFrom('lyrics' as const, 'chords' as const, 'none' as const)
 
-test('showing the whole song one way folds and opens nothing with words and chords, and is what a folded one opens to', () => {
-  fc.assert(
+test('showing the whole song one way folds and opens nothing with words and chords, and is what a folded one opens to', async () => {
+  await fc.assert(
     fc.property(
       stateArb,
       fc.array(songShownArb, { minLength: 1 }),
@@ -123,8 +123,8 @@ test('showing the whole song one way folds and opens nothing with words and chor
   )
 })
 
-test('an instrumental is folded for the lyrics and open to its chords for the others, but one a person folded stays so', () => {
-  fc.assert(
+test('an instrumental is folded for the lyrics and open to its chords for the others, but one a person folded stays so', async () => {
+  await fc.assert(
     fc.property(
       stateArb,
       fc.array(songShownArb, { minLength: 1 }),
@@ -149,8 +149,8 @@ test('an instrumental is folded for the lyrics and open to its chords for the ot
   )
 })
 
-test('showing the whole song one way leaves what is hidden, and what has only words, and doing it again changes nothing', () => {
-  fc.assert(
+test('showing the whole song one way leaves what is hidden, and what has only words, and doing it again changes nothing', async () => {
+  await fc.assert(
     fc.property(stateArb, songShownArb, hasArb, (state, shown, has) => {
       const once = asSongShown(Object.freeze(state), shown, has)
       if (state.isHidden || has === 'chords') assert.equal(once, state)

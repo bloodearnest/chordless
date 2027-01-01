@@ -9,7 +9,7 @@
  */
 
 import { expect } from '@open-wc/testing'
-import fc from 'fast-check'
+import * as fc from 'fast-check'
 import type { AppHeader } from '../src/components/app-header.ts'
 import { KeyChangeEvent, type KeySelector } from '../src/components/key-selector.ts'
 import { SectionActionEvent, type SongSection } from '../src/components/song-section.ts'

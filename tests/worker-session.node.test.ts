@@ -5,7 +5,7 @@
 
 import assert from 'node:assert/strict'
 import { beforeEach, describe, test } from 'node:test'
-import fc from 'fast-check'
+import * as fc from 'fast-check'
 import * as jose from 'jose'
 import { sha256Hex } from '../src/js/utils/bytes.ts'
 import { accountSchema, internalRoutes, routeApi } from '../worker/src/api.ts'

@@ -14,7 +14,7 @@
  * Seeded; `?runs=` and `?seed=` on the test page look further.
  */
 import { expect } from '@open-wc/testing'
-import fc from 'fast-check'
+import * as fc from 'fast-check'
 import type { WorkerConnection } from '../src/js/account/worker-call.ts'
 import { ChordlessDB } from '../src/js/db.ts'
 import { syncOverlays } from '../src/js/sync/overlay-sync.ts'

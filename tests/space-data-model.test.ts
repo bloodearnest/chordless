@@ -18,7 +18,7 @@
  * look further.
  */
 import { expect } from '@open-wc/testing'
-import fc from 'fast-check'
+import * as fc from 'fast-check'
 import type { Setlist, SetlistEntry } from '../src/js/data-types.ts'
 import { ChordlessDB } from '../src/js/db.ts'
 import { SpaceDataSync, type SpaceDataTransport } from '../src/js/sync/space-data.ts'

@@ -15,7 +15,7 @@
  */
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import fc from 'fast-check'
+import * as fc from 'fast-check'
 import { callWorker, type WorkerConnection } from '../src/js/account/worker-call.ts'
 import { PAD_FILE_KEYS } from '../src/js/media/pad-keys.ts'
 import { LibraryPads } from '../src/js/storage/library-pads.ts'

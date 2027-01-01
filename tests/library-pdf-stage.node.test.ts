@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import fc from 'fast-check'
+import * as fc from 'fast-check'
 import { writeMusicXml } from '../src/js/score/score-musicxml.ts'
 import { renderScoreHere } from '../src/js/score/score-render-engine.ts'
 import type { Env, SongBucket } from '../worker/src/env.ts'

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import fc from 'fast-check'
+import * as fc from 'fast-check'
 import { internalRoutes, routeApi } from '../worker/src/api.ts'
 import type { Env } from '../worker/src/env.ts'
 import { type PrintPayload, printPayload, type RenderPdf } from '../worker/src/print-pdf.ts'

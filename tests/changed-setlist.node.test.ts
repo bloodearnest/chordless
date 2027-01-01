@@ -1,7 +1,7 @@
 /** What another device's change to a setlist means for the page showing it (src/js/setlist/changed-setlist.ts). Properties are seeded */
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import fc from 'fast-check'
+import * as fc from 'fast-check'
 import type { SetlistEntry } from '../src/js/data-types.ts'
 import { onlyKeysChanged, placeOfViewed } from '../src/js/setlist/changed-setlist.ts'
 import { makeEntry, makeSetlist } from './builders.ts'
@@ -27,8 +27,8 @@ test('the song viewed is where it now is, and the same one of two', () => {
 
 const idsArb = fc.array(fc.constantFrom('a', 'b', 'c', 'd'), { maxLength: 7 })
 
-test('wherever it is, it is that song, and one that nothing was done to is where it was', () => {
-  fc.assert(
+test('wherever it is, it is that song, and one that nothing was done to is where it was', async () => {
+  await fc.assert(
     fc.property(idsArb, idsArb, fc.nat(6), (was, now, index) => {
       const [before, after] = [was, now].map(ids => ids.map(id => song(id))) as [SetlistEntry[], SetlistEntry[]] // biome-ignore format: one line
       const place = placeOfViewed(before, index, after)

@@ -4,7 +4,7 @@
  */
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import fc from 'fast-check'
+import * as fc from 'fast-check'
 import type { ImportedSetlist } from '../src/js/import/email-setlist.ts'
 import { chartsToHold, holdImport, KEPT_FOR_MS } from '../worker/src/email-imports.ts'
 import type { Env } from '../worker/src/env.ts'

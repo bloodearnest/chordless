@@ -12,7 +12,7 @@
  * `space-data-model.test.ts` for that.) Seeded; `?runs=` and `?seed=` look further.
  */
 import { expect } from '@open-wc/testing'
-import fc from 'fast-check'
+import * as fc from 'fast-check'
 import { ChordlessDB } from '../src/js/db.ts'
 import { SpaceDataSync, type SpaceDataTransport } from '../src/js/sync/space-data.ts'
 import { sameContent, sharedRecord } from '../src/js/sync/space-data-records.ts'

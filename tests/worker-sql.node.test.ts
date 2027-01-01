@@ -8,7 +8,7 @@
  */
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
-import fc from 'fast-check'
+import * as fc from 'fast-check'
 import { insertInto, listOf, query, Sql, type SqlValue, setting, sql } from '../worker/src/sql.ts'
 import { d1Db } from './d1-db.ts'
 
@@ -71,8 +71,8 @@ const read = ({ parts, holes }: Tree): string =>
   parts.map((part, at) => part + (at in holes ? (isTree(holes[at]) ? read(holes[at]) : '|') : '')).join('') // biome-ignore format: one line
 
 describe('SQL with its values where they are used', () => {
-  test('has a question mark for each value, in their order, however the pieces are nested', () => {
-    fc.assert(
+  test('has a question mark for each value, in their order, however the pieces are nested', async () => {
+    await fc.assert(
       fc.property(tree, from => {
         const { sql: text, values } = made(from)
         assert.deepEqual(values, valuesOf(from))
@@ -82,9 +82,9 @@ describe('SQL with its values where they are used', () => {
     )
   })
 
-  test('has the same text whatever its values hold', () => {
+  test('has the same text whatever its values hold', async () => {
     const others = fc.tuple(tree, fc.array(value, { minLength: 1, maxLength: 8 }))
-    fc.assert(
+    await fc.assert(
       fc.property(others, ([from, values]) => {
         let at = 0
         const again = ({ parts, holes }: Tree): Tree => ({
@@ -130,8 +130,8 @@ describe('a row to insert', () => {
     noNullPrototype: true,
   })
 
-  test('has each value beside its column', () => {
-    fc.assert(
+  test('has each value beside its column', async () => {
+    await fc.assert(
       fc.property(row, from => {
         const { sql: text, values } = insertInto('things', from)
         const columns = /^INSERT INTO things \((.*)\) VALUES \((.*)\)$/.exec(text)

@@ -9,7 +9,7 @@
  */
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import fc from 'fast-check'
+import * as fc from 'fast-check'
 import { readChart } from '../src/js/chart/chart-read.ts'
 import { bindMade, bindSheet, unbound } from '../src/js/chart/form-binding.ts'
 import { boxLabel } from '../src/js/chart/section-label.ts'
@@ -79,8 +79,8 @@ function box(name: string | null, rows: string[][]): ScoreMeasure[] {
 
 const sheetOf = (boxes: ScoreMeasure[][]) => melodyOf('Song', boxes.flat())
 
-test('a sheet boxed by the chart’s names binds every part, sure, to the section it is', () => {
-  fc.assert(
+test('a sheet boxed by the chart’s names binds every part, sure, to the section it is', async () => {
+  await fc.assert(
     fc.property(songArb, fc.constantFrom('as', 'upper'), (song, written) => {
       const chart = chartOf(song)
       const form = chartForm(chart)
@@ -107,8 +107,8 @@ test('a sheet boxed by the chart’s names binds every part, sure, to the sectio
   )
 })
 
-test('a sheet with no names binds every part by its words, sure, and every other section within it', () => {
-  fc.assert(
+test('a sheet with no names binds every part by its words, sure, and every other section within it', async () => {
+  await fc.assert(
     fc.property(songArb, song => {
       const chart = chartOf(song)
       const form = chartForm(chart)
@@ -129,7 +129,7 @@ test('a sheet with no names binds every part by its words, sure, and every other
     params
   )
   // (and boxes named nothing the chart has are bound by their words)
-  fc.assert(
+  await fc.assert(
     fc.property(songArb, song => {
       const chart = chartOf(song)
       const form = chartForm(chart)
@@ -147,8 +147,8 @@ test('a sheet with no names binds every part by its words, sure, and every other
   )
 })
 
-test('verses under one box, a row each, bind a row to each verse', () => {
-  fc.assert(
+test('verses under one box, a row each, bind a row to each verse', async () => {
+  await fc.assert(
     fc.property(
       fc.integer({ min: 2, max: 4 }),
       fc.constantFrom('VERSE', 'VERSE 1 & 2', 'VERSE 1 - 4', 'VERSE 1, 2 & 3'),
@@ -185,8 +185,8 @@ test('verses under one box, a row each, bind a row to each verse', () => {
   )
 })
 
-test('a box named for one section with another’s words under it is a question, never bound sure to its name', () => {
-  fc.assert(
+test('a box named for one section with another’s words under it is a question, never bound sure to its name', async () => {
+  await fc.assert(
     fc.property(
       songArb.filter(song => song.length >= 2),
       fc.nat(),

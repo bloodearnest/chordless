@@ -17,7 +17,7 @@
  * Seeded; `?runs=` and `?seed=` on the test page look further (docs/TESTING.md, "Property tests").
  */
 import { expect } from '@open-wc/testing'
-import fc from 'fast-check'
+import * as fc from 'fast-check'
 import type { ScoreView } from '../src/components/score-view.ts'
 import type { SongDisplay } from '../src/components/song-display.ts'
 import type { SongSection } from '../src/components/song-section.ts'

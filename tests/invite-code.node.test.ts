@@ -6,7 +6,7 @@
  */
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import fc from 'fast-check'
+import * as fc from 'fast-check'
 import {
   isShortInviteCode,
   newShortCode,
@@ -47,8 +47,8 @@ const typed = shortCode.chain(code =>
     }))
 )
 
-test('a short code is the same code however it is typed', () => {
-  fc.assert(
+test('a short code is the same code however it is typed', async () => {
+  await fc.assert(
     fc.property(typed, ({ code, text }) => {
       assert.equal(normalizeInviteCode(text), code)
     }),
@@ -56,8 +56,8 @@ test('a short code is the same code however it is typed', () => {
   )
 })
 
-test('what is read from any text is a code, and reads as itself again', () => {
-  fc.assert(
+test('what is read from any text is a code, and reads as itself again', async () => {
+  await fc.assert(
     fc.property(
       fc.oneof(
         fc.string(),
@@ -75,8 +75,8 @@ test('what is read from any text is a code, and reads as itself again', () => {
   )
 })
 
-test('a code as it is shown reads back as the code, and an older long one is left as it is', () => {
-  fc.assert(
+test('a code as it is shown reads back as the code, and an older long one is left as it is', async () => {
+  await fc.assert(
     fc.property(fc.oneof(shortCode, longCode), code => {
       assert.equal(normalizeInviteCode(showInviteCode(code)), code)
       assert.equal(normalizeInviteCode(code), code)

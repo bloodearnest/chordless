@@ -6,7 +6,7 @@
  */
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import fc from 'fast-check'
+import * as fc from 'fast-check'
 import { healSources } from '../src/js/annotations/heal.ts'
 import { annotationsBySection } from '../src/js/annotations/shown.ts'
 import {
@@ -196,8 +196,8 @@ const sectionsArb: fc.Arbitrary<ChartSection[]> = fc.array(
   { maxLength: 4 }
 )
 
-test('a well formed annotation is kept as it is, and reading what was kept changes nothing', () => {
-  fc.assert(
+test('a well formed annotation is kept as it is, and reading what was kept changes nothing', async () => {
+  await fc.assert(
     fc.property(fc.array(wellFormedArb), annotations => {
       const read = readSharedAnnotations(annotations)
       assert.deepEqual(JSON.parse(JSON.stringify(read)), JSON.parse(JSON.stringify(annotations)))
@@ -207,9 +207,9 @@ test('a well formed annotation is kept as it is, and reading what was kept chang
   )
 })
 
-test('whatever arrives, what is kept can be placed on any chart, drawn and healed, each once', () => {
+test('whatever arrives, what is kept can be placed on any chart, drawn and healed, each once', async () => {
   const anything = fc.oneof(damagedArb, wellFormedArb, fc.jsonValue())
-  fc.assert(
+  await fc.assert(
     fc.property(fc.oneof(fc.array(anything), fc.jsonValue()), sectionsArb, (value, sections) => {
       // (an id is given to one annotation: two with the same are not what is asked about here)
       const read = [...new Map(readSharedAnnotations(value).map(a => [a.id, a])).values()]
@@ -269,9 +269,9 @@ test('the place of a kind this version does not know is shown as gone, with its 
 const listArb = fc.array(fc.oneof(damagedArb, wellFormedArb, fc.jsonValue()), { maxLength: 6 })
 const unreadable = (list: unknown[]) => list.filter(each => !isAnnotation(each))
 
-test('whatever is in a setlist, the rest of it is drawn, and edited, and what cannot be read stays as it came', () => {
+test('whatever is in a setlist, the rest of it is drawn, and edited, and what cannot be read stays as it came', async () => {
   const mine = { id: 'mine', anchor: { kind: 'song' }, body: { kind: 'text', text: 'Slowly' }, modified: '' } as const // biome-ignore format: one line
-  fc.assert(
+  await fc.assert(
     fc.property(listArb, listArb, sectionsArb, (shared, own, sections) => {
       const sources = {
         shared: [...shared, mine] as SharedChartAnnotation[],
@@ -302,10 +302,10 @@ test('whatever is in a setlist, the rest of it is drawn, and edited, and what ca
   )
 })
 
-test('two setlists are compared, and a note read beside the annotations, whatever is among them', () => {
+test('two setlists are compared, and a note read beside the annotations, whatever is among them', async () => {
   const holding = (annotations: unknown[]): Setlist =>
     makeSetlist({ songs: [makeEntry({ annotations: annotations as SharedChartAnnotation[] })] })
-  fc.assert(
+  await fc.assert(
     fc.property(listArb, listArb, (one, other) => {
       const title = () => 'Song'
       assert.deepEqual(describeSetlistChange(holding(one), holding(one), title), [])

@@ -9,7 +9,7 @@
  */
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import fc from 'fast-check'
+import * as fc from 'fast-check'
 import {
   type Mark,
   readChart,
@@ -50,12 +50,12 @@ const chordproish = fc.string({
   maxLength: 200,
 })
 
-test('any text is written back exactly as it was read', () => {
-  fc.assert(
+test('any text is written back exactly as it was read', async () => {
+  await fc.assert(
     fc.property(chordproish, text => writeChart(readChart(text)) === text),
     params
   )
-  fc.assert(
+  await fc.assert(
     fc.property(
       fc.string({ unit: 'grapheme', maxLength: 100 }),
       text => writeChart(readChart(text)) === text
@@ -124,8 +124,8 @@ const chartText = fc
 const readOtherwise = (text: string) =>
   text.split(/\r\n?|\n/).some(line => /\[\]\[[^\]]*(?:\[|$)/.test(line))
 
-test('ChordPro is read as ChordProParser reads it', () => {
-  fc.assert(
+test('ChordPro is read as ChordProParser reads it', async () => {
+  await fc.assert(
     fc.property(chartText, text => {
       fc.pre(!readOtherwise(text))
       assert.deepStrictEqual(toParsedChart(readChart(text)), new ChordProParser().parse(text))
@@ -576,8 +576,8 @@ function writeModel(model: ChartModel): string {
   return out.join(eol) + eol
 }
 
-test('a chart written from a model is read back as that model', () => {
-  fc.assert(
+test('a chart written from a model is read back as that model', async () => {
+  await fc.assert(
     fc.property(chartArb, model => {
       const text = writeModel(model)
       const chart = readChart(text)
@@ -674,8 +674,8 @@ test('a chart written from a model is read back as that model', () => {
   )
 })
 
-test('what holds for any text: sections hold every line before the trailer, in order, and nothing else', () => {
-  fc.assert(
+test('what holds for any text: sections hold every line before the trailer, in order, and nothing else', async () => {
+  await fc.assert(
     fc.property(fc.oneof(chordproish, chartArb.map(writeModel)), text => {
       const chart = readChart(text)
       const content = chart.source.flatMap((line, i) => (line.type === 'content' ? [i] : []))
@@ -726,8 +726,8 @@ test('what holds for any text: sections hold every line before the trailer, in o
   )
 })
 
-test('a chord is a chord the transposer can move, and back', () => {
-  fc.assert(
+test('a chord is a chord the transposer can move, and back', async () => {
+  await fc.assert(
     fc.property(chordArb, fc.integer({ min: -11, max: 11 }), (chord, semitones) => {
       fc.pre(!/^[#b]?[1-7]/.test(chord))
       const mark = readMark(chord)
@@ -745,8 +745,8 @@ test('a chord is a chord the transposer can move, and back', () => {
   )
 })
 
-test('words are not a chord: a bracket with a space between letters, or a letter no chord has', () => {
-  fc.assert(
+test('words are not a chord: a bracket with a space between letters, or a letter no chord has', async () => {
+  await fc.assert(
     fc.property(
       chordArb,
       fc.oneof(
