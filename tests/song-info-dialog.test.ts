@@ -152,6 +152,24 @@ describe('song-info-dialog', () => {
     expect(asked).to.equal(1)
   })
 
+  it('follows a version to the one it was made from, to say that is SongSelect’s', async () => {
+    await setUp()
+    const versions = dialog.db.getSongVersions
+    dialog.db.getSongVersions = async id =>
+      (await versions(id)).map(each => ({ ...each, importSource: 'songselect' }))
+    const read = dialog.db.getSong
+    dialog.db.getSong = async uuid => ({
+      ...(await read(uuid)),
+      importSource: 'edited',
+      versionOf: 'fast',
+    })
+    await dialog.show('fast', { uuid: 'arranged' })
+    await loaded()
+    expect(
+      dialog.shadowRoot.querySelector('song-info').shadowRoot.querySelector('.source').textContent
+    ).to.contain('Based on SongSelect®')
+  })
+
   it('closes when the song it is showing is deleted, but not when only its versions change', async () => {
     await setUp()
     let closed = 0
@@ -191,7 +209,7 @@ describe('song-info-dialog', () => {
     for (const which of [{ open: 'arranged' }, { uuid: 'arranged' }]) {
       await dialog.show('fast', which)
       await loaded()
-      expect(said()).to.contain('Artist A. Writer Arranged by B. Other')
+      expect(said()).to.contain('Written by A. Writer Arranged by B. Other')
     }
     await dialog.show('fast')
     await loaded()

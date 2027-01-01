@@ -1927,12 +1927,13 @@ info-modified = Last Modified
 ## A song's details (the dialog on a song, and how long ago it was played)
 
 song-info-heading = Song info
-song-info-artist = Artist
+# Where the version shown is from, and its kind: followed by the tags “SongSelect®” and “Lead sheet”, or only “ChordPro”.
+song-info-source = Source
+song-info-artist = Written by
 song-info-arranger = Arranged by
-song-info-key-tempo = Original Key / Tempo
+song-info-played-at = Original Key / Time / Tempo
 song-info-key = Key: { $key }
-song-info-key-and-tempo = Key: { $key } • { $tempo } BPM
-song-info-time-signature = Time Signature
+song-info-tempo = { $tempo } BPM
 song-info-copyright = Copyright
 song-info-played = Times Played
 # Under how many times this version was played, where others of the song's were too. { $count } counts them all.

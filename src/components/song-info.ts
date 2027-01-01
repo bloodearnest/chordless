@@ -10,7 +10,7 @@ import {
   octaveNearGreen,
   rangeStatus,
 } from '../js/chart/voice-range.ts'
-import type { SongWithContent } from '../js/data-types.ts'
+import type { Badge, SongWithContent } from '../js/data-types.ts'
 import { churchChangeWords } from '../js/library/library-change.ts'
 import { formatBeats, type SongMelody } from '../js/score/melody-analysis.ts'
 import { t } from '../js/text.ts'
@@ -18,6 +18,7 @@ import { formatSetlistDate, getWeeksAgo } from '../js/utils/date-utils.ts'
 import { rangeBadge, rangeBadgeStyles } from './range-badge.ts'
 import { rangePickers } from './range-pickers.ts'
 import { buttonStyles } from './shared-styles.ts'
+import { renderSourceTags, tagStyles } from './version-name.ts'
 
 /**
  * The person set the song's melody range, or took it away (null). `key` is the key the range is
@@ -61,6 +62,7 @@ export interface Appearance {
 export class SongInfo extends LitElement {
   static override properties = {
     song: { type: Object, attribute: false },
+    badge: { attribute: false },
     appearances: { type: Array, attribute: false },
     songPlays: { attribute: false },
     loading: { type: Boolean },
@@ -72,6 +74,8 @@ export class SongInfo extends LitElement {
   }
 
   declare song: SongWithContent | null
+  /** Whether the version is SongSelect's, or made from what is (version-views.ts) */
+  declare badge: Badge | null
   declare appearances: Appearance[]
   declare songPlays: number
   declare loading: boolean
@@ -87,6 +91,7 @@ export class SongInfo extends LitElement {
   static override styles = [
     buttonStyles,
     rangeBadgeStyles,
+    tagStyles,
     css`
     :host {
       display: block;
@@ -200,6 +205,13 @@ export class SongInfo extends LitElement {
       border-top: 1px solid var(--border-color, #ecf0f1);
     }
 
+    .source {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.25rem 0.5rem;
+    }
+
     .ccli-link {
       display: inline-flex;
       align-items: center;
@@ -297,6 +309,7 @@ export class SongInfo extends LitElement {
     this.song = null
     this.melody = null
     this.church = ''
+    this.badge = null
     this.appearances = []
     this.songPlays = 0
     this.loading = false
@@ -328,6 +341,10 @@ export class SongInfo extends LitElement {
         <div class="modal-columns-container">
           <!-- Left column: Metadata -->
           <div class="modal-left-column">
+            <div class="modal-info-item">
+              <div class="modal-info-label">${t('song-info-source')}</div>
+              <div class="modal-info-value source">${renderSourceTags(this.badge, this.song)} ${this._renderSongSelectLink()}</div>
+            </div>
             ${
               this.song.artist
                 ? html`
@@ -348,36 +365,8 @@ export class SongInfo extends LitElement {
                 `
                 : ''
             }
-            ${
-              this.song.metadata?.key
-                ? html`
-                  <div class="modal-info-item">
-                    <div class="modal-info-label">${t('song-info-key-tempo')}</div>
-                    <div class="modal-info-value">
-                      ${
-                        this.song.metadata.tempo
-                          ? t('song-info-key-and-tempo', {
-                              key: this.song.metadata.key,
-                              tempo: this.song.metadata.tempo,
-                            })
-                          : t('song-info-key', { key: this.song.metadata.key })
-                      }
-                    </div>
-                  </div>
-                `
-                : ''
-            }
+            ${this._renderPlayedAt()}
             ${this._renderRange()}
-            ${
-              this.song.metadata?.timeSignature
-                ? html`
-                  <div class="modal-info-item">
-                    <div class="modal-info-label">${t('song-info-time-signature')}</div>
-                    <div class="modal-info-value">${this.song.metadata.timeSignature}</div>
-                  </div>
-                `
-                : ''
-            }
             ${
               this.song.metadata?.copyright && !this._copyrightIsInTrailer()
                 ? html`
@@ -431,6 +420,24 @@ export class SongInfo extends LitElement {
 
         <!-- CCLI section -->
         ${this._renderCCLI()}
+      </div>
+    `
+  }
+
+  /** The chart's key, time and tempo on one line, in the order of a song's header */
+  _renderPlayedAt() {
+    const { key, timeSignature, tempo } = this.song?.metadata ?? {}
+    const said = [
+      key && t('song-info-key', { key }),
+      timeSignature,
+      // (a chart may say "61 bpm")
+      tempo && t('song-info-tempo', { tempo: String(tempo).replace(/\s*bpm$/i, '') }),
+    ].filter(Boolean)
+    if (said.length === 0) return ''
+    return html`
+      <div class="modal-info-item">
+        <div class="modal-info-label">${t('song-info-played-at')}</div>
+        <div class="modal-info-value">${said.join(' • ')}</div>
       </div>
     `
   }
@@ -580,9 +587,33 @@ export class SongInfo extends LitElement {
     return Boolean(copyright) && plain(this.song?.metadata?.ccliTrailer ?? '').includes(copyright)
   }
 
-  _renderCCLI() {
+  _ccliNumber() {
     const metadata = this.song?.metadata
-    const ccliNumber = metadata?.ccli || metadata?.ccliSongNumber || this.song?.ccliNumber
+    return metadata?.ccli || metadata?.ccliSongNumber || this.song?.ccliNumber
+  }
+
+  /** The song's page on SongSelect, for any song with a CCLI number: one from elsewhere may be there too */
+  _renderSongSelectLink() {
+    const ccliNumber = this._ccliNumber()
+    if (!ccliNumber) return ''
+    return html`<a
+      href="https://songselect.ccli.com/songs/${ccliNumber}"
+      target="_blank"
+      rel="noopener noreferrer"
+      class="ccli-link"
+    >
+      <img
+        src="https://songselect.ccli.com/favicon.ico"
+        alt=${t('song-info-songselect')}
+        class="songselect-logo"
+      />
+      ${t('song-info-view')}
+    </a>`
+  }
+
+  _renderCCLI() {
+    const ccliNumber = this._ccliNumber()
+    const metadata = this.song?.metadata
     const ccliTrailer = metadata?.ccliTrailer
 
     if (!ccliNumber && !ccliTrailer) {
@@ -598,19 +629,6 @@ export class SongInfo extends LitElement {
                 <div class="modal-info-label">${t('song-info-ccli')}</div>
                 <div class="modal-info-value">
                   ${ccliNumber}
-                  <a
-                    href="https://songselect.ccli.com/songs/${ccliNumber}"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    class="ccli-link"
-                  >
-                    <img
-                      src="https://songselect.ccli.com/favicon.ico"
-                      alt=${t('song-info-songselect')}
-                      class="songselect-logo"
-                    />
-                    ${t('song-info-view')}
-                  </a>
                 </div>
               </div>
             `

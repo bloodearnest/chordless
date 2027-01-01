@@ -165,6 +165,7 @@ and is taken to be of the one whose chart is closest; between two as close, one 
 (`renderVersionName`, `src/components/version-name.ts`): **Default**, **SongSelect®** (or "Based on SongSelect®"), and **Lead sheet** or **ChordPro**.
 
 - **On a song's card**, in the library and in a setlist, the tags are of the version it shows: the default, or the one the setlist plays. A card does not say Default.
+- **A setlist's card leaves out SongSelect®** and says only the kind (the owner, 2027-01-01): the tag is wide on a phone, and where a chart is from matters little there. The library's cards have it, and a song's info says it as **Source**.
 - **What is stored has not changed.** `Original` is a version with no name, and so is `SongSelect Leadsheet`, which was stored for one made from a lead sheet until then (`givenName`, `src/js/library/version-name.ts`). A search does not look in either.
 - **Where there is only a word or two** (a button, a list to choose from), one with no name is "the default", or else what tells it from the default: who arranged it, its CCLI number, or its kind (`nameOf`, `saidOf`; `namesOf` for the versions of a song). Two of one name say their kind too.
 - **SongSelect® is written, and is not their logo**, nor their lettering or colours: the logo is CCLI's, and we have not asked. The ® is on the tag and the About page's line on trademarks, and nowhere else. The small icon stays on the link to a song's page on SongSelect.

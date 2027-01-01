@@ -15,7 +15,9 @@ const song = (over: Record<string, unknown> = {}) =>
 
 describe('song-info', () => {
   async function show(
-    set: Partial<Pick<SongInfo, 'song' | 'appearances' | 'songPlays' | 'loading' | 'melody'>>
+    set: Partial<
+      Pick<SongInfo, 'song' | 'badge' | 'appearances' | 'songPlays' | 'loading' | 'melody'>
+    >
   ) {
     const info = await fixture<SongInfo>(html`<song-info></song-info>`)
     Object.assign(info, set)
@@ -33,16 +35,28 @@ describe('song-info', () => {
     const info = await show({
       song: song({
         artist: 'John Newton',
+        arranger: 'Edwin Excell',
         metadata: { key: 'G', tempo: 90, timeSignature: '3/4', copyright: '© Public domain' },
       }),
     })
     const shown = text(info)
-    expect(shown).to.contain('John Newton')
-    expect(shown).to.contain('Key: G • 90 BPM')
-    expect(shown).to.contain('3/4')
+    expect(shown).to.contain('Written by John Newton')
+    expect(shown).to.contain('Arranged by Edwin Excell')
+    expect(shown).to.contain('Key: G • 3/4 • 90 BPM')
     expect(shown).to.contain('Copyright')
     expect(shown).to.not.contain('Times Played')
     expect(shown).to.not.contain('Recent Plays')
+  })
+
+  it('says where the version is from, and its kind', async () => {
+    const source = async (importSource: string, badge: SongInfo['badge']) =>
+      (await show({ song: song({ importSource }), badge })).shadowRoot
+        ?.querySelector('.source')
+        ?.textContent?.replace(/\s+/g, ' ')
+        .trim()
+    expect(await source('songselect-lead-sheet', 'songselect')).to.equal('SongSelect® Lead sheet')
+    expect(await source('edited', 'based-on')).to.equal('Based on SongSelect® ChordPro')
+    expect(await source('file', null)).to.equal('ChordPro')
   })
 
   describe('the melody range', () => {
@@ -322,8 +336,13 @@ describe('song-info', () => {
     const shown = text(await show({ song: song({ metadata: { key: 'D' } }) }))
     expect(shown).to.contain('Key: D')
     expect(shown).to.not.contain('BPM')
-    expect(shown).to.not.contain('Artist')
-    expect(shown).to.not.contain('Time Signature')
+    expect(shown).to.not.contain('Written by')
+    expect(shown).to.not.contain('Arranged by')
+    expect(shown).to.not.contain('•')
+    const unkeyed = await show({
+      song: song({ metadata: { timeSignature: '4/4', tempo: '61 bpm' } }),
+    })
+    expect(text(unkeyed)).to.contain('4/4 • 61 BPM')
     expect(shown).to.not.contain('CCLI')
   })
 
@@ -349,7 +368,7 @@ describe('song-info', () => {
       { ccliNumber: '333' },
     ]) {
       const info = await show({ song: song(where) })
-      const link = info.shadowRoot?.querySelector('a.ccli-link') as HTMLAnchorElement
+      const link = info.shadowRoot?.querySelector('.source a.ccli-link') as HTMLAnchorElement
       expect(link.href).to.match(/songselect\.ccli\.com\/songs\/\d{3}$/)
     }
   })

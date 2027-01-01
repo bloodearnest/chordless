@@ -2,7 +2,7 @@ import { Task } from '@lit/task'
 import { css, html, LitElement, nothing } from 'lit'
 import { createRef, type Ref, ref } from 'lit/directives/ref.js'
 import { formatRange } from '../js/chart/chart-range.ts'
-import type { SongWithContent } from '../js/data-types.ts'
+import type { Badge, SongWithContent } from '../js/data-types.ts'
 import type { ChordlessDB } from '../js/db.ts'
 import { churchChanged } from '../js/library/library-change.ts'
 import type { SongMelody } from '../js/score/melody-analysis.ts'
@@ -46,6 +46,8 @@ export class SongResetClickEvent extends Event {
 /** What the dialog shows: a song and where it has been played */
 interface InfoData {
   song: SongWithContent | null
+  /** Whether it is SongSelect's, or made from what is (version-views.ts) */
+  badge?: Badge | null
   /** The times the version shown was played */
   appearances: Appearance[]
   /** How many times the song was, whichever version of it */
@@ -117,6 +119,7 @@ export class SongInfoDialog extends LitElement {
     [string, string, string],
     {
       song: SongWithContent
+      badge: Badge | null
       appearances: Appearance[]
       songPlays: number
       melody: SongMelody | null
@@ -150,6 +153,7 @@ export class SongInfoDialog extends LitElement {
           db.getSongVersions(songId, { includeDeleted: true }),
         ])
         const { usageOfShown } = await import('../js/library/song-versions.ts')
+        const { badgeOf } = await import('../js/library/version-views.ts')
         const { songMelody } = await import('../js/score/melody-analysis.ts')
         const record = await db.getScore(song.uuid)
         const { getSpaceById } = await import('../js/spaces/space.ts')
@@ -159,6 +163,7 @@ export class SongInfoDialog extends LitElement {
           church,
           melody: songMelody(song.parsed?.metadata, record),
           song: { ...song, title: title || song.title },
+          badge: badgeOf(song, false, versions),
           songPlays: usage.length,
           appearances: usageOfShown(song.uuid, usage, versions).map(entry => ({
             setlistId: entry.setlistId,
@@ -277,6 +282,7 @@ export class SongInfoDialog extends LitElement {
 
   _renderInfo({
     song = null,
+    badge = null,
     appearances = [],
     songPlays = appearances.length,
     loading = false,
@@ -288,6 +294,7 @@ export class SongInfoDialog extends LitElement {
       ${this._versionsFirst && versions ? html`<div class="first">${versions}</div>` : ''}
       <song-info
         .song=${song}
+        .badge=${badge}
         .appearances=${appearances}
         .songPlays=${songPlays}
         .loading=${loading}

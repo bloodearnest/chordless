@@ -7,7 +7,6 @@
 import type { PitchId } from '../chart/instrument-pitch.ts'
 import { type NashvilleMinor, transposeSong } from '../chart/transpose.ts'
 import type {
-  Badge,
   ParsedChart,
   Setlist,
   SetlistEntry,
@@ -16,8 +15,6 @@ import type {
 } from '../data-types.ts'
 import type { ChordlessDB } from '../db.ts'
 import { songNotHere, songOfEntry } from '../library/song-read.ts'
-import { isSongSelects } from '../library/song-source.ts'
-import { badgeOf } from '../library/version-views.ts'
 import { getNashvilleMinor } from '../settings/preferences.ts'
 import { t } from '../text.ts'
 
@@ -55,9 +52,8 @@ export interface RuntimeSong {
   songId: string
   /** Which version of the song this is: the stored song's label */
   versionLabel: string | null
-  /** Where that version is from: its source, and whether it is SongSelect's or made from what is */
+  /** Where that version is from */
   importSource: string
-  badge: Badge | null
   sourceText: string
   /** Kept to make the song's model */
   _setlistEntry: SetlistEntry
@@ -91,15 +87,6 @@ export function parseTempoMetadata(raw: TempoInput): {
     bpm: Number.isFinite(bpm) ? bpm : null,
     tempoNote,
   }
-}
-
-/** Where a song's version is from. One made from another is followed to that, among the song's versions: they are only read for it */
-async function badgeOfSong(song: SongWithContent, db: ChordlessDB): Promise<Badge | null> {
-  const all =
-    song.versionOf && !isSongSelects(song)
-      ? await db.getSongVersions(song.id, { includeDeleted: true })
-      : []
-  return badgeOf(song, false, all)
 }
 
 /** What a song sounds like in a setlist: its chart in the key it has there, and its tempo, time and note value */
@@ -203,7 +190,6 @@ export async function buildRuntimeSongs(
         songId: song.id,
         versionLabel: song.versionLabel ?? null,
         importSource: song.importSource,
-        badge: await badgeOfSong(song, db),
         sourceText: song.chordpro,
         // Store references needed for model creation
         _setlistEntry: entry,
