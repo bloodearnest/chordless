@@ -99,7 +99,10 @@ export async function mirror(
         // Written beside and then moved, so that a run stopped here leaves no half of an object under its key
         writeFileSync(`${path}.part`, bytes, { mode: 0o600 })
         if (have) {
-          renameSync(path, `${path}.replaced-${have}`)
+          // (one that is there already is that version: another run, in another worktree, put it aside after this one looked,
+          // and what is at `path` is now the new version, which must not be written over the only copy of the old)
+          const aside = `${path}.replaced-${have}`
+          if (!existsSync(aside)) renameSync(path, aside)
           report.replaced++
         }
         renameSync(`${path}.part`, path)

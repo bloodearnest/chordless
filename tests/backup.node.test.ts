@@ -110,6 +110,18 @@ test('the mirror saves what is new, leaves what is the same, and keeps what chan
       'one'
     )
 
+    // another worktree's run, begun before that one ended, does the same: the old one is still kept
+    const raced = await mirror(root, listed(), {
+      ...deps(),
+      held: key => (key.endsWith('C.mp3') ? etagOf(bytes('one')) : deps().held(key)),
+    })
+    assert.deepEqual(raced.failed, [])
+    assert.equal(readFileSync(join(root, 'library/l/pads/p/C.mp3'), 'utf8'), 'two-longer')
+    assert.equal(
+      readFileSync(join(root, `library/l/pads/p/C.mp3.replaced-${etagOf(bytes('one'))}`), 'utf8'),
+      'one'
+    )
+
     // an object that is no longer listed is not removed from the mirror
     data.delete('library/l/songs/s/h.json')
     await mirror(root, listed(), deps())
