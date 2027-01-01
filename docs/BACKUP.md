@@ -15,14 +15,18 @@ It makes, under `.backups/server/` (git-ignored, readable by its owner alone: it
 
 - `<time>/database.sql`: the whole database (`wrangler d1 export --remote`), one per run;
 - `<time>/manifest.json`: the bucket's objects as they were listed (key, etag, size), one per run;
-- `r2/<key>`: every object in the bucket, by its key, saved once. An object that is there already and the same (etag and size) is
-  not fetched again, so a second run is quick. One that **changed** since (a pad that was replaced) is kept beside as
+- `r2/<key>`: every object in the bucket, by its key, saved once. An object that is there already and the same is
+  not fetched again, so a second run is quick. That is told from the file itself (R2's etag is the MD5 of the bytes), not from an
+  earlier run's manifest: a run that was stopped is carried on from, and so is a copy of `r2/` from another computer. One that **changed** since (a pad that was replaced) is kept beside as
   `<key>.replaced-<old etag>` and the new one saved. **Nothing is ever deleted from the copy**, including an object the bucket
   no longer lists: it may have been deleted by mistake, which is what a backup is for.
 
-It only reads on the server. It ends by checking the copy is whole: each object is the size the bucket said, and every song
+It only reads on the server. It ends by checking the copy is whole: each object is, byte for byte, what the bucket listed, and every song
 chart the database refers to (`library_songs.bundle_ref`) is in the bucket. It prints what it found, and exits with an error if
 anything is missing.
+
+Cloudflare allows 1,200 requests in five minutes, and each object is one: a first copy of a larger bucket reaches that, says so,
+waits as long as Cloudflare asks and carries on, so it takes some minutes. Later runs fetch only what is new.
 
 A backup on the computer that runs it is a backup against the server losing things, not against the computer: copy `.backups/`
 somewhere else now and then (an external disk, another machine). Run it before any change that deletes or rewrites data, and now and then.
@@ -41,7 +45,7 @@ time without this file: `npx wrangler d1 time-travel restore chordless-teams --t
 **The bucket**, an object at a time, or all of them:
 
 ```
-cd .backups/server/r2 && find library account -type f ! -name '*.replaced-*' | while read -r key; do
+cd .backups/server/r2 && find library account -type f ! -name '*.replaced-*' ! -name '*.part' | while read -r key; do
   npx wrangler r2 object put "chordless-songs/$key" --remote --file "$key"
 done
 ```
