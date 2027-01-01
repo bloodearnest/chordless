@@ -1122,16 +1122,19 @@ export class MediaPlayer extends LitElement {
   }
 
   /**
-   * The pads for the song being viewed, if not the usual: remembered for this person, by the page. Only where there is a song that has pads (one
-   * that changes key has none), and another set to choose. A set chosen that is no longer on the device is there, so it can be seen and undone
+   * The pads for the song being viewed, if not the default: remembered for this person, by the page. It is there for every song, with
+   * nothing else to choose too: somebody looks for it, and the way to the default (and to upload a set) is in its list. A set chosen
+   * that is no longer on the device is there, so it can be seen and undone
    */
   _renderSongPads() {
+    if (!this._currentSongId || this._isOffSetlist()) return ''
+    if (this._currentChangesKey)
+      return html`<div class="song-pads">
+        <span>${t('player-song-pads')}</span><span>${t('player-song-pads-key-change')}</span>
+      </div>`
     const own = this._currentPadSetId ?? ''
     const sets = this._padSets ?? []
     const usual = getActivePadSet()
-    const anyOther = Boolean(own) || sets.some(set => set.id !== usual?.id)
-    if (!this._currentSongId || this._isOffSetlist() || this._currentChangesKey || !anyOther)
-      return ''
     const byDefault = usual
       ? t('player-song-pads-default', { name: usual.name })
       : t('player-song-pads-default-none')

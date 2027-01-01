@@ -1838,6 +1838,8 @@ player-song-pads-label = Pads for this song: { $value }
 # What a song plays with where none is chosen for it: the set chosen for every song, in the player's settings ({ $name }).
 player-song-pads-default = Default ({ $name })
 player-song-pads-default-none = Default (none)
+# In place of the button, for a song that changes key: a pad is in one key.
+player-song-pads-key-change = None: it changes key
 # The last of the list: it opens the player's settings.
 player-song-pads-change-default = Change the default…
 # A pad set this person chose that is no longer on the device.
