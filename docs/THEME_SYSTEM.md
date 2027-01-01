@@ -54,7 +54,7 @@ Two things a control in the header says, in two ways that are never mixed (decid
 
 **What is read in the header is what is pressed** (the owner, 2027-01-01): in edit mode the key, BPM, instrument pitch and capo each become a button where they
 stand (`<musical-metadata-display>`), which opens its own popup; the time and the tuning stay text. So each has its own edge, or none: one box with them all said
-that the capo was everyone's. What is everyone's is first, and the capo last, as it is there at 0 only in edit mode. Putting all of a song back is in its details
+that the capo was everyone's. The order is key, capo, time, BPM (the owner), with a tuning or an instrument pitch beside the capo: all of them are about the key. Putting all of a song back is in its details
 (the Information button), in edit mode; each popup has the way back for its own value.
 
 It is marked only where there is somebody else: not in a Personal space, a setlist received by link, or on a song added for oneself, nor for someone who cannot

@@ -31,9 +31,9 @@ describe('musical-metadata-display', () => {
   const CHANGEABLE = ['key', 'tempo', 'pitch', 'capo'] as MusicalMetadataDisplay['changeable']
   const SONG = { keyValue: 'G', bpm: 90, timeSignature: '3/4' }
 
-  it('shows what is known of the song, what is everyone’s first and the capo last', async () => {
+  it('shows what is known of the song, the capo beside the key', async () => {
     expect(items(await show({ ...SONG, capoValue: 2, tuning: 1, instrument: 'E♭' }))).to.deep.equal(
-      ['Key: G', 'BPM: 90', 'Time: 3/4', 'Tuning: E♭ standard (-1)', 'Instrument: E♭', 'Capo: 2']
+      ['Key: G', 'Capo: 2', 'Tuning: E♭ standard (-1)', 'Instrument: E♭', 'Time: 3/4', 'BPM: 90']
     )
   })
 
@@ -55,19 +55,18 @@ describe('musical-metadata-display', () => {
     const display = await show({ keyValue: 'G', changeable: CHANGEABLE, editMode: true })
     expect(words(all(display, 'button'))).to.deep.equal([
       'Key: G',
-      'BPM: –',
-      'Instrument: Concert',
       'Capo: 0',
+      'Instrument: Concert',
+      'BPM: –',
     ])
     await expect(display).to.be.accessible()
   })
 
-  it('moves none of them when edit mode is turned on', async () => {
-    const display = await show({ ...SONG, changeable: CHANGEABLE })
+  it('moves none of what is there when edit mode is turned on', async () => {
+    const song = { ...SONG, capoValue: 2, instrument: 'B♭' }
+    const display = await show({ ...song, changeable: CHANGEABLE })
     const lefts = () =>
-      all(display, '.meta-value')
-        .slice(0, 3)
-        .map(each => Math.round(each.getBoundingClientRect().left))
+      all(display, '.meta-value').map(each => Math.round(each.getBoundingClientRect().left))
     const before = lefts()
     display.editMode = true
     await display.updateComplete

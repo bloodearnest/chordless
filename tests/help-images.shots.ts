@@ -100,7 +100,7 @@ test('the pictures of the setlist pages and the library', async ({ page }, testI
   await enterEditMode(page)
   // (at a phone's width, where the bar's buttons are their icons alone)
   await page.setViewportSize({ width: 440, height: 900 })
-  for (const button of ['show', 'cue'])
+  for (const button of ['show', 'note'])
     await shot(bar.locator(`[data-menu="${button}"]`), `song-bar-${button}`, { pad: 4 })
   await shot(metadata.locator('[data-control="key"]'), 'song-key-button', { pad: 4 })
   await shot(capo, 'song-capo', { pad: 4 })

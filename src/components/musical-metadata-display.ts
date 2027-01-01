@@ -22,9 +22,9 @@ interface Item {
 }
 
 /**
- * What a song is played in, in the header: its key, tempo and time, which are everyone's, then how the person plays it (tuning, instrument
- * pitch, capo). In edit mode each that can be changed is a button where it stands, that opens its popup, which is slotted in (a picker with
- * `popup-only`, and <tempo-popover>). The capo is last, as a song with none has it only in edit mode: on a phone, nothing else moves for it.
+ * What a song is played in, in the header: its key, then what the person plays that key with (capo, tuning, instrument pitch), its time and its
+ * tempo. In edit mode each that can be changed is a button where it stands, that opens its popup, which is slotted in (a picker with
+ * `popup-only`, and <tempo-popover>).
  *
  * Usage:
  *   <musical-metadata-display .keyValue=${'G'} .changeable=${['key']}>
@@ -154,15 +154,15 @@ export class MusicalMetadataDisplay extends LitElement {
   #items(): Item[] {
     return [
       { name: t('selector-key'), value: this.keyValue, control: 'key' },
-      { name: t('metadata-bpm'), value: this.bpm ? String(this.bpm) : '', control: 'tempo' },
-      { name: t('metadata-time'), value: this.timeSignature, isLeast: true },
-      { name: t('selector-tuning'), value: this.tuning > 0 ? tuningLabel(this.tuning) : '' },
-      { name: t('selector-instrument'), value: this.instrument, control: 'pitch' },
       {
         name: t('selector-capo'),
         value: this.capoValue > 0 ? String(this.capoValue) : '',
         control: 'capo',
       },
+      { name: t('selector-tuning'), value: this.tuning > 0 ? tuningLabel(this.tuning) : '' },
+      { name: t('selector-instrument'), value: this.instrument, control: 'pitch' },
+      { name: t('metadata-time'), value: this.timeSignature, isLeast: true },
+      { name: t('metadata-bpm'), value: this.bpm ? String(this.bpm) : '', control: 'tempo' },
     ]
   }
 
