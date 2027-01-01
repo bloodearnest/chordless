@@ -280,7 +280,7 @@ half of 24 processors each, two of them overloaded it: tests that were right tim
 
 ## Property tests
 
-Use `CHORDLESS_WORKERS=3 just ci` to run them with three workers (above, "How much of the machine a run takes").
+Use `CHORDLESS_WORKERS=3 just ci-full` to run them with three workers (above, "How much of the machine a run takes").
 
 To replay a weekly run, use the command in the job summary, for example
 `CHORDLESS_WORKERS=3 just test-fuzz 12345`. This runs the Node files using

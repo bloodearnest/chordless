@@ -171,7 +171,8 @@ Changes reach `main` only through pull requests (`docs/CI.md`): never commit to 
 - **A commit message is short, and for a person.** The subject says what is different now, in plain words, for whoever uses what
   changed (the app; or, for tests and tooling, whoever works on it). Then a blank line and a sentence or two on why: what was wrong
   or missing. Not how: the diff shows that, and the rest (tests run, alternatives, file by file) goes in the pull request. No body if the subject says it all.
-- Before asking for review: run `just ci` (the checks CI runs, on Linux), and push the branch. A hook refuses `git push` and `gh pr create` until `just ci` has passed on the commit (`just lint-actions`, if only `.github/` changed: `docs/CI.md`): fix what fails, never work around it.
+- Before asking for review: run `just ci` and the end-to-end tests of what you changed (`just test-e2e chromium tests/<file>.playwright.ts`), and push the branch. `just ci` leaves the performance check and most of the end-to-end tests to the pull request; `just ci-full` has them all, for a change that could break any page (`docs/CI.md`). A hook refuses `git push` and `gh pr create` until `just ci` has passed on the commit (`just lint-actions`, if only `.github/` changed: `docs/CI.md`): fix what fails, never work around it.
+  **After a push, watch the pull request's checks until they are all done**, and fix what fails: some of it is only found there.
   Stacked PRs target the branch below them; merge from the bottom up without rebasing merely because
   a lower PR landed. Rebase only when changes or conflicts require it, then rerun checks.
   **Never merge `main` into a branch: rebase the branch onto `origin/main`** (`git rebase --onto origin/main <old base>` for one that was stacked).

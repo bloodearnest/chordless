@@ -141,9 +141,15 @@ zap target="https://chordless.app":
 check-gh-secrets:
     node scripts/check-gh-secrets.ts
 
-# What CI's Linux jobs run, in order, writing no file in the repository: `just ci` before pushing
-# a branch reproduces a PR's checks (docs/CI.md). The WebKit and Windows jobs are `just test-e2e webkit|msedge`
-ci:
+# The checks to pass before pushing a branch: what CI's Linux jobs run, in order, but for the performance check and the end-to-end
+# tests that are not of the production build, which are left to the pull request (docs/CI.md). Writes no file in the repository
+ci: (run-ci "most")
+
+# All that CI's Linux jobs run, for a change that could break anything (docs/CI.md). The WebKit and Windows jobs are `just test-e2e webkit|msedge`
+ci-full: (run-ci "all")
+
+[private]
+run-ci what:
     #!/usr/bin/env bash
     set -euo pipefail
     state() { git status --porcelain; git diff | git hash-object --stdin; }
@@ -158,8 +164,12 @@ ci:
     just test-unit
     just coverage-check
     just smoke
-    just performance
-    just test-e2e chromium
+    if [ {{what}} = all ]; then
+        just performance
+        just test-e2e chromium
+    else
+        just test-e2e chromium --project=built
+    fi
     if [ "$(state)" != "$before" ]; then
         echo "The checks changed files in the repository, which CI's must not:"
         git status --short
@@ -247,7 +257,7 @@ build:
 lighthouse:
     node scripts/lighthouse.ts
 
-# Measure offline navigation and JavaScript size (docs/CI.md)
+# Measure offline navigation (docs/CI.md)
 performance: build
     node scripts/performance.ts
 

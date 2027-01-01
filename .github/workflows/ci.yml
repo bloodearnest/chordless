@@ -1,5 +1,5 @@
 # The checks on every pull request, and on main before a deploy (deploy.yml calls this). Each job is
-# a `just` recipe, so `just ci` runs the Linux jobs' checks locally (docs/CI.md). The one check a
+# a `just` recipe, so `just ci-full` runs the Linux jobs' checks locally, and `just ci` most of them (docs/CI.md). The one check a
 # pull request needs to pass is `ci-ok`.
 name: CI
 
@@ -190,7 +190,7 @@ jobs:
       - run: just coverage-check
 
   performance:
-    name: Performance (offline and bundle size)
+    name: Performance (offline)
     needs: changes
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-24.04

@@ -53,7 +53,8 @@ just format lint test
 | `just test-browser-ui` | Playwright's UI, to step through a test |
 | `just test-browser-headed` | Playwright with a visible browser |
 | `just coverage` | Node and browser unit test coverage, merged, in `coverage/index.html` |
-| `just ci` | What CI runs, on Linux: run it before opening a pull request ([docs/CI.md](docs/CI.md)) |
+| `just ci` | The checks to run before opening a pull request: most of what CI runs on Linux ([docs/CI.md](docs/CI.md)) |
+| `just ci-full` | All that CI runs on Linux, with every end-to-end test and the performance check |
 | `just wrap-up` | Now and then: fast-forward `main`, list merged branches and worktrees (`--prune` removes them) |
 
 [docs/TESTING.md](docs/TESTING.md) covers what each suite is for and how to write tests.

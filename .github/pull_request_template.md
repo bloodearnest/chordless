@@ -17,7 +17,7 @@ depend on anything being retired. -->
 
 ## Checks
 
-- [ ] `just ci` passes locally on the submitted commits
+- [ ] `just ci` passes locally on the submitted commits, and so do the end-to-end tests of what changed
 - [ ] What the tests caught is logged (`just test-catch`), or they caught nothing
 - [ ] Docs changed with the code they describe
 
