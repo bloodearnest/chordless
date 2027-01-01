@@ -71,8 +71,8 @@ async function realPads(): Promise<(role: PadRole) => WorkerConnection> {
         const bytes = objects.get(name)
         return bytes ? { body: new Blob([bytes as Uint8Array<ArrayBuffer>]).stream() } : null
       },
-      async put(name: string, value: Blob) {
-        objects.set(name, new Uint8Array(await value.arrayBuffer()))
+      async put(name: string, value: string | ArrayBuffer | Blob) {
+        objects.set(name, new Uint8Array(await new Blob([value]).arrayBuffer()))
       },
     },
     SESSION_SIGNING_KEY: key(),

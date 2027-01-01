@@ -1,7 +1,7 @@
 import { expect } from '@open-wc/testing'
 import type { ParsedChart } from '../src/js/data-types.ts'
 import { PadAudioController } from '../src/js/media/pad-audio-controller.ts'
-import { PAD_FILE_KEYS } from '../src/js/media/pad-keys.ts'
+import { MAX_SET_PAD_BYTES, PAD_FILE_KEYS } from '../src/js/media/pad-keys.ts'
 import {
   derivePadSetName,
   ensurePadKeyCached,
@@ -515,6 +515,17 @@ describe('pad sets', () => {
       it('a zip missing keys, naming them', async () => {
         const zip = await buildZip(entriesFor(allKeys.filter(key => key !== 'D' && key !== 'F#')))
         expect(await failureOf(upload(zip, 'Short'))).to.equal('Missing keys in pad set: D, F#')
+        nothingMade()
+      })
+
+      it('a zip with pads that are too big, naming them, before any is sent', async () => {
+        const big = { data: new Uint8Array(MAX_SET_PAD_BYTES + 1) }
+        const entries = entriesFor(allKeys).map(entry =>
+          /- (D|F#)\.mp3$/.test(entry.name) ? { ...entry, ...big } : entry
+        )
+        expect(await failureOf(upload(await buildZip(entries), 'Long'))).to.equal(
+          'Some pads are too big to upload: D, F#. Each can be up to 50.0 MB.'
+        )
         nothingMade()
       })
 

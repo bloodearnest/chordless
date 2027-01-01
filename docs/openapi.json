@@ -4687,7 +4687,7 @@
             }
           },
           "413": {
-            "description": "Audio exceeds 20 MiB",
+            "description": "Audio exceeds 50 MiB",
             "content": {
               "application/json": {
                 "schema": {
@@ -7109,7 +7109,7 @@
             }
           },
           "413": {
-            "description": "Audio exceeds 20 MiB",
+            "description": "Audio exceeds 50 MiB",
             "content": {
               "application/json": {
                 "schema": {

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import { test } from 'node:test'
-import { PAD_FILE_KEYS } from '../src/js/media/pad-keys.ts'
+import { MAX_SET_PAD_BYTES, PAD_FILE_KEYS } from '../src/js/media/pad-keys.ts'
 import type { Env } from '../worker/src/env.ts'
 import { signAccessToken } from '../worker/src/session-tokens.ts'
 import { contractRequest } from './contract-request.ts'
@@ -314,6 +315,17 @@ test('a library keeps its pad sets: members add, an admin replaces, nobody else 
     ref: string
     modified: string
   }[]
+  // A long pad (400 MB of them in a set) is staged whole; one over the limit is refused, saying what it is
+  const long = new Uint8Array(34 * 1024 * 1024).fill(3)
+  const stagedLong = await send('admin', 'POST', `${church}/stage`, long, 'audio/mpeg')
+  assert.equal(stagedLong.status, 200)
+  const { hash: longHash } = (await stagedLong.json()) as { hash: string }
+  assert.equal(longHash, createHash('sha256').update(long).digest('hex'))
+  assert.equal(objects.get(`library/lib-church-a/pad-audio/${longHash}`)?.byteLength, long.length)
+  const over = new Uint8Array(MAX_SET_PAD_BYTES + 1)
+  const refused = await send('admin', 'POST', `${church}/stage`, over, 'audio/mpeg')
+  assert.equal(refused.status, 413)
+  assert.match(((await refused.json()) as { error: string }).error, /up to 50 MB/)
   const louder = await send('admin', 'POST', `${church}/stage`, new Uint8Array([9]), 'audio/mpeg')
   const { hash: louderHash } = (await louder.json()) as { hash: string }
   const replaced = await send('admin', 'POST', `${church}/publish`, {

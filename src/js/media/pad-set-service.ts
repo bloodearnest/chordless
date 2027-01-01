@@ -5,11 +5,13 @@ import { spaceTitle } from '../spaces/space-label.ts'
 import { serverPadsFor } from '../storage/space-storage.ts'
 import type { PadStorage } from '../storage/types.ts'
 import { t } from '../text.ts'
+import { formatBytes } from '../utils/bytes.ts'
 import { UserError } from '../utils/errors.ts'
 import { readZip, type ZipArchive } from '../utils/zip.ts'
 import { wantsPads } from './media-player-loader.ts'
 import {
   extractPadKeyFromFilename,
+  MAX_SET_PAD_BYTES,
   normalizePadKey,
   PAD_CACHE_NAME,
   PAD_FILE_KEYS,
@@ -228,6 +230,16 @@ export async function uploadPadSet(
   const missingKeys = PAD_FILE_KEYS.filter(key => !padFiles.has(key))
   if (missingKeys.length > 0) {
     throw new UserError(t('pads-missing-keys', { keys: missingKeys.join(', ') }))
+  }
+
+  // (said before any is sent: the Worker would refuse it after the ones before it had gone)
+  const tooBig = PAD_FILE_KEYS.filter(
+    key => (padFiles.get(key) as Uint8Array).length > MAX_SET_PAD_BYTES
+  )
+  if (tooBig.length > 0) {
+    throw new UserError(
+      t('pads-too-big', { keys: tooBig.join(', '), size: formatBytes(MAX_SET_PAD_BYTES) })
+    )
   }
 
   const source = await sourceOf(spaceId)
