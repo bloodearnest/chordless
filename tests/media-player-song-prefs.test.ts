@@ -133,6 +133,22 @@ describe("the media player and this user's choices for a song", () => {
       expect(player._activePadSet).to.equal(null)
     })
 
+    it("is the song's in view, when looking for the last one's ends after moving on", async () => {
+      const passed = player._handleSongChange(
+        new SongChangeEvent(song(100), { padSetId: 'drive-gone-missing' })
+      )
+      localStorage.setItem(
+        'padset-selection',
+        JSON.stringify({ id: 'pads', name: 'Pads', spaceId: 'personal-pads' })
+      )
+      try {
+        await Promise.all([passed, player._handleSongChange(new SongChangeEvent(song(100)))])
+        expect(player._activePadSet?.id).to.equal('pads')
+      } finally {
+        localStorage.removeItem('padset-selection')
+      }
+    })
+
     it("does not change a song's pad set when the device's changes", async () => {
       await player._handleSongChange(new SongChangeEvent(song(100), { padSetId: 'drive-pads' }))
       expect(player._currentPadSetId).to.equal('drive-pads')
