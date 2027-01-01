@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # The smoke test (scripts/ci/smoke.sh), run against the build in dist/ as `just preview-built` serves it (the Worker and the
 # assets, as a deploy ships them), so that a change to the Worker or the app that the smoke test would fail is found by
-# the pull request's checks, not by a deploy that rolls itself back (docs/CI.md). Builds first.
+# the pull request's checks, not by a deploy that rolls itself back (docs/CI.md). Builds first, and
+# checks the size of the build's JavaScript.
 # Needs a .dev.vars (scripts/ci/fake-dev-vars.sh makes one). Usage: just smoke [port]
 # (a free port unless one is given: another worktree's run may be serving its own build)
 set -uo pipefail
@@ -11,6 +12,7 @@ port=${1:-$(node scripts/free-port.ts)}
 just build >/dev/null || exit 1
 hash=$(node scripts/build-hash.ts) || exit 1
 just verify-build "$hash" || exit 1
+node scripts/bundle-size.ts || exit 1
 CLIENT_VERSION=$(node scripts/client-release.ts preview) || exit 1
 just check-client-bundle || exit 1
 export CLIENT_VERSION

@@ -1,7 +1,6 @@
 // Production build, fresh Chromium profiles, no account or user data.
 
-import { appendFileSync, globSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { gzipSync } from 'node:zlib'
+import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs'
 import { chromium } from '@playwright/test'
 import { preview } from 'vite'
 import { offlinePerformance } from './setlist-performance.ts'
@@ -9,19 +8,13 @@ import { offlinePerformance } from './setlist-performance.ts'
 const directory = '.stats/performance'
 mkdirSync(directory, { recursive: true })
 
-function javascriptKiB() {
-  const files = globSync('dist/client/assets/**/*.js')
-  if (!files.length) throw new Error('No built JavaScript found')
-  return files.reduce((sum, file) => sum + gzipSync(readFileSync(file)).length, 0) / 1024
-}
-
 const server = await preview({ preview: { host: '127.0.0.1', port: 0 } })
 try {
   const url = server.resolvedUrls?.local[0]
   if (!url) throw new Error('No local preview URL')
 
   const rows = [
-    '## Offline performance and bundle size',
+    '## Offline performance',
     '| Metric | Samples | Median | Budget | Result |',
     '| --- | --- | ---: | ---: | --- |',
   ]
@@ -97,7 +90,6 @@ try {
   } finally {
     await browser.close()
   }
-  check('All JS assets (gzip KiB)', [javascriptKiB()], 2775, 'fail')
 
   const summary = `${rows.join('\n')}\n`
   console.log(summary)

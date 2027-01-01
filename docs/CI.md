@@ -49,8 +49,8 @@ Update any already-enabled auto-merge requests to use merge commits too.
 | Coverage | Linux | `just coverage-check`, on the two runs' reports | node, unit |
 | End to end | Linux, Chromium (two shards) | `just test-e2e chromium` | - |
 | End to end | Linux, WebKit (two shards) | `just test-e2e webkit` (advisory: a failure shows, and blocks nothing) | - |
-| Performance | Linux, Chromium | `just performance` | - |
-| Smoke test | Linux | `just smoke` (a local preview of the build, asked what a deploy's smoke test asks) | - |
+| Performance | Linux, Chromium | `just performance` (offline speed) | - |
+| Smoke test | Linux | `just smoke` (a local preview of the build, asked what a deploy's smoke test asks, and the size of its JavaScript) | - |
 | End to end | Windows, Edge (two shards) | `just test-e2e msedge` | - |
 | Advisories | Linux | `just advisories` (advisory: not in `ci-ok`) | only when `package-lock.json` changed |
 | Terraform | Linux | `just lint-infra` | only when `infra/` changed |
@@ -90,7 +90,16 @@ jobs). The pull request has run both on this same tree, and a reusable workflow'
 Chromium, the unit and node tests, lint and the build still gate it. What this gives up is a break that only the merged
 result shows, on WebKit or Edge only, seen at the next pull request, the daily or the weekly run, not before the deploy.
 
-`just ci` runs the Linux jobs' checks in order, and fails if they changed any file. CI never writes to
+`just ci` runs the Linux jobs' checks in order, except two that are left to the pull request (decided 2027-01-01): the
+performance check, whose timings only warn and mean little on a machine other agents are using, and the end-to-end tests, of which
+it runs only those of the production build (`built.playwright.ts`). Those two were two thirds of its ten minutes. So:
+
+- **Run the end-to-end tests of what you changed** yourself: `just test-e2e chromium tests/<file>.playwright.ts`.
+- **Watch the pull request's checks after a push, until they are all done**, and fix what fails: some failures are only found there.
+- `just ci-full` runs them all. Use it for a change that could break any page: navigation, the service worker, storage and sync,
+  shared components or styles, or an upgrade of a dependency. Its stamp is the same as `just ci`'s.
+
+Both fail if the checks changed any file. CI never writes to
 the repository: it does not retake the Help pictures (fonts differ between machines; `just test` does) or
 lower the coverage floor (`node scripts/coverage.ts --lower`, by hand).
 
@@ -162,10 +171,10 @@ An iPad or a setlist containing lead sheets may behave differently.
   frame after each change so Playwright polling does not inflate the timings. See
   `timings-<size>.json` for individual setlist opens and edits. INP, heap growth and these edits have a single
   result per size. All other offline timings above come from three visits or tests.
-- The size check adds the gzip sizes of all JavaScript files under `dist/client/assets`, including
+- The size check, which the smoke test makes on its own build (`scripts/bundle-size.ts`), adds the gzip sizes of all JavaScript files under `dist/client/assets`, including
   lazy chunks. The initial 2,775 KiB cap allows about 5% growth from 2,637 KiB.
 
-The job gates `ci-ok`. A broken measurement or a size overrun fails it. The other budgets warn
+Both jobs gate `ci-ok`. A broken measurement fails the one, and a size overrun the other. The other budgets warn
 while we collect runner results. The limits are in `scripts/performance.ts`. The offline
 `budget` helper passes `warn` to `check`. After reviewing several runs, use `fail` for any metric
 that should block a merge. Equality passes.
