@@ -12,6 +12,7 @@
 
 import { lyricWords } from '../utils/lyric-words.ts'
 import { isSungNote, type Score, type ScoreMeasure } from './score.ts'
+import { unmarked } from './syllable-marks.ts'
 
 export interface SheetSection {
   name: string
@@ -150,17 +151,18 @@ export function codaWords(melody: Score): CodaWords | null {
   // (all of it, where it has no words but those)
   const to = others ? last && { bar: last.bar, at: last.at } : { bar: end - 1, at: Infinity }
   const chordsFrom = (from: number, count: number, at: number) =>
-    ms
-      .slice(from, from + count)
-      .flatMap(({ chords }, i) =>
-        chords.filter(({ start, text }) => text !== 'N.C.' && (i < count - 1 || start < at))
-      )
+    ms.slice(from, from + count).flatMap(({ chords }, i) =>
+      chords
+        .filter(({ start }) => i < count - 1 || start < at)
+        .map(({ text }) => unmarked(text))
+        .filter(name => name !== 'N.C.')
+    )
   let chords: CodaWords['chords'] = null
   if (to) {
     const count = to.bar - coda + 1
     const there = chordsFrom(left + 1, count, Infinity)
     // (it can end before the other does)
-    const isSame = chordsFrom(coda, count, to.at).every(({ text }, i) => text === there[i]?.text)
+    const isSame = chordsFrom(coda, count, to.at).every((name, i) => name === there[i])
     if (isSame) chords = 'same'
     else if (!others) chords = 'other'
   }
