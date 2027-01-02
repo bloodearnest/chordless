@@ -48,6 +48,22 @@ describe("the media player and this user's choices for a song", () => {
       await waitUntil(() => !player._metronomeRunning, 'the click stopped')
       expect(player._activeSongBpm).to.equal(null)
     })
+
+    it('starts when a song that was started with no tempo is given one, and not if it was not started', async () => {
+      player._padsOn = false
+      player._clickOn = true
+      await player._handleSongChange(new SongChangeEvent(song(null)))
+      await player._handleSongChange(new SongChangeEvent(song(120)))
+      expect(player._metronomeRunning).to.equal(false)
+      await player._handleSongChange(new SongChangeEvent(song(null)))
+      await player._startSong()
+      expect(player._metronomeRunning).to.equal(false)
+      await player._handleSongChange(new SongChangeEvent(song(120)))
+      await waitUntil(() => player._metronomeRunning, 'the click started')
+      await player._stop()
+      await player._handleSongChange(new SongChangeEvent(song(100)))
+      expect(player._metronomeRunning).to.equal(false)
+    })
   })
 
   describe('the double click', () => {

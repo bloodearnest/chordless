@@ -44,6 +44,14 @@ describe('tempo-popover', () => {
     expect(button(element, 'Increase BPM').disabled).to.equal(true)
   })
 
+  it('shows no tempo as none, and starts at 120 with either button', async () => {
+    const { element, seen } = await show({ value: null })
+    expect($(element, '.bpm-value')?.textContent).to.equal('-')
+    button(element, 'Decrease BPM').click()
+    button(element, 'Increase BPM').click()
+    expect(seen).to.deep.equal([120, 120])
+  })
+
   it('goes back to the song’s own tempo, where it has one and another is in use', async () => {
     const { element, seen } = await show({ value: 80 })
     expect($(element, '.back')).to.equal(null)

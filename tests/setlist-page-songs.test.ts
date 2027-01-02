@@ -779,6 +779,7 @@ describe('the setlist page: sections, key, tempo and capo', () => {
       expect(song.currentBPM).to.equal(null)
       expect(must(await rig.db.getSetlist(setlist.id)).songs[0].tempo).to.equal(null)
       expect(must($<MusicalMetadataDisplay>('#musical-metadata')).bpm).to.equal(null)
+      expect(popover().value).to.equal(null)
       expect(told.at(-1)).to.equal(null)
     })
 

@@ -92,9 +92,6 @@ export interface HeaderShown {
   }
 }
 
-/** The tempo the settings show for a song that has none */
-const DEFAULT_BPM = 120
-
 /** What of a song the person may change in the header: its key and tempo are for whoever may change the setlist, and how they play it is their own */
 const changeable = (shown: HeaderShown, song: SongShown): MetadataControl[] => [
   ...(song.mayChange && song.keys.length ? (['key'] as const) : []),
@@ -215,7 +212,7 @@ export class SetlistHeaderView extends LitElement {
               id="tempo-popover"
               slot="tempo"
               .who=${everyones}
-              .value=${song?.bpm || DEFAULT_BPM}
+              .value=${song?.bpm ?? null}
               .original=${song?.originalBpm ?? null}
             ></tempo-popover>
             <pitch-selector

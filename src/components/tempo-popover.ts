@@ -5,6 +5,9 @@ import { t } from '../js/text.ts'
 import { placeUnder } from '../js/utils/place-under.ts'
 import { popupHeadingStyles, renderPopupHeading, type WhoHas } from './popup-heading.ts'
 
+/** Where a song with no tempo starts, when it is given one */
+const FIRST_BPM = 120
+
 /** The tempo was changed: with − or +, or put back to the song's own */
 export class BpmChangeEvent extends Event {
   static readonly type = 'tempo-popover:change'
@@ -34,8 +37,8 @@ export class TempoPopover extends LitElement {
     max: { type: Number },
   }
 
-  /** The tempo now, in beats a minute */
-  declare value: number
+  /** The tempo now, in beats a minute, or null for none: − and + then both start it at 120 */
+  declare value: number | null
   /** The song's own, or null where it has none */
   declare original: number | null
   /** Who has the change, said over it; '' where there is nobody else */
@@ -117,7 +120,7 @@ export class TempoPopover extends LitElement {
 
   constructor() {
     super()
-    this.value = 120
+    this.value = null
     this.original = null
     this.who = ''
     this.min = 40
@@ -139,11 +142,11 @@ export class TempoPopover extends LitElement {
   }
 
   #step(by: number): void {
-    this.dispatchEvent(new BpmChangeEvent(this.value + by))
+    this.dispatchEvent(new BpmChangeEvent(this.value === null ? FIRST_BPM : this.value + by))
   }
 
   override render() {
-    const { original } = this
+    const { original, value } = this
     return html`
       <dialog
         ${ref(this.#popup.ref)}
@@ -156,19 +159,19 @@ export class TempoPopover extends LitElement {
           <button
             type="button"
             aria-label=${t('settings-bpm-down')}
-            ?disabled=${this.value <= this.min}
+            ?disabled=${value !== null && value <= this.min}
             @click=${() => this.#step(-1)}
           >−</button>
-          <span class="bpm-value">${this.value}</span>
+          <span class="bpm-value">${value ?? '-'}</span>
           <button
             type="button"
             aria-label=${t('settings-bpm-up')}
-            ?disabled=${this.value >= this.max}
+            ?disabled=${value !== null && value >= this.max}
             @click=${() => this.#step(1)}
           >+</button>
         </div>
         ${
-          original && original !== this.value
+          original && original !== value
             ? html`<button class="back" type="button" @click=${() => this.dispatchEvent(new BpmChangeEvent(original))}>
               ${t('selector-back-to', { value: String(original) })}
             </button>`
