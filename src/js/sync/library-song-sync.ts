@@ -9,7 +9,7 @@ import type { ChordlessDB } from '../db.ts'
 import { NO_CHANGE } from '../db.ts'
 import { copyAsVersion } from '../library/chart-edit.ts'
 import { type LibraryRoot, libraryRoot, librarySyncKey } from '../library/library-root.ts'
-import { firstDetails, recordFrom, sentAsTheyAre } from '../library/song-fields.ts'
+import { firstDetails, hashedText, recordFrom, sentAsTheyAre } from '../library/song-fields.ts'
 import { normalizeTitle } from '../library/song-title.ts'
 import { recordSpan, tally } from '../telemetry/telemetry.ts'
 import { t } from '../text.ts'
@@ -102,7 +102,7 @@ const MAX_ATTEMPTS = 5
  * song it has not touched hashes differently now, and looks changed here. It is the same song: told apart by this.
  */
 export const legacyMetadataHash = (value: ReturnType<typeof metadata>) =>
-  sha256Hex(JSON.stringify(firstDetails(value)))
+  sha256Hex(hashedText(firstDetails(value)))
 
 /** Apply remote metadata in the same local IndexedDB transaction that checks the compared version. */
 function applyRemoteMetadata(

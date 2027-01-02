@@ -28,6 +28,8 @@ const SCHEMAS: Record<number, StoreShape[]> = {
   15: SCHEMA_V15,
   16: SCHEMA_V16,
   17: SCHEMA_V17,
+  // (it gave fields of the songs and setlists other names: the stores stayed the same)
+  18: SCHEMA_V17,
 }
 
 async function schemaAfterOpening(name: string): Promise<StoreShape[]> {
@@ -191,13 +193,82 @@ describe('ChordlessDB upgrading', () => {
             JSON.stringify({ ...second, ...named('two') }),
           ])
         }
-        // (the library's index has its records as the library says them)
+        // (the library's index, which version 16 made, has them too)
         if (version < 16)
-          expect(now.index.map(each => each.variantLabel)).to.deep.equal(
+          expect(now.index.map(each => each.versionLabel)).to.deep.equal(
             were.map(each => each.variantLabel)
           )
         expect(await read()).to.deep.equal(now)
       } finally {
+        await deleteDatabase(name)
+      }
+    })
+  }
+
+  for (const version of [16, 17, 18]) {
+    it(`gives what a database of version ${version} has to send the names the library has now`, async () => {
+      const cues = [{ id: 'cue', anchor: { kind: 'song' } }]
+      const indexed = {
+        songUuid: 'one',
+        songId: 'song-one',
+        variantOf: null,
+        variantLabel: 'Label',
+      }
+      const setlist = (...songs: object[]) => ({ setlistId: 'sunday', name: 'Morning', songs })
+      const sent = { songUuid: 'one', annotations: cues, notes: 'after' }
+      const waiting = [
+        {
+          id: 'a',
+          base: setlist({ ...sent, annotations: [] }),
+          change: {
+            kind: 'setlist',
+            id: 'sunday',
+            op: 'put',
+            baseVersion: 4,
+            record: setlist(sent),
+          },
+          attempts: [setlist(sent)],
+        },
+        {
+          id: 'b',
+          base: indexed,
+          change: { kind: 'song', id: 'one', op: 'put', baseVersion: 1, record: indexed },
+          refusal: { status: 'invalid', reason: 'why' },
+        },
+        {
+          id: 'c',
+          base: null,
+          change: { kind: 'setlist', id: 'new', op: 'put', baseVersion: null, record: setlist() },
+        },
+        { id: 'd', base: setlist(sent), change: { kind: 'setlist', id: 'gone', op: 'delete' } },
+        {
+          id: 'e',
+          base: null,
+          change: { kind: 'person', id: 'p', op: 'put', record: { name: 'P' } },
+        },
+      ]
+      const name = await oldDatabase(version, SCHEMAS[version], {
+        song_index: [indexed],
+        space_outbox: waiting,
+      })
+      const db = new ChordlessDB(name)
+      await db.init()
+      try {
+        const all = (store: string) =>
+          new Promise<object[]>((resolve, reject) => {
+            const request = (db.db as IDBDatabase).transaction(store).objectStore(store).getAll()
+            request.onsuccess = () => resolve(request.result)
+            request.onerror = () => reject(request.error)
+          })
+        const now = (records: object[]) =>
+          JSON.stringify(records)
+            .replaceAll('"variantOf"', '"versionOf"')
+            .replaceAll('"variantLabel"', '"versionLabel"')
+            .replaceAll('"annotations"', '"cues"')
+        expect(JSON.stringify(await all('song_index'))).to.equal(now([indexed]))
+        expect(JSON.stringify(await all('space_outbox'))).to.equal(now(waiting))
+      } finally {
+        db.db?.close()
         await deleteDatabase(name)
       }
     })

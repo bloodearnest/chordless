@@ -76,20 +76,16 @@ const LABELS: Record<TextColour | Tint, () => string> = {
   lyrics: () => t('colours-lyrics'),
   chords: () => t('colours-chords'),
   chord_tint: () => t('colours-chord-tint'),
-  annotation_private: () => t('colours-cue-private'),
-  annotation_shared: () => t('colours-cue-shared'),
-  annotation_tint: () => t('colours-cue-tint'),
+  cue_private: () => t('colours-cue-private'),
+  cue_shared: () => t('colours-cue-shared'),
+  cue_tint: () => t('colours-cue-tint'),
 }
 
 /** What is behind a part of the chart: its tint, or the page */
 function behind(theme: ChartTheme, colours: ChartColours, field: TextColour): string {
   const page = (ThemeManager.themes[theme] as Record<string, string>)['bg-color'] as string
   const tint =
-    field === 'chords'
-      ? colours.chord_tint
-      : field === 'lyrics'
-        ? undefined
-        : colours.annotation_tint
+    field === 'chords' ? colours.chord_tint : field === 'lyrics' ? undefined : colours.cue_tint
   return tintColours(tint ?? '', theme, page)?.background ?? page
 }
 
@@ -556,8 +552,8 @@ export class ChartColoursDialog extends LitElement {
     // (the theme's own colour is given an ink that reads on a tint, so only a chosen one can fail)
     const hard = chosen && !readsOn(chosen, background)
     const alike =
-      field === 'annotation_shared' &&
-      tooAlike(colour, shownColour(this._theme, this._colours, 'annotation_private'))
+      field === 'cue_shared' &&
+      tooAlike(colour, shownColour(this._theme, this._colours, 'cue_private'))
     return html`
       <div class="row" data-part=${field}>
         <span class="name">${name}</span>
@@ -661,9 +657,9 @@ export class ChartColoursDialog extends LitElement {
         </details>
         <details ?open=${expanded}>
           <summary>${cues}</summary>
-          ${this._renderColour('annotation_private', t('colours-cue-private'))}
-          ${this._renderColour('annotation_shared', t('colours-cue-shared'))}
-          ${this._renderTint('annotation_tint')} ${this._renderFont('cues', cues)}
+          ${this._renderColour('cue_private', t('colours-cue-private'))}
+          ${this._renderColour('cue_shared', t('colours-cue-shared'))}
+          ${this._renderTint('cue_tint')} ${this._renderFont('cues', cues)}
         </details>
         <div class="actions" slot="actions">
           <button

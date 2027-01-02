@@ -3,11 +3,11 @@
  * save it. A row each in D1 (`account_song_imports`), and the files in R2 under the account. They are the person's own: every call is
  * for the signed-in account's, whichever device it is from, and another account's is as good as none.
  *
- *   GET    /api/song-imports                 those waiting, newest first
- *   POST   /api/song-imports/files?…         a file that has come: a ChordPro, or a PDF of a lead sheet or a chart. It joins the song that waits for it, or starts one
- *   GET    /api/song-imports/<id>            one of them, with its ChordPro, and its lead sheet read from the PDF
- *   PATCH  /api/song-imports/<id>            { own }: whether it is somebody's own arrangement, and so not SongSelect's
- *   DELETE /api/song-imports/<id>            saved, or not wanted
+ *   GET    /api/v2/song-imports                 those waiting, newest first
+ *   POST   /api/v2/song-imports/files?…         a file that has come: a ChordPro, or a PDF of a lead sheet or a chart. It joins the song that waits for it, or starts one
+ *   GET    /api/v2/song-imports/<id>            one of them, with its ChordPro, and its lead sheet read from the PDF
+ *   PATCH  /api/v2/song-imports/<id>            { own }: whether it is somebody's own arrangement, and so not SongSelect's
+ *   DELETE /api/v2/song-imports/<id>            saved, or not wanted
  *
  * Saving the lead sheet's PDF with its song is `PUT .../songs/<uuid>/pdf?import=<id>` (library-pdf.ts).
  */

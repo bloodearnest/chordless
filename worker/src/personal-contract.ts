@@ -24,7 +24,7 @@ export const setlistSong = z.looseObject({
   key: nullableText,
   tempo: z.int().nullable(),
   notes: z.string(),
-  annotations: z.array(z.unknown()),
+  cues: z.array(z.unknown()),
   extra: object,
 })
 const setlist = z

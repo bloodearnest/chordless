@@ -66,14 +66,14 @@ const attributes = (span: Record<string, any>) =>
 
 test('a call with the page’s trace context gets a span that is a child of the page’s span', async () => {
   const { send, sent } = setup()
-  await send('/api/config', { traceparent: TRACEPARENT })
+  await send('/api/v2/config', { traceparent: TRACEPARENT })
   assert.equal(sent.length, 1)
   const span = theSpan(sent[0])
   assert.equal(span.traceId, TRACE)
   assert.equal(span.parentSpanId, PARENT)
   assert.match(span.spanId, /^[0-9a-f]{16}$/)
   assert.notEqual(span.spanId, PARENT)
-  assert.equal(span.name, 'GET /api/config')
+  assert.equal(span.name, 'GET /api/v2/config')
   assert.equal(span.kind, 2)
   assert.equal(span.status.code ?? 0, 0) // OTLP leaves the default (UNSET) out
   assert.ok(BigInt(span.endTimeUnixNano) >= BigInt(span.startTimeUnixNano))
@@ -84,7 +84,7 @@ test('a call with the page’s trace context gets a span that is a child of the 
 
 test('Hono owns one server span with the matched route and no query or credentials', async () => {
   const { send, sent } = setup()
-  const response = await send(`/api/shares/sh_${'a'.repeat(22)}?code=secret`, {
+  const response = await send(`/api/v2/shares/sh_${'a'.repeat(22)}?code=secret`, {
     traceparent: TRACEPARENT,
     authorization: 'Bearer secret',
   })
@@ -95,8 +95,8 @@ test('Hono owns one server span with the matched route and no query or credentia
   assert.equal(scopes[0].scope.name, '@hono/otel')
   assert.equal(scopes[0].spans.length, 1)
   const span = theSpan(sent[0])
-  assert.equal(span.name, 'GET /api/shares/:shareId')
-  assert.equal(attributes(span)['http.route'], '/api/shares/:shareId')
+  assert.equal(span.name, 'GET /api/v2/shares/:shareId')
+  assert.equal(attributes(span)['http.route'], '/api/v2/shares/:shareId')
   assert.equal(attributes(span)['http.response.status_code'], 503)
   assert.equal(attributes(span)['chordless.outcome'], 'error')
   assert.equal(span.status.code, 2)
@@ -169,22 +169,22 @@ test('a request that fails is an error on the span, and still fails the same way
 
 test('no span without trace context, with an unsampled or broken one, or with nowhere to send it', async () => {
   const { send, sent } = setup()
-  await send('/api/config')
-  await send('/api/config', { traceparent: `00-${TRACE}-${PARENT}-00` })
-  await send('/api/config', { traceparent: 'garbage' })
-  await send('/api/config', { traceparent: `ff-${TRACE}-${PARENT}-01` })
-  await send('/api/config', { traceparent: `00-${'0'.repeat(32)}-${PARENT}-01` })
+  await send('/api/v2/config')
+  await send('/api/v2/config', { traceparent: `00-${TRACE}-${PARENT}-00` })
+  await send('/api/v2/config', { traceparent: 'garbage' })
+  await send('/api/v2/config', { traceparent: `ff-${TRACE}-${PARENT}-01` })
+  await send('/api/v2/config', { traceparent: `00-${'0'.repeat(32)}-${PARENT}-01` })
   assert.equal(sent.length, 0)
 
   const dropped = setup({ OTLP_HEADERS: undefined })
-  const response = await dropped.send('/api/config', { traceparent: TRACEPARENT })
+  const response = await dropped.send('/api/v2/config', { traceparent: TRACEPARENT })
   assert.equal(response.status, 200)
   assert.equal(dropped.sent.length, 0)
 })
 
 test('a sender over the limit gets its answer and no span', async () => {
   const { send, sent } = setup({ TELEMETRY: { limit: async () => ({ success: false }) } })
-  const response = await send('/api/config', { traceparent: TRACEPARENT })
+  const response = await send('/api/v2/config', { traceparent: TRACEPARENT })
   assert.equal(response.status, 200)
   assert.equal(sent.length, 0)
 })
@@ -217,7 +217,7 @@ async function traceCalls(
       return new Response('{}')
     },
   }
-  const request = new Request(`${ORIGIN}/api/config`, {
+  const request = new Request(`${ORIGIN}/api/v2/config`, {
     headers: { traceparent: TRACEPARENT, tracestate },
   })
   let thrown: unknown
@@ -278,7 +278,7 @@ test('mixed setlist writes count outcomes on the server span without recording t
     { status: 'ok', version: 2 },
   ] as const
   const batch = () =>
-    new Request(`${ORIGIN}/api/account/setlists/batch`, {
+    new Request(`${ORIGIN}/api/v2/account/setlists/batch`, {
       method: 'POST',
       body: JSON.stringify({ ops: results.map(() => ({ id: 'private id' })) }),
     })
@@ -320,10 +320,10 @@ test('a share lookup records its D1 call on the matched Hono span even on a miss
       delete: async () => undefined,
     },
   })
-  const response = await send(`/api/shares/sh_${'a'.repeat(22)}`, { traceparent: TRACEPARENT })
+  const response = await send(`/api/v2/shares/sh_${'a'.repeat(22)}`, { traceparent: TRACEPARENT })
   assert.equal(response.status, 404)
   const span = theSpan(sent[0])
-  assert.equal(span.name, 'GET /api/shares/:shareId')
+  assert.equal(span.name, 'GET /api/v2/shares/:shareId')
   assert.equal(attributes(span)['chordless.d1.queries'], 1)
   assert.equal(attributes(span)['chordless.d1.rows_read'], undefined)
   assert.equal(attributes(span)['chordless.r2.gets'], undefined)
@@ -438,7 +438,7 @@ test('a call made while a request is traced is a span below ours, with no query 
   assert.equal(batches, 1)
   const [call, handle] = [
     spans.find(s => s.name === 'chordless.worker.fetch'),
-    spans.find(s => s.name === 'GET /api/config'),
+    spans.find(s => s.name === 'GET /api/v2/config'),
   ]
   assert.equal(call?.parentSpanId, handle?.spanId)
   assert.equal(call?.traceId, TRACE)
@@ -546,7 +546,7 @@ test('the calls of two requests at once are each below their own', async () => {
     })
     await Promise.all([fetcher('https://x.test/1'), fetcher('https://x.test/2')])
   })
-  const handle = spans.find(s => s.name === 'GET /api/config')
+  const handle = spans.find(s => s.name === 'GET /api/v2/config')
   const calls = spans.filter(s => s.name === 'chordless.worker.fetch')
   assert.equal(calls.length, 2)
   for (const call of calls) assert.equal(call.parentSpanId, handle?.spanId)

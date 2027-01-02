@@ -27,8 +27,8 @@ interface Row {
   key: string | null
   licence: string | null
   isDefault: boolean
-  variantOf: string | null
-  variantLabel: string
+  versionOf: string | null
+  versionLabel: string
   importSource: string | null
   hasScore: boolean
   generator: number | null
@@ -58,8 +58,8 @@ const told = (row: Row) => ({
   key: row.key,
   licence: row.licence,
   isDefault: row.isDefault,
-  variantOf: row.variantOf,
-  variantLabel: row.variantLabel,
+  versionOf: row.versionOf,
+  versionLabel: row.versionLabel,
   importSource: row.importSource,
   hasScore: row.hasScore,
   generator: row.generator,
@@ -73,9 +73,9 @@ const told = (row: Row) => ({
 })
 
 const PATH =
-  /^\/api\/(libraries|teams)\/([A-Za-z0-9_-]{1,64})\/(?:library\/)?songs(?:\/([A-Za-z0-9_-]{1,64})(?:\/(bundle))?)?$/
+  /^\/api\/v2\/(libraries|teams)\/([A-Za-z0-9_-]{1,64})\/(?:library\/)?songs(?:\/([A-Za-z0-9_-]{1,64})(?:\/(bundle))?)?$/
 
-const CREATORS = /^\/api\/(libraries|teams)\/[A-Za-z0-9_-]{1,64}\/(?:library\/)?song-creators$/
+const CREATORS = /^\/api\/v2\/(libraries|teams)\/[A-Za-z0-9_-]{1,64}\/(?:library\/)?song-creators$/
 
 export class FakeLibrary {
   songs = new Map<string, Row>()
@@ -174,8 +174,8 @@ export class FakeLibrary {
         key: (meta.key ?? null) as string | null,
         licence: (meta.licence ?? null) as string | null,
         isDefault: Boolean(meta.isDefault),
-        variantOf: (meta.variantOf ?? null) as string | null,
-        variantLabel: (meta.variantLabel ?? '') as string,
+        versionOf: (meta.versionOf ?? null) as string | null,
+        versionLabel: (meta.versionLabel ?? '') as string,
         importSource,
         hasScore: put.bundle.musicxml !== null,
         generator,
@@ -221,7 +221,7 @@ export class FakeLibrary {
 }
 
 function sameSong(a: Row, b: Row): boolean {
-  const keys = ['songId', 'title', 'ccli', 'key', 'licence', 'isDefault', 'variantOf', 'variantLabel', 'importSource', 'hasScore', 'generator', 'contentHash'] as const // biome-ignore format: one line
+  const keys = ['songId', 'title', 'ccli', 'key', 'licence', 'isDefault', 'versionOf', 'versionLabel', 'importSource', 'hasScore', 'generator', 'contentHash'] as const // biome-ignore format: one line
   return (
     keys.every(key => a[key] === b[key]) &&
     JSON.stringify(a.detection) === JSON.stringify(b.detection) &&

@@ -10,11 +10,11 @@ import {
 } from '../src/js/chart/display-preferences.ts'
 import { ChordProParser } from '../src/js/chart/parser.ts'
 import '../src/js/print-page.ts'
-import type { SentPrintSong } from '../src/js/setlist/print-wire.ts'
+import type { PrintSong } from '../src/components/setlist-print.ts'
 
 const { describe, it, afterEach } = window
 
-const song = (index: number): SentPrintSong => ({
+const song = (index: number): PrintSong => ({
   songIndex: index,
   title: `Song ${index + 1}`,
   author: 'A. Writer',
@@ -23,8 +23,8 @@ const song = (index: number): SentPrintSong => ({
   capo: 0,
   tuning: null,
   pitch: null,
-  annotations: null,
   cues: null,
+  bars: null,
   content: 'both',
   sheet: null,
   notice: ['CCLI Song # 1'],
@@ -71,14 +71,11 @@ describe('the print page', () => {
     })
   })
 
-  // (the names are those of the request, which a page from before an update sends too: never changed with the code's)
   it('draws the cues of a song, on the song, a title and a line', async () => {
     const cue = (text: string) => ({ id: text, text, shared: true })
     const written = {
       song: [cue('Capo off')],
-      sections: [
-        { title: [cue('Quietly')], lines: [{ line: 0, annotation: cue('Drums in') }], bars: [] },
-      ],
+      sections: [{ title: [cue('Quietly')], lines: [{ line: 0, cue: cue('Drums in') }], bars: [] }],
     }
     await window.renderPrint({
       mode: 'everything',
@@ -87,7 +84,7 @@ describe('the print page', () => {
       columns: 1,
       setlistName: '',
       display: currentDisplayPreferences(),
-      songs: [{ ...song(0), annotations: written }],
+      songs: [{ ...song(0), cues: written }],
     })
     const chart = document
       .querySelector('setlist-print')

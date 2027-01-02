@@ -3,15 +3,16 @@
 The browser can keep an old build offline while the Worker moves on. Migrate one area at a
 time, preserving the HTTP contract that those builds use. A public API is future work.
 
-Today's unversioned business routes are v1. The [Beta and Stable design](BETA_CHANNEL.md#worker-api-support)
-reserves a global URL version for breaking changes. The current Worker serves one contract.
-The OpenAPI document version is independent of release channels and API retirement.
+Every business route says its major in its address: `/api/v2/…` is the only one served. v1's addresses had no number
+(`/api/account`), and were let go in the release that brought v2 (the owner, 2027-01-01: nobody else used the app). An app on v1 is
+told to update, keeps its edits, and sends them after. The [Beta and Stable design](BETA_CHANNEL.md#worker-api-support) says how another
+breaking change goes. The OpenAPI document version is independent of release channels and API retirement.
 
 ## Compatibility before sync
 
 `GET /api/compatibility` is independent of the business API major. It requires no session
 and returns `Cache-Control: private, no-store`. Today it returns
-`{"supported":[1],"retired":[]}`. Each list contains positive integer majors. The lists
+`{"supported":[2],"retired":[1]}`. Each list contains positive integer majors. The lists
 must be disjoint and at least one major must be supported. Only an explicit retirement
 pauses sync. An unknown version, malformed response, timeout or network error leaves the
 last decision in place. Explicit support clears a remembered retirement after a rollback.
@@ -38,7 +39,7 @@ removes it, and retirement never extends its local deadline. Once the app confir
 retirement it leaves live rooms and stops polling shares. It rejoins on restored support.
 
 The Worker uses one release policy for the compatibility response and for request dispatch.
-For `GET /api/shares/{shareId}` retirement returns HTTP 403. Older recipients delete their
+For `GET /api/v2/shares/{shareId}` retirement returns HTTP 403. Older recipients delete their
 local copy on any 404 or 410 before reading the body. A 403 lets them use the copy until
 its existing deadline. Those builds may only learn they need an update on the next
 compatibility check. Keep 410 for an expired or stopped share on a supported API.
@@ -50,8 +51,8 @@ new live connections even when the client never checks compatibility. The Worker
 existing sockets open. Compatibility, telemetry, OAuth, session routes (including sign-out),
 recovery and app downloads stay independent of the business API major.
 
-No version is retired today. When adding v2, resolve the major from the URL in
-`retiredBusinessApi` before dispatch. Verify [protected releases and rollback targets](BETA_CHANNEL.md#which-versions-stay-live)
+v1 is retired. `retiredBusinessApi` takes the major from the URL before dispatch, and an address with no number is v1's.
+To let another go, add it to `LET_GO` in `scripts/released-api.ts` too: without it `just released-api` fails for the clients that need it. Verify [protected releases and rollback targets](BETA_CHANNEL.md#which-versions-stay-live)
 before changing the policy. A build or channel header cannot change a URL's major.
 
 ## Account checks for queued setlists
@@ -78,15 +79,15 @@ Hono handles the following internal operations.
 | Method | Path | Purpose |
 | --- | --- | --- |
 | GET | `/api/compatibility` | Check supported and retired business API versions |
-| GET, PUT | `/api/account` | Read the account or update its name |
-| GET, PUT | `/api/account/library` | Read the library counts or ensure the library exists |
-| GET | `/api/account/setlists` | Read personal setlists in date and id order |
-| POST | `/api/account/setlists/batch` | Apply up to 100 changes in order |
-| POST | `/api/account/setlists/background-batch` | Apply a batch only for the expected account |
-| GET, PUT | `/api/account/overlays` | Read or replace personal settings and overlays at a given version |
+| GET, PUT | `/api/v2/account` | Read the account or update its name |
+| GET, PUT | `/api/v2/account/library` | Read the library counts or ensure the library exists |
+| GET | `/api/v2/account/setlists` | Read personal setlists in date and id order |
+| POST | `/api/v2/account/setlists/batch` | Apply up to 100 changes in order |
+| POST | `/api/v2/account/setlists/background-batch` | Apply a batch only for the expected account |
+| GET, PUT | `/api/v2/account/overlays` | Read or replace personal settings and overlays at a given version |
 
-The library song operations below are available at both `/api/libraries/{scopeId}/songs`
-and `/api/teams/{scopeId}/library/songs`. The latter resolves the team's church library.
+The library song operations below are available at both `/api/v2/libraries/{scopeId}/songs`
+and `/api/v2/teams/{scopeId}/library/songs`. The latter resolves the team's church library.
 
 | Method | Suffix | Purpose |
 | --- | --- | --- |
@@ -95,7 +96,7 @@ and `/api/teams/{scopeId}/library/songs`. The latter resolves the team's church 
 | PUT | `/{songId}` | Create, update or merge a song |
 | PATCH | `/{songId}` | Delete or restore a song at a given version |
 
-The following paths are relative to `/api/libraries/{scopeId}` or `/api/teams/{scopeId}/library`.
+The following paths are relative to `/api/v2/libraries/{scopeId}` or `/api/v2/teams/{scopeId}/library`.
 
 | Method | Path | Purpose |
 | --- | --- | --- |
@@ -144,19 +145,19 @@ limit applies after trimming, regardless of the text’s UTF-8 byte length.
 
 | Method | Path | Purpose |
 | --- | --- | --- |
-| GET, POST | `/api/churches` | List memberships or create a church and its first team |
-| GET | `/api/churches/matches` | Find churches by CCLI licence |
-| GET, PUT | `/api/churches/{churchId}` | Read or update settings |
-| POST | `/api/church-invites/lookup` | Preview an invitation before signing in, subject to rate limits |
-| POST | `/api/church-invites/join` | Redeem an invitation as the signed-in person |
-| GET | `/api/teams/{teamId}/data` | Read setlists and people with an ETag and `private, no-cache` |
-| POST | `/api/teams/{teamId}/batch` | Apply up to 100 changes with a result for each |
-| POST | `/api/teams/{teamId}/background-batch` | Apply a batch only for the expected account |
+| GET, POST | `/api/v2/churches` | List memberships or create a church and its first team |
+| GET | `/api/v2/churches/matches` | Find churches by CCLI licence |
+| GET, PUT | `/api/v2/churches/{churchId}` | Read or update settings |
+| POST | `/api/v2/church-invites/lookup` | Preview an invitation before signing in, subject to rate limits |
+| POST | `/api/v2/church-invites/join` | Redeem an invitation as the signed-in person |
+| GET | `/api/v2/teams/{teamId}/data` | Read setlists and people with an ETag and `private, no-cache` |
+| POST | `/api/v2/teams/{teamId}/batch` | Apply up to 100 changes with a result for each |
+| POST | `/api/v2/teams/{teamId}/background-batch` | Apply a batch only for the expected account |
 
 A team's setlist may be written by an admin of the church, the worship leader who leads it, or a worship leader on the
 team (`docs/PERSONAL_LAYER.md`, "Who controls a setlist"). A change by anyone else has the result `forbidden`.
 
-Within `/api/churches/{churchId}` the Worker also handles these paths.
+Within `/api/v2/churches/{churchId}` the Worker also handles these paths.
 
 | Method | Suffix | Purpose |
 | --- | --- | --- |
@@ -177,11 +178,11 @@ Within `/api/churches/{churchId}` the Worker also handles these paths.
 
 | Method | Path | Purpose |
 | --- | --- | --- |
-| GET | `/api/setlists/{setlistId}/access` | Find a readable setlist's team, or null for a personal setlist |
-| GET | `/api/shares?setlistId=…` | Find a setlist's active share |
-| POST | `/api/shares` | Create a share, returning 409 if already shared |
-| GET | `/api/shares/{shareId}` | Read the live setlist and charts with the link |
-| DELETE | `/api/shares/{shareId}` | Stop sharing |
+| GET | `/api/v2/setlists/{setlistId}/access` | Find a readable setlist's team, or null for a personal setlist |
+| GET | `/api/v2/shares?setlistId=…` | Find a setlist's active share |
+| POST | `/api/v2/shares` | Create a share, returning 409 if already shared |
+| GET | `/api/v2/shares/{shareId}` | Read the live setlist and charts with the link |
+| DELETE | `/api/v2/shares/{shareId}` | Stop sharing |
 
 A direct setlist link requires sign-in. Only a writer of the setlist may find, create or
 stop its share. Anyone holding the share link may read it until it ends. A conditional
@@ -193,7 +194,7 @@ remain in the outer router.
 
 ### Printing
 
-`POST /api/print/pdf` prints a signed-in person's setlist. It takes JSON with
+`POST /api/v2/print/pdf` prints a signed-in person's setlist. It takes JSON with
 a mode and 1 to 60 charts and returns `application/pdf` with `private, no-store`.
 Other methods on this exact path get 405 before sign-in. The outer origin check
 still runs first.
@@ -213,15 +214,15 @@ passing the charts to the browser.
 
 | Method | Path | Purpose |
 | --- | --- | --- |
-| GET | `/api/email-imports` | List waiting setlists from the account's addresses, newest first |
-| GET | `/api/email-imports/{importId}` | Read one waiting setlist |
-| DELETE | `/api/email-imports/{importId}` | Remove it if present for this account |
-| GET | `/api/email-imports/{importId}/leader?team=…` | Match the leader to a worship leader in the team's church |
-| GET | `/api/song-imports` | List the account's songs waiting to be imported, newest first |
-| POST | `/api/song-imports/files` | Add a ChordPro (`text/plain`) or a lead sheet (`application/pdf`): it joins the song waiting for it, or starts one |
-| GET | `/api/song-imports/{importId}` | Read one, with its ChordPro and its lead sheet as MusicXML |
-| PATCH | `/api/song-imports/{importId}` | Say whether it is the person's own arrangement |
-| DELETE | `/api/song-imports/{importId}` | Remove it, with its files, if present for this account |
+| GET | `/api/v2/email-imports` | List waiting setlists from the account's addresses, newest first |
+| GET | `/api/v2/email-imports/{importId}` | Read one waiting setlist |
+| DELETE | `/api/v2/email-imports/{importId}` | Remove it if present for this account |
+| GET | `/api/v2/email-imports/{importId}/leader?team=…` | Match the leader to a worship leader in the team's church |
+| GET | `/api/v2/song-imports` | List the account's songs waiting to be imported, newest first |
+| POST | `/api/v2/song-imports/files` | Add a ChordPro (`text/plain`) or a lead sheet (`application/pdf`): it joins the song waiting for it, or starts one |
+| GET | `/api/v2/song-imports/{importId}` | Read one, with its ChordPro and its lead sheet as MusicXML |
+| PATCH | `/api/v2/song-imports/{importId}` | Say whether it is the person's own arrangement |
+| DELETE | `/api/v2/song-imports/{importId}` | Remove it, with its files, if present for this account |
 
 The older dispatcher also accepted DELETE on the leader URL. It removes the whole
 import and is marked deprecated. A missing, expired or other account's import gives
@@ -252,9 +253,9 @@ well formed. Text typed for a code that is not six digits is answered as a wrong
 ### Dispatch and compatibility
 
 In `worker/src/router.ts`, tracing wraps the whole request and the origin check runs before
-dispatch. Hono sees the same URL pathname as the existing router. HEAD on `/api/account` still
+dispatch. Hono sees the same URL pathname as the existing router. HEAD on `/api/v2/account` still
 falls through to assets. Personal sync authenticates unsupported methods, including HEAD,
-and returns 404 to a signed-in user. The old library alias `/api/account/library/batch` still
+and returns 404 to a signed-in user. The old library alias `/api/v2/account/library/batch` still
 works for GET and PUT.
 
 `pathRoutes` in `worker/src/api-paths.ts` registers parameterised paths for churches,
@@ -287,7 +288,7 @@ use the same name rules. After trimming and collapsing whitespace, a name must h
 1 to 100 Unicode code points with no control characters or unpaired surrogates.
 
 Personal sync answers vary by Authorization and default to `private, no-store`. The response to
-GET on `/api/account/setlists` or `/api/account/overlays` uses `private, no-cache` and an ETag. A matching If-None-Match returns 304 without a body.
+GET on `/api/v2/account/setlists` or `/api/v2/account/overlays` uses `private, no-cache` and an ETag. A matching If-None-Match returns 304 without a body.
 
 The Worker measures JSON fields after serializing them as UTF-8. On writes, church
 `licences` and the setlist `body` and `songs` fields each have a 64 KiB limit. The
@@ -335,7 +336,7 @@ the Worker cannot say different things. What the schema gives back is what is ke
 The page calls a route by its name, and has its types from the contract:
 
 ```ts
-const { songs } = await callApi('GET /api/libraries/{scopeId}/songs', { params: { scopeId } }, connection)
+const { songs } = await callApi('GET /api/v2/libraries/{scopeId}/songs', { params: { scopeId } }, connection)
 ```
 
 - `src/js/account/api-types.ts` has what each route is given and answers. `just openapi` makes it from the specification (`scripts/api-types.ts`). It is
@@ -344,7 +345,7 @@ const { songs } = await callApi('GET /api/libraries/{scopeId}/songs', { params: 
 - `answerOf` and `refusalOf` (`api-answer.ts`) read what is answered. `lint/no-untyped-answer.grit` refuses a plain `response.json()` in the page's code.
 - **An answer is not checked as it comes**: a newer Worker may say more than this version of the app knows, and that is kept (FORWARD_COMPATIBILITY.md).
   What has to be well formed to be used is checked by who uses it (`checkImport`, `validRecord`).
-- A library has the same routes under `/api/libraries/{scopeId}` and `/api/teams/{scopeId}/library`: `LibraryRoot` (`library/library-root.ts`) is either.
+- A library has the same routes under `/api/v2/libraries/{scopeId}` and `/api/v2/teams/{scopeId}/library`: `LibraryRoot` (`library/library-root.ts`) is either.
 
 ### Checking changes against older clients
 

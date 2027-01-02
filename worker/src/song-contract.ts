@@ -11,8 +11,8 @@ export const metadata = z.object({
   key: text,
   licence: text,
   isDefault: z.boolean(),
-  variantOf: text,
-  variantLabel: z.string().max(200),
+  versionOf: text,
+  versionLabel: z.string().max(200),
   importSource: z
     .string()
     .regex(/^[a-z][a-z0-9-]{0,31}$/)
@@ -77,7 +77,7 @@ const LABEL = 'A kept version needs a name'
 export const songRestore = z
   .object({
     baseVersion: z.int({ error: 'Invalid base version' }).positive('Invalid base version'),
-    keepAsVariant: z
+    keepAsVersion: z
       .object(
         {
           label: z

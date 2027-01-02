@@ -28,7 +28,7 @@ it('lists, reads and removes the setlists waiting, with the signed-in session', 
       auth: new Headers(init?.headers).get('Authorization'),
     })
     const body =
-      path === '/api/email-imports'
+      path === '/api/v2/email-imports'
         ? { imports: [{ id: '01ONE', receivedAt: '', name: 'Sunday', date: '', songs: 1 }] }
         : init?.method === 'DELETE'
           ? { ok: true }
@@ -53,10 +53,10 @@ it('lists, reads and removes the setlists waiting, with the signed-in session', 
     expect([...(await emailImports.charts('01ONE'))]).to.deep.equal([['a.pdf', CHART]])
     await emailImports.remove('01ONE')
     expect(calls.map(call => `${call.method} ${call.path}`)).to.deep.equal([
-      'GET /api/email-imports',
-      'GET /api/email-imports/01ONE',
-      'GET /api/email-imports/01ONE/charts',
-      'DELETE /api/email-imports/01ONE',
+      'GET /api/v2/email-imports',
+      'GET /api/v2/email-imports/01ONE',
+      'GET /api/v2/email-imports/01ONE/charts',
+      'DELETE /api/v2/email-imports/01ONE',
     ])
     expect(calls.every(call => call.auth === null)).to.equal(true)
   } finally {
@@ -84,7 +84,7 @@ it('asks which worship leader leads one, for a team, and takes only an id', asyn
     expect(await emailImports.leader('01ONE', 'team one')).to.equal('acct-pat')
     expect(await emailImports.leader('01ONE', 'team-one')).to.equal(null)
     expect(await emailImports.leader('01ONE', 'team-one')).to.equal(null)
-    expect(asked[0]).to.equal('/api/email-imports/01ONE/leader?team=team+one')
+    expect(asked[0]).to.equal('/api/v2/email-imports/01ONE/leader?team=team+one')
   } finally {
     window.fetch = original
     uninstall()

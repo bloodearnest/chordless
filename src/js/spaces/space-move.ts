@@ -47,18 +47,18 @@ export function serverSteps(
 ): Pick<MoveSteps, 'makeLibrary' | 'serverHasData'> {
   return {
     async makeLibrary() {
-      const { libraryId } = await callApi('PUT /api/account/library', {}, connection)
+      const { libraryId } = await callApi('PUT /api/v2/account/library', {}, connection)
       if (!libraryId) throw new Error('The server did not name a library')
       return libraryId
     },
     async serverHasData(libraryId) {
       const [held, sets] = await Promise.all([
         callApi(
-          'GET /api/libraries/{scopeId}/songs',
+          'GET /api/v2/libraries/{scopeId}/songs',
           { params: { scopeId: libraryId } },
           connection
         ),
-        callApi('GET /api/account/setlists', {}, connection),
+        callApi('GET /api/v2/account/setlists', {}, connection),
       ])
       return Boolean(held.songs?.length || sets.setlists?.length)
     },

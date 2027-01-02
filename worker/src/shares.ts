@@ -5,16 +5,18 @@
  * changed, a chart fixed) and is never updated. `shares` in D1 only says whether the link may still be served, and the
  * Worker checks it on every read, so expiry and stopping hold whenever the daily cleanup last ran.
  *
- *   POST   /api/shares            { setlistId }  a leader makes a share → { shareId, expiresAt }
- *   GET    /api/shares?setlistId  the leader's live share of a setlist → { shareId, expiresAt }, or 404
- *   DELETE /api/shares/<id>       a leader stops it
- *   GET    /api/shares/<id>       anyone with the link: the setlist and its songs (see `read`); 304 for the copy they
+ *   POST   /api/v2/shares            { setlistId }  a leader makes a share → { shareId, expiresAt }
+ *   GET    /api/v2/shares?setlistId  the leader's live share of a setlist → { shareId, expiresAt }, or 404
+ *   DELETE /api/v2/shares/<id>       a leader stops it
+ *   GET    /api/v2/shares/<id>       anyone with the link: the setlist and its songs (see `read`); 304 for the copy they
  *                                  hold, 404 for a link that never was, 410 for one that ended
  *
  * A leader is whoever may write the setlist: its owner (a personal setlist), or a writer or admin of the church of its
  * team. What a reader is given leaves out what is the church's own: who made the setlist, accounts, the rest of its record.
  */
+
 import { z } from 'zod'
+import { entryNow } from '../../src/js/old-names.ts'
 import { sha256Hex } from '../../src/js/utils/bytes.ts'
 import type { D1Db } from './d1.ts'
 import type { Env } from './env.ts'
@@ -112,7 +114,7 @@ async function read(db: D1Db, setlistId: string) {
       WHERE s.setlist_id = ${setlistId}`
   ).first<SetlistRead>()
   if (!setlist) return null
-  const entries = JSON.parse(setlist.songs) as Record<string, unknown>[]
+  const entries = (JSON.parse(setlist.songs) as Record<string, unknown>[]).map(entryNow)
   // (the leader's note is for everyone; nothing else in the body leaves the space)
   const { note } = JSON.parse(setlist.body) as { note?: unknown }
   const uuids = [...new Set(entries.map(entry => String(entry.songUuid)))]
@@ -151,8 +153,8 @@ async function chartBundles(results: SongRead[], bucket: NonNullable<Env['SONG_B
         key: row.song_key,
         licence: row.licence,
         isDefault: row.is_default === 1,
-        variantOf: row.version_of,
-        variantLabel: row.version_label,
+        versionOf: row.version_of,
+        versionLabel: row.version_label,
         version: row.version,
         ...(row.deleted_at ? { deletedChart: true } : {}),
         // (a song with no chart yet is a title)

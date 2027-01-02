@@ -115,7 +115,7 @@ device's copy by the ordinary sync, which the section asks for at once.
 
 Routes (`worker/src/library-history.ts`): `GET …/songs/<song>/history` (every member; each entry has who, `changedChart`, its chart's hash),
 `GET …/history/<entry>` (the chart as that entry left it, read from its immutable bundle and checked against its hash), and
-`POST …/history/<entry>/restore {baseVersion, keepAsVariant?: {label}}` (admin or a Personal library's owner; a stale `baseVersion` is a
+`POST …/history/<entry>/restore {baseVersion, keepAsVersion?: {label}}` (admin or a Personal library's owner; a stale `baseVersion` is a
 409). What is restored is the chart and its lead sheet; the title, key and licence are not, because an entry records which fields changed
 and not their old values. Undoing keeps a version that was made: the undo is a restore only.
 
@@ -139,7 +139,7 @@ library has none. It is server-first, like the church screens: it needs a connec
   (`POST …/activity/seen`), and the feed's answer says where it was, so the line stays for that visit. It needs a connection, like the
   feed; the church page shows no count offline. Only the person can see it, and it goes when they leave the church.
 
-Routes (`worker/src/church-activity.ts`, a member of the church only; any other is a 404): `GET /api/churches/<id>/activity?limit&before&kinds&person&song`,
+Routes (`worker/src/church-activity.ts`, a member of the church only; any other is a 404): `GET /api/v2/churches/<id>/activity?limit&before&kinds&person&song`,
 `GET …/activity/new` (how many items are new to the person, and not their own), `POST …/activity/seen {entry}` (the person has read as far as this entry) and `GET …/activity/batch/<batch>` (the songs of one
 import). One column, `church_members.activity_seen_id`, for the marker (migration 0036); slice 4's digest is meant to keep its own opt-in and watermark there too.
 

@@ -1,5 +1,5 @@
 // Opening a share link: a recipient with no account, in a browser that has never seen the app. The Worker's answer
-// (/api/shares/<id>) is a stub, so the page's own requests are the ones it sees. Service workers are blocked for the same reason.
+// (/api/v2/shares/<id>) is a stub, so the page's own requests are the ones it sees. Service workers are blocked for the same reason.
 import type { BrowserContext } from '@playwright/test'
 import { makeSetlist } from './builders.ts'
 import { allowCutOffFetches, expect, fromDB, test } from './fixtures.ts'
@@ -26,7 +26,7 @@ const body = (
       key: index === 0 ? 'A' : 'D',
       tempo: null,
       notes: index === 0 ? 'repeat 4x' : '',
-      annotations: [],
+      cues: [],
     })),
   },
   songs: names.map((name, index) => ({
@@ -45,8 +45,8 @@ async function serveShare(
   context: BrowserContext,
   options: { status?: number; names?: string[]; etag?: string } = {}
 ) {
-  await context.unroute(`**/api/shares/${ID}`).catch(() => {})
-  await context.route(`**/api/shares/${ID}`, route =>
+  await context.unroute(`**/api/v2/shares/${ID}`).catch(() => {})
+  await context.route(`**/api/v2/shares/${ID}`, route =>
     options.status
       ? route.fulfill({
           status: options.status,
@@ -73,7 +73,7 @@ test.describe('A setlist shared by a link the Worker keeps', () => {
     }) => {
       await serveShare(context)
       // On a cold start the app has to boot and fetch the share before it can render it.
-      const response = page.waitForResponse(`**/api/shares/${ID}`)
+      const response = page.waitForResponse(`**/api/v2/shares/${ID}`)
       await page.goto(`/s/${ID}`)
       expect((await response).ok()).toBe(true)
       await expect(page.locator('setlist-overview')).toContainText('Amazing Grace')
@@ -145,7 +145,7 @@ test.describe('A setlist shared by a link the Worker keeps', () => {
     await page.goto(`/s/${ID}`)
     const overview = page.locator('setlist-overview')
     await expect(overview).toContainText('Amazing Grace')
-    await page.route(`**/api/shares/${ID}`, route =>
+    await page.route(`**/api/v2/shares/${ID}`, route =>
       route.fulfill({ status: 403, json: { error: 'CLIENT_UPDATE_REQUIRED' } })
     )
     await page.reload()
@@ -187,7 +187,7 @@ test.describe('A setlist shared by a link the Worker keeps', () => {
     context,
     page,
   }) => {
-    await context.route(`**/api/shares/${ID}`, route =>
+    await context.route(`**/api/v2/shares/${ID}`, route =>
       route.fulfill({
         status: 410,
         headers: { 'Content-Type': 'application/json' },
@@ -246,8 +246,8 @@ test.describe('A setlist shared by a link the Worker keeps', () => {
     context,
     page,
   }) => {
-    await context.route('**/api/setlists/set-1/access', route => route.fulfill({ status: 401 }))
-    await context.route(`**/api/shares/${ID}`, route =>
+    await context.route('**/api/v2/setlists/set-1/access', route => route.fulfill({ status: 401 }))
+    await context.route(`**/api/v2/shares/${ID}`, route =>
       route.fulfill({ json: body(['Guest song']) })
     )
     const link = `/setlist/set-1#${ID}`
@@ -265,8 +265,8 @@ test.describe('A setlist shared by a link the Worker keeps', () => {
 
     await fromDB(page, 'saveSetlist', makeSetlist({ id: 'set-1', name: 'Band rehearsal' }))
     // Opening it again as a member uses the team view, even if guest access has ended.
-    await context.unroute(`**/api/shares/${ID}`)
-    await context.route(`**/api/shares/${ID}`, route => route.fulfill({ status: 410 }))
+    await context.unroute(`**/api/v2/shares/${ID}`)
+    await context.route(`**/api/v2/shares/${ID}`, route => route.fulfill({ status: 410 }))
     await openLink()
     await expect(overview).toBeVisible()
     await expect(overview).not.toContainText('Guest song')
@@ -286,8 +286,8 @@ test.describe('A setlist shared by a link the Worker keeps', () => {
         get: () => localStorage.getItem('installed') === 'yes',
       })
     })
-    await context.route('**/api/setlists/set-1/access', route => route.fulfill({ status: 401 }))
-    await context.route(`**/api/shares/${ID}`, route =>
+    await context.route('**/api/v2/setlists/set-1/access', route => route.fulfill({ status: 401 }))
+    await context.route(`**/api/v2/shares/${ID}`, route =>
       route.fulfill({ json: body(['Guest song']) })
     )
     await page.goto(`/setlist/set-1#${ID}`)

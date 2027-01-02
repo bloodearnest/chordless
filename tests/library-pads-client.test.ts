@@ -52,8 +52,8 @@ describe('a moved space’s pads, through the Worker', () => {
     ])
     expect(await storage.ensureSet('Warm')).to.equal('SET1')
     expect(seen.map(each => `${each.method} ${each.path}`)).to.deep.equal([
-      'GET /api/libraries/lib%201/pads',
-      'POST /api/libraries/lib%201/pads',
+      'GET /api/v2/libraries/lib%201/pads',
+      'POST /api/v2/libraries/lib%201/pads',
     ])
     expect(seen[1].body).to.equal('{"name":"Warm"}')
     expect(seen[0].auth).to.equal(null)
@@ -120,12 +120,12 @@ describe('a moved space’s pads, through the Worker', () => {
     await storage.trashFiles('SET1')
     expect(seen[0]).to.include({
       method: 'PUT',
-      path: '/api/libraries/lib%201/pads/SET1/files/C%23',
+      path: '/api/v2/libraries/lib%201/pads/SET1/files/C%23',
       type: 'audio/mpeg',
       body: 'blob:3',
     })
     expect(`${seen[1].method} ${seen[1].path}`).to.equal(
-      'POST /api/libraries/lib%201/pads/SET1/trash'
+      'POST /api/v2/libraries/lib%201/pads/SET1/trash'
     )
   })
 
@@ -134,14 +134,14 @@ describe('a moved space’s pads, through the Worker', () => {
     expect([...new Uint8Array(await storage.read('SET1:C'))]).to.deep.equal([9, 8, 7])
     const reader = (await storage.readStream('SET1:C')).getReader()
     expect([...((await reader.read()).value ?? [])]).to.deep.equal([9, 8, 7])
-    expect(seen[0].path).to.equal('/api/libraries/lib%201/pads/files/SET1%3AC')
+    expect(seen[0].path).to.equal('/api/v2/libraries/lib%201/pads/files/SET1%3AC')
   })
 
   it("is a church team's church's library, by the team's own path", async () => {
     const { storage, seen } = pads(() => Response.json([]), { team: 'team 1' })
     expect(await storage.listSets()).to.deep.equal([])
     expect(seen.map(each => `${each.method} ${each.path}`)).to.deep.equal([
-      'GET /api/teams/team%201/library/pads',
+      'GET /api/v2/teams/team%201/library/pads',
     ])
   })
 

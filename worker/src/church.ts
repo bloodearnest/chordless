@@ -421,7 +421,7 @@ export async function createInvite(
 }
 
 /**
- * GET /api/churches/<id>/invites: the invitations to the church that are still good, for an admin of it to see and cancel (nobody
+ * GET /api/v2/churches/<id>/invites: the invitations to the church that are still good, for an admin of it to see and cancel (nobody
  * else is told there are any). `id` is the hash of the code, which says nothing of the code: it is only what to cancel by. Each
  * names the live teams it is onto, and whether Chordless emailed it.
  */
@@ -463,7 +463,7 @@ export async function listInvites(db: D1Db, church: string, account: string): Pr
   )
 }
 
-/** DELETE /api/churches/<id>/invites/<invite>: an admin of the church cancels an invitation, whose link then stops working */
+/** DELETE /api/v2/churches/<id>/invites/<invite>: an admin of the church cancels an invitation, whose link then stops working */
 export async function cancelInvite(
   db: D1Db,
   church: string,
@@ -503,7 +503,7 @@ async function liveInvite(db: D1Db, hash: string, now: string) {
 }
 
 /**
- * POST /api/church-invites/lookup {code}: what an invite is for, before anyone has signed in, so the page can welcome
+ * POST /api/v2/church-invites/lookup {code}: what an invite is for, before anyone has signed in, so the page can welcome
  * them ("You are invited to join Sunday Worship and Youth at St Mary as a team member") and say what to do. It tells whoever
  * holds the code the teams, the church, the role and the address the invite was sent to: the code is a secret meant for that
  * person. A code that is not good is just that, whatever the reason; one of the wrong shape makes no query; and a

@@ -51,10 +51,10 @@ export async function openHeldImport(page: Page, raw: Buffer): Promise<void> {
       const { pathname } = new URL(input instanceof Request ? input.url : input, location.href)
       // (the Worker cannot be asked whether the session has ended, so the sign-in stays: `confirmSession`)
       if (pathname === '/session/cookie') return Response.json({}, { status: 503 })
-      if (pathname === '/api/email-imports') return Response.json({ imports: [] })
-      if (pathname === `/api/email-imports/${id}/charts`) return Response.json({ charts })
+      if (pathname === '/api/v2/email-imports') return Response.json({ imports: [] })
+      if (pathname === `/api/v2/email-imports/${id}/charts`) return Response.json({ charts })
       // (a chart put to be imported waits, as itself, until it is saved. The page is loaded again on the way, so the test's own storage has it)
-      if (pathname === '/api/song-imports/files') {
+      if (pathname === '/api/v2/song-imports/files') {
         const url = new URL(input instanceof Request ? input.url : input, location.href)
         const name = url.searchParams.get('name')
         const text = await new Response(init?.body).text()
@@ -74,7 +74,7 @@ export async function openHeldImport(page: Page, raw: Buffer): Promise<void> {
         sessionStorage.setItem('test:waiting', JSON.stringify({ import: song, chordpro: text }))
         return Response.json({ import: song, joined: false })
       }
-      if (pathname.startsWith('/api/song-imports/'))
+      if (pathname.startsWith('/api/v2/song-imports/'))
         return Response.json(
           init?.method === 'DELETE'
             ? { ok: true }
@@ -83,7 +83,7 @@ export async function openHeldImport(page: Page, raw: Buffer): Promise<void> {
                 musicxml: null,
               }
         )
-      if (pathname === `/api/email-imports/${id}`)
+      if (pathname === `/api/v2/email-imports/${id}`)
         return Response.json(init?.method === 'DELETE' ? {} : { setlist })
       return real(input, init)
     }

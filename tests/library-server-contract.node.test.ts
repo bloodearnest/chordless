@@ -23,8 +23,8 @@ const params = {
   seed: Number(process.env.CHORDLESS_FUZZ_SEED ?? 20261208),
 }
 const key = () => Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('base64')
-const ROOT = '/api/libraries/personal-admin/songs'
-const CREATORS = '/api/libraries/personal-admin/song-creators'
+const ROOT = '/api/v2/libraries/personal-admin/songs'
+const CREATORS = '/api/v2/libraries/personal-admin/song-creators'
 
 /** The Worker, as a person with a library of their own meets it */
 async function realLibrary() {
@@ -66,8 +66,8 @@ async function realLibrary() {
   )
   return async (method: string, path: string, ifNoneMatch: string | null, body?: unknown) => {
     const template = path
-      .replace(ROOT, '/api/libraries/{scopeId}/songs')
-      .replace(CREATORS, '/api/libraries/{scopeId}/song-creators')
+      .replace(ROOT, '/api/v2/libraries/{scopeId}/songs')
+      .replace(CREATORS, '/api/v2/libraries/{scopeId}/song-creators')
       .replace(/\/songs\/[^/]+/, '/songs/{songId}')
     const route = internalRoutes.find(r => r.path === template && r.method === method.toLowerCase())
     assert.ok(route, `${method} ${template}`)
@@ -106,11 +106,11 @@ const metaArb = fc.record({
   key: fc.constantFrom(null, 'G', 'D'),
   licence: fc.constantFrom(null, 'CCLI'),
   isDefault: fc.boolean(),
-  variantOf: fc.constantFrom(null, 's1'),
-  variantLabel: fc.constantFrom('', 'live'),
+  versionOf: fc.constantFrom(null, 's1'),
+  versionLabel: fc.constantFrom('', 'live'),
   // (a song's form: sent or not, cleared or set; one not sent is kept as it is)
   form: fc.constantFrom(null, { v: 1, sections: [] }, { v: 1, sections: [{ id: 'a' }] }),
-}, { requiredKeys: ['songId', 'title', 'ccli', 'key', 'licence', 'isDefault', 'variantOf', 'variantLabel'] }) // biome-ignore format: one line
+}, { requiredKeys: ['songId', 'title', 'ccli', 'key', 'licence', 'isDefault', 'versionOf', 'versionLabel'] }) // biome-ignore format: one line
 const bundleArb = fc.record({
   format: fc.constant(1 as const),
   chordpro: word.map(w => `{title: Song}\n${w}`),
@@ -152,8 +152,8 @@ test('the fake song library answers every change and read as the Worker does', a
           // (the song as the server holds it, sent again)
           method = 'PUT'
           path = `${ROOT}/${op.id}`
-          const { songId, title, ccli, key, licence, isDefault, variantOf, variantLabel } = held as unknown as Record<string, unknown> // biome-ignore format: one line
-          body = { baseVersion: version(op.base), song: { songId, title, ccli, key, licence, isDefault, variantOf, variantLabel }, bundle: (held as unknown as { bundle: unknown }).bundle } // biome-ignore format: one line
+          const { songId, title, ccli, key, licence, isDefault, versionOf, versionLabel } = held as unknown as Record<string, unknown> // biome-ignore format: one line
+          body = { baseVersion: version(op.base), song: { songId, title, ccli, key, licence, isDefault, versionOf, versionLabel }, bundle: (held as unknown as { bundle: unknown }).bundle } // biome-ignore format: one line
         } else if (op.do === 'again') {
           path = `${ROOT}/${op.id}/bundle`
         } else if (op.do === 'patch') {

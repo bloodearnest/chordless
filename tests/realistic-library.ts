@@ -14,8 +14,7 @@
  */
 import type { ScoreRecord, Setlist, SetlistEntry, SongInput } from '../src/js/data-types.ts'
 import type { ChordlessDB } from '../src/js/db.ts'
-import { legacyMetadataHash, metadata } from '../src/js/sync/library-song-sync.ts'
-import { sha256Hex } from '../src/js/utils/bytes.ts'
+import { legacyMetadataHash, metadata, metadataHash } from '../src/js/sync/library-song-sync.ts'
 import { hashText } from '../src/js/utils/hash.ts'
 import type { FakeLibrary } from './library-server-fake.ts'
 import { prepareDevices } from './test-helpers.ts'
@@ -321,7 +320,7 @@ export async function installLibrary(
 ): Promise<void> {
   for (const { song, chart, score } of library.songs) {
     if (!server.songs.has(song.uuid))
-      await server.handle('PUT', `/api/libraries/lib1/songs/${song.uuid}`, null, {
+      await server.handle('PUT', `/api/v2/libraries/lib1/songs/${song.uuid}`, null, {
         baseVersion: null,
         song: metadata(song as never),
         bundle: { format: 1, chordpro: chart, musicxml: score?.xml ?? null },
@@ -342,7 +341,7 @@ export async function installLibrary(
       if (score) await db.saveScore(score)
       const details = as
         ? await as.detailsHash(song as never)
-        : await sha256Hex(JSON.stringify(metadata(song as never)))
+        : await metadataHash(metadata(song as never))
       songs.push({
         ...song,
         version: row.version,
@@ -381,7 +380,7 @@ export async function moveServerOn(
     const withOrigin = rows.filter(candidate => candidate.importSource && candidate.importSource !== 'central-library' && !candidate.deletedAt) // biome-ignore format: one line
     const row = count < 2 && withOrigin.length ? rng.pick(withOrigin) : rng.pick(rows)
     const what = count < 2 ? (['key', 'origin'] as const)[count] : rng.pick(['key', 'origin', 'chart', 'lead-sheet', 'delete', 'restore'] as const) // biome-ignore format: one line
-    const path = `/api/libraries/lib1/songs/${row.songUuid}`
+    const path = `/api/v2/libraries/lib1/songs/${row.songUuid}`
     const current = server.songs.get(row.songUuid)
     if (!current) continue
     if (what === 'delete' || what === 'restore') {
@@ -396,8 +395,8 @@ export async function moveServerOn(
         key: what === 'key' ? rng.pick(KEYS.filter(candidate => candidate !== current.key)) : current.key, // biome-ignore format: one line
         licence: current.licence,
         isDefault: current.isDefault,
-        variantOf: current.variantOf,
-        variantLabel: current.variantLabel,
+        versionOf: current.versionOf,
+        versionLabel: current.versionLabel,
         importSource: what === 'origin' ? (current.importSource === 'manual' ? 'songselect' : 'manual') : current.importSource, // biome-ignore format: one line
       }
       const bundle = {

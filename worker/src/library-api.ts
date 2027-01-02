@@ -61,7 +61,7 @@ export function registerLibrary(api: Hono<Api>, routes: RouteConfig[]) {
     ref: null,
   })
   for (const scope of ['libraries', 'teams'] as const) {
-    const root = `/api/${scope}/{scopeId}`
+    const root = `/api/v2/${scope}/{scopeId}`
     const nested = `${root}/library`
     const [canonical, alias] = scope === 'teams' ? [nested, root] : [root, nested]
     const fallbacks = new Map<string, LibraryOperation>()

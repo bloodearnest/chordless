@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { allocate } from '../scripts/client-release.ts'
-import { oneADay, protectedClients } from '../scripts/released-api.ts'
+import { majorOf } from '../scripts/openapi-major.ts'
+import { LET_GO, oneADay, protectedClients } from '../scripts/released-api.ts'
 import { CLIENT_API_VERSION } from '../src/js/release-versions.ts'
+import { deployedApiVersions } from '../worker/src/api.ts'
 
 const releases = [1, 2, 3, 4].map(n =>
   allocate(
@@ -52,7 +54,7 @@ test('data is sent through the last version of each day, for two weeks up to the
 })
 
 test('retirement or omission blocks deployment while a protected client needs the API', () => {
-  const other = CLIENT_API_VERSION === 1 ? 2 : 1
+  const other = CLIENT_API_VERSION - 1
   const limited = { supported: [CLIENT_API_VERSION], retired: [] }
   const client = { ...releases[0], apiMajor: other }
   const latest = releases.slice(2).map(r => ({ ...r, apiMajor: CLIENT_API_VERSION }))
@@ -71,6 +73,26 @@ test('retirement or omission blocks deployment while a protected client needs th
     () => protectedClients(published, records, {}, { supported: [other], retired: [] }),
     /Candidate client/
   )
+})
+
+test('a client of an API that was let go is not protected, and its local IndexedDB database still is', () => {
+  const v2 = { supported: [2], retired: [1] }
+  const candidate = { apiMajor: 2, indexedDB: { oldestUpgradable: 14, version: 17 } }
+  const of = (count: number, letGo?: number[], from = candidate) =>
+    protectedClients(versions.slice(-count), releases, { letGo }, v2, from).map(r => r.version)
+  assert.deepEqual(of(2, [1]), [])
+  assert.deepEqual(of(3, [1]), [releases[2].version])
+  assert.deepEqual(of(4, [1]), [releases[3].version, releases[2].version])
+  assert.throws(() => of(3), /needs API v1/)
+  const shorter = { ...candidate, indexedDB: { oldestUpgradable: 15, version: 17 } }
+  assert.throws(() => of(2, [1], shorter), /excludes part/)
+})
+
+test('what the Worker retires is what was let go, and never what this client calls', () => {
+  assert.deepEqual(deployedApiVersions.retired, LET_GO)
+  assert.equal(LET_GO.includes(CLIENT_API_VERSION), false)
+  assert.equal(majorOf({ paths: { '/api/compatibility': {}, '/api/account': {} } }), 1)
+  assert.equal(majorOf({ paths: { '/api/compatibility': {}, '/api/v2/account': {} } }), 2)
 })
 
 test('missing history, orphan publications and unpublished rollback targets fail closed', () => {

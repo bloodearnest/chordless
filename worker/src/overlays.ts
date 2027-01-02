@@ -8,14 +8,15 @@
  * another device wrote first. What the account can no longer reach (a setlist of a church it has left) is left out of what is
  * read and of what is kept: the person's own copy of it stays on their device.
  *
- *   GET /api/account/overlays   { version, body }; version 0 and an empty body for an account that has none
- *   PUT /api/account/overlays   { baseVersion, body } → { version }, or 409 with { current: { version, body } }
+ *   GET /api/v2/account/overlays   { version, body }; version 0 and an empty body for an account that has none
+ *   PUT /api/v2/account/overlays   { baseVersion, body } → { version }, or 409 with { current: { version, body } }
  *
  * body: { settings: { <setting>: text }, setlists: { <setlist id>: {…} }, songs: { <song uuid>: {…} } }
  *
  * A deletion is said, not left out (docs/SYNC_ARCHITECTURE.md): a setting deleted is `null`, a setlist's or song's overlay with
  * nothing left is `{}`. What is left out is what the account cannot reach, which a device keeps.
  */
+import { overlaysNow } from '../../src/js/old-names.ts'
 import { dataVersionOf } from '../../src/js/sync/data-version.ts'
 import type { D1Db } from './d1.ts'
 import { conditionalJson } from './http.ts'
@@ -92,7 +93,10 @@ async function current(db: D1Db, account: string): Promise<{ version: number; bo
     sql`SELECT body, version FROM account_overlays WHERE account_id = ${account}`
   ).first<{ body: string; version: number }>()
   if (!row) return { version: 0, body: empty() }
-  return { version: row.version, body: await reachable(db, account, JSON.parse(row.body)) }
+  return {
+    version: row.version,
+    body: await reachable(db, account, overlaysNow(JSON.parse(row.body))),
+  }
 }
 
 export async function readOverlays(db: D1Db, account: string, request: Request) {

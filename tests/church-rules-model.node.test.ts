@@ -133,7 +133,7 @@ async function world() {
       }),
       env
     )
-  const made = await call('ana', 'POST', '/api/churches', {
+  const made = await call('ana', 'POST', '/api/v2/churches', {
     name: 'St Mary',
     country: 'GB',
     city: 'York',
@@ -147,7 +147,7 @@ async function world() {
   // (a church with people in it: Ben joins as a writer and Cal as an admin, there are two teams, and Dee is not a member)
   const second = (
     (await (
-      await call('ana', 'POST', `/api/churches/${church}/teams`, { name: 'Youth' })
+      await call('ana', 'POST', `/api/v2/churches/${church}/teams`, { name: 'Youth' })
     ).json()) as {
       id: string
     }
@@ -156,13 +156,13 @@ async function world() {
     ['ben', 'writer', [first]],
     ['cal', 'admin', [first, second]],
   ] as const) {
-    const invited = await call('ana', 'POST', `/api/churches/${church}/invites`, {
+    const invited = await call('ana', 'POST', `/api/v2/churches/${church}/invites`, {
       role,
       email: emailOf(account),
       teams,
     })
     const { code } = (await invited.json()) as { code: string }
-    assert.equal((await call(account, 'POST', '/api/church-invites/join', { code })).status, 200)
+    assert.equal((await call(account, 'POST', '/api/v2/church-invites/join', { code })).status, 200)
   }
   const model: Model = {
     members: new Map<string, Role>([
@@ -269,7 +269,7 @@ async function step(
     model.now += action.days * DAY
     return { status: 0, expect: 0 }
   }
-  const base = `/api/churches/${church}`
+  const base = `/api/v2/churches/${church}`
   const member = model.members.get(action.actor)
   const teamId = 'team' in action ? (w.teamIds[action.team % w.teamIds.length] as string) : ''
 
@@ -407,7 +407,7 @@ async function step(
     return { status: response.status, expect }
   }
   const invite = kept && kept.expires > model.now ? kept : undefined
-  const response = await call(action.actor, 'POST', '/api/church-invites/join', { code })
+  const response = await call(action.actor, 'POST', '/api/v2/church-invites/join', { code })
   const teams = invite?.teams.filter(each => live(model, each)) ?? []
   let expect = 200
   if (!invite || teams.length === 0) expect = 404

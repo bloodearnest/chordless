@@ -53,7 +53,7 @@ test('a worker sends and refreshes setlists after the last Chordless tab closes'
       release = resolve
     })
     const writes: string[] = []
-    await context.route('**/api/account/setlists/background-batch', async route => {
+    await context.route('**/api/v2/account/setlists/background-batch', async route => {
       const request = route.request()
       if (request.serviceWorker() && request.headers()['x-chordless-account'] === 'owner')
         writes.push(request.postDataJSON().ops[0].record.name)
@@ -88,14 +88,14 @@ test('a worker sends and refreshes setlists after the last Chordless tab closes'
         window.fetch = async (input, init) => {
           const path = new URL(input instanceof Request ? input.url : String(input), location.href)
             .pathname
-          if (path === '/api/libraries/mine/songs')
+          if (path === '/api/v2/libraries/mine/songs')
             return Response.json({ songs: [] }, { headers: { 'X-Chordless-Account': 'owner' } })
-          if (path === '/api/account/setlists') {
+          if (path === '/api/v2/account/setlists') {
             // The first song index must schedule downloads before this read completes.
             await tag
             return Response.json({ setlists: [] }, { headers: { 'X-Chordless-Account': 'owner' } })
           }
-          if (path === '/api/account/overlays')
+          if (path === '/api/v2/account/overlays')
             return Response.json({ body: { settings: {}, songs: {}, setlists: {} }, version: 0 })
           return send(input, init)
         }
@@ -146,13 +146,13 @@ test('a worker sends and refreshes setlists after the last Chordless tab closes'
       ccli: null,
       licence: null,
       isDefault: true,
-      variantOf: null,
-      variantLabel: '',
+      versionOf: null,
+      versionLabel: '',
       version: 1,
       modifiedAt: '2026-12-25',
       contentHash: await sha256Hex(JSON.stringify(bundle)),
     }
-    await context.route('**/api/libraries/mine/songs', async route => {
+    await context.route('**/api/v2/libraries/mine/songs', async route => {
       const missing = { ...song, songUuid: 'uuid-b', songId: 'b' }
       await route.fulfill({ headers, json: { songs: [song, missing] } })
     })
@@ -160,14 +160,14 @@ test('a worker sends and refreshes setlists after the last Chordless tab closes'
     const slowChart = new Promise<void>(resolve => {
       finish = resolve
     })
-    await context.route('**/api/libraries/mine/songs/uuid-b/bundle', async route => {
+    await context.route('**/api/v2/libraries/mine/songs/uuid-b/bundle', async route => {
       await slowChart
       await route.fulfill({ status: 503, headers })
     })
-    await context.route('**/api/libraries/mine/songs/uuid-a/bundle', async route => {
+    await context.route('**/api/v2/libraries/mine/songs/uuid-a/bundle', async route => {
       await route.fulfill({ headers, json: { song, bundle } })
     })
-    await context.route('**/api/account/setlists', async route => {
+    await context.route('**/api/v2/account/setlists', async route => {
       await route.fulfill({
         headers: { 'X-Chordless-Account': 'owner' },
         json: {

@@ -90,17 +90,17 @@ describe('the sync of a space', function () {
       if (given) return given
       const body = typeof init?.body === 'string' ? JSON.parse(init.body) : undefined
       const ifNoneMatch = new Headers(init?.headers).get('If-None-Match')
-      if (request === 'PUT /api/account/library') return json(200, { libraryId: 'lib1' })
-      if (url.pathname === '/api/account/overlays') {
+      if (request === 'PUT /api/v2/account/library') return json(200, { libraryId: 'lib1' })
+      if (url.pathname === '/api/v2/account/overlays') {
         const answer = await overlays.handle(method, url.pathname, ifNoneMatch, body)
         return json(answer.status, answer.body, answer.etag)
       }
-      if (/^\/api\/(account\/setlists|teams\/[^/]+\/data)$/.test(url.pathname)) {
+      if (/^\/api\/v2\/(account\/setlists|teams\/[^/]+\/data)$/.test(url.pathname)) {
         const all = url.searchParams.get('all') === '1'
         const answer = setlists.read({ all, etag: ifNoneMatch })
         return 'unchanged' in answer ? json(304, null) : json(200, answer.data, answer.etag)
       }
-      if (/^\/api\/(account\/setlists|teams\/[^/]+)\/batch$/.test(url.pathname))
+      if (/^\/api\/v2\/(account\/setlists|teams\/[^/]+)\/batch$/.test(url.pathname))
         return json(200, { results: setlists.write((body as { ops: SpaceOp[] }).ops) })
       return library.fetch(url, init)
     }
@@ -183,14 +183,14 @@ describe('the sync of a space', function () {
   it('recognises the account on the first song index before the setlist read', async () => {
     const id = await church()
     instead = request =>
-      request === 'GET /api/teams/team-1/library/songs' ? json(200, { songs: [] }) : null
+      request === 'GET /api/v2/teams/team-1/library/songs' ? json(200, { songs: [] }) : null
     await syncSpaceDataFor(id)
-    expect(asked).to.include('GET /api/teams/team-1/data')
+    expect(asked).to.include('GET /api/v2/teams/team-1/data')
   })
 
   for (const [name, make, songs, data] of [
-    ['Personal space', personal, '/api/libraries/lib1/songs', '/api/account/setlists'],
-    ['church team', church, '/api/teams/team-1/library/songs', '/api/teams/team-1/data'],
+    ['Personal space', personal, '/api/v2/libraries/lib1/songs', '/api/v2/account/setlists'],
+    ['church team', church, '/api/v2/teams/team-1/library/songs', '/api/v2/teams/team-1/data'],
   ] as const)
     it(`sends the songs and then the setlists of a ${name}, takes what others made, and notes when`, async () => {
       const id = await make()
@@ -206,7 +206,7 @@ describe('the sync of a space', function () {
       )
       expect(asked.indexOf(`GET ${songs}`)).to.be.greaterThan(-1)
       expect(asked.indexOf(`GET ${data}`)).to.be.greaterThan(asked.indexOf(`GET ${songs}`))
-      expect(asked).to.include('GET /api/account/overlays')
+      expect(asked).to.include('GET /api/v2/account/overlays')
       expect(lastSyncOf(id)).to.be.a('string')
     })
 
@@ -248,7 +248,7 @@ describe('the sync of a space', function () {
     expect(setlists.setlists.get('theirs')).to.include({ name: 'Changed', leaderName: 'Bea' })
 
     instead = request =>
-      request === 'GET /api/account/setlists'
+      request === 'GET /api/v2/account/setlists'
         ? json(200, { setlists: [{ ...theirs, version: 9, leaderName: ' ' }] }, 'other')
         : null
     let said = ''
@@ -320,7 +320,7 @@ describe('the sync of a space', function () {
     it('does not send it again when a sync that failed is tried again', async () => {
       const { id, add } = await refusedBefore()
       instead = request =>
-        request === 'POST /api/account/setlists/batch' ? json(500, { error: 'broken' }) : null
+        request === 'POST /api/v2/account/setlists/batch' ? json(500, { error: 'broken' }) : null
       refuses = new Set()
       start()
       await add('new')
@@ -406,7 +406,7 @@ describe('the sync of a space', function () {
         said = error
       })
       expect(said).to.be.instanceOf(LibrarySongSyncConflict)
-      expect(asked).to.include('GET /api/account/overlays')
+      expect(asked).to.include('GET /api/v2/account/overlays')
       expect(lastSyncOf(id)).to.be.a('string')
     })
 
@@ -434,7 +434,7 @@ describe('the sync of a space', function () {
       // (the next sync finds it again, and says nothing)
       asked = []
       window.dispatchEvent(new Event('online'))
-      await waitUntil(() => asked.includes('GET /api/account/setlists'), 'the next sync')
+      await waitUntil(() => asked.includes('GET /api/v2/account/setlists'), 'the next sync')
       await new Promise(resolve => setTimeout(resolve, 100))
       expect(shownToast()?.message).to.equal(undefined)
     })
@@ -512,7 +512,7 @@ describe('the sync of a space', function () {
       const id = await personal()
       await syncSpaceDataFor(id)
       instead = request =>
-        request.startsWith('GET /api/account/setlists')
+        request.startsWith('GET /api/v2/account/setlists')
           ? json(500, { error: 'The server is on fire' })
           : null
       start()
@@ -523,7 +523,7 @@ describe('the sync of a space', function () {
       instead = () => null
       asked = []
       await must(toast.action).run()
-      expect(asked).to.include('GET /api/account/setlists')
+      expect(asked).to.include('GET /api/v2/account/setlists')
     })
 
     it('says once that there is a setlist it cannot read, and syncs the others and what the person keeps', async () => {
@@ -536,13 +536,13 @@ describe('the sync of a space', function () {
       await waitUntil(() => shownToast(), 'it to be told of')
       expect(must(shownToast()).details).to.contain('newer version of Chordless')
       expect((await setlistsOf(id)).map(setlist => setlist.id)).to.deep.equal(['readable'])
-      expect(asked).to.include('GET /api/account/overlays')
+      expect(asked).to.include('GET /api/v2/account/overlays')
       expect(lastSyncOf(id)).to.not.equal(null)
       clearToasts()
 
       asked = []
       window.dispatchEvent(new Event('online'))
-      await waitUntil(() => asked.includes('GET /api/account/overlays'), 'the next sync')
+      await waitUntil(() => asked.includes('GET /api/v2/account/overlays'), 'the next sync')
       await backgroundSyncsDone()
       expect(shownToast()?.message).to.equal(undefined)
     })
@@ -550,7 +550,7 @@ describe('the sync of a space', function () {
     it('says nothing of a sync that failed as the app became too old for the server, which is told apart', async () => {
       await personal()
       instead = request => {
-        if (!request.startsWith('GET /api/account/setlists')) return null
+        if (!request.startsWith('GET /api/v2/account/setlists')) return null
         apiCompatibility.setRetired(true)
         return json(500, { error: 'Too old' })
       }
@@ -621,14 +621,15 @@ describe('the sync of a space', function () {
       startEmpty: async () => {},
     })
     instead = request =>
-      request.includes('/api/libraries/') ? json(404, { error: 'No such library' }) : null
+      request.includes('/api/v2/libraries/') ? json(404, { error: 'No such library' }) : null
     let said: unknown
     await syncSpaceDataFor(id).catch(error => {
       said = error
     })
     expect((said as Error).name).to.equal('UserError')
     // (any other failure is itself)
-    instead = request => (request.includes('/api/libraries/') ? json(404, { error: 'Gone' }) : null)
+    instead = request =>
+      request.includes('/api/v2/libraries/') ? json(404, { error: 'Gone' }) : null
     await syncSpaceDataFor(id).catch(error => {
       said = error
     })
@@ -639,7 +640,7 @@ describe('the sync of a space', function () {
     const id = await personal()
     await add(id)
     instead = request =>
-      request.includes('/api/libraries/') ? json(404, { error: 'No such library' }) : null
+      request.includes('/api/v2/libraries/') ? json(404, { error: 'No such library' }) : null
     const syncing = syncSpaceDataFor(id)
     const dialog = () => document.querySelector('lost-library-dialog')
     await waitUntil(dialog, 'the person to be asked')

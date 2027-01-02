@@ -118,13 +118,13 @@ describe('what a setlist keeps on this device', () => {
 
     it('its capo, pitch and cues, but not how its sections are shown', async () => {
       const sections = { ua: { 0: hidden } }
-      keep({ sections, capos: { ua: 3, ub: 1 }, pitches: { ua: 'Bb' }, annotations: { ua: ['x'] } })
+      keep({ sections, capos: { ua: 3, ub: 1 }, pitches: { ua: 'Bb' }, cues: { ua: ['x'] } })
       await carryToVersions('s1', now, songIdOf)
-      const { capos, pitches, annotations, sections: left } = kept()
-      expect({ capos, pitches, annotations, left }).to.deep.equal({
+      const { capos, pitches, cues, sections: left } = kept()
+      expect({ capos, pitches, cues, left }).to.deep.equal({
         capos: { ua2: 3, ub: 1 },
         pitches: { ua2: 'Bb' },
-        annotations: { ua2: ['x'] },
+        cues: { ua2: ['x'] },
         left: sections,
       })
     })
@@ -205,7 +205,7 @@ describe('what a setlist keeps on this device', () => {
     expect(loadSetlistCues('s1', after[0])).to.deep.equal([note])
     const kept = JSON.parse(localStorage.getItem('state-s1') ?? '{}')
     expect(Object.keys(kept.pitches)).to.deep.equal(['ua'])
-    expect(Object.keys(kept.annotations)).to.deep.equal(['ua'])
+    expect(Object.keys(kept.cues)).to.deep.equal(['ua'])
   })
 
   it('leaves what is kept by id while a song of the setlist still goes by it', () => {
@@ -394,18 +394,6 @@ describe('what a setlist keeps on this device', () => {
       } finally {
         Storage.prototype.setItem = realSetItem
       }
-    })
-
-    it('are read from the field they had before they were called annotations, and moved when saved', () => {
-      localStorage.setItem(
-        'state-s1',
-        JSON.stringify({ v: 2, sections: {}, capos: {}, notes: { ub: [cue] } })
-      )
-      expect(loadSetlistCues('s1', songs[1])).to.deep.equal([cue])
-      saveSetlistCues('s1', songs[0], [cue], songs)
-      const stored = JSON.parse(localStorage.getItem('state-s1') as string)
-      expect('notes' in stored).to.equal(false)
-      expect(Object.keys(stored.annotations).sort()).to.deep.equal(['ua', 'ub'])
     })
 
     it('are forgotten for a song when none are left', () => {

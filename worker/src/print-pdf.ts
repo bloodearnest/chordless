@@ -2,7 +2,7 @@
  * A setlist as a PDF, for a device whose browser cannot print: the home-screen app on an iPhone or iPad has no
  * `window.print()` (docs/PRINTING.md, "Where the browser cannot print").
  *
- * `POST /api/print/pdf` takes what the page would have printed (the songs as `<setlist-print>` draws them: parsed
+ * `POST /api/v2/print/pdf` takes what the page would have printed (the songs as `<setlist-print>` draws them: parsed
  * charts, the state of each part, the options) and answers a PDF. The Worker opens `/print.html` (a page of the app
  * that draws only that) in a headless Chrome (Cloudflare Browser Rendering), gives it the songs, and prints it with
  * the same stylesheet a browser's print uses, so the pages are the pages Chrome would have printed. The Worker keeps
@@ -49,14 +49,14 @@ function printName(value: unknown): string {
 }
 
 /** The bars of each part (`BarPlacements.placements`) a song is sent with, or null: no lead sheet, and no notes from one (`measures`) */
-function printBars(cues: unknown): Record<string, unknown> | null {
-  if (!isRecord(cues) || !Array.isArray(cues.placements)) return null
+function printBars(bars: unknown): Record<string, unknown> | null {
+  if (!isRecord(bars) || !Array.isArray(bars.placements)) return null
   return {
     melody: { title: null, notice: [], measures: [] },
-    key: typeof cues.key === 'string' ? cues.key : '',
+    key: typeof bars.key === 'string' ? bars.key : '',
     measures: [],
     // (a part with none is null; one that is not bars is not drawn)
-    placements: cues.placements
+    placements: bars.placements
       .slice(0, 200)
       .map(placement =>
         isRecord(placement) && Array.isArray(placement.bars) && placement.bars.length < 2000
@@ -80,7 +80,7 @@ export function printPayload(body: unknown): PrintPayload {
     const song = chart.data
     // (the Worker draws charts only: a lead sheet, and the notes a chart takes from one, are the device's. The bars a part is drawn in
     // are kept: they are what a part with no words, or shown as chords, is drawn from)
-    return { ...song, sheet: null, cues: printBars(song.cues) }
+    return { ...song, sheet: null, bars: printBars(song.bars) }
   })
   return {
     mode: mode.data,
@@ -145,7 +145,7 @@ export const renderWithBrowser: RenderPdf = async (env, origin, payload, progres
 }
 /* v8 ignore stop */
 
-/** POST /api/print/pdf */
+/** POST /api/v2/print/pdf */
 export function handlePrintPdf(
   request: Request,
   env: Env,

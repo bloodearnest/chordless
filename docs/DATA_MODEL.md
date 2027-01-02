@@ -35,16 +35,25 @@ A record from before December 2026 can still carry fields of its Google Drive fi
 
 ## Names
 
-Three fields of the local IndexedDB database's records are called something else outside it, since version 18 (January 2027): what is synced, shared or in a backup keeps the name it was
-released with, as apps and files in use have it.
+A song's alternatives are its versions, and what is written on a chart is a cue, everywhere: in what is stored, synced, shared, printed and backed up. Until January 2027 they were a
+"variant" and an "annotation", and these fields were named so:
 
-| Here | Outside |
+| Now | Until January 2027 |
 |---|---|
 | a song's `versionOf`, `versionLabel` | `variantOf`, `variantLabel` |
-| a setlist entry's `cues` | `annotations` |
+| a setlist entry's `cues`, and those in a person's state of a setlist | `annotations` (in the state, `notes` until 2026-11-06) |
+| `cue_private`, `cue_shared`, `cue_tint` in the chart colours | `annotation_private`, `annotation_shared`, `annotation_tint` |
+| the preference `font_cues` | `font_annotations` |
+| the kind `version`, and the field `version`, of an entry of a library's history | `variant` |
 
-They are turned into each other where a record leaves or arrives: `field-names.ts` for backups and a person's overlay, `space-data-records.ts` and `song-fields.ts` for what is synced, `share-receiver.ts` for a share.
-`song_index`, `space_outbox` and `space_data` hold the Worker's own records, and a person's private cues in local storage are synced as they are, so those keep the names outside.
+What still knows the old names, and why:
+
+- **`src/js/old-names.ts`** reads them in a backup someone kept, and in what the Cloudflare D1 database has from before (`setlists.songs`, `account_overlays.body`, `activity`). The Worker answers
+  by the names of now and stores by them. When the rows from before are rewritten, the Worker's use of it goes, and a backup's stays.
+- **`src/js/storage-names.ts`** gives a device's local storage the names of now, once, when the app starts; **`db-schema.ts`** does it for the local IndexedDB database (version 18 for the songs and
+  setlists, 19 for `song_index` and what waits in `space_outbox`).
+- **The text that is hashed of a song's details** has `variantOf` and `variantLabel` for ever (`hashedText` in `song-fields.ts`): every device remembers that hash, and another name would make each song look changed.
+- **What a device last synced of a person's own things** is remembered as a hash too. `overlay-sync.ts` knows one that was made with the old names, so an update sends and takes nothing by itself.
 
 ## Song
 

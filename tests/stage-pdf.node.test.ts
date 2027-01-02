@@ -34,8 +34,8 @@ function connecting(answer: unknown, status = 200) {
 
 describe('staging a PDF', () => {
   it('has a route for a Personal space on the server and for a church, and none for a space on this device alone or one that is read only', () => {
-    assert.equal(importRoot(personal)?.name, '/api/libraries/lib%201/songs')
-    assert.equal(importRoot(church)?.name, '/api/teams/team1/library/songs')
+    assert.equal(importRoot(personal)?.name, '/api/v2/libraries/lib%201/songs')
+    assert.equal(importRoot(church)?.name, '/api/v2/teams/team1/library/songs')
     assert.equal(importRoot(local), null)
     assert.equal(importRoot(undefined), null)
     assert.equal(importRoot({ ...personal, readOnly: true }), null)
@@ -63,7 +63,7 @@ describe('staging a PDF', () => {
       calls.map(call => [call.method, call.type, call.size]),
       [['POST', 'application/pdf', 4]]
     )
-    assert.equal(calls[0].url, 'https://x.test/api/libraries/lib%201/import/pdfs?name=Holy.pdf')
+    assert.equal(calls[0].url, 'https://x.test/api/v2/libraries/lib%201/import/pdfs?name=Holy.pdf')
   })
 
   it('gives no score for a PDF with no lead sheet, and sends no name where there is none', async () => {
@@ -75,7 +75,7 @@ describe('staging a PDF', () => {
     const staged = await stagePdf(church, new ArrayBuffer(1), '', connection)
     assert.equal(staged.score, null)
     assert.equal('textTitle' in staged.chart, false)
-    assert.equal(calls[0].url, 'https://x.test/api/teams/team1/library/import/pdfs')
+    assert.equal(calls[0].url, 'https://x.test/api/v2/teams/team1/library/import/pdfs')
   })
 
   it('refuses where the space has nowhere to keep it, and passes the Worker’s refusal on', async () => {
@@ -100,8 +100,8 @@ describe('keeping an import on the server', () => {
     assert.deepEqual(
       calls.map(call => [call.method, call.url]),
       [
-        ['PUT', 'https://x.test/api/libraries/lib%201/songs/a%2F1/pdf?stage=s1&origin=import'],
-        ['PUT', 'https://x.test/api/libraries/lib%201/songs/b/pdf?stage=s2&origin=import'],
+        ['PUT', 'https://x.test/api/v2/libraries/lib%201/songs/a%2F1/pdf?stage=s1&origin=import'],
+        ['PUT', 'https://x.test/api/v2/libraries/lib%201/songs/b/pdf?stage=s2&origin=import'],
       ]
     )
   })
@@ -112,7 +112,9 @@ describe('keeping an import on the server', () => {
     await keepOnServer(personal, waiting, async () => {}, connection)
     assert.deepEqual(
       calls.map(({ url, method }) => `${method} ${url}`),
-      ['PUT https://x.test/api/libraries/lib%201/songs/song-1/pdf?import=01WAITING&origin=import']
+      [
+        'PUT https://x.test/api/v2/libraries/lib%201/songs/song-1/pdf?import=01WAITING&origin=import',
+      ]
     )
     assert.equal(waiting.size, 0)
   })

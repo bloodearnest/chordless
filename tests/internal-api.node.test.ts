@@ -71,8 +71,8 @@ const params = {
   numRuns: Number(process.env.CHORDLESS_FUZZ_RUNS ?? 100),
 }
 
-const rename = spec.paths['/api/account'].put
-const write = spec.paths['/api/account/setlists/batch'].post
+const rename = spec.paths['/api/v2/account'].put
+const write = spec.paths['/api/v2/account/setlists/batch'].post
 const now = '2026-12-21T10:00:00.000Z'
 const names = examples(rename.requestBody.content['application/json'].schema)
 const batches = examples(write.requestBody.content['application/json'].schema).map(value => {
@@ -215,7 +215,7 @@ test('a team and its church library share the same song, content and version', a
           assert.ok(route, operationId)
           checkInput(route, body)
           const path = route.path
-            .replace('{scopeId}', route.path.startsWith('/api/teams/') ? 'team' : 'lib')
+            .replace('{scopeId}', route.path.startsWith('/api/v2/teams/') ? 'team' : 'lib')
             .replace('{songId}', songId)
             .replace('{entryId}', entryId)
           const answer = await call(libraryRequest, 'admin', route.method.toUpperCase(), path, body)
@@ -288,8 +288,8 @@ test('OpenAPI path parameters match the published URL, independent of older alia
 // Send an empty object on POST and use a share ID absent from the fixture.
 const publicRequests = new Map([
   ['GET /api/compatibility', 200],
-  ['GET /api/shares/{shareId}', 404],
-  ['POST /api/church-invites/lookup', 400],
+  ['GET /api/v2/shares/{shareId}', 404],
+  ['POST /api/v2/church-invites/lookup', 400],
   ['POST /oauth/callback', 400],
   ['POST /session/token', 400],
   ['POST /session/upgrade', 401],

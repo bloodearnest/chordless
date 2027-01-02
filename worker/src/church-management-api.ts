@@ -27,7 +27,7 @@ import {
   teamName,
 } from './church-contract.ts'
 
-const churches = '/api/churches'
+const churches = '/api/v2/churches'
 const church = `${churches}/{churchId}`
 const members = `${church}/members`
 const member = `${members}/{memberId}`
@@ -287,7 +287,7 @@ export const churchOperations: ChurchOperation[] = [
   },
   {
     method: 'post',
-    path: '/api/church-invites/join',
+    path: '/api/v2/church-invites/join',
     operationId: 'joinChurch',
     handler: ({ request, env, db, identity }) => joinChurch(request, env, db, identity),
     request: body(joining),

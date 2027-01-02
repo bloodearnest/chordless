@@ -50,7 +50,7 @@ const answers = (whole: typeof WHOLE) => {
   window.fetch = async (input, init) => {
     const { pathname } = new URL(input instanceof Request ? input.url : input, location.href)
     if (pathname === '/session/cookie') return Response.json({}, { status: 503 })
-    if (pathname === `/api/song-imports/${whole.import.id}`)
+    if (pathname === `/api/v2/song-imports/${whole.import.id}`)
       return Response.json(init?.method === 'DELETE' ? { ok: true } : whole)
     return real(input, init)
   }

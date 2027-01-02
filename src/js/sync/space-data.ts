@@ -17,7 +17,7 @@ export interface SpaceDataTransport {
   write(ops: SpaceOp[]): Promise<SpaceOpResult[]>
 }
 
-/** A church team's setlists and people (`/api/teams/<team>`, worker/src/church-data-api.ts) */
+/** A church team's setlists and people (`/api/v2/teams/<team>`, worker/src/church-data-api.ts) */
 export function spaceDataTransport(
   teamId: string,
   connection: WorkerConnection,
@@ -26,7 +26,7 @@ export function spaceDataTransport(
   return {
     async read({ all, etag }) {
       const response = await requestApi(
-        'GET /api/teams/{teamId}/data',
+        'GET /api/v2/teams/{teamId}/data',
         {
           params: { teamId },
           query: all ? { all: '1' } : undefined,
@@ -38,17 +38,21 @@ export function spaceDataTransport(
       onAccount?.(response.headers.get('X-Chordless-Account') ?? '')
       if (response.status === 304) return { unchanged: true }
       return {
-        data: await answerOf('GET /api/teams/{teamId}/data', response),
+        data: await answerOf('GET /api/v2/teams/{teamId}/data', response),
         etag: response.headers.get('ETag'),
       }
     },
     async write(ops) {
       // (a batch is a list of any change: the Worker looks at each by itself)
       const response = await callWorker(
-        { method: 'POST', path: `/api/teams/${encodeURIComponent(teamId)}/batch`, body: { ops } },
+        {
+          method: 'POST',
+          path: `/api/v2/teams/${encodeURIComponent(teamId)}/batch`,
+          body: { ops },
+        },
         connection
       )
-      const { results } = await answerOf('POST /api/teams/{teamId}/batch', response)
+      const { results } = await answerOf('POST /api/v2/teams/{teamId}/batch', response)
       if (!Array.isArray(results) || results.length !== ops.length)
         throw new Error('Invalid space write response')
       return results
@@ -80,7 +84,7 @@ function toServer(setlist: SpaceSetlist, names: Map<string, string>): SpaceSetli
 }
 
 /**
- * A Personal space's setlists on the server (`/api/account/setlists`, worker/src/personal-setlists.ts): read and
+ * A Personal space's setlists on the server (`/api/v2/account/setlists`, worker/src/personal-setlists.ts): read and
  * written as a Team's are, but only the setlists (its songs are the personal library's, and it has no people or pads
  * there), so the rest of the data is empty. Its leaders cross as names (LeaderNames).
  */
@@ -92,7 +96,7 @@ export function personalDataTransport(
   return {
     async read({ etag }) {
       const response = await requestApi(
-        'GET /api/account/setlists',
+        'GET /api/v2/account/setlists',
         {
           headers: etag ? { 'If-None-Match': etag } : undefined,
           allowNotModified: true,
@@ -101,7 +105,7 @@ export function personalDataTransport(
       )
       onAccount?.(response.headers.get('X-Chordless-Account') ?? '')
       if (response.status === 304) return { unchanged: true }
-      const { setlists } = await answerOf('GET /api/account/setlists', response)
+      const { setlists } = await answerOf('GET /api/v2/account/setlists', response)
       return {
         data: {
           songs: [],
@@ -118,7 +122,7 @@ export function personalDataTransport(
       const response = await callWorker(
         {
           method: 'POST',
-          path: '/api/account/setlists/batch',
+          path: '/api/v2/account/setlists/batch',
           body: {
             ops: ops.map(op =>
               op.kind === 'setlist' && op.op === 'put' && op.record
@@ -129,7 +133,7 @@ export function personalDataTransport(
         },
         connection
       )
-      const { results } = await answerOf('POST /api/account/setlists/batch', response)
+      const { results } = await answerOf('POST /api/v2/account/setlists/batch', response)
       if (!Array.isArray(results) || results.length !== ops.length)
         throw new Error('Invalid space write response')
       return Promise.all(

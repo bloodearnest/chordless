@@ -50,7 +50,7 @@ async function church() {
   const token = (who: string) =>
     signAccessToken({ accountId: who, sessionId: 's', email: `${who}@example.com` }, env)
   const made = await contractRequest(
-    new Request(`${ORIGIN}/api/churches`, {
+    new Request(`${ORIGIN}/api/v2/churches`, {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${await token('admin')}`,
@@ -69,7 +69,7 @@ async function church() {
   const team = sql.prepare('SELECT space_id FROM teams WHERE church_id = ?').get(id)
     ?.space_id as string
   const join = async (who: string | null, extra: Record<string, string> = {}) =>
-    new Request(`${ORIGIN}/api/teams/${team}/live`, {
+    new Request(`${ORIGIN}/api/v2/teams/${team}/live`, {
       headers: {
         Upgrade: 'websocket',
         ...(who === null
@@ -83,11 +83,11 @@ async function church() {
 
 describe('churchLivePath', () => {
   test('reads the team from the path, and nothing else', () => {
-    assert.equal(churchLivePath('/api/teams/T1/live'), 'T1')
-    assert.equal(churchLivePath('/api/teams/T1/data'), null)
-    assert.equal(churchLivePath('/api/teams/T1/live/more'), null)
+    assert.equal(churchLivePath('/api/v2/teams/T1/live'), 'T1')
+    assert.equal(churchLivePath('/api/v2/teams/T1/data'), null)
+    assert.equal(churchLivePath('/api/v2/teams/T1/live/more'), null)
     assert.equal(churchLivePath('/api/space/T1/live'), null)
-    assert.equal(churchLivePath('/api/teams/a%2Fb/live'), null)
+    assert.equal(churchLivePath('/api/v2/teams/a%2Fb/live'), null)
   })
 })
 
@@ -151,7 +151,7 @@ describe('handleChurchLive', () => {
 
   test('is only a socket, and says so when there is no room to join', async () => {
     const { env, team, join } = await church()
-    const plain = new Request(`${ORIGIN}/api/teams/${team}/live`)
+    const plain = new Request(`${ORIGIN}/api/v2/teams/${team}/live`)
     assert.equal((await handleChurchLive(plain, team, env)).status, 426)
     const roomless = { ...env, TEAM_ROOM: undefined } as Env
     assert.equal((await handleChurchLive(await join('admin'), team, roomless)).status, 503)

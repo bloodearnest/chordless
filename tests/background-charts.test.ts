@@ -25,7 +25,7 @@ const job = {
 const headers = { 'X-Chordless-Account': 'owner' }
 const json = (value: unknown) => Response.json(value, { headers })
 const same = () => new Response(null, { status: 304, headers })
-const root = '/api/libraries/lib/songs'
+const root = '/api/v2/libraries/lib/songs'
 const set = (date: string, ids: string[]) => ({
   ...initialSetlist(date),
   date,
@@ -46,8 +46,8 @@ async function entry(id: string, version = 1): Promise<BundleResponse> {
       key: null,
       licence: null,
       isDefault: true,
-      variantLabel: '',
-      variantOf: null,
+      versionLabel: '',
+      versionOf: null,
       version,
       modifiedAt: today,
       contentHash: await bundleHash(bundle),
@@ -81,7 +81,7 @@ describe('resuming background chart downloads', () => {
     const versions: (string | null)[] = []
     await refresh(async (path, init) => {
       versions.push(new Headers(init?.headers).get(DATA_VERSION_HEADER))
-      if (path === '/api/account/setlists') return same()
+      if (path === '/api/v2/account/setlists') return same()
       if (path === root) return json({ songs: [song] })
       return json({ song, bundle })
     })
@@ -104,7 +104,7 @@ describe('resuming background chart downloads', () => {
     ]
     const calls: string[] = []
     const read: typeof fetch = async path => {
-      if (path === '/api/account/setlists') return json({ setlists: sets })
+      if (path === '/api/v2/account/setlists') return json({ setlists: sets })
       if (path === root) return json({ songs: rows.map(row => row.song) })
       const id = String(path).split('/').at(-2) as string
       calls.push(id)
@@ -146,13 +146,13 @@ describe('resuming background chart downloads', () => {
     }
     await store.apply(snapshot, 'tag')
     await refresh(async path => {
-      if (path === '/api/account/setlists') return same()
+      if (path === '/api/v2/account/setlists') return same()
       if (path === root) return json({ songs: rows.slice(0, 2).map(row => row.song) })
       return json(rows.find(row => String(path).endsWith(`/${row.song.songUuid}/bundle`)))
     })
     const songs = [...ready.songs]
       .reverse()
-      .map(song => ({ ...song, key: 'G', annotations: [{ text: 'repeat' }] }))
+      .map(song => ({ ...song, key: 'G', cues: [{ text: 'repeat' }] }))
     let release!: () => void
     const slow = new Promise<void>(resolve => {
       release = resolve
@@ -160,7 +160,7 @@ describe('resuming background chart downloads', () => {
     let atIndex: Awaited<ReturnType<typeof db.getSetlist>>
     let held = false
     const run = refresh(async path => {
-      if (path === '/api/account/setlists')
+      if (path === '/api/v2/account/setlists')
         return json({
           setlists: [
             { ...ready, songs, version: 2 },
@@ -206,7 +206,7 @@ describe('resuming background chart downloads', () => {
     const sets = [...later, set(today, ['a']), { ...set(today, ['b']), setlistId: 'missing' }]
     let before = 0
     await refresh(async path => {
-      if (path === '/api/account/setlists') return json({ setlists: sets })
+      if (path === '/api/v2/account/setlists') return json({ setlists: sets })
       if (path === root) {
         before = (await db.getAllSetlists()).length
         return json({ songs: [chart.song] })
@@ -241,9 +241,9 @@ describe('resuming background chart downloads', () => {
           const requests: string[] = []
           const run = (resume: boolean) =>
             refresh(async path => {
-              if (path === '/api/teams/team/data') return json({ from: null, setlists: sets })
+              if (path === '/api/v2/teams/team/data') return json({ from: null, setlists: sets })
               const current = rows.map((row, i) => (resume && cases[i].changed ? newer[i] : row))
-              if (path === '/api/teams/team/library/songs')
+              if (path === '/api/v2/teams/team/library/songs')
                 return json({ songs: current.map(row => row.song) })
               const i = current.findIndex(row =>
                 String(path).endsWith(`/${row.song.songUuid}/bundle`)
@@ -312,7 +312,7 @@ describe('resuming background chart downloads', () => {
     const { db, store, refresh } = await library()
     const rows = await Promise.all([entry('a'), entry('b')])
     await refresh(async path => {
-      if (path === '/api/account/setlists') return same()
+      if (path === '/api/v2/account/setlists') return same()
       if (path === root) return json({ songs: rows.map(row => row.song) })
       if (String(path).endsWith('/b/bundle')) throw Error('offline')
       await db.clearAll()
@@ -340,7 +340,7 @@ describe('resuming background chart downloads', () => {
     }
     const calls: string[] = []
     const read: typeof fetch = async path => {
-      if (path === '/api/account/setlists') return same()
+      if (path === '/api/v2/account/setlists') return same()
       if (path === root) return json({ songs })
       calls.push(String(path))
       const i = rows.findIndex(row => String(path).endsWith(`/${row.song.songUuid}/bundle`))
@@ -376,7 +376,7 @@ describe('resuming background chart downloads', () => {
     async function run(version: number) {
       const rows = await Promise.all(ids.map(id => entry(id, version)))
       await refresh(async path => {
-        if (path === '/api/account/setlists') return same()
+        if (path === '/api/v2/account/setlists') return same()
         if (path === root) return json({ songs: rows.map(row => row.song) })
         const id = String(path).split('/').at(-2) as string
         requested.push(id)

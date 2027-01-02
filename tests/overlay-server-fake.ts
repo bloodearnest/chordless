@@ -61,7 +61,7 @@ export class FakeOverlays {
     body?: unknown
   ): Promise<FakeOverlayAnswer> {
     this.requests++
-    if (path !== '/api/account/overlays') return { status: 404, body: { error: 'Not found' } }
+    if (path !== '/api/v2/account/overlays') return { status: 404, body: { error: 'Not found' } }
     if (method === 'GET') {
       const data = this.#current()
       const etag = `"${await sha256Hex(JSON.stringify(data))}"`

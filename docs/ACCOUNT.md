@@ -6,7 +6,7 @@ Who is signed in, the pages under `/account`, and what is held about a person. C
 
 An account is a person, not an address (`accounts`). It has a name, the ways they sign in (`account_identities`: Google's id, or an address proved
 with a code) and the addresses it owns (`account_emails`, **one account to an address**). The Account page shows the name, with Edit, and every address
-(`account-card.ts`; `GET` and `PUT /api/account`, `worker/src/account.ts`). The device keeps a copy to show offline (`account-info.ts`).
+(`account-card.ts`; `GET` and `PUT /api/v2/account`, `worker/src/account.ts`). The device keeps a copy to show offline (`account-info.ts`).
 
 - **The name** is the same in every church. Google's is taken at a first Google sign-in and never replaces one the person gave. Someone
   signed in with none is asked once a visit (`name-prompt.ts`), but not on the join page, where they are in the middle of something.

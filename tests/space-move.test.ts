@@ -103,7 +103,7 @@ describe('what the server is asked for a move', () => {
       })
     )
     expect(await makeLibrary()).to.equal('lib-9')
-    expect(calls).to.deep.equal(['PUT /api/account/library'])
+    expect(calls).to.deep.equal(['PUT /api/v2/account/library'])
     const { makeLibrary: broken } = serverSteps(connection(() => Response.json({})))
     let error: unknown
     try {
@@ -140,7 +140,7 @@ describe('the Personal space on the server, as the device sends and reads it', (
           const headers = new Headers(init?.headers)
           seen.push(headers.get('If-None-Match'))
           if (headers.get('If-None-Match') === '"tag"') return new Response(null, { status: 304 })
-          expect(new URL(String(input)).pathname).to.equal('/api/account/setlists')
+          expect(new URL(String(input)).pathname).to.equal('/api/v2/account/setlists')
           return Response.json({ setlists: [] }, { headers: { ETag: '"tag"' } })
         }) as typeof fetch,
       },
@@ -160,7 +160,7 @@ describe('the Personal space on the server, as the device sends and reads it', (
       {
         origin: 'https://chordless.test',
         fetch: (async (input: RequestInfo | URL, init?: RequestInit) => {
-          expect(new URL(String(input)).pathname).to.equal('/api/account/setlists/batch')
+          expect(new URL(String(input)).pathname).to.equal('/api/v2/account/setlists/batch')
           expect(init?.method).to.equal('POST')
           return Response.json(answer)
         }) as typeof fetch,

@@ -42,7 +42,7 @@ describe('account-info', () => {
     calls = []
     answer = () => Response.json(info)
     window.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
-      if (String(input) !== '/api/account') return realFetch(input, init)
+      if (String(input) !== '/api/v2/account') return realFetch(input, init)
       calls.push({
         method: init?.method ?? 'GET',
         authorization: new Headers(init?.headers).get('Authorization'),

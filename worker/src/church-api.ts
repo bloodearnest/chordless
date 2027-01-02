@@ -104,7 +104,7 @@ export function registerChurches(api: Hono<Api>, routes: RouteConfig[]) {
   register(api, routes, 'team', teamSyncOperations)
 
   // Invite previews are available before sign-in. Keep them outside authenticated dispatch.
-  const lookup = '/api/church-invites/lookup'
+  const lookup = '/api/v2/church-invites/lookup'
   routes.push({
     method: 'post',
     path: lookup,

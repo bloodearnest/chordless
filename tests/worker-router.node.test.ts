@@ -62,12 +62,12 @@ test('compatibility is available before sign-in without any storage bindings', a
   const response = await send('/api/compatibility')
   assert.equal(response.status, 200)
   assert.match(response.headers.get('Cache-Control') ?? '', /no-store/)
-  assert.deepEqual(await response.json(), { supported: [1], retired: [] })
+  assert.deepEqual(await response.json(), { supported: [2], retired: [1] })
   assert.deepEqual(assetRequests, [])
 })
 
-const shareDownload = '/api/shares/sh_aaaaaaaaaaaaaaaaaaaaaa'
-const afterRetirement = { apiVersions: { supported: [2], retired: [1] } }
+const shareDownload = '/api/v2/shares/sh_aaaaaaaaaaaaaaaaaaaaaa'
+const afterRetirement = { apiVersions: { supported: [3], retired: [1, 2] } }
 
 test('retirement covers every business operation, old aliases and new live connections', async () => {
   const { send, assetRequests } = setup(afterRetirement)
@@ -76,12 +76,12 @@ test('retirement covers every business operation, old aliases and new live conne
   )
   for (const { method, path } of [
     ...operations,
-    { method: 'PUT', path: '/api/account/library/batch' },
-    { method: 'GET', path: '/api/teams/team-a/live' },
-    { method: 'GET', path: '/api/share/file-a/live' },
+    { method: 'PUT', path: '/api/v2/account/library/batch' },
+    { method: 'GET', path: '/api/v2/teams/team-a/live' },
+    { method: 'GET', path: '/api/v2/share/file-a/live' },
   ]) {
     const url =
-      path === '/api/shares/{shareId}' ? shareDownload : path.replaceAll(/\{[^}]+\}/g, 'example')
+      path === '/api/v2/shares/{shareId}' ? shareDownload : path.replaceAll(/\{[^}]+\}/g, 'example')
     const response = await send(url, {
       method: method.toUpperCase(),
       headers: path.endsWith('/live') ? { Upgrade: 'websocket' } : {},
@@ -90,24 +90,37 @@ test('retirement covers every business operation, old aliases and new live conne
     assert.equal(response.headers.get('Cache-Control'), 'private, no-store')
     assert.deepEqual(await response.json(), { error: 'CLIENT_UPDATE_REQUIRED' })
   }
-  const head = await send('/api/account', { method: 'HEAD' })
+  const head = await send('/api/v2/account', { method: 'HEAD' })
   assert.equal(head.status, 410)
   assert.equal(head.body, null)
   assert.deepEqual(assetRequests, [])
 })
 
+test('the addresses of v1, which had no number, say that the app has to be updated, and those of v2 answer', async () => {
+  const { send, assetRequests } = setup()
+  for (const path of ['/api/account', '/api/account/setlists/batch', '/api/teams/a/live']) {
+    const response = await send(path)
+    assert.equal(response.status, 410, path)
+    assert.deepEqual(await response.json(), { error: 'CLIENT_UPDATE_REQUIRED' })
+    assert.notEqual((await send(path.replace('/api/', '/api/v2/'))).status, 410, path)
+  }
+  assert.deepEqual(assetRequests, [])
+})
+
 test('retired share downloads preserve copies on clients that erase them on any 404 or 410', async () => {
   const { send, assetRequests } = setup(afterRetirement)
-  const response = await send(shareDownload, { headers: { 'If-None-Match': '"old"' } })
-  assert.equal(response.status, 403)
-  assert.equal(response.headers.get('Cache-Control'), 'private, no-store')
-  assert.deepEqual(await response.json(), { error: 'CLIENT_UPDATE_REQUIRED' })
+  for (const address of [shareDownload, shareDownload.replace('/v2', '')]) {
+    const response = await send(address, { headers: { 'If-None-Match': '"old"' } })
+    assert.equal(response.status, 403)
+    assert.equal(response.headers.get('Cache-Control'), 'private, no-store')
+    assert.deepEqual(await response.json(), { error: 'CLIENT_UPDATE_REQUIRED' })
+  }
   assert.deepEqual(assetRequests, [])
 })
 
 test('retirement leaves origin checks, compatibility, sign-out, telemetry and repair in place', async () => {
   const { send, assetRequests } = setup(afterRetirement)
-  assert.equal((await send('/api/account', { headers: crossOrigin[0] })).status, 403)
+  assert.equal((await send('/api/v2/account', { headers: crossOrigin[0] })).status, 403)
   assert.deepEqual(await (await send('/api/compatibility')).json(), afterRetirement.apiVersions)
   assert.equal((await send('/session/logout', postJson('{}'))).status, 200)
   assert.equal((await send('/api/otlp/v1/traces')).status, 405)
@@ -119,7 +132,7 @@ test('retirement leaves origin checks, compatibility, sign-out, telemetry and re
 
 test('setlist access reaches the Worker handler instead of the app shell', async () => {
   const { send, assetRequests } = setup()
-  assert.equal((await send('/api/setlists/set-1/access')).status, 503)
+  assert.equal((await send('/api/v2/setlists/set-1/access')).status, 503)
   assert.deepEqual(assetRequests, [])
 })
 
@@ -138,7 +151,7 @@ const sessionPaths = [
 
 test('the API is refused to a page from another origin, before it is routed', async () => {
   const { send, assetRequests } = setup()
-  for (const path of [...sessionPaths, '/api/account', '/api/print/pdf']) {
+  for (const path of [...sessionPaths, '/api/v2/account', '/api/v2/print/pdf']) {
     for (const headers of crossOrigin) {
       const response = await send(path, { ...postJson('{}'), headers })
       assert.equal(response.status, 403, `${path} ${JSON.stringify(headers)}`)
@@ -150,7 +163,10 @@ test('the API is refused to a page from another origin, before it is routed', as
 test('the PDF route is the Worker’s, not the app shell’s', async () => {
   const { send, assetRequests } = setup()
   // (same origin, no Cloudflare D1 database here: it answers that it is not set up)
-  const response = await send('/api/print/pdf', { ...postJson('{}'), headers: { Origin: ORIGIN } })
+  const response = await send('/api/v2/print/pdf', {
+    ...postJson('{}'),
+    headers: { Origin: ORIGIN },
+  })
   assert.equal(response.status, 503)
   assert.deepEqual(assetRequests, [])
 })
@@ -158,12 +174,12 @@ test('the PDF route is the Worker’s, not the app shell’s', async () => {
 test('only the exact PDF path rejects other methods before checking sign-in', async () => {
   const { send, assetRequests } = setup()
   for (const method of ['GET', 'HEAD', 'OPTIONS', 'PUT', 'DELETE']) {
-    const response = await send('/api/print/pdf?version=1', { method })
+    const response = await send('/api/v2/print/pdf?version=1', { method })
     assert.equal(response.status, 405, method)
     if (method !== 'HEAD') assert.deepEqual(await response.json(), { error: 'Use POST' })
   }
   assert.deepEqual(assetRequests, [])
-  for (const path of ['/api/print', '/api/print/pdf/', '/api/print/pdf/extra'])
+  for (const path of ['/api/v2/print', '/api/v2/print/pdf/', '/api/v2/print/pdf/extra'])
     assert.equal(await (await send(path, postJson('{}'))).text(), HTML)
 })
 
@@ -208,30 +224,32 @@ test('a built file that is there is served as it is, and the pages are not touch
 
 // Without storage these private endpoints return 503. A missed route would serve the app shell.
 for (const [title, paths] of Object.entries({
-  'church library song API paths reach the Worker handler': ['/api/teams/team-a/library/songs'],
+  'church library song API paths reach the Worker handler': ['/api/v2/teams/team-a/library/songs'],
   'the personal library and setlist paths reach the Worker handler': [
-    '/api/account/library',
-    '/api/account/setlists',
-    '/api/account/setlists/batch',
-    '/api/account/overlays',
+    '/api/v2/account/library',
+    '/api/v2/account/setlists',
+    '/api/v2/account/setlists/batch',
+    '/api/v2/account/overlays',
   ],
   'the paths of setlists waiting from email reach the Worker handler': [
-    '/api/email-imports',
-    '/api/email-imports/01JXYZ0000000000000000000A',
+    '/api/v2/email-imports',
+    '/api/v2/email-imports/01JXYZ0000000000000000000A',
   ],
   'the paths of songs waiting to be imported reach the Worker handler': [
-    '/api/song-imports',
-    '/api/song-imports/01JXYZ0000000000000000000A',
+    '/api/v2/song-imports',
+    '/api/v2/song-imports/01JXYZ0000000000000000000A',
   ],
-  'library song PDF paths reach the Worker handler': ['/api/libraries/library-a/songs/song-1/pdf'],
+  'library song PDF paths reach the Worker handler': [
+    '/api/v2/libraries/library-a/songs/song-1/pdf',
+  ],
   'library song history paths reach the Worker handler': [
-    '/api/libraries/library-a/songs/song-1/history',
+    '/api/v2/libraries/library-a/songs/song-1/history',
   ],
   'a church’s activity paths reach the Worker handler': [
-    '/api/churches/church-a/activity',
-    '/api/churches/church-a/activity/new',
+    '/api/v2/churches/church-a/activity',
+    '/api/v2/churches/church-a/activity/new',
   ],
-  'library pad paths reach the Worker handler': ['/api/libraries/library-a/pads'],
+  'library pad paths reach the Worker handler': ['/api/v2/libraries/library-a/pads'],
 })) {
   test(title, async () => {
     const { send } = setup()
@@ -245,7 +263,7 @@ for (const [title, paths] of Object.entries({
 
 test('anonymous share paths reach the Worker handler', async () => {
   const { send } = setup()
-  const response = await send('/api/shares/sh_aaaaaaaaaaaaaaaaaaaaaa')
+  const response = await send('/api/v2/shares/sh_aaaaaaaaaaaaaaaaaaaaaa')
   assert.equal(response.status, 503, 'the handler reports unavailable storage')
 })
 
@@ -256,7 +274,7 @@ test('the API sends no CORS headers', async () => {
 
 test('church team data is routed to its authenticated API', async () => {
   const { send, assetRequests } = setup()
-  assert.equal((await send('/api/teams/team/data')).status, 503)
+  assert.equal((await send('/api/v2/teams/team/data')).status, 503)
   assert.deepEqual(assetRequests, [])
 })
 
@@ -279,17 +297,17 @@ test("each session route is the Worker's: an empty request is refused by its own
 
 test('the account is the Worker’s for GET and PUT only', async () => {
   const { send, assetRequests } = setup()
-  assert.equal((await send('/api/account')).status, 503)
-  assert.equal((await send('/api/account', { method: 'PUT' })).status, 503)
-  await send('/api/account', { method: 'POST' })
-  await send('/api/account', { method: 'HEAD' })
-  await send('/api/account/')
-  await send('/api/%61ccount')
+  assert.equal((await send('/api/v2/account')).status, 503)
+  assert.equal((await send('/api/v2/account', { method: 'PUT' })).status, 503)
+  await send('/api/v2/account', { method: 'POST' })
+  await send('/api/v2/account', { method: 'HEAD' })
+  await send('/api/v2/account/')
+  await send('/api/v2/%61ccount')
   assert.deepEqual(assetRequests, [
-    'POST /api/account',
-    'HEAD /api/account',
-    'GET /api/account/',
-    'GET /api/%61ccount',
+    'POST /api/v2/account',
+    'HEAD /api/v2/account',
+    'GET /api/v2/account/',
+    'GET /api/v2/%61ccount',
   ])
 })
 
@@ -397,12 +415,12 @@ test('everything else is the static assets, whose answer is passed on as it is',
 
 test('church requests reach the church API rather than the app shell', async () => {
   const { send } = setup()
-  assert.equal((await send('/api/churches')).status, 503)
+  assert.equal((await send('/api/v2/churches')).status, 503)
 })
 
 test('a socket asked of an API path nothing answers is a 404, not the app’s page', async () => {
   const { send, assetRequests } = setup()
-  const response = await send('/api/space/team-1/live', { headers: { Upgrade: 'websocket' } })
+  const response = await send('/api/v2/space/team-1/live', { headers: { Upgrade: 'websocket' } })
   assert.equal(response.status, 404)
   assert.deepEqual(assetRequests, [])
 })
@@ -410,10 +428,10 @@ test('a socket asked of an API path nothing answers is a 404, not the app’s pa
 test('library aliases and unknown pad paths stay private, while unrelated HEAD requests reach assets', async () => {
   const { send, assetRequests } = setup()
   for (const prefix of [
-    '/api/libraries/lib',
-    '/api/teams/team',
-    '/api/libraries/lib/library',
-    '/api/teams/team/library',
+    '/api/v2/libraries/lib',
+    '/api/v2/teams/team',
+    '/api/v2/libraries/lib/library',
+    '/api/v2/teams/team/library',
   ]) {
     for (const suffix of ['/songs/s1/history', '/songs/s1/pdf', '/pads/unknown/path']) {
       const response = await send(prefix + suffix, { method: 'HEAD' })
@@ -425,7 +443,7 @@ test('library aliases and unknown pad paths stay private, while unrelated HEAD r
     assert.equal((await send(`${prefix}/import/pdfs`)).status, 404)
     assert.equal((await send(`${prefix}/import/pdfs`, { method: 'POST' })).status, 503)
   }
-  const miss = '/api/libraries/lib/songs/s1/history/invalid'
+  const miss = '/api/v2/libraries/lib/songs/s1/history/invalid'
   await send(miss, { method: 'HEAD' })
   assert.deepEqual(assetRequests, [`HEAD ${miss}`])
 })
@@ -436,23 +454,23 @@ test('route families keep their own ID rules on canonical paths and aliases', as
   const entry = '0'.repeat(26)
   // Without storage a matched handler answers 503. Only a routing miss reaches assets.
   for (const path of [
-    `/api/churches/${long}/teams`,
-    `/api/churches/c/activity/batch/${entry}`,
-    '/api/churches/c/invites/old-id',
-    `/api/email-imports/${'I'.repeat(26)}/leader`,
-    `/api/libraries/lib/songs/s/history/${entry}`,
-    `/api/libraries/lib/library/songs/s/history/${entry}`,
-    `/api/teams/t/songs/s/history/${entry}`,
-    `/api/teams/t/library/songs/s/history/${entry}`,
+    `/api/v2/churches/${long}/teams`,
+    `/api/v2/churches/c/activity/batch/${entry}`,
+    '/api/v2/churches/c/invites/old-id',
+    `/api/v2/email-imports/${'I'.repeat(26)}/leader`,
+    `/api/v2/libraries/lib/songs/s/history/${entry}`,
+    `/api/v2/libraries/lib/library/songs/s/history/${entry}`,
+    `/api/v2/teams/t/songs/s/history/${entry}`,
+    `/api/v2/teams/t/library/songs/s/history/${entry}`,
   ])
     assert.equal((await send(path)).status, 503, path)
   const misses = [
-    `/api/churches/${long}/activity`,
-    `/api/churches/c/activity/batch/${'I'.repeat(26)}`,
-    '/api/churches/c/invites/old%2Fid',
-    `/api/email-imports/${'a'.repeat(26)}/leader`,
-    `/api/libraries/lib/library/songs/${long}/history/${entry}`,
-    `/api/teams/t/songs/s/history/${'I'.repeat(26)}`,
+    `/api/v2/churches/${long}/activity`,
+    `/api/v2/churches/c/activity/batch/${'I'.repeat(26)}`,
+    '/api/v2/churches/c/invites/old%2Fid',
+    `/api/v2/email-imports/${'a'.repeat(26)}/leader`,
+    `/api/v2/libraries/lib/library/songs/${long}/history/${entry}`,
+    `/api/v2/teams/t/songs/s/history/${'I'.repeat(26)}`,
   ]
   for (const path of misses) await send(path)
   assert.deepEqual(
@@ -464,27 +482,27 @@ test('route families keep their own ID rules on canonical paths and aliases', as
 test('church routes keep method errors, cache policies and path boundaries', async () => {
   const { send, assetRequests } = setup()
   for (const path of [
-    '/api/churches',
-    '/api/churches/a/teams/t/name',
-    '/api/church-invites/lookup',
-    '/api/church-invites/join',
+    '/api/v2/churches',
+    '/api/v2/churches/a/teams/t/name',
+    '/api/v2/church-invites/lookup',
+    '/api/v2/church-invites/join',
   ]) {
     const response = await send(path, { method: 'HEAD' })
     assert.equal(response.status, 503)
     assert.equal(response.headers.get('Cache-Control'), 'no-store')
     assert.equal(response.headers.get('Vary'), null)
   }
-  for (const path of ['/api/churches/c/activity', '/api/churches/c/activity/digest']) {
+  for (const path of ['/api/v2/churches/c/activity', '/api/v2/churches/c/activity/digest']) {
     const response = await send(path, { method: 'HEAD' })
     assert.equal(response.status, 405)
     assert.equal(response.headers.get('Cache-Control'), 'private, no-store')
     assert.equal(response.headers.get('Vary'), 'Authorization')
   }
   const misses = [
-    '/api/churches/c/activity/batch/invalid',
-    '/api/churches/c/teams/t/people/',
-    '/api/churches/c%2Fd',
-    '/api/teams/t/data/',
+    '/api/v2/churches/c/activity/batch/invalid',
+    '/api/v2/churches/c/teams/t/people/',
+    '/api/v2/churches/c%2Fd',
+    '/api/v2/teams/t/data/',
   ]
   for (const path of misses) await send(path)
   assert.deepEqual(
@@ -496,16 +514,16 @@ test('church routes keep method errors, cache policies and path boundaries', asy
 test('share and overlay routes leave unrelated paths and non-GET setlist links to assets', async () => {
   const { send, assetRequests } = setup()
   const misses = [
-    '/api/shares/guess',
-    '/api/shares/sh_aaaaaaaaaaaaaaaaaaaaaa/',
-    '/api/shares/sh_aaaaaaaaaaaaaaaaaaaaa%61',
-    '/api/account/overlays/',
-    '/api/account/other',
-    '/api/setlists/a%2Fb/access',
-    `/api/setlists/${'a'.repeat(65)}/access`,
+    '/api/v2/shares/guess',
+    '/api/v2/shares/sh_aaaaaaaaaaaaaaaaaaaaaa/',
+    '/api/v2/shares/sh_aaaaaaaaaaaaaaaaaaaaa%61',
+    '/api/v2/account/overlays/',
+    '/api/v2/account/other',
+    '/api/v2/setlists/a%2Fb/access',
+    `/api/v2/setlists/${'a'.repeat(65)}/access`,
   ]
   for (const path of misses) await send(path)
-  const access = '/api/setlists/team-set/access'
+  const access = '/api/v2/setlists/team-set/access'
   for (const method of ['POST', 'HEAD']) await send(access, { method })
   assert.deepEqual(assetRequests, [
     ...misses.map(path => `GET ${path}`),

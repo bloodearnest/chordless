@@ -83,12 +83,13 @@ export function upgradeSchema(transaction: IDBTransaction, oldVersion: number): 
  * which `legacyFile` says.
  */
 function upgradeRecords(transaction: IDBTransaction, oldVersion: number) {
-  // (the step of version 16 writes the same records, in callbacks: those of 18 are made once it has asked for all of its writes)
-  if (oldVersion < 16) {
-    migrateSpaceData(transaction, () => renameFields(transaction))
-  } else if (oldVersion < 18) {
-    renameFields(transaction)
+  const rename = () => {
+    if (oldVersion < 18) renameFields(transaction)
+    renameSyncedFields(transaction)
   }
+  // (the step of version 16 writes the same records, in callbacks: those of 18 and 19 are made once it has asked for all of its writes)
+  if (oldVersion < 16) migrateSpaceData(transaction, rename)
+  else rename()
   if (oldVersion < 15) {
     migrateMelodiesToScores(transaction)
   }
@@ -161,25 +162,52 @@ function migrateSpaceData(tx: IDBTransaction, written: () => void): void {
  * `cues`. Each keeps its place among the fields: a person's own songs in a setlist are hashed as they are written (overlay-sync.ts).
  */
 function renameFields(transaction: IDBTransaction): void {
-  const named = (record: object, names: Record<string, string>) =>
-    Object.fromEntries(
-      Object.entries(record).map(([field, value]) => [names[field] ?? field, value])
-    )
-  const each = (store: string, change: (record: Record<string, unknown>) => object) => {
-    const read = transaction.objectStore(store).openCursor()
-    read.onsuccess = () => {
-      const cursor = read.result
-      if (!cursor) return
-      cursor.update(change(cursor.value))
-      cursor.continue()
+  eachRecord(transaction, 'songs', songNamed)
+  eachRecord(transaction, 'setlists', setlistNamed)
+}
+
+/**
+ * Version 19: what is sent to the library has those names too, so the library's index of its songs does, and each edit that waits to be sent:
+ * the record it makes, the one it was made from, and those that were sent with no answer.
+ */
+function renameSyncedFields(transaction: IDBTransaction): void {
+  eachRecord(transaction, 'song_index', songNamed)
+  eachRecord(transaction, 'space_outbox', waiting => {
+    const change = waiting.change as Fields
+    const named = { song: songNamed, setlist: setlistNamed }[change.kind as string]
+    if (!named) return waiting
+    const now = (record: unknown) => (record ? named(record as Fields) : record)
+    return {
+      ...waiting,
+      base: now(waiting.base),
+      change: { ...change, ...(change.record ? { record: now(change.record) } : {}) },
+      ...(Array.isArray(waiting.attempts) ? { attempts: waiting.attempts.map(now) } : {}),
     }
+  })
+}
+
+type Fields = Record<string, unknown>
+const named = (record: object, names: Record<string, string>): Fields =>
+  Object.fromEntries(Object.entries(record).map(([field, value]) => [names[field] ?? field, value]))
+const songNamed = (song: Fields) =>
+  named(song, { variantOf: 'versionOf', variantLabel: 'versionLabel' })
+const setlistNamed = (setlist: Fields): Fields =>
+  Array.isArray(setlist.songs)
+    ? { ...setlist, songs: setlist.songs.map(entry => named(entry, { annotations: 'cues' })) }
+    : setlist
+
+function eachRecord(
+  transaction: IDBTransaction,
+  store: string,
+  change: (record: Fields) => object
+): void {
+  const read = transaction.objectStore(store).openCursor()
+  read.onsuccess = () => {
+    const cursor = read.result
+    if (!cursor) return
+    cursor.update(change(cursor.value))
+    cursor.continue()
   }
-  each('songs', song => named(song, { variantOf: 'versionOf', variantLabel: 'versionLabel' }))
-  each('setlists', setlist =>
-    Array.isArray(setlist.songs)
-      ? { ...setlist, songs: setlist.songs.map(entry => named(entry, { annotations: 'cues' })) }
-      : setlist
-  )
 }
 
 /** Version 15: the records of the `melodies` store are put in `scores`, and the old store goes */

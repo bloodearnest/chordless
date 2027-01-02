@@ -18,7 +18,7 @@ import { svgToPdf } from './score-svg-pdf.ts'
 import { chartPdf } from './text-pdf.ts'
 
 const DAY = 24 * 60 * 60 * 1000
-const FILES = '/api/song-imports/files'
+const FILES = '/api/v2/song-imports/files'
 const PDF = 'application/pdf'
 const bytesOf = (text: string) => new TextEncoder().encode(text).buffer as ArrayBuffer
 
@@ -132,7 +132,7 @@ function setUp() {
     return (await response.json()) as { import: Waiting; joined: boolean }
   }
   const list = async (who = 'me') => {
-    const response = await send(who, 'GET', '/api/song-imports')
+    const response = await send(who, 'GET', '/api/v2/song-imports')
     assert.equal(response.status, 200)
     assert.equal(response.headers.get('Cache-Control'), 'private, no-store')
     return ((await response.json()) as { imports: Waiting[] }).imports
@@ -168,7 +168,7 @@ test('the ChordPro and the lead sheet of a song find each other by CCLI number, 
     assert.deepEqual(song.chart, { key: 'G', name: 'holy.cho' })
     assert.deepEqual(song.sheet, { key: 'C', name: 'holy.pdf' })
 
-    const whole = (await (await send('me', 'GET', `/api/song-imports/${song.id}`)).json()) as {
+    const whole = (await (await send('me', 'GET', `/api/v2/song-imports/${song.id}`)).json()) as {
       chordpro: string
       musicxml: string
     }
@@ -237,7 +237,7 @@ test('an arrangement of somebody’s own is not SongSelect’s, whatever comes f
     send(
       who,
       'PATCH',
-      `/api/song-imports/${id}`,
+      `/api/v2/song-imports/${id}`,
       bytesOf(JSON.stringify({ own })),
       'application/json'
     )
@@ -271,7 +271,7 @@ test('a title comes from the chart, else what was said with it, else its file’
   const { import: sheet } = await add('name=My%20Hymn.pdf', sheetPdf)
   assert.equal(sheet.title, 'My Hymn')
   assert.equal((await add('', sheetPdf)).import.title, 'Untitled')
-  const read = await send('me', 'GET', `/api/song-imports/${sheet.id}`)
+  const read = await send('me', 'GET', `/api/v2/song-imports/${sheet.id}`)
   assert.equal(((await read.json()) as { chordpro: string | null }).chordpro, null)
   // (and what a chart says of itself is cut short, and a CCLI number that is none is not one)
   const long = await add('', chart('x'.repeat(5000), '{ccli: none}'))
@@ -284,7 +284,7 @@ test('nobody else sees them, or can add to them, take them or remove them', asyn
   const { import: song } = await add('', chart('Mine', '{ccli: 1}'))
   await add('ccli=1', sheetPdf)
   assert.deepEqual(await list('you'), [])
-  const path = `/api/song-imports/${song.id}`
+  const path = `/api/v2/song-imports/${song.id}`
   assert.equal((await send('you', 'GET', path)).status, 404)
   assert.equal(
     (await send('you', 'POST', `${FILES}?import=${song.id}`, bytesOf(chart('X')))).status,
@@ -309,7 +309,7 @@ test('nobody else sees them, or can add to them, take them or remove them', asyn
         VALUES (?, 'song', 'ccli-1', 'Mine', 1, ?)`)
       .run(`lib-${who}`, at)
   }
-  const pdf = (who: string) => `/api/libraries/lib-${who}/songs/song/pdf`
+  const pdf = (who: string) => `/api/v2/libraries/lib-${who}/songs/song/pdf`
   assert.equal((await send('you', 'PUT', `${pdf('you')}?import=${song.id}`)).status, 404)
   assert.equal((await send('me', 'PUT', `${pdf('me')}?import=${song.id}`)).status, 200)
   const kept = await (await send('me', 'GET', pdf('me'))).arrayBuffer()
@@ -325,14 +325,14 @@ test('one that is saved or removed goes, with its files', async () => {
   await add('title=Holy', sheetPdf)
   await add('', chart('Stays'))
   assert.equal(objects.size, 3)
-  assert.equal((await send('me', 'DELETE', `/api/song-imports/${song.id}`)).status, 200)
+  assert.equal((await send('me', 'DELETE', `/api/v2/song-imports/${song.id}`)).status, 200)
   assert.deepEqual(
     (await list()).map(each => each.title),
     ['Stays']
   )
   assert.equal(objects.size, 1)
   // (again, from another tab, is no failure)
-  assert.equal((await send('me', 'DELETE', `/api/song-imports/${song.id}`)).status, 200)
+  assert.equal((await send('me', 'DELETE', `/api/v2/song-imports/${song.id}`)).status, 200)
 })
 
 const PRINTED = ['Verse 1', 'G         D', 'The river runs away', 'G C hold D', 'and on']
@@ -353,7 +353,9 @@ test('a PDF of a chart is kept as the ChordPro that is read from it, and not as 
     [...objects.keys()].map(key => key.split('.').at(-1)),
     ['cho']
   )
-  const { chordpro } = (await (await send('me', 'GET', `/api/song-imports/${song.id}`)).json()) as {
+  const { chordpro } = (await (
+    await send('me', 'GET', `/api/v2/song-imports/${song.id}`)
+  ).json()) as {
     chordpro: string
   }
   const { chordpro: read, fromPdf, unsure } = readMarks(chordpro)
@@ -376,7 +378,7 @@ test('SongSelect’s chord sheet PDF is its ChordPro until that comes, and never
   assert.equal(song.ccli, '7777')
   const textOf = async () =>
     (
-      (await (await send('me', 'GET', `/api/song-imports/${song.id}`)).json()) as {
+      (await (await send('me', 'GET', `/api/v2/song-imports/${song.id}`)).json()) as {
         chordpro: string
       }
     ).chordpro
@@ -432,11 +434,11 @@ test('what is not a song is refused, and nothing is kept of it', async () => {
   assert.deepEqual(await list(), [])
   assert.equal(objects.size, 0)
 
-  assert.equal((await send(null, 'GET', '/api/song-imports')).status, 401)
-  assert.equal((await send('me', 'HEAD', '/api/song-imports')).status, 404)
-  assert.equal((await send('me', 'PUT', '/api/song-imports')).status, 404)
+  assert.equal((await send(null, 'GET', '/api/v2/song-imports')).status, 401)
+  assert.equal((await send('me', 'HEAD', '/api/v2/song-imports')).status, 404)
+  assert.equal((await send('me', 'PUT', '/api/v2/song-imports')).status, 404)
   env.SONG_BUCKET = undefined
-  assert.equal((await send('me', 'GET', '/api/song-imports')).status, 503)
+  assert.equal((await send('me', 'GET', '/api/v2/song-imports')).status, 503)
 })
 
 test('an account has so many waiting and no more, and can still add to one of them', async () => {
@@ -466,7 +468,7 @@ test('files that come for one song at once, from two devices, are both kept', as
   assert.deepEqual(others, [])
   assert.equal(after?.version, 3)
   assert.ok(after?.sheet)
-  const read = await send('me', 'GET', `/api/song-imports/${song.id}`)
+  const read = await send('me', 'GET', `/api/v2/song-imports/${song.id}`)
   assert.match(((await read.json()) as { chordpro: string }).chordpro, /\[C\]New/)
 
   // One that is changed every time it is looked at is given up on, and says so
@@ -481,7 +483,7 @@ test('files that come for one song at once, from two devices, are both kept', as
     409
   )
   const own = bytesOf('{"own":true}')
-  const path = `/api/song-imports/${song.id}`
+  const path = `/api/v2/song-imports/${song.id}`
   assert.equal((await send('me', 'PATCH', path, own, 'application/json')).status, 409)
 })
 
@@ -489,7 +491,7 @@ test('a song whose file is not in storage is an error, not a song without one', 
   const { add, send, objects } = setUp()
   const { import: song } = await add('', chart('Holy'))
   objects.clear()
-  assert.equal((await send('me', 'GET', `/api/song-imports/${song.id}`)).status, 500)
+  assert.equal((await send('me', 'GET', `/api/v2/song-imports/${song.id}`)).status, 500)
 })
 
 test('the daily sweep takes the songs that waited too long, and files with no song', async () => {

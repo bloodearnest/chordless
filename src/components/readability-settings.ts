@@ -134,7 +134,7 @@ export class ReadabilitySettings extends LitElement {
       <div class="summary">
         <span class="chips" role="img" aria-label=${t('colours-summary-label')}>
           ${TEXT_COLOURS.map(field => chip(shownColour(this._theme, this._colours, field)))}
-          ${tint(this._colours.chord_tint)} ${tint(this._colours.annotation_tint)}
+          ${tint(this._colours.chord_tint)} ${tint(this._colours.cue_tint)}
         </span>
         <button
           class="btn"

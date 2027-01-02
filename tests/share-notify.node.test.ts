@@ -30,7 +30,7 @@ function rig() {
       key: 'D',
       tempo: null,
       notes: '',
-      annotations: [],
+      cues: [],
       extra: {},
     },
   ])
@@ -176,14 +176,14 @@ test('a setlist written through the Worker rings the room of its live share', as
         key: 'D',
         tempo: null,
         notes: '',
-        annotations: [],
+        cues: [],
         extra: {},
       },
     ],
   }
   const send = (ops: unknown[]) =>
     handleRequest(
-      new Request('https://example.test/api/account/setlists/batch', {
+      new Request('https://example.test/api/v2/account/setlists/batch', {
         method: 'POST',
         headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
         body: JSON.stringify({ ops }),

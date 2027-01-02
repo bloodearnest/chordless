@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import { setup } from './library-activity-setup.ts'
 import { libraryRequest } from './library-request.ts'
 
-const HISTORY = '/api/libraries/lib/songs/s1/history'
+const HISTORY = '/api/v2/libraries/lib/songs/s1/history'
 type Entry = {
   id: string
   kind: string
@@ -60,8 +60,8 @@ test('the history and a revision are not for outsiders, other songs or other lib
   const get = async (account: string, path: string) =>
     (await call(libraryRequest, account, 'GET', path)).status
   assert.equal(await get('outsider', HISTORY), 404)
-  assert.equal(await get('admin', '/api/libraries/lib/songs/nothing/history'), 404)
-  assert.equal(await get('admin', '/api/libraries/mine/songs/s1/history'), 404)
+  assert.equal(await get('admin', '/api/v2/libraries/lib/songs/nothing/history'), 404)
+  assert.equal(await get('admin', '/api/v2/libraries/mine/songs/s1/history'), 404)
   const { entries } = await list('reader')
   assert.equal(await get('outsider', `${HISTORY}/${entries[0].id}`), 404)
   assert.equal(await get('reader', `${HISTORY}/${'0'.repeat(26)}`), 404)
@@ -96,7 +96,7 @@ test('an admin restores an earlier chart, as a new entry that can itself be undo
   assert.equal((await restore('admin', before[1], { baseVersion: 3 })).status, 409)
   assert.equal((await restore('admin', before[1], {})).status, 400)
   assert.equal(
-    (await restore('admin', before[1], { baseVersion: 4, keepAsVariant: {} })).status,
+    (await restore('admin', before[1], { baseVersion: 4, keepAsVersion: {} })).status,
     400
   )
   assert.equal((await list('admin')).song.version, 4)
@@ -134,17 +134,17 @@ test('a restore can keep the current chart as a version of the song, in the same
   const before = (await list('admin')).entries
   const done = await call(libraryRequest, 'admin', 'POST', `${HISTORY}/${before[3].id}/restore`, {
     baseVersion: 4,
-    keepAsVariant: { label: 'Edited by Wendy' },
+    keepAsVersion: { label: 'Edited by Wendy' },
   })
   assert.equal(done.status, 200)
-  const { song, variant: version } = (await done.json()) as {
+  const { song, kept: version } = (await done.json()) as {
     song: Song
-    variant: Song & { variantOf: string; variantLabel: string }
+    kept: Song & { versionOf: string; versionLabel: string }
   }
   assert.equal(song.version, 5)
   assert.notEqual(version.songUuid, 's1')
-  assert.equal(version.variantOf, 's1')
-  assert.equal(version.variantLabel, 'Edited by Wendy')
+  assert.equal(version.versionOf, 's1')
+  assert.equal(version.versionLabel, 'Edited by Wendy')
   assert.equal(version.isDefault, false)
   assert.equal(version.version, 1)
   // (the version has the chart the song had, in an object of its own; the song has the old one)
@@ -153,7 +153,7 @@ test('a restore can keep the current chart as a version of the song, in the same
   const kinds = entries().filter(each => each.song === version.songUuid || each.kind === 'revert')
   assert.deepEqual(
     kinds.map(each => each.kind),
-    ['revert', 'variant']
+    ['revert', 'version']
   )
   assert.equal(JSON.parse(kinds[0].summary).keptAs, version.songUuid)
   // (the version has a history of its own)
@@ -162,37 +162,34 @@ test('a restore can keep the current chart as a version of the song, in the same
       libraryRequest,
       'reader',
       'GET',
-      `/api/libraries/lib/songs/${version.songUuid}/history`
+      `/api/v2/libraries/lib/songs/${version.songUuid}/history`
     )
   ).json()) as { entries: Entry[] }
   assert.deepEqual(
     own.entries.map(each => each.kind),
-    ['variant']
+    ['version']
   )
   // (one is kept for a song that is not the default, too: as a version of the default)
-  const kept = { ...meta, isDefault: false, variantOf: 's1', variantLabel: 'Edited by Wendy' }
+  const kept = { ...meta, isDefault: false, versionOf: 's1', versionLabel: 'Edited by Wendy' }
   assert.equal((await put('writer', version.songUuid, 1, kept, 'edited version')).status, 200)
   const second = await call(
     libraryRequest,
     'admin',
     'POST',
-    `/api/libraries/lib/songs/${version.songUuid}/history/${own.entries[0].id}/restore`,
+    `/api/v2/libraries/lib/songs/${version.songUuid}/history/${own.entries[0].id}/restore`,
     {
       baseVersion: 2,
-      keepAsVariant: { label: 'Again' },
+      keepAsVersion: { label: 'Again' },
     }
   )
   assert.equal(second.status, 200)
-  assert.equal(
-    ((await second.json()) as { variant: { variantOf: string } }).variant.variantOf,
-    's1'
-  )
+  assert.equal(((await second.json()) as { kept: { versionOf: string } }).kept.versionOf, 's1')
   assert.equal(sql.prepare('SELECT count(*) AS n FROM library_songs').get()?.n, 3)
 })
 
 test("a Personal library's owner restores their own song's chart, and nobody else's", async () => {
   const { meta, call, sql } = setup()
-  const song = '/api/libraries/mine/songs/m1'
+  const song = '/api/v2/libraries/mine/songs/m1'
   const put = (account: string, base: number | null, text: string) =>
     call(libraryRequest, account, 'PUT', song, {
       baseVersion: base,
@@ -274,7 +271,7 @@ test('a version cannot be kept when the current chart cannot be read, and a song
   const keep = (base: number) =>
     call(libraryRequest, 'admin', 'POST', `${HISTORY}/${entries[3].id}/restore`, {
       baseVersion: base,
-      keepAsVariant: { label: 'Kept' },
+      keepAsVersion: { label: 'Kept' },
     })
   // (the object the song points at has gone, or is not what its hash says, or the song points at none)
   const key = sql.prepare("SELECT bundle_ref AS k FROM library_songs WHERE song_uuid = 's1'").get()
@@ -294,7 +291,7 @@ test('a version cannot be kept when the current chart cannot be read, and a song
   )
   const done = await keep(6)
   assert.equal(done.status, 200)
-  const { variant: version } = (await done.json()) as { variant: { contentHash: string | null } }
+  const { kept: version } = (await done.json()) as { kept: { contentHash: string | null } }
   assert.equal(version.contentHash, null)
 })
 
@@ -304,7 +301,7 @@ test('a restore that loses a race to another save, or to losing the admin, chang
   const restore = () =>
     call(libraryRequest, 'admin', 'POST', `${HISTORY}/${entries[3].id}/restore`, {
       baseVersion: 4,
-      keepAsVariant: { label: 'Kept' },
+      keepAsVersion: { label: 'Kept' },
     })
   // (another device saves while the current chart is being copied: the restore is a conflict, and the version is not made)
   hooks.onPut = () => {
@@ -319,12 +316,12 @@ test('a restore that loses a race to another save, or to losing the admin, chang
   }
   const lost = await call(libraryRequest, 'admin', 'POST', `${HISTORY}/${entries[3].id}/restore`, {
     baseVersion: 5,
-    keepAsVariant: { label: 'Kept' },
+    keepAsVersion: { label: 'Kept' },
   })
   assert.equal(lost.status, 403)
   assert.equal(sql.prepare('SELECT count(*) AS n FROM library_songs').get()?.n, 1)
   assert.equal(
-    sql.prepare("SELECT count(*) AS n FROM activity WHERE kind IN ('revert', 'variant')").get()?.n,
+    sql.prepare("SELECT count(*) AS n FROM activity WHERE kind IN ('revert', 'version')").get()?.n,
     0
   )
 })
@@ -367,7 +364,7 @@ test('a conflicting restore in the same millisecond cannot keep a version', asyn
       `${HISTORY}/${entries[3].id}/restore`,
       {
         baseVersion: 4,
-        keepAsVariant: { label: 'Kept' },
+        keepAsVersion: { label: 'Kept' },
       }
     )
     assert.equal(response.status, 409)

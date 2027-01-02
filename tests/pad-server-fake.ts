@@ -63,7 +63,7 @@ export class FakePads {
 
   async handle(request: Request, role: PadRole): Promise<Response> {
     const path = new URL(request.url).pathname
-    const match = /^\/api\/libraries\/[^/]+\/(pads(?:\/.*)?)$/.exec(path)
+    const match = /^\/api\/v2\/libraries\/[^/]+\/(pads(?:\/.*)?)$/.exec(path)
     if (!match) return refuse(404, 'Not found')
     const rest = `/${match[1]}`
     const method = request.method

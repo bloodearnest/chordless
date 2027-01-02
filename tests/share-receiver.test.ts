@@ -235,7 +235,7 @@ describe('Receiving a link to a share the Worker keeps', () => {
           key: 'A',
           tempo: 90,
           notes: 'repeat 4x',
-          annotations: [],
+          cues: [],
         },
         ...(over.songs === 2
           ? [
@@ -246,7 +246,7 @@ describe('Receiving a link to a share the Worker keeps', () => {
                 key: 'C',
                 tempo: null,
                 notes: '',
-                annotations: [],
+                cues: [],
               },
             ]
           : []),
@@ -303,8 +303,8 @@ describe('Receiving a link to a share the Worker keeps', () => {
       body: { kind: 'text', text: 'Slowly' },
       modified: '2026-12-27',
     }
-    const [song] = data.setlist.songs as { annotations: unknown[] }[]
-    if (song) song.annotations = [good, { id: 'no-body' }, 'junk']
+    const [song] = data.setlist.songs as { cues: unknown[] }[]
+    if (song) song.cues = [good, { id: 'no-body' }, 'junk']
     const opened = await open(worker(data).fetchFile)
     expect(opened.state === 'ready' && opened.setlist.songs[0]?.cues).to.deep.equal([good])
   })
@@ -333,7 +333,7 @@ describe('Receiving a link to a share the Worker keeps', () => {
     await open(worker().fetchFile)
     const { fetchFile, calls } = worker(body(), '"def"')
     await reloadShare(ID, { fetchFile })
-    expect(calls[0].url).to.contain('/api/shares/')
+    expect(calls[0].url).to.contain('/api/v2/shares/')
     // (as it is now, not as the Worker's cache has it: no tag is sent, and the new one is kept)
     expect(new Headers(calls[0].init?.headers).get('If-None-Match')).to.equal(null)
     const { setlists } = await inside()
@@ -345,7 +345,7 @@ describe('Receiving a link to a share the Worker keeps', () => {
     const result = await openShare(ID, { fetchFile })
     if (result.state !== 'ready') throw new Error(result.state)
     expect(result.fresh).to.equal(true)
-    expect(calls[0].url).to.equal(`/api/shares/${ID}`)
+    expect(calls[0].url).to.equal(`/api/v2/shares/${ID}`)
     const setlist = must(await result.db.getSetlist(shareSetlistId(ID)))
     expect(setlist.songs).to.have.length(1)
     expect(setlist.songs[0]).to.include({ key: 'A', notes: 'repeat 4x', order: 0 })

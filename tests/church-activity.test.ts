@@ -130,7 +130,7 @@ describe('church-activity', () => {
           { id: 'p2', name: null, email: 'ann@example.com', role: 'reader', joinedAt: 'x' },
           { id: 'p3', name: null, role: 'reader', joinedAt: 'x' },
         ])
-      if (url.pathname.startsWith('/api/churches/slow/')) {
+      if (url.pathname.startsWith('/api/v2/churches/slow/')) {
         await slow
         return json(url.pathname.endsWith('/new') ? { count: 9 } : { enabled: true })
       }
@@ -195,7 +195,7 @@ describe('church-activity', () => {
     ])
     expect($(el, '.detail')?.textContent).to.equal('“Amazing grace” → “Amazing Grace”')
     const first = calls.find(call => call.path.endsWith('/activity'))
-    expect(first?.path).to.equal('/api/churches/c1/activity')
+    expect(first?.path).to.equal('/api/v2/churches/c1/activity')
     expect(first?.query.has('kinds')).to.equal(false)
   })
 
@@ -305,7 +305,7 @@ describe('church-activity', () => {
       'Oceans',
       'a song that is no longer here',
     ])
-    expect(calls.at(-1)?.path).to.equal('/api/churches/c1/activity/batch/B1')
+    expect(calls.at(-1)?.path).to.equal('/api/v2/churches/c1/activity/batch/B1')
     ;($(el, '.open-batch') as HTMLElement).click()
     await el.updateComplete
     expect($(el, '.batch')).to.equal(null)
@@ -485,7 +485,7 @@ describe('church-activity', () => {
       const el = await link()
       expect($(el, 'a')?.getAttribute('href')).to.equal('/account/church/c1/activity')
       expect($(el, '.new')?.textContent).to.equal('4 new since you last looked')
-      expect(calls.at(-1)?.path).to.equal('/api/churches/c1/activity/new')
+      expect(calls.at(-1)?.path).to.equal('/api/v2/churches/c1/activity/new')
     })
 
     it('is a link still, with no count, when there is none or it cannot be had', async () => {
@@ -542,7 +542,7 @@ describe('church-activity', () => {
       await waitUntil(() => digest, 'the choice')
       await el.updateComplete
       expect(box(el).checked).to.equal(true)
-      expect(calls.at(-1)?.path).to.equal('/api/churches/c1/activity/digest')
+      expect(calls.at(-1)?.path).to.equal('/api/v2/churches/c1/activity/digest')
       box(el).click()
       await waitUntil(() => !digest, 'off again')
     })

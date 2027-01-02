@@ -26,9 +26,11 @@
 
 import { callApi } from '../account/call-api.ts'
 import { TeamError, type WorkerConnection } from '../account/worker-call.ts'
+import type { SetlistEntry } from '../data-types.ts'
 import type { ChordlessDB } from '../db.ts'
-import { type EntryOutside, entryHere, entryOutside } from '../field-names.ts'
+import '../storage-names.ts'
 import { withoutRetired } from '../library/song-user-prefs.ts'
+import { itemBefore } from '../old-names.ts'
 import { SetlistStateTakenEvent } from '../setlist/local-state.ts'
 import { sha256Hex } from '../utils/bytes.ts'
 import { PERSONAL_PREFERENCE_KEYS } from './personal-preference-keys.ts'
@@ -158,7 +160,7 @@ async function collect({
   for (const setlist of await db.getAllSetlists()) {
     const key = `setlist:${setlist.id}`
     const state = readJson(storage, stateKey(setlist.id))
-    const local = setlist.songs.filter(entry => entry.local).map(entryOutside)
+    const local = setlist.songs.filter(entry => entry.local)
     if (state === undefined && local.length === 0 && !unknown[key]) continue
     const known: Record<string, unknown> = {
       ...(state === undefined ? {} : { state }),
@@ -211,7 +213,7 @@ async function take(
     else storage.setItem(stateKey(id), JSON.stringify(body.state))
     if (storage.getItem(stateKey(id)) !== before)
       globalThis.dispatchEvent?.(new SetlistStateTakenEvent(id))
-    const local = Array.isArray(body.local) ? (body.local as EntryOutside[]).map(entryHere) : []
+    const local = Array.isArray(body.local) ? (body.local as SetlistEntry[]) : []
     const kept = setlist.songs.filter(entry => !entry.local)
     const same =
       JSON.stringify(setlist.songs.filter(entry => entry.local)) === JSON.stringify(local)
@@ -315,6 +317,14 @@ function combined(there: unknown, here: unknown): unknown {
 
 const hashOf = (body: Record<string, unknown>) => sha256Hex(JSON.stringify(body))
 
+/** Whether one of these remembered hashes is of the item as it was written before its fields had the names they have now (old-names.ts) */
+async function asBefore(key: ItemKey, body: Record<string, unknown>, remembered: string[]) {
+  if (!remembered.length) return false
+  for (const before of itemBefore(key, body))
+    if (remembered.includes(await hashOf(before))) return true
+  return false
+}
+
 /** What a sync did */
 export interface OverlaySyncReport {
   sent: number
@@ -336,7 +346,7 @@ export async function syncOverlays(input: OverlayInput): Promise<OverlaySyncRepo
   await takeWhatIsKnownNow(input)
 
   for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
-    const remote: Remote = await callApi('GET /api/account/overlays', {}, connection)
+    const remote: Remote = await callApi('GET /api/v2/account/overlays', {}, connection)
     const document = withoutRetiredPrefs(structuredClone(remote.body))
     // (a document with a song's capo in it is written again without)
     const cleaned = JSON.stringify(document) !== JSON.stringify(remote.body)
@@ -359,6 +369,15 @@ export async function syncOverlays(input: OverlayInput): Promise<OverlaySyncRepo
       const isSame =
         here && remoteBody && stableStringify(remoteBody) === stableStringify(here.body)
       const remoteHash = isSame ? here.hash : sentHash
+      const last = seen[key]
+      if (last && last !== here?.hash && last !== remoteHash) {
+        // (remembered by the names of before: what is the same but for them was changed by nobody)
+        if (here && (await asBefore(key, here.body, [last]))) seen[key] = here.hash
+        else if (remoteBody && remoteHash && (await asBefore(key, remoteBody, [last])))
+          seen[key] = remoteHash
+      }
+      if (remoteBody && remoteHash && (await asBefore(key, remoteBody, attempts[key] ?? [])))
+        attempts[key] = [remoteHash]
       if (remoteHash !== null && attempts[key]?.includes(remoteHash)) {
         seen[key] = remoteHash
         delete attempts[key]
@@ -422,7 +441,7 @@ export async function syncOverlays(input: OverlayInput): Promise<OverlaySyncRepo
     storage.setItem(attemptsKey(db.spaceId), JSON.stringify(attempts))
     try {
       await callApi(
-        'PUT /api/account/overlays',
+        'PUT /api/v2/account/overlays',
         { body: { baseVersion: remote.version, body: document } },
         connection
       )

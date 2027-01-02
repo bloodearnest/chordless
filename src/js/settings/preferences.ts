@@ -1,3 +1,4 @@
+import '../storage-names.ts'
 import { normalizePitch, type PitchId, pitchSemitones } from '../chart/instrument-pitch.ts'
 import { DEFAULT_NASHVILLE_MINOR, type NashvilleMinor, type NoteNames } from '../chart/transpose.ts'
 import { normalizeTuning, type Tuning } from '../chart/tuning.ts'
@@ -422,7 +423,7 @@ const chartColoursByTheme: Record<ChartTheme, ReturnType<typeof chartColours>> =
 const fontUi = textPreference('font_ui', 'default')
 const fontLyrics = textPreference('font_lyrics', 'default')
 const fontChords = textPreference('font_chords', 'default')
-const fontCues = textPreference('font_annotations', 'default')
+const fontCues = textPreference('font_cues', 'default')
 
 const setupDone = definePreference<boolean>({
   keys: ['setup-done'],

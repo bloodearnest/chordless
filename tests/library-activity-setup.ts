@@ -67,8 +67,8 @@ export function setup() {
     key: 'G',
     licence: null,
     isDefault: true,
-    variantOf: null,
-    variantLabel: '',
+    versionOf: null,
+    versionLabel: '',
   }
   const put = async (
     account: string,
@@ -79,7 +79,7 @@ export function setup() {
     extra: Record<string, unknown> = {}
   ) =>
     libraryRequest(
-      new Request(`https://example.test/api/libraries/lib/songs/${songUuid}`, {
+      new Request(`https://example.test/api/v2/libraries/lib/songs/${songUuid}`, {
         method: 'PUT',
         headers: {
           Authorization: `Bearer ${await signAccessToken({ accountId: account, sessionId: 's', email: `${account}@example.com` }, env)}`,
@@ -96,7 +96,7 @@ export function setup() {
     )
   const patch = async (account: string, songUuid: string, deleted: boolean, baseVersion: number) =>
     libraryRequest(
-      new Request(`https://example.test/api/libraries/lib/songs/${songUuid}`, {
+      new Request(`https://example.test/api/v2/libraries/lib/songs/${songUuid}`, {
         method: 'PATCH',
         headers: {
           Authorization: `Bearer ${await signAccessToken({ accountId: account, sessionId: 's', email: `${account}@example.com` }, env)}`,
@@ -106,7 +106,7 @@ export function setup() {
       }),
       env
     )
-  /** Any request to a handler, as an account: `call(libraryRequest, 'admin', 'GET', '/api/libraries/lib/songs/s1/history')` */
+  /** Any request to a handler, as an account: `call(libraryRequest, 'admin', 'GET', '/api/v2/libraries/lib/songs/s1/history')` */
   const call = async (
     handler: (request: Request, env: Env) => Promise<Response>,
     account: string,

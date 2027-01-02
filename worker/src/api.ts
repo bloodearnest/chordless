@@ -52,10 +52,10 @@ import { registerSongImports } from './song-import-api.ts'
 import { query, sql } from './sql.ts'
 import { captureRoute } from './trace.ts'
 
-const overlaysPath = '/api/account/overlays'
-const libraryPath = '/api/account/library'
+const overlaysPath = '/api/v2/account/overlays'
+const libraryPath = '/api/v2/account/library'
 const libraryAlias = `${libraryPath}/batch`
-const setlistsPath = '/api/account/setlists'
+const setlistsPath = '/api/v2/account/setlists'
 const batchPath = `${setlistsPath}/batch`
 const backgroundPath = `${setlistsPath}/background-batch`
 const personalPaths = new Set([
@@ -70,7 +70,7 @@ const personalPaths = new Set([
 // The deployed contract is fixed by the Worker build. Tests can exercise a future
 // retirement without changing the running policy or trusting a request header.
 type ApiVersions = { supported: readonly number[]; retired: readonly number[] }
-export const deployedApiVersions: ApiVersions = { supported: [1], retired: [] }
+export const deployedApiVersions: ApiVersions = { supported: [2], retired: [1] }
 export type ApiEnv = Env & { apiVersions?: ApiVersions }
 
 export type Api = {
@@ -100,7 +100,7 @@ export async function routeApi(
 ): Promise<Response | undefined> {
   // Hono maps HEAD to GET. The account route leaves HEAD to assets.
   const personal = personalPaths.has(path)
-  if (request.method === 'HEAD' && path === '/api/account') return undefined
+  if (request.method === 'HEAD' && path === '/api/v2/account') return undefined
   const response = await api.fetch(request, sessionDeps ? { ...env, sessionDeps } : env)
   if (
     response === unmatched ||
@@ -138,7 +138,7 @@ export const accountSchema = z.strictObject({
 })
 const account = {
   ...authenticated,
-  path: '/api/account',
+  path: '/api/v2/account',
   responses: {
     200: { description: 'The signed-in account', content: json(accountSchema) },
     ...authenticated.responses,
@@ -190,13 +190,11 @@ const compatibility = {
 export const internalRoutes: RouteConfig[] = [compatibility]
 api.get(compatibility.path, c => jsonResponse(c.env.apiVersions ?? deployedApiVersions))
 
-/** All business URLs today are v1. Resolve the URL major here when v2 ships. */
+/** A business address says its major (`/api/v2/…`), but for v1's, which have none. */
 export function retiredBusinessApi(path: string, env: ApiEnv) {
-  return (
-    path.startsWith('/api/') &&
-    path !== compatibility.path &&
-    (env.apiVersions ?? deployedApiVersions).retired.includes(1)
-  )
+  if (!path.startsWith('/api/') || path === compatibility.path) return false
+  const major = Number(/^\/api\/v(\d+)\//.exec(path)?.[1] ?? 1)
+  return (env.apiVersions ?? deployedApiVersions).retired.includes(major)
 }
 
 function signedInRoute(route: RouteConfig, handler: Handler<Api>) {

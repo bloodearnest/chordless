@@ -1,5 +1,5 @@
 /**
- * `GET /api/teams/<team>/live` with `Upgrade: websocket`: a device going live joins a church team's live room
+ * `GET /api/v2/teams/<team>/live` with `Upgrade: websocket`: a device going live joins a church team's live room
  * (live-relay.ts, docs/LIVE_SYNC.md), the same Durable Object the old teams used. Who may join is the church's to say: a member of the team's church, with their church role (a reader only listens).
  * Who is asking is the session cookie, which the browser sends with the upgrade; a page from before the cookie sends
  * its token in the subprotocol, since a browser cannot set `Authorization` on a WebSocket and a URL gets logged. A
@@ -16,7 +16,7 @@ import { type LiveAttachment, tokenFromProtocol } from './live-relay.ts'
 import { cookieHeaders } from './session-cookie.ts'
 import { query, sql } from './sql.ts'
 
-const PATH = /^\/api\/teams\/([A-Za-z0-9_-]{1,64})\/live$/
+const PATH = /^\/api\/v2\/teams\/([A-Za-z0-9_-]{1,64})\/live$/
 
 /** The team a church team's live path is for, or null if this is not one */
 export function churchLivePath(path: string): string | null {

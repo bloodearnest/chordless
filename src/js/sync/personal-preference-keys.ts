@@ -23,9 +23,4 @@ export const PERSONAL_PREFERENCE_KEYS = [
  * Settings an earlier build synced and none does now, so the Worker takes them from a device that still sends them and
  * leaves them out (the fonts are the device's: a phone and a tablet are read at different distances)
  */
-export const RETIRED_PREFERENCE_KEYS: readonly string[] = [
-  'font_ui',
-  'font_lyrics',
-  'font_chords',
-  'font_annotations',
-]
+export const RETIRED_PREFERENCE_KEYS: readonly string[] = ['font_ui', 'font_lyrics', 'font_chords']

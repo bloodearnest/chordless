@@ -18,7 +18,7 @@ import {
   removeSongImport,
 } from './song-imports.ts'
 
-const collection = '/api/song-imports'
+const collection = '/api/v2/song-imports'
 const files = `${collection}/files`
 const item = `${collection}/{importId}`
 const pattern = /^[0-9A-HJKMNP-TV-Z]{26}$/

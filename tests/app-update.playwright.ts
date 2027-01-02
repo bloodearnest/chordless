@@ -134,7 +134,7 @@ test('retirement on reconnect leaves the setlist open and offers update and repa
     const real = window.fetch
     window.fetch = async (input, init) =>
       String(input) === '/api/compatibility'
-        ? Response.json({ supported: [2], retired: [1] })
+        ? Response.json({ supported: [3], retired: [2] })
         : real(input, init)
     window.dispatchEvent(new Event('online'))
   })

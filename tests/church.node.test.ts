@@ -34,44 +34,47 @@ test('a signed-in person creates a church and its library, and only admins chang
       env
     )
   const data = { name: ' St Mary ', country: 'GB', city: 'York', licences: { extra: true } }
-  assert.equal((await call(null, 'GET', '/api/churches')).status, 401)
-  assert.equal((await call('admin', 'POST', '/api/churches', { ...data, city: '' })).status, 400)
+  assert.equal((await call(null, 'GET', '/api/v2/churches')).status, 401)
+  assert.equal((await call('admin', 'POST', '/api/v2/churches', { ...data, city: '' })).status, 400)
   // (the country is a two-letter ISO code: a name, a lower-case code or a code that is none is refused)
   for (const country of ['England', 'gb', 'UK', 'GBR', 'ZZ', ''])
     assert.equal(
-      (await call('admin', 'POST', '/api/churches', { ...data, country })).status,
+      (await call('admin', 'POST', '/api/v2/churches', { ...data, country })).status,
       400,
       country
     )
   assert.equal(
-    (await call('admin', 'POST', '/api/churches', { ...data, postcode: null, ccliLicence: '' }))
+    (await call('admin', 'POST', '/api/v2/churches', { ...data, postcode: null, ccliLicence: '' }))
       .status,
     201
   )
-  assert.equal((await call('admin', 'POST', '/api/churches', { ...data, name: 'x\n' })).status, 400)
-  assert.equal((await call('admin', 'POST', '/api/churches', { ...data, name: 1 })).status, 400)
   assert.equal(
-    (await call('admin', 'POST', '/api/churches', { ...data, name: 'x'.repeat(201) })).status,
+    (await call('admin', 'POST', '/api/v2/churches', { ...data, name: 'x\n' })).status,
     400
   )
-  assert.equal((await call('stranger', 'PUT', '/api/churches/missing', data)).status, 404)
-  assert.equal((await call('admin', 'DELETE', '/api/churches')).status, 404)
-  const response = await call('admin', 'POST', '/api/churches', data)
+  assert.equal((await call('admin', 'POST', '/api/v2/churches', { ...data, name: 1 })).status, 400)
+  assert.equal(
+    (await call('admin', 'POST', '/api/v2/churches', { ...data, name: 'x'.repeat(201) })).status,
+    400
+  )
+  assert.equal((await call('stranger', 'PUT', '/api/v2/churches/missing', data)).status, 404)
+  assert.equal((await call('admin', 'DELETE', '/api/v2/churches')).status, 404)
+  const response = await call('admin', 'POST', '/api/v2/churches', data)
   assert.equal(response.status, 201)
   const { id } = (await response.json()) as { id: string }
   const text = fillJson(64 * 1024, text => ({ text }))
   const update = (text: string) =>
-    call('admin', 'PUT', `/api/churches/${id}`, { ...data, licences: { text } })
+    call('admin', 'PUT', `/api/v2/churches/${id}`, { ...data, licences: { text } })
   assert.equal((await update(text)).status, 200)
   assert.equal((await update(`${text}x`)).status, 400)
   assert.equal(
     sql.prepare('SELECT licences FROM churches WHERE church_id = ?').get(id)?.licences,
     JSON.stringify({ text })
   )
-  await call('admin', 'PUT', `/api/churches/${id}`, data)
+  await call('admin', 'PUT', `/api/v2/churches/${id}`, data)
   assert.match(id, /^[0-9A-HJKMNP-TV-Z]{26}$/)
   assert.equal(sql.prepare('SELECT count(*) AS n FROM libraries WHERE church_id = ?').get(id)?.n, 1)
-  const teams = (await (await call('admin', 'GET', `/api/churches/${id}/teams`)).json()) as {
+  const teams = (await (await call('admin', 'GET', `/api/v2/churches/${id}/teams`)).json()) as {
     id: string
     name: string
     archivedAt: string | null
@@ -79,25 +82,28 @@ test('a signed-in person creates a church and its library, and only admins chang
   assert.equal(teams.length, 1)
   assert.equal(teams[0].name, 'St Mary Worship Team')
   assert.equal(
-    (await call('admin', 'POST', `/api/churches/${id}/teams`, { name: 'Evening' })).status,
+    (await call('admin', 'POST', `/api/v2/churches/${id}/teams`, { name: 'Evening' })).status,
     201
   )
   assert.equal(
-    (await call('admin', 'DELETE', `/api/churches/${id}/teams/${teams[0].id}`)).status,
+    (await call('admin', 'DELETE', `/api/v2/churches/${id}/teams/${teams[0].id}`)).status,
     204
   )
-  assert.equal((await call('admin', 'PUT', `/api/churches/${id}/teams/${teams[0].id}`)).status, 204)
+  assert.equal(
+    (await call('admin', 'PUT', `/api/v2/churches/${id}/teams/${teams[0].id}`)).status,
+    204
+  )
   const inviteResponse = await call(
     'admin',
     'POST',
-    `/api/churches/${id}/teams/${teams[0].id}/invites`,
+    `/api/v2/churches/${id}/teams/${teams[0].id}/invites`,
     { email: 'someone@example.com', role: 'reader' }
   )
   assert.equal(inviteResponse.status, 201)
   const invitation = (await inviteResponse.json()) as { code: string }
   assert.equal(
     (
-      await call('stranger', 'POST', '/api/church-invites/join', {
+      await call('stranger', 'POST', '/api/v2/church-invites/join', {
         teamId: teams[0].id,
         code: invitation.code,
       })
@@ -118,27 +124,30 @@ test('a signed-in person creates a church and its library, and only admins chang
   )
   assert.equal(
     (
-      await call('reader', 'POST', '/api/church-invites/join', {
+      await call('reader', 'POST', '/api/v2/church-invites/join', {
         teamId: teams[0].id,
         code: invitation.code,
       })
     ).status,
     404
   )
-  assert.equal((await call('admin', 'DELETE', `/api/churches/${id}/members/stranger`)).status, 204)
+  assert.equal(
+    (await call('admin', 'DELETE', `/api/v2/churches/${id}/members/stranger`)).status,
+    204
+  )
   assert.equal(
     sql.prepare('SELECT count(*) AS n FROM followed_teams WHERE account_id = ?').get('stranger')?.n,
     0
   )
   const adminInvite = (await (
-    await call('admin', 'POST', `/api/churches/${id}/teams/${teams[0].id}/invites`, {
+    await call('admin', 'POST', `/api/v2/churches/${id}/teams/${teams[0].id}/invites`, {
       email: 'reader@example.com',
       role: 'admin',
     })
   ).json()) as { code: string }
   assert.equal(
     (
-      await call('stranger', 'POST', '/api/church-invites/join', {
+      await call('stranger', 'POST', '/api/v2/church-invites/join', {
         teamId: teams[0].id,
         code: adminInvite.code,
       })
@@ -159,7 +168,7 @@ test('a signed-in person creates a church and its library, and only admins chang
     .run(id, 'reader', now)
   assert.equal(
     (
-      await call('reader', 'POST', '/api/church-invites/join', {
+      await call('reader', 'POST', '/api/v2/church-invites/join', {
         teamId: teams[0].id,
         code: adminInvite.code,
       })
@@ -172,17 +181,20 @@ test('a signed-in person creates a church and its library, and only admins chang
       .get(id, 'reader')?.role,
     'reader'
   )
-  assert.equal((await call('stranger', 'GET', `/api/churches/${id}`)).status, 404)
-  assert.equal((await call('reader', 'GET', `/api/churches/${id}`)).status, 200)
-  assert.equal((await call('reader', 'PUT', `/api/churches/${id}`, data)).status, 403)
-  assert.equal((await call('stranger', 'GET', `/api/churches/${id}/members`)).status, 404)
-  assert.equal((await call('stranger', 'GET', `/api/churches/${id}/teams`)).status, 404)
-  assert.equal((await call('admin', 'POST', `/api/churches/${id}/members`, {})).status, 404)
-  assert.equal((await call('admin', 'GET', `/api/churches/${id}/teams/${teams[0].id}`)).status, 404)
-  assert.equal((await call('admin', 'GET', '/api/church-invites/join')).status, 404)
+  assert.equal((await call('stranger', 'GET', `/api/v2/churches/${id}`)).status, 404)
+  assert.equal((await call('reader', 'GET', `/api/v2/churches/${id}`)).status, 200)
+  assert.equal((await call('reader', 'PUT', `/api/v2/churches/${id}`, data)).status, 403)
+  assert.equal((await call('stranger', 'GET', `/api/v2/churches/${id}/members`)).status, 404)
+  assert.equal((await call('stranger', 'GET', `/api/v2/churches/${id}/teams`)).status, 404)
+  assert.equal((await call('admin', 'POST', `/api/v2/churches/${id}/members`, {})).status, 404)
+  assert.equal(
+    (await call('admin', 'GET', `/api/v2/churches/${id}/teams/${teams[0].id}`)).status,
+    404
+  )
+  assert.equal((await call('admin', 'GET', '/api/v2/church-invites/join')).status, 404)
   assert.equal(
     (
-      await call('admin', 'POST', `/api/churches/${id}/teams/missing/invites`, {
+      await call('admin', 'POST', `/api/v2/churches/${id}/teams/missing/invites`, {
         email: 'a@example.com',
         role: 'reader',
       })
@@ -190,16 +202,16 @@ test('a signed-in person creates a church and its library, and only admins chang
     404
   )
   assert.equal(
-    (await call('admin', 'POST', `/api/churches/${id}/teams/${teams[0].id}/follow`)).status,
+    (await call('admin', 'POST', `/api/v2/churches/${id}/teams/${teams[0].id}/follow`)).status,
     404
   )
-  assert.equal((await call('reader', 'GET', `/api/churches/${id}/members`)).status, 200)
+  assert.equal((await call('reader', 'GET', `/api/v2/churches/${id}/members`)).status, 200)
   // an address is shown to an admin, for a person with no name, and to no one else
   sql
     .prepare('INSERT INTO account_emails (email, account_id, created_at) VALUES (?, ?, ?)')
     .run('reader@example.com', 'reader', new Date().toISOString())
   const listed = async (who: string) =>
-    (await (await call(who, 'GET', `/api/churches/${id}/members`)).json()) as {
+    (await (await call(who, 'GET', `/api/v2/churches/${id}/members`)).json()) as {
       id: string
       email: string | null
     }[]
@@ -208,13 +220,13 @@ test('a signed-in person creates a church and its library, and only admins chang
     'reader@example.com'
   )
   assert.equal((await listed('reader')).find(member => member.id === 'reader')?.email, null)
-  assert.equal((await call('reader', 'GET', `/api/churches/${id}/teams`)).status, 200)
+  assert.equal((await call('reader', 'GET', `/api/v2/churches/${id}/teams`)).status, 200)
   // a person does not choose their teams: only an admin puts someone on one, or takes them off, and only a member of the church
-  const people = `/api/churches/${id}/teams/${teams[0].id}/people`
+  const people = `/api/v2/churches/${id}/teams/${teams[0].id}/people`
   assert.equal((await call('reader', 'PUT', `${people}/reader`)).status, 404)
   assert.equal((await call('stranger', 'PUT', `${people}/reader`)).status, 404)
   assert.equal(
-    (await call('admin', 'PUT', `/api/churches/${id}/teams/missing/people/reader`)).status,
+    (await call('admin', 'PUT', `/api/v2/churches/${id}/teams/missing/people/reader`)).status,
     404
   )
   assert.equal((await call('admin', 'PUT', `${people}/outsider`)).status, 404, 'not of the church')
@@ -222,7 +234,7 @@ test('a signed-in person creates a church and its library, and only admins chang
   assert.equal((await call('admin', 'PUT', `${people}/reader`)).status, 204, 'again')
   const shown = async (who: string) =>
     (
-      (await (await call(who, 'GET', `/api/churches/${id}/teams`)).json()) as {
+      (await (await call(who, 'GET', `/api/v2/churches/${id}/teams`)).json()) as {
         id: string
         followed: number
         people?: string[]
@@ -236,16 +248,17 @@ test('a signed-in person creates a church and its library, and only admins chang
   assert.equal((await shown('reader'))[0].followed, 0, 'and now it is not')
   assert.equal((await call('admin', 'GET', people)).status, 404)
   assert.equal(
-    (await call('admin', 'PUT', `/api/churches/${id}/members/missing`, { role: 'reader' })).status,
+    (await call('admin', 'PUT', `/api/v2/churches/${id}/members/missing`, { role: 'reader' }))
+      .status,
     404
   )
   assert.equal(
-    (await call('admin', 'GET', `/api/churches/${id}/teams/${teams[0].id}/invites`)).status,
+    (await call('admin', 'GET', `/api/v2/churches/${id}/teams/${teams[0].id}/invites`)).status,
     404
   )
   assert.equal(
     (
-      await call('admin', 'POST', `/api/churches/${id}/teams/${teams[0].id}/invites`, {
+      await call('admin', 'POST', `/api/v2/churches/${id}/teams/${teams[0].id}/invites`, {
         role: 'owner',
         email: 'x@example.com',
       })
@@ -254,7 +267,7 @@ test('a signed-in person creates a church and its library, and only admins chang
   )
   assert.equal(
     (
-      await call('admin', 'POST', `/api/churches/${id}/teams/${teams[0].id}/invites`, {
+      await call('admin', 'POST', `/api/v2/churches/${id}/teams/${teams[0].id}/invites`, {
         role: 'reader',
         email: 'invalid',
       })
@@ -262,20 +275,20 @@ test('a signed-in person creates a church and its library, and only admins chang
     400
   )
   assert.equal(
-    (await call('reader', 'POST', `/api/churches/${id}/teams`, { name: 'No' })).status,
+    (await call('reader', 'POST', `/api/v2/churches/${id}/teams`, { name: 'No' })).status,
     403
   )
   assert.equal(
-    (await call('reader', 'DELETE', `/api/churches/${id}/teams/${teams[0].id}`)).status,
+    (await call('reader', 'DELETE', `/api/v2/churches/${id}/teams/${teams[0].id}`)).status,
     403
   )
-  assert.equal((await call('admin', 'DELETE', `/api/churches/${id}/teams/other`)).status, 404)
+  assert.equal((await call('admin', 'DELETE', `/api/v2/churches/${id}/teams/other`)).status, 404)
   // deleting for good: not by a reader, not a team that is in use, only an archived one, and it takes what it held with it
-  const doomed = `/api/churches/${id}/teams/${teams[0].id}?permanent`
+  const doomed = `/api/v2/churches/${id}/teams/${teams[0].id}?permanent`
   assert.equal((await call('reader', 'DELETE', doomed)).status, 403)
   assert.equal((await call('admin', 'DELETE', doomed)).status, 404)
   assert.equal(
-    (await call('admin', 'DELETE', `/api/churches/${id}/teams/${teams[0].id}`)).status,
+    (await call('admin', 'DELETE', `/api/v2/churches/${id}/teams/${teams[0].id}`)).status,
     204
   )
   assert.equal((await call('admin', 'DELETE', doomed)).status, 204)
@@ -284,29 +297,33 @@ test('a signed-in person creates a church and its library, and only admins chang
     0
   )
   assert.equal(
-    (await call('admin', 'PUT', `/api/churches/${id}/members/reader`, { role: 'owner' })).status,
+    (await call('admin', 'PUT', `/api/v2/churches/${id}/members/reader`, { role: 'owner' })).status,
     400
   )
 
   assert.equal(
-    (await call('reader', 'PUT', `/api/churches/${id}/members/admin`, { role: 'reader' })).status,
+    (await call('reader', 'PUT', `/api/v2/churches/${id}/members/admin`, { role: 'reader' }))
+      .status,
     403
   )
   assert.equal(
-    (await call('admin', 'PUT', `/api/churches/${id}/members/admin`, { role: 'reader' })).status,
+    (await call('admin', 'PUT', `/api/v2/churches/${id}/members/admin`, { role: 'reader' })).status,
     409
   )
-  assert.equal((await call('admin', 'DELETE', `/api/churches/${id}/members/admin`)).status, 409)
+  assert.equal((await call('admin', 'DELETE', `/api/v2/churches/${id}/members/admin`)).status, 409)
   assert.equal(
-    (await call('admin', 'PUT', `/api/churches/${id}/members/reader`, { role: 'admin' })).status,
+    (await call('admin', 'PUT', `/api/v2/churches/${id}/members/reader`, { role: 'admin' })).status,
     204
   )
   assert.equal(
-    (await call('admin', 'PUT', `/api/churches/${id}/members/admin`, { role: 'reader' })).status,
+    (await call('admin', 'PUT', `/api/v2/churches/${id}/members/admin`, { role: 'reader' })).status,
     204
   )
-  assert.equal((await call('reader', 'DELETE', `/api/churches/${id}/members/admin`)).status, 204)
-  assert.equal((await call('reader', 'DELETE', `/api/churches/${id}/members/reader`)).status, 409)
+  assert.equal((await call('reader', 'DELETE', `/api/v2/churches/${id}/members/admin`)).status, 204)
+  assert.equal(
+    (await call('reader', 'DELETE', `/api/v2/churches/${id}/members/reader`)).status,
+    409
+  )
   sql
     .prepare(
       "INSERT INTO church_members (church_id, account_id, role, joined_at) VALUES (?, 'admin', 'admin', ?)"
@@ -314,22 +331,22 @@ test('a signed-in person creates a church and its library, and only admins chang
     .run(id, now)
 
   assert.equal(
-    (await call('admin', 'PUT', `/api/churches/${id}`, { ...data, name: 'New name' })).status,
+    (await call('admin', 'PUT', `/api/v2/churches/${id}`, { ...data, name: 'New name' })).status,
     200
   )
-  const list = (await (await call('admin', 'GET', '/api/churches')).json()) as { name: string }[]
+  const list = (await (await call('admin', 'GET', '/api/v2/churches')).json()) as { name: string }[]
   assert.ok(list.some(row => row.name === 'New name'))
-  const matches = await call('reader', 'GET', '/api/churches/matches?licence=12345')
+  const matches = await call('reader', 'GET', '/api/v2/churches/matches?licence=12345')
   assert.equal(matches.status, 200)
-  assert.equal((await call('reader', 'GET', '/api/churches/matches')).status, 400)
+  assert.equal((await call('reader', 'GET', '/api/v2/churches/matches')).status, 400)
   assert.equal(
-    (await call('admin', 'POST', '/api/churches', { ...data, licences: [] })).status,
+    (await call('admin', 'POST', '/api/v2/churches', { ...data, licences: [] })).status,
     400
   )
   assert.deepEqual(sql.prepare('PRAGMA foreign_key_check').all(), [])
   const noDb = { ...env, DB: undefined }
   assert.equal(
-    (await contractRequest(new Request('https://chordless.test/api/churches'), noDb)).status,
+    (await contractRequest(new Request('https://chordless.test/api/v2/churches'), noDb)).status,
     503
   )
 })
@@ -384,7 +401,7 @@ test('a role removed during a settings request cannot write', async () => {
     env
   )
   const response = await contractRequest(
-    new Request('https://chordless.test/api/churches/c', {
+    new Request('https://chordless.test/api/v2/churches/c', {
       method: 'PUT',
       headers: { Authorization: `Bearer ${token}` },
       body: JSON.stringify({ name: 'Changed', country: 'GB', city: 'York' }),
@@ -430,10 +447,12 @@ test('a church team invite is emailed to its address with the link, and says whe
       { ...env, ...over }
     )
   const { id } = (await (
-    await call('POST', '/api/churches', { name: 'St Mary', country: 'GB', city: 'York' })
+    await call('POST', '/api/v2/churches', { name: 'St Mary', country: 'GB', city: 'York' })
   ).json()) as { id: string }
-  const [team] = (await (await call('GET', `/api/churches/${id}/teams`)).json()) as { id: string }[]
-  const path = `/api/churches/${id}/teams/${team.id}/invites`
+  const [team] = (await (await call('GET', `/api/v2/churches/${id}/teams`)).json()) as {
+    id: string
+  }[]
+  const path = `/api/v2/churches/${id}/teams/${team.id}/invites`
 
   const made = (await (
     await call('POST', path, { email: 'New@Example.com', role: 'writer' })
@@ -526,11 +545,11 @@ test('an invite is a short code: looked up before signing in, joined with the co
       env
     )
   const { id } = (await (
-    await call('admin', '/api/churches', { name: 'St Mary', country: 'GB', city: 'York' })
+    await call('admin', '/api/v2/churches', { name: 'St Mary', country: 'GB', city: 'York' })
   ).json()) as { id: string }
   const [team] = (await (
     await contractRequest(
-      new Request(`https://chordless.test/api/churches/${id}/teams`, {
+      new Request(`https://chordless.test/api/v2/churches/${id}/teams`, {
         headers: {
           Authorization: `Bearer ${await signAccessToken(
             { accountId: 'admin', sessionId: 's', email: 'admin@example.com' },
@@ -541,7 +560,7 @@ test('an invite is a short code: looked up before signing in, joined with the co
       env
     )
   ).json()) as { id: string }[]
-  const path = `/api/churches/${id}/teams/${team.id}/invites`
+  const path = `/api/v2/churches/${id}/teams/${team.id}/invites`
   const made = (await (
     await call('admin', path, { email: 'guest@example.com', role: 'writer' })
   ).json()) as { code: string }
@@ -555,7 +574,7 @@ test('an invite is a short code: looked up before signing in, joined with the co
     made.code.toLowerCase(),
     `${made.code.slice(0, 4)}-${made.code.slice(4)}`,
   ]) {
-    const found = await call(null, '/api/church-invites/lookup', { code: typed })
+    const found = await call(null, '/api/v2/church-invites/lookup', { code: typed })
     assert.equal(found.status, 200, typed)
     assert.deepEqual(await found.json(), {
       teamId: team.id,
@@ -568,34 +587,43 @@ test('an invite is a short code: looked up before signing in, joined with the co
   }
   // (no code at all, or not text, is a bad request; text that is no code, or one that nothing was made for, is just not valid)
   for (const code of ['', 12])
-    assert.equal((await call(null, '/api/church-invites/lookup', { code })).status, 400)
+    assert.equal((await call(null, '/api/v2/church-invites/lookup', { code })).status, 400)
   for (const code of ['NOTACODE', 'ABCDEFGH'])
-    assert.equal((await call(null, '/api/church-invites/lookup', { code })).status, 404)
+    assert.equal((await call(null, '/api/v2/church-invites/lookup', { code })).status, 404)
   assert.equal(
-    (await contractRequest(new Request('https://chordless.test/api/church-invites/lookup'), env))
+    (await contractRequest(new Request('https://chordless.test/api/v2/church-invites/lookup'), env))
       .status,
     404
   )
   // (a sender over the limit is refused before anything is looked up)
   allowed = false
-  assert.equal((await call(null, '/api/church-invites/lookup', { code: made.code })).status, 429)
-  assert.equal((await call('guest', '/api/church-invites/join', { code: made.code })).status, 429)
+  assert.equal((await call(null, '/api/v2/church-invites/lookup', { code: made.code })).status, 429)
+  assert.equal(
+    (await call('guest', '/api/v2/church-invites/join', { code: made.code })).status,
+    429
+  )
   allowed = true
   // (a limit that cannot be asked is no reason to refuse)
   broken = true
-  assert.equal((await call(null, '/api/church-invites/lookup', { code: made.code })).status, 200)
+  assert.equal((await call(null, '/api/v2/church-invites/lookup', { code: made.code })).status, 200)
   broken = false
 
   // Joined with the code alone, typed any way: no team is given
-  assert.equal((await call('guest', '/api/church-invites/join', { code: 'WRONG234' })).status, 404)
-  const joined = await call('guest', '/api/church-invites/join', {
+  assert.equal(
+    (await call('guest', '/api/v2/church-invites/join', { code: 'WRONG234' })).status,
+    404
+  )
+  const joined = await call('guest', '/api/v2/church-invites/join', {
     code: made.code.toLowerCase(),
   })
   assert.equal(joined.status, 200)
   assert.deepEqual(await joined.json(), { churchId: id, teamId: team.id, teams: [team.id] })
   // (it was used up)
-  assert.equal((await call('other', '/api/church-invites/join', { code: made.code })).status, 404)
-  assert.equal((await call(null, '/api/church-invites/lookup', { code: made.code })).status, 404)
+  assert.equal(
+    (await call('other', '/api/v2/church-invites/join', { code: made.code })).status,
+    404
+  )
+  assert.equal((await call(null, '/api/v2/church-invites/lookup', { code: made.code })).status, 404)
 })
 
 test('a code that is already an invite is made again, and an invite with a code that cannot be made is an error', async t => {
@@ -624,12 +652,12 @@ test('a code that is already an invite is made again, and an invite with a code 
       env
     )
   const { id } = (await (
-    await call('POST', '/api/churches', { name: 'St Mary', country: 'GB', city: 'York' })
+    await call('POST', '/api/v2/churches', { name: 'St Mary', country: 'GB', city: 'York' })
   ).json()) as { id: string }
-  const [team] = (await (await call('GET', `/api/churches/${id}/teams`)).json()) as {
+  const [team] = (await (await call('GET', `/api/v2/churches/${id}/teams`)).json()) as {
     id: string
   }[]
-  const path = `/api/churches/${id}/teams/${team.id}/invites`
+  const path = `/api/v2/churches/${id}/teams/${team.id}/invites`
   const first = (await (
     await call('POST', path, { email: 'a@example.com', role: 'reader' })
   ).json()) as {
@@ -658,7 +686,7 @@ test('a code that is already an invite is made again, and an invite with a code 
     assert.equal(
       (
         await contractRequest(
-          new Request('https://chordless.test/api/church-invites/lookup', {
+          new Request('https://chordless.test/api/v2/church-invites/lookup', {
             method: 'POST',
             body: JSON.stringify({ code: first.code }),
           }),
@@ -731,7 +759,7 @@ test('a member of a church leaves it themselves, and only themselves; the member
   sql.prepare("INSERT INTO followed_teams (account_id, space_id) VALUES ('writer', 't')").run()
 
   const listed = async (who: string) =>
-    (await (await call(who, 'GET', '/api/churches/c/members')).json()) as {
+    (await (await call(who, 'GET', '/api/v2/churches/c/members')).json()) as {
       id: string
       me: number
     }[]
@@ -741,10 +769,10 @@ test('a member of a church leaves it themselves, and only themselves; the member
   )
 
   // (a member who is not an admin cannot remove another, or change a role)
-  assert.equal((await call('writer', 'DELETE', '/api/churches/c/members/other')).status, 403)
-  assert.equal((await call('writer', 'PUT', '/api/churches/c/members/other')).status, 403)
+  assert.equal((await call('writer', 'DELETE', '/api/v2/churches/c/members/other')).status, 403)
+  assert.equal((await call('writer', 'PUT', '/api/v2/churches/c/members/other')).status, 403)
   // ...but can leave, which takes them off the team they were on, and no one else
-  assert.equal((await call('writer', 'DELETE', '/api/churches/c/members/writer')).status, 204)
+  assert.equal((await call('writer', 'DELETE', '/api/v2/churches/c/members/writer')).status, 204)
   assert.equal(
     sql.prepare("SELECT count(*) AS n FROM church_members WHERE church_id = 'c'").get()?.n,
     2
@@ -753,7 +781,7 @@ test('a member of a church leaves it themselves, and only themselves; the member
     sql.prepare("SELECT count(*) AS n FROM followed_teams WHERE account_id = 'writer'").get()?.n,
     0
   )
-  assert.equal((await call('writer', 'GET', '/api/churches/c/members')).status, 404)
+  assert.equal((await call('writer', 'GET', '/api/v2/churches/c/members')).status, 404)
   // (and the last admin still cannot)
-  assert.equal((await call('admin', 'DELETE', '/api/churches/c/members/admin')).status, 409)
+  assert.equal((await call('admin', 'DELETE', '/api/v2/churches/c/members/admin')).status, 409)
 })

@@ -24,21 +24,21 @@ describe('callApi', () => {
   it('fills in the address, safe whatever is in it, and gives back what is answered', async () => {
     const { connection, sent } = answering(() => Response.json({ id: 'e', chordpro: '{title: A}' }))
     const answer = await callApi(
-      'GET /api/libraries/{scopeId}/songs/{songId}/history/{entryId}',
+      'GET /api/v2/libraries/{scopeId}/songs/{songId}/history/{entryId}',
       { params: { scopeId: 'a/b', songId: '../c?d', entryId: 'é#' } },
       connection
     )
     expect(answer.chordpro).to.equal('{title: A}')
     expect(sent[0].method).to.equal('GET')
     expect(sent[0].url).to.equal(
-      'https://chordless.test/api/libraries/a%2Fb/songs/..%2Fc%3Fd/history/%C3%A9%23'
+      'https://chordless.test/api/v2/libraries/a%2Fb/songs/..%2Fc%3Fd/history/%C3%A9%23'
     )
   })
 
   it('says a list once for each, and nothing for what is not given', async () => {
     const { connection, sent } = answering(() => Response.json({ import: {} }))
     await callApi(
-      'POST /api/song-imports/files',
+      'POST /api/v2/song-imports/files',
       {
         query: { lacks: ['chart', 'sheet'], title: 'A & B', name: undefined },
         body: new Blob(['x']),
@@ -51,7 +51,7 @@ describe('callApi', () => {
   it('is nothing where the Worker answers with nothing', async () => {
     const { connection, sent } = answering(() => new Response(null, { status: 204 }))
     const params = { shareId: 'sh_1' }
-    expect(await callApi('DELETE /api/shares/{shareId}', { params }, connection)).to.equal(
+    expect(await callApi('DELETE /api/v2/shares/{shareId}', { params }, connection)).to.equal(
       undefined
     )
     expect(sent[0].method).to.equal('DELETE')
@@ -61,7 +61,11 @@ describe('callApi', () => {
     const { connection } = answering(() =>
       Response.json({ error: 'No such share' }, { status: 404 })
     )
-    const error = await callApi('GET /api/shares', { query: { setlistId: 'a' } }, connection).then(
+    const error = await callApi(
+      'GET /api/v2/shares',
+      { query: { setlistId: 'a' } },
+      connection
+    ).then(
       () => null,
       (error: unknown) => error
     )
@@ -74,7 +78,7 @@ describe('callApi', () => {
       () => new Response(null, { status: 304, headers: { ETag: '"2"' } })
     )
     const response = await requestApi(
-      'GET /api/account/setlists',
+      'GET /api/v2/account/setlists',
       { headers: { 'If-None-Match': '"2"' }, allowNotModified: true },
       connection
     )
@@ -86,7 +90,7 @@ describe('callApi', () => {
 describe('reading an answer', () => {
   it('keeps what this version of the app does not know', async () => {
     const said = { shareId: 'sh_1', expiresAt: 'later', new: { of: 'a newer Worker' } }
-    expect(await answerOf('GET /api/shares', Response.json(said))).to.deep.equal(said)
+    expect(await answerOf('GET /api/v2/shares', Response.json(said))).to.deep.equal(said)
   })
 
   it('is the reasons a refusal gives, and nothing where it gives none', async () => {

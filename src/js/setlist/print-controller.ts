@@ -28,7 +28,6 @@ import {
   printNotice,
   printsSheet,
 } from './print-plan.ts'
-import { toSentSong } from './print-wire.ts'
 import type { RuntimeSong } from './runtime-songs.ts'
 
 /** What the printing asks of the page it is in */
@@ -225,7 +224,7 @@ async function makePdfNow(
   const response = await callWorker(
     {
       method: 'POST',
-      path: '/api/print/pdf',
+      path: '/api/v2/print/pdf',
       // (the Worker opens a browser and draws every page before it answers)
       limits: { answer: 2 * 60_000, whole: 5 * 60_000 },
       body: {
@@ -235,14 +234,12 @@ async function makePdfNow(
         columns: (options.layout ?? DEFAULT_PRINT_LAYOUT).columns,
         setlistName: options.setlistName,
         display: currentDisplayPreferences(),
-        songs: charts.map(song =>
-          toSentSong({
-            ...song,
-            // (the bars each part is drawn in, and not the lead sheet they come from: a few kilobytes, and not a song's whole score)
-            bars: song.bars && { ...song.bars, melody: NO_MELODY, measures: [] },
-            states: states[song.songIndex],
-          })
-        ),
+        songs: charts.map(song => ({
+          ...song,
+          // (the bars each part is drawn in, and not the lead sheet they come from: a few kilobytes, and not a song's whole score)
+          bars: song.bars && { ...song.bars, melody: NO_MELODY, measures: [] },
+          states: states[song.songIndex],
+        })),
       },
     },
     workerConnection()

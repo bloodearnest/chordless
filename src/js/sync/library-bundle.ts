@@ -2,7 +2,7 @@ import { chartFields } from '../chart/chart-fields.ts'
 import { ChordProParser } from '../chart/parser.ts'
 import { tempoBpm } from '../chart/tempo.ts'
 import type { ChordProRecord, ScoreRecord, SongRecord } from '../data-types.ts'
-import { detailsHere, detailsThere, recordFrom } from '../library/song-fields.ts'
+import { detailsHere, detailsThere, hashedText, recordFrom } from '../library/song-fields.ts'
 import { FROM_LIBRARY, songSource } from '../library/song-origin.ts'
 import { normalizeTitle } from '../library/song-title.ts'
 import { ulid } from '../ulid.ts'
@@ -75,7 +75,7 @@ export const metadata = (song: SongRecord) => detailsHere(song, originOf(song))
 
 export const remoteMetadata = detailsThere
 
-export const metadataHash = (value: ReturnType<typeof metadata>) => sha256Hex(JSON.stringify(value))
+export const metadataHash = (value: ReturnType<typeof metadata>) => sha256Hex(hashedText(value))
 
 export async function prepareBundle(
   response: BundleResponse,

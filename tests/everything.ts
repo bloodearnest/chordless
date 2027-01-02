@@ -5,8 +5,7 @@
  */
 
 import type { SetlistStructure } from '../src/js/chart/setlist-structure.ts'
-import type { ChartCue, SectionState } from '../src/js/data-types.ts'
-import type { EntryOutside } from '../src/js/field-names.ts'
+import type { ChartCue, SectionState, SetlistEntry } from '../src/js/data-types.ts'
 import type { SongUserPrefs } from '../src/js/library/song-user-prefs.ts'
 import type { StoredState } from '../src/js/setlist/local-state.ts'
 import type { SongBundle } from '../src/js/sync/library-song-sync.ts'
@@ -41,7 +40,7 @@ const song = (songId: string): Required<SpaceSetlistSong> => ({
   key: 'G',
   tempo: 72,
   notes: '',
-  annotations: [cue(`on-${songId}`)],
+  cues: [cue(`on-${songId}`)],
   extra: { structure } satisfies Record<(typeof IN_EXTRA)[number], unknown>,
 })
 
@@ -70,18 +69,18 @@ const section: Required<SectionState> = {
   isHidden: false,
   showsNotSung: true,
 }
-const state: Required<Omit<StoredState, 'notes'>> = {
+const state: Required<StoredState> = {
   v: 2,
   sections: { 'uuid-a': { 0: section } },
   capos: { 'uuid-a': 2 },
-  annotations: { 'uuid-a': [cue('mine')] },
+  cues: { 'uuid-a': [cue('mine')] },
   tuning: 1,
   pitch: 'bb',
   pitches: { 'uuid-a': 'f' },
 }
 /** (without what is only of a received share, or on this device: `deletedChart`, and what this version does not know) */
 const added: Required<
-  Omit<EntryOutside, 'deletedChart' | 'spaceDataExtra' | 'unknown' | 'annotations' | 'structure'>
+  Omit<SetlistEntry, 'deletedChart' | 'spaceDataExtra' | 'unknown' | 'cues' | 'structure'>
 > = {
   order: 2,
   songId: 'z',
@@ -127,8 +126,8 @@ export const DETAILS: Required<SpaceSong> = {
   key: 'A',
   licence: '123456',
   isDefault: true,
-  variantOf: 'song-0',
-  variantLabel: 'Acoustic',
+  versionOf: 'song-0',
+  versionLabel: 'Acoustic',
   importSource: 'songselect',
   hasScore: true,
   generator: 4,

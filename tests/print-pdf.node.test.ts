@@ -17,7 +17,7 @@ const song = (title: string, extra: Record<string, unknown> = {}) => ({
   title,
   parsed: { metadata: { title }, sections: [{ label: 'Verse', lines: [] }] },
   sheet: { melody: 'a lead sheet' },
-  cues: { measures: [] },
+  bars: { measures: [] },
   ...extra,
 })
 const body = (set: Record<string, unknown> = {}) => ({
@@ -29,7 +29,7 @@ const body = (set: Record<string, unknown> = {}) => ({
   ...set,
 })
 
-const path = '/api/print/pdf'
+const path = '/api/v2/print/pdf'
 
 async function printRequest(request: Request, env: Env, renderPdf: RenderPdf) {
   const response = await routeApi(request, { ...env, renderPdf }, path)
@@ -69,7 +69,7 @@ function world(env: Partial<Env> = {}) {
     } = {}
   ) =>
     printRequest(
-      new Request('https://chordless.app/api/print/pdf', {
+      new Request('https://chordless.app/api/v2/print/pdf', {
         method,
         headers: {
           ...(signedIn
@@ -110,31 +110,31 @@ test('the Worker draws charts only: a lead sheet, and the notes a chart takes fr
   await send(body())
   for (const drawn of rendered[0].payload.songs) {
     assert.equal(drawn.sheet, null)
-    assert.equal(drawn.cues, null)
+    assert.equal(drawn.bars, null)
   }
 })
 
 test('the bars a part is drawn in are kept, with no lead sheet and no notes from one, and what is not bars is not', async () => {
-  const bars = { bars: [{ measure: 0, chords: [] }], matched: 1, total: 1 }
-  const cues = {
+  const placement = { bars: [{ measure: 0, chords: [] }], matched: 1, total: 1 }
+  const bars = {
     melody: { measures: new Array(5000).fill('a whole score') },
     key: 'G',
     measures: [[0, 1], null],
-    placements: [bars, null, 'not bars', { bars: 'not a list' }],
+    placements: [placement, null, 'not bars', { bars: 'not a list' }],
   }
   const { send, rendered } = world()
-  await send(body({ songs: [song('One', { cues })] }))
+  await send(body({ songs: [song('One', { bars })] }))
   const [drawn] = rendered[0].payload.songs
-  assert.deepEqual(drawn.cues, {
+  assert.deepEqual(drawn.bars, {
     melody: { title: null, notice: [], measures: [] },
     key: 'G',
     measures: [],
-    placements: [bars, null, null, null],
+    placements: [placement, null, null, null],
   })
-  // (and no key of a kind that is not a name, or cues of another shape, is none)
+  // (and no key of a kind that is not a name, or bars of another shape, is none)
   const odd = world()
-  await odd.send(body({ songs: [song('One', { cues: { placements: [], key: 5 } })] }))
-  assert.equal((odd.rendered[0].payload.songs[0].cues as { key: string }).key, '')
+  await odd.send(body({ songs: [song('One', { bars: { placements: [], key: 5 } })] }))
+  assert.equal((odd.rendered[0].payload.songs[0].bars as { key: string }).key, '')
 })
 
 test('it is for signed-in people only, and only POST, and only where there is a browser', async () => {
@@ -268,7 +268,7 @@ async function spanOf(render: RenderPdf) {
   const sent: Record<string, any>[] = []
   const pending: Promise<unknown>[] = []
   const json = JSON.stringify(body({ setlistName: '日曜日' }))
-  const request = new Request('https://chordless.app/api/print/pdf', {
+  const request = new Request('https://chordless.app/api/v2/print/pdf', {
     method: 'POST',
     headers: {
       traceparent: `00-${'a'.repeat(32)}-${'b'.repeat(16)}-01`,
@@ -393,10 +393,10 @@ test('generated print jobs respect chart limits, layout and score removal', asyn
       fc.oneof(fc.constantFrom(0, 1, 60, 61), fc.integer({ min: 1, max: 60 })),
       fc.string(),
       async (options, count, title) => {
-        const bars = { bars: [{ measure: 0, chords: [] }] }
-        const cues = { measures: ['notes'], placements: [bars, null] }
+        const placement = { bars: [{ measure: 0, chords: [] }] }
+        const bars = { measures: ['notes'], placements: [placement, null] }
         const songs = Array.from({ length: count }, (_, songIndex) =>
-          song(title, { songIndex, cues })
+          song(title, { songIndex, bars })
         )
         const job = { ...options, songs }
         rendered.length = 0
@@ -421,11 +421,11 @@ test('generated print jobs respect chart limits, layout and score removal', asyn
           songs.map(chart => ({
             ...chart,
             sheet: null,
-            cues: {
+            bars: {
               melody: { title: null, notice: [], measures: [] },
               key: '',
               measures: [],
-              placements: [bars, null],
+              placements: [placement, null],
             },
           }))
         )

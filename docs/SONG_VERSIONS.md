@@ -1,7 +1,7 @@
 # Song versions: one source each, chosen by song first
 
 **Built**, but for the editor (CHART_EDITOR.md) and some tidying ("Slices", below). Settled with the user on 2026-12-23; the decisions are at the end.
-(From 2026-12-25 until 2027-01-01 the app said "variant", and what leaves a device still does: `variantOf` and `variantLabel`; DATA_MODEL.md, "Names".) The same song at another time is an earlier "chart" in its history, or a "copy" (COPY.md). (`VARIANTS.md`, which came before this page, is in the git history.)
+(From 2026-12-25 until 2027-01-01 the app said "variant": DATA_MODEL.md, "Names".) The same song at another time is an earlier "chart" in its history, or a "copy" (COPY.md). (`VARIANTS.md`, which came before this page, is in the git history.)
 
 ## Why
 

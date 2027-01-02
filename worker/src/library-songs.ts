@@ -54,8 +54,8 @@ export function song(row: SongRow) {
     key: row.song_key,
     licence: row.licence,
     isDefault: row.is_default === 1,
-    variantOf: row.version_of,
-    variantLabel: row.version_label,
+    versionOf: row.version_of,
+    versionLabel: row.version_label,
     importSource: row.import_source,
     hasScore: row.has_score === null ? null : row.has_score === 1,
     generator: row.generator,
@@ -94,8 +94,8 @@ export function sideOf(row: SongRow): WriteSide {
     key: row.song_key,
     licence: row.licence,
     isDefault: row.is_default === 1,
-    variantOf: row.version_of,
-    variantLabel: row.version_label,
+    versionOf: row.version_of,
+    versionLabel: row.version_label,
     generator: row.generator,
     contentHash: row.content_hash,
   }
@@ -401,8 +401,8 @@ export async function putSong(
     current.song_key === meta.key &&
     current.licence === meta.licence &&
     current.is_default === (meta.isDefault ? 1 : 0) &&
-    current.version_of === meta.variantOf &&
-    current.version_label === meta.variantLabel &&
+    current.version_of === meta.versionOf &&
+    current.version_label === meta.versionLabel &&
     current.import_source === importSource &&
     current.has_score === hasScore &&
     current.generator === generator &&
@@ -432,8 +432,8 @@ export async function putSong(
     song_key: meta.key,
     licence: meta.licence,
     is_default: meta.isDefault ? 1 : 0,
-    version_of: meta.variantOf,
-    version_label: meta.variantLabel,
+    version_of: meta.versionOf,
+    version_label: meta.versionLabel,
     import_source: importSource,
     has_score: hasScore,
     generator,
@@ -479,8 +479,8 @@ export async function putSong(
         key: meta.key,
         licence: meta.licence,
         isDefault: meta.isDefault,
-        variantOf: meta.variantOf,
-        variantLabel: meta.variantLabel,
+        versionOf: meta.versionOf,
+        versionLabel: meta.versionLabel,
         generator,
         contentHash: hash,
       },

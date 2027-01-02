@@ -1,4 +1,5 @@
 /** Church team setlists: the same versioned changes used by the offline sync engine. */
+import { entryNow } from '../../src/js/old-names.ts'
 import { DATA_VERSION } from '../../src/js/sync/data-version.ts'
 import type { SpaceOp, SpaceOpResult, SpaceSetlist } from '../../src/js/sync/space-data-types.ts'
 import type { ChurchRequest } from './church-api.ts'
@@ -61,7 +62,7 @@ export function fromRow(row: SetlistRow): SpaceSetlist {
     createdBy: row.created_by,
     createdAt: row.created_at,
     body: JSON.parse(row.body),
-    songs: JSON.parse(row.songs),
+    songs: (JSON.parse(row.songs) as SpaceSetlist['songs']).map(entryNow),
     version: row.version,
     modifiedAt: row.modified_at,
   }

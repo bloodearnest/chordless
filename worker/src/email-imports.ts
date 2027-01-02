@@ -4,12 +4,12 @@
  * whichever device it opens Chordless on: so an iPhone's Home Screen app finds one whose link opened in Safari, and an
  * address that has no account yet finds its imports once it signs in.
  *
- *   GET    /api/email-imports        the signed-in account's: [{ id, receivedAt, name, date, songs }], newest first
- *   GET    /api/email-imports/<id>   one of them: { id, receivedAt, setlist }
- *   GET    /api/email-imports/<id>/charts
+ *   GET    /api/v2/email-imports        the signed-in account's: [{ id, receivedAt, name, date, songs }], newest first
+ *   GET    /api/v2/email-imports/<id>   one of them: { id, receivedAt, setlist }
+ *   GET    /api/v2/email-imports/<id>/charts
  *                                    the charts of its songs: { charts: [{ filename, chordpro }] }
- *   DELETE /api/email-imports/<id>   made, or not wanted
- *   GET    /api/email-imports/<id>/leader?team=<space id>
+ *   DELETE /api/v2/email-imports/<id>   made, or not wanted
+ *   GET    /api/v2/email-imports/<id>/leader?team=<space id>
  *                                    which of the team's worship leaders the email's leader is, by their address:
  *                                    { leaderId } (an account id), or { leaderId: null } for none of them
  *

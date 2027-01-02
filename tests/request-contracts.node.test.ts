@@ -111,8 +111,8 @@ const SONG = {
   key: 'D',
   licence: null,
   isDefault: true,
-  variantOf: null,
-  variantLabel: 'Original',
+  versionOf: null,
+  versionLabel: 'Original',
   form: { sections: [] },
   newer: 1,
 }
@@ -146,7 +146,7 @@ const LIKELY: Record<string, unknown> = {
   bundle: BUNDLE,
   batch: '01KDM5M3C4YV7Q8R9S0T1V2W3X',
   deleted: false,
-  keepAsVariant: { label: ' Ours ' },
+  keepAsVersion: { label: ' Ours ' },
 }
 /** One with a field of it that is something else (but what a newer app keeps, which has a limit of its own with what is there: kept-fields.ts) */
 const nearly = (record: Record<string, unknown>, optional: string) =>
@@ -189,7 +189,7 @@ const PLACES: Record<string, string> = {
 /** A library is a person's own by its id, or a church's by one of its teams */
 const placeOf = (path: string, name: string) =>
   name === 'scopeId'
-    ? path.startsWith('/api/teams/')
+    ? path.startsWith('/api/v2/teams/')
       ? 'sunday'
       : 'own'
     : (PLACES[name] ?? 'none')

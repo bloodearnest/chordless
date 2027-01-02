@@ -90,8 +90,8 @@ test('a second sync of a library waits for the first, and finds nothing left to 
           key: each.song.key,
           licence: null,
           isDefault: true,
-          variantOf: null,
-          variantLabel: '',
+          versionOf: null,
+          versionLabel: '',
           contentHash: each.contentHash,
           version: each.version,
         })),
@@ -135,7 +135,7 @@ test('two teams opening the same church library share one song sync', async () =
     syncLibrarySongs('sunday', sunday, connection),
     syncLibrarySongs('youth', youth, connection),
   ])
-  assert.deepEqual(paths, ['https://example.test/api/teams/sunday/library/songs'])
+  assert.deepEqual(paths, ['https://example.test/api/v2/teams/sunday/library/songs'])
 })
 
 test('a sync that fails does not stop the next one from running', async () => {
@@ -169,8 +169,8 @@ const sharedSongOf = (id: string) => ({
   key: null,
   licence: null,
   isDefault: true,
-  variantOf: null,
-  variantLabel: '',
+  versionOf: null,
+  versionLabel: '',
   version: 1,
   modifiedAt: '2026-12-01T00:00:00.000Z',
 })
@@ -366,8 +366,8 @@ test('a song the church already has, under another id, is taken in place of this
     key: 'G',
     licence: null,
     isDefault: true,
-    variantOf: null,
-    variantLabel: '',
+    versionOf: null,
+    versionLabel: '',
     contentHash,
     version: 1,
     modifiedAt: '2026-11-27T00:00:00.000Z',

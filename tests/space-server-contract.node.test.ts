@@ -107,17 +107,17 @@ async function personalServer(): Promise<RealServer> {
       }),
       env
     )
-  const library = libraryCreated.parse(await (await send('PUT', '/api/account/library')).json())
+  const library = libraryCreated.parse(await (await send('PUT', '/api/v2/account/library')).json())
   for (const song of MODEL.songs)
     sql
       .prepare(
         `INSERT INTO library_songs (library_id, song_uuid, song_id, title, is_default, modified_at) VALUES (?, ?, ?, 'S', 1, ?)`
       )
       .run(library.libraryId, `uuid-${song}`, song, now)
-  const postBatch = (body: unknown) => send('POST', '/api/account/setlists/batch', body)
+  const postBatch = (body: unknown) => send('POST', '/api/v2/account/setlists/batch', body)
   return {
     close: () => sql.close(),
-    ...backgroundRoutes(env, token, '/api/account/setlists', ''),
+    ...backgroundRoutes(env, token, '/api/v2/account/setlists', ''),
     postBatch,
     async write(ops: SpaceOp[]): Promise<SpaceOpResult[]> {
       personalChanges.parse({ ops })
@@ -126,7 +126,7 @@ async function personalServer(): Promise<RealServer> {
       return personalResults.parse(await response.json()).results
     },
     async list(): Promise<SpaceSetlist[]> {
-      const response = await send('GET', '/api/account/setlists')
+      const response = await send('GET', '/api/v2/account/setlists')
       assert.equal(response.status, 200)
       return personalList.parse(await response.json()).setlists
     },
@@ -156,7 +156,7 @@ async function churchServer(): Promise<RealServer> {
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     })
   const made = await modelRequest(
-    request('POST', '/api/churches', { name: 'Church', country: 'GB', city: 'York' }),
+    request('POST', '/api/v2/churches', { name: 'Church', country: 'GB', city: 'York' }),
     env
   )
   const { id } = (await made.json()) as { id: string }
@@ -172,15 +172,18 @@ async function churchServer(): Promise<RealServer> {
       .run(library, `uuid-${song}`, song, now)
   return {
     close: () => sql.close(),
-    ...backgroundRoutes(env, token, `/api/teams/${team}`, '/data'),
-    postBatch: body => contractRequest(request('POST', `/api/teams/${team}/batch`, body), env),
+    ...backgroundRoutes(env, token, `/api/v2/teams/${team}`, '/data'),
+    postBatch: body => contractRequest(request('POST', `/api/v2/teams/${team}/batch`, body), env),
     async write(ops) {
-      const response = await modelRequest(request('POST', `/api/teams/${team}/batch`, { ops }), env)
+      const response = await modelRequest(
+        request('POST', `/api/v2/teams/${team}/batch`, { ops }),
+        env
+      )
       assert.equal(response.status, 200)
       return ((await response.json()) as { results: SpaceOpResult[] }).results
     },
     async list() {
-      const response = await modelRequest(request('GET', `/api/teams/${team}/data?all=1`), env)
+      const response = await modelRequest(request('GET', `/api/v2/teams/${team}/data?all=1`), env)
       assert.equal(response.status, 200)
       return ((await response.json()) as { setlists: SpaceSetlist[] }).setlists
     },

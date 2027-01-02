@@ -135,9 +135,9 @@ The installed app on an iPhone or iPad has no print window: `window.print()` doe
 prints). `runningAsIosApp()` (`install.ts`) says so, and then the dialog says "Make PDF", not "Print":
 
 1. **Make.** `makePdf` (`print-controller.ts`) draws the paper here first, for the state each part is in (`collectStates`), then
-   sends the songs as data to `POST /api/print/pdf` (`worker/src/print-pdf.ts`): the same `PrintSong` list, with `states`, the
+   sends the songs as data to `POST /api/v2/print/pdf` (`worker/src/print-pdf.ts`): the same `PrintSong` list, with `states`, the
    options and how the chords are shown (`currentDisplayPreferences`). A lead sheet is not sent: a song that was to print as one
-   is its chart. What is sent of it is the bars each part is drawn in (`cues.placements`, a few kilobytes: `docs/JAZZ_CHARTS.md`), without
+   is its chart. What is sent of it is the bars each part is drawn in (`bars.placements`, a few kilobytes: `docs/JAZZ_CHARTS.md`), without
    its notes, so a part with no words, or shown as chords, prints as bars on the same grid as the page. The Worker needs a session, takes at most 60 songs and 4 MB, and is limited to 6 a minute per account (`PRINT_PDF`).
 2. **The Worker** opens `/print.html` (`src/print.html`, `print-page.ts`: nothing but `renderPrint`) in Cloudflare Browser
    Rendering (`[browser]` in `wrangler.toml`, `@cloudflare/puppeteer`), calls `renderPrint(payload)`, which draws `<setlist-print>` and

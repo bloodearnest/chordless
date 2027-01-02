@@ -21,7 +21,7 @@ trap 'kill "$wrangler" 2>/dev/null || true' EXIT
 
 echo "Waiting for the Worker on ${worker}..."
 for _ in $(seq 1 60); do
-  if curl -sf -o /dev/null "${worker}/api/config"; then break; fi
+  if curl -sf -o /dev/null "${worker}/api/compatibility"; then break; fi
   if ! kill -0 "$wrangler" 2>/dev/null; then
     echo "The Worker did not start." >&2
     exit 1

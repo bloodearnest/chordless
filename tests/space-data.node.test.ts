@@ -33,7 +33,7 @@ test('takes a setlist with its songs, and fills in what it leaves out', () => {
   assert.equal(parsed.setlistId, 'sl-1')
   assert.equal(parsed.time, '10:30')
   assert.equal(parsed.songs[0].tempo, null)
-  assert.deepEqual(parsed.songs[0].annotations, [])
+  assert.deepEqual(parsed.songs[0].cues, [])
   assert.deepEqual(parsed.body, {})
 })
 
@@ -48,10 +48,7 @@ test('refuses what is not this setlist, has no date, or has songs that are not s
   refused(setlist({ songs: [song({ tempo: 2000 })] }), /tempo/)
   refused(setlist({ songs: [song({ songUuid: '' })] }), /songUuid/)
   refused(setlist({ body: [] }), /body/)
-  refused(
-    setlist({ songs: [song({ annotations: Array.from({ length: 101 }, () => 1) })] }),
-    /annotations/
-  )
+  refused(setlist({ songs: [song({ cues: Array.from({ length: 101 }, () => 1) })] }), /cues/)
   refused(setlist({ songs: [song({ extra: 'x' })] }), /extra/)
   refused(setlist({ songs: [song({ notes: 5 })] }), /notes/)
   refused(setlist({ songs: [song({ title: '   ' })] }), /cannot be empty/)
@@ -71,8 +68,8 @@ test('keeps a cue as it is, and one of a kind it does not know, for the newer ve
     { ...SLOWLY, id: 'c', body: { kind: 'picture', of: 'a hand' } },
     { ...SLOWLY, id: 'd', anchor: { kind: 'bar', label: 'Intro', nth: 0, bar: -1 } },
   ]
-  const parsed = parseSetlist(setlist({ songs: [song({ annotations: cues })] }), 'sl-1')
-  assert.deepEqual(parsed.songs[0].annotations, cues)
+  const parsed = parseSetlist(setlist({ songs: [song({ cues: cues })] }), 'sl-1')
+  assert.deepEqual(parsed.songs[0].cues, cues)
 })
 
 test('refuses a broken cue, saying which song it is on and the way out, and a drawing', () => {
@@ -86,17 +83,17 @@ test('refuses a broken cue, saying which song it is on and the way out, and a dr
     { ...SLOWLY, body: { kind: 'text' } },
   ])
     refused(
-      setlist({ songs: [song({ annotations: [SLOWLY, broken] })] }),
+      setlist({ songs: [song({ cues: [SLOWLY, broken] })] }),
       /A cue on “A” is broken: take the song out/
     )
   const ink = { ...SLOWLY, body: { kind: 'ink', strokes: [], w: 1, h: 1 } }
-  refused(setlist({ songs: [song({ annotations: [ink] })] }), /drawing on “A” cannot be shared/)
+  refused(setlist({ songs: [song({ cues: [ink] })] }), /drawing on “A” cannot be shared/)
 })
 
 test('takes tempo, notes, cues and extra when they are right', () => {
   const parsed = parseSetlist(
     setlist({
-      songs: [song({ tempo: 72, notes: 'slow\nbuild', annotations: [SLOWLY], extra: { x: 1 } })],
+      songs: [song({ tempo: 72, notes: 'slow\nbuild', cues: [SLOWLY], extra: { x: 1 } })],
     }),
     'sl-1'
   )

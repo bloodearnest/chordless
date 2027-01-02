@@ -95,7 +95,7 @@ it('looks an invite up with no sign-in, and joins with the code alone', async ()
   try {
     expect(await churchClient.lookupInvite('KXR7M2QD')).to.deep.equal({ teamName: 'Worship Team' })
     expect(calls[0]).to.deep.equal({
-      path: '/api/church-invites/lookup',
+      path: '/api/v2/church-invites/lookup',
       auth: null,
       body: { code: 'KXR7M2QD' },
     })
@@ -136,7 +136,9 @@ it('joins with a code and no team', async () => {
       churchId: 'c',
       teamId: 't',
     })
-    expect(calls).to.deep.equal([{ path: '/api/church-invites/join', body: { code: 'KXR7M2QD' } }])
+    expect(calls).to.deep.equal([
+      { path: '/api/v2/church-invites/join', body: { code: 'KXR7M2QD' } },
+    ])
   } finally {
     window.fetch = original
     uninstall()

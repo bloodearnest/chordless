@@ -42,20 +42,20 @@ it('lists, adds to and removes the songs waiting, as the Worker takes them', asy
     expect((await songImports.markOwn('one')).id).to.equal('two')
     await songImports.remove('one/two')
     expect(calls).to.deep.equal([
-      { url: 'GET /api/song-imports', type: null, text: '' },
+      { url: 'GET /api/v2/song-imports', type: null, text: '' },
       {
-        url: `POST /api/song-imports/files?name=${'x'.repeat(200)}&source=songselect&title=A+%26+B&ccli=12&pickedKey=A&lacks=sheet`,
+        url: `POST /api/v2/song-imports/files?name=${'x'.repeat(200)}&source=songselect&title=A+%26+B&ccli=12&pickedKey=A&lacks=sheet`,
         type: 'text/plain',
         text: '[G]Héllo',
       },
       {
-        url: 'POST /api/song-imports/files?import=one&source=songselect',
+        url: 'POST /api/v2/song-imports/files?import=one&source=songselect',
         type: 'application/pdf',
         text: '%PDF-',
       },
-      { url: 'POST /api/song-imports/files', type: 'text/plain', text: 'mine' },
-      { url: 'PATCH /api/song-imports/one', type: 'application/json', text: '' },
-      { url: 'DELETE /api/song-imports/one%2Ftwo', type: null, text: '' },
+      { url: 'POST /api/v2/song-imports/files', type: 'text/plain', text: 'mine' },
+      { url: 'PATCH /api/v2/song-imports/one', type: 'application/json', text: '' },
+      { url: 'DELETE /api/v2/song-imports/one%2Ftwo', type: null, text: '' },
     ])
   } finally {
     window.fetch = original

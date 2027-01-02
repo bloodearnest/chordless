@@ -28,16 +28,16 @@ const call = <R extends Route>(route: R, given: Parameters<typeof callApi<R>>[1]
 
 export const emailImports = {
   async list(): Promise<WaitingImport[]> {
-    return (await call('GET /api/email-imports', {})).imports
+    return (await call('GET /api/v2/email-imports', {})).imports
   },
   /** One of them, checked as untrusted: the Worker keeps what an email said, and anyone can write an email */
   async get(importId: string): Promise<ImportedSetlist> {
-    const { setlist } = await call('GET /api/email-imports/{importId}', { params: { importId } })
+    const { setlist } = await call('GET /api/v2/email-imports/{importId}', { params: { importId } })
     return checkImport(setlist)
   },
   /** The charts of its songs, by the name of the file each came as */
   async charts(importId: string): Promise<Map<string, string>> {
-    const route = 'GET /api/email-imports/{importId}/charts'
+    const route = 'GET /api/v2/email-imports/{importId}/charts'
     return checkCharts((await call(route, { params: { importId } })).charts)
   },
   /**
@@ -45,13 +45,13 @@ export const emailImports = {
    * given other people's addresses): their id, or null for none of them
    */
   async leader(importId: string, team: string): Promise<string | null> {
-    const { leaderId } = await call('GET /api/email-imports/{importId}/leader', {
+    const { leaderId } = await call('GET /api/v2/email-imports/{importId}/leader', {
       params: { importId },
       query: { team },
     })
     return typeof leaderId === 'string' && leaderId ? leaderId : null
   },
   async remove(importId: string): Promise<void> {
-    await call('DELETE /api/email-imports/{importId}', { params: { importId } })
+    await call('DELETE /api/v2/email-imports/{importId}', { params: { importId } })
   },
 }

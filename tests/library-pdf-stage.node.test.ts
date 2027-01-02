@@ -119,8 +119,8 @@ test('an import stages a PDF: kept apart, read, private to who staged it, moved 
       }),
       env
     )
-  const stagePath = '/api/libraries/lib-a/import/pdfs'
-  const songPath = '/api/libraries/lib-a/songs/song-1/pdf'
+  const stagePath = '/api/v2/libraries/lib-a/import/pdfs'
+  const songPath = '/api/v2/libraries/lib-a/songs/song-1/pdf'
   const staged = () => [...objects.keys()].filter(k => k.startsWith('library/lib-a/staging/'))
   const pdf = await leadSheetFrom('C4')
 

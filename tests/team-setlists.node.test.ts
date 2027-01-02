@@ -30,7 +30,7 @@ test('church setlists enforce membership, library ownership and versions', async
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     })
   const church = await contractRequest(
-    await req('admin', 'POST', '/api/churches', { name: 'Church', country: 'GB', city: 'York' }),
+    await req('admin', 'POST', '/api/v2/churches', { name: 'Church', country: 'GB', city: 'York' }),
     env
   )
   const { id } = (await church.json()) as { id: string }
@@ -46,7 +46,11 @@ test('church setlists enforce membership, library ownership and versions', async
   const library = sql.prepare('SELECT library_id FROM libraries WHERE church_id = ?').get(id)
     ?.library_id as string
   const other = await contractRequest(
-    await req('outsider', 'POST', '/api/churches', { name: 'Other', country: 'GB', city: 'Leeds' }),
+    await req('outsider', 'POST', '/api/v2/churches', {
+      name: 'Other',
+      country: 'GB',
+      city: 'Leeds',
+    }),
     env
   )
   const otherId = ((await other.json()) as { id: string }).id
@@ -65,7 +69,7 @@ test('church setlists enforce membership, library ownership and versions', async
     .run(library, 'song', 'song', 'Song', now)
   const call = async (who: string, resource: string, body?: unknown) =>
     contractRequest(
-      await req(who, body ? 'POST' : 'GET', `/api/teams/${team}/${resource}`, body),
+      await req(who, body ? 'POST' : 'GET', `/api/v2/teams/${team}/${resource}`, body),
       env
     )
   const song = {
@@ -76,7 +80,7 @@ test('church setlists enforce membership, library ownership and versions', async
     key: 'D',
     tempo: 100,
     notes: 'repeat',
-    annotations: [
+    cues: [
       {
         id: 'a',
         anchor: { kind: 'song' },
@@ -129,7 +133,7 @@ test('church setlists enforce membership, library ownership and versions', async
     ).results[0]
   assert.equal(
     (
-      await contractRequest(new Request('https://example.test/api/teams/x/data'), {
+      await contractRequest(new Request('https://example.test/api/v2/teams/x/data'), {
         ...env,
         DB: undefined,
       })
@@ -137,15 +141,16 @@ test('church setlists enforce membership, library ownership and versions', async
     503
   )
   assert.equal(
-    (await contractRequest(new Request('https://example.test/api/teams/x/data'), env)).status,
+    (await contractRequest(new Request('https://example.test/api/v2/teams/x/data'), env)).status,
     401
   )
   assert.equal(
-    (await contractRequest(await req('admin', 'GET', '/api/teams/invalid'), env)).status,
+    (await contractRequest(await req('admin', 'GET', '/api/v2/teams/invalid'), env)).status,
     404
   )
   assert.equal(
-    (await contractRequest(await req('admin', 'POST', `/api/teams/${team}/data`, {}), env)).status,
+    (await contractRequest(await req('admin', 'POST', `/api/v2/teams/${team}/data`, {}), env))
+      .status,
     404
   )
   assert.equal((await call('admin', 'batch', { ops: Array(101).fill({}) })).status, 400)
@@ -238,11 +243,11 @@ test('church setlists enforce membership, library ownership and versions', async
   assert.equal((await batch('admin', put(null))).status, 'conflict')
   const response = await call('reader', 'data')
   const etag = response.headers.get('ETag') as string
-  const cached = await req('reader', 'GET', `/api/teams/${team}/data`)
+  const cached = await req('reader', 'GET', `/api/v2/teams/${team}/data`)
   cached.headers.set('If-None-Match', etag)
   assert.equal((await contractRequest(cached, env)).status, 304)
   // (the ETag as the browser keeps it once Cloudflare has compressed the answer: weak)
-  const weak = await req('reader', 'GET', `/api/teams/${team}/data`)
+  const weak = await req('reader', 'GET', `/api/v2/teams/${team}/data`)
   weak.headers.set('If-None-Match', `W/${etag}`)
   assert.equal((await contractRequest(weak, env)).status, 304)
   const data = (await response.json()) as { setlists: (typeof record)[] }

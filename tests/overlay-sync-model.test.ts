@@ -292,7 +292,7 @@ describe('devices and the overlays of an account, run through random changes and
     let previous = ''
     for (let round = 0; round < 12; round++) {
       for (const device of devices) await device.sync()
-      const read = (await server.handle('GET', '/api/account/overlays', null)).body
+      const read = (await server.handle('GET', '/api/v2/account/overlays', null)).body
       const now = JSON.stringify([
         read,
         await Promise.all(devices.map(async d => [...(await d.items())])),
@@ -348,7 +348,7 @@ describe('devices and the overlays of an account, run through random changes and
       }
       await settle(devices, server)
 
-      const document = (await server.handle('GET', '/api/account/overlays', null)).body as { body: Parameters<typeof serverItems>[1] } // biome-ignore format: one line
+      const document = (await server.handle('GET', '/api/v2/account/overlays', null)).body as { body: Parameters<typeof serverItems>[1] } // biome-ignore format: one line
       const there = serverItems(server, document.body)
       for (const device of devices) {
         const mine = await device.items()
@@ -455,10 +455,10 @@ describe('a write whose answer was lost', () => {
       device.setState('L1', 'y')
       device.fault = 'lose-response'
       await device.sync()
-      expect(JSON.stringify((await server.handle('GET', '/api/account/overlays', null)).body), 'the server has y').to.contain('"y"') // biome-ignore format: one line
+      expect(JSON.stringify((await server.handle('GET', '/api/v2/account/overlays', null)).body), 'the server has y').to.contain('"y"') // biome-ignore format: one line
       device.setState('L1', 'x')
       await device.sync()
-      expect(JSON.stringify((await server.handle('GET', '/api/account/overlays', null)).body), 'and x again').to.contain('"x"') // biome-ignore format: one line
+      expect(JSON.stringify((await server.handle('GET', '/api/v2/account/overlays', null)).body), 'and x again').to.contain('"x"') // biome-ignore format: one line
       expect([...(await device.items())], 'on the device').to.deep.equal([
         ['setlist:L1', { state: { note: 'x' } }],
       ])
@@ -533,7 +533,7 @@ describe('settings changed on two devices before either has synced', () => {
       await device.sync()
       device.setSetting(SETTINGS[0], null)
       await device.sync()
-      const document = (await server.handle('GET', '/api/account/overlays', null)).body as { body: { settings: Record<string, string> } } // biome-ignore format: one line
+      const document = (await server.handle('GET', '/api/v2/account/overlays', null)).body as { body: { settings: Record<string, string> } } // biome-ignore format: one line
       expect(document.body.settings).to.deep.equal({ [SETTINGS[0]]: null, [SETTINGS[1]]: 'plain' })
     } finally {
       await device.close()
@@ -558,7 +558,7 @@ describe('settings changed on two devices before either has synced', () => {
       )
       await old.sync()
       await other.sync()
-      const document = (await server.handle('GET', '/api/account/overlays', null)).body as { body: { settings: Record<string, string> } } // biome-ignore format: one line
+      const document = (await server.handle('GET', '/api/v2/account/overlays', null)).body as { body: { settings: Record<string, string> } } // biome-ignore format: one line
       expect(document.body.settings).to.deep.equal({ [SETTINGS[0]]: '1', [SETTINGS[1]]: 'plain' })
       expect([...(await old.items())]).to.deep.equal([...(await other.items())])
     } finally {

@@ -2,7 +2,7 @@
  * The teams a person is in, on a device that has not set them up (docs/CHURCHES.md, "Roles"). A team space is
  * on a device because that device joined it; a second device, or
  * a new browser, signed in as the same person would not have it. The Worker knows who is in what
- * (`GET /api/churches`), so the device asks, and makes the spaces it lacks, as joining does, then does
+ * (`GET /api/v2/churches`), so the device asks, and makes the spaces it lacks, as joining does, then does
  * their first sync.
  *
  * Nothing is tracked beyond the Worker's own membership: every team a person is on is on every device they use (docs/CHURCHES.md),

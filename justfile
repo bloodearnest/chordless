@@ -52,13 +52,13 @@ openapi:
 
 # Check the internal API against a local Git revision, without fetching
 openapi-compat base="origin/main":
-    @sha=$(git rev-parse --verify --end-of-options {{quote(base)}}'^{commit}') && \
-      oasdiff breaking --allow-external-refs=false --fail-on ERR --severity-levels scripts/oasdiff-severity.txt "$sha:docs/openapi.json" docs/openapi.json
+    @sha=$(git rev-parse --verify --end-of-options {{quote(base)}}'^{commit}') && { node scripts/openapi-major.ts "$sha" || \
+      oasdiff breaking --allow-external-refs=false --fail-on ERR --severity-levels scripts/oasdiff-severity.txt "$sha:docs/openapi.json" docs/openapi.json; }
 
 # Check the candidate Worker against successful client releases and rollback targets.
 released-api $channels="":
     @read -ra versions <<<"$channels"; refs=$(node scripts/released-api.ts "${versions[@]}") && \
-      while read -r ref; do just openapi-compat "$ref" || exit 1; done <<<"$refs"
+      while read -r ref; do [ -z "$ref" ] || just openapi-compat "$ref" || exit 1; done <<<"$refs"
 
 # Check the downloaded artifact before assigning a release number.
 verify-build hash dist="dist":

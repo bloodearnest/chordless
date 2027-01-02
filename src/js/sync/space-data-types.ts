@@ -19,8 +19,8 @@ export interface SpaceSong {
   /** The CCLI licence number the chart came in under (docs/CCLI.md) */
   licence: string | null
   isDefault: boolean
-  variantOf: string | null
-  variantLabel: string
+  versionOf: string | null
+  versionLabel: string
   /** Where the chart came from, whether it has a lead sheet, how it was made and what was found of it: null where not recorded (docs/DERIVED_CHARTS.md) */
   importSource?: string | null
   hasScore?: boolean | null
@@ -42,7 +42,7 @@ export interface SpaceSetlistSong {
   key: string | null
   tempo: number | null
   notes: string
-  annotations: unknown[]
+  cues: unknown[]
   /** The rest of the entry, kept as it came */
   extra: Record<string, unknown>
 }
@@ -94,7 +94,7 @@ export const ENTRY_FIELDS = {
   key: true,
   tempo: true,
   notes: true,
-  annotations: true,
+  cues: true,
   extra: true,
 } as const satisfies Record<keyof SpaceSetlistSong, true>
 

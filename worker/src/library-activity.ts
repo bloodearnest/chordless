@@ -11,7 +11,7 @@ import { insertInto, query, type Sql, sql } from './sql.ts'
 export const ACTIVITY_KINDS = [
   'baseline',
   'import',
-  'variant',
+  'version',
   'edit',
   'regenerate',
   'rename',
@@ -40,8 +40,8 @@ export interface WriteSide {
   key: string | null
   licence: string | null
   isDefault: boolean
-  variantOf: string | null
-  variantLabel: string
+  versionOf: string | null
+  versionLabel: string
   generator: number | null
   contentHash: string | null
 }
@@ -51,7 +51,7 @@ export function classifyWrite(
   before: WriteSide | null,
   after: WriteSide
 ): { kind: ActivityKind; summary: Record<string, unknown> } {
-  if (!before) return { kind: after.variantOf ? 'variant' : 'import', summary: {} }
+  if (!before) return { kind: after.versionOf ? 'version' : 'import', summary: {} }
   const fields: string[] = []
   if (before.contentHash !== after.contentHash) fields.push('chart')
   if (before.title !== after.title) fields.push('title')
@@ -59,8 +59,8 @@ export function classifyWrite(
   if (before.key !== after.key) fields.push('key')
   if (before.licence !== after.licence) fields.push('licence')
   if (before.isDefault !== after.isDefault) fields.push('default')
-  if (before.variantOf !== after.variantOf || before.variantLabel !== after.variantLabel)
-    fields.push('variant')
+  if (before.versionOf !== after.versionOf || before.versionLabel !== after.versionLabel)
+    fields.push('version')
   const summary: Record<string, unknown> = { fields }
   if (before.title !== after.title) summary.title = { from: before.title, to: after.title }
   const chart = fields.includes('chart')

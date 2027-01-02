@@ -562,6 +562,7 @@ test('library song sync reconciles offline charts, metadata and conflicts withou
       key: 'G',
       licence: null,
       isDefault: true,
+      // (as it was hashed then, and is still: song-fields.ts, `hashedText`)
       variantOf: null,
       variantLabel: '',
     })
@@ -602,7 +603,7 @@ test("a Personal space reads its songs from the person's own library", async () 
       return Response.json({ songs: [] })
     },
   })
-  assert.deepEqual(paths, ['/api/libraries/library%201/songs'])
+  assert.deepEqual(paths, ['/api/v2/libraries/library%201/songs'])
 })
 
 /** A library with nothing to compare, that answers with an ETag; and what the sync asked of it and of the database */

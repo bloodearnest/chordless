@@ -111,28 +111,35 @@ describe('Exporting a space, and importing one', () => {
     expect(all).to.not.contain('fileRef')
   })
 
-  it('names the fields in the file as every version of the app has, and gives them back by the names here', async () => {
+  it('reads a file from before January 2027, when a version was a variant and a cue an annotation', async () => {
     const { alpha } = await fill()
     const cues = [{ id: 'cue', anchor: { kind: 'song' } }] as unknown as SharedChartCue[]
     await source.updateSetlist('set-1', setlist => {
       setlist.songs[0].cues = cues
     })
-    const file = await createExport(source, 'Grace Church')
-    const zip = await readZip(file)
-    const json = async (start: string) => {
-      const entry = must(zip.entries.find(each => each.fileName.startsWith(start)))
-      return JSON.parse(new TextDecoder().decode(await zip.read(entry)))
-    }
-    const song = (await json('songs.json')).find(
-      (each: { uuid: string }) => each.uuid === alpha.uuid
+    const zip = await readZip(await createExport(source, 'Grace Church'))
+    const was = (text: string) =>
+      text
+        .replaceAll('"versionOf"', '"variantOf"')
+        .replaceAll('"versionLabel"', '"variantLabel"')
+        .replaceAll('"cues"', '"annotations"')
+    const files = await Promise.all(
+      zip.entries.map(async entry => {
+        const data = new TextDecoder().decode(await zip.read(entry))
+        return { name: entry.fileName, data: entry.fileName.endsWith('.json') ? was(data) : data }
+      })
     )
-    expect(song).to.include({ variantOf: null, variantLabel: 'Original' })
-    expect(song).to.not.have.any.keys('versionOf', 'versionLabel')
-    const [entry] = (await json('setlists/')).songs
-    expect(entry.annotations).to.deep.equal(cues)
-    expect(entry).to.not.have.property('cues')
+    expect(must(files.find(each => each.name === 'songs.json')).data).to.contain('"variantLabel"')
+    expect(must(files.find(each => each.name.startsWith('setlists/'))).data).to.contain(
+      '"annotations"'
+    )
 
-    await importIntoSpace(await readExport(file), destination)
+    const read = await readExport(await writeZip(files, new Date()))
+    expect(must(read.songs.find(each => each.uuid === alpha.uuid))).to.include({
+      versionOf: null,
+      versionLabel: 'Original',
+    })
+    await importIntoSpace(read, destination)
     const labels = (await destination.getAllSongs()).map(each => each.versionLabel)
     expect(labels.sort()).to.deep.equal(['Edited', 'Original', 'Original'])
     expect(must(await destination.getSetlist('set-1')).songs[0].cues).to.deep.equal(cues)
@@ -161,7 +168,7 @@ describe('Exporting a space, and importing one', () => {
     )
     expect(exported.manifest).to.deep.include({
       format: 'chordless-export',
-      version: 1,
+      version: 2,
       space: 'Grace Church',
       created: '2026-10-19T21:00:00.000Z',
       counts: { songs: 3, setlists: 1, padSets: 0, scores: 0 },
@@ -429,7 +436,7 @@ describe('Exporting a space, and importing one', () => {
       ])
     })
 
-    it('has the cues on a song the person added by the name other apps know, and gives them back by the one here', async () => {
+    it('puts back what a person kept in a file from before January 2027', async () => {
       await keep()
       const cues = [{ id: 'mine' }] as unknown as SharedChartCue[]
       await source.updateSetlist('set-1', setlist => {
@@ -438,14 +445,27 @@ describe('Exporting a space, and importing one', () => {
       const exported = await readExport(
         await createExport(source, 'Grace Church', [], new Date(), true)
       )
-      const [added] = must(must(exported.personal).setlists['set-1'].local)
-      expect(added).to.have.deep.property('annotations', cues)
-      expect(added).to.not.have.property('cues')
+      const layer = must(exported.personal)
+      const old = JSON.parse(JSON.stringify(layer).replaceAll('"cues"', '"annotations"'))
+      old.setlists['set-1'].state = { v: 2, sections: {}, capos: {}, notes: { a: cues } }
+      old.preferences.chart_colours_dark = '{"annotation_tint":"#445566"}'
+      localStorage.clear()
 
       await importIntoSpace(exported, destination)
-      await restorePersonalLayer(must(exported.personal), destination)
+      await destination.updateSetlist('set-1', setlist => {
+        setlist.songs = setlist.songs.filter(entry => !entry.local)
+      })
+      await restorePersonalLayer(old, destination)
       const there = must(await destination.getSetlist('set-1'))
       expect(must(there.songs.find(entry => entry.local)).cues).to.deep.equal(cues)
+      expect(JSON.parse(must(localStorage.getItem('state-set-1')))).to.deep.equal({
+        v: 2,
+        sections: {},
+        capos: {},
+        cues: { a: cues },
+      })
+      expect(localStorage.getItem('chart_colours_dark')).to.equal('{"cue_tint":"#445566"}')
+      localStorage.clear()
     })
 
     it('is put back where nothing is kept, and never over what is', async () => {
@@ -585,7 +605,7 @@ describe('Exporting a space, and importing one', () => {
     }
     const manifest = (changes: object = {}) => ({
       format: 'chordless-export',
-      version: 1,
+      version: 2,
       created: 'x',
       space: 'S',
       counts: { songs: 0, setlists: 0, padSets: 0 },
@@ -612,7 +632,7 @@ describe('Exporting a space, and importing one', () => {
       expect(await reason(await zip(manifest({ format: 'something-else' })))).to.contain(
         'not a Chordless export'
       )
-      expect(await reason(await zip(manifest({ version: 2 })))).to.contain('newer Chordless')
+      expect(await reason(await zip(manifest({ version: 3 })))).to.contain('newer Chordless')
       expect(await reason(await zip(manifest()))).to.equal(null)
     })
 

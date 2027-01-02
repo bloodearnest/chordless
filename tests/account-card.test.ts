@@ -119,11 +119,11 @@ describe('account-card', () => {
     puts = []
     drive = false
     routes = {
-      '/api/account/drive/token': () =>
+      '/api/v2/account/drive/token': () =>
         drive
           ? Response.json({ access_token: 'drive-token', expires_in: 3600 })
           : Response.json({ error: 'not_connected' }, { status: 404 }),
-      '/api/account/drive': (_url, init) => {
+      '/api/v2/account/drive': (_url, init) => {
         if (init?.method !== 'DELETE') return undefined
         drive = false
         return Response.json({ success: true, revoked: true })
@@ -134,7 +134,7 @@ describe('account-card', () => {
       const url = String(input)
       const route = routes[url]?.(url, init)
       if (route) return route
-      if (url === '/api/account') {
+      if (url === '/api/v2/account') {
         if (!account) return Response.json({ error: 'down' }, { status: 503 })
         if (init?.method === 'PUT') {
           const body = JSON.parse(String(init.body))
@@ -231,7 +231,7 @@ describe('account-card', () => {
     })
 
     it('stays signed in, and shows the account, whatever becomes of the Google Drive connection', async () => {
-      routes['/api/account/drive/token'] = () =>
+      routes['/api/v2/account/drive/token'] = () =>
         Response.json({ error: 'invalid_grant' }, { status: 401 })
       signInWithGoogle(-60_000)
       await open()

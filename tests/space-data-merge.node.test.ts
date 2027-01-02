@@ -38,7 +38,7 @@ const entryFor = (songId: string, extra: Partial<SpaceSetlistSong> = {}): SpaceS
   key: null,
   tempo: null,
   notes: '',
-  annotations: [],
+  cues: [],
   extra: {},
   ...extra,
 })

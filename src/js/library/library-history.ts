@@ -10,7 +10,7 @@ import type { LibraryRoot } from './library-root.ts'
 
 export interface HistoryEntry {
   id: string
-  /** What happened: 'import', 'baseline', 'variant', 'edit', 'regenerate', 'rename', 'default', 'delete', 'restore', 'revert' */
+  /** What happened: 'import', 'baseline', 'version', 'edit', 'regenerate', 'rename', 'default', 'delete', 'restore', 'revert' */
   kind: string
   at: string
   version: number | null
@@ -53,12 +53,12 @@ export const libraryHistory = {
       })
     ).chordpro,
   /** Put an entry's chart back, from the version the person saw; the current chart can be kept as a version with a name */
-  restore: (song: SongThere, entryId: string, baseVersion: number, keepAsVariant?: string) =>
+  restore: (song: SongThere, entryId: string, baseVersion: number, keepAsVersion?: string) =>
     call(`POST ${song.root.at}/songs/{songId}/history/{entryId}/restore`, {
       params: { ...paramsOf(song), entryId },
       body: {
         baseVersion,
-        ...(keepAsVariant === undefined ? {} : { keepAsVariant: { label: keepAsVariant } }),
+        ...(keepAsVersion === undefined ? {} : { keepAsVersion: { label: keepAsVersion } }),
       },
     }),
   /** Bring a deleted song back (the restore of #520), from the version the person saw */

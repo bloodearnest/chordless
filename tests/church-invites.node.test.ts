@@ -50,13 +50,20 @@ async function setup() {
     )
   const json = async <T>(response: Response) => (await response.json()) as T
   const { id } = await json<{ id: string }>(
-    await call('admin', 'POST', '/api/churches', { name: 'St Mary', country: 'GB', city: 'York' })
+    await call('admin', 'POST', '/api/v2/churches', {
+      name: 'St Mary',
+      country: 'GB',
+      city: 'York',
+    })
   )
   const team = async (name: string) =>
-    (await json<{ id: string }>(await call('admin', 'POST', `/api/churches/${id}/teams`, { name })))
-      .id
+    (
+      await json<{ id: string }>(
+        await call('admin', 'POST', `/api/v2/churches/${id}/teams`, { name })
+      )
+    ).id
   const [first] = await json<{ id: string }[]>(
-    await call('admin', 'GET', `/api/churches/${id}/teams`)
+    await call('admin', 'GET', `/api/v2/churches/${id}/teams`)
   )
   const youth = await team('Youth')
   const kids = await team('Kids')
@@ -67,7 +74,7 @@ async function setup() {
       )
       .run(id, account, role, NOW)
   member('reader', 'reader')
-  const invite = (who: string | null, body: unknown, path = `/api/churches/${id}/invites`) =>
+  const invite = (who: string | null, body: unknown, path = `/api/v2/churches/${id}/invites`) =>
     call(who, 'POST', path, body)
   const followed = (account: string) =>
     (
@@ -117,7 +124,7 @@ test('one invitation names several teams, is emailed once with their names, and 
     teamName: string
     teams: { id: string; name: string }[]
     churchName: string
-  }>(await t.call(null, 'POST', '/api/church-invites/lookup', { code: made.code }))
+  }>(await t.call(null, 'POST', '/api/v2/church-invites/lookup', { code: made.code }))
   assert.deepEqual(found.teams, [
     { id: t.youth, name: 'Youth' },
     { id: t.sunday, name: 'St Mary Worship Team' },
@@ -127,7 +134,7 @@ test('one invitation names several teams, is emailed once with their names, and 
   assert.equal(found.teamName, 'Youth')
   assert.equal(found.churchName, 'St Mary')
 
-  const joined = await t.call('guest', 'POST', '/api/church-invites/join', { code: made.code })
+  const joined = await t.call('guest', 'POST', '/api/v2/church-invites/join', { code: made.code })
   assert.equal(joined.status, 200)
   assert.deepEqual(await joined.json(), {
     churchId: t.id,
@@ -142,7 +149,7 @@ test('one invitation names several teams, is emailed once with their names, and 
   // (it was used up)
   assert.equal(t.invites().length, 0)
   assert.equal(
-    (await t.call('outsider', 'POST', '/api/church-invites/join', { code: made.code })).status,
+    (await t.call('outsider', 'POST', '/api/v2/church-invites/join', { code: made.code })).status,
     404
   )
 })
@@ -154,7 +161,7 @@ test('a team named with the code must be one of the invitation’s', async () =>
   )
   assert.equal(
     (
-      await t.call('guest', 'POST', '/api/church-invites/join', {
+      await t.call('guest', 'POST', '/api/v2/church-invites/join', {
         code: made.code,
         teamId: t.sunday,
       })
@@ -162,7 +169,7 @@ test('a team named with the code must be one of the invitation’s', async () =>
     404
   )
   assert.equal(t.invites().length, 1)
-  const joined = await t.call('guest', 'POST', '/api/church-invites/join', {
+  const joined = await t.call('guest', 'POST', '/api/v2/church-invites/join', {
     code: made.code,
     teamId: t.youth,
   })
@@ -179,15 +186,19 @@ test('only an admin of the church invites, and only onto live teams of it', asyn
   assert.equal((await t.invite(null, { ...body, teams: [t.youth] })).status, 401)
   // (one team that is not the church's, or has ended, spoils the whole invitation: nothing is made)
   const other = await t.json<{ id: string }>(
-    await t.call('admin', 'POST', '/api/churches', { name: 'Other', country: 'GB', city: 'Hull' })
+    await t.call('admin', 'POST', '/api/v2/churches', {
+      name: 'Other',
+      country: 'GB',
+      city: 'Hull',
+    })
   )
   const [theirs] = await t.json<{ id: string }[]>(
-    await t.call('admin', 'GET', `/api/churches/${other.id}/teams`)
+    await t.call('admin', 'GET', `/api/v2/churches/${other.id}/teams`)
   )
   assert.equal((await t.invite('admin', { ...body, teams: [t.youth, theirs.id] })).status, 404)
   assert.equal((await t.invite('admin', { ...body, teams: [t.youth, 'missing'] })).status, 404)
   assert.equal(
-    (await t.call('admin', 'DELETE', `/api/churches/${t.id}/teams/${t.kids}`)).status,
+    (await t.call('admin', 'DELETE', `/api/v2/churches/${t.id}/teams/${t.kids}`)).status,
     204
   )
   assert.equal((await t.invite('admin', { ...body, teams: [t.youth, t.kids] })).status, 404)
@@ -233,7 +244,7 @@ test('someone who is a member already is put on the teams, and keeps their role'
       teams: [t.youth, t.sunday],
     })
   )
-  const joined = await t.call('member', 'POST', '/api/church-invites/join', { code: made.code })
+  const joined = await t.call('member', 'POST', '/api/v2/church-invites/join', { code: made.code })
   assert.equal(joined.status, 200)
   assert.deepEqual(t.followed('member'), [t.youth, t.sunday].sort())
   assert.equal(
@@ -249,12 +260,12 @@ test('an admin invitation is for its address alone, and is not used up by someon
     await t.invite('admin', { email: 'guest@example.com', role: 'admin', teams: [t.youth] })
   )
   assert.equal(
-    (await t.call('outsider', 'POST', '/api/church-invites/join', { code: made.code })).status,
+    (await t.call('outsider', 'POST', '/api/v2/church-invites/join', { code: made.code })).status,
     403
   )
   assert.equal(t.invites().length, 1)
   assert.equal(
-    (await t.call('guest', 'POST', '/api/church-invites/join', { code: made.code })).status,
+    (await t.call('guest', 'POST', '/api/v2/church-invites/join', { code: made.code })).status,
     200
   )
 })
@@ -264,16 +275,16 @@ test('a team that has ended since is left out, and an invitation with none left 
   const made = await t.json<{ code: string }>(
     await t.invite('admin', { email: 'a@example.com', role: 'reader', teams: [t.youth, t.kids] })
   )
-  await t.call('admin', 'DELETE', `/api/churches/${t.id}/teams/${t.kids}`)
+  await t.call('admin', 'DELETE', `/api/v2/churches/${t.id}/teams/${t.kids}`)
   const found = await t.json<{ teams: { id: string }[] }>(
-    await t.call(null, 'POST', '/api/church-invites/lookup', { code: made.code })
+    await t.call(null, 'POST', '/api/v2/church-invites/lookup', { code: made.code })
   )
   assert.deepEqual(
     found.teams.map(team => team.id),
     [t.youth]
   )
   assert.equal(
-    (await t.call('guest', 'POST', '/api/church-invites/join', { code: made.code })).status,
+    (await t.call('guest', 'POST', '/api/v2/church-invites/join', { code: made.code })).status,
     200
   )
   assert.deepEqual(t.followed('guest'), [t.youth])
@@ -281,13 +292,13 @@ test('a team that has ended since is left out, and an invitation with none left 
   const second = await t.json<{ code: string }>(
     await t.invite('admin', { email: 'b@example.com', role: 'reader', teams: [t.youth] })
   )
-  await t.call('admin', 'DELETE', `/api/churches/${t.id}/teams/${t.youth}`)
+  await t.call('admin', 'DELETE', `/api/v2/churches/${t.id}/teams/${t.youth}`)
   assert.equal(
-    (await t.call(null, 'POST', '/api/church-invites/lookup', { code: second.code })).status,
+    (await t.call(null, 'POST', '/api/v2/church-invites/lookup', { code: second.code })).status,
     404
   )
   assert.equal(
-    (await t.call('member', 'POST', '/api/church-invites/join', { code: second.code })).status,
+    (await t.call('member', 'POST', '/api/v2/church-invites/join', { code: second.code })).status,
     404
   )
 })
@@ -299,11 +310,11 @@ test('an invitation that has run out is not good, and is deleted when the next i
   )
   t.sql.prepare('UPDATE church_invites SET expires_at = ?').run('2020-01-01T00:00:00.000Z')
   assert.equal(
-    (await t.call(null, 'POST', '/api/church-invites/lookup', { code: made.code })).status,
+    (await t.call(null, 'POST', '/api/v2/church-invites/lookup', { code: made.code })).status,
     404
   )
   assert.equal(
-    (await t.call('guest', 'POST', '/api/church-invites/join', { code: made.code })).status,
+    (await t.call('guest', 'POST', '/api/v2/church-invites/join', { code: made.code })).status,
     404
   )
   assert.equal(t.invites().length, 1)
@@ -320,12 +331,12 @@ test('the route for one team still makes an invitation, of one team', async () =
     await t.invite(
       'admin',
       { email: 'a@example.com', role: 'reader' },
-      `/api/churches/${t.id}/teams/${t.youth}/invites`
+      `/api/v2/churches/${t.id}/teams/${t.youth}/invites`
     )
   )
   assert.deepEqual(JSON.parse((t.invites()[0] as { teams: string }).teams), [t.youth])
   assert.equal(
-    (await t.call('guest', 'POST', '/api/church-invites/join', { code: made.code })).status,
+    (await t.call('guest', 'POST', '/api/v2/church-invites/join', { code: made.code })).status,
     200
   )
   assert.deepEqual(t.followed('guest'), [t.youth])
@@ -362,7 +373,7 @@ const pending = async (t: Awaited<ReturnType<typeof setup>>, who = 'admin', chur
       expiresAt: string
       emailed: boolean
     }[]
-  >(await t.call(who, 'GET', `/api/churches/${church}/invites`))
+  >(await t.call(who, 'GET', `/api/v2/churches/${church}/invites`))
 
 test('an admin sees the invitations that are still good, with their live teams, and nobody else does', async () => {
   const t = await setup()
@@ -379,7 +390,7 @@ test('an admin sees the invitations that are still good, with their live teams, 
       "INSERT INTO church_invites (id, church_id, teams, email, role, created_by, created_at, expires_at) VALUES ('old', ?, ?, 'c@example.com', 'reader', 'admin@example.com', ?, '2020-01-01T00:00:00.000Z')"
     )
     .run(t.id, JSON.stringify([t.youth]), NOW)
-  await t.call('admin', 'DELETE', `/api/churches/${t.id}/teams/${t.kids}`)
+  await t.call('admin', 'DELETE', `/api/v2/churches/${t.id}/teams/${t.kids}`)
   const shown = await pending(t)
   assert.deepEqual(
     shown.map(each => [each.email, each.role, each.teams.map(team => team.name), each.emailed]),
@@ -393,7 +404,7 @@ test('an admin sees the invitations that are still good, with their live teams, 
   assert.ok(!JSON.stringify(shown).includes(first.code))
   // (a reader, someone outside, and another church's admin are told there is no such church)
   const other = await t.json<{ id: string }>(
-    await t.call('outsider', 'POST', '/api/churches', {
+    await t.call('outsider', 'POST', '/api/v2/churches', {
       name: 'Other',
       country: 'GB',
       city: 'Hull',
@@ -404,7 +415,7 @@ test('an admin sees the invitations that are still good, with their live teams, 
     ['guest', t.id],
     ['outsider', t.id],
   ] as const)
-    assert.equal((await t.call(who, 'GET', `/api/churches/${church}/invites`)).status, 404, who)
+    assert.equal((await t.call(who, 'GET', `/api/v2/churches/${church}/invites`)).status, 404, who)
   assert.deepEqual(await pending(t, 'outsider', other.id), [])
 })
 
@@ -414,23 +425,24 @@ test('an admin cancels an invitation, whose link then stops working, and only th
     await t.invite('admin', { email: 'a@example.com', role: 'reader', teams: [t.youth] })
   )
   const [invite] = await pending(t)
-  const path = `/api/churches/${t.id}/invites/${invite.id}`
+  const path = `/api/v2/churches/${t.id}/invites/${invite.id}`
   for (const who of ['reader', 'guest', 'outsider'])
     assert.equal((await t.call(who, 'DELETE', path)).status, 404, who)
   assert.equal(
-    (await t.call('admin', 'DELETE', `/api/churches/${t.id}/invites/missing`)).status,
+    (await t.call('admin', 'DELETE', `/api/v2/churches/${t.id}/invites/missing`)).status,
     404
   )
   // (the admin of another church cannot cancel it by naming their own)
   const other = await t.json<{ id: string }>(
-    await t.call('outsider', 'POST', '/api/churches', {
+    await t.call('outsider', 'POST', '/api/v2/churches', {
       name: 'Other',
       country: 'GB',
       city: 'Hull',
     })
   )
   assert.equal(
-    (await t.call('outsider', 'DELETE', `/api/churches/${other.id}/invites/${invite.id}`)).status,
+    (await t.call('outsider', 'DELETE', `/api/v2/churches/${other.id}/invites/${invite.id}`))
+      .status,
     404
   )
   assert.equal((await pending(t)).length, 1)
@@ -438,14 +450,14 @@ test('an admin cancels an invitation, whose link then stops working, and only th
   assert.equal((await t.call('admin', 'DELETE', path)).status, 204)
   assert.deepEqual(await pending(t), [])
   assert.equal(
-    (await t.call(null, 'POST', '/api/church-invites/lookup', { code: made.code })).status,
+    (await t.call(null, 'POST', '/api/v2/church-invites/lookup', { code: made.code })).status,
     404
   )
   assert.equal(
-    (await t.call('guest', 'POST', '/api/church-invites/join', { code: made.code })).status,
+    (await t.call('guest', 'POST', '/api/v2/church-invites/join', { code: made.code })).status,
     404
   )
   assert.equal((await t.call('admin', 'DELETE', path)).status, 404)
   // (a church's own route for cancelling needs an invitation named)
-  assert.equal((await t.call('admin', 'DELETE', `/api/churches/${t.id}/invites`)).status, 404)
+  assert.equal((await t.call('admin', 'DELETE', `/api/v2/churches/${t.id}/invites`)).status, 404)
 })

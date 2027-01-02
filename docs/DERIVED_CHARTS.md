@@ -39,7 +39,7 @@ The Worker reads the PDF (`worker/src/library-pdf.ts`) and answers with the scor
 (the import view says so and takes no files; a lone device with no connection has no import, only its setlists). So the PDF is read
 by the Worker, never by the browser, and the app does not carry pdf.js.
 
-1. **The files wait** under the person's account (`/api/song-imports`, `worker/src/song-imports.ts`: IMPORT_WIZARD.md, "Where it is kept"), and the Worker reads the lead sheet as MusicXML when the song is opened.
+1. **The files wait** under the person's account (`/api/v2/song-imports`, `worker/src/song-imports.ts`: IMPORT_WIZARD.md, "Where it is kept"), and the Worker reads the lead sheet as MusicXML when the song is opened.
 2. **Saving** writes the rows on the device from that MusicXML (`attachLeadSheet`), and `PUT .../songs/<uuid>/pdf?import=<id>` makes the PDF the song's, with nothing sent again.
 
 "Add lead sheet", for a song the library has, still stages its PDF under the library (`POST .../import/pdfs`, then `PUT .../pdf?stage=<id>`, `worker/src/library-pdf.ts`): only the account that staged it may use it, and one nobody used is swept after

@@ -78,13 +78,13 @@ test('worker API: /oauth/callback route exists', async () => {
 
 test('church and team APIs reach the Worker before the app shell', async () => {
   for (const [method, path] of [
-    ['GET', '/api/churches'],
-    ['POST', '/api/churches'],
-    ['GET', '/api/churches/example/teams'],
-    ['POST', '/api/church-invites/join'],
-    ['GET', '/api/teams/example/data'],
-    ['POST', '/api/teams/example/batch'],
-    ['GET', '/api/teams/example/library/songs'],
+    ['GET', '/api/v2/churches'],
+    ['POST', '/api/v2/churches'],
+    ['GET', '/api/v2/churches/example/teams'],
+    ['POST', '/api/v2/church-invites/join'],
+    ['GET', '/api/v2/teams/example/data'],
+    ['POST', '/api/v2/teams/example/batch'],
+    ['GET', '/api/v2/teams/example/library/songs'],
   ]) {
     const response = await worker.fetch(path, {
       method,

@@ -43,7 +43,7 @@ const share = (expiresAt = '2099-01-01T23:59:59.999Z') => ({
     type: 'Church Service',
     name: '',
     leader: 'Ann Smith',
-    songs: [{ songUuid: 'u1', title: 'Alpha', key: 'A', tempo: null, notes: '', annotations: [] }],
+    songs: [{ songUuid: 'u1', title: 'Alpha', key: 'A', tempo: null, notes: '', cues: [] }],
   },
   songs: [
     {
