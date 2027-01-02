@@ -64,8 +64,8 @@ for (const viewport of [
     expect(seen[1]).toEqual(seen[0])
   })
 
-for (const width of [768, 820, 1024, 1366])
-  test(`what a song is played in has one line, and a long title is cut short for it, ${width}px wide`, async ({
+for (const width of [375, 768, 820, 1024, 1366])
+  test(`what a song is played in has one line, in the same place in edit mode, and a long title is cut short for it, ${width}px wide`, async ({
     page,
   }) => {
     await page.setViewportSize({ width, height: 800 })
@@ -90,6 +90,20 @@ for (const width of [768, 820, 1024, 1366])
     await enterEditMode(page)
     await shown.getByRole('button', { name: /^Capo/ }).click()
     await page.locator('#capo-selector').getByRole('option', { name: /^5\b/ }).click()
+    /** Where each thing said is: the same, to read and in edit mode (but on a phone the row is taller with buttons in it, so lower) */
+    const places = () =>
+      shown.locator('.meta-value').evaluateAll(
+        (values, isPhone) =>
+          values.map(each => {
+            const { x, y } = each.getBoundingClientRect()
+            return [
+              each.parentElement?.textContent?.replace(/\s+/g, ' ').trim(),
+              Math.round(x),
+              isPhone || Math.round(y),
+            ]
+          }),
+        width < 768
+      )
     const check = async () => {
       const tops = await shown
         .locator('.meta-item')
@@ -102,10 +116,15 @@ for (const width of [768, 820, 1024, 1366])
       expect(Math.max(...tops) - Math.min(...tops)).toBeLessThan(3)
       const title = page.locator('#app-header .title')
       expect((await title.boundingBox())?.width).toBeGreaterThan(90)
+      // (a phone has a shorter title)
       const words = title.locator('.wide')
-      expect(await words.evaluate(each => each.scrollWidth - each.clientWidth)).toBeGreaterThan(0)
+      if (width >= 768)
+        expect(await words.evaluate(each => each.scrollWidth - each.clientWidth)).toBeGreaterThan(0)
     }
     await check()
+    const editing = await places()
     await page.locator('#app-header').getByRole('button', { name: 'Toggle edit mode' }).click()
+    await expect(shown.getByRole('button')).toHaveCount(0)
     await check()
+    expect(await places()).toEqual(editing)
   })
