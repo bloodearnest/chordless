@@ -8,7 +8,6 @@
  * message, so one that could not be sent is sent again the next day. A failure is logged with its code and nothing of the email, since a cron
  * has no request: the daily run is a span of its own (`daily.ts`), and a failure is recorded on it as well.
  */
-import { activityWordNow } from '../../src/js/old-names.ts'
 import type { D1Db } from './d1.ts'
 import type { Env } from './env.ts'
 import { query, sql } from './sql.ts'
@@ -127,11 +126,7 @@ async function digestFor(
         AND (a.batch_id IS NULL OR a.activity_id = (SELECT max(b.activity_id) FROM activity b WHERE b.library_id = a.library_id AND b.batch_id = a.batch_id))
       ORDER BY a.activity_id LIMIT ${MAX_ITEMS}`
   ).all<DigestItem>()
-  const email = digestEmail(
-    origin,
-    { id: recipient.church, name: recipient.name },
-    results.map(each => ({ ...each, kind: activityWordNow(each.kind) }))
-  )
+  const email = digestEmail(origin, { id: recipient.church, name: recipient.name }, results)
   if (email) {
     // (only an address that is proved to be theirs: a login's may not be. The one they last signed in with, if it is)
     const address = await query(

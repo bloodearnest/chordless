@@ -2,12 +2,9 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
-  activitySummaryNow,
-  activityWordNow,
-  activityWords,
   entryNow,
   itemBefore,
-  overlaysNow,
+  setlistOverlayNow,
   settingNow,
   songNow,
   stateNow,
@@ -53,27 +50,16 @@ test('the chart colours are renamed inside their text, and no other setting is',
   assert.equal(settingNow('chart_colours_dark', null), null)
 })
 
-test('all that a person keeps is renamed, and what is not known in it is kept', () => {
+test('what a person keeps of a setlist is renamed, and what is not known in it is kept', () => {
   assert.deepEqual(
-    overlaysNow({
-      settings: { chart_colours_dark: '{"annotation_shared":"#222222"}', pitch: null, later: 1 },
-      setlists: {
-        a: { state: { v: 2, annotations: { u: [1] } }, local: [{ annotations: [2] }], later: true },
-        b: {},
-      },
-      songs: { u: { annotations: 'another thing' } },
+    setlistOverlayNow({
+      state: { v: 2, annotations: { u: [1] } },
+      local: [{ annotations: [2] }],
       later: { annotations: 1 },
     }),
-    {
-      settings: { chart_colours_dark: '{"cue_shared":"#222222"}', pitch: null, later: 1 },
-      setlists: {
-        a: { state: { v: 2, cues: { u: [1] } }, local: [{ cues: [2] }], later: true },
-        b: {},
-      },
-      songs: { u: { annotations: 'another thing' } },
-      later: { annotations: 1 },
-    }
+    { state: { v: 2, cues: { u: [1] } }, local: [{ cues: [2] }], later: { annotations: 1 } }
   )
+  assert.deepEqual(setlistOverlayNow({}), {})
 })
 
 test('an item is known by every way it can have been written before, and has none where nothing was renamed', () => {
@@ -90,18 +76,6 @@ test('an item is known by every way it can have been written before, and has non
   assert.deepEqual(itemBefore('setting:chart_colours_dark', {}), [])
   assert.deepEqual(itemBefore('setting:pitch', { value: 'Bb' }), [])
   assert.deepEqual(itemBefore('song:u', { padSetId: 'x' }), [])
-})
-
-test('the history says version, and is looked for by both', () => {
-  assert.equal(activityWordNow('variant'), 'version')
-  assert.equal(activityWordNow('edit'), 'edit')
-  assert.deepEqual(activityWords('version'), ['version', 'variant'])
-  assert.deepEqual(activityWords('edit'), ['edit'])
-  assert.deepEqual(activitySummaryNow({ fields: ['chart', 'variant'], of: 'x' }), {
-    fields: ['chart', 'version'],
-    of: 'x',
-  })
-  assert.deepEqual(activitySummaryNow<{ fields?: unknown; of: string }>({ of: 'x' }), { of: 'x' })
 })
 
 test('what a device has in its storage is renamed once, and one that cannot be stops nothing', t => {

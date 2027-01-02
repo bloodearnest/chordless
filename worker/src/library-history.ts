@@ -7,7 +7,6 @@
  *   GET  …/songs/<song>/history/<entry>            the chart's text as that entry left it
  *   POST …/songs/<song>/history/<entry>/restore    {baseVersion, keepAsVersion?: {label}}
  */
-import { activitySummaryNow, activityWordNow } from '../../src/js/old-names.ts'
 import { sha256Hex } from '../../src/js/utils/bytes.ts'
 import { jsonResponse, Refusal } from './http.ts'
 import { songActivity } from './library-activity.ts'
@@ -37,14 +36,14 @@ interface EntryRow {
 const CHART_KINDS = new Set(['import', 'baseline', 'version', 'regenerate', 'revert'])
 
 function entry(row: EntryRow, me: string) {
-  const summary = activitySummaryNow(JSON.parse(row.summary) as { fields?: unknown })
-  const kind = activityWordNow(row.kind)
+  const summary = JSON.parse(row.summary) as { fields?: unknown }
   const changedChart =
     row.hash !== null &&
-    (CHART_KINDS.has(kind) || (Array.isArray(summary.fields) && summary.fields.includes('chart')))
+    (CHART_KINDS.has(row.kind) ||
+      (Array.isArray(summary.fields) && summary.fields.includes('chart')))
   return {
     id: row.id,
-    kind,
+    kind: row.kind,
     at: row.at,
     version: row.version,
     batch: row.batch,
