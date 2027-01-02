@@ -1,5 +1,6 @@
 // A song's header and margins are the same in a setlist and in the library (the owner, 2026-12-30: docs/SETLIST_PAGE_LIT.md)
-import { enterEditMode, expect, seedSetlist, test } from './fixtures.ts'
+import type { ChordProRecord } from '../src/js/data-types.ts'
+import { enterEditMode, expect, openSeededSong, seedSetlist, seedSong, test } from './fixtures.ts'
 
 /** Where the parts that both have are, and how they are written; the top row's key is beside buttons that only one has */
 const layout = (page, header: string, song: string) =>
@@ -61,4 +62,50 @@ for (const viewport of [
       seen.push({ plain, editing: { ...editing, place } })
     }
     expect(seen[1]).toEqual(seen[0])
+  })
+
+for (const width of [768, 820, 1024, 1366])
+  test(`what a song is played in has one line, and a long title is cut short for it, ${width}px wide`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 800 })
+    await seedSong(page, { setlistId: 'long-title' })
+    await page.evaluate(async () => {
+      const { openDefaultSpace } = await import('/js/spaces/all-spaces.ts')
+      const db = await openDefaultSpace()
+      const chart = (await db.getChordPro('chordpro-info-test')) as ChordProRecord
+      await db.saveChordPro({
+        ...chart,
+        content: chart.content
+          .replace(
+            'Info Test Song',
+            'Info Test Song (With Far More Words in Its Title Than There Is Ever Room for Here)'
+          )
+          .replace('{key: G}', '{key: G}\n{tempo: 124}\n{time: 4/4}'),
+      })
+    })
+    await page.evaluate(() => localStorage.setItem('enable_capo', 'true'))
+    await openSeededSong(page, 'long-title')
+    const shown = page.locator('#musical-metadata')
+    await enterEditMode(page)
+    await shown.getByRole('button', { name: /^Capo/ }).click()
+    await page.locator('#capo-selector').getByRole('option', { name: /^5\b/ }).click()
+    const check = async () => {
+      const tops = await shown
+        .locator('.meta-item')
+        .evaluateAll(items =>
+          items.map(each =>
+            Math.round(each.getBoundingClientRect().y + each.getBoundingClientRect().height / 2)
+          )
+        )
+      expect(tops.length).toBeGreaterThan(2)
+      expect(Math.max(...tops) - Math.min(...tops)).toBeLessThan(3)
+      const title = page.locator('#app-header .title')
+      expect((await title.boundingBox())?.width).toBeGreaterThan(90)
+      const words = title.locator('.wide')
+      expect(await words.evaluate(each => each.scrollWidth - each.clientWidth)).toBeGreaterThan(0)
+    }
+    await check()
+    await page.locator('#app-header').getByRole('button', { name: 'Toggle edit mode' }).click()
+    await check()
   })

@@ -62,15 +62,17 @@ describe('musical-metadata-display', () => {
     await expect(display).to.be.accessible()
   })
 
-  it('moves none of what is there when edit mode is turned on', async () => {
-    const song = { ...SONG, capoValue: 2, instrument: 'B♭' }
-    const display = await show({ ...song, changeable: CHANGEABLE })
-    const lefts = () =>
-      all(display, '.meta-value').map(each => Math.round(each.getBoundingClientRect().left))
-    const before = lefts()
+  it('is close together to read, and the key stays where it is when edit mode is turned on', async () => {
+    const display = await show({ ...SONG, capoValue: 2, changeable: CHANGEABLE })
+    const boxes = (selector: string) =>
+      all(display, selector).map(each => each.getBoundingClientRect())
+    const read = boxes('.meta-item')
+    for (const [at, { left }] of read.slice(1).entries())
+      expect(left - must(read[at]).right).to.be.within(4, 12)
+    const [key] = boxes('.meta-value')
     display.editMode = true
     await display.updateComplete
-    expect(lefts()).to.deep.equal(before)
+    expect(must(boxes('.meta-value')[0]).left).to.be.closeTo(must(key).left, 0.5)
   })
 
   it('marks the key and the tempo, by an edge and in words, where they are changed for everyone', async () => {
