@@ -4,10 +4,10 @@
  * written as Team setlists are (a version to write from, and a result for each change), with these rules:
  * every song must be in the person's own library, and the leader is nobody or the person.
  *
- *   PUT  /api/account/library          makes the personal library if there is none, and says its id
- *   GET  /api/account/library          what the account holds: { libraryId or null, songs, setlists } (makes nothing)
- *   GET  /api/account/setlists         every one of them
- *   POST /api/account/setlists/batch   { ops: [{ kind: 'setlist', op: 'put' | 'delete', id, baseVersion, record }] }
+ *   PUT  /api/v2/account/library          makes the personal library if there is none, and says its id
+ *   GET  /api/v2/account/library          what the account holds: { libraryId or null, songs, setlists } (makes nothing)
+ *   GET  /api/v2/account/setlists         every one of them
+ *   POST /api/v2/account/setlists/batch   { ops: [{ kind: 'setlist', op: 'put' | 'delete', id, baseVersion, record }] }
  */
 import type { SpaceOp, SpaceOpResult, SpaceSetlist } from '../../src/js/sync/space-data-types.ts'
 import { ulid } from '../../src/js/ulid.ts'

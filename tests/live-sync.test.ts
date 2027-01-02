@@ -81,7 +81,7 @@ describe('Which channels a device needs', () => {
       canWrite: true,
       setlistId: 'abc',
     })
-    expect(livePath(target)).to.equal('/api/teams/team-1/live')
+    expect(livePath(target)).to.equal('/api/v2/teams/team-1/live')
   })
 
   it("joins a team's room and a share's at their own paths", () => {
@@ -93,9 +93,9 @@ describe('Which channels a device needs', () => {
         teamId: 't 1',
         canWrite: false,
       })
-    ).to.equal('/api/teams/t%201/live')
+    ).to.equal('/api/v2/teams/t%201/live')
     expect(livePath({ kind: 'share-recipient', key: 'receive:f', fileId: 'f' })).to.equal(
-      '/api/share/f/live'
+      '/api/v2/share/f/live'
     )
   })
 

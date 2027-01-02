@@ -5,7 +5,7 @@ import type { EmailMessage } from '../worker/src/env.ts'
 import { contractRequest } from './contract-request.ts'
 import { setup } from './library-activity-setup.ts'
 
-const DIGEST = '/api/churches/church/activity/digest'
+const DIGEST = '/api/v2/churches/church/activity/digest'
 const ORIGIN = 'https://chordless.test'
 
 /** The church with a writer who adds songs, and an admin who asked for the email (and has an address); `sent` is what was mailed */

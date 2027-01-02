@@ -152,7 +152,7 @@ describe('song-history', () => {
     // (not at the entry the song is at now, nor at a rename, which did not change the chart: the import and the starting point)
     expect(all(el, '.compare').length).to.equal(2)
     expect(calls[0]).to.deep.include({
-      path: '/api/libraries/lib1/songs/s1/history',
+      path: '/api/v2/libraries/lib1/songs/s1/history',
       method: 'GET',
     })
   })
@@ -230,7 +230,7 @@ describe('song-history', () => {
     await click(el, '.confirm-restore')
     await waitUntil(() => shownToast()?.message === 'Restored.', 'the toast')
     expect(calls.find(call => call.method === 'POST')).to.deep.include({
-      path: '/api/libraries/lib1/songs/s1/history/E2/restore',
+      path: '/api/v2/libraries/lib1/songs/s1/history/E2/restore',
       body: { baseVersion: 3 },
     })
     expect(pulled).to.deep.equal([spaceId])
@@ -239,7 +239,7 @@ describe('song-history', () => {
     shownToast()?.action?.run()
     await waitUntil(() => calls.filter(call => call.method === 'POST').length === 2, 'the undo')
     expect(calls.filter(call => call.method === 'POST')[1]).to.deep.include({
-      path: '/api/libraries/lib1/songs/s1/history/E4/restore',
+      path: '/api/v2/libraries/lib1/songs/s1/history/E4/restore',
     })
   })
 
@@ -308,7 +308,7 @@ describe('song-history', () => {
     await click(el, '.restore-song')
     await waitUntil(() => calls.some(call => call.method === 'PATCH'), 'the restore')
     expect(calls.find(call => call.method === 'PATCH')).to.deep.include({
-      path: '/api/libraries/lib1/songs/s1',
+      path: '/api/v2/libraries/lib1/songs/s1',
       body: { deleted: false, baseVersion: 4 },
     })
   })
@@ -319,7 +319,7 @@ describe('song-history', () => {
       team: { id: 't1', role: 'admin', churchId: 'c1' },
     })
     await show()
-    expect(calls[0].path).to.equal('/api/teams/t1/library/songs/s1/history')
+    expect(calls[0].path).to.equal('/api/v2/teams/t1/library/songs/s1/history')
   })
 
   it('names a person with no name, an entry of a kind it does not know, and an empty history', async () => {

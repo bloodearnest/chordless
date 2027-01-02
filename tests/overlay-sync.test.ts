@@ -100,7 +100,10 @@ describe('syncing what a person keeps for themselves', () => {
       setlists: { set: { state: { capo: 2, annotations: ['a'] } } },
       songs: { 'uuid-song': { padSetId: 'SET1' } },
     })
-    expect(server.calls).to.deep.equal(['GET /api/account/overlays', 'PUT /api/account/overlays'])
+    expect(server.calls).to.deep.equal([
+      'GET /api/v2/account/overlays',
+      'PUT /api/v2/account/overlays',
+    ])
   })
 
   it('drops how a song’s sections were shown, once saved from the library, from the device and the account', async () => {
@@ -131,7 +134,7 @@ describe('syncing what a person keeps for themselves', () => {
     await one.sync()
     server.calls.length = 0
     expect(await one.sync()).to.deep.equal({ sent: 0, taken: 0 })
-    expect(server.calls).to.deep.equal(['GET /api/account/overlays'])
+    expect(server.calls).to.deep.equal(['GET /api/v2/account/overlays'])
     one.storage.setItem('state-set', JSON.stringify({ capo: 4 }))
     expect(await one.sync()).to.deep.equal({ sent: 1, taken: 0 })
     expect(server.body.setlists).to.deep.equal({ set: { state: { capo: 4 } } })
@@ -406,7 +409,7 @@ describe('syncing what a person keeps for themselves', () => {
     expect(server.body.songs).to.deep.equal({ 'uuid-song': { padSetId: 'P1' } })
     server.calls.length = 0
     expect(await one.sync()).to.deep.equal({ sent: 0, taken: 0 })
-    expect(server.calls).to.deep.equal(['GET /api/account/overlays'])
+    expect(server.calls).to.deep.equal(['GET /api/v2/account/overlays'])
   })
 
   it('takes an overlay with nothing in it as nothing kept', async () => {
@@ -459,7 +462,7 @@ describe('syncing what a person keeps for themselves', () => {
     // and it is settled: nothing goes again, and the first device takes the capo
     server.calls.length = 0
     expect(await again.sync()).to.deep.equal({ sent: 0, taken: 0 })
-    expect(server.calls).to.deep.equal(['GET /api/account/overlays'])
+    expect(server.calls).to.deep.equal(['GET /api/v2/account/overlays'])
     expect(await one.sync()).to.deep.equal({ sent: 0, taken: 1 })
     expect(JSON.parse(one.storage.getItem('state-set') ?? '')).to.deep.equal(both)
   })

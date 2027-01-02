@@ -30,7 +30,7 @@ const params = {
   seed: Number(process.env.CHORDLESS_FUZZ_SEED ?? 20261212),
 }
 const LIBRARY = 'lib-church'
-const BASE = `/api/libraries/${LIBRARY}/pads`
+const BASE = `/api/v2/libraries/${LIBRARY}/pads`
 const ROLES: PadRole[] = ['admin', 'writer', 'reader']
 const key = () => Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('base64')
 

@@ -1,5 +1,5 @@
 /**
- * A song as the Worker is sent it to draw (`POST /api/print/pdf`, docs/PRINTING.md). Its fields keep the names they had when the first
+ * A song as the Worker is sent it to draw (`POST /api/v2/print/pdf`, docs/PRINTING.md). Its fields keep the names they had when the first
  * version of it was released: a page that was opened before an update sends them to the Worker that came after it, and the other way round.
  * There `annotations` is what is written on the chart (the app's cues), and `cues` the bars its parts are drawn in.
  */

@@ -2,7 +2,7 @@
  * A setlist as a PDF, for a device whose browser cannot print: the home-screen app on an iPhone or iPad has no
  * `window.print()` (docs/PRINTING.md, "Where the browser cannot print").
  *
- * `POST /api/print/pdf` takes what the page would have printed (the songs as `<setlist-print>` draws them: parsed
+ * `POST /api/v2/print/pdf` takes what the page would have printed (the songs as `<setlist-print>` draws them: parsed
  * charts, the state of each part, the options) and answers a PDF. The Worker opens `/print.html` (a page of the app
  * that draws only that) in a headless Chrome (Cloudflare Browser Rendering), gives it the songs, and prints it with
  * the same stylesheet a browser's print uses, so the pages are the pages Chrome would have printed. The Worker keeps
@@ -145,7 +145,7 @@ export const renderWithBrowser: RenderPdf = async (env, origin, payload, progres
 }
 /* v8 ignore stop */
 
-/** POST /api/print/pdf */
+/** POST /api/v2/print/pdf */
 export function handlePrintPdf(
   request: Request,
   env: Env,

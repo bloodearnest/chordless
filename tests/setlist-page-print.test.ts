@@ -306,7 +306,7 @@ describe('the setlist page: printing', () => {
       made = []
       answer = () => new Response('%PDF-1.4', { headers: { 'Content-Type': 'application/pdf' } })
       window.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
-        if (new URL(String(input), location.href).pathname !== '/api/print/pdf')
+        if (new URL(String(input), location.href).pathname !== '/api/v2/print/pdf')
           return realFetch(input, init)
         made.push(JSON.parse(String(init?.body)))
         return answer()

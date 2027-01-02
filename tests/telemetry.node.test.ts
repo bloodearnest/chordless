@@ -113,7 +113,7 @@ test('lyrics and URLs go on to Honeycomb, which keeps them a while: an email add
           name: 'chordless.share.open for ann@example.org',
           attributes: [
             str('chordless.song.lyrics', 'Amazing grace, how sweet the sound'),
-            str('url.full', 'https://chordless.app/api/share/FILEID?from=bob%40example.com'),
+            str('url.full', 'https://chordless.app/api/v2/share/FILEID?from=bob%40example.com'),
             str('chordless.song.contact', 'write to leader.name+band@church.example.co.uk today'),
             str('chordless.song.ccli', '22025'),
           ],
@@ -128,7 +128,7 @@ test('lyrics and URLs go on to Honeycomb, which keeps them a while: an email add
     rebuilt.attributes.map((a: any) => [a.key, a.value.stringValue])
   )
   assert.equal(values['chordless.song.lyrics'], 'Amazing grace, how sweet the sound')
-  assert.equal(values['url.full'], 'https://chordless.app/api/share/FILEID?from=[email]')
+  assert.equal(values['url.full'], 'https://chordless.app/api/v2/share/FILEID?from=[email]')
   assert.equal(values['chordless.song.contact'], 'write to [email] today')
   assert.equal(values['chordless.song.ccli'], '22025')
   assert.equal(rebuilt.name, 'chordless.share.open for [email]')

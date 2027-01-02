@@ -240,7 +240,7 @@ export interface Api {
     body: undefined
     answer: { supported: number[]; retired: number[] }
   }
-  'GET /api/account': {
+  'GET /api/v2/account': {
     params: Record<string, never>
     query: Record<string, never>
     body: undefined
@@ -250,7 +250,7 @@ export interface Api {
       googleEmail: string | null
     }
   }
-  'PUT /api/account': {
+  'PUT /api/v2/account': {
     params: Record<string, never>
     query: Record<string, never>
     body: { name: string }
@@ -260,25 +260,25 @@ export interface Api {
       googleEmail: string | null
     }
   }
-  'GET /api/account/library': {
+  'GET /api/v2/account/library': {
     params: Record<string, never>
     query: Record<string, never>
     body: undefined
     answer: { libraryId: string | null; songs: number; setlists: number }
   }
-  'PUT /api/account/library': {
+  'PUT /api/v2/account/library': {
     params: Record<string, never>
     query: Record<string, never>
     body: undefined
     answer: { libraryId: string }
   }
-  'GET /api/account/setlists': {
+  'GET /api/v2/account/setlists': {
     params: Record<string, never>
     query: Record<string, never>
     body: undefined
     answer: { setlists: Schemas['PersonalSetlist'][] }
   }
-  'POST /api/account/setlists/batch': {
+  'POST /api/v2/account/setlists/batch': {
     params: Record<string, never>
     query: Record<string, never>
     body: {
@@ -302,7 +302,7 @@ export interface Api {
       )[]
     }
   }
-  'POST /api/account/setlists/background-batch': {
+  'POST /api/v2/account/setlists/background-batch': {
     params: Record<string, never>
     query: Record<string, never>
     body: {
@@ -326,13 +326,13 @@ export interface Api {
       )[]
     }
   }
-  'GET /api/account/overlays': {
+  'GET /api/v2/account/overlays': {
     params: Record<string, never>
     query: Record<string, never>
     body: undefined
     answer: Schemas['PersonalOverlays']
   }
-  'PUT /api/account/overlays': {
+  'PUT /api/v2/account/overlays': {
     params: Record<string, never>
     query: Record<string, never>
     body: {
@@ -365,37 +365,37 @@ export interface Api {
     }
     answer: { version: number }
   }
-  'GET /api/libraries/{scopeId}/songs': {
+  'GET /api/v2/libraries/{scopeId}/songs': {
     params: { scopeId: string }
     query: Record<string, never>
     body: undefined
     answer: { songs: Schemas['LibrarySong'][] }
   }
-  'GET /api/libraries/{scopeId}/song-creators': {
+  'GET /api/v2/libraries/{scopeId}/song-creators': {
     params: { scopeId: string }
     query: Record<string, never>
     body: undefined
     answer: { creators: Schemas['SongCreator'][] }
   }
-  'GET /api/libraries/{scopeId}/songs/{songId}/bundle': {
+  'GET /api/v2/libraries/{scopeId}/songs/{songId}/bundle': {
     params: { scopeId: string; songId: string }
     query: Record<string, never>
     body: undefined
     answer: { song: Schemas['LibrarySong']; bundle: Schemas['SongBundle'] }
   }
-  'PATCH /api/libraries/{scopeId}/songs/{songId}': {
+  'PATCH /api/v2/libraries/{scopeId}/songs/{songId}': {
     params: { scopeId: string; songId: string }
     query: Record<string, never>
     body: Schemas['SongState']
     answer: Schemas['SavedSong']
   }
-  'PUT /api/libraries/{scopeId}/songs/{songId}': {
+  'PUT /api/v2/libraries/{scopeId}/songs/{songId}': {
     params: { scopeId: string; songId: string }
     query: Record<string, never>
     body: Schemas['SongUpload']
     answer: Schemas['SavedSong']
   }
-  'GET /api/libraries/{scopeId}/songs/{songId}/history': {
+  'GET /api/v2/libraries/{scopeId}/songs/{songId}/history': {
     params: { scopeId: string; songId: string }
     query: Record<string, never>
     body: undefined
@@ -405,19 +405,19 @@ export interface Api {
       entries: Schemas['HistoryEntry'][]
     }
   }
-  'GET /api/libraries/{scopeId}/songs/{songId}/history/{entryId}': {
+  'GET /api/v2/libraries/{scopeId}/songs/{songId}/history/{entryId}': {
     params: { scopeId: string; songId: string; entryId: string }
     query: Record<string, never>
     body: undefined
     answer: { id: string; chordpro: string }
   }
-  'POST /api/libraries/{scopeId}/songs/{songId}/history/{entryId}/restore': {
+  'POST /api/v2/libraries/{scopeId}/songs/{songId}/history/{entryId}/restore': {
     params: { scopeId: string; songId: string; entryId: string }
     query: Record<string, never>
     body: Schemas['RestoreSong']
     answer: { song: Schemas['LibrarySong']; variant?: Schemas['LibrarySong'] }
   }
-  'POST /api/libraries/{scopeId}/import/pdfs': {
+  'POST /api/v2/libraries/{scopeId}/import/pdfs': {
     params: { scopeId: string }
     query: { name?: string }
     body: Blob
@@ -428,13 +428,13 @@ export interface Api {
       text: { title: string; textTitle: string | null; key: string | null; ccli: string | null }
     }
   }
-  'GET /api/libraries/{scopeId}/songs/{songId}/pdf': {
+  'GET /api/v2/libraries/{scopeId}/songs/{songId}/pdf': {
     params: { scopeId: string; songId: string }
     query: Record<string, never>
     body: undefined
     answer: Blob
   }
-  'PUT /api/libraries/{scopeId}/songs/{songId}/pdf': {
+  'PUT /api/v2/libraries/{scopeId}/songs/{songId}/pdf': {
     params: { scopeId: string; songId: string }
     query: { stage?: string; import?: string; origin?: string; name?: string }
     body: Blob | undefined
@@ -445,85 +445,85 @@ export interface Api {
       derived: Record<string, unknown> | null
     }
   }
-  'GET /api/libraries/{scopeId}/pads': {
+  'GET /api/v2/libraries/{scopeId}/pads': {
     params: { scopeId: string }
     query: Record<string, never>
     body: undefined
     answer: { ref: string; name: string; modified: string }[]
   }
-  'POST /api/libraries/{scopeId}/pads': {
+  'POST /api/v2/libraries/{scopeId}/pads': {
     params: { scopeId: string }
     query: Record<string, never>
     body: { name: string }
     answer: { ref: string }
   }
-  'GET /api/libraries/{scopeId}/pads/files/{ref}': {
+  'GET /api/v2/libraries/{scopeId}/pads/files/{ref}': {
     params: { scopeId: string; ref: string }
     query: Record<string, never>
     body: undefined
     answer: Blob
   }
-  'GET /api/libraries/{scopeId}/pads/{setRef}/files': {
+  'GET /api/v2/libraries/{scopeId}/pads/{setRef}/files': {
     params: { scopeId: string; setRef: string }
     query: Record<string, never>
     body: undefined
     answer: { ref: string; name: string; padKey: string; type: 'audio/mpeg'; size: number }[]
   }
-  'POST /api/libraries/{scopeId}/pads/{setRef}/trash': {
+  'POST /api/v2/libraries/{scopeId}/pads/{setRef}/trash': {
     params: { scopeId: string; setRef: string }
     query: Record<string, never>
     body: undefined
     answer: undefined
   }
-  'PUT /api/libraries/{scopeId}/pads/{setRef}/files/{key}': {
+  'PUT /api/v2/libraries/{scopeId}/pads/{setRef}/files/{key}': {
     params: { scopeId: string; setRef: string; key: string }
     query: Record<string, never>
     body: Blob
     answer: undefined
   }
-  'POST /api/libraries/{scopeId}/pads/stage': {
+  'POST /api/v2/libraries/{scopeId}/pads/stage': {
     params: { scopeId: string }
     query: Record<string, never>
     body: Blob
     answer: { hash: string }
   }
-  'POST /api/libraries/{scopeId}/pads/publish': {
+  'POST /api/v2/libraries/{scopeId}/pads/publish': {
     params: { scopeId: string }
     query: Record<string, never>
     body: Schemas['PublishPads']
     answer: { ref: string }
   }
-  'GET /api/teams/{scopeId}/library/songs': {
+  'GET /api/v2/teams/{scopeId}/library/songs': {
     params: { scopeId: string }
     query: Record<string, never>
     body: undefined
     answer: { songs: Schemas['LibrarySong'][] }
   }
-  'GET /api/teams/{scopeId}/library/song-creators': {
+  'GET /api/v2/teams/{scopeId}/library/song-creators': {
     params: { scopeId: string }
     query: Record<string, never>
     body: undefined
     answer: { creators: Schemas['SongCreator'][] }
   }
-  'GET /api/teams/{scopeId}/library/songs/{songId}/bundle': {
+  'GET /api/v2/teams/{scopeId}/library/songs/{songId}/bundle': {
     params: { scopeId: string; songId: string }
     query: Record<string, never>
     body: undefined
     answer: { song: Schemas['LibrarySong']; bundle: Schemas['SongBundle'] }
   }
-  'PATCH /api/teams/{scopeId}/library/songs/{songId}': {
+  'PATCH /api/v2/teams/{scopeId}/library/songs/{songId}': {
     params: { scopeId: string; songId: string }
     query: Record<string, never>
     body: Schemas['SongState']
     answer: Schemas['SavedSong']
   }
-  'PUT /api/teams/{scopeId}/library/songs/{songId}': {
+  'PUT /api/v2/teams/{scopeId}/library/songs/{songId}': {
     params: { scopeId: string; songId: string }
     query: Record<string, never>
     body: Schemas['SongUpload']
     answer: Schemas['SavedSong']
   }
-  'GET /api/teams/{scopeId}/library/songs/{songId}/history': {
+  'GET /api/v2/teams/{scopeId}/library/songs/{songId}/history': {
     params: { scopeId: string; songId: string }
     query: Record<string, never>
     body: undefined
@@ -533,19 +533,19 @@ export interface Api {
       entries: Schemas['HistoryEntry'][]
     }
   }
-  'GET /api/teams/{scopeId}/library/songs/{songId}/history/{entryId}': {
+  'GET /api/v2/teams/{scopeId}/library/songs/{songId}/history/{entryId}': {
     params: { scopeId: string; songId: string; entryId: string }
     query: Record<string, never>
     body: undefined
     answer: { id: string; chordpro: string }
   }
-  'POST /api/teams/{scopeId}/library/songs/{songId}/history/{entryId}/restore': {
+  'POST /api/v2/teams/{scopeId}/library/songs/{songId}/history/{entryId}/restore': {
     params: { scopeId: string; songId: string; entryId: string }
     query: Record<string, never>
     body: Schemas['RestoreSong']
     answer: { song: Schemas['LibrarySong']; variant?: Schemas['LibrarySong'] }
   }
-  'POST /api/teams/{scopeId}/library/import/pdfs': {
+  'POST /api/v2/teams/{scopeId}/library/import/pdfs': {
     params: { scopeId: string }
     query: { name?: string }
     body: Blob
@@ -556,13 +556,13 @@ export interface Api {
       text: { title: string; textTitle: string | null; key: string | null; ccli: string | null }
     }
   }
-  'GET /api/teams/{scopeId}/library/songs/{songId}/pdf': {
+  'GET /api/v2/teams/{scopeId}/library/songs/{songId}/pdf': {
     params: { scopeId: string; songId: string }
     query: Record<string, never>
     body: undefined
     answer: Blob
   }
-  'PUT /api/teams/{scopeId}/library/songs/{songId}/pdf': {
+  'PUT /api/v2/teams/{scopeId}/library/songs/{songId}/pdf': {
     params: { scopeId: string; songId: string }
     query: { stage?: string; import?: string; origin?: string; name?: string }
     body: Blob | undefined
@@ -573,85 +573,85 @@ export interface Api {
       derived: Record<string, unknown> | null
     }
   }
-  'GET /api/teams/{scopeId}/library/pads': {
+  'GET /api/v2/teams/{scopeId}/library/pads': {
     params: { scopeId: string }
     query: Record<string, never>
     body: undefined
     answer: { ref: string; name: string; modified: string }[]
   }
-  'POST /api/teams/{scopeId}/library/pads': {
+  'POST /api/v2/teams/{scopeId}/library/pads': {
     params: { scopeId: string }
     query: Record<string, never>
     body: { name: string }
     answer: { ref: string }
   }
-  'GET /api/teams/{scopeId}/library/pads/files/{ref}': {
+  'GET /api/v2/teams/{scopeId}/library/pads/files/{ref}': {
     params: { scopeId: string; ref: string }
     query: Record<string, never>
     body: undefined
     answer: Blob
   }
-  'GET /api/teams/{scopeId}/library/pads/{setRef}/files': {
+  'GET /api/v2/teams/{scopeId}/library/pads/{setRef}/files': {
     params: { scopeId: string; setRef: string }
     query: Record<string, never>
     body: undefined
     answer: { ref: string; name: string; padKey: string; type: 'audio/mpeg'; size: number }[]
   }
-  'POST /api/teams/{scopeId}/library/pads/{setRef}/trash': {
+  'POST /api/v2/teams/{scopeId}/library/pads/{setRef}/trash': {
     params: { scopeId: string; setRef: string }
     query: Record<string, never>
     body: undefined
     answer: undefined
   }
-  'PUT /api/teams/{scopeId}/library/pads/{setRef}/files/{key}': {
+  'PUT /api/v2/teams/{scopeId}/library/pads/{setRef}/files/{key}': {
     params: { scopeId: string; setRef: string; key: string }
     query: Record<string, never>
     body: Blob
     answer: undefined
   }
-  'POST /api/teams/{scopeId}/library/pads/stage': {
+  'POST /api/v2/teams/{scopeId}/library/pads/stage': {
     params: { scopeId: string }
     query: Record<string, never>
     body: Blob
     answer: { hash: string }
   }
-  'POST /api/teams/{scopeId}/library/pads/publish': {
+  'POST /api/v2/teams/{scopeId}/library/pads/publish': {
     params: { scopeId: string }
     query: Record<string, never>
     body: Schemas['PublishPads']
     answer: { ref: string }
   }
-  'GET /api/churches': {
+  'GET /api/v2/churches': {
     params: Record<string, never>
     query: Record<string, never>
     body: undefined
     answer: Schemas['Church'][]
   }
-  'POST /api/churches': {
+  'POST /api/v2/churches': {
     params: Record<string, never>
     query: Record<string, never>
     body: Schemas['ChurchSettings']
     answer: { id: string }
   }
-  'GET /api/churches/matches': {
+  'GET /api/v2/churches/matches': {
     params: Record<string, never>
     query: { licence: string }
     body: undefined
     answer: { name: string; city: string; country: string }[]
   }
-  'GET /api/churches/{churchId}': {
+  'GET /api/v2/churches/{churchId}': {
     params: { churchId: string }
     query: Record<string, never>
     body: undefined
     answer: Schemas['Church']
   }
-  'PUT /api/churches/{churchId}': {
+  'PUT /api/v2/churches/{churchId}': {
     params: { churchId: string }
     query: Record<string, never>
     body: Schemas['ChurchSettings']
     answer: { id: string }
   }
-  'GET /api/churches/{churchId}/members': {
+  'GET /api/v2/churches/{churchId}/members': {
     params: { churchId: string }
     query: Record<string, never>
     body: undefined
@@ -664,19 +664,19 @@ export interface Api {
       me: 0 | 1
     }[]
   }
-  'PUT /api/churches/{churchId}/members/{memberId}': {
+  'PUT /api/v2/churches/{churchId}/members/{memberId}': {
     params: { churchId: string; memberId: string }
     query: Record<string, never>
     body: { role: 'admin' | 'writer' | 'reader' }
     answer: undefined
   }
-  'DELETE /api/churches/{churchId}/members/{memberId}': {
+  'DELETE /api/v2/churches/{churchId}/members/{memberId}': {
     params: { churchId: string; memberId: string }
     query: Record<string, never>
     body: undefined
     answer: undefined
   }
-  'GET /api/churches/{churchId}/teams': {
+  'GET /api/v2/churches/{churchId}/teams': {
     params: { churchId: string }
     query: Record<string, never>
     body: undefined
@@ -689,49 +689,49 @@ export interface Api {
       people?: string[]
     }[]
   }
-  'POST /api/churches/{churchId}/teams': {
+  'POST /api/v2/churches/{churchId}/teams': {
     params: { churchId: string }
     query: Record<string, never>
     body: { name: string }
     answer: { id: string }
   }
-  'PUT /api/churches/{churchId}/teams/{teamId}': {
+  'PUT /api/v2/churches/{churchId}/teams/{teamId}': {
     params: { churchId: string; teamId: string }
     query: Record<string, never>
     body: undefined
     answer: undefined
   }
-  'DELETE /api/churches/{churchId}/teams/{teamId}': {
+  'DELETE /api/v2/churches/{churchId}/teams/{teamId}': {
     params: { churchId: string; teamId: string }
     query: { permanent?: string }
     body: undefined
     answer: undefined
   }
-  'PUT /api/churches/{churchId}/teams/{teamId}/colour': {
+  'PUT /api/v2/churches/{churchId}/teams/{teamId}/colour': {
     params: { churchId: string; teamId: string }
     query: Record<string, never>
     body: { colour: string | null }
     answer: undefined
   }
-  'PUT /api/churches/{churchId}/teams/{teamId}/name': {
+  'PUT /api/v2/churches/{churchId}/teams/{teamId}/name': {
     params: { churchId: string; teamId: string }
     query: Record<string, never>
     body: { name: string }
     answer: undefined
   }
-  'PUT /api/churches/{churchId}/teams/{teamId}/people/{personId}': {
+  'PUT /api/v2/churches/{churchId}/teams/{teamId}/people/{personId}': {
     params: { churchId: string; teamId: string; personId: string }
     query: Record<string, never>
     body: undefined
     answer: undefined
   }
-  'DELETE /api/churches/{churchId}/teams/{teamId}/people/{personId}': {
+  'DELETE /api/v2/churches/{churchId}/teams/{teamId}/people/{personId}': {
     params: { churchId: string; teamId: string; personId: string }
     query: Record<string, never>
     body: undefined
     answer: undefined
   }
-  'GET /api/churches/{churchId}/invites': {
+  'GET /api/v2/churches/{churchId}/invites': {
     params: { churchId: string }
     query: Record<string, never>
     body: undefined
@@ -745,31 +745,31 @@ export interface Api {
       emailed: boolean
     }[]
   }
-  'POST /api/churches/{churchId}/invites': {
+  'POST /api/v2/churches/{churchId}/invites': {
     params: { churchId: string }
     query: Record<string, never>
     body: { role: 'admin' | 'writer' | 'reader'; email: string; teams: string[] }
     answer: Schemas['CreatedInvite']
   }
-  'POST /api/churches/{churchId}/teams/{teamId}/invites': {
+  'POST /api/v2/churches/{churchId}/teams/{teamId}/invites': {
     params: { churchId: string; teamId: string }
     query: Record<string, never>
     body: { role: 'admin' | 'writer' | 'reader'; email: string }
     answer: Schemas['CreatedInvite']
   }
-  'DELETE /api/churches/{churchId}/invites/{inviteId}': {
+  'DELETE /api/v2/churches/{churchId}/invites/{inviteId}': {
     params: { churchId: string; inviteId: string }
     query: Record<string, never>
     body: undefined
     answer: undefined
   }
-  'POST /api/church-invites/join': {
+  'POST /api/v2/church-invites/join': {
     params: Record<string, never>
     query: Record<string, never>
     body: { teamId?: string | null; code: string }
     answer: { churchId: string; teamId: string; teams: string[] }
   }
-  'GET /api/churches/{churchId}/activity': {
+  'GET /api/v2/churches/{churchId}/activity': {
     params: { churchId: string }
     query: { limit?: string; before?: string; kinds?: string; song?: string; person?: string }
     body: undefined
@@ -789,37 +789,37 @@ export interface Api {
       seen: string | null
     }
   }
-  'GET /api/churches/{churchId}/activity/new': {
+  'GET /api/v2/churches/{churchId}/activity/new': {
     params: { churchId: string }
     query: Record<string, never>
     body: undefined
     answer: { count: number }
   }
-  'GET /api/churches/{churchId}/activity/batch/{batchId}': {
+  'GET /api/v2/churches/{churchId}/activity/batch/{batchId}': {
     params: { churchId: string; batchId: string }
     query: Record<string, never>
     body: undefined
     answer: { songs: { uuid: string; songId: string | null; title: string | null }[] }
   }
-  'POST /api/churches/{churchId}/activity/seen': {
+  'POST /api/v2/churches/{churchId}/activity/seen': {
     params: { churchId: string }
     query: Record<string, never>
     body: { entry: string }
     answer: { seen: string }
   }
-  'GET /api/churches/{churchId}/activity/digest': {
+  'GET /api/v2/churches/{churchId}/activity/digest': {
     params: { churchId: string }
     query: Record<string, never>
     body: undefined
     answer: { enabled: boolean; mayEnable: boolean }
   }
-  'PUT /api/churches/{churchId}/activity/digest': {
+  'PUT /api/v2/churches/{churchId}/activity/digest': {
     params: { churchId: string }
     query: Record<string, never>
     body: { enabled: boolean }
     answer: { enabled: boolean; mayEnable: boolean }
   }
-  'GET /api/teams/{teamId}/data': {
+  'GET /api/v2/teams/{teamId}/data': {
     params: { teamId: string }
     query: { all?: '1' }
     body: undefined
@@ -840,7 +840,7 @@ export interface Api {
       from: null
     }
   }
-  'POST /api/teams/{teamId}/batch': {
+  'POST /api/v2/teams/{teamId}/batch': {
     params: { teamId: string }
     query: Record<string, never>
     body: {
@@ -865,7 +865,7 @@ export interface Api {
       )[]
     }
   }
-  'POST /api/teams/{teamId}/background-batch': {
+  'POST /api/v2/teams/{teamId}/background-batch': {
     params: { teamId: string }
     query: Record<string, never>
     body: {
@@ -890,7 +890,7 @@ export interface Api {
       )[]
     }
   }
-  'POST /api/church-invites/lookup': {
+  'POST /api/v2/church-invites/lookup': {
     params: Record<string, never>
     query: Record<string, never>
     body: { code: string }
@@ -903,31 +903,31 @@ export interface Api {
       churchName: string
     }
   }
-  'GET /api/shares': {
+  'GET /api/v2/shares': {
     params: Record<string, never>
     query: { setlistId: string }
     body: undefined
     answer: Schemas['ShareLink']
   }
-  'POST /api/shares': {
+  'POST /api/v2/shares': {
     params: Record<string, never>
     query: Record<string, never>
     body: { setlistId: string }
     answer: Schemas['ShareLink']
   }
-  'GET /api/shares/{shareId}': {
+  'GET /api/v2/shares/{shareId}': {
     params: { shareId: string }
     query: Record<string, never>
     body: undefined
     answer: Schemas['SharedSetlist']
   }
-  'DELETE /api/shares/{shareId}': {
+  'DELETE /api/v2/shares/{shareId}': {
     params: { shareId: string }
     query: Record<string, never>
     body: undefined
     answer: undefined
   }
-  'GET /api/setlists/{setlistId}/access': {
+  'GET /api/v2/setlists/{setlistId}/access': {
     params: { setlistId: string }
     query: Record<string, never>
     body: undefined
@@ -999,7 +999,7 @@ export interface Api {
     body: { id: string }
     answer: { address: string; code: string; next: string }
   }
-  'GET /api/email-imports': {
+  'GET /api/v2/email-imports': {
     params: Record<string, never>
     query: Record<string, never>
     body: undefined
@@ -1007,43 +1007,43 @@ export interface Api {
       imports: { id: string; receivedAt: string; name: string; date: string; songs: number }[]
     }
   }
-  'GET /api/email-imports/{importId}': {
+  'GET /api/v2/email-imports/{importId}': {
     params: { importId: string }
     query: Record<string, never>
     body: undefined
     answer: { id: string; receivedAt: string; setlist: Schemas['EmailImportSetlist'] }
   }
-  'DELETE /api/email-imports/{importId}': {
+  'DELETE /api/v2/email-imports/{importId}': {
     params: { importId: string }
     query: Record<string, never>
     body: undefined
     answer: { ok: true }
   }
-  'GET /api/email-imports/{importId}/charts': {
+  'GET /api/v2/email-imports/{importId}/charts': {
     params: { importId: string }
     query: Record<string, never>
     body: undefined
     answer: { charts: { filename: string; chordpro: string }[] }
   }
-  'GET /api/email-imports/{importId}/leader': {
+  'GET /api/v2/email-imports/{importId}/leader': {
     params: { importId: string }
     query: { team?: string }
     body: undefined
     answer: { leaderId: string | null }
   }
-  'DELETE /api/email-imports/{importId}/leader': {
+  'DELETE /api/v2/email-imports/{importId}/leader': {
     params: { importId: string }
     query: Record<string, never>
     body: undefined
     answer: { ok: true }
   }
-  'GET /api/song-imports': {
+  'GET /api/v2/song-imports': {
     params: Record<string, never>
     query: Record<string, never>
     body: undefined
     answer: { imports: Schemas['SongImport'][] }
   }
-  'POST /api/song-imports/files': {
+  'POST /api/v2/song-imports/files': {
     params: Record<string, never>
     query: {
       import?: string
@@ -1057,25 +1057,25 @@ export interface Api {
     body: Blob
     answer: { import: Schemas['SongImport']; joined: boolean }
   }
-  'GET /api/song-imports/{importId}': {
+  'GET /api/v2/song-imports/{importId}': {
     params: { importId: string }
     query: Record<string, never>
     body: undefined
     answer: { import: Schemas['SongImport']; chordpro: string | null; musicxml: string | null }
   }
-  'PATCH /api/song-imports/{importId}': {
+  'PATCH /api/v2/song-imports/{importId}': {
     params: { importId: string }
     query: Record<string, never>
     body: { own: boolean }
     answer: { import: Schemas['SongImport'] }
   }
-  'DELETE /api/song-imports/{importId}': {
+  'DELETE /api/v2/song-imports/{importId}': {
     params: { importId: string }
     query: Record<string, never>
     body: undefined
     answer: { ok: true }
   }
-  'POST /api/print/pdf': {
+  'POST /api/v2/print/pdf': {
     params: Record<string, never>
     query: Record<string, never>
     body: {

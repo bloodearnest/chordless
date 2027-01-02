@@ -1162,7 +1162,7 @@
         }
       }
     },
-    "/api/account": {
+    "/api/v2/account": {
       "get": {
         "tags": ["internal"],
         "security": [
@@ -1373,7 +1373,7 @@
         }
       }
     },
-    "/api/account/library": {
+    "/api/v2/account/library": {
       "get": {
         "tags": ["internal"],
         "security": [
@@ -1525,7 +1525,7 @@
         }
       }
     },
-    "/api/account/setlists": {
+    "/api/v2/account/setlists": {
       "get": {
         "tags": ["internal"],
         "security": [
@@ -1662,7 +1662,7 @@
         }
       }
     },
-    "/api/account/setlists/batch": {
+    "/api/v2/account/setlists/batch": {
       "post": {
         "tags": ["internal"],
         "security": [
@@ -1880,7 +1880,7 @@
         }
       }
     },
-    "/api/account/setlists/background-batch": {
+    "/api/v2/account/setlists/background-batch": {
       "post": {
         "tags": ["internal"],
         "security": [
@@ -2119,7 +2119,7 @@
         }
       }
     },
-    "/api/account/overlays": {
+    "/api/v2/account/overlays": {
       "get": {
         "tags": ["internal"],
         "security": [
@@ -2431,7 +2431,7 @@
         }
       }
     },
-    "/api/libraries/{scopeId}/songs": {
+    "/api/v2/libraries/{scopeId}/songs": {
       "get": {
         "tags": ["internal"],
         "security": [
@@ -2563,7 +2563,7 @@
         }
       }
     },
-    "/api/libraries/{scopeId}/song-creators": {
+    "/api/v2/libraries/{scopeId}/song-creators": {
       "get": {
         "tags": ["internal"],
         "security": [
@@ -2660,7 +2660,7 @@
         }
       }
     },
-    "/api/libraries/{scopeId}/songs/{songId}/bundle": {
+    "/api/v2/libraries/{scopeId}/songs/{songId}/bundle": {
       "get": {
         "tags": ["internal"],
         "security": [
@@ -2773,7 +2773,7 @@
         }
       }
     },
-    "/api/libraries/{scopeId}/songs/{songId}": {
+    "/api/v2/libraries/{scopeId}/songs/{songId}": {
       "patch": {
         "tags": ["internal"],
         "security": [
@@ -3059,7 +3059,7 @@
         }
       }
     },
-    "/api/libraries/{scopeId}/songs/{songId}/history": {
+    "/api/v2/libraries/{scopeId}/songs/{songId}/history": {
       "get": {
         "tags": ["internal"],
         "security": [
@@ -3171,7 +3171,7 @@
         }
       }
     },
-    "/api/libraries/{scopeId}/songs/{songId}/history/{entryId}": {
+    "/api/v2/libraries/{scopeId}/songs/{songId}/history/{entryId}": {
       "get": {
         "tags": ["internal"],
         "security": [
@@ -3286,7 +3286,7 @@
         }
       }
     },
-    "/api/libraries/{scopeId}/songs/{songId}/history/{entryId}/restore": {
+    "/api/v2/libraries/{scopeId}/songs/{songId}/history/{entryId}/restore": {
       "post": {
         "tags": ["internal"],
         "security": [
@@ -3441,7 +3441,7 @@
         }
       }
     },
-    "/api/libraries/{scopeId}/import/pdfs": {
+    "/api/v2/libraries/{scopeId}/import/pdfs": {
       "post": {
         "tags": ["internal"],
         "security": [
@@ -3610,7 +3610,7 @@
         }
       }
     },
-    "/api/libraries/{scopeId}/songs/{songId}/pdf": {
+    "/api/v2/libraries/{scopeId}/songs/{songId}/pdf": {
       "get": {
         "tags": ["internal"],
         "security": [
@@ -3896,7 +3896,7 @@
         }
       }
     },
-    "/api/libraries/{scopeId}/pads": {
+    "/api/v2/libraries/{scopeId}/pads": {
       "get": {
         "tags": ["internal"],
         "security": [
@@ -4129,7 +4129,7 @@
         }
       }
     },
-    "/api/libraries/{scopeId}/pads/files/{ref}": {
+    "/api/v2/libraries/{scopeId}/pads/files/{ref}": {
       "get": {
         "tags": ["internal"],
         "security": [
@@ -4226,7 +4226,7 @@
         }
       }
     },
-    "/api/libraries/{scopeId}/pads/{setRef}/files": {
+    "/api/v2/libraries/{scopeId}/pads/{setRef}/files": {
       "get": {
         "tags": ["internal"],
         "security": [
@@ -4345,7 +4345,7 @@
         }
       }
     },
-    "/api/libraries/{scopeId}/pads/{setRef}/trash": {
+    "/api/v2/libraries/{scopeId}/pads/{setRef}/trash": {
       "post": {
         "tags": ["internal"],
         "security": [
@@ -4444,7 +4444,7 @@
         }
       }
     },
-    "/api/libraries/{scopeId}/pads/{setRef}/files/{key}": {
+    "/api/v2/libraries/{scopeId}/pads/{setRef}/files/{key}": {
       "put": {
         "tags": ["internal"],
         "security": [
@@ -4593,7 +4593,7 @@
         }
       }
     },
-    "/api/libraries/{scopeId}/pads/stage": {
+    "/api/v2/libraries/{scopeId}/pads/stage": {
       "post": {
         "tags": ["internal"],
         "security": [
@@ -4729,7 +4729,7 @@
         }
       }
     },
-    "/api/libraries/{scopeId}/pads/publish": {
+    "/api/v2/libraries/{scopeId}/pads/publish": {
       "post": {
         "tags": ["internal"],
         "security": [
@@ -4853,7 +4853,7 @@
         }
       }
     },
-    "/api/teams/{scopeId}/library/songs": {
+    "/api/v2/teams/{scopeId}/library/songs": {
       "get": {
         "tags": ["internal"],
         "security": [
@@ -4985,7 +4985,7 @@
         }
       }
     },
-    "/api/teams/{scopeId}/library/song-creators": {
+    "/api/v2/teams/{scopeId}/library/song-creators": {
       "get": {
         "tags": ["internal"],
         "security": [
@@ -5082,7 +5082,7 @@
         }
       }
     },
-    "/api/teams/{scopeId}/library/songs/{songId}/bundle": {
+    "/api/v2/teams/{scopeId}/library/songs/{songId}/bundle": {
       "get": {
         "tags": ["internal"],
         "security": [
@@ -5195,7 +5195,7 @@
         }
       }
     },
-    "/api/teams/{scopeId}/library/songs/{songId}": {
+    "/api/v2/teams/{scopeId}/library/songs/{songId}": {
       "patch": {
         "tags": ["internal"],
         "security": [
@@ -5481,7 +5481,7 @@
         }
       }
     },
-    "/api/teams/{scopeId}/library/songs/{songId}/history": {
+    "/api/v2/teams/{scopeId}/library/songs/{songId}/history": {
       "get": {
         "tags": ["internal"],
         "security": [
@@ -5593,7 +5593,7 @@
         }
       }
     },
-    "/api/teams/{scopeId}/library/songs/{songId}/history/{entryId}": {
+    "/api/v2/teams/{scopeId}/library/songs/{songId}/history/{entryId}": {
       "get": {
         "tags": ["internal"],
         "security": [
@@ -5708,7 +5708,7 @@
         }
       }
     },
-    "/api/teams/{scopeId}/library/songs/{songId}/history/{entryId}/restore": {
+    "/api/v2/teams/{scopeId}/library/songs/{songId}/history/{entryId}/restore": {
       "post": {
         "tags": ["internal"],
         "security": [
@@ -5863,7 +5863,7 @@
         }
       }
     },
-    "/api/teams/{scopeId}/library/import/pdfs": {
+    "/api/v2/teams/{scopeId}/library/import/pdfs": {
       "post": {
         "tags": ["internal"],
         "security": [
@@ -6032,7 +6032,7 @@
         }
       }
     },
-    "/api/teams/{scopeId}/library/songs/{songId}/pdf": {
+    "/api/v2/teams/{scopeId}/library/songs/{songId}/pdf": {
       "get": {
         "tags": ["internal"],
         "security": [
@@ -6318,7 +6318,7 @@
         }
       }
     },
-    "/api/teams/{scopeId}/library/pads": {
+    "/api/v2/teams/{scopeId}/library/pads": {
       "get": {
         "tags": ["internal"],
         "security": [
@@ -6551,7 +6551,7 @@
         }
       }
     },
-    "/api/teams/{scopeId}/library/pads/files/{ref}": {
+    "/api/v2/teams/{scopeId}/library/pads/files/{ref}": {
       "get": {
         "tags": ["internal"],
         "security": [
@@ -6648,7 +6648,7 @@
         }
       }
     },
-    "/api/teams/{scopeId}/library/pads/{setRef}/files": {
+    "/api/v2/teams/{scopeId}/library/pads/{setRef}/files": {
       "get": {
         "tags": ["internal"],
         "security": [
@@ -6767,7 +6767,7 @@
         }
       }
     },
-    "/api/teams/{scopeId}/library/pads/{setRef}/trash": {
+    "/api/v2/teams/{scopeId}/library/pads/{setRef}/trash": {
       "post": {
         "tags": ["internal"],
         "security": [
@@ -6866,7 +6866,7 @@
         }
       }
     },
-    "/api/teams/{scopeId}/library/pads/{setRef}/files/{key}": {
+    "/api/v2/teams/{scopeId}/library/pads/{setRef}/files/{key}": {
       "put": {
         "tags": ["internal"],
         "security": [
@@ -7015,7 +7015,7 @@
         }
       }
     },
-    "/api/teams/{scopeId}/library/pads/stage": {
+    "/api/v2/teams/{scopeId}/library/pads/stage": {
       "post": {
         "tags": ["internal"],
         "security": [
@@ -7151,7 +7151,7 @@
         }
       }
     },
-    "/api/teams/{scopeId}/library/pads/publish": {
+    "/api/v2/teams/{scopeId}/library/pads/publish": {
       "post": {
         "tags": ["internal"],
         "security": [
@@ -7275,7 +7275,7 @@
         }
       }
     },
-    "/api/churches": {
+    "/api/v2/churches": {
       "get": {
         "tags": ["internal"],
         "security": [
@@ -7455,7 +7455,7 @@
         }
       }
     },
-    "/api/churches/matches": {
+    "/api/v2/churches/matches": {
       "get": {
         "tags": ["internal"],
         "security": [
@@ -7569,7 +7569,7 @@
         }
       }
     },
-    "/api/churches/{churchId}": {
+    "/api/v2/churches/{churchId}": {
       "get": {
         "tags": ["internal"],
         "security": [
@@ -7768,7 +7768,7 @@
         }
       }
     },
-    "/api/churches/{churchId}/members": {
+    "/api/v2/churches/{churchId}/members": {
       "get": {
         "tags": ["internal"],
         "security": [
@@ -7890,7 +7890,7 @@
         }
       }
     },
-    "/api/churches/{churchId}/members/{memberId}": {
+    "/api/v2/churches/{churchId}/members/{memberId}": {
       "put": {
         "tags": ["internal"],
         "security": [
@@ -8113,7 +8113,7 @@
         }
       }
     },
-    "/api/churches/{churchId}/teams": {
+    "/api/v2/churches/{churchId}/teams": {
       "get": {
         "tags": ["internal"],
         "security": [
@@ -8357,7 +8357,7 @@
         }
       }
     },
-    "/api/churches/{churchId}/teams/{teamId}": {
+    "/api/v2/churches/{churchId}/teams/{teamId}": {
       "put": {
         "tags": ["internal"],
         "security": [
@@ -8543,7 +8543,7 @@
         }
       }
     },
-    "/api/churches/{churchId}/teams/{teamId}/colour": {
+    "/api/v2/churches/{churchId}/teams/{teamId}/colour": {
       "put": {
         "tags": ["internal"],
         "security": [
@@ -8659,7 +8659,7 @@
         }
       }
     },
-    "/api/churches/{churchId}/teams/{teamId}/name": {
+    "/api/v2/churches/{churchId}/teams/{teamId}/name": {
       "put": {
         "tags": ["internal"],
         "security": [
@@ -8776,7 +8776,7 @@
         }
       }
     },
-    "/api/churches/{churchId}/teams/{teamId}/people/{personId}": {
+    "/api/v2/churches/{churchId}/teams/{teamId}/people/{personId}": {
       "put": {
         "tags": ["internal"],
         "security": [
@@ -8970,7 +8970,7 @@
         }
       }
     },
-    "/api/churches/{churchId}/invites": {
+    "/api/v2/churches/{churchId}/invites": {
       "get": {
         "tags": ["internal"],
         "security": [
@@ -9234,7 +9234,7 @@
         }
       }
     },
-    "/api/churches/{churchId}/teams/{teamId}/invites": {
+    "/api/v2/churches/{churchId}/teams/{teamId}/invites": {
       "post": {
         "tags": ["internal"],
         "security": [
@@ -9363,7 +9363,7 @@
         }
       }
     },
-    "/api/churches/{churchId}/invites/{inviteId}": {
+    "/api/v2/churches/{churchId}/invites/{inviteId}": {
       "delete": {
         "tags": ["internal"],
         "security": [
@@ -9452,7 +9452,7 @@
         }
       }
     },
-    "/api/church-invites/join": {
+    "/api/v2/church-invites/join": {
       "post": {
         "tags": ["internal"],
         "security": [
@@ -9596,7 +9596,7 @@
         }
       }
     },
-    "/api/churches/{churchId}/activity": {
+    "/api/v2/churches/{churchId}/activity": {
       "get": {
         "tags": ["internal"],
         "security": [
@@ -9835,7 +9835,7 @@
         }
       }
     },
-    "/api/churches/{churchId}/activity/new": {
+    "/api/v2/churches/{churchId}/activity/new": {
       "get": {
         "tags": ["internal"],
         "security": [
@@ -9929,7 +9929,7 @@
         }
       }
     },
-    "/api/churches/{churchId}/activity/batch/{batchId}": {
+    "/api/v2/churches/{churchId}/activity/batch/{batchId}": {
       "get": {
         "tags": ["internal"],
         "security": [
@@ -10048,7 +10048,7 @@
         }
       }
     },
-    "/api/churches/{churchId}/activity/seen": {
+    "/api/v2/churches/{churchId}/activity/seen": {
       "post": {
         "tags": ["internal"],
         "security": [
@@ -10169,7 +10169,7 @@
         }
       }
     },
-    "/api/churches/{churchId}/activity/digest": {
+    "/api/v2/churches/{churchId}/activity/digest": {
       "get": {
         "tags": ["internal"],
         "security": [
@@ -10387,7 +10387,7 @@
         }
       }
     },
-    "/api/teams/{teamId}/data": {
+    "/api/v2/teams/{teamId}/data": {
       "get": {
         "tags": ["internal"],
         "security": [
@@ -10606,7 +10606,7 @@
         }
       }
     },
-    "/api/teams/{teamId}/batch": {
+    "/api/v2/teams/{teamId}/batch": {
       "post": {
         "tags": ["internal"],
         "security": [
@@ -10859,7 +10859,7 @@
         }
       }
     },
-    "/api/teams/{teamId}/background-batch": {
+    "/api/v2/teams/{teamId}/background-batch": {
       "post": {
         "tags": ["internal"],
         "security": [
@@ -11131,7 +11131,7 @@
         }
       }
     },
-    "/api/church-invites/lookup": {
+    "/api/v2/church-invites/lookup": {
       "post": {
         "operationId": "lookupChurchInvite",
         "tags": ["internal"],
@@ -11264,7 +11264,7 @@
         }
       }
     },
-    "/api/shares": {
+    "/api/v2/shares": {
       "get": {
         "tags": ["internal"],
         "security": [
@@ -11476,7 +11476,7 @@
         }
       }
     },
-    "/api/shares/{shareId}": {
+    "/api/v2/shares/{shareId}": {
       "get": {
         "tags": ["internal"],
         "security": [],
@@ -11695,7 +11695,7 @@
         }
       }
     },
-    "/api/setlists/{setlistId}/access": {
+    "/api/v2/setlists/{setlistId}/access": {
       "get": {
         "tags": ["internal"],
         "security": [
@@ -12816,7 +12816,7 @@
         }
       }
     },
-    "/api/email-imports": {
+    "/api/v2/email-imports": {
       "get": {
         "tags": ["internal"],
         "security": [
@@ -12913,7 +12913,7 @@
         }
       }
     },
-    "/api/email-imports/{importId}": {
+    "/api/v2/email-imports/{importId}": {
       "get": {
         "tags": ["internal"],
         "security": [
@@ -13097,7 +13097,7 @@
         }
       }
     },
-    "/api/email-imports/{importId}/charts": {
+    "/api/v2/email-imports/{importId}/charts": {
       "get": {
         "tags": ["internal"],
         "security": [
@@ -13204,7 +13204,7 @@
         }
       }
     },
-    "/api/email-imports/{importId}/leader": {
+    "/api/v2/email-imports/{importId}/leader": {
       "get": {
         "tags": ["internal"],
         "security": [
@@ -13380,7 +13380,7 @@
         }
       }
     },
-    "/api/song-imports": {
+    "/api/v2/song-imports": {
       "get": {
         "tags": ["internal"],
         "security": [
@@ -13456,7 +13456,7 @@
         }
       }
     },
-    "/api/song-imports/files": {
+    "/api/v2/song-imports/files": {
       "post": {
         "tags": ["internal"],
         "security": [
@@ -13682,7 +13682,7 @@
         }
       }
     },
-    "/api/song-imports/{importId}": {
+    "/api/v2/song-imports/{importId}": {
       "get": {
         "tags": ["internal"],
         "security": [
@@ -13993,7 +13993,7 @@
         }
       }
     },
-    "/api/print/pdf": {
+    "/api/v2/print/pdf": {
       "post": {
         "tags": ["internal"],
         "security": [

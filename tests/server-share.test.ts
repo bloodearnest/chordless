@@ -45,7 +45,7 @@ describe('a share link of a space stored on Chordless', () => {
   it('finds the setlist’s share, and none when there is none', async () => {
     const some = worker(() => Response.json(share))
     expect(await findServerShare(some.connection, 'set 1')).to.deep.equal(share)
-    expect(some.calls).to.deep.equal(['GET /api/shares?setlistId=set+1'])
+    expect(some.calls).to.deep.equal(['GET /api/v2/shares?setlistId=set+1'])
     const none = worker(() => Response.json({ error: 'None' }, { status: 404 }))
     expect(await findServerShare(none.connection, 'set')).to.equal(null)
     const down = worker(() => Response.json({ error: 'Down' }, { status: 500 }))
@@ -61,7 +61,7 @@ describe('a share link of a space stored on Chordless', () => {
   it('makes a share, and takes the one that is there when another device made it first', async () => {
     const made = worker(() => Response.json(share, { status: 201 }))
     expect(await createServerShare(made.connection, 'set')).to.deep.equal(share)
-    expect(made.calls).to.deep.equal(['POST /api/shares'])
+    expect(made.calls).to.deep.equal(['POST /api/v2/shares'])
     const raced = worker(call =>
       call.startsWith('POST')
         ? Response.json({ error: 'Already' }, { status: 409 })
@@ -88,6 +88,6 @@ describe('a share link of a space stored on Chordless', () => {
   it('stops a share by its id', async () => {
     const stopped = worker(() => new Response(null, { status: 204 }))
     await stopServerShare(stopped.connection, 'sh_aaaaaaaaaaaaaaaaaaaaaa')
-    expect(stopped.calls).to.deep.equal(['DELETE /api/shares/sh_aaaaaaaaaaaaaaaaaaaaaa'])
+    expect(stopped.calls).to.deep.equal(['DELETE /api/v2/shares/sh_aaaaaaaaaaaaaaaaaaaaaa'])
   })
 })

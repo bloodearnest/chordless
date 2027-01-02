@@ -19,9 +19,9 @@ export async function withWaitingSongs(page: Page): Promise<void> {
       )
       // (the Worker cannot be asked whether the session has ended, so the sign-in stays: `confirmSession`)
       if (pathname === '/session/cookie') return Response.json({}, { status: 503 })
-      if (pathname === '/api/song-imports')
+      if (pathname === '/api/v2/song-imports')
         return Response.json({ imports: read().map(song => song.import) })
-      if (pathname === '/api/song-imports/files') {
+      if (pathname === '/api/v2/song-imports/files') {
         const file = init?.body as Blob
         if (file.type === 'application/pdf')
           return Response.json(
@@ -50,7 +50,7 @@ export async function withWaitingSongs(page: Page): Promise<void> {
         write([{ import: waiting, chordpro, musicxml: null }, ...read()])
         return Response.json({ import: waiting, joined: false })
       }
-      const id = /^\/api\/song-imports\/(\w+)$/.exec(pathname)?.[1]
+      const id = /^\/api\/v2\/song-imports\/(\w+)$/.exec(pathname)?.[1]
       if (id && init?.method === 'DELETE') {
         write(read().filter(song => song.import.id !== id))
         return Response.json({ ok: true })

@@ -85,8 +85,8 @@ and repair the affected server records separately.
 
 ### One contract per build
 
-Each client build targets one global API major version. Existing unversioned business URLs
-are v1. Introduce `/api/v2/…` across the API on the first breaking change. Keep compatible changes
+Each client build targets one global API major version. v1's URLs had no number,
+and v2's are `/api/v2/…`. Introduce the next across the API on the next breaking change. Keep compatible changes
 on the same version. Share Hono handlers where behaviour is unchanged and adapt only the differences.
 
 The deploy build writes a client manifest inside `/version.json`. The channel-independent

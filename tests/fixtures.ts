@@ -9,14 +9,14 @@ import {
 import type { ChordProRecord, SongInput } from '../src/js/data-types.ts'
 import { makeEntry, makeSetlist, makeSong } from './builders.ts'
 
-// (and a fetch still under way, which WebKit reports as "…/api/share/<id>?fresh=1 due to access control checks.")
+// (and a fetch still under way, which WebKit reports as "…/api/v2/share/<id>?fresh=1 due to access control checks.")
 const CANCELLED_IMPORT =
   /^(TypeError: )?Importing a module script failed|^Context is stopped$|due to access control checks\.$/
 
 // What Vite's client (the development server's, not the app's) throws in WebKit when the network
 // goes: its check that the server is back fails. And what WebKit says of a request the service worker could
 // not answer with the network gone (a module or a script the page asked for as it went offline), and of a fetch
-// that was under way when it went ("…/api/share/<id>?fresh=1 due to access control checks.")
+// that was under way when it went ("…/api/v2/share/<id>?fresh=1 due to access control checks.")
 const OFFLINE_NOISE =
   /^TypeError: Load failed$|\/@vite\/client\.?$|^Response served by service worker is an error$|^Cannot load \.$|due to access control checks\.$/
 
@@ -25,7 +25,7 @@ const wentOffline = new WeakSet<BrowserContext>()
 
 /**
  * For a test that leaves a page on purpose while its background fetch is under way: WebKit says of a fetch that was cut off
- * ("…/api/share/<id>?fresh=1 due to access control checks.") what it says of one cut off by the network going, and the test has no
+ * ("…/api/v2/share/<id>?fresh=1 due to access control checks.") what it says of one cut off by the network going, and the test has no
  * way to wait for a fetch that the page makes of its own accord
  */
 export function allowCutOffFetches(context: BrowserContext): void {

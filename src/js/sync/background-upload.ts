@@ -66,7 +66,7 @@ export async function sendBackgroundBatch(
   )
   const state = await store.state()
   if (!state.enabled || !state.complete || state.probing) return stats.skip('initial_sync')
-  const path = teamId ? `/api/teams/${encodeURIComponent(teamId)}` : '/api/account/setlists'
+  const path = teamId ? `/api/v2/teams/${encodeURIComponent(teamId)}` : '/api/v2/account/setlists'
   await pushSpaceBatch(
     {
       pending: async () => {
@@ -113,7 +113,7 @@ export async function sendBackgroundBatch(
           stats.skip('http')
           return null
         }
-        const { results } = await answerOf('POST /api/teams/{teamId}/background-batch', response)
+        const { results } = await answerOf('POST /api/v2/teams/{teamId}/background-batch', response)
         if (
           !Array.isArray(results) ||
           results.some(

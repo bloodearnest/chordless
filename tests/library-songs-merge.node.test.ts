@@ -72,7 +72,7 @@ test('a chart already in the church library is told back, not added twice; a dif
     base: number | null = null
   ) =>
     libraryRequest(
-      new Request(`https://example.test/api/libraries/${library}/songs/${id}`, {
+      new Request(`https://example.test/api/v2/libraries/${library}/songs/${id}`, {
         method: 'PUT',
         headers: {
           Authorization: `Bearer ${await signAccessToken({ accountId: who, sessionId: 's', email: `${who}@example.com` }, env)}`,

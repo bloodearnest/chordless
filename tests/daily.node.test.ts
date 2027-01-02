@@ -50,7 +50,7 @@ test('the daily run is a span of its own, with how many summaries were sent and 
   )
   sql.exec("INSERT INTO account_emails VALUES ('admin@example.com', 'admin', 'x')")
   await put('writer', 's1', null, meta, 'one')
-  await call(contractRequest, 'admin', 'PUT', '/api/churches/church/activity/digest', {
+  await call(contractRequest, 'admin', 'PUT', '/api/v2/churches/church/activity/digest', {
     enabled: true,
   })
   await put('writer', 's1', 1, meta, 'two')

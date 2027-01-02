@@ -39,12 +39,12 @@ test('a person has a library and setlists of their own, and nobody else sees the
       { waitUntil() {} }
     )
   const batch = async (who: string, ...ops: unknown[]) => {
-    const response = await send(who, 'POST', '/api/account/setlists/batch', { ops })
+    const response = await send(who, 'POST', '/api/v2/account/setlists/batch', { ops })
     assert.equal(response.status, 200)
     return personalResults.parse(await response.json()).results
   }
   const list = async (who: string) =>
-    personalList.parse(await (await send(who, 'GET', '/api/account/setlists')).json()).setlists
+    personalList.parse(await (await send(who, 'GET', '/api/v2/account/setlists')).json()).setlists
   const song = {
     songUuid: 'song',
     songId: 'song',
@@ -78,10 +78,10 @@ test('a person has a library and setlists of their own, and nobody else sees the
   })
 
   // Signed in, and on the server
-  assert.equal((await send(null, 'GET', '/api/account/setlists')).status, 401)
+  assert.equal((await send(null, 'GET', '/api/v2/account/setlists')).status, 401)
   // What the account holds, without making a library: nothing, then (below) what has been put there
   assert.deepEqual(
-    personalLibrary.parse(await (await send('me', 'GET', '/api/account/library')).json()),
+    personalLibrary.parse(await (await send('me', 'GET', '/api/v2/account/library')).json()),
     {
       libraryId: null,
       songs: 0,
@@ -89,19 +89,19 @@ test('a person has a library and setlists of their own, and nobody else sees the
     }
   )
   assert.equal(sql.prepare('SELECT count(*) AS n FROM libraries').get()?.n, 0, 'asking makes none')
-  assert.equal((await send(null, 'GET', '/api/account/library')).status, 401)
-  assert.equal((await send('me', 'DELETE', '/api/account/setlists')).status, 404)
+  assert.equal((await send(null, 'GET', '/api/v2/account/library')).status, 401)
+  assert.equal((await send('me', 'DELETE', '/api/v2/account/setlists')).status, 404)
   assert.equal(
-    (await send('me', 'GET', '/api/other')).status,
+    (await send('me', 'GET', '/api/v2/other')).status,
     200,
     'an unknown path reaches assets'
   )
   for (const path of [
-    '/api/account/library',
-    '/api/account/library/batch',
-    '/api/account/setlists',
-    '/api/account/setlists/batch',
-    '/api/account/setlists/background-batch',
+    '/api/v2/account/library',
+    '/api/v2/account/library/batch',
+    '/api/v2/account/setlists',
+    '/api/v2/account/setlists/batch',
+    '/api/v2/account/setlists/background-batch',
   ]) {
     assert.equal((await send('me', 'HEAD', path)).status, 404)
     const wrong = await send('me', 'PATCH', path)
@@ -111,9 +111,9 @@ test('a person has a library and setlists of their own, and nobody else sees the
     assert.equal(wrong.headers.get('Cache-Control'), 'private, no-store')
     assert.equal((await send(null, 'PATCH', path)).status, 401)
   }
-  assert.equal((await send('me', 'GET', '/api/account/setlists/batch')).status, 404)
+  assert.equal((await send('me', 'GET', '/api/v2/account/setlists/batch')).status, 404)
   const unavailable = await handleRequest(
-    new Request('https://example.test/api/account/setlists'),
+    new Request('https://example.test/api/v2/account/setlists'),
     {} as Env,
     { waitUntil() {} }
   )
@@ -122,18 +122,18 @@ test('a person has a library and setlists of their own, and nobody else sees the
   assert.equal(unavailable.headers.get('Cache-Control'), 'private, no-store')
   assert.equal(unavailable.headers.get('Vary'), 'Authorization')
   // The library is made when it is first asked for, once, and is the person's own
-  const made = (await (await send('me', 'PUT', '/api/account/library')).json()) as {
+  const made = (await (await send('me', 'PUT', '/api/v2/account/library')).json()) as {
     libraryId: string
   }
   assert.match(made.libraryId, /^[0-9A-Z]{26}$/)
-  assert.deepEqual(await (await send('me', 'PUT', '/api/account/library')).json(), made)
-  assert.deepEqual(await (await send('me', 'PUT', '/api/account/library/batch')).json(), made)
-  assert.deepEqual(await (await send('me', 'GET', '/api/account/library/batch')).json(), {
+  assert.deepEqual(await (await send('me', 'PUT', '/api/v2/account/library')).json(), made)
+  assert.deepEqual(await (await send('me', 'PUT', '/api/v2/account/library/batch')).json(), made)
+  assert.deepEqual(await (await send('me', 'GET', '/api/v2/account/library/batch')).json(), {
     ...made,
     songs: 0,
     setlists: 0,
   })
-  const yours = (await (await send('you', 'PUT', '/api/account/library')).json()) as {
+  const yours = (await (await send('you', 'PUT', '/api/v2/account/library')).json()) as {
     libraryId: string
   }
   assert.notEqual(yours.libraryId, made.libraryId)
@@ -141,13 +141,13 @@ test('a person has a library and setlists of their own, and nobody else sees the
   assert.deepEqual(await list('me'), [])
 
   // What is read is kept by the browser and asked again, and says it depends on who asks
-  const first = await send('me', 'GET', '/api/account/setlists')
+  const first = await send('me', 'GET', '/api/v2/account/setlists')
   assert.equal(first.headers.get('Cache-Control'), 'private, no-cache')
   assert.equal(first.headers.get('Vary'), 'Authorization')
   const etag = first.headers.get('ETag') ?? ''
   assert.match(etag, /^"[0-9a-f]{64}"$/)
   const again = await handleRequest(
-    new Request('https://example.test/api/account/setlists', {
+    new Request('https://example.test/api/v2/account/setlists', {
       headers: {
         Authorization: `Bearer ${await signAccessToken({ accountId: 'me', sessionId: 's', email: 'me@example.com' }, env)}`,
         'If-None-Match': etag,
@@ -165,7 +165,7 @@ test('a person has a library and setlists of their own, and nobody else sees the
   // Both accounts have identical snapshots, so the ETag alone cannot tell them apart.
   const yoursNow = await issueSession(db, env, { accountId: 'you', email: 'you@example.com' })
   const switched = await handleRequest(
-    new Request('https://example.test/api/account/setlists/background-batch', {
+    new Request('https://example.test/api/v2/account/setlists/background-batch', {
       method: 'POST',
       headers: {
         Cookie: `__Host-chordless_session=${yoursNow.refresh_token}`,
@@ -182,15 +182,15 @@ test('a person has a library and setlists of their own, and nobody else sees the
   assert.deepEqual(await list('you'), [])
 
   // (what is written, and what is refused, is kept by nobody)
-  const written = await send('me', 'POST', '/api/account/setlists/batch', { ops: [] })
+  const written = await send('me', 'POST', '/api/v2/account/setlists/batch', { ops: [] })
   assert.equal(written.headers.get('Cache-Control'), 'private, no-store')
   assert.equal(written.headers.get('Vary'), 'Authorization')
   assert.equal(
-    (await send(null, 'GET', '/api/account/setlists')).headers.get('Cache-Control'),
+    (await send(null, 'GET', '/api/v2/account/setlists')).headers.get('Cache-Control'),
     'private, no-store'
   )
 
-  const invalid = await send('me', 'POST', '/api/account/setlists/batch', { ops: null })
+  const invalid = await send('me', 'POST', '/api/v2/account/setlists/batch', { ops: null })
   assert.equal(invalid.status, 400)
   assert.deepEqual(await invalid.json(), { error: 'Invalid batch' })
   assert.equal(invalid.headers.get('Cache-Control'), 'private, no-store')
@@ -207,7 +207,7 @@ test('a person has a library and setlists of their own, and nobody else sees the
   // A setlist is made, changed from the version it was, and refused when it was changed meanwhile
   assert.deepEqual(await batch('me', put(null)), [{ status: 'ok', version: 1 }])
   assert.deepEqual(
-    personalLibrary.parse(await (await send('me', 'GET', '/api/account/library')).json()),
+    personalLibrary.parse(await (await send('me', 'GET', '/api/v2/account/library')).json()),
     {
       libraryId: made.libraryId,
       songs: 0,
@@ -215,7 +215,7 @@ test('a person has a library and setlists of their own, and nobody else sees the
     }
   )
   assert.deepEqual(
-    await (await send('you', 'GET', '/api/account/library')).json(),
+    await (await send('you', 'GET', '/api/v2/account/library')).json(),
     { libraryId: yours.libraryId, songs: 0, setlists: 0 },
     'only what is the account’s own'
   )
@@ -236,7 +236,7 @@ test('a person has a library and setlists of their own, and nobody else sees the
     ['set']
   )
   assert.notEqual(
-    (await send('me', 'GET', '/api/account/setlists')).headers.get('ETag'),
+    (await send('me', 'GET', '/api/v2/account/setlists')).headers.get('ETag'),
     etag,
     'it changed'
   )
@@ -342,10 +342,13 @@ test('a person has a library and setlists of their own, and nobody else sees the
     bad.map(result => result.status),
     ['invalid', 'invalid', 'invalid', 'invalid', 'invalid', 'invalid', 'invalid', 'invalid']
   )
-  assert.equal((await send('me', 'POST', '/api/account/setlists/batch', { ops: 'no' })).status, 400)
+  assert.equal(
+    (await send('me', 'POST', '/api/v2/account/setlists/batch', { ops: 'no' })).status,
+    400
+  )
   assert.equal(
     (
-      await send('me', 'POST', '/api/account/setlists/batch', {
+      await send('me', 'POST', '/api/v2/account/setlists/batch', {
         ops: new Array(101).fill(put(null)),
       })
     ).status,

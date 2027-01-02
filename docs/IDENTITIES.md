@@ -47,7 +47,7 @@ same name with no address, else a new one. If someone of that name has *other* a
 For the email import (`resolveLeader`, `leaders.ts`), in order: the same address; the same name, ignoring case, accents and punctuation; then guesses
 (`suggestPeople`: the same words in another order, a first name, or initials). The first two are used as they are. Guesses are shown for the person to settle, and in
 a Personal space the address is then added to the one chosen, so that the next email matches. A church's device does not hold other people's addresses, so there the Worker is
-asked who has it (`/api/email-imports/<id>/leader`).
+asked who has it (`/api/v2/email-imports/<id>/leader`).
 
 Copying a setlist to another space finds its leader there by address, then by name, and otherwise makes a person (`space-transfer.ts`). An id is never carried across.
 

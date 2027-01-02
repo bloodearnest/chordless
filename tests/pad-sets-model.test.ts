@@ -131,7 +131,7 @@ class World {
     const publication = ++this.#publications
     const connection = this.fake.connection('admin')
     for (const key of PAD_FILE_KEYS.slice(0, keys))
-      await connection.fetch(`https://example.test/api/libraries/${LIBRARY}/pads/stage`, {
+      await connection.fetch(`https://example.test/api/v2/libraries/${LIBRARY}/pads/stage`, {
         method: 'POST',
         headers: { 'Content-Type': 'audio/mpeg' },
         body: audioOf(name, publication, key),

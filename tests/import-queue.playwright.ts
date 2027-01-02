@@ -44,13 +44,13 @@ for (const { width, height } of MOBILE_VIEWPORTS) {
           location.href
         )
         if (pathname === '/session/cookie') return Response.json({}, { status: 503 })
-        if (pathname === '/api/song-imports') return Response.json({ imports: songs })
-        if (pathname === '/api/song-imports/files') {
+        if (pathname === '/api/v2/song-imports') return Response.json({ imports: songs })
+        if (pathname === '/api/v2/song-imports/files') {
           const into = songs.find(({ id }) => id === searchParams.get('import'))
           Object.assign(into as object, { version: 2, sheet: { key: 'G', name: null } })
           return Response.json({ import: into })
         }
-        if (pathname.startsWith('/api/song-imports/')) {
+        if (pathname.startsWith('/api/v2/song-imports/')) {
           songs.splice(
             songs.findIndex(({ id }) => pathname.endsWith(id)),
             1

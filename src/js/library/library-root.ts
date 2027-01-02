@@ -3,7 +3,7 @@ import type { Space } from '../data-types.ts'
 
 export interface LibraryRoot {
   /** What its routes begin with: `GET ${at}/songs` */
-  at: '/api/libraries/{scopeId}' | '/api/teams/{scopeId}/library'
+  at: '/api/v2/libraries/{scopeId}' | '/api/v2/teams/{scopeId}/library'
   scopeId: string
   /** The address of its songs, to tell one library from another by */
   name: string
@@ -11,14 +11,14 @@ export interface LibraryRoot {
 
 export const libraryRoot = {
   personal: (libraryId: string): LibraryRoot => ({
-    at: '/api/libraries/{scopeId}',
+    at: '/api/v2/libraries/{scopeId}',
     scopeId: libraryId,
-    name: `/api/libraries/${encodeURIComponent(libraryId)}/songs`,
+    name: `/api/v2/libraries/${encodeURIComponent(libraryId)}/songs`,
   }),
   team: (teamId: string): LibraryRoot => ({
-    at: '/api/teams/{scopeId}/library',
+    at: '/api/v2/teams/{scopeId}/library',
     scopeId: teamId,
-    name: `/api/teams/${encodeURIComponent(teamId)}/library/songs`,
+    name: `/api/v2/teams/${encodeURIComponent(teamId)}/library/songs`,
   }),
 }
 

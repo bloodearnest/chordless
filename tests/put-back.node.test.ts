@@ -85,7 +85,7 @@ async function server() {
 
 test('a song keeps what an older app left out of it, which is told the hash of what it sent', async () => {
   const { ask, meta, objects } = await server()
-  const path = '/api/libraries/mine/songs/s1'
+  const path = '/api/v2/libraries/mine/songs/s1'
   const put = (known: number, baseVersion: number | null, bundle: object) =>
     ask('PUT', path, known, { baseVersion, song: meta, bundle })
   const stored = async () => (await ask('GET', `${path}/bundle`, 1)).body
@@ -117,8 +117,8 @@ test('a song keeps what an older app left out of it, which is told the hash of w
 })
 
 for (const [whose, library, write, read] of [
-  ['a person', 'mine', '/api/account/setlists/batch', '/api/account/setlists'],
-  ['a church team', 'lib', '/api/teams/team/batch', '/api/teams/team/data'],
+  ['a person', 'mine', '/api/v2/account/setlists/batch', '/api/v2/account/setlists'],
+  ['a church team', 'lib', '/api/v2/teams/team/batch', '/api/v2/teams/team/data'],
 ] as const)
   test(`a setlist of ${whose} keeps what an older app left out`, async () => {
     Object.assign(listed, LATER)
@@ -148,8 +148,8 @@ for (const [whose, library, write, read] of [
   })
 
 for (const [whose, library, write, read] of [
-  ['a person', 'mine', '/api/account/setlists/batch', '/api/account/setlists'],
-  ['a church team', 'lib', '/api/teams/team/batch', '/api/teams/team/data'],
+  ['a person', 'mine', '/api/v2/account/setlists/batch', '/api/v2/account/setlists'],
+  ['a church team', 'lib', '/api/v2/teams/team/batch', '/api/v2/teams/team/data'],
 ] as const)
   test(`a setlist of ${whose} keeps what the Worker has no column for, until its sender says otherwise`, async () => {
     const { ask, sql } = await server()
@@ -182,10 +182,10 @@ for (const [whose, library, write, read] of [
 
 test('a song keeps the details the Worker has no column for, each until it is sent again', async () => {
   const { ask, meta } = await server()
-  const path = '/api/libraries/mine/songs/s1'
+  const path = '/api/v2/libraries/mine/songs/s1'
   const put = (baseVersion: number | null, details: object) =>
     ask('PUT', path, 0, { baseVersion, song: { ...meta, ...details }, bundle: BUNDLE })
-  const listed = async () => (await ask('GET', '/api/libraries/mine/songs', 0)).body.songs[0]
+  const listed = async () => (await ask('GET', '/api/v2/libraries/mine/songs', 0)).body.songs[0]
   await put(null, { mood: 'quiet', tags: ['a'] })
   assert.deepEqual([(await listed()).mood, (await listed()).tags], ['quiet', ['a']])
   assert.equal((await put(1, {})).body.song.version, 1, 'left out: nothing is changed')
@@ -207,9 +207,9 @@ test('what a person keeps for a setlist keeps what an older app left out; a dele
   sql.exec(`INSERT INTO setlists (setlist_id, account_id, date, time, type, name, created_at, modified_at)
     VALUES ('sunday', 'writer', '2026-12-06', '', '', 'S', 't', 't')`)
   const keep = (known: number, baseVersion: number, body: object) =>
-    ask('PUT', '/api/account/overlays', known, { baseVersion, body })
+    ask('PUT', '/api/v2/account/overlays', known, { baseVersion, body })
   const overlay = async () =>
-    (await ask('GET', '/api/account/overlays', 1)).body.body.setlists.sunday
+    (await ask('GET', '/api/v2/account/overlays', 1)).body.body.setlists.sunday
   const drawn = { ...OVERLAYS.setlists.sunday, drawings: [1] }
   await keep(NEXT, 0, { setlists: { sunday: drawn } })
   await keep(DATA_VERSION, 1, OVERLAYS)

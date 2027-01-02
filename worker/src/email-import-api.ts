@@ -7,7 +7,7 @@ import { answer, authenticated, errorBody } from './api-contract.ts'
 import { pathRoutes } from './api-paths.ts'
 import { handleEmailImports } from './email-imports.ts'
 
-const collection = '/api/email-imports'
+const collection = '/api/v2/email-imports'
 const item = `${collection}/{importId}`
 const leader = `${item}/leader`
 const charts = `${item}/charts`

@@ -27,7 +27,7 @@ const printJob = z.object({
 export const printOperation = {
   ...authenticated,
   method: 'post',
-  path: '/api/print/pdf',
+  path: '/api/v2/print/pdf',
   operationId: 'printSetlistPdf',
   request: body(printJob),
   responses: {

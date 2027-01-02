@@ -5,10 +5,10 @@
  * changed, a chart fixed) and is never updated. `shares` in D1 only says whether the link may still be served, and the
  * Worker checks it on every read, so expiry and stopping hold whenever the daily cleanup last ran.
  *
- *   POST   /api/shares            { setlistId }  a leader makes a share → { shareId, expiresAt }
- *   GET    /api/shares?setlistId  the leader's live share of a setlist → { shareId, expiresAt }, or 404
- *   DELETE /api/shares/<id>       a leader stops it
- *   GET    /api/shares/<id>       anyone with the link: the setlist and its songs (see `read`); 304 for the copy they
+ *   POST   /api/v2/shares            { setlistId }  a leader makes a share → { shareId, expiresAt }
+ *   GET    /api/v2/shares?setlistId  the leader's live share of a setlist → { shareId, expiresAt }, or 404
+ *   DELETE /api/v2/shares/<id>       a leader stops it
+ *   GET    /api/v2/shares/<id>       anyone with the link: the setlist and its songs (see `read`); 304 for the copy they
  *                                  hold, 404 for a link that never was, 410 for one that ended
  *
  * A leader is whoever may write the setlist: its owner (a personal setlist), or a writer or admin of the church of its

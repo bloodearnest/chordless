@@ -1,6 +1,6 @@
 /**
  * The signed-in person's own account (docs/ACCOUNT.md, "The account"): the name they gave, and every address they sign in
- * with. `GET /api/account` says them; `PUT /api/account {name}` sets the name. Both need a Chordless session.
+ * with. `GET /api/v2/account` says them; `PUT /api/v2/account {name}` sets the name. Both need a Chordless session.
  */
 import type { Env } from './env.ts'
 import { query, sql } from './sql.ts'

@@ -28,7 +28,7 @@ export const SHARED_DB_ID = 'shared-with-me'
 /** Before there was one database for all shares, each had its own, with this prefix */
 export const LEGACY_SHARE_DB_PREFIX = 'chordless-share-'
 
-/** A share the Worker keeps (`/api/shares/sh_…`): a link to a Drive file is no longer one */
+/** A share the Worker keeps (`/api/v2/shares/sh_…`): a link to a Drive file is no longer one */
 export const isServerShareId = (id: string) => id.startsWith('sh_')
 
 /** The id of a share's setlist in the shared database */
@@ -245,7 +245,7 @@ async function openServerShare(
   let response: Response
   try {
     response = await fetchBusinessApi(
-      `/api/shares/${encodeURIComponent(shareId)}`,
+      `/api/v2/shares/${encodeURIComponent(shareId)}`,
       {
         headers: known?.etag && !fresh && !expired ? { 'If-None-Match': known.etag } : {},
       },
@@ -266,7 +266,7 @@ async function openServerShare(
   if (!response.headers.get('Content-Type')?.startsWith('application/json'))
     return unreachable('not_a_file', false)
 
-  const body: ServerShareBody = await answerOf('GET /api/shares/{shareId}', response)
+  const body: ServerShareBody = await answerOf('GET /api/v2/shares/{shareId}', response)
   const charts = new Map(body.songs.map(song => [song.songUuid, song]))
   // (a song the Worker has no chart for yet is left out: there is nothing to show of it)
   const songs = body.setlist.songs.flatMap(entry => {

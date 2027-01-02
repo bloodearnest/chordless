@@ -189,7 +189,7 @@ const PLACES: Record<string, string> = {
 /** A library is a person's own by its id, or a church's by one of its teams */
 const placeOf = (path: string, name: string) =>
   name === 'scopeId'
-    ? path.startsWith('/api/teams/')
+    ? path.startsWith('/api/v2/teams/')
       ? 'sunday'
       : 'own'
     : (PLACES[name] ?? 'none')

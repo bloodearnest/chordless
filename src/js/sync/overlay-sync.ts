@@ -336,7 +336,7 @@ export async function syncOverlays(input: OverlayInput): Promise<OverlaySyncRepo
   await takeWhatIsKnownNow(input)
 
   for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
-    const remote: Remote = await callApi('GET /api/account/overlays', {}, connection)
+    const remote: Remote = await callApi('GET /api/v2/account/overlays', {}, connection)
     const document = withoutRetiredPrefs(structuredClone(remote.body))
     // (a document with a song's capo in it is written again without)
     const cleaned = JSON.stringify(document) !== JSON.stringify(remote.body)
@@ -422,7 +422,7 @@ export async function syncOverlays(input: OverlayInput): Promise<OverlaySyncRepo
     storage.setItem(attemptsKey(db.spaceId), JSON.stringify(attempts))
     try {
       await callApi(
-        'PUT /api/account/overlays',
+        'PUT /api/v2/account/overlays',
         { body: { baseVersion: remote.version, body: document } },
         connection
       )

@@ -9,10 +9,10 @@ const { describe, it, afterEach } = window
 
 describe('API compatibility', () => {
   const realFetch = window.fetch
-  const current = { supported: [1], retired: [] }
-  const retired = { supported: [2], retired: [1] }
+  const current = { supported: [2], retired: [1] }
+  const retired = { supported: [3], retired: [1, 2] }
   const request = {
-    path: '/api/account/setlists/batch',
+    path: '/api/v2/account/setlists/batch',
     method: 'POST' as const,
     body: { ops: [] },
   }
@@ -67,10 +67,10 @@ describe('API compatibility', () => {
       for (const reply of [
         null,
         {},
-        { supported: [2], retired: [] },
-        { supported: [], retired: [1] },
-        { supported: [1], retired: [1] },
-        { supported: [2], retired: [1, -1] },
+        { supported: [3], retired: [1] },
+        { supported: [], retired: [2] },
+        { supported: [2], retired: [2] },
+        { supported: [3], retired: [2, -1] },
       ]) {
         window.fetch = async () => Response.json(reply)
         await api.check()

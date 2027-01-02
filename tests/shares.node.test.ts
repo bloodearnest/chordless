@@ -155,8 +155,8 @@ function rig(dispatch = contractRequest) {
 
 test('a direct setlist link locates a setlist only for someone who can read it', async () => {
   const { send, sql, env } = rig()
-  const team = '/api/setlists/team-set/access'
-  const personal = '/api/setlists/mine/access'
+  const team = '/api/v2/setlists/team-set/access'
+  const personal = '/api/v2/setlists/mine/access'
   const anonymous = await send(null, 'GET', team)
   assert.equal(anonymous.status, 401)
   assert.equal(anonymous.headers.get('Cache-Control'), 'private, no-store')
@@ -177,7 +177,7 @@ test('a direct setlist link locates a setlist only for someone who can read it',
 
 test('shares use the current service date for lookups, cleanup and renewal, and a 304 reads no chart', async () => {
   const { send, sql, db, env } = rig()
-  const made = await send('writer', 'POST', '/api/shares', { setlistId: 'team-set' })
+  const made = await send('writer', 'POST', '/api/v2/shares', { setlistId: 'team-set' })
   const { shareId } = (await made.json()) as { shareId: string }
   sql.prepare("UPDATE shares SET expires_at = '2000-01-01T00:00:00.000Z'").run()
   sql
@@ -185,13 +185,13 @@ test('shares use the current service date for lookups, cleanup and renewal, and 
       "UPDATE setlists SET date = '2099-01-01', version = version + 1 WHERE setlist_id = 'team-set'"
     )
     .run()
-  const lookup = await send('writer', 'GET', '/api/shares?setlistId=team-set')
+  const lookup = await send('writer', 'GET', '/api/v2/shares?setlistId=team-set')
   assert.equal(
     ((await lookup.json()) as { expiresAt: string }).expiresAt,
     '2099-01-15T23:59:59.999Z'
   )
   assert.equal(await removeEndedShares(db), 0)
-  const first = await send(null, 'GET', `/api/shares/${shareId}`)
+  const first = await send(null, 'GET', `/api/v2/shares/${shareId}`)
   const headers = { 'If-None-Match': first.headers.get('ETag') ?? '' }
   let reads = 0
   const get = env.SONG_BUCKET.get
@@ -199,17 +199,23 @@ test('shares use the current service date for lookups, cleanup and renewal, and 
     reads++
     return get(key)
   }
-  assert.equal((await send(null, 'GET', `/api/shares/${shareId}`, undefined, headers)).status, 304)
+  assert.equal(
+    (await send(null, 'GET', `/api/v2/shares/${shareId}`, undefined, headers)).status,
+    304
+  )
   assert.equal(reads, 0)
   sql.prepare("UPDATE accounts SET name = 'Pat' WHERE account_id = 'leader'").run()
-  assert.equal((await send(null, 'GET', `/api/shares/${shareId}`, undefined, headers)).status, 200)
+  assert.equal(
+    (await send(null, 'GET', `/api/v2/shares/${shareId}`, undefined, headers)).status,
+    200
+  )
   assert.ok(reads > 0)
   sql
     .prepare(
       "UPDATE setlists SET date = '2000-01-01', version = version + 1 WHERE setlist_id = 'team-set'"
     )
     .run()
-  const fresh = await send('writer', 'POST', '/api/shares', { setlistId: 'team-set' })
+  const fresh = await send('writer', 'POST', '/api/v2/shares', { setlistId: 'team-set' })
   assert.equal(fresh.status, 201)
   assert.notEqual(((await fresh.json()) as { shareId: string }).shareId, shareId)
 })
@@ -218,29 +224,29 @@ test('a leader shares a setlist by a link anyone can open, until it ends', async
   const { sql, send } = rig()
 
   // Who may make one, and what is said to anything in between
-  assert.equal((await send(null, 'POST', '/api/shares', { setlistId: 'team-set' })).status, 401)
+  assert.equal((await send(null, 'POST', '/api/v2/shares', { setlistId: 'team-set' })).status, 401)
   assert.equal(
-    (await send('reader', 'POST', '/api/shares', { setlistId: 'team-set' })).status,
+    (await send('reader', 'POST', '/api/v2/shares', { setlistId: 'team-set' })).status,
     404,
     'a reader cannot write it'
   )
   assert.equal(
-    (await send('other', 'POST', '/api/shares', { setlistId: 'team-set' })).status,
+    (await send('other', 'POST', '/api/v2/shares', { setlistId: 'team-set' })).status,
     404,
     'not in the church'
   )
-  assert.equal((await send('leader', 'POST', '/api/shares', { setlistId: 'nope' })).status, 404)
+  assert.equal((await send('leader', 'POST', '/api/v2/shares', { setlistId: 'nope' })).status, 404)
   assert.equal(
-    (await send('leader', 'POST', '/api/shares', { setlistId: 5 })).status,
+    (await send('leader', 'POST', '/api/v2/shares', { setlistId: 5 })).status,
     400,
     'not an id'
   )
-  assert.equal((await send('leader', 'POST', '/api/shares', { setlistId: '../x' })).status, 400)
-  assert.equal((await send('leader', 'GET', '/api/shares')).status, 404, 'no setlist named')
-  assert.equal((await send('leader', 'PATCH', '/api/shares')).status, 404)
+  assert.equal((await send('leader', 'POST', '/api/v2/shares', { setlistId: '../x' })).status, 400)
+  assert.equal((await send('leader', 'GET', '/api/v2/shares')).status, 404, 'no setlist named')
+  assert.equal((await send('leader', 'PATCH', '/api/v2/shares')).status, 404)
 
   // A writer makes one: a long unguessable id, ending two weeks after the setlist's date
-  const made = await send('writer', 'POST', '/api/shares', { setlistId: 'team-set' })
+  const made = await send('writer', 'POST', '/api/v2/shares', { setlistId: 'team-set' })
   assert.equal(made.status, 201)
   const share = (await made.json()) as { shareId: string; expiresAt: string }
   assert.match(share.shareId, /^sh_[A-Za-z0-9_-]{22}$/)
@@ -248,16 +254,16 @@ test('a leader shares a setlist by a link anyone can open, until it ends', async
   assert.equal(made.headers.get('Cache-Control'), 'private, no-store')
 
   // One live share a setlist, which the leader is told about
-  const again = await send('leader', 'POST', '/api/shares', { setlistId: 'team-set' })
+  const again = await send('leader', 'POST', '/api/v2/shares', { setlistId: 'team-set' })
   assert.equal(again.status, 409)
   assert.equal(((await again.json()) as { shareId: string }).shareId, share.shareId)
-  const found = await send('leader', 'GET', '/api/shares?setlistId=team-set')
+  const found = await send('leader', 'GET', '/api/v2/shares?setlistId=team-set')
   assert.equal(((await found.json()) as { shareId: string }).shareId, share.shareId)
-  assert.equal((await send('reader', 'GET', '/api/shares?setlistId=team-set')).status, 404)
-  assert.equal((await send('leader', 'GET', '/api/shares?setlistId=../x')).status, 404)
+  assert.equal((await send('reader', 'GET', '/api/v2/shares?setlistId=team-set')).status, 404)
+  assert.equal((await send('leader', 'GET', '/api/v2/shares?setlistId=../x')).status, 404)
 
   // Anyone with the link reads the setlist and its songs as they are, with no sign-in
-  const read = await send(null, 'GET', `/api/shares/${share.shareId}`)
+  const read = await send(null, 'GET', `/api/v2/shares/${share.shareId}`)
   assert.equal(read.status, 200)
   const shown = (await read.json()) as {
     shareId: string
@@ -295,12 +301,15 @@ test('a leader shares a setlist by a link anyone can open, until it ends', async
   const etag = read.headers.get('ETag') ?? ''
   assert.match(etag, /^"[0-9a-f]{32}"$/)
   assert.equal(
-    (await send(null, 'GET', `/api/shares/${share.shareId}`, undefined, { 'If-None-Match': etag }))
-      .status,
+    (
+      await send(null, 'GET', `/api/v2/shares/${share.shareId}`, undefined, {
+        'If-None-Match': etag,
+      })
+    ).status,
     304
   )
   assert.equal(
-    (await send(null, 'GET', '/api/shares/sh_aaaaaaaaaaaaaaaaaaaaaa')).status,
+    (await send(null, 'GET', '/api/v2/shares/sh_aaaaaaaaaaaaaaaaaaaaaa')).status,
     404,
     'a link that never was'
   )
@@ -311,7 +320,7 @@ test('a leader shares a setlist by a link anyone can open, until it ends', async
       "UPDATE setlists SET name = 'Evening', version = version + 1 WHERE setlist_id = 'team-set'"
     )
     .run()
-  const changed = await send(null, 'GET', `/api/shares/${share.shareId}`, undefined, {
+  const changed = await send(null, 'GET', `/api/v2/shares/${share.shareId}`, undefined, {
     'If-None-Match': etag,
   })
   assert.equal(changed.status, 200)
@@ -324,8 +333,11 @@ test('a leader shares a setlist by a link anyone can open, until it ends', async
     )
     .run()
   assert.equal(
-    (await send(null, 'GET', `/api/shares/${share.shareId}`, undefined, { 'If-None-Match': etag2 }))
-      .status,
+    (
+      await send(null, 'GET', `/api/v2/shares/${share.shareId}`, undefined, {
+        'If-None-Match': etag2,
+      })
+    ).status,
     200
   )
 
@@ -333,7 +345,7 @@ test('a leader shares a setlist by a link anyone can open, until it ends', async
   sql.prepare("UPDATE accounts SET name = 'Pat' WHERE account_id = 'leader'").run()
   assert.equal(
     (
-      (await (await send(null, 'GET', `/api/shares/${share.shareId}`)).json()) as {
+      (await (await send(null, 'GET', `/api/v2/shares/${share.shareId}`)).json()) as {
         setlist: { leader: string }
       }
     ).setlist.leader,
@@ -343,7 +355,7 @@ test('a leader shares a setlist by a link anyone can open, until it ends', async
   // The leader's note goes with it, and nothing else that is in the body does
   const sharedSetlist = async () =>
     (
-      (await (await send(null, 'GET', `/api/shares/${share.shareId}`)).json()) as {
+      (await (await send(null, 'GET', `/api/v2/shares/${share.shareId}`)).json()) as {
         setlist: Record<string, unknown>
       }
     ).setlist
@@ -365,7 +377,7 @@ test('a leader shares a setlist by a link anyone can open, until it ends', async
     .run()
   assert.equal(
     (
-      (await (await send(null, 'GET', `/api/shares/${share.shareId}`)).json()) as {
+      (await (await send(null, 'GET', `/api/v2/shares/${share.shareId}`)).json()) as {
         expiresAt: string
       }
     ).expiresAt,
@@ -375,7 +387,7 @@ test('a leader shares a setlist by a link anyone can open, until it ends', async
   sql
     .prepare('UPDATE library_songs SET deleted_at = ?, version = version + 1 WHERE song_uuid = ?')
     .run(T, 'holy')
-  const stillShared = await send(null, 'GET', `/api/shares/${share.shareId}`)
+  const stillShared = await send(null, 'GET', `/api/v2/shares/${share.shareId}`)
   const stillShown = (await stillShared.json()) as {
     songs: { songUuid: string; deletedChart?: boolean; bundle: unknown }[]
   }
@@ -384,33 +396,33 @@ test('a leader shares a setlist by a link anyone can open, until it ends', async
   assert.ok(holy?.bundle)
 
   // Stopped: gone at once, whenever the cleanup runs
-  assert.equal((await send('reader', 'DELETE', `/api/shares/${share.shareId}`)).status, 404)
-  assert.equal((await send('leader', 'DELETE', `/api/shares/${share.shareId}`)).status, 204)
-  assert.equal((await send(null, 'GET', `/api/shares/${share.shareId}`)).status, 410)
+  assert.equal((await send('reader', 'DELETE', `/api/v2/shares/${share.shareId}`)).status, 404)
+  assert.equal((await send('leader', 'DELETE', `/api/v2/shares/${share.shareId}`)).status, 204)
+  assert.equal((await send(null, 'GET', `/api/v2/shares/${share.shareId}`)).status, 410)
   assert.equal(
-    (await send('leader', 'DELETE', `/api/shares/${share.shareId}`)).status,
+    (await send('leader', 'DELETE', `/api/v2/shares/${share.shareId}`)).status,
     204,
     'again is harmless'
   )
-  assert.equal((await send('leader', 'GET', '/api/shares?setlistId=team-set')).status, 404)
+  assert.equal((await send('leader', 'GET', '/api/v2/shares?setlistId=team-set')).status, 404)
   assert.equal(
-    (await send('leader', 'POST', `/api/shares/${share.shareId}`, {})).status,
+    (await send('leader', 'POST', `/api/v2/shares/${share.shareId}`, {})).status,
     404,
     'nothing is posted to a share'
   )
 
   // The setlist can be shared again, by a new link
   const next = (await (
-    await send('leader', 'POST', '/api/shares', { setlistId: 'team-set' })
+    await send('leader', 'POST', '/api/v2/shares', { setlistId: 'team-set' })
   ).json()) as { shareId: string }
   assert.notEqual(next.shareId, share.shareId)
 
   // A person's own setlist, whose date long passed: a day from now, not dead on arrival; its leader is a name
-  const own = await send('other', 'POST', '/api/shares', { setlistId: 'mine' })
+  const own = await send('other', 'POST', '/api/v2/shares', { setlistId: 'mine' })
   const ownShare = (await own.json()) as { shareId: string; expiresAt: string }
   const days = (Date.parse(ownShare.expiresAt) - Date.now()) / 86_400_000
   assert.ok(days > 0.99 && days <= 1, `${days}`)
-  const mine = (await (await send(null, 'GET', `/api/shares/${ownShare.shareId}`)).json()) as {
+  const mine = (await (await send(null, 'GET', `/api/v2/shares/${ownShare.shareId}`)).json()) as {
     setlist: { leader: string }
     songs: { bundle: { musicxml: string } }[]
   }
@@ -420,11 +432,11 @@ test('a leader shares a setlist by a link anyone can open, until it ends', async
     .prepare('UPDATE shares SET expires_at = ? WHERE share_id = ?')
     .run('2020-01-01T00:00:00.000Z', ownShare.shareId)
   assert.equal(
-    (await send(null, 'GET', `/api/shares/${ownShare.shareId}`)).status,
+    (await send(null, 'GET', `/api/v2/shares/${ownShare.shareId}`)).status,
     410,
     'ended by its date'
   )
-  assert.equal((await send('other', 'GET', '/api/shares?setlistId=mine')).status, 404)
+  assert.equal((await send('other', 'GET', '/api/v2/shares?setlistId=mine')).status, 404)
 
   // (a personal setlist of someone with no library has no songs to show: there is nothing to read)
   sql
@@ -433,9 +445,9 @@ test('a leader shares a setlist by a link anyone can open, until it ends', async
     )
     .run(T, T)
   const bare = (await (
-    await send('reader', 'POST', '/api/shares', { setlistId: 'bare' })
+    await send('reader', 'POST', '/api/v2/shares', { setlistId: 'bare' })
   ).json()) as { shareId: string }
-  assert.equal((await send(null, 'GET', `/api/shares/${bare.shareId}`)).status, 404)
+  assert.equal((await send(null, 'GET', `/api/v2/shares/${bare.shareId}`)).status, 404)
 
   // A setlist with no songs, and a share whose setlist is gone
   sql
@@ -445,7 +457,7 @@ test('a leader shares a setlist by a link anyone can open, until it ends', async
     .run()
   assert.deepEqual(
     (
-      (await (await send(null, 'GET', `/api/shares/${next.shareId}`)).json()) as {
+      (await (await send(null, 'GET', `/api/v2/shares/${next.shareId}`)).json()) as {
         songs: unknown[]
       }
     ).songs,
@@ -453,14 +465,14 @@ test('a leader shares a setlist by a link anyone can open, until it ends', async
   )
   sql.prepare("DELETE FROM setlists WHERE setlist_id = 'team-set'").run()
   assert.equal(
-    (await send(null, 'GET', `/api/shares/${next.shareId}`)).status,
+    (await send(null, 'GET', `/api/v2/shares/${next.shareId}`)).status,
     404,
     'a share goes with its setlist'
   )
   assert.equal(
     (
       await contractRequest(
-        new Request('https://example.test/api/shares/sh_aaaaaaaaaaaaaaaaaaaaaa'),
+        new Request('https://example.test/api/v2/shares/sh_aaaaaaaaaaaaaaaaaaaaaa'),
         {} as Env
       )
     ).status,
@@ -473,9 +485,9 @@ test('a share says which version a song is, and what it is called', async () => 
   sql.exec(
     "UPDATE library_songs SET version_of = 'first', version_label = 'Acoustic', version = version + 1 WHERE song_uuid = 'holy'"
   )
-  const made = await send('writer', 'POST', '/api/shares', { setlistId: 'team-set' })
+  const made = await send('writer', 'POST', '/api/v2/shares', { setlistId: 'team-set' })
   const { shareId } = (await made.json()) as { shareId: string }
-  const read = await send(null, 'GET', `/api/shares/${shareId}`)
+  const read = await send(null, 'GET', `/api/v2/shares/${shareId}`)
   assert.equal(read.status, 200)
   const { songs } = (await read.json()) as { songs: Record<string, unknown>[] }
   const holy = songs.find(({ songUuid }) => songUuid === 'holy')
@@ -489,10 +501,10 @@ test('a share says which version a song is, and what it is called', async () => 
 test('the daily cleanup removes the rows of shares that ended a week ago', async () => {
   const { db, sql, send } = rig()
   const live = (await (
-    await send('leader', 'POST', '/api/shares', { setlistId: 'team-set' })
+    await send('leader', 'POST', '/api/v2/shares', { setlistId: 'team-set' })
   ).json()) as { shareId: string }
   const gone = (await (
-    await send('other', 'POST', '/api/shares', { setlistId: 'mine' })
+    await send('other', 'POST', '/api/v2/shares', { setlistId: 'mine' })
   ).json()) as { shareId: string }
   sql
     .prepare('UPDATE shares SET expires_at = ? WHERE share_id = ?')
@@ -510,7 +522,7 @@ test('the daily cleanup removes the rows of shares that ended a week ago', async
       .map(row => row.share_id),
     [live.shareId]
   )
-  await send('leader', 'DELETE', `/api/shares/${live.shareId}`)
+  await send('leader', 'DELETE', `/api/v2/shares/${live.shareId}`)
   assert.equal(
     await removeEndedShares(db, new Date('2030-01-01T00:00:00.000Z')),
     1,
@@ -521,10 +533,10 @@ test('the daily cleanup removes the rows of shares that ended a week ago', async
 test('HEAD on a share stays private and never reads a chart', async () => {
   const { send, env, sql } = rig()
   try {
-    const made = await send('writer', 'POST', '/api/shares', { setlistId: 'team-set' })
+    const made = await send('writer', 'POST', '/api/v2/shares', { setlistId: 'team-set' })
     const { shareId } = (await made.json()) as { shareId: string }
     env.SONG_BUCKET.get = async () => assert.fail('Unexpected chart read')
-    for (const path of ['/api/shares', `/api/shares/${shareId}`]) {
+    for (const path of ['/api/v2/shares', `/api/v2/shares/${shareId}`]) {
       for (const who of [null, 'writer']) {
         const response = await send(who, 'HEAD', path)
         assert.equal(response.status, who ? 404 : 401)
@@ -551,14 +563,14 @@ test('only writers manage links, and a stopped link stays gone across renewal an
         const owner = personal ? 'other' : 'leader'
         const canWrite = (who: string | null) =>
           personal ? who === 'other' : who === 'leader' || who === 'writer'
-        const create = (who: string | null) => send(who, 'POST', '/api/shares', { setlistId })
+        const create = (who: string | null) => send(who, 'POST', '/api/v2/shares', { setlistId })
         const lookup = (who: string | null) =>
-          send(who, 'GET', `/api/shares?setlistId=${setlistId}`)
+          send(who, 'GET', `/api/v2/shares?setlistId=${setlistId}`)
         const issue = async () => {
           const made = await create(owner)
           assert.equal(made.status, 201)
           const { shareId } = (await made.json()) as { shareId: string }
-          const path = `/api/shares/${shareId}`
+          const path = `/api/v2/shares/${shareId}`
           const read = await send(null, 'GET', path)
           assert.equal(read.status, 200)
           const data = (await read.json()) as { setlist: { setlistId: string } }
@@ -570,7 +582,7 @@ test('only writers manage links, and a stopped link stays gone across renewal an
         let live = await issue()
         for (const { who, stop } of actions) {
           const denied = who === null ? 401 : 404
-          const access = await send(who, 'GET', `/api/setlists/${setlistId}/access`)
+          const access = await send(who, 'GET', `/api/v2/setlists/${setlistId}/access`)
           const member = canWrite(who) || (!personal && who === 'reader')
           assert.equal(access.status, member ? 200 : denied)
           const found = await lookup(who)

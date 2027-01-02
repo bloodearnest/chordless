@@ -1,7 +1,7 @@
 /**
  * A call to one of the Worker's routes, by the route's name, with its types from the Worker's own contract (docs/API.md, "From the page"):
  *
- *   const { songs } = await callApi('GET /api/libraries/{scopeId}/songs', { params: { scopeId } }, connection)
+ *   const { songs } = await callApi('GET /api/v2/libraries/{scopeId}/songs', { params: { scopeId } }, connection)
  *
  * What is given and what is answered are what the contract says, so a route that changes fails the type check of what calls it. The answer is
  * not checked as it comes: a newer Worker may say more than this version of the app knows (docs/FORWARD_COMPATIBILITY.md).

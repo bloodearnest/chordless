@@ -23,10 +23,10 @@ const personal = space({ server: { libraryId: 'lib 1', movedAt: '2026-01-01T00:0
 
 describe('where the songs of a space are, for the page that chooses between versions', () => {
   it('is a Personal space’s own library, or a church team’s, and nothing for a space not on the server', () => {
-    expect(libraryRootOf(personal)?.name).to.equal('/api/libraries/lib%201/songs')
-    expect(libraryRootOf(church('writer'))?.name).to.equal('/api/teams/team-1/library/songs')
+    expect(libraryRootOf(personal)?.name).to.equal('/api/v2/libraries/lib%201/songs')
+    expect(libraryRootOf(church('writer'))?.name).to.equal('/api/v2/teams/team-1/library/songs')
     expect(libraryRootOf(space())).to.equal(null)
-    expect(libraryRoot.team('a b').name).to.equal('/api/teams/a%20b/library/songs')
+    expect(libraryRoot.team('a b').name).to.equal('/api/v2/teams/a%20b/library/songs')
   })
 
   it('names the other version by where it is: your library, or the church’s, by its name when it is known', () => {

@@ -98,7 +98,7 @@ test('a library keeps its pad sets: members add, an admin replaces, nobody else 
       }),
       env
     )
-  const church = '/api/libraries/lib-church-a/pads'
+  const church = '/api/v2/libraries/lib-church-a/pads'
   const mp3 = new Uint8Array([0xff, 0xfb, 1, 2, 3])
   const make = async (who: string, name: string, path = church) =>
     ((await (await send(who, 'POST', path, { name })).json()) as { ref: string }).ref
@@ -106,7 +106,7 @@ test('a library keeps its pad sets: members add, an admin replaces, nobody else 
   // Who may reach it, and what is said to anything in between
   assert.equal((await send(null, 'GET', church)).status, 401)
   assert.equal((await send('outsider', 'GET', church)).status, 404, 'not a member')
-  assert.equal((await send('admin', 'GET', '/api/libraries/nope/pads')).status, 404)
+  assert.equal((await send('admin', 'GET', '/api/v2/libraries/nope/pads')).status, 404)
   const listed = await send('reader', 'GET', church)
   assert.equal(listed.status, 200)
   assert.deepEqual(await listed.json(), [])
@@ -146,7 +146,8 @@ test('a library keeps its pad sets: members add, an admin replaces, nobody else 
       'lib-church-b'
     )
   assert.equal(
-    (await send('admin', 'POST', '/api/libraries/lib-church-b/pads', { name: 'One more' })).status,
+    (await send('admin', 'POST', '/api/v2/libraries/lib-church-b/pads', { name: 'One more' }))
+      .status,
     404,
     'not a member of that church'
   )
@@ -156,12 +157,13 @@ test('a library keeps its pad sets: members add, an admin replaces, nobody else 
     )
     .run('church-b', 'admin', 'admin', T)
   assert.equal(
-    (await send('admin', 'POST', '/api/libraries/lib-church-b/pads', { name: 'One more' })).status,
+    (await send('admin', 'POST', '/api/v2/libraries/lib-church-b/pads', { name: 'One more' }))
+      .status,
     400,
     'as many as it may'
   )
   assert.equal(
-    (await send('admin', 'POST', '/api/libraries/lib-church-b/pads', { name: 'Set 7' })).status,
+    (await send('admin', 'POST', '/api/v2/libraries/lib-church-b/pads', { name: 'Set 7' })).status,
     200,
     'one it has is not another'
   )
@@ -247,7 +249,7 @@ test('a library keeps its pad sets: members add, an admin replaces, nobody else 
       await send(
         'admin',
         'GET',
-        `/api/libraries/lib-church-b/pads/files/${encodeURIComponent((files.find(each => each.padKey === 'C') as { ref: string }).ref)}`
+        `/api/v2/libraries/lib-church-b/pads/files/${encodeURIComponent((files.find(each => each.padKey === 'C') as { ref: string }).ref)}`
       )
     ).status,
     404,
@@ -380,7 +382,7 @@ test('a library keeps its pad sets: members add, an admin replaces, nobody else 
   )
 
   // A person's own library is theirs, and they are its admin; the name is the library's, so another has its own set
-  const mine = '/api/libraries/lib-mine/pads'
+  const mine = '/api/v2/libraries/lib-mine/pads'
   const own = await make('outsider', 'Warm', mine)
   assert.notEqual(own, set)
   assert.equal(
@@ -394,5 +396,5 @@ test('a library keeps its pad sets: members add, an admin replaces, nobody else 
   )
   assert.equal((await send('admin', 'GET', mine)).status, 404, 'nobody else reaches it')
   // (and a church's, by a team of it)
-  assert.equal((await send('admin', 'GET', '/api/teams/nope/pads')).status, 404)
+  assert.equal((await send('admin', 'GET', '/api/v2/teams/nope/pads')).status, 404)
 })

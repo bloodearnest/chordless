@@ -55,7 +55,7 @@ describe('asking for their name', () => {
     localStorage.removeItem(KEY)
     sessionStorage.removeItem('chordless:name-asked')
     window.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
-      if (String(input) !== '/api/account') return realFetch(input, init)
+      if (String(input) !== '/api/v2/account') return realFetch(input, init)
       if (!account) return Response.json({ error: 'down' }, { status: 503 })
       if (init?.method === 'PUT') {
         const body = JSON.parse(String(init.body))

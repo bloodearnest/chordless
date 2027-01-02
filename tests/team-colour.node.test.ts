@@ -35,7 +35,7 @@ function rig() {
     )
   const setup = async () => {
     const { id } = (await (
-      await call('admin', 'POST', '/api/churches', {
+      await call('admin', 'POST', '/api/v2/churches', {
         name: 'St Mary',
         country: 'GB',
         city: 'York',
@@ -48,7 +48,7 @@ function rig() {
       )
       .run(id, now)
     const teams = async (who = 'admin') =>
-      (await (await call(who, 'GET', `/api/churches/${id}/teams`)).json()) as {
+      (await (await call(who, 'GET', `/api/v2/churches/${id}/teams`)).json()) as {
         id: string
         colour: string | null
       }[]
@@ -61,7 +61,7 @@ function rig() {
 test('a church admin chooses a team’s colour, which every member then reads', async () => {
   const { call, setup } = rig()
   const { church, team, teams } = await setup()
-  const path = `/api/churches/${church}/teams/${team}/colour`
+  const path = `/api/v2/churches/${church}/teams/${team}/colour`
   assert.equal((await teams())[0].colour, TEAM_COLOURS[0])
 
   assert.equal((await call('admin', 'PUT', path, { colour: '#D0661F' })).status, 204)
@@ -75,7 +75,7 @@ test('a church admin chooses a team’s colour, which every member then reads', 
 test('only an admin of the church can choose a colour, and only a real one', async () => {
   const { call, setup } = rig()
   const { church, team, teams } = await setup()
-  const path = `/api/churches/${church}/teams/${team}/colour`
+  const path = `/api/v2/churches/${church}/teams/${team}/colour`
 
   assert.equal((await call('reader', 'PUT', path, { colour: '#112233' })).status, 404)
   assert.equal((await call('stranger', 'PUT', path, { colour: '#112233' })).status, 404)
@@ -90,16 +90,16 @@ test('a colour is not set on an archived team, or one that is not in the church'
   const { church, team } = await setup()
   assert.equal(
     (
-      await call('admin', 'PUT', `/api/churches/${church}/teams/missing/colour`, {
+      await call('admin', 'PUT', `/api/v2/churches/${church}/teams/missing/colour`, {
         colour: '#112233',
       })
     ).status,
     404
   )
-  await call('admin', 'DELETE', `/api/churches/${church}/teams/${team}`)
+  await call('admin', 'DELETE', `/api/v2/churches/${church}/teams/${team}`)
   assert.equal(
     (
-      await call('admin', 'PUT', `/api/churches/${church}/teams/${team}/colour`, {
+      await call('admin', 'PUT', `/api/v2/churches/${church}/teams/${team}/colour`, {
         colour: '#112233',
       })
     ).status,
@@ -125,11 +125,11 @@ test('a new team starts with the palette’s next colour that the church’s tea
   // (the church's first team has the first colour)
   assert.equal((await teams())[0].colour, TEAM_COLOURS[0])
   assert.equal(
-    (await call('admin', 'POST', `/api/churches/${church}/teams`, { name: 'Evening' })).status,
+    (await call('admin', 'POST', `/api/v2/churches/${church}/teams`, { name: 'Evening' })).status,
     201
   )
   assert.equal(
-    (await call('admin', 'POST', `/api/churches/${church}/teams`, { name: 'Youth' })).status,
+    (await call('admin', 'POST', `/api/v2/churches/${church}/teams`, { name: 'Youth' })).status,
     201
   )
   const colours = (await teams()).map(each => each.colour)
@@ -139,9 +139,9 @@ test('a new team starts with the palette’s next colour that the church’s tea
     [TEAM_COLOURS[0], TEAM_COLOURS[1], TEAM_COLOURS[2]].slice().sort()
   )
   // (an admin's own choice is taken as taken, and the default goes round it)
-  await call('admin', 'PUT', `/api/churches/${church}/teams/${team}/colour`, {
+  await call('admin', 'PUT', `/api/v2/churches/${church}/teams/${team}/colour`, {
     colour: TEAM_COLOURS[3],
   })
-  await call('admin', 'POST', `/api/churches/${church}/teams`, { name: 'Kids' })
+  await call('admin', 'POST', `/api/v2/churches/${church}/teams`, { name: 'Kids' })
   assert.equal((await teams()).filter(each => each.colour === TEAM_COLOURS[3]).length, 1)
 })

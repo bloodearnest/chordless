@@ -8,13 +8,20 @@ import { publishedVersions, type Release, releases } from './client-release.ts'
 // While there is one channel, its last two publications stand in for Stable and its predecessor.
 const rollback: string[] = []
 
+/**
+ * The API majors that were let go in the release that replaced them, so that no published client of one is protected. Only ever by the owner's
+ * word: v1 on 2027-01-01, when nobody else used the app, for the names of v2 (a device on v1 is told to update, and keeps its edits until then).
+ */
+export const LET_GO: readonly number[] = [1]
+
 interface Protection {
   channels?: { beta: string; stable: string; previous: string }
   rollback?: string[]
+  letGo?: readonly number[]
 }
 
 function selection(args: string[]): Protection {
-  if (!args.length) return { rollback }
+  if (!args.length) return { rollback, letGo: LET_GO }
   const [beta, stable, previous, ...extra] = args
   if (!beta || !stable || !previous)
     throw new Error('Supply published versions for Beta, Stable and previous Stable')
@@ -35,7 +42,7 @@ function checkSchema(label: string, schema: Release['indexedDB']) {
 export function protectedClients(
   published: string[],
   records: Release[],
-  { channels, rollback = [] }: Protection,
+  { channels, rollback = [], letGo = [] }: Protection,
   policy: typeof deployedApiVersions,
   candidate = clientContract()
 ) {
@@ -70,7 +77,9 @@ export function protectedClients(
   }
   const active = channels
     ? [channels.beta, channels.stable, channels.previous]
-    : published.slice(0, 2)
+    : published
+        .filter(version => !letGo.includes(history.get(version)?.apiMajor as number))
+        .slice(0, 2)
   const targets = new Set([...active, ...rollback])
   const publishedRecord = (version: string) => {
     const record = history.get(version)
@@ -117,11 +126,17 @@ export function oneADay(published: string[], days = WINDOW_DAYS): string[] {
   return newestFirst.filter(([day]) => age(day) < days).map(([, version]) => version)
 }
 
+/** The published versions, but those of an API that was let go */
+function keptVersions(): string[] {
+  const majors = new Map(releases().map(({ version, apiMajor }) => [version, apiMajor]))
+  return publishedVersions().filter(version => !LET_GO.includes(majors.get(version) as number))
+}
+
 /** The versions that data is sent through: those protected, and one a day of the last two weeks */
 export const syncedReleases = (args: string[]): string[] => [
   ...new Set([
     ...protectedReleases(args).map(({ version }) => version),
-    ...oneADay(publishedVersions()),
+    ...oneADay(keptVersions()),
   ]),
 ]
 
@@ -131,6 +146,7 @@ export function protectedReleases(args: string[]) {
 
 if (process.argv[1] === import.meta.filename) {
   const targets = protectedReleases(process.argv.slice(2))
+  if (!targets.length) console.error('No published client has this API yet: none to protect')
   const checked = new Set<string>()
   for (const { version, apiMajor } of targets) {
     // A retry may first succeed at a different commit from the reservation.

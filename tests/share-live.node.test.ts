@@ -33,7 +33,7 @@ function rooms() {
 }
 
 const join = (protocol: string | null, extra: Record<string, string> = {}) =>
-  new Request(`${ORIGIN}/api/share/${ID}/live`, {
+  new Request(`${ORIGIN}/api/v2/share/${ID}/live`, {
     headers: {
       Upgrade: 'websocket',
       ...(protocol === null ? {} : { 'Sec-WebSocket-Protocol': protocol }),
@@ -48,10 +48,10 @@ const hashOfSecret = async () =>
 
 describe('shareLiveId', () => {
   test('reads the id from the path, and nothing else', () => {
-    assert.equal(shareLiveId(`/api/share/${ID}/live`), ID)
-    assert.equal(shareLiveId(`/api/share/${ID}`), null)
-    assert.equal(shareLiveId(`/api/share/${ID}/live/more`), null)
-    assert.equal(shareLiveId('/api/share//live'), null)
+    assert.equal(shareLiveId(`/api/v2/share/${ID}/live`), ID)
+    assert.equal(shareLiveId(`/api/v2/share/${ID}`), null)
+    assert.equal(shareLiveId(`/api/v2/share/${ID}/live/more`), null)
+    assert.equal(shareLiveId('/api/v2/share//live'), null)
   })
 })
 
@@ -105,7 +105,7 @@ describe('handleShareLive', () => {
       (await handleShareLive(join('chordless, a b c d e f g h i j k l m'), ID, env)).status,
       400
     )
-    const plain = new Request(`${ORIGIN}/api/share/${ID}/live`)
+    const plain = new Request(`${ORIGIN}/api/v2/share/${ID}/live`)
     assert.equal((await handleShareLive(plain, ID, env)).status, 426)
     assert.deepEqual(asked, [])
   })

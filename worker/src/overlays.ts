@@ -8,8 +8,8 @@
  * another device wrote first. What the account can no longer reach (a setlist of a church it has left) is left out of what is
  * read and of what is kept: the person's own copy of it stays on their device.
  *
- *   GET /api/account/overlays   { version, body }; version 0 and an empty body for an account that has none
- *   PUT /api/account/overlays   { baseVersion, body } → { version }, or 409 with { current: { version, body } }
+ *   GET /api/v2/account/overlays   { version, body }; version 0 and an empty body for an account that has none
+ *   PUT /api/v2/account/overlays   { baseVersion, body } → { version }, or 409 with { current: { version, body } }
  *
  * body: { settings: { <setting>: text }, setlists: { <setlist id>: {…} }, songs: { <song uuid>: {…} } }
  *

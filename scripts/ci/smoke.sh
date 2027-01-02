@@ -71,7 +71,7 @@ api_problems() {
     fi
   fi
   # An unauthenticated request must reach each API, rather than being served the SPA fallback.
-  for path in /api/churches /api/churches/smoke/teams /api/church-invites/join /api/teams/smoke/data /api/teams/smoke/library/songs /api/account /api/account/library /api/account/overlays; do
+  for path in /api/v2/churches /api/v2/churches/smoke/teams /api/v2/church-invites/join /api/v2/teams/smoke/data /api/v2/teams/smoke/library/songs /api/v2/account /api/v2/account/library /api/v2/account/overlays; do
     response=$(curl -sS --max-time 20 -w $'\n%{http_code}' "$site$path") || { echo "$site$path did not answer"; continue; }
     code=${response##*$'\n'}
     body=${response%$'\n'*}
@@ -81,8 +81,8 @@ api_problems() {
   done
   # A share link nobody made must reach the share handler, which looks it up in the Cloudflare D1 database: its own 404
   # (the app shell would be a 200, and a Worker with no D1 tables a 500)
-  share=$(curl -sS --max-time 20 -w $'\n%{http_code}' "$site/api/shares/sh_smokeSmokeSmokeSmokeSm") || share=
-  [ "${share##*$'\n'}" = 404 ] || echo "$site/api/shares/<an id nobody made> did not reach the share handler (HTTP ${share##*$'\n'}: ${share%$'\n'*})"
+  share=$(curl -sS --max-time 20 -w $'\n%{http_code}' "$site/api/v2/shares/sh_smokeSmokeSmokeSmokeSm") || share=
+  [ "${share##*$'\n'}" = 404 ] || echo "$site/api/v2/shares/<an id nobody made> did not reach the share handler (HTTP ${share##*$'\n'}: ${share%$'\n'*})"
 }
 status=0
 waited=0

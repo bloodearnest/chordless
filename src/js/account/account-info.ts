@@ -1,6 +1,6 @@
 /**
  * What the Worker holds about the signed-in person's account (docs/ACCOUNT.md, "The account"): the name they gave and every
- * address they sign in with. It is read from `GET /api/account`, kept on this device so the Account page shows it offline, and
+ * address they sign in with. It is read from `GET /api/v2/account`, kept on this device so the Account page shows it offline, and
  * forgotten when they log out.
  */
 
@@ -56,7 +56,7 @@ export function forgetAccount(): void {
 
 async function call(method: 'GET' | 'PUT', body?: object): Promise<AccountInfo> {
   // (who is asking is the session cookie, which goes by itself)
-  const response = await fetchBusinessApi('/api/account', {
+  const response = await fetchBusinessApi('/api/v2/account', {
     method,
     headers: body ? { 'Content-Type': 'application/json' } : {},
     body: body ? JSON.stringify(body) : undefined,
@@ -64,7 +64,7 @@ async function call(method: 'GET' | 'PUT', body?: object): Promise<AccountInfo> 
   // (the Worker's refusal of a request, in words for the person: a 4xx is shown, a failure of its own is not)
   if (!response.ok)
     throw new TeamError((await refusalOf(response)).error || response.statusText, response.status)
-  return keep(await answerOf('GET /api/account', response))
+  return keep(await answerOf('GET /api/v2/account', response))
 }
 
 /** Read the account from the Worker, keeping what it says; null when it cannot be (offline, or not signed in) */

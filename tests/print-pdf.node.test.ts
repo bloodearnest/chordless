@@ -29,7 +29,7 @@ const body = (set: Record<string, unknown> = {}) => ({
   ...set,
 })
 
-const path = '/api/print/pdf'
+const path = '/api/v2/print/pdf'
 
 async function printRequest(request: Request, env: Env, renderPdf: RenderPdf) {
   const response = await routeApi(request, { ...env, renderPdf }, path)
@@ -69,7 +69,7 @@ function world(env: Partial<Env> = {}) {
     } = {}
   ) =>
     printRequest(
-      new Request('https://chordless.app/api/print/pdf', {
+      new Request('https://chordless.app/api/v2/print/pdf', {
         method,
         headers: {
           ...(signedIn
@@ -268,7 +268,7 @@ async function spanOf(render: RenderPdf) {
   const sent: Record<string, any>[] = []
   const pending: Promise<unknown>[] = []
   const json = JSON.stringify(body({ setlistName: '日曜日' }))
-  const request = new Request('https://chordless.app/api/print/pdf', {
+  const request = new Request('https://chordless.app/api/v2/print/pdf', {
     method: 'POST',
     headers: {
       traceparent: `00-${'a'.repeat(32)}-${'b'.repeat(16)}-01`,

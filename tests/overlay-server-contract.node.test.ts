@@ -25,7 +25,7 @@ const params = {
   seed: Number(process.env.CHORDLESS_FUZZ_SEED ?? 20261209),
 }
 const key = () => Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('base64')
-const PATH = '/api/account/overlays'
+const PATH = '/api/v2/account/overlays'
 
 /** What the account can reach: these are on the server; the others are not */
 const REACHABLE_SETLISTS = ['L1', 'L2']

@@ -218,13 +218,13 @@ test('the Worker keeps what a newer app put in a setlist, wherever it is, and gi
         baseVersion: version,
         record: from,
       }
-      const put = await ask('POST', '/api/account/setlists/batch', { ops: [op] })
+      const put = await ask('POST', '/api/v2/account/setlists/batch', { ops: [op] })
       assert.deepEqual(put, {
         status: 200,
         body: { results: [{ status: 'ok', version: (version ?? 0) + 1 }] },
       })
       version = (version ?? 0) + 1
-      const { body } = await ask('GET', '/api/account/setlists')
+      const { body } = await ask('GET', '/api/v2/account/setlists')
       assert.deepEqual(lostFrom(from, body.setlists[0]), [])
     }),
     { ...params, numRuns: Math.min(params.numRuns, 50) }
@@ -238,17 +238,17 @@ const newerDocument = newerThan(OVERLAYS, ['setlists', 'songs'])
 /** The account has the setlist and the songs that the document is of */
 async function workerWithDocument() {
   const server = await worker()
-  await server.ask('POST', '/api/account/setlists/batch', {
+  await server.ask('POST', '/api/v2/account/setlists/batch', {
     ops: [{ kind: 'setlist', op: 'put', id: 'sunday', baseVersion: null, record: SETLIST }],
   })
   let version = 0
   const write = async (body: unknown) => {
-    const put = await server.ask('PUT', '/api/account/overlays', { baseVersion: version, body })
+    const put = await server.ask('PUT', '/api/v2/account/overlays', { baseVersion: version, body })
     assert.deepEqual(put, { status: 200, body: { version: version + 1 } })
     version++
   }
   const read = async () => {
-    const { body } = await server.ask('GET', '/api/account/overlays')
+    const { body } = await server.ask('GET', '/api/v2/account/overlays')
     version = body.version
     return body.body as typeof OVERLAYS
   }

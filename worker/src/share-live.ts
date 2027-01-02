@@ -1,5 +1,5 @@
 /**
- * `GET /api/share/<fileId>/live` with `Upgrade: websocket`: a device joining a share's live room
+ * `GET /api/v2/share/<fileId>/live` with `Upgrade: websocket`: a device joining a share's live room
  * (share-room.ts, docs/LIVE_SYNC.md). Anyone with the file id may listen, as anyone with it may
  * download the share; the sharer's device also gives a secret, which the room holds the hash of
  * and nothing else, so only it can send. The secret rides as a subprotocol, as a team member's
@@ -14,9 +14,9 @@ import { tracedStub } from './trace.ts'
 /** A share's id as the live rooms are named by it (`sh_` and 128 random bits), and nothing that could name another room */
 const isShareFileId = (id: string) => /^[\w-]{10,100}$/.test(id)
 
-/** The id from /api/share/<id>/live, or null if this isn't a share's live path */
+/** The id from /api/v2/share/<id>/live, or null if this isn't a share's live path */
 export function shareLiveId(pathname: string): string | null {
-  const match = /^\/api\/share\/([^/]+)\/live$/.exec(pathname)
+  const match = /^\/api\/v2\/share\/([^/]+)\/live$/.exec(pathname)
   return match ? decodeURIComponent(match[1]) : null
 }
 

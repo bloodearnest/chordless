@@ -135,7 +135,7 @@ test('two teams opening the same church library share one song sync', async () =
     syncLibrarySongs('sunday', sunday, connection),
     syncLibrarySongs('youth', youth, connection),
   ])
-  assert.deepEqual(paths, ['https://example.test/api/teams/sunday/library/songs'])
+  assert.deepEqual(paths, ['https://example.test/api/v2/teams/sunday/library/songs'])
 })
 
 test('a sync that fails does not stop the next one from running', async () => {

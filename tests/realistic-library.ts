@@ -321,7 +321,7 @@ export async function installLibrary(
 ): Promise<void> {
   for (const { song, chart, score } of library.songs) {
     if (!server.songs.has(song.uuid))
-      await server.handle('PUT', `/api/libraries/lib1/songs/${song.uuid}`, null, {
+      await server.handle('PUT', `/api/v2/libraries/lib1/songs/${song.uuid}`, null, {
         baseVersion: null,
         song: metadata(song as never),
         bundle: { format: 1, chordpro: chart, musicxml: score?.xml ?? null },
@@ -381,7 +381,7 @@ export async function moveServerOn(
     const withOrigin = rows.filter(candidate => candidate.importSource && candidate.importSource !== 'central-library' && !candidate.deletedAt) // biome-ignore format: one line
     const row = count < 2 && withOrigin.length ? rng.pick(withOrigin) : rng.pick(rows)
     const what = count < 2 ? (['key', 'origin'] as const)[count] : rng.pick(['key', 'origin', 'chart', 'lead-sheet', 'delete', 'restore'] as const) // biome-ignore format: one line
-    const path = `/api/libraries/lib1/songs/${row.songUuid}`
+    const path = `/api/v2/libraries/lib1/songs/${row.songUuid}`
     const current = server.songs.get(row.songUuid)
     if (!current) continue
     if (what === 'delete' || what === 'restore') {

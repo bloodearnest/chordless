@@ -51,16 +51,16 @@ export interface WaitingImport {
 export const songImports = {
   /** Those waiting, newest first */
   async list(): Promise<WaitingSong[]> {
-    return (await call('GET /api/song-imports', {})).imports
+    return (await call('GET /api/v2/song-imports', {})).imports
   },
   /** One of them, with what is in its files */
   get(id: string): Promise<WaitingImport> {
-    return call('GET /api/song-imports/{importId}', { params: { importId: id } })
+    return call('GET /api/v2/song-imports/{importId}', { params: { importId: id } })
   },
   /** Add a file: the song it is now part of. It throws with the Worker's reason if it is not taken */
   async add(file: SongFileToAdd): Promise<WaitingSong> {
     const type = file.part === 'chart' ? 'text/plain' : 'application/pdf'
-    const answer = await call('POST /api/song-imports/files', {
+    const answer = await call('POST /api/v2/song-imports/files', {
       query: queryOf(file),
       body: new Blob([file.content], { type }),
     })
@@ -69,10 +69,10 @@ export const songImports = {
   /** It is somebody's own arrangement, whatever its chart says of CCLI */
   async markOwn(id: string): Promise<WaitingSong> {
     const given = { params: { importId: id }, body: { own: true } }
-    return (await call('PATCH /api/song-imports/{importId}', given)).import
+    return (await call('PATCH /api/v2/song-imports/{importId}', given)).import
   },
   /** Saved, or not wanted */
   async remove(id: string): Promise<void> {
-    await call('DELETE /api/song-imports/{importId}', { params: { importId: id } })
+    await call('DELETE /api/v2/song-imports/{importId}', { params: { importId: id } })
   },
 }

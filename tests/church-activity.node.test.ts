@@ -4,7 +4,7 @@ import * as fc from 'fast-check'
 import { contractRequest } from './contract-request.ts'
 import { setup } from './library-activity-setup.ts'
 
-const FEED = '/api/churches/church/activity'
+const FEED = '/api/v2/churches/church/activity'
 const BATCH = '01KC0000000000000000000000'
 interface Item {
   id: string
@@ -66,7 +66,7 @@ test('the feed is for the church’s members, and nothing else changes it', asyn
   const { call, sql } = await busyChurch()
   for (const [account, path] of [
     ['outsider', FEED],
-    ['admin', '/api/churches/other/activity'],
+    ['admin', '/api/v2/churches/other/activity'],
     ['outsider', `${FEED}/new`],
     ['outsider', `${FEED}/batch/${BATCH}`],
   ])

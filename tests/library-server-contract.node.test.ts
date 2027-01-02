@@ -23,8 +23,8 @@ const params = {
   seed: Number(process.env.CHORDLESS_FUZZ_SEED ?? 20261208),
 }
 const key = () => Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('base64')
-const ROOT = '/api/libraries/personal-admin/songs'
-const CREATORS = '/api/libraries/personal-admin/song-creators'
+const ROOT = '/api/v2/libraries/personal-admin/songs'
+const CREATORS = '/api/v2/libraries/personal-admin/song-creators'
 
 /** The Worker, as a person with a library of their own meets it */
 async function realLibrary() {
@@ -66,8 +66,8 @@ async function realLibrary() {
   )
   return async (method: string, path: string, ifNoneMatch: string | null, body?: unknown) => {
     const template = path
-      .replace(ROOT, '/api/libraries/{scopeId}/songs')
-      .replace(CREATORS, '/api/libraries/{scopeId}/song-creators')
+      .replace(ROOT, '/api/v2/libraries/{scopeId}/songs')
+      .replace(CREATORS, '/api/v2/libraries/{scopeId}/song-creators')
       .replace(/\/songs\/[^/]+/, '/songs/{songId}')
     const route = internalRoutes.find(r => r.path === template && r.method === method.toLowerCase())
     assert.ok(route, `${method} ${template}`)

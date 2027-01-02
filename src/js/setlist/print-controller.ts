@@ -225,7 +225,7 @@ async function makePdfNow(
   const response = await callWorker(
     {
       method: 'POST',
-      path: '/api/print/pdf',
+      path: '/api/v2/print/pdf',
       // (the Worker opens a browser and draws every page before it answers)
       limits: { answer: 2 * 60_000, whole: 5 * 60_000 },
       body: {

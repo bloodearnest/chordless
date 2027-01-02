@@ -70,7 +70,7 @@ test('what a person keeps is one document of theirs alone, versioned, and reache
     headers: Record<string, string> = {}
   ) =>
     contractRequest(
-      new Request('https://example.test/api/account/overlays', {
+      new Request('https://example.test/api/v2/account/overlays', {
         method,
         headers: {
           ...(who === null
@@ -98,7 +98,7 @@ test('what a person keeps is one document of theirs alone, versioned, and reache
   assert.equal((await send(null, 'GET')).status, 401)
   assert.equal((await send('me', 'DELETE')).status, 404)
   assert.equal(
-    (await contractRequest(new Request('https://example.test/api/account/overlays'), {} as Env))
+    (await contractRequest(new Request('https://example.test/api/v2/account/overlays'), {} as Env))
       .status,
     503
   )

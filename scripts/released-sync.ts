@@ -176,7 +176,7 @@ async function replayEverything(dir: string): Promise<{ lost: string[]; notYet: 
     server.reachableSetlists.add(SETLIST.setlistId)
     server.reachableSongs.add('uuid-a')
     const connection = { origin: 'https://example.test', fetch: server.fetch }
-    const path = '/api/account/overlays'
+    const path = '/api/v2/account/overlays'
     await server.handle('PUT', path, null, { baseVersion: 0, body: sent(from) })
     const person = device(connection)
     let setlist = records.localRecord('setlist', sent(SETLIST)) as Setlist
@@ -332,7 +332,7 @@ async function exercise(dir: string) {
     )
 
     // Two distinct accounts share a team's setlist. Only the administrator uses today's client.
-    const created = await connection.fetch(new URL('/api/churches', connection.origin), {
+    const created = await connection.fetch(new URL('/api/v2/churches', connection.origin), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ name: 'Church', country: 'GB', city: 'York' }),
@@ -406,7 +406,9 @@ async function exercise(dir: string) {
 }
 
 const waiting = new Set<string>()
-for (const version of syncedReleases(process.argv.slice(2))) {
+const clients = syncedReleases(process.argv.slice(2))
+if (!clients.length) console.log('No published client has this API yet: none was tested')
+for (const version of clients) {
   console.log(`Testing settings and setlist sync from client ${version}`)
   // Keep relative imports in the released tree. Bare package imports resolve to the checkout's dependencies.
   const dir = mkdtempSync('.released-sync-')
@@ -434,5 +436,5 @@ for (const version of syncedReleases(process.argv.slice(2))) {
   }
 }
 const ready = NOT_WRITTEN_YET.filter(field => !waiting.has(field))
-if (ready.length)
+if (clients.length && ready.length)
   console.log(`Every client tested gets on with ${ready.join(', ')}: it may be written now`)

@@ -124,7 +124,7 @@ describe('background setlist delivery', () => {
         church,
         async (path, init) => {
           if (String(path).endsWith('/songs')) return snapshot({ songs: [] })
-          expect(path).to.equal('/api/teams/blue/data')
+          expect(path).to.equal('/api/v2/teams/blue/data')
           expect(new Headers(init?.headers).get('If-None-Match')).to.equal('tag')
           return response
         },
@@ -345,7 +345,7 @@ describe('background setlist delivery', () => {
         personal,
         async (path, init) => {
           calls++
-          expect(path).to.equal('/api/account/setlists/background-batch')
+          expect(path).to.equal('/api/v2/account/setlists/background-batch')
           expect(new Headers(init?.headers).get('X-Chordless-Account')).to.equal('account')
           return Response.json({ results: [{ status: 'ok', version: 2 }] })
         },
@@ -380,7 +380,7 @@ describe('background setlist delivery', () => {
       personal,
       async path => {
         if (String(path).endsWith('/songs')) return snapshot({ songs: [] })
-        expect(path).to.equal('/api/account/setlists')
+        expect(path).to.equal('/api/v2/account/setlists')
         return snapshot({ setlists: [list('new', '2999-01-01')] })
       },
       open,
@@ -411,7 +411,7 @@ describe('background setlist delivery', () => {
     await db.saveSetlist(makeSetlist({ id: 'known', leaderId: 'eligible' }))
     await db.deleteSetlist('L1')
     await sendBackgroundBatch(must(db.db), church, async (path, init) => {
-      expect(path).to.equal('/api/teams/blue/background-batch')
+      expect(path).to.equal('/api/v2/teams/blue/background-batch')
       const { ops } = JSON.parse(String(init?.body))
       expect(ops.map(op => op.id)).to.deep.equal(['leader', 'known', 'L1'])
       expect(ops[0].record.leaderName).to.equal('Sam')

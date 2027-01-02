@@ -1,7 +1,7 @@
 /** Reading what the Worker answers, with the type its contract gives it (docs/API.md, "From the page"). The one place an answer's JSON is read */
 import type { Api } from './api-types.ts'
 
-/** A route, as its method and its path: `GET /api/shares/{shareId}` */
+/** A route, as its method and its path: `GET /api/v2/shares/{shareId}` */
 export type Route = keyof Api
 export type Answer<R extends Route> = Api[R]['answer']
 

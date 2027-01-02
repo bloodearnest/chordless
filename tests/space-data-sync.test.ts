@@ -598,7 +598,7 @@ describe('space-data HTTP transport', () => {
       }) as typeof fetch,
     })
     expect(await transport.read({ all: true, etag: 'tag' })).to.deep.equal({ unchanged: true })
-    expect(requests[0].url).to.equal('https://chordless.test/api/teams/team%2Fid/data?all=1')
+    expect(requests[0].url).to.equal('https://chordless.test/api/v2/teams/team%2Fid/data?all=1')
     expect(new Headers(requests[0].init.headers).get('Authorization')).to.equal(null)
     expect(new Headers(requests[0].init.headers).get('If-None-Match')).to.equal('tag')
     expect(

@@ -21,14 +21,16 @@ import { setlistAccess } from './setlist-access.ts'
 import { createShare, findShare, readShare, shareTarget, stopShare } from './shares.ts'
 import { bundle } from './song-contract.ts'
 
-const collection = '/api/shares'
+const collection = '/api/v2/shares'
 const link = `${collection}/{shareId}`
-const access = '/api/setlists/{setlistId}/access'
+const access = '/api/v2/setlists/{setlistId}/access'
 const sharePattern = /^sh_[A-Za-z0-9_-]{22}$/
 const shareId = z.string().regex(sharePattern)
 
 export function isShareDownload(path: string) {
-  return path.startsWith(`${collection}/`) && sharePattern.test(path.slice(collection.length + 1))
+  // (by v1's address too, which had no number: router.ts answers it that it is retired)
+  const id = /^\/api\/(?:v\d+\/)?shares\/([^/]+)$/.exec(path)?.[1]
+  return id !== undefined && sharePattern.test(id)
 }
 
 const setlistId = z.string().regex(SETLIST_ID)

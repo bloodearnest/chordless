@@ -101,7 +101,7 @@ async function smoke(edge: Edge) {
         ? send(200, 'text/javascript', 'export {}')
         : send(404, 'text/javascript', 'not found', { 'Cache-Control': 'no-store' })
     }
-    if (url.pathname.startsWith('/api/shares/'))
+    if (url.pathname.startsWith('/api/v2/shares/'))
       return send(404, 'application/json', '{"error":"no"}')
     if (url.pathname.startsWith('/api/'))
       return send(401, 'application/json', '{"error":"Sign in first"}')

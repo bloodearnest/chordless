@@ -50,7 +50,7 @@ export async function syncLinkedSetlist(
   let teamId: string | null
   try {
     const access = await callApi(
-      'GET /api/setlists/{setlistId}/access',
+      'GET /api/v2/setlists/{setlistId}/access',
       { params: { setlistId } },
       { ...deps.connection(), signedIn: undefined }
     )

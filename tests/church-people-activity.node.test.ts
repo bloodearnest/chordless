@@ -56,30 +56,36 @@ async function churchOfPeople() {
       env
     )
   const { id } = (await (
-    await call(contractRequest, 'admin', 'POST', '/api/churches', {
+    await call(contractRequest, 'admin', 'POST', '/api/v2/churches', {
       name: 'St Mary',
       country: 'GB',
       city: 'York',
     })
   ).json()) as { id: string }
   const [team] = (await (
-    await call(contractRequest, 'admin', 'GET', `/api/churches/${id}/teams`)
+    await call(contractRequest, 'admin', 'GET', `/api/v2/churches/${id}/teams`)
   ).json()) as {
     id: string
   }[]
   const invite = async (email: string, role: string) =>
     (await (
-      await call(contractRequest, 'admin', 'POST', `/api/churches/${id}/teams/${team.id}/invites`, {
-        email,
-        role,
-      })
+      await call(
+        contractRequest,
+        'admin',
+        'POST',
+        `/api/v2/churches/${id}/teams/${team.id}/invites`,
+        {
+          email,
+          role,
+        }
+      )
     ).json()) as { code: string }
   const join = async (who: string, code: string) =>
-    call(contractRequest, who, 'POST', '/api/church-invites/join', { code })
+    call(contractRequest, who, 'POST', '/api/v2/church-invites/join', { code })
   const feed = async (who: string, query = '') =>
     (
       (await (
-        await call(contractRequest, who, 'GET', `/api/churches/${id}/activity${query}`)
+        await call(contractRequest, who, 'GET', `/api/v2/churches/${id}/activity${query}`)
       ).json()) as { items: Item[] }
     ).items
   const rows = () =>
@@ -116,7 +122,7 @@ test('an invitation, a join, a removal and leaving are each an entry about the c
   assert.deepEqual(JSON.parse(rows()[1].summary), { role: 'writer' })
   // (the admin removes them: who did it, and who it was)
   assert.equal(
-    (await call(contractRequest, 'admin', 'DELETE', `/api/churches/${id}/members/guest`)).status,
+    (await call(contractRequest, 'admin', 'DELETE', `/api/v2/churches/${id}/members/guest`)).status,
     204
   )
   assert.deepEqual(
@@ -128,7 +134,7 @@ test('an invitation, a join, a removal and leaving are each an entry about the c
   const again = await invite('guest@example.com', 'reader')
   await join('guest', again.code)
   assert.equal(
-    (await call(contractRequest, 'guest', 'DELETE', `/api/churches/${id}/members/guest`)).status,
+    (await call(contractRequest, 'guest', 'DELETE', `/api/v2/churches/${id}/members/guest`)).status,
     204
   )
   assert.deepEqual(
@@ -144,7 +150,7 @@ test('an invitation, a join, a removal and leaving are each an entry about the c
   // (the last admin cannot leave, and a refusal leaves no entry; nor does a code that is used up, or a member joining again)
   const count = rows().length
   assert.equal(
-    (await call(contractRequest, 'admin', 'DELETE', `/api/churches/${id}/members/admin`)).status,
+    (await call(contractRequest, 'admin', 'DELETE', `/api/v2/churches/${id}/members/admin`)).status,
     409
   )
   assert.equal((await join('guest', code)).status, 404)
@@ -160,7 +166,7 @@ test('everyone in the church sees the names of people, and only an admin sees an
   const { id, call, invite, join, feed } = await churchOfPeople()
   await join('member', (await invite('member@example.com', 'reader')).code)
   await invite('someone@example.com', 'writer')
-  await call(contractRequest, 'admin', 'DELETE', `/api/churches/${id}/members/member`)
+  await call(contractRequest, 'admin', 'DELETE', `/api/v2/churches/${id}/members/member`)
   await join('guest', (await invite('guest@example.com', 'reader')).code)
   const asAdmin = await feed('admin')
   const asMember = await feed('guest')

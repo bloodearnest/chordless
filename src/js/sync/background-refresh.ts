@@ -24,7 +24,7 @@ export async function refreshUpcoming(
   const state = await new SpaceDataStore({ db, spaceId, teamId }).state()
   if (state.probing) return stats.skip('initial_sync')
   const response = await send(
-    teamId ? `/api/teams/${encodeURIComponent(teamId)}/data` : '/api/account/setlists',
+    teamId ? `/api/v2/teams/${encodeURIComponent(teamId)}/data` : '/api/v2/account/setlists',
     {
       credentials: 'same-origin',
       redirect: 'error',
@@ -41,7 +41,7 @@ export async function refreshUpcoming(
   if (response.status === 304) return refreshCharts(db, delivery, send, today, stats)
   if (response.status !== 200) return stats.skip('http')
   const answer = await answerOf(
-    teamId ? 'GET /api/teams/{teamId}/data' : 'GET /api/account/setlists',
+    teamId ? 'GET /api/v2/teams/{teamId}/data' : 'GET /api/v2/account/setlists',
     response
   )
   const { setlists } = answer

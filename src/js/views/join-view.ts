@@ -9,7 +9,7 @@ const OLD_FRAGMENT = /^#?([A-Za-z0-9_-]{8,64})\.([A-Za-z0-9_-]{16,64})$/
 
 /**
  * Where an older invite link goes: the church's page, which joins the person to the church with it. A team invite and a
- * church's are one kind, kept by the Worker for the team (`/api/church-invites/join`), so a link sent before the team was
+ * church's are one kind, kept by the Worker for the team (`/api/v2/church-invites/join`), so a link sent before the team was
  * its church's, `/join/<team>/<code>` (or older, `/join#<team>.<code>`), works there too. Null for a link that is not one
  * of those: a short code (`/join/<code>`) or none (`/join`) is the page of this view.
  */

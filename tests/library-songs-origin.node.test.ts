@@ -46,7 +46,7 @@ async function setup() {
   } satisfies Env
   const send = async (method: string, path: string, body?: unknown, root = 'songs') =>
     libraryRequest(
-      new Request(`https://example.test/api/libraries/library/${root}${path}`, {
+      new Request(`https://example.test/api/v2/libraries/library/${root}${path}`, {
         method,
         headers: {
           Authorization: `Bearer ${await signAccessToken({ accountId: 'writer', sessionId: 's', email: 'writer@example.com' }, env)}`,

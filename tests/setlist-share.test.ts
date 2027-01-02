@@ -260,14 +260,14 @@ describe('setlist-share', () => {
         el.db = db
         el.setlist = setlist
         await waitUntil(() => server.state.calls.length > 0, 'the check', { timeout: 3000 })
-        expect(server.state.calls[0]).to.match(/^GET \/api\/shares\?setlistId=/)
+        expect(server.state.calls[0]).to.match(/^GET \/api\/v2\/shares\?setlistId=/)
         await updateSpace(spaceId, { team: undefined })
       })
 
       it('asks the Worker whether it is shared, and offers to make a link when it is not', async () => {
         const server = worker()
         const { el } = await showMoved(server)
-        expect(server.state.calls[0]).to.match(/^GET \/api\/shares\?setlistId=/)
+        expect(server.state.calls[0]).to.match(/^GET \/api\/v2\/shares\?setlistId=/)
         expect(el.shared).to.equal(false)
         expect(el._url).to.equal(`${location.origin}/setlist/${el.setlist?.id}`)
         expect(labels(el)).to.include('Enable guest access')
@@ -281,7 +281,7 @@ describe('setlist-share', () => {
         const seen = changes(el)
         await press(el, /Enable guest access/)
         expect(synced).to.deep.equal([spaceId])
-        expect(server.state.calls).to.include('POST /api/shares')
+        expect(server.state.calls).to.include('POST /api/v2/shares')
         expect(el._url).to.equal(
           `${location.origin}/setlist/${el.setlist?.id}#sh_aaaaaaaaaaaaaaaaaaaaaa`
         )
@@ -309,7 +309,7 @@ describe('setlist-share', () => {
         must(confirm.shadowRoot?.querySelector<HTMLElement>('.modal-btn-confirm')).click()
         await stopping
         await waitUntil(() => !el.shared, 'it stopped', { timeout: 3000 })
-        expect(server.state.calls).to.include('DELETE /api/shares/sh_bbbbbbbbbbbbbbbbbbbbbb')
+        expect(server.state.calls).to.include('DELETE /api/v2/shares/sh_bbbbbbbbbbbbbbbbbbbbbb')
         expect(labels(el)).to.include('Enable guest access')
       })
 

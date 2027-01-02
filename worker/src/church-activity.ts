@@ -3,11 +3,11 @@
  * reads it, a reader too (restoring is the admin's, in the song's History). It is made of the `activity` rows of the church's library:
  * the rows of one import, which share a batch, are one item, and the baselines (the chart before a first change) are not shown.
  *
- *   GET /api/churches/<church>/activity?limit&before&kinds&person&song   the items, newest first
- *   GET /api/churches/<church>/activity/new                              how many items are new to this person, not their own
- *   GET /api/churches/<church>/activity/batch/<batch>                    the songs of one import
- *   POST /api/churches/<church>/activity/seen {entry}                    the person has been shown the feed as far as this entry
- *   GET|PUT /api/churches/<church>/activity/digest {enabled}              the daily email of what changed: an admin's, and only theirs to turn on
+ *   GET /api/v2/churches/<church>/activity?limit&before&kinds&person&song   the items, newest first
+ *   GET /api/v2/churches/<church>/activity/new                              how many items are new to this person, not their own
+ *   GET /api/v2/churches/<church>/activity/batch/<batch>                    the songs of one import
+ *   POST /api/v2/churches/<church>/activity/seen {entry}                    the person has been shown the feed as far as this entry
+ *   GET|PUT /api/v2/churches/<church>/activity/digest {enabled}              the daily email of what changed: an admin's, and only theirs to turn on
  *
  * How far a person has read is kept with their membership (`church_members.activity_seen_id`), so it is the same on every device, and it
  * only moves forward.

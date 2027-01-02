@@ -850,7 +850,7 @@ describe('pad sets', () => {
           'pad-set'
         )
         expect(paths.filter(path => path.endsWith('/stage'))).to.have.length(12)
-        expect(paths.at(-1)).to.contain('/api/teams/pad-second/library/pads/publish')
+        expect(paths.at(-1)).to.contain('/api/v2/teams/pad-second/library/pads/publish')
       } finally {
         auth.uninstall()
         window.fetch = realFetch

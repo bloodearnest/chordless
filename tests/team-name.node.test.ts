@@ -1,4 +1,4 @@
-/** An admin renames a team (church.ts, `PUT /api/churches/<id>/teams/<team>/name`) */
+/** An admin renames a team (church.ts, `PUT /api/v2/churches/<id>/teams/<team>/name`) */
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { Env } from '../worker/src/env.ts'
@@ -36,7 +36,7 @@ function rig() {
   const church = async (who: string, name: string) =>
     (
       (await (
-        await call(who, 'POST', '/api/churches', {
+        await call(who, 'POST', '/api/v2/churches', {
           name,
           country: 'GB',
           city: 'York',
@@ -52,14 +52,14 @@ function rig() {
       )
       .run(id, now)
     const teams = async (who = 'admin') =>
-      (await (await call(who, 'GET', `/api/churches/${id}/teams`)).json()) as {
+      (await (await call(who, 'GET', `/api/v2/churches/${id}/teams`)).json()) as {
         id: string
         name: string
       }[]
     const [team] = await teams()
     const otherChurch = await church('other', 'St John')
     const [theirs] = (await (
-      await call('other', 'GET', `/api/churches/${otherChurch}/teams`)
+      await call('other', 'GET', `/api/v2/churches/${otherChurch}/teams`)
     ).json()) as { id: string }[]
     return { church: id, team: team.id, teams, theirs: theirs.id }
   }
@@ -69,7 +69,7 @@ function rig() {
 test('a church admin renames a team, which every member then reads', async () => {
   const { call, setup } = rig()
   const { church, team, teams } = await setup()
-  const path = `/api/churches/${church}/teams/${team}/name`
+  const path = `/api/v2/churches/${church}/teams/${team}/name`
   assert.equal((await teams())[0].name, 'St Mary Worship Team')
 
   assert.equal((await call('admin', 'PUT', path, { name: '  Sunday Worship ' })).status, 204)
@@ -80,7 +80,7 @@ test('a church admin renames a team, which every member then reads', async () =>
 test('only an admin of the church renames a team, and only to a name', async () => {
   const { call, setup } = rig()
   const { church, team, teams } = await setup()
-  const path = `/api/churches/${church}/teams/${team}/name`
+  const path = `/api/v2/churches/${church}/teams/${team}/name`
   // (a reader, and someone who is not in the church, are told there is no such team)
   assert.equal((await call('reader', 'PUT', path, { name: 'Mine' })).status, 404)
   assert.equal((await call('stranger', 'PUT', path, { name: 'Mine' })).status, 404)
@@ -95,11 +95,11 @@ test('a team is not renamed when it is archived, is another church’s, or is no
   const { call, setup } = rig()
   const { church, team, theirs, teams } = await setup()
   const rename = (id: string) =>
-    call('admin', 'PUT', `/api/churches/${church}/teams/${id}/name`, { name: 'Mine' })
+    call('admin', 'PUT', `/api/v2/churches/${church}/teams/${id}/name`, { name: 'Mine' })
   assert.equal((await rename('missing')).status, 404)
   // (a team of another church, named through this church's path)
   assert.equal((await rename(theirs)).status, 404)
-  await call('admin', 'DELETE', `/api/churches/${church}/teams/${team}`)
+  await call('admin', 'DELETE', `/api/v2/churches/${church}/teams/${team}`)
   assert.equal((await rename(team)).status, 404)
   assert.equal((await teams())[0].name, 'St Mary Worship Team')
 })

@@ -53,7 +53,7 @@ describe('google-auth: signing in', function () {
     window.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input)
       fetches.push({ url, body: init?.body ? JSON.parse(String(init.body)) : undefined })
-      if (url === '/api/account') return json({ name: null, emails: [], googleEmail: null })
+      if (url === '/api/v2/account') return json({ name: null, emails: [], googleEmail: null })
       return respondTo(url)
     }) as typeof fetch
     codeResponse = { code: 'the-code' }

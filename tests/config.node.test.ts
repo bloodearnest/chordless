@@ -64,7 +64,7 @@ test('configuration diagnostics stay in the Worker log and the page’s files re
   const logged: string[] = []
   console.error = (message: string) => logged.push(message)
   try {
-    for (const path of ['/api/account', '/oauth/callback', '/session/token', '/s/abc']) {
+    for (const path of ['/api/v2/account', '/oauth/callback', '/session/token', '/s/abc']) {
       const response = misconfigured(new Request(`https://x.test${path}`), bad)
       assert.equal(response?.status, 500, path)
       assert.deepEqual(await response?.json(), {

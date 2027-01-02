@@ -1183,7 +1183,7 @@ describe('the account', () => {
   }
   const ask = async (e: Env, method: string, token?: string, body?: unknown) => {
     const response = await handleAccount(
-      new Request('https://chordless.test/api/account', {
+      new Request('https://chordless.test/api/v2/account', {
         method,
         headers: {
           'Content-Type': 'application/json',
@@ -1251,7 +1251,7 @@ describe('the account', () => {
     const ann = await emailAccount(e, sql, 'ann@hotmail.example')
     const put = (body: string, token?: string) =>
       handleAccount(
-        new Request('https://chordless.test/api/account', {
+        new Request('https://chordless.test/api/v2/account', {
           method: 'PUT',
           body,
           headers: token ? { Authorization: `Bearer ${token}` } : {},
@@ -1273,10 +1273,10 @@ describe('the account', () => {
     assert.equal((await put('{"name":"Ann"}', ann.token)).status, 200)
   })
 
-  test('retiring v1 mid-session refuses a valid write before reading it, and rollback accepts it', async () => {
+  test('retiring an API mid-session refuses a valid write before reading it, and rollback accepts it', async () => {
     const { e, sql } = withDb()
     const ann = await emailAccount(e, sql, 'ann@hotmail.example', 'Ann')
-    const request = new Request('https://chordless.test/api/account', {
+    const request = new Request('https://chordless.test/api/v2/account', {
       method: 'PUT',
       headers: { Authorization: `Bearer ${ann.token}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({ name: 'Ann Lee' }),
@@ -1285,7 +1285,7 @@ describe('the account', () => {
       request,
       {
         ...e,
-        apiVersions: { supported: [2], retired: [1] },
+        apiVersions: { supported: [3], retired: [2] },
       },
       { waitUntil() {} }
     )
@@ -1500,11 +1500,11 @@ describe('the session cookie', () => {
     const { env: e } = withDb()
     const { session } = await signedIn(e)
     const answer = await handleAccount(
-      withCookie('/api/account', session.refresh_token, {}, 'GET'),
+      withCookie('/api/v2/account', session.refresh_token, {}, 'GET'),
       e
     )
     assert.equal(answer.status, 200)
-    const nobody = await handleAccount(withCookie('/api/account', 'garbage', {}, 'GET'), e)
+    const nobody = await handleAccount(withCookie('/api/v2/account', 'garbage', {}, 'GET'), e)
     assert.equal(nobody.status, 401)
   })
 

@@ -73,9 +73,9 @@ const told = (row: Row) => ({
 })
 
 const PATH =
-  /^\/api\/(libraries|teams)\/([A-Za-z0-9_-]{1,64})\/(?:library\/)?songs(?:\/([A-Za-z0-9_-]{1,64})(?:\/(bundle))?)?$/
+  /^\/api\/v2\/(libraries|teams)\/([A-Za-z0-9_-]{1,64})\/(?:library\/)?songs(?:\/([A-Za-z0-9_-]{1,64})(?:\/(bundle))?)?$/
 
-const CREATORS = /^\/api\/(libraries|teams)\/[A-Za-z0-9_-]{1,64}\/(?:library\/)?song-creators$/
+const CREATORS = /^\/api\/v2\/(libraries|teams)\/[A-Za-z0-9_-]{1,64}\/(?:library\/)?song-creators$/
 
 export class FakeLibrary {
   songs = new Map<string, Row>()

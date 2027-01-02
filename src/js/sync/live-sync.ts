@@ -350,8 +350,8 @@ export class LiveSync {
 
 /** Where a channel's room is: a church team's as the church's, a share's as the share's */
 export function livePath(target: LiveTarget): string {
-  if (target.kind !== 'team') return `/api/share/${encodeURIComponent(target.fileId)}/live`
-  return `/api/teams/${encodeURIComponent(target.teamId)}/live`
+  if (target.kind !== 'team') return `/api/v2/share/${encodeURIComponent(target.fileId)}/live`
+  return `/api/v2/teams/${encodeURIComponent(target.teamId)}/live`
 }
 
 /* v8 ignore start -- wiring to the real socket, clock, database and sign-in: the Playwright tests run the app */

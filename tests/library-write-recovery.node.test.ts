@@ -11,7 +11,7 @@ const step = fc.record({
   interruption: fc.constantFrom('upload', 'rollback', 'lost reply', 'concurrent save', 'demotion'),
   editBeforeRetry: fc.boolean(),
 })
-const path = '/api/libraries/lib/songs/s1'
+const path = '/api/v2/libraries/lib/songs/s1'
 
 test('retrying an interrupted library save preserves the winning chart and its history', async t => {
   t.mock.timers.enable({ apis: ['Date'], now: Date.now() })

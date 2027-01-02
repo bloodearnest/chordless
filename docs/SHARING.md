@@ -27,7 +27,7 @@ The Share dialog gives the setlist's own address, `/setlist/<id>`, which opens f
 `/setlist/<id>#sh_…` (`setlist-link.ts`), and that is what makes it work for anyone.
 
 - **A member** who opens either is taken to the setlist in their own space, with their own permissions and settings, even after guest access ends. If it has not synced to this
-  device, the Worker is asked (`GET /api/setlists/<id>/access`) and the space is synced.
+  device, the Worker is asked (`GET /api/v2/setlists/<id>/access`) and the space is synced.
 - **Anyone else** with the token reads it. The older form, `/s/sh_…`, still works.
 - **On iOS** a link opens in Safari, not the app on the Home Screen. **Open setlist link** in the app's menu takes a pasted one.
 - The token is after the `#` so that it is not in the address the browser asks for. The installed app on Android is given links by the system, which would lose it: `launch.ts` opens

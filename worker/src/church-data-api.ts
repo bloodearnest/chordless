@@ -14,7 +14,7 @@ import { teamSetlists } from './team-setlists.ts'
 
 const text = z.string()
 const nullable = text.nullable()
-const feed = '/api/churches/{churchId}/activity'
+const feed = '/api/v2/churches/{churchId}/activity'
 const person = z.strictObject({ name: nullable, me: z.boolean() }).nullable()
 const song = z.strictObject({ uuid: text, songId: nullable, title: nullable })
 const item = z.strictObject({
@@ -88,7 +88,7 @@ export const activityOperations: ChurchOperation[] = [
   },
 ]
 
-const team = '/api/teams/{teamId}'
+const team = '/api/v2/teams/{teamId}'
 const teamPerson = z.strictObject({
   personId: text,
   name: text,

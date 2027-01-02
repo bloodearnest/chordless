@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import { setup } from './library-activity-setup.ts'
 import { libraryRequest } from './library-request.ts'
 
-const HISTORY = '/api/libraries/lib/songs/s1/history'
+const HISTORY = '/api/v2/libraries/lib/songs/s1/history'
 type Entry = {
   id: string
   kind: string
@@ -60,8 +60,8 @@ test('the history and a revision are not for outsiders, other songs or other lib
   const get = async (account: string, path: string) =>
     (await call(libraryRequest, account, 'GET', path)).status
   assert.equal(await get('outsider', HISTORY), 404)
-  assert.equal(await get('admin', '/api/libraries/lib/songs/nothing/history'), 404)
-  assert.equal(await get('admin', '/api/libraries/mine/songs/s1/history'), 404)
+  assert.equal(await get('admin', '/api/v2/libraries/lib/songs/nothing/history'), 404)
+  assert.equal(await get('admin', '/api/v2/libraries/mine/songs/s1/history'), 404)
   const { entries } = await list('reader')
   assert.equal(await get('outsider', `${HISTORY}/${entries[0].id}`), 404)
   assert.equal(await get('reader', `${HISTORY}/${'0'.repeat(26)}`), 404)
@@ -162,7 +162,7 @@ test('a restore can keep the current chart as a version of the song, in the same
       libraryRequest,
       'reader',
       'GET',
-      `/api/libraries/lib/songs/${version.songUuid}/history`
+      `/api/v2/libraries/lib/songs/${version.songUuid}/history`
     )
   ).json()) as { entries: Entry[] }
   assert.deepEqual(
@@ -176,7 +176,7 @@ test('a restore can keep the current chart as a version of the song, in the same
     libraryRequest,
     'admin',
     'POST',
-    `/api/libraries/lib/songs/${version.songUuid}/history/${own.entries[0].id}/restore`,
+    `/api/v2/libraries/lib/songs/${version.songUuid}/history/${own.entries[0].id}/restore`,
     {
       baseVersion: 2,
       keepAsVariant: { label: 'Again' },
@@ -192,7 +192,7 @@ test('a restore can keep the current chart as a version of the song, in the same
 
 test("a Personal library's owner restores their own song's chart, and nobody else's", async () => {
   const { meta, call, sql } = setup()
-  const song = '/api/libraries/mine/songs/m1'
+  const song = '/api/v2/libraries/mine/songs/m1'
   const put = (account: string, base: number | null, text: string) =>
     call(libraryRequest, account, 'PUT', song, {
       baseVersion: base,

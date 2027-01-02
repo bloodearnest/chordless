@@ -55,7 +55,7 @@ export const churchActivity = {
     churchId: string,
     { group = 'all', person, song, before }: ActivityQuery = {}
   ): Promise<{ items: ActivityItem[]; more: boolean; seen: string | null }> =>
-    call('GET /api/churches/{churchId}/activity', {
+    call('GET /api/v2/churches/{churchId}/activity', {
       params: { churchId },
       query: {
         ...(group === 'all' ? {} : { kinds: KIND_GROUPS[group].join(',') }),
@@ -66,22 +66,25 @@ export const churchActivity = {
     }),
   /** How many items are new to this person: newer than what they have read, and not their own */
   newCount: async (churchId: string) =>
-    (await call('GET /api/churches/{churchId}/activity/new', { params: { churchId } })).count,
+    (await call('GET /api/v2/churches/{churchId}/activity/new', { params: { churchId } })).count,
   /** The person has been shown the feed as far as this entry: on every device of theirs, and never moving back */
   markSeen: (churchId: string, entry: string) =>
-    call('POST /api/churches/{churchId}/activity/seen', { params: { churchId }, body: { entry } }),
+    call('POST /api/v2/churches/{churchId}/activity/seen', {
+      params: { churchId },
+      body: { entry },
+    }),
   /** Whether this person gets the daily email of what changed (an admin's to turn on), and whether they may */
   digest: (churchId: string) =>
-    call('GET /api/churches/{churchId}/activity/digest', { params: { churchId } }),
+    call('GET /api/v2/churches/{churchId}/activity/digest', { params: { churchId } }),
   setDigest: (churchId: string, enabled: boolean) =>
-    call('PUT /api/churches/{churchId}/activity/digest', {
+    call('PUT /api/v2/churches/{churchId}/activity/digest', {
       params: { churchId },
       body: { enabled },
     }),
   /** The songs one import added */
   batch: async (churchId: string, batchId: string) =>
     (
-      await call('GET /api/churches/{churchId}/activity/batch/{batchId}', {
+      await call('GET /api/v2/churches/{churchId}/activity/batch/{batchId}', {
         params: { churchId, batchId },
       })
     ).songs,

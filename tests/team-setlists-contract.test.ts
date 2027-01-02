@@ -42,7 +42,7 @@ it('syncs a church team between devices, preserving offline edits and local song
       body: JSON.stringify(body),
     })
   const created = await contractRequest(
-    makeRequest('/api/churches', 'POST', { name: 'Church', country: 'GB', city: 'York' }),
+    makeRequest('/api/v2/churches', 'POST', { name: 'Church', country: 'GB', city: 'York' }),
     env
   )
   const { id } = (await created.json()) as { id: string }
