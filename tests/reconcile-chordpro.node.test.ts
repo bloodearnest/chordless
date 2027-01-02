@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import { type DerivedSection, toChordPro } from '../src/js/chart/derive-chordpro.ts'
 import { reconcileChordPro } from '../src/js/chart/reconcile-chordpro.ts'
+import { markOf } from '../src/js/score/syllable-marks.ts'
 
 /** A section of words as the generator writes them: a word's syllables end with a space on the last */
 const section = (name: string, lines: string[][], verse = 0): DerivedSection => ({
@@ -876,6 +877,15 @@ describe('reconcileChordPro', () => {
           '[G]Gather the morn[D]ing [A]in'
         )
         assert.equal(linesOf([opening, opened('A|in ')])[1]?.[0], '[G]Gather the morn[D]ing [A]in')
+        // (nor where each has a mark of its own, to find it on the sheet by: Good Good Father)
+        const [first, again] = [markOf(1), markOf(2)]
+        const marked = structuredClone(opening)
+        const ing = marked.lines.at(-1)?.at(-1)
+        if (ing) ing.chord += first
+        assert.equal(
+          linesOf([marked, opened(`D${again}|in `)])[1]?.[0],
+          `[G]Gather the morn[D${first}]ing in`
+        )
       })
 
       it('are not left cut short at the end of a section that goes back to it', () => {

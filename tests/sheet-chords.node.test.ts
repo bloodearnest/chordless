@@ -276,6 +276,55 @@ describe('the chords of a chart on its lead sheet', () => {
     assert.ok(chords.some(({ bar }) => bar === 3))
     assert.ok(!chords.some(({ bar }) => bar === 2))
   })
+
+  it('are found where the sheet has a coda that says a line again, to the same chords', () => {
+    // (Joy: what the chords are says whose the coda's words are)
+    const sheet = melodyOf(null, [
+      bar(
+        1,
+        {
+          section: 'CHORUS',
+          directions: [{ kind: 'segno' }, { kind: 'to-coda' }],
+          chords: [[0, 'C']],
+        },
+        'Ring out the bells'
+      ),
+      bar(2, { chords: [[0, 'F']] }, 'for the king now'),
+      bar(
+        3,
+        {
+          section: 'BRIDGE',
+          directions: [{ kind: 'da-segno', al: 'coda' }],
+          chords: [[0, 'G']],
+        },
+        'Red and blue green'
+      ),
+      bar(4, { directions: [{ kind: 'coda' }], chords: [[0, 'F']] }, 'for the king now'),
+    ])
+    const { chords, syllables } = trace(sheet)
+    assert.deepEqual(chords.map(chordId), ['0/0', '1/0', '2/0'])
+    assert.equal(syllables.length, 12)
+  })
+
+  it('are found where a box of two sections has the same words for both, which are written once', () => {
+    // (You Alone Can Rescue)
+    const words = 'Ring out the bells'
+    const sheet = melodyOf(null, [
+      bar(
+        1,
+        {
+          section: 'CHORUS 1 & 2',
+          repeatStart: true,
+          barline: 'repeat-end',
+          chords: [[0, 'C']],
+        },
+        words,
+        words
+      ),
+    ])
+    assert.equal(linesOf(chartOf(sheet)).length, 1)
+    assert.deepEqual(trace(sheet).chords.map(chordId), ['0/0'])
+  })
 })
 
 describe('a chord that is taken out', () => {

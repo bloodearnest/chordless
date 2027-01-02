@@ -21,6 +21,7 @@ import {
   sings,
 } from '../score/score-structure.ts'
 import { namedByChart } from '../score/sheet-names.ts'
+import { unmarked } from '../score/syllable-marks.ts'
 import { type DerivedSection, deriveSections, type SheetRow } from './derive-chordpro.ts'
 import type { Binding } from './form-binding.ts'
 import { CHORDS_ONLY, SHEET_PART } from './parser.ts'
@@ -36,7 +37,7 @@ const LEAD_IN_BARS = 2
 export const isChord = (text: string) => {
   // (parseChord takes no text for a sign that is not a chord, and it is not one either)
   if (!text) return false
-  const { isValid, isSpecial } = parseChord(text)
+  const { isValid, isSpecial } = parseChord(unmarked(text))
   return isValid || isSpecial
 }
 
@@ -155,7 +156,7 @@ function partsOfSheet(score: Score, boxes: SheetSection[], read: DerivedSection[
 const wordsIn = (section: DerivedSection) =>
   section.lines
     .flat()
-    .map(word => word.text)
+    .map(word => unmarked(word.text))
     .join('')
 
 /** A section of the chart as ChordPro */

@@ -8,7 +8,7 @@
  * Nothing here reads or writes stored data, and the same inputs always give the same text.
  */
 
-import { marksOf } from '../score/syllable-marks.ts'
+import { marksOf, unmarked } from '../score/syllable-marks.ts'
 import type { DerivedSection, DerivedWord } from './derive-chordpro.ts'
 import { ChordProParser } from './parser.ts'
 import { boxLabel, INSTRUMENTAL } from './section-label.ts'
@@ -605,7 +605,8 @@ function placeOpenings(sections: ReadSection[], chart: ChartIndex) {
       const first = section.words[0]?.pieces[0]
       if (first) {
         const again = chordsOf(first)
-        for (const chord of sharedOn(start)) if (again[0] === chord) again.shift()
+        for (const chord of sharedOn(start))
+          if (again[0] && unmarked(again[0]) === unmarked(chord)) again.shift()
         first.chord = again.join(' ')
       }
       section.words.unshift(...start)

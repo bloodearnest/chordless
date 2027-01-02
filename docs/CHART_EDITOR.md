@@ -33,6 +33,9 @@ In edit mode, on the chart or the bar grid:
 
 - **Nothing is matched by guessing.** The text is made from the score, so which chord of the score each chord of the text is can be worked out by making it again
   with every chord marked. Nothing new is stored for it.
+- **A marked chord is its name and a private use character** (`src/js/score/syllable-marks.ts`), as a marked syllable is. Code of the generator that compares chords or words
+  has to compare them `unmarked()`: with the marks in, the same chord twice is two, the chart comes out another way, and the song can no longer be put right ("no longer matches its lead sheet":
+  39 of 145 songs from generator 18 on, for the chords of a coda; 2027-01-02).
 - **The text is not made again from the changed score** (2026-12-28, when it was built): which line some words are on, and even which section, goes by the chords on them, so
   taking chords out moved or lost words in 3 of 145 songs. Only the chords are changed in the text there is.
 - **A chord printed once and sung more than once** (verses 1 and 2 over the same bars) changes for all of them, and the picker says so: "Also in Verse 1". For one

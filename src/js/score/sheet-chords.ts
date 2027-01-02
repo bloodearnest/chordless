@@ -22,7 +22,9 @@ import {
 } from './sheet-words.ts'
 import {
   markNumber,
+  markOf,
   markSyllables,
+  marksOf,
   type SyllableAt,
   syllableAt,
   unmarked,
@@ -329,7 +331,7 @@ function layouts(score: Score, sheets: Score[]): Layout[] {
       const nth = chords.slice(0, index).filter(each => each.start === start).length
       const own = (score.measures[bar] as ScoreMeasure).chords
       const at = [...own.keys()].filter(i => own[i]?.start === start)[nth]
-      return `C${chordPlaces.push(at === undefined ? undefined : { bar, index: at }) - 1}`
+      return chord + markOf(chordPlaces.push(at === undefined ? undefined : { bar, index: at }) - 1)
     })
     const known = new Set(chordPlaces.flatMap(at => (at ? [chordId(at)] : [])))
     const added = score.measures.flatMap(({ chords }, bar) =>
@@ -373,13 +375,13 @@ export function traceChart(
         let chords: ChordAt[] = []
         let chart = sheetChart(made, chordpro, { key, lastRowLastPass }).replace(
           CHORD,
-          (all, name: string) => {
-            const mark = Number(name.slice(1))
+          (_all, name: string) => {
+            const mark = markNumber(marksOf(name))
             const at = chordPlaces[mark]
             // (one that has been taken out since)
             if (!at) return ''
             chords.push(at)
-            return all
+            return `[${unmarked(name)}]`
           }
         )
         for (const at of added) {
