@@ -1,8 +1,8 @@
-/** migrations/0043_stored_names.sql: what was stored by the old names is stored by those of now, as the Worker reads it, and nothing else changes */
+/** migrations/0043_stored_names.sql: what was stored by the old names is stored by those of now, and nothing else changes */
 import assert from 'node:assert/strict'
 import { readdirSync, readFileSync } from 'node:fs'
 import { test } from 'node:test'
-import { activitySummaryNow, entryNow, overlaysNow } from '../src/js/old-names.ts'
+import { entryNow, setlistOverlayNow, settingNow } from '../src/js/old-names.ts'
 import { d1Sqlite } from './d1-db.ts'
 
 const DIRECTORY = new URL('../migrations/', import.meta.url)
@@ -18,6 +18,21 @@ const cue = (text: string) => ({
   body: { kind: 'text', text },
 })
 const entry = { songUuid: 's1', title: WORDS, notes: WORDS, extra: { later: [1, null] } }
+
+type Kept = { settings: Record<string, unknown>; setlists: Record<string, Record<string, unknown>> }
+const overlaysNow = (kept: Kept) => ({
+  ...kept,
+  settings: Object.fromEntries(
+    Object.entries(kept.settings).map(([key, value]) => [key, settingNow(key, value)])
+  ),
+  setlists: Object.fromEntries(
+    Object.entries(kept.setlists).map(([id, overlay]) => [id, setlistOverlayNow(overlay)])
+  ),
+})
+const summaryNow = (summary: { fields?: unknown }) =>
+  Array.isArray(summary.fields)
+    ? { ...summary, fields: summary.fields.map(field => (field === 'variant' ? 'version' : field)) }
+    : summary
 
 function before() {
   const sql = d1Sqlite()
@@ -103,7 +118,7 @@ test('each name is changed, and no word of anybody’s, version or date', () => 
     had.all.map(row => ({
       ...row,
       kind: row.kind === 'variant' ? 'version' : row.kind,
-      summary: JSON.stringify(activitySummaryNow(json(row.summary))),
+      summary: JSON.stringify(summaryNow(json(row.summary))),
     }))
   )
   const [old] = rows('setlists').filter(row => row.setlist_id === 'old')

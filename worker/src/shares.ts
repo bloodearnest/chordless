@@ -16,7 +16,6 @@
  */
 
 import { z } from 'zod'
-import { entryNow } from '../../src/js/old-names.ts'
 import { sha256Hex } from '../../src/js/utils/bytes.ts'
 import type { D1Db } from './d1.ts'
 import type { Env } from './env.ts'
@@ -114,7 +113,7 @@ async function read(db: D1Db, setlistId: string) {
       WHERE s.setlist_id = ${setlistId}`
   ).first<SetlistRead>()
   if (!setlist) return null
-  const entries = (JSON.parse(setlist.songs) as Record<string, unknown>[]).map(entryNow)
+  const entries = JSON.parse(setlist.songs) as Record<string, unknown>[]
   // (the leader's note is for everyone; nothing else in the body leaves the space)
   const { note } = JSON.parse(setlist.body) as { note?: unknown }
   const uuids = [...new Set(entries.map(entry => String(entry.songUuid)))]

@@ -1,8 +1,8 @@
 /**
  * What was called something else until January 2027, in what was stored by then: a song's version was its "variant", and a cue an "annotation"
- * (docs/DATA_MODEL.md, "Names"). Nothing is written by those names. They are read here and nowhere else, out of a file someone kept, what the
- * Cloudflare D1 database still has of before, and this device's storage, which is given today's names once (`storage-names.ts`).
- * (The local IndexedDB database has its own step: `db-schema.ts`.)
+ * (docs/DATA_MODEL.md, "Names"). Nothing is written by those names. They are read here and nowhere else, out of a file someone kept, and out of
+ * this device's storage, which is given today's names once (`storage-names.ts`). (The local IndexedDB database has its own step,
+ * `db-schema.ts`, and the Cloudflare D1 database has had its: `0043_stored_names.sql`.)
  *
  * Each keeps its place among the fields: the order of them is in the hashes a device remembers (`overlay-sync.ts`).
  */
@@ -74,19 +74,6 @@ export function setlistOverlayNow<T extends Fields>(overlay: T): T {
   }
 }
 
-/** All that a person keeps (`account_overlays` in the Cloudflare D1 database) */
-export function overlaysNow<T extends { settings: Fields; setlists: Record<string, Fields> }>(
-  overlays: T
-): T {
-  const each = <V>(of: Record<string, V>, now: (key: string, value: V) => V) =>
-    Object.fromEntries(Object.entries(of).map(([key, value]) => [key, now(key, value)]))
-  return {
-    ...overlays,
-    settings: each(overlays.settings, settingNow),
-    setlists: each(overlays.setlists, (_id, overlay) => setlistOverlayNow(overlay)),
-  }
-}
-
 /**
  * What an item of a person's (`overlay-sync.ts`) was before, in every way it can have been written: a device remembers what it last sent or took
  * by its hash, and has to know that one for the item it has now
@@ -108,15 +95,4 @@ export function itemBefore(key: string, body: Fields): Fields[] {
     ...(isFields(body.state) ? { state: renamed(body.state, turned(names)) } : {}),
     ...local,
   })).filter(before => JSON.stringify(before) !== now)
-}
-
-/** What kind of change an entry of a library's history says it was, and the fields that it says changed */
-export const activityWordNow = (word: string): string => (word === 'variant' ? 'version' : word)
-/** The same, as the Cloudflare D1 database may have it: to be looked for by */
-export const activityWords = (word: string): string[] =>
-  word === 'version' ? ['version', 'variant'] : [word]
-export function activitySummaryNow<T extends { fields?: unknown }>(summary: T): T {
-  return Array.isArray(summary.fields)
-    ? { ...summary, fields: summary.fields.map(activityWordNow) }
-    : summary
 }

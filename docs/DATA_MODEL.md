@@ -48,8 +48,7 @@ A song's alternatives are its versions, and what is written on a chart is a cue,
 
 What still knows the old names, and why:
 
-- **`src/js/old-names.ts`** reads them in a backup someone kept, and in what the Cloudflare D1 database had from before (`setlists.songs`, `account_overlays.body`, `activity`). `0043_stored_names.sql`
-  gives those rows the names of now. Once it has been applied and no old name is left, the Worker's use of it goes, and a backup's stays.
+- **`src/js/old-names.ts`** reads them in a backup someone kept. (The rows of the Cloudflare D1 database were given the names of now by `0043_stored_names.sql`, and the Worker knows no others.)
 - **`src/js/storage-names.ts`** gives a device's local storage the names of now, once, when the app starts; **`db-schema.ts`** does it for the local IndexedDB database (version 18 for the songs and
   setlists, 19 for `song_index` and what waits in `space_outbox`).
 - **The text that is hashed of a song's details** has `variantOf` and `variantLabel` for ever (`hashedText` in `song-fields.ts`): every device remembers that hash, and another name would make each song look changed.
