@@ -586,6 +586,44 @@ describe('a device updated to a build that hashes the details differently, then 
   })
 })
 
+describe('a song deleted in the library, and edited here', () => {
+  // Found by the random runs (2 Jan 2027): the library's version is a deleted one, and this device's chart could not be kept beside it,
+  // as it was taken for a chart that is in Deleted songs already, which was the very song it was a copy of
+  it("takes the library's version and keeps this device's chart as a version that is not deleted", async () => {
+    const server = new FakeLibrary()
+    const other = new LibraryDevice('d0', server)
+    const device = new LibraryDevice('d1', server)
+    try {
+      await other.open()
+      await device.open()
+      await other.create('s1', 'x')
+      await other.sync()
+      await device.sync()
+      await other.editChart('s1', 'y')
+      await other.setDeleted('s1', true)
+      await other.sync()
+      await device.editChart('s1', 'z')
+      await device.sync()
+      expect(device.conflicted, 'the chart was changed in both').to.equal(true)
+      await device.resolve('s1', 'library', true)
+      const song = must(await device.db.getSong('s1'))
+      expect(song.libraryClash, 'it no longer clashes').to.equal(undefined)
+      expect(Boolean(song.deletedAt), "and is deleted, as the library's is").to.equal(true)
+      expect(await device.chartText(song), "with the library's chart").to.equal(chartOf('s1', 'y'))
+      const [kept, ...more] = (await device.db.getAllSongs()).filter(({ uuid }) => uuid !== 's1')
+      expect(more).to.deep.equal([])
+      expect(kept.versionOf).to.equal('s1')
+      expect(await device.chartText(kept), "this device's chart").to.equal(chartOf('s1', 'z'))
+      await device.sync()
+      expect(device.synced, 'the next sync has nothing in its way').to.equal(true)
+      expect(server.songs.get(kept.uuid)?.bundle.chordpro).to.equal(chartOf('s1', 'z'))
+    } finally {
+      await other.close()
+      await device.close()
+    }
+  })
+})
+
 describe('a deletion that does not reach the library', () => {
   // The request is lost: the sync fails (it is not told as a conflict), the deletion stays to be sent, and the next sync sends it
   it('is kept, and sent by the next sync', async () => {

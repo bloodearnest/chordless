@@ -83,6 +83,8 @@ export interface CreateSongOptions {
   forceNew?: boolean
   /** Make a song of its own, though the library has another of its title */
   separate?: boolean
+  /** Make it even where a song that is in Deleted songs has the same chart: it is made on purpose, as a copy of that one */
+  evenIfDeleted?: boolean
   versionOf?: string | null
   versionLabel?: string
   importUser?: string
@@ -105,7 +107,8 @@ export async function createSong(
 
   const candidates = await db.getSongVersions(identity.id, { includeDeleted: true })
   const hash = hashText(chordproContent)
-  for (const candidate of candidates.filter(song => song.deletedAt && song.contentHash === hash)) {
+  const deleted = candidates.filter(song => song.deletedAt && song.contentHash === hash)
+  for (const candidate of options.evenIfDeleted ? [] : deleted) {
     if ((await db.getChordPro(candidate.chordproFileId))?.content === chordproContent)
       throw new UserError(t('import-chart-deleted'))
   }
