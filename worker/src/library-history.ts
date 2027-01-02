@@ -5,8 +5,9 @@
  *
  *   GET  …/songs/<song>/history                    the entries, newest first
  *   GET  …/songs/<song>/history/<entry>            the chart's text as that entry left it
- *   POST …/songs/<song>/history/<entry>/restore    {baseVersion, keepAsVariant?: {label}}
+ *   POST …/songs/<song>/history/<entry>/restore    {baseVersion, keepAsVersion?: {label}}
  */
+import { activitySummaryNow, activityWordNow } from '../../src/js/old-names.ts'
 import { sha256Hex } from '../../src/js/utils/bytes.ts'
 import { jsonResponse, Refusal } from './http.ts'
 import { songActivity } from './library-activity.ts'
@@ -33,17 +34,17 @@ interface EntryRow {
 }
 
 /** Kinds that always left the chart different from what it was before, and so can be compared and put back */
-const CHART_KINDS = new Set(['import', 'baseline', 'variant', 'regenerate', 'revert'])
+const CHART_KINDS = new Set(['import', 'baseline', 'version', 'regenerate', 'revert'])
 
 function entry(row: EntryRow, me: string) {
-  const summary = JSON.parse(row.summary) as { fields?: unknown }
+  const summary = activitySummaryNow(JSON.parse(row.summary) as { fields?: unknown })
+  const kind = activityWordNow(row.kind)
   const changedChart =
     row.hash !== null &&
-    (CHART_KINDS.has(row.kind) ||
-      (Array.isArray(summary.fields) && summary.fields.includes('chart')))
+    (CHART_KINDS.has(kind) || (Array.isArray(summary.fields) && summary.fields.includes('chart')))
   return {
     id: row.id,
-    kind: row.kind,
+    kind,
     at: row.at,
     version: row.version,
     batch: row.batch,
@@ -113,7 +114,7 @@ export async function history(
   if (found && action === 'restore') {
     if (!mayRestore) throw new Refusal(403, 'Only an admin can restore a version')
     if (!found.hash) throw new Refusal(400, 'That entry has no chart to restore')
-    const { baseVersion: base, keepAsVariant: keep } = await readBody(request, songRestore)
+    const { baseVersion: base, keepAsVersion: keep } = await readBody(request, songRestore)
     if (current.version !== base)
       return jsonResponse({ error: 'Song changed elsewhere', current: song(current) }, 409)
     if (found.hash === current.content_hash) return jsonResponse({ song: song(current) })
@@ -159,8 +160,8 @@ export async function history(
       const after = {
         ...sideOf(current),
         isDefault: false,
-        variantOf: current.version_of ?? current.song_uuid,
-        variantLabel: label,
+        versionOf: current.version_of ?? current.song_uuid,
+        versionLabel: label,
       }
       // Only this restore's own history entry can authorize keeping its version.
       statements.push(
@@ -177,7 +178,7 @@ export async function history(
               song_key: current.song_key,
               licence: current.licence,
               is_default: 0,
-              version_of: after.variantOf,
+              version_of: after.versionOf,
               version_label: label,
               import_source: current.import_source,
               has_score: current.has_score,
@@ -223,7 +224,7 @@ export async function history(
     if (!saved) throw new Refusal(503, 'Song could not be saved')
     // (a link to a setlist shows the song as it is now)
     await notifySongShares(env, songUuid)
-    return jsonResponse({ song: song(saved), ...(kept ? { variant: song(kept) } : {}) })
+    return jsonResponse({ song: song(saved), ...(kept ? { kept: song(kept) } : {}) })
   }
   throw new Refusal(404, 'Not found')
 }

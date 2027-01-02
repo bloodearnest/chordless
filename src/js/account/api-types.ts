@@ -23,7 +23,7 @@ export interface Schemas {
       key: string | null
       tempo: number | null
       notes: string
-      annotations: unknown[]
+      cues: unknown[]
       extra: Record<string, unknown>
     }[]
     version: number
@@ -60,8 +60,8 @@ export interface Schemas {
     key: string | null
     licence: string | null
     isDefault: boolean
-    variantOf: string | null
-    variantLabel: string
+    versionOf: string | null
+    versionLabel: string
     importSource: string | null
     generator: number | null
     detection: Record<string, unknown> | null
@@ -94,8 +94,8 @@ export interface Schemas {
       key: string | null
       licence: string | null
       isDefault: boolean
-      variantOf: string | null
-      variantLabel: string
+      versionOf: string | null
+      versionLabel: string
       importSource?: string | null
       generator?: number | null
       detection?: Record<string, unknown> | null
@@ -116,7 +116,7 @@ export interface Schemas {
     contentHash: string | null
     actor: { name: string | null; me: boolean } | null
   }
-  RestoreSong: { baseVersion: number; keepAsVariant?: { label: string } }
+  RestoreSong: { baseVersion: number; keepAsVersion?: { label: string } }
   PublishPads: { name: string; files: string[]; expected: string | null }
   Church: {
     id: string
@@ -157,7 +157,7 @@ export interface Schemas {
         key: string | null
         tempo: number | null
         notes: string
-        annotations: unknown[]
+        cues: unknown[]
         extra: Record<string, unknown>
       }[]
     }
@@ -169,8 +169,8 @@ export interface Schemas {
       key: string | null
       licence: string | null
       isDefault: boolean
-      variantOf: string | null
-      variantLabel: string
+      versionOf: string | null
+      versionLabel: string
       version: number
       deletedChart?: true
       bundle: Schemas['SongBundle'] & (Record<string, unknown> | null)
@@ -357,7 +357,6 @@ export interface Api {
           font_ui?: unknown
           font_lyrics?: unknown
           font_chords?: unknown
-          font_annotations?: unknown
         }
         setlists?: Record<string, Record<string, unknown>>
         songs?: Record<string, Record<string, unknown>>
@@ -415,7 +414,7 @@ export interface Api {
     params: { scopeId: string; songId: string; entryId: string }
     query: Record<string, never>
     body: Schemas['RestoreSong']
-    answer: { song: Schemas['LibrarySong']; variant?: Schemas['LibrarySong'] }
+    answer: { song: Schemas['LibrarySong']; kept?: Schemas['LibrarySong'] }
   }
   'POST /api/v2/libraries/{scopeId}/import/pdfs': {
     params: { scopeId: string }
@@ -543,7 +542,7 @@ export interface Api {
     params: { scopeId: string; songId: string; entryId: string }
     query: Record<string, never>
     body: Schemas['RestoreSong']
-    answer: { song: Schemas['LibrarySong']; variant?: Schemas['LibrarySong'] }
+    answer: { song: Schemas['LibrarySong']; kept?: Schemas['LibrarySong'] }
   }
   'POST /api/v2/teams/{scopeId}/library/import/pdfs': {
     params: { scopeId: string }

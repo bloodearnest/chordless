@@ -628,7 +628,7 @@ async function modelStep(
       break
     case 'add':
       if (!entries[edit.id])
-        entries[edit.id] = { songUuid: `uuid-${edit.id}`, songId: edit.id, title: `Song ${edit.id}`, ccli: null, key: null, tempo: null, notes: '', annotations: [], extra: {} } // biome-ignore format: one line
+        entries[edit.id] = { songUuid: `uuid-${edit.id}`, songId: edit.id, title: `Song ${edit.id}`, ccli: null, key: null, tempo: null, notes: '', cues: [], extra: {} } // biome-ignore format: one line
       break
     case 'remove':
       delete entries[edit.id]

@@ -6,14 +6,17 @@
  *
  * Putting it back only fills what the device lacks: it never overwrites what is kept here.
  */
+
+import type { SetlistEntry } from '../data-types.ts'
 import type { ChordlessDB } from '../db.ts'
-import { type EntryOutside, entryHere, entryOutside } from '../field-names.ts'
+import '../storage-names.ts'
+import { setlistOverlayNow, settingNow } from '../old-names.ts'
 import { PERSONAL_PREFERENCE_KEYS } from '../sync/personal-preference-keys.ts'
 
 /** What the personal layer of a space holds, as it goes in `personal.json` */
 export interface PersonalLayer {
   /** For each setlist: what the device kept for it (as stored) and the songs added for the person alone */
-  setlists: Record<string, { state?: unknown; local?: EntryOutside[] }>
+  setlists: Record<string, { state?: unknown; local?: SetlistEntry[] }>
   /** What the person set for each song of the space (sections, the click, the pad set) */
   songPrefs: Record<string, unknown>
   /** The person's settings, by key, as stored */
@@ -43,8 +46,7 @@ export async function collectPersonalLayer(
   const layer: PersonalLayer = { setlists: {}, songPrefs: {}, preferences: {} }
   for (const id of setlistIds) {
     const state = readJson(stateKey(id))
-    const local =
-      (await db.getSetlist(id))?.songs.filter(entry => entry.local).map(entryOutside) ?? []
+    const local = (await db.getSetlist(id))?.songs.filter(entry => entry.local) ?? []
     if (state === undefined && local.length === 0) continue
     layer.setlists[id] = {
       ...(state === undefined ? {} : { state }),
@@ -81,7 +83,8 @@ export async function restorePersonalLayer(
   db: ChordlessDB
 ): Promise<PersonalRestoreReport> {
   const report: PersonalRestoreReport = { setlists: 0, songs: 0, preferences: 0 }
-  for (const [id, kept] of Object.entries(layer.setlists)) {
+  for (const [id, saved] of Object.entries(layer.setlists)) {
+    const kept = setlistOverlayNow(saved)
     const setlist = await db.getSetlist(id)
     if (!setlist) continue
     let touched = false
@@ -89,9 +92,9 @@ export async function restorePersonalLayer(
       localStorage.setItem(stateKey(id), JSON.stringify(kept.state))
       touched = true
     }
-    const toAdd = (kept.local ?? [])
-      .map(entryHere)
-      .filter(entry => entry.local && !setlist.songs.some(each => each.songUuid === entry.songUuid))
+    const toAdd = (kept.local ?? []).filter(
+      entry => entry.local && !setlist.songs.some(each => each.songUuid === entry.songUuid)
+    )
     if (toAdd.length > 0) {
       await db.saveSetlist({
         ...setlist,
@@ -110,7 +113,7 @@ export async function restorePersonalLayer(
   for (const [key, value] of Object.entries(layer.preferences)) {
     if (!(PERSONAL_PREFERENCE_KEYS as readonly string[]).includes(key)) continue
     if (localStorage.getItem(key) !== null || typeof value !== 'string') continue
-    localStorage.setItem(key, value)
+    localStorage.setItem(key, settingNow(key, value))
     report.preferences++
   }
   return report

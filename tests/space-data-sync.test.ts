@@ -66,7 +66,7 @@ const entry = (songId: string, key = 'C') => ({
   key,
   tempo: null,
   notes: '',
-  annotations: [],
+  cues: [],
   extra: {},
 })
 
@@ -478,8 +478,8 @@ describe('D1 device data sync and outbox', () => {
         key: 'D',
         licence: '42',
         isDefault: true,
-        variantOf: null,
-        variantLabel: '',
+        versionOf: null,
+        versionLabel: '',
         contentHash: 'hash',
         version: 2,
         modifiedAt: '2026-11-20T10:00:00Z',
@@ -1125,7 +1125,7 @@ describe('space-data record round trips and malformed replies', () => {
       { ...spaceData(), setlists: [{ ...remote(), body: null }] },
       {
         ...spaceData(),
-        setlists: [{ ...remote(), songs: [{ ...entry('bad'), annotations: null }] }],
+        setlists: [{ ...remote(), songs: [{ ...entry('bad'), cues: null }] }],
       },
       {
         ...spaceData(),
@@ -1361,7 +1361,7 @@ describe('shared cues and private sync metadata', () => {
   it('applies cues and their removal while excluding retained metadata from content', async () => {
     const cue = makeCue('repeat')
     const row = remote({
-      songs: [{ ...entry('song-1'), annotations: [cue], extra: { future: true } }],
+      songs: [{ ...entry('song-1'), cues: [cue], extra: { future: true } }],
     })
     const { db, store } = await ready(spaceData([row]))
     const withCue = must(await db.getSetlist('setlist-1'))

@@ -29,8 +29,8 @@ function songIndex(
         ? licenceOfChart(chart.content) || previous?.licence || null
         : (previous?.licence ?? null)),
     isDefault: song.isDefault,
-    variantOf: song.versionOf,
-    variantLabel: song.versionLabel,
+    versionOf: song.versionOf,
+    versionLabel: song.versionLabel,
     contentHash: song.contentHash,
     version: previous?.version ?? song.version ?? null,
     modifiedAt: song.modifiedDate,

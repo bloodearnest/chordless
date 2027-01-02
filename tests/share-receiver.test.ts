@@ -235,7 +235,7 @@ describe('Receiving a link to a share the Worker keeps', () => {
           key: 'A',
           tempo: 90,
           notes: 'repeat 4x',
-          annotations: [],
+          cues: [],
         },
         ...(over.songs === 2
           ? [
@@ -246,7 +246,7 @@ describe('Receiving a link to a share the Worker keeps', () => {
                 key: 'C',
                 tempo: null,
                 notes: '',
-                annotations: [],
+                cues: [],
               },
             ]
           : []),
@@ -303,8 +303,8 @@ describe('Receiving a link to a share the Worker keeps', () => {
       body: { kind: 'text', text: 'Slowly' },
       modified: '2026-12-27',
     }
-    const [song] = data.setlist.songs as { annotations: unknown[] }[]
-    if (song) song.annotations = [good, { id: 'no-body' }, 'junk']
+    const [song] = data.setlist.songs as { cues: unknown[] }[]
+    if (song) song.cues = [good, { id: 'no-body' }, 'junk']
     const opened = await open(worker(data).fetchFile)
     expect(opened.state === 'ready' && opened.setlist.songs[0]?.cues).to.deep.equal([good])
   })

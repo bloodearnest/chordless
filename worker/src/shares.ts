@@ -14,7 +14,9 @@
  * A leader is whoever may write the setlist: its owner (a personal setlist), or a writer or admin of the church of its
  * team. What a reader is given leaves out what is the church's own: who made the setlist, accounts, the rest of its record.
  */
+
 import { z } from 'zod'
+import { entryNow } from '../../src/js/old-names.ts'
 import { sha256Hex } from '../../src/js/utils/bytes.ts'
 import type { D1Db } from './d1.ts'
 import type { Env } from './env.ts'
@@ -112,7 +114,7 @@ async function read(db: D1Db, setlistId: string) {
       WHERE s.setlist_id = ${setlistId}`
   ).first<SetlistRead>()
   if (!setlist) return null
-  const entries = JSON.parse(setlist.songs) as Record<string, unknown>[]
+  const entries = (JSON.parse(setlist.songs) as Record<string, unknown>[]).map(entryNow)
   // (the leader's note is for everyone; nothing else in the body leaves the space)
   const { note } = JSON.parse(setlist.body) as { note?: unknown }
   const uuids = [...new Set(entries.map(entry => String(entry.songUuid)))]
@@ -151,8 +153,8 @@ async function chartBundles(results: SongRead[], bucket: NonNullable<Env['SONG_B
         key: row.song_key,
         licence: row.licence,
         isDefault: row.is_default === 1,
-        variantOf: row.version_of,
-        variantLabel: row.version_label,
+        versionOf: row.version_of,
+        versionLabel: row.version_label,
         version: row.version,
         ...(row.deleted_at ? { deletedChart: true } : {}),
         // (a song with no chart yet is a title)

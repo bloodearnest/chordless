@@ -12,6 +12,7 @@
  * How far a person has read is kept with their membership (`church_members.activity_seen_id`), so it is the same on every device, and it
  * only moves forward.
  */
+import { activitySummaryNow, activityWordNow, activityWords } from '../../src/js/old-names.ts'
 import type { ChurchRequest } from './church-api.ts'
 import { activitySearch, digestSetting, seenEntry } from './church-contract.ts'
 import { jsonResponse, Refusal } from './http.ts'
@@ -45,12 +46,12 @@ const ITEMS = sql`a.kind <> 'baseline' AND (a.batch_id IS NULL OR a.activity_id 
   SELECT max(b.activity_id) FROM activity b WHERE b.library_id = a.library_id AND b.batch_id = a.batch_id))`
 
 function item(row: Row, me: string, admin: boolean) {
-  const summary = JSON.parse(row.summary) as Record<string, unknown>
+  const summary = activitySummaryNow(JSON.parse(row.summary) as Record<string, unknown>)
   // (the address an invitation was for is an admin's to see, as the invitations list is; everyone sees the names of people)
   if (!admin) delete summary.email
   return {
     id: row.id,
-    kind: row.kind,
+    kind: activityWordNow(row.kind),
     at: row.at,
     summary,
     batch: row.batch,
@@ -141,7 +142,7 @@ export async function churchActivity(
   const limit = Math.floor(Math.min(Math.max(Number(asked) || DEFAULT_LIMIT, 1), MAX_LIMIT))
   let where = sql`(a.library_id = ${library.id} OR a.church_id = ${church}) AND ${ITEMS}`
   if (before) where = sql`${where} AND a.activity_id < ${before}`
-  if (kinds.length) where = sql`${where} AND a.kind IN (${listOf(kinds)})`
+  if (kinds.length) where = sql`${where} AND a.kind IN (${listOf(kinds.flatMap(activityWords))})`
   if (person) where = sql`${where} AND a.actor_account_id = ${person}`
   // A literal substring can exceed the 50-byte LIKE pattern limit in the Cloudflare D1 database.
   if (song) where = sql`${where} AND instr(lower(s.title), lower(${song})) > 0`

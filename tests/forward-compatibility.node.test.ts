@@ -135,7 +135,7 @@ test('an edit made offline is merged into what a newer app wrote meanwhile, with
       const mine = toSend(change(name, base))
       const merged = mergeSpaceRecord('setlist', toSend(base), mine, sent(meanwhile))
       // (a cue, or the structure, that both changed is the one changed here: they are merged whole)
-      const whole = /cue|sung in/.test(name) ? /^songs\.0\.(annotations|extra)/ : /^$/
+      const whole = /cue|sung in/.test(name) ? /^songs\.0\.(cues|extra)/ : /^$/
       const lost = lostFrom(meanwhile, sent(merged.record)).filter(path => !whole.test(path))
       assert.deepEqual(lost, [])
     }),

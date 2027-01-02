@@ -6,6 +6,7 @@
  * the setlist twice shares them.) The page works on them by place, as the songs are on the page.
  */
 
+import '../storage-names.ts'
 import { normalizePitch, type PitchId } from '../chart/instrument-pitch.ts'
 import { normalizeTuning, type Tuning } from '../chart/tuning.ts'
 import type { ChartCue, SectionState } from '../data-types.ts'
@@ -38,9 +39,7 @@ export interface StoredState {
    * This setlist's private cues on each song (docs/CUES.md). An optional field of
    * version 2, so a build from before cues keeps it when it saves
    */
-  annotations?: Record<string, ChartCue[]>
-  /** What `annotations` was called until 2026-11-06: read, and moved to `annotations` when saved */
-  notes?: Record<string, ChartCue[]>
+  cues?: Record<string, ChartCue[]>
   /** How the guitar is tuned for this setlist (docs/PERSONAL_LAYER.md); none: the device's */
   tuning?: number
   /** The instrument pitch for this setlist; none: the device's */
@@ -91,13 +90,10 @@ function keptFor<T>(record: Record<string, T> | undefined, song: SongRef): T | u
 function byUuid(saved: StoredState, songs: SongRef[]): StoredState {
   const stored = structuredClone(saved)
   const byId = new Set(songs.filter(song => !song.songUuid).map(song => song.songId))
-  for (const record of [
-    stored.sections,
-    stored.capos,
-    stored.pitches,
-    stored.annotations,
-    stored.notes,
-  ] as (Record<string, unknown> | undefined)[]) {
+  for (const record of [stored.sections, stored.capos, stored.pitches, stored.cues] as (
+    | Record<string, unknown>
+    | undefined
+  )[]) {
     if (!record) continue
     for (const song of songs) {
       const uuid = song.songUuid
@@ -264,7 +260,7 @@ export function loadSetlistCues(setlistId: string | null, song: SongRef): ChartC
   const saved = readSaved(setlistId)
   if (!isBySong(saved)) return []
   const stored = saved as unknown as StoredState
-  return keptFor(stored.annotations ?? stored.notes, song) ?? []
+  return keptFor(stored.cues, song) ?? []
 }
 
 /**
@@ -279,14 +275,13 @@ export function saveSetlistCues(
 ) {
   try {
     const stored = bySong(readSaved(setlistId), songs)
-    stored.annotations ??= stored.notes ?? {}
-    delete stored.notes
-    if (cues.length) stored.annotations[songKey(song)] = cues
-    else delete stored.annotations[songKey(song)]
+    stored.cues ??= {}
+    if (cues.length) stored.cues[songKey(song)] = cues
+    else delete stored.cues[songKey(song)]
     localStorage.setItem(keyFor(setlistId), JSON.stringify(stored))
   } catch (error) {
     console.error('Failed to save the cues:', error)
-    reportError(error, { 'chordless.error.where': 'local-state.annotations' })
+    reportError(error, { 'chordless.error.where': 'local-state.cues' })
   }
 }
 
@@ -351,9 +346,10 @@ export async function carryToVersions(
   songIdOf: (uuid: string) => Promise<string | undefined>
 ): Promise<void> {
   const carried = (stored: StoredState) =>
-    [stored.capos, stored.pitches, stored.annotations, stored.notes].filter(
-      record => record !== undefined
-    ) as Record<string, unknown>[]
+    [stored.capos, stored.pitches, stored.cues].filter(record => record !== undefined) as Record<
+      string,
+      unknown
+    >[]
   try {
     const saved = readSaved(setlistId)
     if (!isBySong(saved)) return

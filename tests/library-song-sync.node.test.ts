@@ -562,6 +562,7 @@ test('library song sync reconciles offline charts, metadata and conflicts withou
       key: 'G',
       licence: null,
       isDefault: true,
+      // (as it was hashed then, and is still: song-fields.ts, `hashedText`)
       variantOf: null,
       variantLabel: '',
     })

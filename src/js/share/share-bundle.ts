@@ -15,7 +15,7 @@ export interface ShareSong {
   /** The chart's text, including this setlist's edits to it */
   chordpro: string
   /** The cues on the chart shared with everyone (docs/CUES.md); left out when there are none */
-  annotations?: SharedChartCue[]
+  cues?: SharedChartCue[]
 }
 
 export interface ShareBundle {

@@ -46,8 +46,8 @@ async function entry(id: string, version = 1): Promise<BundleResponse> {
       key: null,
       licence: null,
       isDefault: true,
-      variantLabel: '',
-      variantOf: null,
+      versionLabel: '',
+      versionOf: null,
       version,
       modifiedAt: today,
       contentHash: await bundleHash(bundle),
@@ -152,7 +152,7 @@ describe('resuming background chart downloads', () => {
     })
     const songs = [...ready.songs]
       .reverse()
-      .map(song => ({ ...song, key: 'G', annotations: [{ text: 'repeat' }] }))
+      .map(song => ({ ...song, key: 'G', cues: [{ text: 'repeat' }] }))
     let release!: () => void
     const slow = new Promise<void>(resolve => {
       release = resolve

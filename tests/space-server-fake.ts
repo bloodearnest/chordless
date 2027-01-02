@@ -44,7 +44,7 @@ export const entryFor = (
   key: null,
   tempo: null,
   notes: '',
-  annotations: [],
+  cues: [],
   extra: {},
   ...over,
 })

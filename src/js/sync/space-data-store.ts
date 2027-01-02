@@ -160,7 +160,7 @@ export function validRecord(kind: SpaceRecordKind, record: SpaceRecord): boolean
           typeof entry.songId === 'string' &&
           typeof entry.title === 'string' &&
           typeof entry.notes === 'string' &&
-          Array.isArray(entry.annotations)
+          Array.isArray(entry.cues)
       )
     )
   }
@@ -501,8 +501,8 @@ export class SpaceDataStore {
           ccliNumber: song.ccli,
           key: song.key,
           isDefault: song.isDefault,
-          versionOf: song.variantOf,
-          versionLabel: song.variantLabel,
+          versionOf: song.versionOf,
+          versionLabel: song.versionLabel,
           licence: song.licence,
           version: song.version,
         })

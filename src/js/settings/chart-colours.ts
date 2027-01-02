@@ -12,11 +12,11 @@ import { contrastRatio, LEGACY_TINTS, MIN_CONTRAST, normaliseTint } from './chor
 export type ChartTheme = 'light' | 'dark'
 
 /** The colours of text: a #rrggbb each, or absent for the theme's */
-export const TEXT_COLOURS = ['lyrics', 'chords', 'annotation_private', 'annotation_shared'] as const
+export const TEXT_COLOURS = ['lyrics', 'chords', 'cue_private', 'cue_shared'] as const
 export type TextColour = (typeof TEXT_COLOURS)[number]
 
 /** The tints: a preset's id or a #rrggbb each, or absent for none */
-export const TINTS = ['chord_tint', 'annotation_tint'] as const
+export const TINTS = ['chord_tint', 'cue_tint'] as const
 export type Tint = (typeof TINTS)[number]
 
 export type ChartColours = Partial<Record<TextColour | Tint, string>>
@@ -25,8 +25,8 @@ export type ChartColours = Partial<Record<TextColour | Tint, string>>
 export const TEXT_VARIABLES: Record<TextColour, string> = {
   lyrics: 'lyrics-color',
   chords: 'chord-color',
-  annotation_private: 'cue-private-color',
-  annotation_shared: 'cue-shared-color',
+  cue_private: 'cue-private-color',
+  cue_shared: 'cue-shared-color',
 }
 
 /** The preference key a theme's colours are kept under */

@@ -68,7 +68,7 @@ export function clashPageData(view: SongClashView, space: Space): ClashPageData 
       chart: library.chart,
       key: library.song.key,
       title: library.song.title,
-      versionLabel: library.song.variantLabel,
+      versionLabel: library.song.versionLabel,
       isDefault: library.song.isDefault,
       origin: library.song.importSource ?? null,
     },

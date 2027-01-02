@@ -26,7 +26,7 @@ const body = (
       key: index === 0 ? 'A' : 'D',
       tempo: null,
       notes: index === 0 ? 'repeat 4x' : '',
-      annotations: [],
+      cues: [],
     })),
   },
   songs: names.map((name, index) => ({

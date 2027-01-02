@@ -53,7 +53,7 @@ test('a person has a library and setlists of their own, and nobody else sees the
     key: 'D',
     tempo: 100,
     notes: '',
-    annotations: [],
+    cues: [],
     extra: {},
   }
   const record = (over: Record<string, unknown> = {}) => ({

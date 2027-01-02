@@ -133,17 +133,17 @@ describe('making a PDF through the Worker', () => {
       placements: [null, placement],
     } as unknown as PrintSong['bars']
     await makePdf([song(0, { bars }), song(1)], options())
-    const body = sent[0].body as { songs: { cues: Record<string, unknown> | null }[] }
-    expect(body.songs[0].cues).to.deep.equal({
+    const body = sent[0].body as { songs: { bars: Record<string, unknown> | null }[] }
+    expect(body.songs[0].bars).to.deep.equal({
       melody: { title: null, notice: [], measures: [] },
       key: 'G',
       measures: [],
       placements: [null, placement],
     })
-    expect(body.songs[1].cues).to.equal(null)
+    expect(body.songs[1].bars).to.equal(null)
   })
 
-  it('sends what is written on the chart by the names of the request, which an earlier Worker knows too', async () => {
+  it('sends what is written on the chart as it is', async () => {
     const cue = (text: string) => ({ id: text, text, shared: false })
     const cues = {
       song: [cue('On the song')],
@@ -157,18 +157,8 @@ describe('making a PDF through the Worker', () => {
     }
     await makePdf([song(0, { cues })], options())
     const [body] = (sent[0].body as { songs: Record<string, unknown>[] }).songs
-    expect(body.cues).to.equal(null)
-    expect(body).not.to.have.property('bars')
-    expect(body.annotations).to.deep.equal({
-      song: [cue('On the song')],
-      sections: [
-        {
-          title: [cue('On a title')],
-          lines: [{ line: 1, annotation: cue('On a line') }],
-          bars: [{ bar: 2, annotation: cue('On a bar') }],
-        },
-      ],
-    })
+    expect(body.bars).to.equal(null)
+    expect(body.cues).to.deep.equal(cues)
   })
 
   it('as shown now: sends the state the page has for each part, hidden ones too', async () => {

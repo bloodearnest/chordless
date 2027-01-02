@@ -3,8 +3,7 @@
 **A cue is on a line, a bar or a section. The one on the whole song is called a note** (the owner, 2027-01-01). They are one kind of record (`ChartCue`), so where this page or
 the code says "cue" of both, a note is a cue whose anchor is the song; what is only of a note is named so (`hasSongNote`, `isSongNote`).
 
-They were "annotations" until then, and what is synced, shared, backed up or kept in local storage still says so (DATA_MODEL.md, "Names"): `annotations` in a setlist's entry, in a share and in a person's overlay, `annotation_private`,
-`annotation_shared` and `annotation_tint` among the chart colours, `font_annotations`, and `annotations` in what the Worker is sent to print (`setlist/print-wire.ts`).
+They were "annotations" until then. What was stored or saved by that name is still read (DATA_MODEL.md, "Names").
 
 Cues are typed on a chart: dynamics, stops, "drums in", "drop out here". (How many times a section is repeated is the song's structure, and is not suggested as a cue: the owner, 2026-12-28.) Status: built in #97, reworked since.
 
@@ -154,7 +153,7 @@ scales with the font on that musician's own devices.
 - Shared cues are part of the setlist file, so they sync, hash and go over live sync exactly as the
   rest of the setlist does. The Worker checks that each is one ("One that cannot be read", above).
 - A reader whose setlist is reset to the leader's is told "<song>: cues changed" (`describeSetlistChange`).
-- Share links carry the shared cues (`ShareSong.annotations`, only when a song has some, so older shares
+- Share links carry the shared cues (`ShareSong.cues`, only when a song has some, so older shares
   keep their hash). A receiver keeps the well formed text cues (`cues/validate.ts`) and leaves out
   the rest. Private cues go to no one else: they sync only to the person's own devices, through their
   account (`overlay-sync.ts`). A device that has never synced a setlist's overlay, and has some of its own (set up

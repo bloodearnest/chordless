@@ -16,7 +16,7 @@ const NEXT = DATA_VERSION + 1
 const LATER = {
   'setlist.body.colour': NEXT,
   'setlist.songs.*.extra.structure.loops': NEXT,
-  'setlist.songs.*.annotations.*.pinned': NEXT,
+  'setlist.songs.*.cues.*.pinned': NEXT,
   'overlays.setlists.*.drawings': NEXT,
 }
 const listed = ADDED_IN as Record<string, number>
@@ -29,7 +29,7 @@ assert.ok(first && second)
 const withLoops = (song: typeof first, loops: number) => ({
   ...song,
   extra: { structure: { ...(song.extra.structure as object), loops } },
-  annotations: song.annotations.map(each => ({ ...(each as object), pinned: true })),
+  cues: song.cues.map(each => ({ ...(each as object), pinned: true })),
 })
 
 test('fields are put back where they were, by the song and the cue they are of, whatever the order', () => {

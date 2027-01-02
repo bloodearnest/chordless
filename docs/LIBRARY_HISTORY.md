@@ -115,7 +115,7 @@ device's copy by the ordinary sync, which the section asks for at once.
 
 Routes (`worker/src/library-history.ts`): `GET …/songs/<song>/history` (every member; each entry has who, `changedChart`, its chart's hash),
 `GET …/history/<entry>` (the chart as that entry left it, read from its immutable bundle and checked against its hash), and
-`POST …/history/<entry>/restore {baseVersion, keepAsVariant?: {label}}` (admin or a Personal library's owner; a stale `baseVersion` is a
+`POST …/history/<entry>/restore {baseVersion, keepAsVersion?: {label}}` (admin or a Personal library's owner; a stale `baseVersion` is a
 409). What is restored is the chart and its lead sheet; the title, key and licence are not, because an entry records which fields changed
 and not their old values. Undoing keeps a version that was made: the undo is a restore only.
 

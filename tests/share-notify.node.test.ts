@@ -30,7 +30,7 @@ function rig() {
       key: 'D',
       tempo: null,
       notes: '',
-      annotations: [],
+      cues: [],
       extra: {},
     },
   ])
@@ -176,7 +176,7 @@ test('a setlist written through the Worker rings the room of its live share', as
         key: 'D',
         tempo: null,
         notes: '',
-        annotations: [],
+        cues: [],
         extra: {},
       },
     ],

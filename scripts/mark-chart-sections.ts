@@ -100,7 +100,7 @@ const recordOf = (row: Row) =>
   ({
     uuid: row.song_uuid,
     id: row.song_id,
-    variantOf: row.version_of,
+    versionOf: row.version_of,
     isDefault: row.is_default === 1,
     importSource: row.import_source,
     detection: row.detection ? JSON.parse(row.detection) : null,

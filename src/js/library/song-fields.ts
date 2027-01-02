@@ -4,7 +4,6 @@
  * is `tests/song-copies.test.ts`'s to say.)
  */
 import type { SongRecord } from '../data-types.ts'
-import { type SongOutside, songOutside } from '../field-names.ts'
 import type { SpaceSong } from '../sync/space-data-types.ts'
 
 /**
@@ -21,8 +20,8 @@ const LIBRARY = {
   key: { here: 'key', hashed: 'always' },
   licence: { here: 'licence', hashed: 'always' },
   isDefault: { here: 'isDefault', hashed: 'always' },
-  variantOf: { here: 'versionOf', hashed: 'always' },
-  variantLabel: { here: 'versionLabel', hashed: 'always' },
+  versionOf: { here: 'versionOf', hashed: 'always' },
+  versionLabel: { here: 'versionLabel', hashed: 'always' },
   importSource: { here: 'importSource', hashed: 'whenSet' },
   generator: { here: 'generator', hashed: 'whenSet' },
   detection: { here: 'detection', hashed: 'whenSet' },
@@ -105,17 +104,15 @@ const BACKUP_FIELDS = (Object.keys(RECORD) as (keyof typeof RECORD)[]).filter(
 )
 
 /** A song's record as a backup holds it */
-export type BackupSong = SongOutside<Pick<SongRecord, RecordField<'content' | 'kept'>>>
+export type BackupSong = Pick<SongRecord, RecordField<'content' | 'kept'>>
 
 export const forBackup = (song: SongRecord) =>
-  songOutside(
-    Object.fromEntries(
-      BACKUP_FIELDS.filter(field => field !== 'deletedAt' || song.deletedAt).map(field => [
-        field,
-        song[field],
-      ])
-    ) as Pick<SongRecord, RecordField<'content' | 'kept'>>
-  )
+  Object.fromEntries(
+    BACKUP_FIELDS.filter(field => field !== 'deletedAt' || song.deletedAt).map(field => [
+      field,
+      song[field],
+    ])
+  ) as BackupSong
 
 /** The details of a song, by the library's names for them: those that are always there, and any others it has */
 export type SongDetails = Pick<SpaceSong, Detail<'always'>> &
@@ -141,6 +138,18 @@ export const detailsHere = (song: SongRecord, importSource: string | null): Song
 
 /** The details of a song of the library */
 export const detailsThere = (song: SpaceSong): SongDetails => details(field => song[field])
+
+/**
+ * The text of a song's details that is hashed. Every device remembers the hash, so a detail is in the text by the name it was first hashed by
+ * for ever: what a version is of, and its label, were a "variant"'s until January 2027
+ */
+const HASHED_AS: Record<string, string> = { versionOf: 'variantOf', versionLabel: 'variantLabel' }
+export const hashedText = (details: Partial<SongDetails>): string =>
+  JSON.stringify(
+    Object.fromEntries(
+      Object.entries(details).map(([field, value]) => [HASHED_AS[field] ?? field, value])
+    )
+  )
 
 /** Of a song's details, the ones the hash began with */
 export const firstDetails = (all: SongDetails) =>

@@ -11,6 +11,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { SongRecord } from '../src/js/data-types.ts'
+import { hashedText } from '../src/js/library/song-fields.ts'
 import {
   legacyMetadataHash,
   metadata,
@@ -66,7 +67,7 @@ test('the details hash of a song is what it was: changing what is hashed breaks 
 /** A song with everything that is in the details, and what they are said in: the text that is hashed, in its order */
 const WHOLE = {
   licence: '123456',
-  variantOf: 'u0',
+  versionOf: 'u0',
   isDefault: false,
   importSource: 'songselect-lead-sheet',
   generator: 4,
@@ -77,24 +78,24 @@ const WHOLE_TEXT =
   '{"songId":"ccli-1","title":"Who Else","ccli":"1","key":"Ab","licence":"123456","isDefault":false,"variantOf":"u0","variantLabel":"Original","importSource":"songselect-lead-sheet","generator":4,"detection":{"detector":1},"form":{"v":3,"structures":{"edited":{"steps":["a"]}}}}'
 
 test('the details of a song with all of them are what they were, in the same order, on both sides', () => {
-  const { id: songId, ccliNumber: ccli, title, key, versionLabel: variantLabel } = song()
+  const { id: songId, ccliNumber: ccli, title, key, versionLabel } = song()
   const remote = {
     songUuid: 'u1',
     songId,
     ccli,
     title,
     key,
-    variantLabel,
+    versionLabel,
     ...WHOLE,
   } as unknown as SpaceSong
-  assert.equal(JSON.stringify(metadata(song({ ...WHOLE, versionOf: WHOLE.variantOf }))), WHOLE_TEXT)
-  assert.equal(JSON.stringify(remoteMetadata(remote)), WHOLE_TEXT)
+  assert.equal(hashedText(metadata(song(WHOLE))), WHOLE_TEXT)
+  assert.equal(hashedText(remoteMetadata(remote)), WHOLE_TEXT)
 })
 
 test('a detail that is not set is said, or left out, as it was', () => {
   const none = { importSource: null, generator: null, detection: null, form: null }
   assert.equal(
-    JSON.stringify(metadata(song({ ...none, key: null, licence: undefined }))),
+    hashedText(metadata(song({ ...none, key: null, licence: undefined }))),
     '{"songId":"ccli-1","title":"Who Else","ccli":"1","key":null,"licence":null,"isDefault":true,"variantOf":null,"variantLabel":"Original"}'
   )
   // (an old record that never had a key is not one that says it has none)
@@ -110,8 +111,8 @@ test('the library’s side of a song hashes the same as the device’s side of t
     key: 'Ab',
     licence: null,
     isDefault: true,
-    variantOf: null,
-    variantLabel: 'Original',
+    versionOf: null,
+    versionLabel: 'Original',
     importSource: 'songselect',
   } as SpaceSong
   assert.equal(await metadataHash(remoteMetadata(remote)), await metadataHash(metadata(song())))

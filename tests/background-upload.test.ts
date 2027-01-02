@@ -160,7 +160,7 @@ describe('background setlist delivery', () => {
     await transactionDone(tx)
     const songs = initialSetlist('live')
       .songs.reverse()
-      .map(song => ({ ...song, key: 'G', annotations: [{ text: 'repeat' }] }))
+      .map(song => ({ ...song, key: 'G', cues: [{ text: 'repeat' }] }))
     const read = async () =>
       snapshot({
         setlists: [

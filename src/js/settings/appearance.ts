@@ -86,8 +86,8 @@ function applyColours(root: HTMLElement, theme: ChartTheme, colours: ChartColour
 
   // (one ink for both kinds of cue would lose the difference between them, so each keeps its
   // own colour on the tint, changed only where the theme's does not read there)
-  const tint = colours.annotation_tint ?? ''
-  const cue = (field: 'annotation_private' | 'annotation_shared') => {
+  const tint = colours.cue_tint ?? ''
+  const cue = (field: 'cue_private' | 'cue_shared') => {
     const chosen = colours[field]
     return tintColours(
       tint,
@@ -96,8 +96,8 @@ function applyColours(root: HTMLElement, theme: ChartTheme, colours: ChartColour
       !!chosen
     )
   }
-  const privateNote = cue('annotation_private')
-  const sharedNote = cue('annotation_shared')
+  const privateNote = cue('cue_private')
+  const sharedNote = cue('cue_shared')
   setTint(root, 'cue-tint', privateNote)
   if (sharedNote) root.style.setProperty('--cue-shared-tint-ink', sharedNote.ink)
   else root.style.removeProperty('--cue-shared-tint-ink')

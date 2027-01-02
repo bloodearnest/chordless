@@ -16,7 +16,7 @@ const entry = (songUuid: string, title: string, key: string, tempo: number | nul
   key,
   tempo,
   notes: '',
-  annotations: [],
+  cues: [],
   extra: {},
 })
 
@@ -491,7 +491,7 @@ test('a share says which version a song is, and what it is called', async () => 
   assert.equal(read.status, 200)
   const { songs } = (await read.json()) as { songs: Record<string, unknown>[] }
   const holy = songs.find(({ songUuid }) => songUuid === 'holy')
-  assert.deepEqual([holy?.variantOf, holy?.variantLabel], ['first', 'Acoustic'])
+  assert.deepEqual([holy?.versionOf, holy?.versionLabel], ['first', 'Acoustic'])
   assert.equal(
     Object.keys(holy ?? {}).some(each => each.includes('_')),
     false

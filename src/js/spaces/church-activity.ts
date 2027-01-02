@@ -8,7 +8,7 @@ import { workerConnection } from '../account/worker-connection.ts'
 
 export interface ActivityItem {
   id: string
-  /** 'import', 'variant', 'edit', 'regenerate', 'rename', 'default', 'delete', 'restore', 'revert', or about the church's people: 'invited', 'joined', 'removed' or 'left' */
+  /** 'import', 'version', 'edit', 'regenerate', 'rename', 'default', 'delete', 'restore', 'revert', or about the church's people: 'invited', 'joined', 'removed' or 'left' */
   kind: string
   at: string
   summary: {
@@ -32,7 +32,7 @@ export interface ActivityItem {
 /** The kinds the filter offers together: 'all' is no filter */
 export const KIND_GROUPS = {
   all: [],
-  imports: ['import', 'variant'],
+  imports: ['import', 'version'],
   edits: ['edit', 'regenerate', 'rename', 'default', 'revert'],
   deletions: ['delete', 'restore'],
   people: ['invited', 'joined', 'removed', 'left'],

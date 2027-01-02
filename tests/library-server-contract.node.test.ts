@@ -106,11 +106,11 @@ const metaArb = fc.record({
   key: fc.constantFrom(null, 'G', 'D'),
   licence: fc.constantFrom(null, 'CCLI'),
   isDefault: fc.boolean(),
-  variantOf: fc.constantFrom(null, 's1'),
-  variantLabel: fc.constantFrom('', 'live'),
+  versionOf: fc.constantFrom(null, 's1'),
+  versionLabel: fc.constantFrom('', 'live'),
   // (a song's form: sent or not, cleared or set; one not sent is kept as it is)
   form: fc.constantFrom(null, { v: 1, sections: [] }, { v: 1, sections: [{ id: 'a' }] }),
-}, { requiredKeys: ['songId', 'title', 'ccli', 'key', 'licence', 'isDefault', 'variantOf', 'variantLabel'] }) // biome-ignore format: one line
+}, { requiredKeys: ['songId', 'title', 'ccli', 'key', 'licence', 'isDefault', 'versionOf', 'versionLabel'] }) // biome-ignore format: one line
 const bundleArb = fc.record({
   format: fc.constant(1 as const),
   chordpro: word.map(w => `{title: Song}\n${w}`),
@@ -152,8 +152,8 @@ test('the fake song library answers every change and read as the Worker does', a
           // (the song as the server holds it, sent again)
           method = 'PUT'
           path = `${ROOT}/${op.id}`
-          const { songId, title, ccli, key, licence, isDefault, variantOf, variantLabel } = held as unknown as Record<string, unknown> // biome-ignore format: one line
-          body = { baseVersion: version(op.base), song: { songId, title, ccli, key, licence, isDefault, variantOf, variantLabel }, bundle: (held as unknown as { bundle: unknown }).bundle } // biome-ignore format: one line
+          const { songId, title, ccli, key, licence, isDefault, versionOf, versionLabel } = held as unknown as Record<string, unknown> // biome-ignore format: one line
+          body = { baseVersion: version(op.base), song: { songId, title, ccli, key, licence, isDefault, versionOf, versionLabel }, bundle: (held as unknown as { bundle: unknown }).bundle } // biome-ignore format: one line
         } else if (op.do === 'again') {
           path = `${ROOT}/${op.id}/bundle`
         } else if (op.do === 'patch') {

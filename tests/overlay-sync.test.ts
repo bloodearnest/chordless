@@ -3,6 +3,7 @@ import type { SharedChartCue } from '../src/js/data-types.ts'
 import { ChordlessDB } from '../src/js/db.ts'
 import { SetlistStateTakenEvent } from '../src/js/setlist/local-state.ts'
 import { syncOverlays } from '../src/js/sync/overlay-sync.ts'
+import { sha256Hex } from '../src/js/utils/bytes.ts'
 import { makeEntry, makeSetlist, makeSong } from './builders.ts'
 import { deleteDatabase } from './test-helpers.ts'
 
@@ -83,7 +84,7 @@ describe('syncing what a person keeps for themselves', () => {
   it('sends a setlist’s state, a song’s settings and the person’s own settings, and nothing the device keeps for itself, nor a capo kept for a song', async () => {
     const server = new Server()
     const one = await device(server)
-    one.storage.setItem('state-set', JSON.stringify({ capo: 2, annotations: ['a'] }))
+    one.storage.setItem('state-set', JSON.stringify({ capo: 2, cues: ['a'] }))
     one.storage.setItem(
       `song-prefs-${one.db.spaceId}`,
       JSON.stringify({ 'title-song': { capo: 3, padSetId: 'SET1' }, 'title-gone': { capo: 1 } })
@@ -97,7 +98,7 @@ describe('syncing what a person keeps for themselves', () => {
     expect(await one.sync()).to.deep.equal({ sent: 5, taken: 0 })
     expect(server.body).to.deep.equal({
       settings: { musician_type: 'guitarist', 'use-nashville': '1', 'lead-sheet-real-book': '0' },
-      setlists: { set: { state: { capo: 2, annotations: ['a'] } } },
+      setlists: { set: { state: { capo: 2, cues: ['a'] } } },
       songs: { 'uuid-song': { padSetId: 'SET1' } },
     })
     expect(server.calls).to.deep.equal([
@@ -230,7 +231,7 @@ describe('syncing what a person keeps for themselves', () => {
     ])
   })
 
-  it('sends the cues on a song a person added by the name every app knows, where it was, and sends nothing again', async () => {
+  it('sends the cues on a song a person added as it is kept, and sends nothing again', async () => {
     const server = new Server()
     const one = await device(server)
     const cues = [{ id: 'cue', anchor: { kind: 'song' } }] as unknown as SharedChartCue[]
@@ -244,16 +245,100 @@ describe('syncing what a person keeps for themselves', () => {
     await one.sync()
     const sent = server.body.setlists.set as { local: unknown[] }
     // (the text of it is hashed, so the order of the fields matters too)
-    expect(JSON.stringify(sent.local)).to.equal(
-      JSON.stringify([kept]).replace('"cues"', '"annotations"')
-    )
-    expect(sent.local[0]).to.have.deep.property('annotations', cues)
+    expect(JSON.stringify(sent.local)).to.equal(JSON.stringify([kept]))
+    expect(sent.local[0]).to.have.deep.property('cues', cues)
     expect(await one.sync()).to.deep.equal({ sent: 0, taken: 0 })
 
     const two = await device(server)
     await two.sync()
     expect(must(await two.db.getSetlist('set')).songs[1]).to.deep.equal(kept)
     expect(await two.sync()).to.deep.equal({ sent: 0, taken: 0 })
+  })
+
+  describe('remembered by the names of before January 2027', () => {
+    const cue = (id: string) => ({ id, anchor: { kind: 'song' } })
+    const colours = (names: string[]) =>
+      JSON.stringify({ chords: '#112233', ...Object.fromEntries(names.map(n => [n, '#445566'])) })
+    const COLOURS = {
+      was: colours(['annotation_private', 'annotation_tint']),
+      is: colours(['cue_private', 'cue_tint']),
+    }
+    const stateOf = (field: string) =>
+      JSON.stringify({ v: 2, sections: {}, capos: {}, [field]: { 'uuid-song': [cue('mine')] } })
+    const remember = async (body: object) => sha256Hex(JSON.stringify(body))
+
+    /** A device that last synced before the names changed, with the server, which answers by the names of now, as it was then */
+    async function updated(field: 'annotations' | 'notes') {
+      const server = new Server()
+      const one = await device(server)
+      const local = { ...makeEntry({ songUuid: 'uuid-mine', local: true, order: 1 }) }
+      const setlist = must(await one.db.getSetlist('set'))
+      await one.db.saveSetlist({
+        ...setlist,
+        songs: [...setlist.songs, { cues: [cue('on')], ...local } as never],
+      })
+      const [, kept] = must(await one.db.getSetlist('set')).songs
+      const was = JSON.parse(JSON.stringify([kept]).replace('"cues"', '"annotations"'))
+      const seen = {
+        'setlist:set': await remember({ state: JSON.parse(stateOf(field)), local: was }),
+        'setting:chart_colours_dark': await remember({ value: COLOURS.was }),
+      }
+      one.storage.setItem(`overlay-sync-${one.db.spaceId}`, JSON.stringify(seen))
+      one.storage.setItem('state-set', stateOf('cues'))
+      one.storage.setItem('chart_colours_dark', COLOURS.is)
+      server.body.settings = { chart_colours_dark: COLOURS.is }
+      server.set('setlists', 'set', {
+        state: JSON.parse(stateOf('cues')),
+        local: JSON.parse(JSON.stringify([kept])),
+      })
+      server.calls.length = 0
+      return { server, one }
+    }
+
+    for (const field of ['annotations', 'notes'] as const) {
+      it(`changes nothing when nobody has (${field})`, async () => {
+        const { server, one } = await updated(field)
+        expect(await one.sync()).to.deep.equal({ sent: 0, taken: 0 })
+        expect(await one.sync()).to.deep.equal({ sent: 0, taken: 0 })
+        expect(server.calls.filter(call => call.startsWith('PUT'))).to.deep.equal([])
+      })
+    }
+
+    it('takes what another device changed since, and does not send its own over it', async () => {
+      const { server, one } = await updated('annotations')
+      const theirs = { v: 2, sections: {}, capos: {}, cues: { 'uuid-song': [cue('theirs')] } }
+      server.set('setlists', 'set', { state: theirs })
+      server.body.settings = { chart_colours_dark: '{"chords":"#000000"}' }
+      expect(await one.sync()).to.deep.equal({ sent: 0, taken: 2 })
+      expect(JSON.parse(must(one.storage.getItem('state-set')))).to.deep.equal(theirs)
+      expect(one.storage.getItem('chart_colours_dark')).to.equal('{"chords":"#000000"}')
+    })
+
+    it('sends what was changed here since', async () => {
+      const { server, one } = await updated('annotations')
+      const mine = { v: 2, sections: {}, capos: {}, cues: { 'uuid-song': [cue('new')] } }
+      one.storage.setItem('state-set', JSON.stringify(mine))
+      one.storage.removeItem('chart_colours_dark')
+      expect(await one.sync()).to.deep.equal({ sent: 2, taken: 0 })
+      expect((server.body.setlists.set as { state: unknown }).state).to.deep.equal(mine)
+      expect(server.body.settings.chart_colours_dark).to.equal(null)
+    })
+
+    it('knows a write of before, that was not answered, for its own', async () => {
+      const { server, one } = await updated('annotations')
+      const key = `overlay-sync-${one.db.spaceId}`
+      const seen = JSON.parse(must(one.storage.getItem(key)))
+      one.storage.setItem(
+        `overlay-attempts-${one.db.spaceId}`,
+        JSON.stringify({ 'setlist:set': [seen['setlist:set']] })
+      )
+      one.storage.setItem(key, JSON.stringify({ ...seen, 'setlist:set': 'older' }))
+      // (put back here, since, to what it was before that write: that is this device's latest act, and goes)
+      const mine = { v: 2, sections: {}, capos: {} }
+      one.storage.setItem('state-set', JSON.stringify(mine))
+      expect(await one.sync()).to.deep.equal({ sent: 1, taken: 0 })
+      expect((server.body.setlists.set as { state: unknown }).state).to.deep.equal(mine)
+    })
   })
 
   it('keeps what is here over what changed in both places, and sends it', async () => {
@@ -432,7 +517,7 @@ describe('syncing what a person keeps for themselves', () => {
       JSON.stringify({
         v: 2,
         sections: { 'uuid-song': { 0: 'hidden' } },
-        annotations: { 'uuid-song': [note] },
+        cues: { 'uuid-song': [note] },
       })
     )
     await one.sync()
@@ -453,7 +538,7 @@ describe('syncing what a person keeps for themselves', () => {
     const both = {
       v: 2,
       sections: { 'uuid-song': { 0: 'hidden' } },
-      annotations: { 'uuid-song': [note] },
+      cues: { 'uuid-song': [note] },
       capos: { 'uuid-song': 2 },
     }
     expect(JSON.parse(again.storage.getItem('state-set') ?? '')).to.deep.equal(both)
@@ -475,13 +560,13 @@ describe('syncing what a person keeps for themselves', () => {
     one.storage.setItem(
       'state-set',
       JSON.stringify({
-        annotations: { 'uuid-song': [at('2026-11-02', 'a new'), at('2026-11-01', 'b')] },
+        cues: { 'uuid-song': [at('2026-11-02', 'a new'), at('2026-11-01', 'b')] },
       })
     )
     two.storage.setItem(
       'state-set',
       JSON.stringify({
-        annotations: { 'uuid-song': [at('2026-11-01', 'a old'), at('2026-11-01', 'c')] },
+        cues: { 'uuid-song': [at('2026-11-01', 'a old'), at('2026-11-01', 'c')] },
       })
     )
     await one.sync()
@@ -489,7 +574,7 @@ describe('syncing what a person keeps for themselves', () => {
     expect(server.body.setlists).to.deep.equal({
       set: {
         state: {
-          annotations: {
+          cues: {
             'uuid-song': [at('2026-11-02', 'a new'), at('2026-11-01', 'b'), at('2026-11-01', 'c')],
           },
         },

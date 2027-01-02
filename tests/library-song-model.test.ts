@@ -631,7 +631,7 @@ describe('a deletion that the library refuses because the song has changed', () 
           const row = must(server.songs.get('s1'))
           await server.handle('PUT', '/api/v2/libraries/lib1/songs/s1', null, {
             baseVersion: row.version,
-            song: { songId: row.songId, title: row.title, ccli: row.ccli, key: 'D', licence: row.licence, isDefault: row.isDefault, variantOf: row.variantOf, variantLabel: row.variantLabel, importSource: row.importSource }, // biome-ignore format: one line
+            song: { songId: row.songId, title: row.title, ccli: row.ccli, key: 'D', licence: row.licence, isDefault: row.isDefault, versionOf: row.versionOf, versionLabel: row.versionLabel, importSource: row.importSource }, // biome-ignore format: one line
             bundle: row.bundle,
           })
         }
@@ -810,7 +810,7 @@ describe('a song changed in two places', () => {
           const row = must(server.songs.get('s1'))
           await server.handle('PUT', '/api/v2/libraries/lib1/songs/s1', null, {
             baseVersion: row.version,
-            song: { songId: row.songId, title: row.title, ccli: row.ccli, key: row.key, licence: row.licence, isDefault: row.isDefault, variantOf: row.variantOf, variantLabel: row.variantLabel, importSource: row.importSource }, // biome-ignore format: one line
+            song: { songId: row.songId, title: row.title, ccli: row.ccli, key: row.key, licence: row.licence, isDefault: row.isDefault, versionOf: row.versionOf, versionLabel: row.versionLabel, importSource: row.importSource }, // biome-ignore format: one line
             bundle: { ...row.bundle, chordpro: `${row.bundle.chordpro}\n{comment: w}` },
           })
         }

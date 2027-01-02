@@ -69,7 +69,7 @@ test('what a write changed decides its kind, and a batch id groups an import', a
     'writer',
     's4',
     null,
-    { ...meta, isDefault: false, variantOf: 's1', variantLabel: 'Acoustic' },
+    { ...meta, isDefault: false, versionOf: 's1', versionLabel: 'Acoustic' },
     'v'
   )
   const rows = entries()
@@ -82,7 +82,7 @@ test('what a write changed decides its kind, and a batch id groups an import', a
     ['s1', 's2']
   )
   assert.equal(rows.find(each => each.song === 's3')?.batch, null)
-  assert.equal(rows.find(each => each.song === 's4')?.kind, 'variant')
+  assert.equal(rows.find(each => each.song === 's4')?.kind, 'version')
   const rename = rows.find(each => each.kind === 'rename')
   assert.deepEqual(JSON.parse(rename?.summary ?? '{}'), {
     fields: ['title'],
@@ -122,8 +122,8 @@ test('entries come out of the classifier and the id parser as the kinds say', ()
     key: null,
     licence: null,
     isDefault: true,
-    variantOf: null,
-    variantLabel: '',
+    versionOf: null,
+    versionLabel: '',
     generator: null,
     contentHash: 'a',
   }
@@ -131,7 +131,7 @@ test('entries come out of the classifier and the id parser as the kinds say', ()
   assert.equal(classifyWrite(side, { ...side, contentHash: 'b', generator: 2 }).kind, 'regenerate')
   assert.equal(classifyWrite(side, { ...side, ccli: '1', licence: 'x' }).kind, 'edit')
   assert.ok(
-    ['import', 'variant', 'edit', 'regenerate', 'rename', 'default'].every(kind =>
+    ['import', 'version', 'edit', 'regenerate', 'rename', 'default'].every(kind =>
       (ACTIVITY_KINDS as readonly string[]).includes(kind)
     )
   )

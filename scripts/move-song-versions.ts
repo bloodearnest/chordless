@@ -44,6 +44,7 @@ import { chartFields } from '../src/js/library/song-add.ts'
 import { setDefaultVersion } from '../src/js/library/song-change.ts'
 import { LEAD_SHEET_SOURCE, SONGSELECT } from '../src/js/library/song-source.ts'
 import { UNNAMED } from '../src/js/library/version-name.ts'
+import { entryNow, stateNow } from '../src/js/old-names.ts'
 import { writeMusicXml } from '../src/js/score/score-musicxml.ts'
 import { readMusicXml } from '../src/js/score/score-musicxml-read.ts'
 import { readScorePdf } from '../src/js/score/score-pdfjs.ts'
@@ -364,7 +365,7 @@ function change(row: Row, song: SongRecord, bundle: Bundle, form: FormDocument) 
     'regenerate',
     { uuid: row.song_uuid, version: row.version + 1, hash },
     creatorOf(row.song_uuid).by,
-    { fields: ['chart', 'variant'] }
+    { fields: ['chart', 'version'] }
   )
 }
 
@@ -575,7 +576,8 @@ function count(uuid: string, all: { anchor: CueAnchor }[] | undefined, whose: st
   }
 }
 for (const setlist of teamSetlists)
-  for (const entry of JSON.parse(setlist.songs)) count(entry.songUuid, entry.annotations, 'shared')
+  for (const entry of JSON.parse(setlist.songs))
+    count(entry.songUuid, entryNow(entry).cues, 'shared')
 
 /** The number a section is kept under (`section-place.ts`), and the section kept under a number */
 const numberOf = (sections: ChartSection[], index: number) => sections[index]?.place ?? index
@@ -615,7 +617,7 @@ const isSet = (state: SectionState | undefined) =>
 const sections = { kept: 0, cleared: [] as string[], moved: [] as string[], people: 0 }
 interface Kept {
   sections?: Record<string, Record<number, SectionState>>
-  annotations?: Record<string, { anchor: CueAnchor }[]>
+  cues?: Record<string, { anchor: CueAnchor }[]>
 }
 for (const overlay of db
   .prepare('SELECT account_id, body, version FROM account_overlays')
@@ -628,7 +630,8 @@ for (const overlay of db
   let changed = false
   for (const [setlistId, { state }] of Object.entries(body.setlists ?? {})) {
     if (!state || !inChurch.has(setlistId)) continue
-    for (const [uuid, all] of Object.entries(state.annotations ?? {})) count(uuid, all, 'private')
+    for (const [uuid, all] of Object.entries(stateNow(state).cues ?? {}))
+      count(uuid, all, 'private')
     for (const [uuid, states] of Object.entries(state.sections ?? {})) {
       const song = moved.get(uuid)
       if (!song) continue

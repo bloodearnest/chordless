@@ -19,7 +19,7 @@ import { SongVersionsChangedEvent } from './song-versions.ts'
 /** What each kind of entry says: the messages are named here, so that the catalogue can be checked against the code */
 const KIND_TEXT: Record<string, Parameters<typeof t>[0]> = {
   import: 'history-import',
-  variant: 'history-version',
+  version: 'history-version',
   edit: 'history-edit',
   regenerate: 'history-regenerate',
   rename: 'history-rename',

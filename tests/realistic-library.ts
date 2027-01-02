@@ -14,8 +14,7 @@
  */
 import type { ScoreRecord, Setlist, SetlistEntry, SongInput } from '../src/js/data-types.ts'
 import type { ChordlessDB } from '../src/js/db.ts'
-import { legacyMetadataHash, metadata } from '../src/js/sync/library-song-sync.ts'
-import { sha256Hex } from '../src/js/utils/bytes.ts'
+import { legacyMetadataHash, metadata, metadataHash } from '../src/js/sync/library-song-sync.ts'
 import { hashText } from '../src/js/utils/hash.ts'
 import type { FakeLibrary } from './library-server-fake.ts'
 import { prepareDevices } from './test-helpers.ts'
@@ -342,7 +341,7 @@ export async function installLibrary(
       if (score) await db.saveScore(score)
       const details = as
         ? await as.detailsHash(song as never)
-        : await sha256Hex(JSON.stringify(metadata(song as never)))
+        : await metadataHash(metadata(song as never))
       songs.push({
         ...song,
         version: row.version,
@@ -396,8 +395,8 @@ export async function moveServerOn(
         key: what === 'key' ? rng.pick(KEYS.filter(candidate => candidate !== current.key)) : current.key, // biome-ignore format: one line
         licence: current.licence,
         isDefault: current.isDefault,
-        variantOf: current.variantOf,
-        variantLabel: current.variantLabel,
+        versionOf: current.versionOf,
+        versionLabel: current.versionLabel,
         importSource: what === 'origin' ? (current.importSource === 'manual' ? 'songselect' : 'manual') : current.importSource, // biome-ignore format: one line
       }
       const bundle = {

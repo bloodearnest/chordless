@@ -128,7 +128,7 @@ async function store(
       key: song.key,
       tempo: song.tempo,
       notes: song.notes,
-      ...(song.annotations?.length && { cues: song.annotations }),
+      ...(song.cues?.length && { cues: song.cues }),
     })
   }
 
@@ -200,7 +200,7 @@ interface ServerShareBody {
       key: string | null
       tempo: number | null
       notes: string
-      annotations?: unknown[]
+      cues?: unknown[]
     }[]
   }
   songs: {
@@ -273,7 +273,7 @@ async function openServerShare(
     const chart = charts.get(entry.songUuid)
     const chordpro = chart?.bundle?.chordpro
     // (one that is not well formed is left out, not a reason to refuse the share: docs/CUES.md)
-    const cues = readSharedCues(entry.annotations)
+    const cues = readSharedCues(entry.cues)
     return chordpro
       ? [
           {
@@ -283,7 +283,7 @@ async function openServerShare(
             notes: entry.notes,
             chordpro,
             ...(chart?.deletedChart ? { deletedChart: true } : {}),
-            ...(cues.length && { annotations: cues }),
+            ...(cues.length && { cues }),
           } as ShareBundle['setlist']['songs'][number],
         ]
       : []

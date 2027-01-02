@@ -49,14 +49,14 @@ function printName(value: unknown): string {
 }
 
 /** The bars of each part (`BarPlacements.placements`) a song is sent with, or null: no lead sheet, and no notes from one (`measures`) */
-function printBars(cues: unknown): Record<string, unknown> | null {
-  if (!isRecord(cues) || !Array.isArray(cues.placements)) return null
+function printBars(bars: unknown): Record<string, unknown> | null {
+  if (!isRecord(bars) || !Array.isArray(bars.placements)) return null
   return {
     melody: { title: null, notice: [], measures: [] },
-    key: typeof cues.key === 'string' ? cues.key : '',
+    key: typeof bars.key === 'string' ? bars.key : '',
     measures: [],
     // (a part with none is null; one that is not bars is not drawn)
-    placements: cues.placements
+    placements: bars.placements
       .slice(0, 200)
       .map(placement =>
         isRecord(placement) && Array.isArray(placement.bars) && placement.bars.length < 2000
@@ -80,7 +80,7 @@ export function printPayload(body: unknown): PrintPayload {
     const song = chart.data
     // (the Worker draws charts only: a lead sheet, and the notes a chart takes from one, are the device's. The bars a part is drawn in
     // are kept: they are what a part with no words, or shown as chords, is drawn from)
-    return { ...song, sheet: null, cues: printBars(song.cues) }
+    return { ...song, sheet: null, bars: printBars(song.bars) }
   })
   return {
     mode: mode.data,

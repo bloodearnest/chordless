@@ -22,20 +22,20 @@ describe('chart colours', () => {
       normaliseChartColours({
         lyrics: '#FF8800',
         chords: 'red',
-        annotation_private: ' #112233 ',
-        annotation_shared: '#123',
+        cue_private: ' #112233 ',
+        cue_shared: '#123',
         chord_tint: 'Yellow',
-        annotation_tint: 'teal; color: red',
+        cue_tint: 'teal; color: red',
         other: '#ffffff',
       }),
-      { lyrics: '#ff8800', annotation_private: '#112233', chord_tint: 'yellow' }
+      { lyrics: '#ff8800', cue_private: '#112233', chord_tint: 'yellow' }
     )
     for (const bad of [null, 'x', 3, [], ['#ffffff']])
       assert.deepEqual(normaliseChartColours(bad), {})
   })
 
   it('round-trip through what is stored', () => {
-    const colours = { chords: '#aa0000', annotation_tint: '#ffe08a' }
+    const colours = { chords: '#aa0000', cue_tint: '#ffe08a' }
     assert.deepEqual(readChartColours(writeChartColours(colours), 'dark', null), colours)
     assert.deepEqual(readChartColours('not json', 'light', 'yellow'), {})
   })

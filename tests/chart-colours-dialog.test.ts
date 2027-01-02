@@ -22,7 +22,7 @@ const KEYS = [
   'font_ui',
   'font_lyrics',
   'font_chords',
-  'font_annotations',
+  'font_cues',
 ]
 const reset = () => {
   for (const key of KEYS) localStorage.removeItem(key)
@@ -114,14 +114,14 @@ describe('chart-colours-dialog', () => {
     await pick(el, 'Cue highlight colour', '#ffe08a')
     expect(getChartColours('light')).to.deep.equal({
       chord_tint: 'yellow',
-      annotation_tint: '#ffe08a',
+      cue_tint: '#ffe08a',
     })
     expect(root.style.getPropertyValue('--chord-tint-bg')).to.equal('#fff4a3')
     expect(root.style.getPropertyValue('--cue-tint-bg')).to.equal('#ffe08a')
     expect(none('Chord highlight')).to.equal('false')
     // (a tap on a highlight already on changes nothing until a colour is picked)
     swatch('Cue highlight').click()
-    expect(getChartColours('light').annotation_tint).to.equal('#ffe08a')
+    expect(getChartColours('light').cue_tint).to.equal('#ffe08a')
 
     await press(el, 'None for Chord highlight')
     expect(getChartColours('light').chord_tint).to.equal(undefined)
@@ -198,9 +198,9 @@ describe('chart-colours-dialog', () => {
 
   it('says when the two kinds of cue look alike', async () => {
     const el = await show()
-    expect(row(el, 'annotation_shared').querySelector('.warning')).to.equal(null)
+    expect(row(el, 'cue_shared').querySelector('.warning')).to.equal(null)
     await pick(el, 'Your own cues colour', '#b8431f')
-    expect(row(el, 'annotation_shared').textContent).to.contain('look like your own cues')
+    expect(row(el, 'cue_shared').textContent).to.contain('look like your own cues')
   })
 
   it('puts all the theme colours back at once', async () => {

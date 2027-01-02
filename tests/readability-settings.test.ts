@@ -18,7 +18,7 @@ const KEYS = [
   'font_ui',
   'font_lyrics',
   'font_chords',
-  'font_annotations',
+  'font_cues',
 ]
 const reset = () => {
   for (const key of KEYS) localStorage.removeItem(key)
@@ -117,7 +117,7 @@ describe('readability-settings', () => {
 
   it('puts the reader colours of the theme on show on the page, and the theme ones back', () => {
     const light = ThemeManager.themes.light as Record<string, string>
-    setChartColours('dark', { chords: '#ff00ff', lyrics: '#00ff00', annotation_tint: 'yellow' })
+    setChartColours('dark', { chords: '#ff00ff', lyrics: '#00ff00', cue_tint: 'yellow' })
     expect(root.style.getPropertyValue('--chord-color')).to.equal(light['chord-color'])
     expect(root.style.getPropertyValue('--lyrics-color')).to.equal('')
     expect(root.style.getPropertyValue('--cue-tint-bg')).to.equal('')

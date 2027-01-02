@@ -67,8 +67,8 @@ export function setup() {
     key: 'G',
     licence: null,
     isDefault: true,
-    variantOf: null,
-    variantLabel: '',
+    versionOf: null,
+    versionLabel: '',
   }
   const put = async (
     account: string,

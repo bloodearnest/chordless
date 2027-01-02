@@ -108,8 +108,8 @@ test('library song bundles are private, versioned and stored under their library
     key: 'G',
     licence: null,
     isDefault: true,
-    variantOf: null,
-    variantLabel: '',
+    versionOf: null,
+    versionLabel: '',
   }
   const bundle = { format: 1, chordpro: '{title: A song}\nText', musicxml: '<score-partwise/>' }
   const stringMeta = {
@@ -117,7 +117,7 @@ test('library song bundles are private, versioned and stored under their library
     ccli: '12345',
     key: 'G',
     licence: 'CCLI',
-    variantOf: 'source-song',
+    versionOf: 'source-song',
   }
   const put = async (baseVersion: number | null) =>
     libraryRequest(await request('writer', 'PUT', path, { baseVersion, song: meta, bundle }), env)
@@ -289,7 +289,7 @@ test('library song bundles are private, versioned and stored under their library
   const versionUpdate = await libraryRequest(
     await request('writer', 'PUT', path, {
       baseVersion: 4,
-      song: { ...meta, key: 'A', variantOf: 'parent-song' },
+      song: { ...meta, key: 'A', versionOf: 'parent-song' },
       bundle,
     }),
     env
@@ -298,7 +298,7 @@ test('library song bundles are private, versioned and stored under their library
   const defaultUpdate = await libraryRequest(
     await request('writer', 'PUT', path, {
       baseVersion: 5,
-      song: { ...meta, key: 'A', variantOf: 'parent-song', isDefault: false },
+      song: { ...meta, key: 'A', versionOf: 'parent-song', isDefault: false },
       bundle,
     }),
     env
@@ -307,7 +307,7 @@ test('library song bundles are private, versioned and stored under their library
   const changedBundle = await libraryRequest(
     await request('writer', 'PUT', path, {
       baseVersion: 6,
-      song: { ...meta, key: 'A', variantOf: 'parent-song', isDefault: false },
+      song: { ...meta, key: 'A', versionOf: 'parent-song', isDefault: false },
       bundle: { ...bundle, chordpro: '{title: A song}\nNew chart' },
     }),
     env
@@ -487,7 +487,7 @@ test('library song bundles are private, versioned and stored under their library
   const alternate = await libraryRequest(
     await request('writer', 'PUT', `${path}-alternate`, {
       baseVersion: null,
-      song: { ...meta, isDefault: false, variantOf: 'song-1' },
+      song: { ...meta, isDefault: false, versionOf: 'song-1' },
       bundle: { ...bundle, chordpro: '{title: A song}\nAlternate chords' },
     }),
     env

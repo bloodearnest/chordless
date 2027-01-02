@@ -16,6 +16,7 @@
  * A deletion is said, not left out (docs/SYNC_ARCHITECTURE.md): a setting deleted is `null`, a setlist's or song's overlay with
  * nothing left is `{}`. What is left out is what the account cannot reach, which a device keeps.
  */
+import { overlaysNow } from '../../src/js/old-names.ts'
 import { dataVersionOf } from '../../src/js/sync/data-version.ts'
 import type { D1Db } from './d1.ts'
 import { conditionalJson } from './http.ts'
@@ -92,7 +93,10 @@ async function current(db: D1Db, account: string): Promise<{ version: number; bo
     sql`SELECT body, version FROM account_overlays WHERE account_id = ${account}`
   ).first<{ body: string; version: number }>()
   if (!row) return { version: 0, body: empty() }
-  return { version: row.version, body: await reachable(db, account, JSON.parse(row.body)) }
+  return {
+    version: row.version,
+    body: await reachable(db, account, overlaysNow(JSON.parse(row.body))),
+  }
 }
 
 export async function readOverlays(db: D1Db, account: string, request: Request) {

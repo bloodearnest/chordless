@@ -208,8 +208,8 @@ test('nothing is sent to one who is not an admin now, has no address, or whose c
       key: 'G',
       licence: null,
       isDefault: true,
-      variantOf: null,
-      variantLabel: '',
+      versionOf: null,
+      versionLabel: '',
     },
     'three'
   )

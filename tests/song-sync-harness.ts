@@ -132,8 +132,8 @@ export function harness(
         key: sent.key,
         licence: sent.licence,
         isDefault: sent.isDefault,
-        variantOf: sent.variantOf,
-        variantLabel: sent.variantLabel,
+        versionOf: sent.versionOf,
+        versionLabel: sent.versionLabel,
         // The Worker keeps omitted fields and clears fields sent as null.
         importSource:
           sent.importSource === undefined

@@ -86,7 +86,7 @@ function list(value: unknown, what: string, max: number): unknown[] {
  * with the way out in words, as the app that sent it cannot show it to be taken away. A drawing is only ever the person's own
  */
 function sharedCues(value: unknown, title: string): unknown[] {
-  const cues = list(value, 'annotations', MAX_CUES)
+  const cues = list(value, 'cues', MAX_CUES)
   for (const each of cues) {
     if (!isCue(each))
       throw new Invalid(
@@ -121,7 +121,7 @@ function parseSetlistSong(value: unknown): SpaceSetlistSong {
       value.notes === undefined
         ? ''
         : text(value.notes, 'notes', 4000, { empty: true, multiline: true }),
-    annotations: value.annotations === undefined ? [] : sharedCues(value.annotations, title),
+    cues: value.cues === undefined ? [] : sharedCues(value.cues, title),
     extra: value.extra === undefined ? {} : object(value.extra, 'extra'),
   }
   return withUnknown(song, unknownIn(value, ENTRY_FIELDS))

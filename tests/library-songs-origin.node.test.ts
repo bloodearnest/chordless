@@ -63,8 +63,8 @@ async function setup() {
     key: 'G',
     licence: null,
     isDefault: true,
-    variantOf: null,
-    variantLabel: '',
+    versionOf: null,
+    versionLabel: '',
     ...over,
   })
   const bundle = (over: Record<string, unknown> = {}) => ({
@@ -115,8 +115,8 @@ test('a song keeps where it came from, how it was made and what was found of it,
         meta({
           songId: 'ccli-1',
           isDefault: false,
-          variantOf: 'a',
-          variantLabel: 'SongSelect Leadsheet',
+          versionOf: 'a',
+          versionLabel: 'SongSelect Leadsheet',
           importSource: 'songselect-lead-sheet',
           generator: 3,
         }),
@@ -335,12 +335,12 @@ test('invalid metadata takes precedence over a bad bundle and neither reaches st
     { songId: '' },
     { songId: 'x'.repeat(201) },
     { title: 'x'.repeat(2001) },
-    { variantLabel: 'x'.repeat(201) },
+    { versionLabel: 'x'.repeat(201) },
     { isDefault: 1 },
     { ccli: 123 },
     { key: false },
     { licence: {} },
-    { variantOf: [] },
+    { versionOf: [] },
   ]) {
     const response = await put('a', null, meta(over), bundle({ format: 2 }))
     assert.equal(response.status, 400)

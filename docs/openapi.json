@@ -98,7 +98,7 @@
                 "notes": {
                   "type": "string"
                 },
-                "annotations": {
+                "cues": {
                   "type": "array",
                   "items": {}
                 },
@@ -115,7 +115,7 @@
                 "key",
                 "tempo",
                 "notes",
-                "annotations",
+                "cues",
                 "extra"
               ],
               "additionalProperties": true
@@ -253,10 +253,10 @@
           "isDefault": {
             "type": "boolean"
           },
-          "variantOf": {
+          "versionOf": {
             "type": ["string", "null"]
           },
-          "variantLabel": {
+          "versionLabel": {
             "type": "string",
             "maxLength": 200
           },
@@ -310,8 +310,8 @@
           "key",
           "licence",
           "isDefault",
-          "variantOf",
-          "variantLabel",
+          "versionOf",
+          "versionLabel",
           "importSource",
           "generator",
           "detection",
@@ -428,10 +428,10 @@
               "isDefault": {
                 "type": "boolean"
               },
-              "variantOf": {
+              "versionOf": {
                 "type": ["string", "null"]
               },
-              "variantLabel": {
+              "versionLabel": {
                 "type": "string",
                 "maxLength": 200
               },
@@ -462,8 +462,8 @@
               "key",
               "licence",
               "isDefault",
-              "variantOf",
-              "variantLabel"
+              "versionOf",
+              "versionLabel"
             ]
           },
           "batch": {
@@ -540,7 +540,7 @@
             "type": "integer",
             "exclusiveMinimum": 0
           },
-          "keepAsVariant": {
+          "keepAsVersion": {
             "type": "object",
             "properties": {
               "label": {
@@ -741,7 +741,7 @@
                     "notes": {
                       "type": "string"
                     },
-                    "annotations": {
+                    "cues": {
                       "type": "array",
                       "items": {}
                     },
@@ -758,7 +758,7 @@
                     "key",
                     "tempo",
                     "notes",
-                    "annotations",
+                    "cues",
                     "extra"
                   ],
                   "additionalProperties": true
@@ -794,10 +794,10 @@
                 "isDefault": {
                   "type": "boolean"
                 },
-                "variantOf": {
+                "versionOf": {
                   "type": ["string", "null"]
                 },
-                "variantLabel": {
+                "versionLabel": {
                   "type": "string"
                 },
                 "version": {
@@ -826,8 +826,8 @@
                 "key",
                 "licence",
                 "isDefault",
-                "variantOf",
-                "variantLabel",
+                "versionOf",
+                "versionLabel",
                 "version",
                 "bundle"
               ],
@@ -2310,8 +2310,7 @@
                           },
                           "font_ui": {},
                           "font_lyrics": {},
-                          "font_chords": {},
-                          "font_annotations": {}
+                          "font_chords": {}
                         },
                         "additionalProperties": true
                       },
@@ -3348,7 +3347,7 @@
                     "song": {
                       "$ref": "#/components/schemas/LibrarySong"
                     },
-                    "variant": {
+                    "kept": {
                       "$ref": "#/components/schemas/LibrarySong"
                     }
                   },
@@ -5770,7 +5769,7 @@
                     "song": {
                       "$ref": "#/components/schemas/LibrarySong"
                     },
-                    "variant": {
+                    "kept": {
                       "$ref": "#/components/schemas/LibrarySong"
                     }
                   },

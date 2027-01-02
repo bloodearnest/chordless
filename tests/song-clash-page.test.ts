@@ -50,7 +50,7 @@ describe('what the page shows of a song that clashes', () => {
     } as SongRecord,
     deviceChart: '{title: Song}\n[D]Mine',
     library: {
-      song: { songUuid: 's1', title: 'Song', key: 'A', variantLabel: 'Original', isDefault: true, importSource: 'manual', version: 7 } as SpaceSong, // biome-ignore format: one line
+      song: { songUuid: 's1', title: 'Song', key: 'A', versionLabel: 'Original', isDefault: true, importSource: 'manual', version: 7 } as SpaceSong, // biome-ignore format: one line
       chart: '{title: Song}\n[A]Theirs',
     },
   })

@@ -259,7 +259,7 @@ describe('song-history', () => {
     await waitUntil(() => calls.some(call => call.method === 'POST'), 'the restore')
     expect(calls.find(call => call.method === 'POST')?.body).to.deep.equal({
       baseVersion: 3,
-      keepAsVariant: { label: 'Before the fix' },
+      keepAsVersion: { label: 'Before the fix' },
     })
   })
 

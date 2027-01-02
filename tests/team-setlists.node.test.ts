@@ -80,7 +80,7 @@ test('church setlists enforce membership, library ownership and versions', async
     key: 'D',
     tempo: 100,
     notes: 'repeat',
-    annotations: [
+    cues: [
       {
         id: 'a',
         anchor: { kind: 'song' },
