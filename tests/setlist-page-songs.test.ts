@@ -764,6 +764,24 @@ describe('the setlist page: sections, key, tempo and capo', () => {
       expect(must(await rig.db.getSetlist(setlist.id)).songs[0].tempo).to.equal(90)
     })
 
+    it('leaves a song that says no tempo with none, saved and shown, and tells the media player', async () => {
+      const setlist = await rig.open()
+      await rig.view(0)
+      const song = rig.page.songs[0]
+      song._canonicalSong = { ...song._canonicalSong, tempo: null, originalTempo: null }
+      song.sourceText = song.sourceText.replace(/\{tempo:[^}]*\}\n?/, '')
+      await rig.page.handleBPMChange(120)
+      const told: unknown[] = []
+      const listen = (event: SongChangeEvent) => told.push(event.song?.currentBPM)
+      document.addEventListener(SongChangeEvent.type, listen)
+      await rig.page.resetCurrentSong()
+      document.removeEventListener(SongChangeEvent.type, listen)
+      expect(song.currentBPM).to.equal(null)
+      expect(must(await rig.db.getSetlist(setlist.id)).songs[0].tempo).to.equal(null)
+      expect(must($<MusicalMetadataDisplay>('#musical-metadata')).bpm).to.equal(null)
+      expect(told.at(-1)).to.equal(null)
+    })
+
     it('shows the key again when it was right already', async () => {
       await rig.open()
       await rig.view(0)

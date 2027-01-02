@@ -1,4 +1,4 @@
-import { expect } from '@open-wc/testing'
+import { expect, waitUntil } from '@open-wc/testing'
 import '../src/components/media-player.ts'
 import { SongChangeEvent } from '../src/js/app/app-events.ts'
 import { suppressConsoleLogs } from './test-helpers.ts'
@@ -22,7 +22,7 @@ describe("the media player and this user's choices for a song", () => {
     localStorage.removeItem('padset-selection')
   })
 
-  const song = (tempo: number) =>
+  const song = (tempo: number | null) =>
     ({
       songId: 'ccli-1',
       title: 'A song',
@@ -36,6 +36,17 @@ describe("the media player and this user's choices for a song", () => {
       expect(player._currentBpm).to.equal(null)
       player._startMetronome()
       expect(player._metronomeRunning).to.equal(false)
+    })
+
+    it('stops when the song that plays is put back to no tempo', async () => {
+      player._padsOn = false
+      player._clickOn = true
+      await player._handleSongChange(new SongChangeEvent(song(120)))
+      await player._startSong()
+      expect(player._metronomeRunning).to.equal(true)
+      await player._handleSongChange(new SongChangeEvent(song(null)))
+      await waitUntil(() => !player._metronomeRunning, 'the click stopped')
+      expect(player._activeSongBpm).to.equal(null)
     })
   })
 

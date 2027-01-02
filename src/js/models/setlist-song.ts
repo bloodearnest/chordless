@@ -12,7 +12,8 @@ import { normalizeCapo } from '../utils/capo.ts'
 /** Changes made but not yet saved */
 interface PendingChanges {
   key: string | null
-  tempo: number | null
+  /** undefined for no change: null is a change, to no tempo */
+  tempo: number | null | undefined
   capo: number | null
 }
 
@@ -60,7 +61,7 @@ export class SetlistSong {
     // In-memory state for changes before save
     this._pendingChanges = {
       key: null,
-      tempo: null,
+      tempo: undefined,
       capo: null,
     }
   }
@@ -107,13 +108,14 @@ export class SetlistSong {
 
   getTempo(): number | null | undefined {
     // Return pending change if it exists, otherwise entry's explicit tempo
-    if (this._pendingChanges.tempo !== null) {
+    if (this._pendingChanges.tempo !== undefined) {
       return this._pendingChanges.tempo
     }
     return this._songEntry.tempo
   }
 
-  setTempo(tempo: number): void {
+  /** null for none: a song that says no tempo has none */
+  setTempo(tempo: number | null): void {
     this._pendingChanges.tempo = tempo
   }
 
@@ -155,21 +157,21 @@ export class SetlistSong {
   async save(): Promise<Setlist | undefined> {
     let saved: Setlist | undefined
     // Save key and tempo to setlist entry in IndexedDB
-    if (this._pendingChanges.key !== null || this._pendingChanges.tempo !== null) {
+    if (this._pendingChanges.key !== null || this._pendingChanges.tempo !== undefined) {
       const { key, tempo } = this._pendingChanges
       // (the setlist as it is stored now: a sync may have saved it since this song was loaded)
       saved = await this._db.updateSetlist(this._setlistId, setlist => {
         const entry = setlist.songs[this._songIndex]
         if (!sameSong(entry, this._songEntry)) return NO_CHANGE
         if (key !== null) entry.key = key
-        if (tempo !== null) entry.tempo = tempo
+        if (tempo !== undefined) entry.tempo = tempo
       })
       const stored = saved?.songs[this._songIndex]
       if (stored) {
         // (an older entry is given its song's uuid when saved: what is kept for it goes by that from now)
         this._songEntry.songUuid ??= stored.songUuid
         if (key !== null) this._songEntry.key = key
-        if (tempo !== null) this._songEntry.tempo = tempo
+        if (tempo !== undefined) this._songEntry.tempo = tempo
       }
     }
 
@@ -181,7 +183,7 @@ export class SetlistSong {
     // Clear pending changes
     this._pendingChanges = {
       key: null,
-      tempo: null,
+      tempo: undefined,
       capo: null,
     }
     return saved
