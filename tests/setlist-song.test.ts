@@ -272,6 +272,16 @@ describe('SetlistSong', () => {
       expect(song.getTempo()).to.equal(90)
     })
 
+    it('resets to no tempo, and keeps that, when the song has none of its own', async () => {
+      const none = { ...canonicalSong, tempo: null, originalTempo: null }
+      const song = new SetlistSong(setlist.songs[0], none, setlist.id, db, spaceId, 0)
+      song.setTempo(120)
+      await song.save()
+      await song.reset()
+      expect(song.getTempo()).to.equal(null)
+      expect(must(await db.getSetlist(setlist.id)).songs[0].tempo).to.equal(null)
+    })
+
     it('clears capo from setlist localStorage', async () => {
       const song = new SetlistSong(setlist.songs[0], canonicalSong, setlist.id, db, spaceId, 0)
       song.setCapo(3)
@@ -294,6 +304,7 @@ describe('SetlistSong, with little recorded about the song or the setlist', () =
       {
         getSetlist: async () => undefined,
         saveSetlist: async () => {},
+        updateSetlist: async () => undefined,
       } as unknown as ChordlessDB,
       'space',
       0

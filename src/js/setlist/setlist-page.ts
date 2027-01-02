@@ -1473,7 +1473,8 @@ export class SetlistPage {
     if (song) this.dispatchSongChange(song)
   }
 
-  async handleBPMChange(newValue: number) {
+  /** null for no tempo, as a song that says none has */
+  async handleBPMChange(newValue: number | null) {
     if (this.currentSongIndex < 0) return
     if (this.songs[this.currentSongIndex]?.currentBPM === newValue) return
     if (!(await this.access.agreeToChangeShown())) return
@@ -1555,11 +1556,10 @@ export class SetlistPage {
 
     const originalKey = song.originalKey
 
-    // Put the tempo back to the song's own, the library song's or else its chart's, and save it
+    // Put the tempo back to the song's own, the library song's or else its chart's (none, where neither says one), and save it
     // (the setlist's tempo is for those who may change it). Not
     // song.metadata.tempo: once the song has been drawn again, that is the setlist's tempo.
-    const originalBPM = this.originalTempo(song)
-    if (shared && originalBPM) await this.handleBPMChange(originalBPM)
+    if (shared) await this.handleBPMChange(this.originalTempo(song))
 
     // Reset capo to 0 (using handleCapoChange to update all displays)
     if (this.instrument.capoEnabled && song.currentCapo !== 0) {

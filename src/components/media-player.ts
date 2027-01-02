@@ -376,7 +376,10 @@ export class MediaPlayer extends LitElement {
     const padsPlaying = this._padsOn && this._activeSongKey && this._padController?.isPlaying
     const clickRunning = this._clickOn && this._metronomeRunning
 
-    if (isActiveSong && (padsPlaying || clickRunning)) {
+    // (a song started with no tempo had no click to run: given one, it has)
+    const clickWaiting = this._clickOn && !this._activeSongBpm && this._currentBpm
+
+    if (isActiveSong && (padsPlaying || clickRunning || clickWaiting)) {
       this._startSong().catch(error => {
         console.error('[MediaPlayer] Failed to restart song after metadata change:', error)
       })
