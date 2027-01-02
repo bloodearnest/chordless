@@ -122,6 +122,10 @@ for any migration, so it is merged when the owner is ready for that.
 knows only the old name fails from that moment. So the Worker that takes either name is put out first, in a release of its own, then the migration, merged alone, then a release without
 the old name. From the migration on, no Worker from before the first of them can be rolled back to. Both of 0042 are of `library_songs`: `variant_of` and `variant_label` are `version_of` and `version_label`.
 
+**The exception: names inside stored JSON (0043).** The setlists, what each person keeps and the history had field names from before January 2027 in their JSON. The Worker that
+answers them all by the names of now was out first (API v2), so the rewrite changes nothing that a device is given: it keeps each row's version, by taking the trigger that wants a new one away and
+putting it back in the same transaction, and no device has anything to take again. It is rehearsed on a backup, comparing every row with what the Worker makes of it (`src/js/old-names.ts`).
+
 **Expand, then contract.** Because a migration may only add, a change of shape is two steps: the first
 migration adds the new tables and columns and fills them from the old, the new Worker writes both, and a later migration drops the old
 columns once nothing that could be rolled back to reads them (`0031_drop_drive.sql` did, for everything only Google Drive used).
