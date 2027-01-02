@@ -62,17 +62,22 @@ describe('musical-metadata-display', () => {
     await expect(display).to.be.accessible()
   })
 
-  it('is close together to read, and the key stays where it is when edit mode is turned on', async () => {
-    const display = await show({ ...SONG, capoValue: 2, changeable: CHANGEABLE })
-    const boxes = (selector: string) =>
-      all(display, selector).map(each => each.getBoundingClientRect())
-    const read = boxes('.meta-item')
-    for (const [at, { left }] of read.slice(1).entries())
-      expect(left - must(read[at]).right).to.be.within(4, 12)
-    const [key] = boxes('.meta-value')
+  it('is close together to read, and nothing moves or changes its width when edit mode is turned on', async () => {
+    const display = await show({ ...SONG, capoValue: 2, changeable: CHANGEABLE.slice(0, 2) })
+    const sides = (selector: string) =>
+      all(display, selector).map(each => {
+        const { left, right } = each.getBoundingClientRect()
+        return { left: Math.round(left * 2) / 2, right: Math.round(right * 2) / 2 }
+      })
+    const values = sides('.meta-value')
+    const labels = sides('.meta-label')
+    for (const [at, { left }] of labels.slice(1).entries())
+      expect(left - must(values[at]).right).to.be.within(8, 15)
+    const read = [values, labels, sides('.meta-item')]
     display.editMode = true
     await display.updateComplete
-    expect(must(boxes('.meta-value')[0]).left).to.be.closeTo(must(key).left, 0.5)
+    expect(all(display, 'button')).to.have.length(2)
+    expect([sides('.meta-value'), sides('.meta-label'), sides('.meta-item')]).to.deep.equal(read)
   })
 
   it('marks the key and the tempo, by an edge and in words, where they are changed for everyone', async () => {

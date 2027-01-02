@@ -323,7 +323,7 @@ export class AppHeader extends LitElement {
            padding (0.5rem) and the space the icon leaves round its lines (6px) */
         --edge: calc(0.5rem + 6px);
         /* (its left end is the key's box, just above it: see slot[name='controls']) */
-        --bar-padding: 0 var(--gap) calc(var(--gap) / 2) calc(var(--gap) + var(--edge) - 2px - 0.25rem);
+        --bar-padding: 0 var(--gap) calc(var(--gap) / 2) calc(var(--gap) + var(--edge) - 2px - 0.2rem);
       }
 
       /* Floating over the page, and slid up out of the way by a transform following the scrolling
@@ -381,7 +381,7 @@ export class AppHeader extends LitElement {
          controls' own padding and border (musical-metadata-display's) are taken off */
       slot[name='controls'] {
         display: flex;
-        margin-left: calc(var(--edge) - 2px - 0.25rem);
+        margin-left: calc(var(--edge) - 2px - 0.2rem);
       }
     }
 

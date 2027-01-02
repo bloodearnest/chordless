@@ -71,36 +71,27 @@ export class MusicalMetadataDisplay extends LitElement {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 0.25rem;
+      gap: 0.2rem;
       min-width: 0;
       color: var(--header-text, #fff);
       font-size: var(--font-ui-small);
       white-space: nowrap;
     }
 
+    /* The same box to read as for a button, so that nothing moves when edit mode is turned on: as little room in it as a button can do
+       with, as it is what is between them to read (the header's --edge counts on it) */
     .meta-item {
       display: inline-flex;
       align-items: center;
       gap: 0.3rem;
       box-sizing: border-box;
       margin: 0;
-      padding: 0.2rem 0.25rem;
+      padding: 0.2rem;
       border: 2px solid transparent;
       border-radius: 6px;
       background: transparent;
       color: inherit;
       font: inherit;
-    }
-
-    /* To read, they are close together: room round each is for a button (the first stays where it is as one) */
-    :host(:not([edit-mode])) .metadata-container {
-      gap: 0.7rem;
-      padding-inline: calc(0.25rem + 2px);
-    }
-
-    :host(:not([edit-mode])) .meta-item {
-      padding-inline: 0;
-      border-inline: 0;
     }
 
     button.meta-item {
