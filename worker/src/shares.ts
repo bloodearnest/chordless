@@ -22,7 +22,6 @@ import { etagMatches, jsonResponse, Refusal } from './http.ts'
 import { SETLIST_ID } from './personal-contract.ts'
 import { readBody } from './request.ts'
 import { insertInto, query, sql } from './sql.ts'
-import { type VersionColumns, versionIn } from './version-columns.ts'
 
 const DAY = 24 * 60 * 60 * 1000
 /** A share lasts two weeks after its setlist's date */
@@ -86,7 +85,7 @@ interface SetlistRead {
   library_id: string
 }
 
-type SongRead = VersionColumns & {
+interface SongRead {
   song_uuid: string
   song_id: string
   title: string
@@ -94,6 +93,8 @@ type SongRead = VersionColumns & {
   song_key: string | null
   licence: string | null
   is_default: number
+  version_of: string | null
+  version_label: string
   bundle_ref: string | null
   deleted_at: string | null
   version: number
@@ -118,7 +119,8 @@ async function read(db: D1Db, setlistId: string) {
   const { results } = uuids.length
     ? await query(
         db,
-        sql`SELECT * FROM library_songs WHERE library_id = ${setlist.library_id} AND song_uuid IN (SELECT value FROM json_each(${JSON.stringify(uuids)}))`
+        sql`SELECT song_uuid, song_id, title, ccli, song_key, licence, is_default, version_of, version_label, bundle_ref, version, deleted_at
+          FROM library_songs WHERE library_id = ${setlist.library_id} AND song_uuid IN (SELECT value FROM json_each(${JSON.stringify(uuids)}))`
       ).all<SongRead>()
     : { results: [] }
   return {
@@ -149,7 +151,8 @@ async function chartBundles(results: SongRead[], bucket: NonNullable<Env['SONG_B
         key: row.song_key,
         licence: row.licence,
         isDefault: row.is_default === 1,
-        ...versionIn(row),
+        variantOf: row.version_of,
+        variantLabel: row.version_label,
         version: row.version,
         ...(row.deleted_at ? { deletedChart: true } : {}),
         // (a song with no chart yet is a title)

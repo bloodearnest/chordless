@@ -16,7 +16,6 @@ import { readBody } from './request.ts'
 import { notifySongShares } from './share-notify.ts'
 import { songRestore } from './song-contract.ts'
 import { insertInto, query, sql } from './sql.ts'
-import { versionColumns, versionIn } from './version-columns.ts'
 
 /** The most entries one answer lists: a song's history is a few dozen, so this is a limit and not a page */
 const LIMIT = 200
@@ -160,7 +159,7 @@ export async function history(
       const after = {
         ...sideOf(current),
         isDefault: false,
-        variantOf: versionIn(current).variantOf ?? current.song_uuid,
+        variantOf: current.version_of ?? current.song_uuid,
         variantLabel: label,
       }
       // Only this restore's own history entry can authorize keeping its version.
@@ -178,7 +177,8 @@ export async function history(
               song_key: current.song_key,
               licence: current.licence,
               is_default: 0,
-              ...(await versionColumns(db, current, after)),
+              version_of: after.variantOf,
+              version_label: label,
               import_source: current.import_source,
               has_score: current.has_score,
               generator: current.generator,
