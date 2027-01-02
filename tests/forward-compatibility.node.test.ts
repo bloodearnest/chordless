@@ -52,6 +52,12 @@ const received = (from: SpaceSetlist, over?: Setlist) =>
   localRecord('setlist', sent(from), over) as Setlist
 const toSend = (setlist: Setlist) => sent(sharedRecord('setlist', setlist)) as SpaceSetlist
 const first = (setlist: Setlist) => setlist.songs[0] as SetlistEntry
+/** The first song that has any (one added here has none, and another order can put it first) */
+const firstWith = (field: 'cues' | 'structure', setlist: Setlist) => {
+  const entry = setlist.songs.find(song => song[field])
+  assert.ok(entry)
+  return entry
+}
 
 /** What a person does to a setlist, each as the app does it */
 const EDITS: Record<string, (setlist: Setlist) => void> = {
@@ -74,21 +80,24 @@ const EDITS: Record<string, (setlist: Setlist) => void> = {
       { key: null }
     ),
   'the words of a cue': setlist => {
-    const sources = { shared: first(setlist).cues ?? [], private: [] }
+    const entry = firstWith('cues', setlist)
+    const sources = { shared: entry.cues ?? [], private: [] }
     const [cue] = sources.shared
     assert.ok(cue)
-    withCues(first(setlist), putCue(sources, withText(cue, 'Quickly'), 'shared').shared)
+    withCues(entry, putCue(sources, withText(cue, 'Quickly'), 'shared').shared)
   },
   'cues put where they are on a chart that changed': setlist => {
-    const sources = { shared: first(setlist).cues ?? [], private: [] }
+    const entry = firstWith('cues', setlist)
+    const sources = { shared: entry.cues ?? [], private: [] }
     const healed = healSources(SECTIONS, sources, ['shared'])
     // (none where it was done already)
-    if (healed) withCues(first(setlist), healed.shared)
+    if (healed) withCues(entry, healed.shared)
   },
   'the order a song is sung in': setlist => {
-    const { structure } = first(setlist)
+    const entry = firstWith('structure', setlist)
+    const { structure } = entry
     assert.ok(structure)
-    first(setlist).structure = editedStructure(structure, ['b', 'a'])
+    entry.structure = editedStructure(structure, ['b', 'a'])
   },
 }
 const edit = fc.constantFrom(...Object.keys(EDITS))

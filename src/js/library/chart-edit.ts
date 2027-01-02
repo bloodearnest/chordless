@@ -105,6 +105,7 @@ export async function copyAsVersion(
         ccliNumber: song.ccliNumber,
         title: song.title,
         forceNew: true,
+        evenIfDeleted: true,
       },
       draft
     )
